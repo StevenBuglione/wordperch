@@ -15,16 +15,25 @@
     "build:ios": "npm run build && cap sync ios"
   },
   "dependencies": {
+    "@astryxdesign/core": "0.7.19",
+    "@astryxdesign/theme-neutral": "0.7.19",
     "@capacitor/core": "8.3.7",
     "@capacitor/ios": "8.3.7",
     "@evenrealities/even_hub_sdk": "0.0.16",
     "@evenrealities/pretext": "0.1.4",
-    "fflate": "^0.8.3"
+    "@fontsource/instrument-serif": "5.3.0",
+    "@stylexjs/stylex": "0.19.0",
+    "fflate": "^0.8.3",
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "0.7.19",
     "@capacitor/cli": "8.3.7",
     "@evenrealities/evenhub-cli": "0.1.14",
     "@evenrealities/evenhub-simulator": "0.9.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "typescript": "5.9.3",
     "vite": "8.2.2",
     "vitest": "5.0.0"

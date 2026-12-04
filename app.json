@@ -2,14 +2,14 @@
   "package_id": "com.wordperch.reader",
   "edition": "202601",
   "name": "Wordperch",
-  "version": "0.1.19",
+  "version": "0.1.20",
   "min_app_version": "2.5.0",
   "min_sdk_version": "0.0.16",
   "entrypoint": "index.html",
   "permissions": [
     {
       "name": "network",
-      "desc": "Browse your Kavita library, download books, and sync your reading position.",
+      "desc": "Browse your self-hosted library, download books, and sync your reading position.",
       "whitelist": [
         "https://library.example.org"
       ]

@@ -23,6 +23,8 @@ if config_path := os.environ.get("FLOWREAD_CONFIG"):
         os.environ.update(json.load(configuration))
 
 OPDS = os.environ["FLOWREAD_OPDS"]
+OPDS_USER = os.environ.get("FLOWREAD_OPDS_USER")
+OPDS_PASSWORD = os.environ.get("FLOWREAD_OPDS_PASSWORD", "")
 TAILSCALE_LOGIN = os.environ["FLOWREAD_TAILSCALE_LOGIN"].strip()
 if not TAILSCALE_LOGIN:
     raise ValueError("Configure the Tailscale login allowed to access Wordperch")
@@ -91,14 +93,37 @@ def widget_data():
 def kavita_url(href, base=OPDS):
     target = url.urlsplit(url.urljoin(base, href))
     if target.netloc != ORIGIN.netloc or target.scheme != ORIGIN.scheme:
-        raise ValueError("Unexpected Kavita host")
+        raise ValueError("Unexpected library host")
     return target.geturl()
 
 class SameOriginRedirect(http.HTTPRedirectHandler):
     def redirect_request(self, request, fd, code, message, headers, new_url):
         return super().redirect_request(request, fd, code, message, headers, kavita_url(new_url))
 
-opener = http.build_opener(SameOriginRedirect())
+auth = http.HTTPPasswordMgrWithDefaultRealm()
+if OPDS_USER:
+    auth.add_password(None, f"{ORIGIN.scheme}://{ORIGIN.netloc}/", OPDS_USER, OPDS_PASSWORD)
+opener = http.build_opener(SameOriginRedirect(), http.HTTPBasicAuthHandler(auth), http.HTTPDigestAuthHandler(auth))
+
+def epub_entry_id(target, entry):
+    path = url.urlsplit(target).path
+    if match := re.search(r"/chapter/(\d+)(?:/|$)", path):
+        return match[1]
+    if re.search(r"/get/epub/\d+(?:/[^/]+)?/?$", path):
+        # Calibre book numbers are local to each library. Namespace them for the existing numeric API.
+        identity = f"{path}:{entry.findtext(ATOM + 'id', '')}"
+        return str(int.from_bytes(hashlib.sha256(identity.encode()).digest()[:12], "big"))
+    return None
+
+def calibre_title_feed(root):
+    # The first branch in a Calibre navigation feed is enough if it is the title index.
+    # Its stable route marker is the hex-encoded sort spec, independent of UI language.
+    for link in root.findall(ATOM + "entry/" + ATOM + "link"):
+        href = link.get("href", "")
+        match = re.search(r"/opds/navcatalog/([0-9a-fA-F]+)$", url.urlsplit(href).path)
+        if match and match[1].lower() == b"Otitle".hex():
+            return href
+    return None
 
 def fetch(href, limit, headers=None, body=None, method=None):
     request = http.Request(kavita_url(href), data=body, headers=headers or {}, method=method)
@@ -114,11 +139,12 @@ def read_catalog():
         if catalog and time.monotonic() - catalog_time < 60:
             return catalog
         seen, entries = set(), {}
-        def walk(href, depth=0):
+        def walk(href, depth=0, root=None):
             if href in seen or depth > 12 or len(seen) >= 2000:
                 return
             seen.add(href)
-            root = ET.fromstring(fetch(href, 3 * 1024 * 1024)[0])
+            if root is None:
+                root = ET.fromstring(fetch(href, 3 * 1024 * 1024)[0])
             if root.tag != ATOM + "feed":
                 raise ValueError("Unexpected OPDS response")
             for entry in root.findall(ATOM + "entry"):
@@ -127,13 +153,12 @@ def read_catalog():
                                     "epub" in l.get("type", "") and l.get("href")), None)
                 if acquisition is not None:
                     target = kavita_url(acquisition.get("href"), href)
-                    match = re.search(r"/chapter/(\d+)(?:/|$)", url.urlsplit(target).path)
-                    if not match:
+                    identifier = epub_entry_id(target, entry)
+                    if identifier is None:
                         continue
                     cover = next((l for l in links if l.get("rel", "").endswith("/image/thumbnail") and l.get("href")), None)
                     if cover is None:
                         cover = next((l for l in links if l.get("rel", "").endswith("/image") and l.get("href")), None)
-                    identifier = match[1]
                     entries[identifier] = {
                         "id": identifier, "title": entry.findtext(ATOM + "title") or "Untitled",
                         "author": entry.findtext(ATOM + "author/" + ATOM + "name") or "",
@@ -152,7 +177,12 @@ def read_catalog():
         root = ET.fromstring(fetch(OPDS, 3 * 1024 * 1024)[0])
         all_libraries = next((l for l in root.iter(ATOM + "link") if
                               re.search(r"/libraries(?:/|$)", url.urlsplit(l.get("href", "")).path, re.I)), None)
-        walk(kavita_url(all_libraries.get("href")) if all_libraries is not None else OPDS)
+        if all_libraries is not None:
+            walk(kavita_url(all_libraries.get("href")))
+        elif title_feed := calibre_title_feed(root):
+            walk(kavita_url(title_feed), 1)
+        else:
+            walk(OPDS, root=root)
         catalog, catalog_time = entries, time.monotonic()
         return entries
 
@@ -182,7 +212,7 @@ def sync_kavita(entry, locator, previous):
     if previous and previous.get("spine") == locator["spine"] and previous.get("kavitaSynced"):
         return True
     payload = json.dumps({"document": entry["md5"], "progress": f'#_doc_fragment_{locator["spine"]}',
-                          "percentage": locator["fraction"], "device": "FlowRead", "device_id": "flowread-ios"}).encode()
+                          "percentage": locator["fraction"], "device": "Wordperch", "device_id": "flowread-ios"}).encode()
     fetch(SYNC_BASE + "/syncs/progress", 1024 * 1024,
           {"x-auth-user": SYNC_USER, "x-auth-key": SYNC_KEY, "Content-Type": "application/json",
            "Accept": "application/vnd.koreader.v1+json"}, payload, "PUT")
@@ -298,9 +328,9 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
         except (ValueError, KeyError, TypeError, OverflowError, zipfile.BadZipFile):
-            self.respond(400, {"error": "Kavita returned an unusable book or request"})
+            self.respond(400, {"error": "The library returned an unusable book or request"})
         except (OSError, ET.ParseError, sqlite3.Error):
-            self.respond(502, {"error": "Kavita is temporarily unavailable"})
+            self.respond(502, {"error": "The library is temporarily unavailable"})
 
     def voice_search(self):
         if not VOICE_EXECUTABLE or not VOICE_MODEL:
@@ -325,8 +355,8 @@ class Handler(BaseHTTPRequestHandler):
     def reader_asset(self, filename):
         filename = filename or "index.html"
         types = {"html": "text/html", "js": "text/javascript", "css": "text/css",
-                 "png": "image/png", "webmanifest": "application/manifest+json"}
-        if not re.fullmatch(r"(?:assets/)?[A-Za-z0-9_.-]+\.(?:html|js|css|png|webmanifest)", filename):
+                 "png": "image/png", "woff2": "font/woff2", "webmanifest": "application/manifest+json"}
+        if not re.fullmatch(r"(?:assets/)?[A-Za-z0-9_.-]+\.(?:html|js|css|png|woff2|webmanifest)", filename):
             return self.respond(404, {"error": "Reader asset not found"})
         target = WEB_ROOT / filename
         if not target.is_file():

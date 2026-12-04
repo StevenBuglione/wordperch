@@ -1,3 +1,6 @@
+import '@astryxdesign/core/reset.css'
+import '@astryxdesign/core/astryx.css'
+import '@fontsource/instrument-serif/latin-400.css'
 import './style.css'
 import { Capacitor } from '@capacitor/core'
 import { mount } from './app'

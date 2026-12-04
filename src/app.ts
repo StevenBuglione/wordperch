@@ -10,6 +10,7 @@ import { matchSpokenBooks, shelfItems, shelfLabels, viewShelf, type ShelfScope, 
 import { pageAt, paginate } from './pages'
 import { startCadence } from './cadence'
 import { createPaceTest, paceReportLines } from './pace-test'
+import { renderPhoneShell } from './phone-shell'
 import { APP_VERSION } from './version'
 import { readingIndex, readingWords, wordPosition, type ReadingWords } from './words'
 import { DEFAULT_WORD_SIZE, glassesPlaybackSize, STYLED_WPM_LIMIT, WORD_SIZES, type WordSize } from './word-image'
@@ -40,7 +41,7 @@ const read = <T,>(key: string, fallback: T): T => {
   try { return JSON.parse(localStorage.getItem(key) ?? 'null') ?? fallback } catch { return fallback }
 }
 const write = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value))
-const tailnetMessage = 'Connect to Tailscale on your phone to access Kavita.'
+const tailnetMessage = 'Connect to Tailscale on your phone to access your library.'
 const contentsFor = (book: Book) => book.contents ?? book.chapters.map(({title, startIndex}) => ({title, startIndex, level: 0}))
 const legacySpines = (book: Book) => book.chapters.flatMap(chapter => chapter.spineIndex ?
   [{spineIndex: chapter.spineIndex, startIndex: chapter.startIndex}] : [])
@@ -69,50 +70,16 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, 
 }
 
 export function mount({native}: {native: boolean}) {
-  document.querySelector('#app')!.innerHTML = `
-    <main>
-      <section id="shelf" aria-labelledby="library-title">
-        <header class="masthead"><span class="brand">Wordperch <small class="build-version">${APP_VERSION}</small></span><button id="connection" class="quiet">Library settings</button></header>
-        <div class="shelf-heading"><h1 id="library-title">Library</h1><button id="refresh" class="quiet">Refresh</button></div>
-        <div id="continue"></div>
-        <nav id="shelf-scopes" aria-label="Library views">
-          <button data-scope="all" aria-pressed="true">All books</button><button data-scope="recent" aria-pressed="false">History</button><button data-scope="downloaded" aria-pressed="false">Downloaded</button>
-        </nav>
-        <input id="search" type="search" aria-label="Search library" placeholder="Search by title or author">
-        <div class="shelf-controls"><span id="book-count" aria-live="polite"></span>
-          <select id="shelf-sort" aria-label="Sort books"><option value="title">Title A–Z</option><option value="author">Author A–Z</option><option value="recent">Last opened</option></select>
-          <button id="shelf-layout" aria-label="Switch to cover grid">Covers</button>
-        </div>
-        <p id="shelf-status" class="status" role="status"></p>
-        <div id="books" class="books"></div>
-        <footer><button id="import" class="quiet">Import an EPUB</button><input id="file" type="file" accept=".epub,application/epub+zip" hidden></footer>
-      </section>
-      <section id="reader" hidden aria-labelledby="reader-title">
-        <header class="reader-bar"><button id="back" class="quiet">Library</button><div><span id="reader-title"></span><small id="reader-chapter"></small></div><button id="toc" class="quiet">Chapters</button></header>
-        <div id="live" class="live"><span id="playing-word"></span><span id="mirror-label"></span><button id="end-mirror" class="quiet" hidden>Read on iPhone</button></div>
-        <article id="page" aria-label="Book text"></article>
-        <nav class="page-nav" aria-label="Reader pages"><button id="previous-page">Previous</button><span id="page-position"></span><button id="next-page">Next</button></nav>
-        <section class="transport" aria-label="Playback">
-          <div class="statistics"><span id="chapter-progress"></span><span id="book-progress"></span></div>
-          <div class="transport-row"><button id="rewind" aria-label="Previous sentence">Back a sentence</button><button id="play" class="primary">Play</button><button id="advance" aria-label="Next sentence">Next sentence</button></div>
-          <div class="pace"><button id="slower" aria-label="Slower">−</button><input id="wpm" type="number" min="100" step="1" aria-label="Words per minute"><span>WPM</span><button id="faster" aria-label="Faster">+</button><button id="type-size" aria-label="Change text size">Aa</button></div>
-          <p class="status" id="glasses-speed-note" role="status"></p>
-          <p class="status" id="reader-status" role="status"></p>
-        </section>
-      </section>
-      <details class="pace-result" id="pace-result" hidden><summary>Last 505 WPM test</summary><p id="pace-report"></p></details>
-      <dialog id="setup"><form id="connection-form">
-        <header><h2>Connect Kavita</h2><button type="button" id="close-setup" class="quiet">Close</button></header>
-        <label>Private library address<input id="server" type="url" required placeholder="https://library.example.ts.net" autocomplete="url"></label>
-        <p id="setup-status" class="status" role="status"></p><button class="primary" type="submit">Connect</button>
-      </form></dialog>
-      <dialog id="chapters"><header><h2>Chapters</h2><button class="quiet" id="close-chapters">Close</button></header><div id="chapter-list"></div></dialog>
-    </main>`
+  let searchQuery = ''
+  renderPhoneShell(document.querySelector('#app')!, query => {
+    searchQuery = query
+    drawShelf()
+  })
 
   const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id)! as T
   const library = createLibrary()
   const shelf = el('shelf'), view = el('reader'), article = el('page')
-  const fileInput = el<HTMLInputElement>('file'), search = el<HTMLInputElement>('search')
+  const fileInput = el<HTMLInputElement>('file')
   const wpm = el<HTMLInputElement>('wpm'), setup = el<HTMLDialogElement>('setup')
   const chapters = el<HTMLDialogElement>('chapters')
   const localOnly = new URLSearchParams(location.search).has('phone')
@@ -218,7 +185,7 @@ export function mount({native}: {native: boolean}) {
     coverObserver?.disconnect()
     const cards = el('books')
     const shelfVersion = ++bookCardsVersion
-    const query = search.value.trim()
+    const query = searchQuery.trim()
     const items = allBooks()
     const visible = viewShelf(items, shelfScope, shelfSort, query)
     const count = visible.length
@@ -228,7 +195,7 @@ export function mount({native}: {native: boolean}) {
     for (const button of el('shelf-scopes').querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(button.dataset.scope === shelfScope))
     }
-    el('shelf-layout').textContent = shelfLayout === 'grid' ? 'List' : 'Covers'
+    el('shelf-layout-label').textContent = shelfLayout === 'grid' ? 'List' : 'Covers'
     el('shelf-layout').setAttribute('aria-label', shelfLayout === 'grid' ? 'Switch to list view' : 'Switch to cover grid')
     cards.dataset.layout = shelfLayout
     const continued = el('continue')
@@ -236,14 +203,24 @@ export function mount({native}: {native: boolean}) {
     const lastBook = viewShelf(items, 'recent', 'recent')[0]?.book
     if (lastBook && !query && shelfScope === 'all') {
       const button = node('button', 'continue-card')
-      button.append(node('small', '', 'Continue reading'), node('strong', '', lastBook.title))
+      const copy = node('span', 'continue-copy')
+      const progress = lastBook.progress.complete ? 100 : Math.floor(100 * lastBook.progress.index / Math.max(1, lastBook.totalWords))
+      copy.append(node('small', '', 'Continue reading'), node('strong', '', lastBook.title))
+      if (lastBook.author) copy.append(node('span', 'continue-author', lastBook.author))
+      const track = node('progress', 'continue-progress')
+      track.max = 100
+      track.value = progress
+      track.setAttribute('aria-label', 'Book progress')
+      const icon = node('span', 'continue-arrow', '→')
+      icon.setAttribute('aria-hidden', 'true')
+      button.append(copy, icon, track)
       button.onclick = () => void openBook(lastBook)
       continued.append(button)
     }
     cards.replaceChildren()
     if (!visible.length) {
       cards.append(node('p', 'empty', query ? 'No matching books.' : shelfScope === 'recent' ? 'Books you open appear here.' :
-        shelfScope === 'downloaded' ? 'Books you download appear here.' : gateway ? 'No books in this view.' : 'Connect Kavita to see your books.'))
+        shelfScope === 'downloaded' ? 'Books you download appear here.' : gateway ? 'No books in this view.' : 'Connect a library or import an EPUB.'))
     }
     coverObserver = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(items => {
       for (const item of items) {
@@ -257,7 +234,7 @@ export function mount({native}: {native: boolean}) {
     for (const {entry, book} of visible) {
       const card = node('button', 'book-card')
       const art = node('div', 'cover')
-      art.style.setProperty('--hue', String([...entry.title].reduce((value, ch) => (value + ch.charCodeAt(0)) % 360, 30)))
+      art.style.setProperty('--hue', String(202 + [...entry.title].reduce((value, ch) => (value + ch.charCodeAt(0)) % 31, 0)))
       const image = node('img', '')
       image.hidden = true
       image.alt = ''
@@ -267,7 +244,7 @@ export function mount({native}: {native: boolean}) {
       info.append(node('strong', '', entry.title))
       if (entry.author) info.append(node('span', 'author', entry.author))
       const percent = book ? Math.floor(100 * book.progress.index / Math.max(1, book.totalWords)) : 0
-      const status = book?.progress.complete ? 'Finished' : percent ? `${percent}% read · Downloaded` : book ? 'Downloaded' : 'In Kavita'
+      const status = book?.progress.complete ? 'Finished' : percent ? `${percent}% read · Downloaded` : book ? 'Downloaded' : 'Ready to download'
       info.append(node('small', 'availability', status))
       card.append(art, info)
       card.onclick = () => void (book ? openBook(book) : download(entry, card))
@@ -345,7 +322,7 @@ export function mount({native}: {native: boolean}) {
   }
 
   async function updateCatalog(server: Gateway) {
-    if (!catalog.length && !books.length) el('shelf-status').textContent = 'Loading Kavita…'
+    if (!catalog.length && !books.length) el('shelf-status').textContent = 'Loading library…'
     try {
       const list = await server.library()
       if (gateway !== server) return
@@ -363,7 +340,7 @@ export function mount({native}: {native: boolean}) {
       if (gateway !== server) return
       catalogIssue = true
       el('shelf-status').textContent = error instanceof GatewayError && error.status === 403
-        ? error.message : 'Kavita is unavailable. Check Tailscale. Downloaded books are ready to read.'
+        ? error.message : 'The library is unavailable. Check Tailscale. Downloaded books are ready to read.'
       if (output && (!active || picker)) void publish().catch(() => {})
       retrySync()
     }
@@ -483,7 +460,7 @@ export function mount({native}: {native: boolean}) {
     try {
       const {exact, kavita} = await gateway.position(book)
       const savedAt = Math.max(local.savedAt ?? 0, exact?.savedAt ?? 0)
-      if (kavita && kavita.device !== 'FlowRead' && timestamp(kavita.timestamp) > savedAt &&
+      if (kavita && kavita.device !== 'FlowRead' && kavita.device !== 'Wordperch' && timestamp(kavita.timestamp) > savedAt &&
           kavita.spine !== exact?.spine) {
         const chapter = spineStarts(book).find(chapter => chapter.spineIndex === kavita.spine)
         if (chapter) return {...local, snapshot: '', index: chapter.startIndex, textOffset: undefined, complete: false, savedAt: timestamp(kavita.timestamp)}
@@ -638,7 +615,9 @@ export function mount({native}: {native: boolean}) {
     showFocus(el('playing-word'), state.frame.current ?? '')
     el('mirror-label').textContent = following ? (playlist ? 'Playing on glasses' : 'Paused on glasses') : ''
     el('end-mirror').hidden = !following
-    el('play').textContent = playlist ? 'Pause' : state.complete ? 'Read again' : 'Play'
+    const playLabel = playlist ? 'Pause' : state.complete ? 'Read again' : 'Play'
+    el('play-label').textContent = playLabel
+    el('play').setAttribute('aria-label', playLabel)
     el<HTMLButtonElement>('play').disabled = following
     if (document.activeElement !== wpm) wpm.value = String(state.wpm)
     const speedNote = el('glasses-speed-note')
@@ -682,7 +661,7 @@ export function mount({native}: {native: boolean}) {
     const playing = playlist
     const generation = tickSequence
     const resumeFrame = resumeStatus ? {word: 'Resume reading', status: {
-      looking: 'Looking for your last book', empty: 'No saved book · Tap for library', unavailable: 'Kavita unavailable · Tap to retry',
+      looking: 'Looking for your last book', empty: 'No saved book · Tap for library', unavailable: 'Library unavailable · Tap to retry',
     }[resumeStatus]} : undefined
     const overlay = voiceOverlay ?? adjustmentFrame() ?? downloading ?? resumeFrame ?? (picker || !session ? visiblePicker() : undefined)
     if (!session) return output(overlay!)
@@ -1171,19 +1150,19 @@ export function mount({native}: {native: boolean}) {
   }
 
   for (const [id, name] of Object.entries({play: 'toggle', rewind: 'rewind', advance: 'advance', slower: 'slower', faster: 'faster', back: 'library', toc: 'chapters'})) {
-    el(id).onclick = () => void action(name as Action)
+    el(id).addEventListener('click', () => void action(name as Action))
   }
-  el('end-mirror').onclick = () => {
+  el('end-mirror').addEventListener('click', () => {
     ignoredMirrorBook = active?.book.kavitaId ?? ''
     stop()
     following = false
     draw()
     // A passive mirror leaves the glasses' saved location under their control.
-  }
-  el('previous-page').onclick = () => stepPage(-1)
-  el('next-page').onclick = () => stepPage(1)
-  el('type-size').onclick = () => { fontScale = fontScale === 4 ? -2 : fontScale + 1; write('flowread.font-scale', fontScale); updateFont() }
-  el('close-chapters').onclick = () => chapters.close()
+  })
+  el('previous-page').addEventListener('click', () => stepPage(-1))
+  el('next-page').addEventListener('click', () => stepPage(1))
+  el('type-size').addEventListener('click', () => { fontScale = fontScale === 4 ? -2 : fontScale + 1; write('flowread.font-scale', fontScale); updateFont() })
+  el('close-chapters').addEventListener('click', () => chapters.close())
   let touchStart: {x: number; y: number} | undefined
   let suppressTapUntil = 0
   article.addEventListener('touchstart', event => {
@@ -1213,11 +1192,11 @@ export function mount({native}: {native: boolean}) {
     wpm.value = String(state.wpm)
     await publishReaderChange()
   }
-  el('connection').onclick = () => {
+  el('connection').addEventListener('click', () => {
     el<HTMLInputElement>('server').value = profile?.url ?? FALLBACK_URL
     setup.showModal()
-  }
-  el('close-setup').onclick = () => setup.close()
+  })
+  el('close-setup').addEventListener('click', () => setup.close())
   el<HTMLFormElement>('connection-form').onsubmit = async event => {
     event.preventDefault()
     el('setup-status').textContent = 'Connecting…'
@@ -1241,8 +1220,8 @@ export function mount({native}: {native: boolean}) {
       el('setup-status').textContent = error instanceof GatewayError ? error.message : tailnetMessage
     }
   }
-  el('refresh').onclick = () => void reload()
-  el('import').onclick = () => fileInput.click()
+  el('refresh').addEventListener('click', () => void reload())
+  el('import').addEventListener('click', () => fileInput.click())
   fileInput.onchange = async () => {
     const file = fileInput.files?.[0]
     if (!file) return
@@ -1253,7 +1232,6 @@ export function mount({native}: {native: boolean}) {
     } catch (error) { el('shelf-status').textContent = error instanceof Error ? error.message : 'This EPUB could not be read.' }
     fileInput.value = ''
   }
-  search.oninput = drawShelf
   el('shelf-scopes').onclick = event => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-scope]')
     if (!button) return
@@ -1265,11 +1243,11 @@ export function mount({native}: {native: boolean}) {
     write('flowread.shelf-sort', shelfSort)
     drawShelf()
   }
-  el('shelf-layout').onclick = () => {
+  el('shelf-layout').addEventListener('click', () => {
     shelfLayout = shelfLayout === 'grid' ? 'list' : 'grid'
     write('flowread.shelf-layout', shelfLayout)
     drawShelf()
-  }
+  })
   window.addEventListener('online', () => { void reload(); startMirror() })
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
@@ -1322,7 +1300,7 @@ export function mount({native}: {native: boolean}) {
       startupInteraction = true
       cancelDownload()
       resumeStatus = undefined
-      if (!gateway) throw new Error('Connect Kavita on your phone first.')
+      if (!gateway) throw new Error('Connect your library on your phone first.')
       adjustment = undefined
       stop()
       draw()
@@ -1331,7 +1309,7 @@ export function mount({native}: {native: boolean}) {
       await publish()
     },
     async finishVoiceSearch(audio: ArrayBuffer, signal: AbortSignal) {
-      if (!gateway) throw new Error('Connect Kavita on your phone first.')
+      if (!gateway) throw new Error('Connect your library on your phone first.')
       voiceOverlay = {word: 'Searching', lines: ['Looking for your book'], status: ''}
       await publish()
       const transcript = await gateway.voiceQuery(audio, signal)

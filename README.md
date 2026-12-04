@@ -47,7 +47,8 @@ Run `server/flowread.py` on the machine that will host your library gateway. Sup
 
 | Variable | Value |
 | --- | --- |
-| `FLOWREAD_OPDS` | User-scoped Kavita OPDS feed |
+| `FLOWREAD_OPDS` | User-scoped Kavita OPDS feed or calibre Content server OPDS 1 feed |
+| `FLOWREAD_OPDS_USER`, `FLOWREAD_OPDS_PASSWORD` | Optional OPDS login, such as an authenticated calibre Content server account |
 | `FLOWREAD_TAILSCALE_LOGIN` | Exact Tailscale login authorized to use this library |
 | `FLOWREAD_ALLOWED_ORIGINS` | Space-separated origins for the installed apps and hosted reader |
 | `FLOWREAD_DB` | Service database path |
@@ -64,6 +65,10 @@ FLOWREAD_CONFIG=/path/to/private-config.json python3 server/flowread.py
 # In another terminal
 tailscale serve --bg --set-path=/flowread http://127.0.0.1:8785
 ```
+
+### calibre Content server
+
+Set `FLOWREAD_OPDS` on the gateway to the calibre server’s `/opds` address. Add its `library_id` query parameter to select a different calibre library. For an authenticated server, set the optional OPDS login in the gateway configuration and use HTTPS or a private local connection. The gateway browses titles and downloads existing EPUB files. Wordperch stores and shares its own exact bookmarks through the gateway. External KOReader sync is a separate feature that requires a compatible `/kosync` service and credentials. Use a separate gateway database for each upstream server or library. [calibre Content server documentation](https://manual.calibre-ebook.com/server.html)
 
 ## Compatibility
 
