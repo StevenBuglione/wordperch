@@ -7,7 +7,8 @@ import { mount } from './app'
 
 const onHomeScreen = /\/flowread\/reader\/?$/.test(location.pathname)
 const native = Capacitor.isNativePlatform()
-const app = mount({native: native || onHomeScreen})
+const hostedGateway = onHomeScreen ? new URL(location.pathname.replace(/\/reader\/?$/, ''), location.origin).href : undefined
+const app = mount({native: native || onHomeScreen, hostedGateway})
 if (onHomeScreen && 'serviceWorker' in navigator) {
   void navigator.serviceWorker.register('./sw.js').catch(() => {})
 }

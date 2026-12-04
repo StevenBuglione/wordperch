@@ -27,7 +27,7 @@ button[data-variant] { min-height: 44px; border-radius: 10px; }
 button[data-variant="primary"] { background: var(--accent); color: var(--accent-text); }
 button[data-variant="ghost"] { color: var(--accent); }
 button[data-variant="secondary"] { background: var(--card); border: 1px solid var(--edge); color: var(--ink); }
-select, input[type="number"], input[type="url"] { min-height: 44px; padding: 7px 11px; background: var(--card); border: 1px solid var(--edge); border-radius: 10px; }
+select, input[type="number"], input[type="url"], input[type="password"] { min-height: 44px; padding: 7px 11px; background: var(--card); border: 1px solid var(--edge); border-radius: 10px; }
 main { max-width: 1016px; margin: auto; }
 #shelf { padding: max(18px, env(safe-area-inset-top)) clamp(16px, 4vw, 40px) max(24px, env(safe-area-inset-bottom)); }
 .masthead, .shelf-heading, .reader-bar, dialog header { display: flex; gap: 12px; align-items: center; justify-content: space-between; }

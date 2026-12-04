@@ -110,7 +110,10 @@ function PhoneShell({onSearch}: {onSearch: (query: string) => void}) {
       </section>
       <form id="connection-form" className="settings-section">
         <h3>Library connection</h3>
-        <label>Private library address<input id="server" type="url" required placeholder="https://library.example.ts.net" autoComplete="url" /></label>
+        <label>Wordperch gateway URL<input id="server" type="url" required placeholder="https://books.example.org/flowread" autoComplete="url" /></label>
+        <label>Gateway access key (optional)<input id="gateway-access-key" type="password" autoComplete="off"
+          autoCapitalize="off" spellCheck={false} aria-describedby="gateway-key-hint" /></label>
+        <p id="gateway-key-hint" className="status">Wordperch saves the key on this device. Leave it blank if you sign in through Tailscale.</p>
         <p id="setup-status" className="status" role="status"></p>
         <Button type="submit" variant="primary" size="lg" width="100%" label="Connect" />
       </form>

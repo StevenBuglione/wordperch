@@ -31,7 +31,6 @@ const HEADSET_CHECKPOINT = 'flowread.headset-checkpoint.v1'
 const GLASSES_WPM_PREF = 'flowread.glasses.default-wpm'
 const GLASSES_WORD_SIZE_PREF = 'flowread.glasses.word-size'
 const WPM_STEP = 10
-const FALLBACK_URL = import.meta.env.VITE_FLOWREAD_GATEWAY || ''
 const timestamp = (time: number | string | undefined) => {
   const numeric = typeof time === 'string' ? Number(time) : time
   if (numeric && Number.isFinite(numeric)) return numeric < 1e12 ? numeric * 1000 : numeric
@@ -41,7 +40,7 @@ const read = <T,>(key: string, fallback: T): T => {
   try { return JSON.parse(localStorage.getItem(key) ?? 'null') ?? fallback } catch { return fallback }
 }
 const write = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value))
-const tailnetMessage = 'Connect to Tailscale on your phone to access your library.'
+const connectionMessage = 'Could not reach the Wordperch gateway. Check the address and network connection.'
 const contentsFor = (book: Book) => book.contents ?? book.chapters.map(({title, startIndex}) => ({title, startIndex, level: 0}))
 const legacySpines = (book: Book) => book.chapters.flatMap(chapter => chapter.spineIndex ?
   [{spineIndex: chapter.spineIndex, startIndex: chapter.startIndex}] : [])
@@ -69,7 +68,7 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, 
   return el
 }
 
-export function mount({native}: {native: boolean}) {
+export function mount({native, hostedGateway}: {native: boolean; hostedGateway?: string}) {
   let searchQuery = ''
   renderPhoneShell(document.querySelector('#app')!, query => {
     searchQuery = query
@@ -84,7 +83,8 @@ export function mount({native}: {native: boolean}) {
   const chapters = el<HTMLDialogElement>('chapters')
   const localOnly = new URLSearchParams(location.search).has('phone')
   const savedProfile = read<(Connection & {token?: string}) | null>(PROFILE, null)
-  let profile = savedProfile?.url ? {url: savedProfile.url} : FALLBACK_URL ? {url: FALLBACK_URL} : null
+  let profile: Connection | null = savedProfile?.url ? {url: savedProfile.url, accessKey: savedProfile.accessKey}
+    : hostedGateway ? {url: hostedGateway} : null
   if (savedProfile?.token !== undefined) write(PROFILE, profile)
   let gateway = profile ? new Gateway(profile) : null
   const catalogKey = (url: string) => `library:${url}`
@@ -339,8 +339,8 @@ export function mount({native}: {native: boolean}) {
     } catch (error) {
       if (gateway !== server) return
       catalogIssue = true
-      el('shelf-status').textContent = error instanceof GatewayError && error.status === 403
-        ? error.message : 'The library is unavailable. Check Tailscale. Downloaded books are ready to read.'
+      el('shelf-status').textContent = error instanceof GatewayError && (error.status === 401 || error.status === 403)
+        ? error.message : 'The library is unavailable. Downloaded books are ready to read.'
       if (output && (!active || picker)) void publish().catch(() => {})
       retrySync()
     }
@@ -388,8 +388,8 @@ export function mount({native}: {native: boolean}) {
     } catch (error) {
       if (job.signal.aborted || gateway !== server) return
       el('shelf-status').textContent = error instanceof GatewayError && error.status === 403
-        ? error.message : 'Download failed. Check Tailscale and tap the book to try again.'
-      if (glasses) void output?.({word: 'Download failed', lines: [entry.title], status: 'Check Tailscale · Tap to retry'}).catch(() => {})
+        ? error.message : 'Download failed. Check your connection and tap the book to try again.'
+      if (glasses) void output?.({word: 'Download failed', lines: [entry.title], status: 'Check connection · Tap to retry'}).catch(() => {})
     } finally {
       if (downloadJob === job) {
         downloadJob = undefined
@@ -646,7 +646,9 @@ export function mount({native}: {native: boolean}) {
     if (!list.length) {
       if (spokenQuery !== undefined) return {word: 'No books found', lines: [spokenQuery || 'No speech detected'], status: 'Use menu to search again'}
       return {word: title, lines: [chaptersList ? 'No chapter entries' : 'No books in this view'],
-        status: !chaptersList && pickerScope === 'all' ? 'Tap to refresh · Check Tailscale' : 'Use menu to switch views'}
+        status: !chaptersList && pickerScope === 'all'
+          ? gateway ? 'Tap to refresh · Check connection' : 'Connect a library or import EPUBs on iPhone'
+          : 'Use menu to switch views'}
     }
     pickerIndex = Math.max(0, Math.min(list.length - 1, pickerIndex))
     const start = Math.floor(pickerIndex / GLASSES_ROWS) * GLASSES_ROWS
@@ -1193,20 +1195,25 @@ export function mount({native}: {native: boolean}) {
     await publishReaderChange()
   }
   el('connection').addEventListener('click', () => {
-    el<HTMLInputElement>('server').value = profile?.url ?? FALLBACK_URL
+    el<HTMLInputElement>('server').value = profile?.url ?? ''
+    el<HTMLInputElement>('gateway-access-key').value = profile?.accessKey ?? ''
+    el('setup-status').textContent = ''
     setup.showModal()
+  })
+  el('server').addEventListener('input', () => {
+    el<HTMLInputElement>('gateway-access-key').value = ''
   })
   el('close-setup').addEventListener('click', () => setup.close())
   el<HTMLFormElement>('connection-form').onsubmit = async event => {
     event.preventDefault()
     el('setup-status').textContent = 'Connecting…'
     try {
-      const edited = {url: el<HTMLInputElement>('server').value.trim()}
-      const server = new Gateway(edited)
+      const accessKey = el<HTMLInputElement>('gateway-access-key').value.trim() || undefined
+      const server = new Gateway({url: el<HTMLInputElement>('server').value.trim(), accessKey})
       const list = await server.library()
       cancelDownload()
       gateway = server
-      profile = edited
+      profile = {url: server.url, accessKey}
       write(PROFILE, profile)
       rememberCatalog(server.url, list)
       replaceCatalog(list)
@@ -1217,7 +1224,7 @@ export function mount({native}: {native: boolean}) {
       startMirror()
       await reload()
     } catch (error) {
-      el('setup-status').textContent = error instanceof GatewayError ? error.message : tailnetMessage
+      el('setup-status').textContent = error instanceof GatewayError ? error.message : connectionMessage
     }
   }
   el('refresh').addEventListener('click', () => void reload())

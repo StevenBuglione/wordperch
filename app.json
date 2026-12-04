@@ -2,18 +2,11 @@
   "package_id": "com.wordperch.reader",
   "edition": "202601",
   "name": "Wordperch",
-  "version": "0.1.20",
+  "version": "0.1.21",
   "min_app_version": "2.5.0",
   "min_sdk_version": "0.0.16",
   "entrypoint": "index.html",
   "permissions": [
-    {
-      "name": "network",
-      "desc": "Browse your self-hosted library, download books, and sync your reading position.",
-      "whitelist": [
-        "https://library.example.org"
-      ]
-    },
     {
       "name": "g2-microphone",
       "desc": "Record a short clip from the glasses when you choose Search by voice to find a book by title or author."

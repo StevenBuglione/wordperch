@@ -71,7 +71,8 @@ def rejected(status, path, **options):
 
 with tempfile.TemporaryDirectory() as tmp:
     env = {**os.environ, 'FLOWREAD_PORT':str(gateway_port), 'FLOWREAD_DB':tmp+'/test.sqlite', 'FLOWREAD_OPDS':mock_url+'/feed',
-           'FLOWREAD_TAILSCALE_LOGIN':'owner@example.test','FLOWREAD_KOSYNC_URL':mock_url+'/kosync',
+           'FLOWREAD_TAILSCALE_LOGIN':'owner@example.test','FLOWREAD_GATEWAY_TOKEN':'',
+           'FLOWREAD_KOSYNC_URL':mock_url+'/kosync',
            'FLOWREAD_KOSYNC_USER':'unit','FLOWREAD_KOSYNC_KEY':'mock'}
     server = subprocess.Popen(['python','server/flowread.py'],env=env)
     try:
@@ -140,6 +141,28 @@ with tempfile.TemporaryDirectory() as tmp:
             frame = json.load(response)
             assert (frame['index'], frame['wpm']) == (2, 1200)
         print('Passed: authenticated OPDS and EPUB retrieval, KOSync PUT, exact checkpoint, stale checkpoint rejection, live mirror relay, private dashboard data.')
+    finally:
+        server.terminate()
+        server.wait(timeout=5)
+    key = 'wordperch-test-access-key'
+    auth_env = {**env, 'FLOWREAD_TAILSCALE_LOGIN':'', 'FLOWREAD_GATEWAY_TOKEN':key}
+    server = subprocess.Popen(['python','server/flowread.py'], env=auth_env)
+    try:
+        for attempt in range(20):
+            try:
+                with request('/health'): break
+            except OSError: time.sleep(.05)
+        rejected(401, '/library')
+        rejected(401, '/library', login=None, headers={'Authorization':'Bearer incorrect'})
+        auth = {'Authorization':'Bearer ' + key}
+        rejected(403, '/library', login=None, headers={**auth, 'Origin':'https://untrusted.example'})
+        with request('/library', login=None, headers={**origin, **auth}) as response:
+            assert response.status == 200
+            assert response.headers['Access-Control-Allow-Origin'] == 'capacitor://localhost'
+            assert json.load(response)[0]['id'] == '21'
+        with request('/progress/21', login=None, headers=auth) as response:
+            assert json.load(response)['exact']['index'] == 2
+        print('Passed: optional gateway access key, missing/wrong key rejection, CORS and saved positions.')
     finally:
         server.terminate()
         server.wait(timeout=5)

@@ -18,7 +18,7 @@ The glasses show the number of accepted updates, average accepted WPM, 95th-perc
 
 ## Open the standalone home-screen build
 
-Connect your iPhone to Tailscale with your library account. In Safari, open the private `/flowread/reader/` address and use **Share → Add to Home Screen**. Wordperch loads your library automatically. The home-screen reader stores its interface and downloaded books locally so it can reopen without a network connection.
+In Safari, open your gateway’s `/flowread/reader/` page and use **Share → Add to Home Screen**. The hosted reader starts with the gateway serving that page. If it requires an access key, enter it under **Settings → Library connection**. The home-screen reader keeps downloaded books locally for offline reading.
 
 ## Build and test
 
@@ -30,26 +30,39 @@ npm run check
 python3 server/test_flowread.py
 ```
 
-Run `npm run dev` to try the phone reader in a browser with a local EPUB. To build a Kavita-connected version, set `VITE_FLOWREAD_GATEWAY` to your gateway URL and replace the example network origin in `app.json`. To use the dashboard widget, also replace the two example widget URLs in `public/widget/manifest.json`. Set the Even package ID and iOS bundle ID for your own developer accounts.
+Run `npm run dev` to try the phone reader in a browser with a local EPUB. Fresh installs start without a remote library connection. To connect the standalone reader, go to **Settings → Library connection**, enter your own Wordperch gateway URL, and supply an access key if your gateway requires it.
 
 ```sh
-VITE_FLOWREAD_GATEWAY=https://your-private-host.example/flowread npm run build
-npx cap sync ios
-mkdir -p build
-npx --yes @evenrealities/evenhub-cli@0.3.1 pack app.json dist -o build/Wordperch.ehpk --sdk-ver 0.0.16
+npm run pack
+npm run build:ios
 ```
 
-Open `ios/App/App.xcodeproj` in Xcode and select a paired iPhone or an iOS Simulator. Physical-device builds require Apple Development signing. Upload the Even package to an invite-only beta under your Even developer account and install it through the Even Realities app (2.5.0 or later).
+### Connect a gateway from Even Hub
+
+The default Even package supports local EPUBs. For a self-hosted build, add a `network` permission in your copy of `app.json` with the exact HTTPS origin of your gateway. Even Hub checks this origin before letting the app send a request. The allowlist grants access to an origin and does not prefill the library address. Enter the full gateway URL in Wordperch after installing the build. [Even Hub networking requirements](https://hub.evenrealities.com/docs/build/networking)
+
+```json
+{
+  "name": "network",
+  "desc": "Browse your self-hosted library and sync reading progress.",
+  "whitelist": ["https://books.example.org"]
+}
+```
+
+Set the package ID in `app.json` and the iOS bundle ID for your own developer accounts. Use `npm run pack` again to build the Even package, then upload it to your own Even Hub project. If you install the dashboard widget, also configure its two endpoint URLs in `public/widget/manifest.json`. The widget currently uses the Tailscale-authorized gateway.
+
+Open `ios/App/App.xcodeproj` in Xcode and select a paired iPhone or an iOS Simulator. Physical-device builds require Apple Development signing.
 
 ## Library service
 
-Run `server/flowread.py` on the machine that will host your library gateway. Supply a JSON object of string values by setting `FLOWREAD_CONFIG` to its path. The OPDS feed and Tailscale login are required. Keep the private configuration and SQLite file outside the repo.
+Run `server/flowread.py` on the machine that will host your library gateway. Supply a JSON object of string values by setting `FLOWREAD_CONFIG` to its path. Supply an OPDS feed and choose either Tailscale sign-in or a gateway access key. Keep the private configuration and SQLite file outside the repo.
 
 | Variable | Value |
 | --- | --- |
 | `FLOWREAD_OPDS` | User-scoped Kavita OPDS feed or calibre Content server OPDS 1 feed |
 | `FLOWREAD_OPDS_USER`, `FLOWREAD_OPDS_PASSWORD` | Optional OPDS login, such as an authenticated calibre Content server account |
-| `FLOWREAD_TAILSCALE_LOGIN` | Exact Tailscale login authorized to use this library |
+| `FLOWREAD_TAILSCALE_LOGIN` | Exact Tailscale login for an instance behind Tailscale Serve |
+| `FLOWREAD_GATEWAY_TOKEN` | Random access key for an instance behind an HTTPS reverse proxy. Enter the same key in Wordperch Settings. |
 | `FLOWREAD_ALLOWED_ORIGINS` | Space-separated origins for the installed apps and hosted reader |
 | `FLOWREAD_DB` | Service database path |
 | `FLOWREAD_WEB_ROOT` | Optional built `dist` directory for the hosted standalone reader |
@@ -65,6 +78,8 @@ FLOWREAD_CONFIG=/path/to/private-config.json python3 server/flowread.py
 # In another terminal
 tailscale serve --bg --set-path=/flowread http://127.0.0.1:8785
 ```
+
+For access-key authentication, put the loopback service behind an HTTPS reverse proxy. Leave `FLOWREAD_TAILSCALE_LOGIN` unset unless Tailscale Serve is the proxy. The public HTTPS listener needs to pass through the `Authorization` header. Set `FLOWREAD_ALLOWED_ORIGINS` to the phone app or Even WebView origin, and include the gateway's HTTPS origin if you use the hosted reader. Give each library owner a separate gateway instance and database. Credentials for the upstream Kavita or Calibre OPDS feed stay in the gateway configuration.
 
 ### calibre Content server
 

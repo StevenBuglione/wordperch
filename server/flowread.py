@@ -1,5 +1,6 @@
-"""Private Wordperch gateway. Run behind Tailscale Serve on loopback."""
+"""Private Wordperch gateway. Run on loopback behind an HTTPS proxy or Tailscale Serve."""
 import hashlib
+import hmac
 import io
 import json
 import math
@@ -25,9 +26,10 @@ if config_path := os.environ.get("FLOWREAD_CONFIG"):
 OPDS = os.environ["FLOWREAD_OPDS"]
 OPDS_USER = os.environ.get("FLOWREAD_OPDS_USER")
 OPDS_PASSWORD = os.environ.get("FLOWREAD_OPDS_PASSWORD", "")
-TAILSCALE_LOGIN = os.environ["FLOWREAD_TAILSCALE_LOGIN"].strip()
-if not TAILSCALE_LOGIN:
-    raise ValueError("Configure the Tailscale login allowed to access Wordperch")
+TAILSCALE_LOGIN = os.environ.get("FLOWREAD_TAILSCALE_LOGIN", "").strip()
+GATEWAY_TOKEN = os.environ.get("FLOWREAD_GATEWAY_TOKEN", "").strip()
+if not TAILSCALE_LOGIN and not GATEWAY_TOKEN:
+    raise ValueError("Configure FLOWREAD_TAILSCALE_LOGIN or FLOWREAD_GATEWAY_TOKEN")
 ALLOWED_ORIGINS = set(os.environ.get("FLOWREAD_ALLOWED_ORIGINS", "capacitor://localhost").split())
 VOICE_EXECUTABLE = os.environ.get("FLOWREAD_VOICE_EXECUTABLE")
 VOICE_MODEL = os.environ.get("FLOWREAD_VOICE_MODEL")
@@ -267,6 +269,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         self.dispatch("POST")
 
+    def authorized(self):
+        # A trusted Tailscale Serve proxy strips incoming identity headers and sets its own.
+        if TAILSCALE_LOGIN and self.headers.get_all("Tailscale-User-Login") == [TAILSCALE_LOGIN]:
+            return True
+        authorization = self.headers.get_all("Authorization", [])
+        return bool(GATEWAY_TOKEN and len(authorization) == 1 and
+                    hmac.compare_digest(authorization[0].encode(), ("Bearer " + GATEWAY_TOKEN).encode()))
+
     def dispatch(self, method):
         try:
             path = url.urlsplit(self.path)
@@ -275,8 +285,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reader_asset(path.path.removeprefix("/reader/"))
             if path.path == "/health" and method == "GET":
                 return self.respond(200, {"ok": True})
-            # Tailscale Serve strips client-supplied identity headers before setting these.
-            if self.headers.get_all("Tailscale-User-Login") != [TAILSCALE_LOGIN]:
+            if not self.authorized():
+                if GATEWAY_TOKEN:
+                    return self.respond(401, {"error": "Enter a valid gateway access key in Wordperch settings."})
                 return self.respond(403, {"error": "Connect to Tailscale with your library owner's account."})
             origin = self.headers.get("Origin")
             if (origin is not None and origin not in ALLOWED_ORIGINS) or (

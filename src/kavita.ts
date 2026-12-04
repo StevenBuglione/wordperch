@@ -3,7 +3,7 @@ import { parseEpub } from './epub'
 import type { Book, BookInput } from './library'
 import type { WordPosition } from './words'
 
-export type Connection = {url: string}
+export type Connection = {url: string; accessKey?: string}
 export type CatalogEntry = {id: string; title: string; author: string; cover: boolean}
 export type Locator = WordPosition & {
   id: string; edition: string; spine: number; fraction: number;
@@ -24,28 +24,34 @@ export class GatewayError extends Error {
 
 export class Gateway {
   readonly url: string
+  private readonly accessKey?: string
   constructor(connection: Connection) {
     const endpoint = new URL(connection.url)
-    if (endpoint.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(endpoint.hostname)) {
+    const localDevelopment = endpoint.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(endpoint.hostname)
+    if (endpoint.protocol !== 'https:' && !localDevelopment) {
       throw new Error('Use the private HTTPS address for your library.')
     }
     if (endpoint.username || endpoint.password || endpoint.search || endpoint.hash) throw new Error('Use the library address only.')
     this.url = endpoint.href.replace(/\/$/, '')
+    this.accessKey = connection.accessKey
   }
 
   private async request(path: string, body?: object, timeout = 15000, signal?: AbortSignal) {
     const cancellation = AbortSignal.timeout(timeout)
     const audio = body instanceof ArrayBuffer
+    const headers = new Headers()
+    if (body) headers.set('Content-Type', audio ? 'application/octet-stream' : 'application/json')
+    if (this.accessKey) headers.set('Authorization', 'Bearer ' + this.accessKey)
     const response = await fetch(this.url + path, {
       method: body ? 'POST' : 'GET',
-      headers: body ? {'Content-Type': audio ? 'application/octet-stream' : 'application/json'} : undefined,
+      headers,
       body: audio ? body : body ? JSON.stringify(body) : undefined,
       signal: signal ? AbortSignal.any([signal, cancellation]) : cancellation,
       credentials: 'omit', redirect: 'error',
     })
     if (!response.ok) {
       const {error, exact} = await response.json().catch(() => ({}))
-      throw new GatewayError(error ?? 'Could not reach the library.', response.status, exact)
+      throw new GatewayError(error ?? (response.status === 401 ? 'Check your gateway access key.' : 'Could not reach the library.'), response.status, exact)
     }
     return response
   }
