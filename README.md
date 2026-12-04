@@ -2,7 +2,7 @@
 
 Wordperch is an EPUB reader for iPhone, Even G2 glasses, and the R1 ring. Read a page on your phone or see one word at a time on your glasses. Browse and download from a self-hosted Kavita library or import EPUBs on the iPhone. Wordperch saves downloaded books and your reading position for offline use.
 
-The iPhone view shows a reading page with the active word highlighted, a chapter picker, text sizing, page swipes, speed controls, and chapter and book estimates. On the glasses, one word at a time appears at the selected size with a bold focus letter. The pause screen labels the target WPM and the recent pace accepted by the Even bridge. Time estimates use the slower measured pace when available. A private library service lets the standalone app follow the active glasses session. It also keeps an exact Wordperch bookmark for each book edition and syncs a section-level position to Kavita through its existing KOReader endpoint.
+The iPhone view shows a reading page with the active word highlighted, a chapter picker, text sizing, page swipes, speed controls, and chapter and book estimates. At up to 400 WPM the glasses show one centered word at your selected size with a bold focus letter. Above 400 WPM, fast mode uses the centered built-in glasses font. Returning to 400 WPM or lower restores your selected size. The pause screen labels the target WPM and the recent pace accepted by the Even bridge. Time estimates use the slower measured pace when available. A private library service lets the standalone app follow the active glasses session. It also keeps an exact Wordperch bookmark for each book edition and syncs a section-level position to Kavita through its existing KOReader endpoint.
 
 On the glasses, tap to play or pause. During playback, scroll up to add 10 WPM and down to subtract 10. While paused, scroll to browse words. Choose **Reading speed** or **Text size** from the glasses menu, scroll to adjust it, and tap to return. **Search by voice** records one short title or author query. Tap to submit early, then scroll through the matches and tap a book to open it.
 
@@ -12,7 +12,7 @@ If you deploy the included Even widget, it shows your last synced book, chapter,
 
 ## Test 505 WPM on the glasses
 
-Open **505 WPM test** in the glasses menu. Scroll on the R1 to preview a size, lock the iPhone, and tap the ring to start. The run sends 505 numbered words using the reader’s styled renderer and playback clock. At target pace it lasts about one minute. A tap ends the run early. Tap again from the result to return to your book or library. Your reading speed and bookmark belong to your book.
+Open **505 WPM test** in the glasses menu. Lock the iPhone and tap the R1 to start. The run sends 505 numbered words using the same built-in font and playback clock as a book set to 505 WPM. At target pace it lasts about one minute. A tap ends the run early. Tap again from the result to return to your book or library. Your reading speed and bookmark belong to your book.
 
 The glasses show the number of accepted updates, average accepted WPM, 95th-percentile gap and longest gap. **Last 505 WPM test** at the bottom of the Even app’s phone view saves the latest report locally. To measure visible WPM, use another camera at 120 fps or higher to record through a lens. Check that 001 through 505 appear in order, then divide 30,240 by the seconds between the first appearances of 001 and 505. Use the original recording timestamps. A long hold or a missing number is evidence even when the average looks good.
 

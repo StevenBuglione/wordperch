@@ -5,6 +5,12 @@ export const WORD_SIZES = [30, 40, 48, 56] as const
 export type WordSize = typeof WORD_SIZES[number]
 export const DEFAULT_WORD_SIZE = 40
 
+export const STYLED_WPM_LIMIT = 400
+
+export function glassesPlaybackSize(wpm: number, preferred: WordSize): WordSize | undefined {
+  return wpm > STYLED_WPM_LIMIT ? undefined : preferred
+}
+
 export function wordImageBounds(size: WordSize) {
   const width = [176, 216, 256, 288][WORD_SIZES.indexOf(size)]
   const height = Math.ceil((size + 8) / 4) * 4

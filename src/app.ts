@@ -12,7 +12,7 @@ import { startCadence } from './cadence'
 import { createPaceTest, paceReportLines } from './pace-test'
 import { APP_VERSION } from './version'
 import { readingIndex, readingWords, wordPosition, type ReadingWords } from './words'
-import { DEFAULT_WORD_SIZE, WORD_SIZES, type WordSize } from './word-image'
+import { DEFAULT_WORD_SIZE, glassesPlaybackSize, STYLED_WPM_LIMIT, WORD_SIZES, type WordSize } from './word-image'
 import { readLaunchBook, writeLaunchBook } from './launch-book'
 
 type Active = {book: Book; reader: Reader; words: ReadingWords} & ReturnType<typeof bookLayout>
@@ -95,7 +95,8 @@ export function mount({native}: {native: boolean}) {
         <section class="transport" aria-label="Playback">
           <div class="statistics"><span id="chapter-progress"></span><span id="book-progress"></span></div>
           <div class="transport-row"><button id="rewind" aria-label="Previous sentence">Back a sentence</button><button id="play" class="primary">Play</button><button id="advance" aria-label="Next sentence">Next sentence</button></div>
-          <div class="pace"><button id="slower" aria-label="Slower">−</button><input id="wpm" type="number" min="100" max="600" step="10" aria-label="Words per minute"><span>WPM</span><button id="faster" aria-label="Faster">+</button><button id="type-size" aria-label="Change text size">Aa</button></div>
+          <div class="pace"><button id="slower" aria-label="Slower">−</button><input id="wpm" type="number" min="100" max="600" step="1" aria-label="Words per minute"><span>WPM</span><button id="faster" aria-label="Faster">+</button><button id="type-size" aria-label="Change text size">Aa</button></div>
+          <p class="status" id="glasses-speed-note" role="status"></p>
           <p class="status" id="reader-status" role="status"></p>
         </section>
       </section>
@@ -144,7 +145,7 @@ export function mount({native}: {native: boolean}) {
   let pickerScope: ShelfScope = 'all'
   let spokenQuery: string | undefined
   let voiceOverlay: HeadsetFrame | undefined
-  let adjustment: {kind: GlassesAdjustment; resume: boolean} | undefined
+  let adjustment: {kind: GlassesAdjustment; resume: boolean; enteringFast?: boolean} | undefined
   const rememberedSize = read<WordSize>(GLASSES_WORD_SIZE_PREF, DEFAULT_WORD_SIZE)
   let glassesWordSize = WORD_SIZES.includes(rememberedSize) ? rememberedSize : DEFAULT_WORD_SIZE
   let defaultGlassesWpm = clampWpm(read(GLASSES_WPM_PREF, DEFAULT_WPM))
@@ -640,6 +641,11 @@ export function mount({native}: {native: boolean}) {
     el('play').textContent = playlist ? 'Pause' : state.complete ? 'Read again' : 'Play'
     el<HTMLButtonElement>('play').disabled = following
     if (document.activeElement !== wpm) wpm.value = String(state.wpm)
+    const speedNote = el('glasses-speed-note')
+    const hint = output || following
+      ? state.wpm > STYLED_WPM_LIMIT ? 'Fast mode on glasses · Built-in font' : `Glasses enter fast mode above ${STYLED_WPM_LIMIT} WPM.`
+      : ''
+    if (speedNote.textContent !== hint) speedNote.textContent = hint
     el('chapter-progress').textContent = chapter ? `Chapter ${Math.round(100 * (1 - chapterLeft / Math.max(1, chapter.wordCount)))}% · ${duration(chapterLeft, state.wpm)} left` : ''
     el('book-progress').textContent = `Book ${Math.round(100 * (1 - bookLeft / Math.max(1, state.totalWords)))}% · ${duration(bookLeft, state.wpm)} left`
     viewPage(force)
@@ -688,10 +694,16 @@ export function mount({native}: {native: boolean}) {
   }
 
   function adjustmentFrame(): HeadsetFrame | undefined {
-    if (adjustment?.kind === 'text-size') return {word: 'Reading', wordSize: glassesWordSize, titles: 'Text size',
-      status: `${glassesWordSize} px · Scroll to adjust · Tap done`}
-    if (adjustment?.kind === 'reading-speed') return {word: `${active?.reader.getState().wpm ?? defaultGlassesWpm} WPM`, titles: 'Reading speed',
-      status: 'Scroll to adjust · Tap done'}
+    if (!adjustment) return
+    const speed = active?.reader.getState().wpm ?? defaultGlassesWpm
+    if (adjustment.kind === 'text-size') {
+      const range = speed > STYLED_WPM_LIMIT ? ` at up to ${STYLED_WPM_LIMIT} WPM` : ''
+      return {word: 'Reading', wordSize: glassesWordSize, titles: 'Text size',
+        status: `${glassesWordSize} px${range}\nScroll to adjust · Tap done`}
+    }
+    const font = speed > STYLED_WPM_LIMIT ? 'Fast mode · Built-in font' : `Fast mode above ${STYLED_WPM_LIMIT} WPM`
+    return {word: `${speed} WPM`, titles: adjustment.enteringFast ? 'Entering fast mode' : 'Reading speed',
+      status: `${font}\nScroll to adjust · Tap done`}
   }
 
   function mirrorReading({book, reader, words}: Active, playing: boolean) {
@@ -715,7 +727,7 @@ export function mount({native}: {native: boolean}) {
     const pace = actual ? `${actual} WPM sent · ${state.wpm} target` : `${state.wpm} WPM target`
     const status = playing ? '' : `${mode} · ${pace}\n${remaining}`
     const titles = playing ? '' : [book.title, chapter?.title].filter(Boolean).join('\n')
-    return {word: state.frame.current ?? 'Wordperch', status, titles, wordSize: glassesWordSize,
+    return {word: state.frame.current ?? 'Wordperch', status, titles, wordSize: glassesPlaybackSize(state.wpm, glassesWordSize),
       nextWord: playing ? state.frame.next : undefined}
   }
 
@@ -942,13 +954,7 @@ export function mount({native}: {native: boolean}) {
         if (paceTest.phase() === 'closed') await publish()
         return
       }
-      if (command === 'advance' || command === 'rewind') {
-        if (paceTest.phase() === 'ready') {
-          changeWordSize(command === 'rewind' ? 1 : -1)
-          await paceTest.ready(glassesWordSize)
-        }
-        return
-      }
+      if (command === 'advance' || command === 'rewind') return
       paceTest.close()
     }
     if (glasses && command === 'toggle' && resumeStatus && !downloading && !adjustment && !voiceOverlay) {
@@ -980,13 +986,18 @@ export function mount({native}: {native: boolean}) {
         if (adjustment.kind === 'text-size') {
           changeWordSize(direction)
           measuredPace = undefined
-        } else if (active) {
-          active.reader.actions.adjustWpm(direction * WPM_STEP)
-          draw()
-          saveInBackground()
         } else {
-          defaultGlassesWpm = clampWpm(defaultGlassesWpm + direction * WPM_STEP)
-          write(GLASSES_WPM_PREF, defaultGlassesWpm)
+          const previous = active?.reader.getState().wpm ?? defaultGlassesWpm
+          const speed = clampWpm(previous + direction * WPM_STEP)
+          adjustment.enteringFast = previous <= STYLED_WPM_LIMIT && speed > STYLED_WPM_LIMIT
+          if (active) {
+            active.reader.actions.adjustWpm(speed - previous)
+            draw()
+            saveInBackground()
+          } else {
+            defaultGlassesWpm = speed
+            write(GLASSES_WPM_PREF, speed)
+          }
         }
         await publish().catch(pauseOnError)
         return
@@ -1090,6 +1101,10 @@ export function mount({native}: {native: boolean}) {
     else if (command === 'slower') active.reader.actions.adjustWpm(-WPM_STEP)
     else if (command === 'faster') active.reader.actions.adjustWpm(WPM_STEP)
     else stop()
+    await publishReaderChange()
+  }
+
+  async function publishReaderChange() {
     stopClock()
     draw()
     await publish().catch(pauseOnError)
@@ -1191,13 +1206,12 @@ export function mount({native}: {native: boolean}) {
     const word = (event.target as HTMLElement).closest<HTMLElement>('[data-index]')
     if (word) void seek(Number(word.dataset.index))
   }
-  wpm.onchange = () => {
+  wpm.onchange = async () => {
     if (!active || following) return
     readerEdits += 1
-    active.reader.actions.adjustWpm(Number(wpm.value) - active.reader.getState().wpm)
-    draw()
-    schedule()
-    saveInBackground()
+    const state = active.reader.actions.adjustWpm(Number(wpm.value) - active.reader.getState().wpm)
+    wpm.value = String(state.wpm)
+    await publishReaderChange()
   }
   el('connection').onclick = () => {
     el<HTMLInputElement>('server').value = profile?.url ?? FALLBACK_URL

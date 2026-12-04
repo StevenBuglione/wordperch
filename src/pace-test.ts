@@ -1,6 +1,6 @@
 import { startCadence } from './cadence'
 import type { HeadsetFrame } from './app'
-import type { WordSize } from './word-image'
+import { glassesPlaybackSize, type WordSize } from './word-image'
 
 export const PACE_WPM = 505
 export const PACE_WORDS = 505
@@ -13,7 +13,7 @@ export function paceWord(index: number) {
 type Outcome = 'Complete' | 'Stopped' | 'Disconnected' | 'Display error'
 type Phase = 'closed' | 'ready' | 'running' | 'result'
 export type PaceReport = {
-  outcome: Outcome; size: WordSize; count: number; rate: number | null
+  outcome: Outcome; size?: WordSize; count: number; rate: number | null
   elapsedMs: number; p95GapMs: number | null; maxGapMs: number | null; p95SendMs: number | null
 }
 
@@ -24,7 +24,7 @@ function p95(values: number[]) {
 
 export function paceReportLines(report: PaceReport) {
   const {outcome, size, count, rate, p95GapMs, maxGapMs} = report
-  const lines = [outcome + ' · ' + size + ' px', count + '/' + PACE_WORDS + ' accepted']
+  const lines = [outcome + ' · ' + (size === undefined ? 'Fast mode' : size + ' px'), count + '/' + PACE_WORDS + ' accepted']
   if (rate !== null) lines.push(rate.toFixed(1) + ' WPM accepted')
   if (p95GapMs !== null) lines.push('Gap P95 ' + p95GapMs + ' · Max ' + maxGapMs + ' ms')
   return lines
@@ -33,7 +33,7 @@ export function paceReportLines(report: PaceReport) {
 export function createPaceTest(show: (frame: HeadsetFrame) => Promise<void>, save: (report: PaceReport) => void) {
   let phase: Phase = 'closed'
   let generation = 0
-  let size: WordSize = 40
+  let size: WordSize | undefined
   let accepted: number[] = []
   let sends: number[] = []
   let cancel: (() => void) | undefined
@@ -60,11 +60,11 @@ export function createPaceTest(show: (frame: HeadsetFrame) => Promise<void>, sav
   }
 
   async function ready(selected: WordSize) {
-    size = selected
+    size = glassesPlaybackSize(PACE_WPM, selected)
     phase = 'ready'
     try {
-      await show({word: 'Ready', wordSize: size, titles: '505 WPM test · ' + size + ' px',
-        status: 'Scroll for size · Lock iPhone\nTap ring to start'})
+      await show({word: 'Ready', wordSize: size, titles: '505 WPM test',
+        status: 'Fast mode · Built-in font\nLock iPhone · Tap ring to start'})
     } catch { await result('Display error') }
   }
 
@@ -105,7 +105,6 @@ export function createPaceTest(show: (frame: HeadsetFrame) => Promise<void>, sav
   return {
     phase: () => phase,
     async open(selected: WordSize) { close(); accepted = []; sends = []; await ready(selected) },
-    ready,
     async tap() {
       if (phase === 'ready') await start()
       else if (phase === 'running') await result('Stopped')
