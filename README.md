@@ -10,6 +10,12 @@ Wordperch opens at your last saved word on the glasses. It can recover your late
 
 If you deploy the included Even widget, it shows your last synced book, chapter, and percent read. The expanded card also shows up to two other recently read books. After installing your Even build, assign R1’s long press to Wordperch in **Settings → Gesture Customization → Long-press → Ring**. Hold R1 to open your saved position.
 
+## Test 505 WPM on the glasses
+
+Open **505 WPM test** in the glasses menu. Scroll on the R1 to preview a size, lock the iPhone, and tap the ring to start. The run sends 505 numbered words using the reader’s styled renderer and playback clock. At target pace it lasts about one minute. A tap ends the run early. Tap again from the result to return to your book or library. Your reading speed and bookmark belong to your book.
+
+The glasses show the number of accepted updates, average accepted WPM, 95th-percentile gap and longest gap. **Last 505 WPM test** at the bottom of the Even app’s phone view saves the latest report locally. To measure visible WPM, use another camera at 120 fps or higher to record through a lens. Check that 001 through 505 appear in order, then divide 30,240 by the seconds between the first appearances of 001 and 505. Use the original recording timestamps. A long hold or a missing number is evidence even when the average looks good.
+
 ## Open the standalone home-screen build
 
 Connect your iPhone to Tailscale with your library account. In Safari, open the private `/flowread/reader/` address and use **Share → Add to Home Screen**. Wordperch loads your library automatically. The home-screen reader stores its interface and downloaded books locally so it can reopen without a network connection.

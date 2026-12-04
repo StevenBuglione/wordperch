@@ -20,6 +20,7 @@ describe('EvenHub input mapping', () => {
     expect(actionForEvenHubEvent({ menuItemClickEvent: { itemID: 5 } } as EvenHubEvent)).toBe('text-size')
     expect(actionForEvenHubEvent({ menuItemClickEvent: { itemID: 3 } } as EvenHubEvent)).toBe('chapters')
     expect(actionForEvenHubEvent({ menuItemClickEvent: { itemID: 4 } } as EvenHubEvent)).toBe('library')
+    expect(actionForEvenHubEvent({ menuItemClickEvent: { itemID: 11 } } as EvenHubEvent)).toBe('pace-test')
     expect(actionForEvenHubEvent({ menuItemClickEvent: { itemID: 10 } } as EvenHubEvent)).toBe('voice-search')
     expect(actionForEvenHubEvent({ sysEvent: { eventType: OsEventTypeList.SYSTEM_EXIT_EVENT } } as EvenHubEvent)).toBe('cleanup')
   })

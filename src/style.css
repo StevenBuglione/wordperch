@@ -96,3 +96,6 @@ dialog .primary, .chapter-button { width: 100%; }
 #end-mirror { min-height: 33px; padding: 3px 10px; font-size: 13px; }
 #playing-word { font-size: 36px; }
 .focus-letter { font-weight: 800; }
+.pace-result { padding: 10px 18px; font-size: 14px; }
+.pace-result summary { cursor: pointer; }
+#pace-report { white-space: pre-line; }

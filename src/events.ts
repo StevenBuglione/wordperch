@@ -2,7 +2,7 @@ import { OsEventTypeList, type EvenHubEvent } from '@evenrealities/even_hub_sdk'
 
 export type ReaderEventAction =
   'toggle' | 'rewind' | 'advance' | 'chapters' | 'library' | 'recent' | 'downloaded' |
-  'browse' | 'resume-book' | 'reading-speed' | 'text-size' | 'voice-search' | 'pause' | 'exit' | 'cleanup'
+  'pace-test' | 'browse' | 'resume-book' | 'reading-speed' | 'text-size' | 'voice-search' | 'pause' | 'exit' | 'cleanup'
 
 const MENU_ACTIONS: Record<number, ReaderEventAction> = {
   1: 'reading-speed',
@@ -14,6 +14,7 @@ const MENU_ACTIONS: Record<number, ReaderEventAction> = {
   8: 'browse',
   9: 'resume-book',
   10: 'voice-search',
+  11: 'pace-test',
 }
 
 export function actionForEvenHubEvent(event: EvenHubEvent): ReaderEventAction | null {

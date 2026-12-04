@@ -34,6 +34,7 @@ export async function connectGlasses(app: FlowReadApp) {
     new MenuItemProperty({itemName: 'Search by voice', itemID: 10}),
     new MenuItemProperty({itemName: 'Reading speed', itemID: 1}),
     new MenuItemProperty({itemName: 'Text size', itemID: 5}),
+    new MenuItemProperty({itemName: '505 WPM test', itemID: 11}),
     new MenuItemProperty({itemName: 'Contents', itemID: 3}),
     new MenuItemProperty({itemName: 'Library', itemID: 4}),
     new MenuItemProperty({itemName: 'History', itemID: 6}),
@@ -219,7 +220,7 @@ export async function connectGlasses(app: FlowReadApp) {
   bridge.onEvenHubEvent((input: EvenHubEvent) => {
     if (input.audioEvent) { voice.receive(input.audioEvent); return }
     if (input.sysEvent?.eventType === OsEventTypeList.FOREGROUND_ENTER_EVENT && connected) {
-      if (!displayFailed) void enqueue(last).catch(() => {})
+      if (!displayFailed && !app.paceTestRunning()) void enqueue(last).catch(() => {})
       app.reconnectNetwork()
       return
     }

@@ -8,6 +8,8 @@ import { focusParts } from './focus'
 import { progressFromReader, shouldSaveProgress } from './progress'
 import { matchSpokenBooks, shelfItems, shelfLabels, viewShelf, type ShelfScope, type ShelfSort } from './shelf'
 import { pageAt, paginate } from './pages'
+import { startCadence } from './cadence'
+import { createPaceTest, paceReportLines } from './pace-test'
 import { APP_VERSION } from './version'
 import { readingIndex, readingWords, wordPosition, type ReadingWords } from './words'
 import { DEFAULT_WORD_SIZE, WORD_SIZES, type WordSize } from './word-image'
@@ -17,7 +19,7 @@ type Active = {book: Book; reader: Reader; words: ReadingWords} & ReturnType<typ
 export type HeadsetFrame = {word: string; status: string; titles?: string; lines?: string[]; wordSize?: WordSize; nextWord?: string | null}
 type Output = (frame: HeadsetFrame) => Promise<void>
 type GlassesAdjustment = 'reading-speed' | 'text-size'
-type Action = 'toggle' | 'slower' | 'faster' | 'rewind' | 'advance' | 'chapters' | 'library' | 'recent' | 'downloaded' | 'browse' | 'resume-book' | 'pause' | 'exit' | GlassesAdjustment
+type Action = 'pace-test' | 'toggle' | 'slower' | 'faster' | 'rewind' | 'advance' | 'chapters' | 'library' | 'recent' | 'downloaded' | 'browse' | 'resume-book' | 'pause' | 'exit' | GlassesAdjustment
 const PAGE_WORDS = 270
 const BROWSE_WORDS = 50
 const GLASSES_ROWS = 4
@@ -97,6 +99,7 @@ export function mount({native}: {native: boolean}) {
           <p class="status" id="reader-status" role="status"></p>
         </section>
       </section>
+      <details class="pace-result" id="pace-result" hidden><summary>Last 505 WPM test</summary><p id="pace-report"></p></details>
       <dialog id="setup"><form id="connection-form">
         <header><h2>Connect Kavita</h2><button type="button" id="close-setup" class="quiet">Close</button></header>
         <label>Private library address<input id="server" type="url" required placeholder="https://library.example.ts.net" autocomplete="url"></label>
@@ -148,7 +151,7 @@ export function mount({native}: {native: boolean}) {
   let shelfScope: ShelfScope = 'all'
   let shelfSort = read<ShelfSort>('flowread.shelf-sort', 'title')
   let shelfLayout = read<'list' | 'grid'>('flowread.shelf-layout', 'list')
-  let timer: number | undefined
+  let cancelCadence: (() => void) | undefined
   let tickSequence = 0
   let measuredPace: {target: number; sent: number} | undefined
   let displayError: string | undefined
@@ -167,6 +170,24 @@ export function mount({native}: {native: boolean}) {
   let fontScale = read('flowread.font-scale', 0)
   const getBook = (id: string) => books.find(book => book.kavitaId === id && book.source === gateway?.url) ??
     (launchCopy?.kavitaId === id && launchCopy.source === gateway?.url ? launchCopy : undefined)
+
+  const reportKey = 'flowread.pace-test.result.v1'
+  function showPaceReport(text: string) {
+    el('pace-result').hidden = !text
+    el('pace-report').textContent = text
+  }
+  showPaceReport(read(reportKey, ''))
+  const paceTest = createPaceTest(frame => {
+    if (!output) return Promise.reject(new Error('Glasses disconnected'))
+    return output(frame)
+  }, report => {
+    const lines = [APP_VERSION + ' · ' + new Date().toLocaleString(), ...paceReportLines(report)]
+    if (report.rate !== null) lines.push((report.elapsedMs / 1000).toFixed(2) + ' s from first to last acceptance')
+    if (report.p95SendMs !== null) lines.push('Bridge response P95 ' + report.p95SendMs + ' ms')
+    const text = lines.join('\n')
+    showPaceReport(text)
+    try { write(reportKey, text) } catch { /* Keep the result available in this session. */ }
+  })
 
   function updateFont() {
     article.style.fontSize = `${20 + fontScale * 2}px`
@@ -650,7 +671,7 @@ export function mount({native}: {native: boolean}) {
   }
 
   async function publish() {
-    if (!output) return
+    if (paceTest.phase() !== 'closed' || !output) return
     const session = active
     const playing = playlist
     const generation = tickSequence
@@ -712,8 +733,8 @@ export function mount({native}: {native: boolean}) {
 
   function stopClock() {
     tickSequence += 1
-    if (timer !== undefined) window.clearTimeout(timer)
-    timer = undefined
+    cancelCadence?.()
+    cancelCadence = undefined
   }
 
   function stop() {
@@ -737,21 +758,9 @@ export function mount({native}: {native: boolean}) {
     const generation = tickSequence
     const {baseDwellMs: dwell, wpm} = session.reader.getState()
     const recentSends = [performance.now()]
-    let deadline = recentSends[0] + dwell
-    let earliestSend = deadline
     measuredPace = undefined
-
-    function arm() {
-      const wait = Math.max(deadline, earliestSend) - performance.now()
-      if (wait <= 2) queueMicrotask(() => void advance())
-      else timer = window.setTimeout(() => void advance(), wait)
-    }
-
-    const advance = async () => {
-      if (generation !== tickSequence || session !== active) return
-      timer = undefined
-      const started = performance.now()
-      if (started < Math.max(deadline, earliestSend) - 2) { arm(); return }
+    cancelCadence = startCadence(dwell, async () => {
+      if (generation !== tickSequence || session !== active) return false
       const previous = session.reader.getState().index
       const state = session.reader.tick()
       if (state.complete) playlist = false
@@ -762,9 +771,9 @@ export function mount({native}: {native: boolean}) {
           session.reader.actions.jumpTo(previous)
           pauseOnError()
         }
-        return
+        return false
       }
-      if (session !== active || generation !== tickSequence) return
+      if (session !== active || generation !== tickSequence) return false
       if (state.complete) stop()
       else if (output) {
         recentSends.push(performance.now())
@@ -776,15 +785,8 @@ export function mount({native}: {native: boolean}) {
       }
       if (!output || !document.hidden) draw()
       if (shouldSaveProgress({force: false, complete: state.complete, index: state.index, lastSavedIndex: lastSaveIndex})) saveInBackground()
-      if (!state.complete) {
-        // Preserve the cadence through coarse lock-screen timer ticks. Space
-        // out late sends without moving the whole schedule after each delay.
-        deadline = Math.max(deadline + dwell, started - dwell)
-        earliestSend = started + dwell / 2
-        arm()
-      }
-    }
-    arm()
+      return !state.complete
+    })
   }
 
   function saveInBackground() {
@@ -916,7 +918,39 @@ export function mount({native}: {native: boolean}) {
     await publish().catch(() => {})
   }
 
+  function changeWordSize(direction: number) {
+    const index = WORD_SIZES.indexOf(glassesWordSize)
+    glassesWordSize = WORD_SIZES[Math.max(0, Math.min(WORD_SIZES.length - 1, index + direction))]
+    write(GLASSES_WORD_SIZE_PREF, glassesWordSize)
+  }
+
   async function action(command: Action, glasses = false) {
+    if (command === 'pace-test' && output) {
+      stop()
+      readerEdits++
+      cancelDownload()
+      adjustment = undefined
+      voiceOverlay = undefined
+      draw()
+      if (active) { mirrorReading(active, false); saveInBackground() }
+      await paceTest.open(glassesWordSize)
+      return
+    }
+    if (paceTest.phase() !== 'closed') {
+      if (command === 'toggle') {
+        await paceTest.tap()
+        if (paceTest.phase() === 'closed') await publish()
+        return
+      }
+      if (command === 'advance' || command === 'rewind') {
+        if (paceTest.phase() === 'ready') {
+          changeWordSize(command === 'rewind' ? 1 : -1)
+          await paceTest.ready(glassesWordSize)
+        }
+        return
+      }
+      paceTest.close()
+    }
     if (glasses && command === 'toggle' && resumeStatus && !downloading && !adjustment && !voiceOverlay) {
       if (resumeStatus === 'empty') { await back(); return }
       startupInteraction = false
@@ -944,9 +978,7 @@ export function mount({native}: {native: boolean}) {
       if (glasses && (command === 'rewind' || command === 'advance')) {
         const direction = command === 'rewind' ? 1 : -1
         if (adjustment.kind === 'text-size') {
-          const index = WORD_SIZES.indexOf(glassesWordSize)
-          glassesWordSize = WORD_SIZES[Math.max(0, Math.min(WORD_SIZES.length - 1, index + direction))]
-          write(GLASSES_WORD_SIZE_PREF, glassesWordSize)
+          changeWordSize(direction)
           measuredPace = undefined
         } else if (active) {
           active.reader.actions.adjustWpm(direction * WPM_STEP)
@@ -1272,6 +1304,7 @@ export function mount({native}: {native: boolean}) {
     },
     async action(command: Action) { startupInteraction = true; await action(command, true) },
     async startVoiceSearch() {
+      paceTest.close()
       startupInteraction = true
       cancelDownload()
       resumeStatus = undefined
@@ -1301,9 +1334,10 @@ export function mount({native}: {native: boolean}) {
       await publish()
     },
     cancelVoiceSearch() { voiceOverlay = undefined },
+    paceTestRunning() { return paceTest.phase() === 'running' },
     reportDisplayError(reason?: string) { displayError = reason },
     reconnectNetwork() { refreshIfStale() },
-    disconnect() { if (!output) return; output = null; cancelDownload(); voiceOverlay = undefined; adjustment = undefined; pauseOnError() },
+    disconnect() { if (!output) return; paceTest.close('Disconnected'); output = null; cancelDownload(); voiceOverlay = undefined; adjustment = undefined; pauseOnError() },
   }
 }
 
