@@ -1,0 +1,11 @@
+{
+  "id": "./",
+  "name": "Wordperch",
+  "short_name": "Wordperch",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f3eb",
+  "theme_color": "#f7f3eb",
+  "icons": [{"src": "./flowread-icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any"}]
+}

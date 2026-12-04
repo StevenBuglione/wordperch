@@ -1,0 +1,6 @@
+{
+  "appId": "com.wordperch.reader",
+  "appName": "Wordperch",
+  "webDir": "dist",
+  "ios": { "contentInset": "never" }
+}
