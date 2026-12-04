@@ -44,7 +44,7 @@ describe('speed reader', () => {
     expect(reader.actions.nextSentence().frame.current).toBe('Next')
   })
 
-  it('pauses and resumes, and clamps 25 WPM adjustments to 100..600', () => {
+  it('keeps the 100 WPM minimum and restores targets above 600', () => {
     const reader = createReader('one two three')
     reader.actions.adjustWpm(-1000)
     expect(reader.getState().wpm).toBe(100)
@@ -53,7 +53,10 @@ describe('speed reader', () => {
     expect(reader.getState().frame.current).toBe('one')
     reader.actions.resume()
     reader.actions.adjustWpm(1000)
-    expect(reader.getState().wpm).toBe(600)
+    expect(reader.getState().wpm).toBe(1100)
+    expect(createReader('one two three', reader.serialize()).getState().wpm).toBe(1100)
+    reader.actions.setWpm(1e30)
+    expect(reader.actions.setWpm(750).baseDwellMs).toBe(80)
     reader.tick()
     expect(reader.getState().frame.current).toBe('two')
   })

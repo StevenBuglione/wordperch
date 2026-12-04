@@ -7,8 +7,9 @@ export function startCadence(dwell: number, advance: () => Promise<boolean>) {
 
   function arm() {
     const wait = Math.max(deadline, earliest) - performance.now()
-    if (wait <= 2) queueMicrotask(() => void beat())
-    else timer = window.setTimeout(() => void beat(), wait)
+    // At sub-timer intervals, yield so input and pause events still run.
+    if (wait <= 2 && dwell > 2) queueMicrotask(() => void beat())
+    else timer = window.setTimeout(() => void beat(), Math.max(0, wait))
   }
 
   async function beat() {

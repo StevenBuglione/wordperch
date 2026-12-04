@@ -107,6 +107,8 @@ with tempfile.TemporaryDirectory() as tmp:
             edition = response.headers['X-FlowRead-Edition']
             assert edition == hashlib.sha256(data).hexdigest()
         locator={'edition':edition,'index':2,'spine':1,'fraction':.5,'wpm':330,'savedAt':2}
+        for invalid_wpm in (99, float('nan'), float('inf')):
+            rejected(400, '/progress/21', payload={**locator, 'wpm':invalid_wpm})
         with request('/progress/21',locator) as response:
             assert json.load(response)['kavitaSynced']
         assert writes[0]['progress'] == '#_doc_fragment_1'
@@ -119,10 +121,10 @@ with tempfile.TemporaryDirectory() as tmp:
             assert b64decode(widget['ring'], validate=True) != empty_ring
         with request('/books/22') as response:
             assert response.headers['X-FlowRead-Edition'] == edition
-        with request('/progress/22', {**locator, 'title': 'Second Book', 'chapter': 'Chapter 2\nThe River', 'savedAt': 3}): pass
+        with request('/progress/22', {**locator, 'wpm':1200, 'title': 'Second Book', 'chapter': 'Chapter 2\nThe River', 'savedAt': 3}): pass
         with request('/resume') as response:
             position = json.load(response)
-            assert (position['id'], position['edition'], position['index'], position['wpm']) == ('22', edition, 2, 330)
+            assert (position['id'], position['edition'], position['index'], position['wpm']) == ('22', edition, 2, 1200)
         with request('/widget') as response:
             widget = json.load(response)
             assert (widget['title'], widget['chapter'], widget['progress'], widget['recent']) == (
@@ -133,9 +135,10 @@ with tempfile.TemporaryDirectory() as tmp:
             assert error.code==409
         else:
             raise AssertionError('A stale checkpoint overwrote the new one')
-        with request('/session',{'id':'21','edition':edition,'index':2,'wpm':330,'active':True,'playing':True}): pass
+        with request('/session',{'id':'21','edition':edition,'index':2,'wpm':1200,'active':True,'playing':True}): pass
         with request('/session?after=0') as response:
-            assert json.load(response)['index']==2
+            frame = json.load(response)
+            assert (frame['index'], frame['wpm']) == (2, 1200)
         print('Passed: authenticated OPDS and EPUB retrieval, KOSync PUT, exact checkpoint, stale checkpoint rejection, live mirror relay, private dashboard data.')
     finally:
         server.terminate()

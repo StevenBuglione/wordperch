@@ -38,6 +38,7 @@ export type Reader = {
     tick: () => ReaderState
     pause: () => ReaderState
     resume: () => ReaderState
+    setWpm: (value: number) => ReaderState
     adjustWpm: (delta?: number) => ReaderState
     increaseWpm: () => ReaderState
     decreaseWpm: () => ReaderState
@@ -49,7 +50,6 @@ export type Reader = {
 }
 
 const MIN_WPM = 100
-const MAX_WPM = 600
 export const DEFAULT_WPM = 200
 
 export function createReader(text: string | ReadingWords, options: ReaderOptions | string = {}): Reader {
@@ -93,10 +93,11 @@ export function createReader(text: string | ReadingWords, options: ReaderOptions
   }
   const pause = (): ReaderState => { paused = true; return snapshot() }
   const resume = (): ReaderState => { paused = false; return snapshot() }
-  const adjustWpm = (delta = 25): ReaderState => {
-    wpm = clampWpm(wpm + delta)
+  const setWpm = (value: number): ReaderState => {
+    wpm = clampWpm(value)
     return snapshot()
   }
+  const adjustWpm = (delta = 25) => setWpm(wpm + delta)
   const restart = (): ReaderState => jumpTo(0)
   const sentenceEndsAt = (index: number) => isSentenceEnd(words[index] ?? '', words[index + 1])
   const jumpTo = (nextIndex: number): ReaderState => {
@@ -127,6 +128,7 @@ export function createReader(text: string | ReadingWords, options: ReaderOptions
       tick,
       pause,
       resume,
+      setWpm,
       adjustWpm,
       increaseWpm: () => adjustWpm(25),
       decreaseWpm: () => adjustWpm(-25),
@@ -157,7 +159,7 @@ function readResume(value: ReaderOptions['resume']): (Partial<ReaderSnapshot> & 
 }
 
 export function clampWpm(value: number): number {
-  return Math.min(MAX_WPM, Math.max(MIN_WPM, Number.isFinite(value) ? value : DEFAULT_WPM))
+  return Math.max(MIN_WPM, Number.isFinite(value) ? value : DEFAULT_WPM)
 }
 
 function clampInt(value: number, min: number, max: number): number {

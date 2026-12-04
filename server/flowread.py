@@ -2,6 +2,7 @@
 import hashlib
 import io
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -359,7 +360,7 @@ class Handler(BaseHTTPRequestHandler):
             value = self.payload()
             if (value["edition"] != entry["sha"] or not 1 <= value["spine"] <= entry["spine"]
                     or not 0 <= value["index"] <= 10_000_000 or not 0 <= value["fraction"] <= 1
-                    or not 100 <= value["wpm"] <= 600):
+                    or not math.isfinite(value["wpm"]) or value["wpm"] < 100):
                 raise ValueError
             db.execute("BEGIN IMMEDIATE")
             current = db.execute("SELECT payload FROM progress WHERE id = ?", (identifier,)).fetchone()

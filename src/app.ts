@@ -95,7 +95,7 @@ export function mount({native}: {native: boolean}) {
         <section class="transport" aria-label="Playback">
           <div class="statistics"><span id="chapter-progress"></span><span id="book-progress"></span></div>
           <div class="transport-row"><button id="rewind" aria-label="Previous sentence">Back a sentence</button><button id="play" class="primary">Play</button><button id="advance" aria-label="Next sentence">Next sentence</button></div>
-          <div class="pace"><button id="slower" aria-label="Slower">−</button><input id="wpm" type="number" min="100" max="600" step="1" aria-label="Words per minute"><span>WPM</span><button id="faster" aria-label="Faster">+</button><button id="type-size" aria-label="Change text size">Aa</button></div>
+          <div class="pace"><button id="slower" aria-label="Slower">−</button><input id="wpm" type="number" min="100" step="1" aria-label="Words per minute"><span>WPM</span><button id="faster" aria-label="Faster">+</button><button id="type-size" aria-label="Change text size">Aa</button></div>
           <p class="status" id="glasses-speed-note" role="status"></p>
           <p class="status" id="reader-status" role="status"></p>
         </section>
@@ -557,7 +557,7 @@ export function mount({native}: {native: boolean}) {
         if (openGeneration !== generation || readerEdits !== editsAtOpen || playlist || following) return
         if ((position.savedAt ?? 0) <= (state.savedAt ?? 0)) return
         reader.actions.jumpTo(readingIndex(words, position))
-        reader.actions.adjustWpm(position.wpm - reader.getState().wpm)
+        reader.actions.setWpm(position.wpm)
         reader.actions.pause()
         active!.book = {...active!.book, progress: position}
         draw(true)
@@ -991,7 +991,7 @@ export function mount({native}: {native: boolean}) {
           const speed = clampWpm(previous + direction * WPM_STEP)
           adjustment.enteringFast = previous <= STYLED_WPM_LIMIT && speed > STYLED_WPM_LIMIT
           if (active) {
-            active.reader.actions.adjustWpm(speed - previous)
+            active.reader.actions.setWpm(speed)
             draw()
             saveInBackground()
           } else {
@@ -1156,7 +1156,7 @@ export function mount({native}: {native: boolean}) {
           if (!following || active?.book.id !== local.id) await openBook(local, frame)
           else {
             active.reader.actions.jumpTo(readingIndex(active.words, frame))
-            active.reader.actions.adjustWpm(frame.wpm - active.reader.getState().wpm)
+            active.reader.actions.setWpm(frame.wpm)
             active.reader.actions.pause()
             playlist = frame.playing
             draw()
@@ -1209,7 +1209,7 @@ export function mount({native}: {native: boolean}) {
   wpm.onchange = async () => {
     if (!active || following) return
     readerEdits += 1
-    const state = active.reader.actions.adjustWpm(Number(wpm.value) - active.reader.getState().wpm)
+    const state = active.reader.actions.setWpm(Number(wpm.value))
     wpm.value = String(state.wpm)
     await publishReaderChange()
   }
