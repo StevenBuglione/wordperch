@@ -1,8 +1,12 @@
-"""Render the dashboard's progress ring around the FlowRead bookmark artwork."""
+"""Prepare dashboard book covers and retain the progress ring for older clients."""
 from base64 import b64encode
 from functools import lru_cache
 from math import atan2, hypot, tau
+from io import BytesIO
 from pathlib import Path
+import zipfile
+import xml.etree.ElementTree as ET
+from reader_epub import cover_paths, MAX_COVER
 from struct import pack
 from zlib import compress, crc32
 
@@ -34,3 +38,44 @@ def progress_ring(percent):
     png = (b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", pack(">IIBBBBB", SIZE, SIZE, 8, 0, 0, 0, 0))
            + png_chunk(b"IDAT", compress(rows)) + png_chunk(b"IEND", b""))
     return b64encode(png).decode("ascii")
+
+# Valid image binding that clears any previous edition when artwork is absent.
+EMPTY_COVER = b64encode(b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", pack(">IIBBBBB", 1, 1, 8, 0, 0, 0, 0))
+                        + png_chunk(b"IDAT", compress(b"\0\0")) + png_chunk(b"IEND", b"")).decode("ascii")
+
+
+def cover_payload(raw):
+    if not raw or len(raw) > MAX_COVER:
+        return None
+    try:
+        from PIL import Image, ImageOps
+    except ImportError:
+        # The Even widget host natively decodes and fits these formats.
+        supported = raw.startswith((b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF87a", b"GIF89a"))
+        return raw if len(raw) <= 160_000 and (supported or (raw[:4] == b"RIFF" and raw[8:12] == b"WEBP")) else None
+    try:
+        with Image.open(BytesIO(raw)) as cover:
+            if cover.width * cover.height > 32_000_000:
+                return None
+            cover = ImageOps.exif_transpose(cover).convert("RGBA")
+            cover.thumbnail((68, 100), Image.Resampling.LANCZOS)
+            tile = Image.new("L", (68, 100))
+            tile.paste(cover.convert("L"), ((68 - cover.width) // 2, (100 - cover.height) // 2), cover.getchannel("A"))
+            output = BytesIO()
+            tile.save(output, format="PNG")
+            return output.getvalue()
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return None
+
+
+def embedded_jacket(epub):
+    try:
+        with zipfile.ZipFile(BytesIO(epub)) as source:
+            for path in sorted(cover_paths(source)):
+                if path in source.namelist() and source.getinfo(path).file_size <= MAX_COVER:
+                    cover = cover_payload(source.read(path))
+                    if cover:
+                        return cover
+    except (OSError, KeyError, ValueError, ET.ParseError, zipfile.BadZipFile):
+        pass
+    return None

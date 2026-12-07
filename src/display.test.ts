@@ -18,3 +18,18 @@ describe('glasses word display', () => {
     expect(getTextWidth(centerGlassesText('ExtremelyLongWord'.repeat(16)))).toBeLessThanOrEqual(576)
   })
 })
+
+it('previews all smaller sizes and preserves a system-font choice across the fast-mode threshold',async()=>{
+  const {stepReadingSize,wordImageBounds,WORD_SIZES}=await import('./word-image')
+  expect(WORD_SIZES.filter(s=>s<30)).toEqual([16,20,24,28])
+  for(const size of WORD_SIZES){
+    const bounds=wordImageBounds(size)
+    expect(bounds.x+bounds.width/2).toBe(288)
+    expect(bounds.y+bounds.height/2).toBe(144)
+  }
+  expect(stepReadingSize(16,-1)).toBe('system')
+  expect(stepReadingSize('system',1)).toBe(16)
+  expect(glassesPlaybackSize(200,'system')).toBeUndefined()
+  expect(glassesPlaybackSize(401,16)).toBeUndefined()
+  expect(glassesPlaybackSize(400,16)).toBe(16)
+})

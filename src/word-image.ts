@@ -1,18 +1,25 @@
 import { zlibSync } from 'fflate'
 import { focusParts } from './focus'
 
-export const WORD_SIZES = [30, 40, 48, 56] as const
+export const WORD_SIZES = [16, 20, 24, 28, 30, 40, 48, 56] as const
 export type WordSize = typeof WORD_SIZES[number]
+export type ReadingSize = WordSize | 'system'
+export const READING_SIZES:readonly ReadingSize[] = ['system',...WORD_SIZES]
+export const INK_LABELS = ['Lowest','Dim','Soft','Standard'] as const
+export function stepReadingSize(size:ReadingSize,direction:number){
+  const index=READING_SIZES.indexOf(size)
+  return READING_SIZES[Math.max(0,Math.min(READING_SIZES.length-1,index+direction))]
+}
 export const DEFAULT_WORD_SIZE = 40
 
 export const STYLED_WPM_LIMIT = 400
 
-export function glassesPlaybackSize(wpm: number, preferred: WordSize): WordSize | undefined {
-  return wpm > STYLED_WPM_LIMIT ? undefined : preferred
+export function glassesPlaybackSize(wpm: number, preferred: ReadingSize): WordSize | undefined {
+  return preferred === 'system' || wpm > STYLED_WPM_LIMIT ? undefined : preferred
 }
 
 export function wordImageBounds(size: WordSize) {
-  const width = [176, 216, 256, 288][WORD_SIZES.indexOf(size)]
+  const width = [128, 144, 160, 176, 176, 216, 256, 288][WORD_SIZES.indexOf(size)]
   const height = Math.ceil((size + 8) / 4) * 4
   return {width, height, x: (576 - width) / 2, y: (288 - height) / 2}
 }
@@ -35,7 +42,7 @@ function pngChunk(type: string, data: Uint8Array) {
   return bytes
 }
 
-export function wordImageRenderer(size: WordSize) {
+export function wordImageRenderer(size: WordSize, ink = 4) {
   const {width, height} = wordImageBounds(size)
   const canvas = document.createElement('canvas')
   canvas.width = width
@@ -78,7 +85,7 @@ export function wordImageRenderer(size: WordSize) {
     const baseline = (height + top - bottom) / 2
     context!.fillStyle = '#000'
     context!.fillRect(0, 0, width, height)
-    context!.fillStyle = '#fff'
+    context!.fillStyle = ['#222','#555','#999','#fff'][ink-1] ?? '#fff'
     parts.forEach((part, index) => {
       context!.font = font(pixels, index)
       context!.fillText(part, x, baseline)

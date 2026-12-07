@@ -4,8 +4,9 @@ export type EpubChapter = { id: string; href: string; title: string; text: strin
 export type ContentsEntry = { title: string; startIndex: number; level: number }
 export type SpineStart = { spineIndex: number; startIndex: number }
 export type EpubBook = {
-  title: string; author: string; text: string; chapters: EpubChapter[];
+  title: string; author: string; authors?: string[]; genres?: string[]; text: string; chapters: EpubChapter[];
   contents: ContentsEntry[]; sections: CatalogChapter[]; spines: SpineStart[]; headings: number[];
+  cover?: Blob;
 }
 export type CatalogChapter = { title: string; startIndex: number; wordCount: number; frontMatter: boolean; spineIndex?: number }
 type NavLink = { title: string; href: string; level: number }
@@ -14,6 +15,7 @@ type DocumentPart = { title: string; text: string; source: string; heading?: num
 const decoder = new TextDecoder()
 const MAX_ARCHIVE_BYTES = 30 * 1024 * 1024
 const MAX_EXPANDED_TEXT_BYTES = 64 * 1024 * 1024
+const MAX_COVER_BYTES = 5 * 1024 * 1024
 const text = (bytes: Uint8Array) => decoder.decode(bytes)
 const attr = (s: string, name: string) => s.match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i'))?.slice(1).find(value => value !== undefined) ?? ''
 const unescape = (s: string) => s.replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/&#(x[\da-f]+|\d+);/gi, (entity, n: string) => {
@@ -96,7 +98,9 @@ export function parseEpub(buffer: ArrayBuffer): EpubBook {
   const opf = text(files[opfPath]); const base = directory(opfPath)
   const metadata = opf.match(/<metadata\b[\s\S]*?<\/metadata>/i)?.[0] ?? ''
   const title = htmlText(metadata.match(/<dc:title\b[^>]*>([\s\S]*?)<\/dc:title>/i)?.[1] ?? '')
-  const author = htmlText(metadata.match(/<dc:creator\b[^>]*>([\s\S]*?)<\/dc:creator>/i)?.[1] ?? '')
+  const authors = [...metadata.matchAll(/<dc:creator\b[^>]*>([\s\S]*?)<\/dc:creator>/gi)].map(m => htmlText(m[1])).filter(Boolean)
+  const genres = [...metadata.matchAll(/<dc:subject\b[^>]*>([\s\S]*?)<\/dc:subject>/gi)].map(m => htmlText(m[1])).filter(Boolean)
+  const author = authors[0] ?? ''
   const manifest = new Map<string, { href: string; media: string; properties: string }>()
   for (const m of opf.matchAll(/<item\b([^>]+)>/gi)) {
     const href = decode(unescape(attr(m[1], 'href')).split(/[?#]/, 1)[0])
@@ -105,6 +109,18 @@ export function parseEpub(buffer: ArrayBuffer): EpubBook {
       media: attr(m[1], 'media-type'),
       properties: attr(m[1], 'properties'),
     })
+  }
+  const coverId = [...metadata.matchAll(/<meta\b([^>]+)>/gi)]
+    .map(match => match[1]).find(tag => attr(tag, 'name').toLowerCase() === 'cover')
+  const coverItem = [...manifest.values()].find(item => item.properties.split(/\s+/).includes('cover-image')) ??
+    (coverId ? manifest.get(attr(coverId, 'content')) : undefined)
+  let cover: Blob | undefined
+  if (coverItem && /^image\/(?:jpeg|png|gif|webp|avif)$/i.test(coverItem.media)) {
+    const path = joinPath(base, coverItem.href)
+    try {
+      const image = unzipSync(new Uint8Array(buffer), {filter: file => file.name === path && file.originalSize <= MAX_COVER_BYTES})[path]
+      if (image?.length) cover = new Blob([new Uint8Array(image)], {type: coverItem.media.toLowerCase()})
+    } catch { /* A damaged cover should not make a readable EPUB fail to import. */ }
   }
   const spine = [...opf.matchAll(/<itemref\b([^>]+)>/gi)].map(m => attr(m[1], 'idref'))
   const targets = navigationTargets(opf, manifest, files, base)
@@ -157,7 +173,7 @@ export function parseEpub(buffer: ArrayBuffer): EpubBook {
     title, startIndex, level: chapters[index].heading ? chapters[index].heading! - topLevel : 0,
   }))
   const sections = toc.length ? readingSections(toc, fallback, startIndex) : fallback
-  return { title, author, chapters, contents, sections, spines, headings, text: chapters.map(c => c.text).join('\n\n') }
+  return { title, author, authors, genres, cover, chapters, contents, sections, spines, headings, text: chapters.map(c => c.text).join('\n\n') }
 }
 
 function readingSections(toc: ContentsEntry[], fallback: CatalogChapter[], total: number): CatalogChapter[] {

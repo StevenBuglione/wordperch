@@ -13,7 +13,7 @@ type Capture = {
   timer?: number
 }
 
-export function createVoiceSearch(bridge: EvenAppBridge, app: FlowReadApp) {
+export function createVoiceSearch(bridge: EvenAppBridge, app: FlowReadApp, idle = () => {}) {
   let capture: Capture | undefined
 
   async function finish() {
@@ -32,7 +32,7 @@ export function createVoiceSearch(bridge: EvenAppBridge, app: FlowReadApp) {
       if (!clip.abort.signal.aborted) await app.voiceError(error instanceof Error ? error.message : 'Try again.')
     } finally {
       clip.audio.fill(0)
-      if (capture === clip) capture = undefined
+      if (capture === clip) { capture = undefined; idle() }
     }
   }
 
@@ -59,6 +59,7 @@ export function createVoiceSearch(bridge: EvenAppBridge, app: FlowReadApp) {
           capture = undefined
           await bridge.audioControl(false).catch(() => {})
           await app.voiceError(error instanceof Error ? error.message : 'The glasses microphone could not open.')
+          idle()
         }
       }
     },
@@ -79,6 +80,7 @@ export function createVoiceSearch(bridge: EvenAppBridge, app: FlowReadApp) {
       window.clearTimeout(clip.timer)
       app.cancelVoiceSearch()
       await bridge.audioControl(false).catch(() => {})
+      idle()
     },
   }
 }

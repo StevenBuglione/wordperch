@@ -17,7 +17,8 @@ export function readLaunchBook(): Book | undefined {
 
 export function writeLaunchBook(book: Book) {
   try {
-    const bytes = deflateSync(strToU8(JSON.stringify(book)), {level: 1})
+    const {cover: _cover, ...launchBook} = book
+    const bytes = deflateSync(strToU8(JSON.stringify(launchBook)), {level: 1})
     if (bytes.length > MAX_BYTES) return
     let text = ''
     for (let offset = 0; offset < bytes.length; offset += 32768) {

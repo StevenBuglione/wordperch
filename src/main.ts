@@ -5,10 +5,15 @@ import './style.css'
 import { Capacitor } from '@capacitor/core'
 import { mount } from './app'
 
-const onHomeScreen = /\/flowread\/reader\/?$/.test(location.pathname)
+import {attachNativeHost,nativeHostPort} from './perch-host'
+
+const nativeHost = nativeHostPort()
+const onHomeScreen = /\/(?:wordperch|flowread)\/reader\/?$/.test(location.pathname)
 const native = Capacitor.isNativePlatform()
 const hostedGateway = onHomeScreen ? new URL(location.pathname.replace(/\/reader\/?$/, ''), location.origin).href : undefined
-const app = mount({native: native || onHomeScreen, hostedGateway})
+const sharedGateway = !onHomeScreen ? import.meta.env.VITE_WORDPERCH_SHARED_GATEWAY || undefined : undefined
+const app = mount({native: (native && !nativeHost) || onHomeScreen, hostedGateway, sharedGateway})
+if(nativeHost) attachNativeHost(app,nativeHost)
 if (onHomeScreen && 'serviceWorker' in navigator) {
   void navigator.serviceWorker.register('./sw.js').catch(() => {})
 }

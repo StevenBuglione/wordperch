@@ -1,0 +1,1051 @@
+diff --git a/ios/Source/Audio/PcmStreamPlayer.swift b/ios/Source/Audio/PcmStreamPlayer.swift
+index 2a8e0f7..aaffc7c 100644
+--- a/ios/Source/Audio/PcmStreamPlayer.swift
++++ b/ios/Source/Audio/PcmStreamPlayer.swift
+@@ -224,6 +224,12 @@ final class PcmStreamPlayer: PcmStreamSink, @unchecked Sendable {
+         }
+     }
+ 
++    func playedMilliseconds() async -> Int64 {
++        await withCheckedContinuation { continuation in
++            stateQueue.async { [self] in continuation.resume(returning:durationMs) }
++        }
++    }
++
+     func close() async throws -> Int64 {
+         try await withCheckedThrowingContinuation { continuation in
+             stateQueue.async { [self] in
+diff --git a/ios/Source/MentraBluetoothSDK.swift b/ios/Source/MentraBluetoothSDK.swift
+index 64ce7c8..353a4f9 100644
+--- a/ios/Source/MentraBluetoothSDK.swift
++++ b/ios/Source/MentraBluetoothSDK.swift
+@@ -632,6 +632,123 @@ public final class MentraBluetoothSDK {
+         DeviceManager.shared.displayText(request.dictionary)
+     }
+ 
++    /// The Perch host owns the audio session and supplies signed 16-bit mono PCM.
++    public struct PerchSpeechPlayer: Sendable {
++        private let player: PcmStreamPlayer
++
++        public init() throws {
++            player = try PcmStreamPlayer(streamId: UUID().uuidString,
++                                         sampleRate: 24000, channels: 1, volume: 1, jitterMs: 140)
++        }
++
++        public func write(_ pcm: Data) async throws {
++            _ = try await player.write(data: pcm)
++        }
++
++        public func playedMilliseconds() async -> Int64 { await player.playedMilliseconds() }
++        public func finish() async throws -> Int64 { try await player.close() }
++        public func stop() async { await player.abort() }
++    }
++
++    public struct G2PageMenuItem: Equatable {
++        public let id: Int32
++        public let label: String
++
++        public init(id: Int32, label: String) {
++            self.id = id
++            self.label = label
++        }
++    }
++
++    /// Keep the active reader page in control of the display.
++    public func setG2ReaderPresentation(_ enabled: Bool) {
++        guard let driver = DeviceManager.shared.sgc as? G2 else { return }
++        driver.setPerchReaderPresentation(enabled)
++    }
++
++    /// Submit positioned content through the current connection's G2 scene renderer.
++    /// Element ids are stable across a session. Supplied elements carry only changes.
++    @discardableResult
++    public func displayG2Scene(_ elements: [[String: Any]], removing ids: [String], menu: [G2PageMenuItem] = [],
++                               reader: Bool = false) async -> Bool {
++        guard glasses.ready, let driver = DeviceManager.shared.sgc as? G2 else { return false }
++        guard let parts = perchSceneElements(elements, reader: reader) else { return false }
++        let frame = SceneFrame(appId: "perch", epoch: 0, replay: false, elements: parts, removed: ids)
++        await driver.applyPerchSceneFrame(frame, menu: menu)
++        if reader, let word = parts.first(where: { $0.id == "wordart" && $0.data != nil }) {
++            return await driver.sendPerchStyledWord(word, playback: false).ok
++        }
++        return true
++    }
++
++    private func perchSceneElements(_ elements: [[String: Any]], reader: Bool = true) -> [SceneElement]? {
++        let parts = elements.compactMap { part -> SceneElement? in
++            guard let id = part["id"] as? String, let x = part["x"] as? Int,
++                  let y = part["y"] as? Int, let w = part["w"] as? Int, let h = part["h"] as? Int,
++                  (0..<576).contains(x), (0..<288).contains(y),
++                  (1...(576-x)).contains(w), (1...(288-y)).contains(h) else { return nil }
++            let image = part["image"] as? String
++            let change = reader && image != nil && id == "wordart" ? "styled-word" : "updated"
++            return SceneElement(id: id, type: image == nil ? "text" : "image",
++                                x: Int32(x), y: Int32(y), w: Int32(w), h: Int32(h), text: part["text"] as? String,
++                                data: image, border: 0, radius: 0, change: change, contentHash: "")
++        }
++        return parts.count == elements.count ? parts : nil
++    }
++
++    public struct G2WordDelivery {
++        public let ok: Bool
++        public let pageWait: Int
++        public let encode: Int
++        public let writeWait: Int
++        public let ackWait: Int
++        public let bytes: Int
++        public let codec: String
++
++        init(ok: Bool = false, pageWait: Int = 0, encode: Int = 0, writeWait: Int = 0, ackWait: Int = 0,
++             bytes: Int = 0, codec: String = "") {
++            self.ok = ok
++            self.pageWait = pageWait
++            self.encode = encode
++            self.writeWait = writeWait
++            self.ackWait = ackWait
++            self.bytes = bytes
++            self.codec = codec
++        }
++    }
++
++    public func displayG2StyledWord(
++        id: String, x: Int, y: Int, width: Int, height: Int, image: String,
++        details: [[String: Any]] = [], removing ids: [String], menu: [G2PageMenuItem]
++    ) async -> G2WordDelivery {
++        guard glasses.ready, let driver = DeviceManager.shared.sgc as? G2,
++              (20...288).contains(width), width.isMultiple(of: 2), (20...144).contains(height),
++              x >= 0, y >= 0, x <= 576 - width, y <= 288 - height,
++              let surrounding = perchSceneElements(details) else { return G2WordDelivery() }
++        let word = SceneElement(id: id, type: "image", x: Int32(x), y: Int32(y), w: Int32(width), h: Int32(height),
++                                text: nil, data: image, border: 0, radius: 0, change: "styled-word", contentHash: "")
++        let frame = SceneFrame(appId: "perch", epoch: 0, replay: false, elements: surrounding + [word], removed: ids)
++        await driver.applyPerchSceneFrame(frame, menu: menu)
++        return await driver.sendPerchStyledWord(word, playback: true)
++    }
++
++    /// Reopen the saved Bluetooth session when the firmware stops answering display requests.
++    public func reconnectG2Display() {
++        (DeviceManager.shared.sgc as? G2)?.reconnectPerchDisplay()
++    }
++
++    /// Wait until the built-in text update is queued for the active G2 display.
++    public func waitForG2Word(_ elementId: String) async -> Bool {
++        guard glasses.ready, let driver = DeviceManager.shared.sgc as? G2 else { return false }
++        return await driver.waitForPerchWord(elementId)
++    }
++
++    /// Wait until CoreBluetooth has received the current G2 writes.
++    public func waitForG2Writes() async -> Bool {
++        guard glasses.ready, let driver = DeviceManager.shared.sgc as? G2 else { return false }
++        return await driver.waitForPerchWrites()
++    }
++
+     func displayEvent(_ request: DisplayEventRequest) async throws {
+         DeviceManager.shared.displayEvent(request.values)
+     }
+diff --git a/ios/Source/sgcs/G2.swift b/ios/Source/sgcs/G2.swift
+index f3f5be1..e0659e2 100644
+--- a/ios/Source/sgcs/G2.swift
++++ b/ios/Source/sgcs/G2.swift
+@@ -7,9 +7,11 @@
+ //
+ 
+ import Combine
++import Compression
+ import CoreBluetooth
+ import CoreGraphics
+ import Foundation
++import UIKit
+ 
+ /// Keep a low-rate, non-audio EvenHub sensor stream active so iOS continues receiving BLE
+ /// notifications while the Mentra App is backgrounded. The samples stay internal unless IMU was
+@@ -113,6 +115,8 @@ private enum OsEventType: Int32 {
+     case abnormalExit = 6
+     case systemExit = 7
+     case imuDataReport = 8 // IMU_DATA_REPORT — Sys_ItemEvent carries imuData
++    case longPress = 9
++    case longPressRelease = 10
+ }
+ 
+ /// g2_settingCommandId from g2_setting.proto
+@@ -364,7 +368,9 @@ private enum EvenHubProto {
+     static func createStartupPageContainer(
+         containerTotalNum: Int32,
+         textContainers: [Data] = [],
+-        imageContainers: [Data] = []
++        imageContainers: [Data] = [],
++        menu: [MentraBluetoothSDK.G2PageMenuItem] = [],
++        creating: Bool = true
+     ) -> Data {
+         var w = ProtobufWriter()
+         w.writeInt32Field(1, containerTotalNum) // ContainerTotalNum
+@@ -375,6 +381,16 @@ private enum EvenHubProto {
+         for ic in imageContainers {
+             w.writeMessageField(4, ic) // field 4 = repeated ImageObject
+         }
++        if !menu.isEmpty {
++            var menuWriter = ProtobufWriter()
++            for entry in menu {
++                var item = ProtobufWriter()
++                item.writeStringField(1, entry.label)
++                item.writeInt32Field(2, entry.id)
++                menuWriter.writeMessageField(1, item.data)
++            }
++            w.writeMessageField(creating ? 6 : 5, menuWriter.data)
++        }
+         return w.data
+     }
+ 
+@@ -433,13 +449,13 @@ private enum EvenHubProto {
+     /// Convenience builders for full evenhub messages
+     static func createPageMessage(
+         textContainers: [Data] = [], imageContainers: [Data] = [], magicRandom: Int32 = 0,
+-        appId _: Int32? = nil
++        appId _: Int32? = nil, menu: [MentraBluetoothSDK.G2PageMenuItem] = []
+     ) -> Data {
+         let total = Int32(textContainers.count + imageContainers.count)
+         let createMsg = createStartupPageContainer(
+             containerTotalNum: total,
+             textContainers: textContainers,
+-            imageContainers: imageContainers
++            imageContainers: imageContainers, menu: menu
+         )
+         return evenHubMessage(
+             cmd: .createStartupPage, subFieldNumber: 3, subMessage: createMsg,
+@@ -450,7 +466,7 @@ private enum EvenHubProto {
+     // RebuildPageContainer: same structure as CreateStartUpPageContainer, but cmd=7, field 7
+     static func rebuildPageMessage(
+         textContainers: [Data] = [], imageContainers: [Data] = [], magicRandom: Int32 = 0,
+-        appId: Int32? = nil
++        appId: Int32? = nil, menu: [MentraBluetoothSDK.G2PageMenuItem] = []
+     )
+         -> Data
+     {
+@@ -458,7 +474,7 @@ private enum EvenHubProto {
+         let rebuildMsg = createStartupPageContainer(
+             containerTotalNum: total,
+             textContainers: textContainers,
+-            imageContainers: imageContainers
++            imageContainers: imageContainers, menu: menu, creating: false
+         )
+         return evenHubMessage(
+             cmd: .rebuildPage, subFieldNumber: 7, subMessage: rebuildMsg, magicRandom: magicRandom,
+@@ -469,7 +485,7 @@ private enum EvenHubProto {
+     static func updateImageRawDataMessage(
+         containerID: Int32, containerName: String? = nil,
+         mapSessionId: Int32, mapTotalSize: Int32, compressMode: Int32 = 0,
+-        mapFragmentIndex: Int32, mapFragmentPacketSize: Int32, mapRawData: Data
++        mapFragmentIndex: Int32, mapFragmentPacketSize: Int32, mapRawData: Data, magicRandom: Int32 = 0
+     ) -> Data {
+         let updateMsg = imageRawDataUpdate(
+             containerID: containerID, containerName: containerName,
+@@ -479,7 +495,7 @@ private enum EvenHubProto {
+             mapFragmentPacketSize: mapFragmentPacketSize,
+             mapRawData: mapRawData
+         )
+-        return evenHubMessage(cmd: .updateImageRawData, subFieldNumber: 5, subMessage: updateMsg)
++        return evenHubMessage(cmd: .updateImageRawData, subFieldNumber: 5, subMessage: updateMsg, magicRandom: magicRandom)
+     }
+ 
+     static func updateTextMessage(
+@@ -1347,6 +1363,41 @@ private class G2ReceiveManager {
+ /// All access is guarded by `lock`. Resuming a `CheckedContinuation` from any thread is safe, and
+ /// `arm`/`resolve` clear the slot atomically so neither the duplicate L/R ACK nor the timeout can
+ /// resume the same continuation twice.
++private final class PerchWordAck: @unchecked Sendable {
++    private let lock = NSLock()
++    private var active: (session: Int, remaining: Set<Int32>, failed: Bool)?
++
++    func begin(session: Int, count: Int) {
++        lock.lock()
++        defer { lock.unlock() }
++        active = (session, Set((0..<count).map(Int32.init)), false)
++    }
++
++    func note(session: Int, fragment: Int32, success: Bool) {
++        lock.lock()
++        defer { lock.unlock() }
++        guard var frame = active, frame.session == session,
++              frame.remaining.remove(fragment) != nil else { return }
++        frame.failed = frame.failed || !success
++        active = frame
++    }
++
++    func result(session: Int, fragment: Int32? = nil) -> Bool? {
++        lock.lock()
++        defer { lock.unlock() }
++        guard let frame = active, frame.session == session else { return false }
++        if frame.failed { return false }
++        let delivered = fragment.map { !frame.remaining.contains($0) } ?? frame.remaining.isEmpty
++        return delivered ? true : nil
++    }
++
++    func finish(session: Int) {
++        lock.lock()
++        defer { lock.unlock() }
++        if active?.session == session { active = nil }
++    }
++}
++
+ private final class ImgAckBox {
+     private let lock = NSLock()
+     private var session: Int?
+@@ -1533,6 +1584,18 @@ class G2: NSObject, SGCManager {
+     private var foregroundObserver: NSObjectProtocol?
+     private var startupPageCreated: Bool = false // createStartUpPageContainer can only be called once
+     private var pageCreated: Bool = false
++    private var perchSceneActive = false
++    private var perchReaderPresentation = false
++    private var perchMicRequested = false
++    private var perchMenu: [MentraBluetoothSDK.G2PageMenuItem] = []
++    private var acceptedPerchMenu: [MentraBluetoothSDK.G2PageMenuItem] = []
++    private var perchMenuSent: [MentraBluetoothSDK.G2PageMenuItem] = []
++    private var lastPerchMenuClick: (id: Int32, time: TimeInterval)?
++    private var perchPagePending: (magic: Int32, sent: TimeInterval)?
++    private var perchPageRetryAfter: TimeInterval = 0
++    private var perchPageFailures = 0
++    private var perchWordWaiter: (element: String, continuation: CheckedContinuation<Bool,Never>)?
++    private var perchWordDeadline: Task<Void,Never>?
+     private var pageGeneration: UInt64 = 0
+     private var lastImuReportTimestamp: Int64?
+     // Live hardware truth: is the firmware mic actually streaming. DISTINCT from the
+@@ -1547,6 +1610,12 @@ class G2: NSObject, SGCManager {
+     /// Lock-protected, non-isolated holder for the in-flight image ACK so the BLE-queue notify
+     /// callback can resolve it without bouncing through the main actor (see [ImgAckBox]).
+     private let imgAckBox = ImgAckBox()
++    private let perchWordAck = PerchWordAck()
++    private var perchStyledWord: String?
++    private var perchStyledPainted: Data?
++    private var perchStyledImagePage: UInt64?
++    private var perchStyledWordInFlight = false
++    private var perchOtherImageInFlight = false
+     /// Background loop that owns ALL display sends (text + images): each pass pushes dirty text
+     /// containers, then dirty image containers one at a time. Because it's the sole sender, exactly
+     /// one `sendImageData` is ever in flight by construction — no serializing lock needed; display
+@@ -1664,13 +1733,19 @@ class G2: NSObject, SGCManager {
+     private static func imageTileRects(w: Int32, h: Int32) -> [(dx: Int32, dy: Int32, w: Int32, h: Int32)] {
+         let cols = Int((w + maxImageTileW - 1) / maxImageTileW)
+         let rows = Int((h + maxImageTileH - 1) / maxImageTileH)
++        // Leave at least 20 pixels for the final tile. A 216-wide word
++        // cannot be submitted as 200 + 16 on G2 firmware.
+         var rects: [(Int32, Int32, Int32, Int32)] = []
+-        for r in 0 ..< rows {
+-            for c in 0 ..< cols {
+-                let dx = Int32(c) * maxImageTileW
+-                let dy = Int32(r) * maxImageTileH
+-                rects.append((dx, dy, min(maxImageTileW, w - dx), min(maxImageTileH, h - dy)))
++        var y: Int32 = 0
++        for row in 0..<rows {
++            let height = row == rows - 1 ? h - y : min(maxImageTileH, h - y - 20)
++            var x: Int32 = 0
++            for col in 0..<cols {
++                let width = col == cols - 1 ? w - x : min(maxImageTileW, w - x - 20)
++                rects.append((x, y, width, height))
++                x += width
+             }
++            y += height
+         }
+         return rects
+     }
+@@ -1719,6 +1794,8 @@ class G2: NSObject, SGCManager {
+     private struct PendingWrite {
+         let data: Data
+         let notificationEpoch: Int?
++        let styledPage: UInt64?
++        let lastWordPacket: Bool
+     }
+ 
+     private var leftWriteQueue: [PendingWrite] = []
+@@ -1731,9 +1808,17 @@ class G2: NSObject, SGCManager {
+     // Diagnostic: warn if a side's queue ever backs up (it shouldn't now — the drainer is always
+     // making progress). Rate-limited. Prefixed "BGCAP:" so it's easy to grep/strip after validation.
+     private var bgcapDepthLogAt: Double = 0
++    private var perchLastWordWrite: TimeInterval?
++    private var perchBackgroundPackets = 0
+ 
+-    private func sendToGlasses(_ packets: [Data], left: Bool = false, right: Bool = true, notificationEpoch: Int? = nil) {
+-        let writes = packets.map { PendingWrite(data: $0, notificationEpoch: notificationEpoch) }
++    private func sendToGlasses(
++        _ packets: [Data], left: Bool = false, right: Bool = true,
++        notificationEpoch: Int? = nil, styledPage: UInt64? = nil, finishesWord: Bool = false
++    ) {
++        let writes = packets.enumerated().map { index, packet in
++            PendingWrite(data: packet, notificationEpoch: notificationEpoch, styledPage: styledPage,
++                         lastWordPacket: finishesWord && index == packets.count - 1)
++        }
+         if right {
+             rightWriteQueue.append(contentsOf: writes)
+             startDrain(right: true)
+@@ -1787,18 +1872,52 @@ class G2: NSObject, SGCManager {
+             }
+             let packet = right ? rightWriteQueue.removeFirst() : leftWriteQueue.removeFirst()
+             if let epoch = packet.notificationEpoch, epoch != notificationEpoch { continue }
+-            peripheral.writeValue(packet.data, for: char, type: .withoutResponse)
+-            try? await Task.sleep(nanoseconds: writePaceNanos)
++            if let page = packet.styledPage {
++                guard page == pageGeneration, perchStyledWord != nil else { continue }
++                // In background CoreBluetooth can leave its capacity flag low while
++                // paced writes continue to work. Use the proven paced writer there.
++                let foreground = UIApplication.shared.applicationState == .active
++                if foreground {
++                    let expires = ProcessInfo.processInfo.systemUptime + 0.15
++                    while !peripheral.canSendWriteWithoutResponse, ProcessInfo.processInfo.systemUptime < expires,
++                          page == pageGeneration, connectionSession.generation == generation, !Task.isCancelled {
++                        try? await Task.sleep(nanoseconds: 1_000_000)
++                    }
++                    guard peripheral.canSendWriteWithoutResponse else { continue }
++                }
++                guard page == pageGeneration, connectionSession.generation == generation, !Task.isCancelled else { continue }
++                peripheral.writeValue(packet.data, for: char, type: .withoutResponse)
++                if packet.lastWordPacket {
++                    perchLastWordWrite = ProcessInfo.processInfo.systemUptime
++                    perchBackgroundPackets = 0
++                } else if foreground {
++                    try? await Task.sleep(nanoseconds: writePaceNanos)
++                } else {
++                    // The locked-phone timer can coalesce many milliseconds. Give CoreBluetooth
++                    // a small, bounded burst before yielding instead of sleeping for every packet.
++                    perchBackgroundPackets += 1
++                    if perchBackgroundPackets == 4 {
++                        perchBackgroundPackets = 0
++                        await Task.yield()
++                    }
++                }
++            } else {
++                peripheral.writeValue(packet.data, for: char, type: .withoutResponse)
++                try? await Task.sleep(nanoseconds: writePaceNanos)
++            }
+         }
+     }
+ 
+-    private func sendEvenHubCommand(_ payload: Data, left: Bool = false, right: Bool = true) {
++    private func sendEvenHubCommand(
++        _ payload: Data, left: Bool = false, right: Bool = true,
++        styledPage: UInt64? = nil, finishesWord: Bool = false
++    ) {
+         let packets = sendManager.buildPackets(
+             serviceId: ServiceID.evenHub.rawValue,
+             payload: payload,
+             reserveFlag: true
+         )
+-        sendToGlasses(packets, left: left, right: right)
++        sendToGlasses(packets, left: left, right: right, styledPage: styledPage, finishesWord: finishesWord)
+     }
+ 
+     private func sendDevSettingsCommand(_ payload: Data, left: Bool = false, right: Bool = true) {
+@@ -1963,8 +2082,8 @@ class G2: NSObject, SGCManager {
+         // temperatureUnit: 1 = Celsius (metric), 2 = Fahrenheit (imperial)
+         var dashDisplayW = ProtobufWriter()
+         dashDisplayW.writeInt32Field(1, 4) // displayMode
+-        dashDisplayW.writeInt32Field(2, 3) // statusDisplayCount
+-        dashDisplayW.writeMessageField(3, Data([1, 2, 3])) // statusDisplayOrder
++        dashDisplayW.writeInt32Field(2, perchReaderPresentation ? 0 : 3) // statusDisplayCount
++        dashDisplayW.writeMessageField(3, perchReaderPresentation ? Data() : Data([1, 2, 3])) // statusDisplayOrder
+         dashDisplayW.writeInt32Field(4, 4) // widgetDisplayCount
+         // WidgetType: 1=News, 2=Stock, 3=Schedule, 4=Quicklist, 5=Health
+         dashDisplayW.writeMessageField(5, Data([3, 1, 2, 4, 5])) // widgetDisplayOrder: Schedule, News, Stock, Quicklist
+@@ -2183,6 +2302,8 @@ class G2: NSObject, SGCManager {
+ 
+     // MARK: - SGCManager: Display Control
+ 
++    var showConnectionConfirmation: Bool { false }
++
+     func sendTextWall(_ text: String) async {
+         await sendTextAt(
+             text,
+@@ -2327,7 +2448,12 @@ class G2: NSObject, SGCManager {
+     /// it once, with the full current container list, which already includes
+     /// every structural change accumulated while it was down.
+     private func coalescedPageRebuild() async {
+-        if pageCreated {
++        if perchSceneActive {
++            // The firmware accepts a rebuild of the existing page. Shutting it
++            // down here discards focus and can race the next page creation.
++            perchPageFailures = 0
++            createPageWithContainers()
++        } else if pageCreated {
+             await rebuildPage()
+         } else {
+             Bridge.log("G2: structural change while page down — deferring to reconcile rebuild (no extra shutdown)")
+@@ -2335,19 +2461,69 @@ class G2: NSObject, SGCManager {
+         }
+     }
+ 
++    func setPerchReaderPresentation(_ enabled: Bool) {
++        guard perchReaderPresentation != enabled else { return }
++        perchReaderPresentation = enabled
++        if enabled {
++            DeviceStore.shared.apply("bluetooth", "contextual_dashboard", false)
++            DeviceStore.shared.apply("glasses", "headUp", false)
++        }
++        sendDashboardDisplaySettings()
++    }
++
++    func waitForPerchWord(_ element: String) async -> Bool {
++        finishPerchWord(false)
++        if pageCreated, perchPagePending == nil, let id = sceneTextByElement[element],
++           let container = textContainers.first(where: { $0.id == id }),
++           container.pendingSends < 1 + EVEN_HUB_RESEND_COUNT { return true }
++        return await withCheckedContinuation { continuation in
++            perchWordWaiter = (element,continuation)
++            perchWordDeadline = Task { [weak self] in
++                do { try await Task.sleep(nanoseconds:2_000_000_000) } catch { return }
++                self?.finishPerchWord(false)
++            }
++            signalDisplayDirty()
++        }
++    }
++
++    func waitForPerchWrites() async -> Bool {
++        let expires = ProcessInfo.processInfo.systemUptime + 0.5
++        while !rightWriteQueue.isEmpty && connectionSession.isReady {
++            if ProcessInfo.processInfo.systemUptime >= expires { return false }
++            do { try await Task.sleep(nanoseconds:2_000_000) } catch { return false }
++        }
++        return connectionSession.isReady
++    }
++
++    private func finishPerchWord(_ delivered: Bool) {
++        guard let waiter = perchWordWaiter else { return }
++        perchWordWaiter = nil
++        perchWordDeadline?.cancel()
++        perchWordDeadline = nil
++        waiter.continuation.resume(returning:delivered)
++    }
++
++    func applyPerchSceneFrame(_ frame: SceneFrame, menu: [MentraBluetoothSDK.G2PageMenuItem]) async {
++        perchSceneActive = true
++        let menuChanged = perchMenu != menu
++        perchMenu = menu
++        await applySceneFrame(frame, menuChanged: menuChanged)
++    }
++
+     /// G2 override of the default paint-then-sweep: identical walk, but
+     /// structural rebuilds are coalesced to a single shutdown/rebuild per frame.
+     func applySceneFrame(_ frame: SceneFrame) async {
++        await applySceneFrame(frame, menuChanged: false)
++    }
++
++    private func applySceneFrame(_ frame: SceneFrame, menuChanged: Bool) async {
+         if frame.replay {
+             await onSceneReplay(frame.appId)
+         }
+         sceneBatchDepth += 1
+-        sceneStructuralPending = false
+-        // Type-changed ids (removed AND re-painted this frame) must be removed
+-        // BEFORE the paint — post-paint removal would delete the just-painted
+-        // replacement (registries key by id).
+-        let paintedIds = Set(frame.elements.map { $0.id })
+-        for id in frame.removed where paintedIds.contains(id) {
++        sceneStructuralPending = menuChanged
++        // Free removed containers before allocating replacements from the finite pools.
++        for id in frame.removed {
+             await removeLayoutElement(id, layoutId: frame.appId)
+         }
+         for el in frame.elements {
+@@ -2366,7 +2542,10 @@ class G2: NSObject, SGCManager {
+                     elementId: el.id, layoutId: frame.appId
+                 )
+             case "image":
+-                if let data = el.data {
++                if el.change == "styled-word" {
++                    await preparePerchStyledWord(el)
++                } else if let data = el.data {
++                    if perchStyledWord == el.id { perchStyledWord = nil }
+                     _ = await drawLayoutBitmap(
+                         base64ImageData: data, x: el.x, y: el.y, width: el.w, height: el.h,
+                         elementId: el.id, layoutId: frame.appId
+@@ -2376,9 +2555,6 @@ class G2: NSObject, SGCManager {
+                 Bridge.log("G2: applySceneFrame: unknown element type \(el.type)")
+             }
+         }
+-        for id in frame.removed where !paintedIds.contains(id) {
+-            await removeLayoutElement(id, layoutId: frame.appId)
+-        }
+         sceneBatchDepth -= 1
+         if sceneStructuralPending {
+             sceneStructuralPending = false
+@@ -2549,6 +2725,11 @@ class G2: NSObject, SGCManager {
+     }
+ 
+     func removeLayoutElement(_ elementId: String, layoutId _: String?) async {
++        if perchStyledWord == elementId {
++            perchStyledWord = nil
++            perchStyledPainted = nil
++            perchStyledImagePage = nil
++        }
+         // STRUCTURAL removal: blanked-in-place containers still RENDER (the
+         // firmware draws a cursor-like mark at a whitespace container's content
+         // origin — the long-hunted stray tick; legacy never saw it because its
+@@ -2577,6 +2758,177 @@ class G2: NSObject, SGCManager {
+         }
+     }
+ 
++    private func preparePerchStyledWord(_ element: SceneElement) async {
++        if perchStyledWord == element.id, let ids = sceneImageByElement[element.id], ids.count == 1,
++           imageContainers.contains(where: {
++               $0.id == ids[0] && $0.matches(x: element.x, y: element.y, width: element.w, height: element.h)
++           }) { return }
++        await removeLayoutElement(element.id, layoutId: nil)
++        imageContainers.removeAll(where: { $0.bmpData.isEmpty })
++        let slot = addImageContainer(x: element.x, y: element.y, width: element.w, height: element.h, bmpData: Data([0]))
++        sceneImageByElement[element.id] = [slot.id]
++        perchStyledWord = element.id
++        await requestPageRebuild()
++    }
++
++    func sendPerchStyledWord(_ element: SceneElement, playback: Bool) async -> MentraBluetoothSDK.G2WordDelivery {
++        typealias Delivery = MentraBluetoothSDK.G2WordDelivery
++        guard !perchStyledWordInFlight, let encoded = element.data, let png = Data(base64Encoded: encoded),
++              let slotID = sceneImageByElement[element.id]?.first,
++              let slot = imageContainers.first(where: { $0.id == slotID && !$0.bmpData.isEmpty }),
++              perchStyledWord == element.id else { return Delivery() }
++        if !playback, !perchStyledWordInFlight, perchStyledPainted == png, perchStyledImagePage == pageGeneration {
++            return Delivery(ok: true)
++        }
++        perchStyledWordInFlight = true
++        defer {
++            perchStyledWordInFlight = false
++            if imageContainers.contains(where: { $0.dirty }) { signalDisplayDirty() }
++        }
++
++        let readySince = ProcessInfo.processInfo.systemUptime
++        let expires = readySince + 1.5
++        let page = pageGeneration
++        while !pageCreated || perchPagePending != nil || perchOtherImageInFlight {
++            guard ProcessInfo.processInfo.systemUptime < expires, stillPresentingPerchWord(element.id, page: page) else {
++                return Delivery()
++            }
++            do { try await Task.sleep(nanoseconds: 2_000_000) } catch { return Delivery() }
++        }
++        let encoding = ProcessInfo.processInfo.systemUptime
++        let pageWait = Int((encoding - readySince) * 1000)
++        let width = Int(slot.width)
++        let height = Int(slot.height)
++        guard stillPresentingPerchWord(element.id, page: page),
++              let pixels = renderG2Grayscale(png, targetWidth: width, targetHeight: height),
++              let bmp = build4BitBmp(grayscalePixels: pixels, width: width, height: height) else {
++            return Delivery()
++        }
++        // Pick the smallest complete BMP encoding. In both compressed modes
++        // the glasses decode the BMP header and palette along with the pixels.
++        let packed = Self.packPerchBitmap(bmp)
++        let background = UIApplication.shared.applicationState != .active
++        // Whole-BMP LZ4 can wedge the right temple on particular words in locked sessions.
++        // The stock byte-run decoder has a separate path and preserves identical pixels.
++        let lz4 = background ? nil : Self.compressPerchBitmap(bmp)
++        let image: Data
++        let mode: Int32
++        if let lz4, lz4.count < min(packed.count, bmp.count) {
++            image = lz4
++            mode = 2
++        } else if packed.count < bmp.count {
++            image = packed
++            mode = 1
++        } else {
++            image = bmp
++            mode = 0
++        }
++        let encode = Int((ProcessInfo.processInfo.systemUptime - encoding) * 1000)
++        let first = await transferPerchWord(image, mode: mode, slot: slot, elementId: element.id, page: page)
++        if !first.ok, stillPresentingPerchWord(element.id, page: page) {
++            // A compact image can occasionally miss its final firmware reply. Retry the
++            // current word with a distinct session and confirmed small fragments.
++            let retryUsesRuns = packed.count < bmp.count
++            let retryImage = retryUsesRuns ? packed : bmp
++            let retryMode: Int32 = retryUsesRuns ? 1 : 0
++            let backup = await transferPerchWord(retryImage, mode: retryMode, slot: slot,
++                                                  elementId: element.id, page: page, confirmedFragments: true)
++            if backup.ok {
++                perchStyledPainted = png
++                perchStyledImagePage = page
++            }
++            return Delivery(ok: backup.ok, pageWait: pageWait, encode: encode, writeWait: first.write + backup.write,
++                            ackWait: first.ack + backup.ack, bytes: image.count + retryImage.count,
++                            codec: retryUsesRuns ? "rle-bmp4-retry" : "bmp4-retry")
++        }
++        if first.ok {
++            perchStyledPainted = png
++            perchStyledImagePage = page
++        }
++        let codec = mode == 2 ? "lz4-bmp4" : mode == 1 ? "rle-bmp4" : "bmp4"
++        return Delivery(ok: first.ok, pageWait: pageWait, encode: encode, writeWait: first.write,
++                        ackWait: first.ack, bytes: image.count, codec: codec)
++    }
++
++    private static func compressPerchBitmap(_ bmp: Data) -> Data? {
++        var output = Data(count: bmp.count)
++        let written = output.withUnsafeMutableBytes { target in
++            bmp.withUnsafeBytes { source in
++                guard let dst = target.bindMemory(to: UInt8.self).baseAddress,
++                      let src = source.bindMemory(to: UInt8.self).baseAddress else { return 0 }
++                return compression_encode_buffer(dst, target.count, src, source.count, nil, COMPRESSION_LZ4_RAW)
++            }
++        }
++        return written > 0 && written < bmp.count ? output.prefix(written) : nil
++    }
++
++    private static func packPerchBitmap(_ bmp: Data) -> Data {
++        var packed = Data(capacity: bmp.count)
++        bmp.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
++            var offset = 0
++            while offset < bytes.count {
++                let value = bytes[offset]
++                var end = offset + 1
++                let limit = min(offset + 255, bytes.count)
++                while end < limit, bytes[end] == value { end += 1 }
++                packed.append(UInt8(end - offset))
++                packed.append(value)
++                offset = end
++            }
++        }
++        return packed
++    }
++
++    private func stillPresentingPerchWord(_ id: String, page: UInt64) -> Bool {
++        perchStyledWord == id && pageGeneration == page && connectionSession.isReady && !Task.isCancelled
++    }
++
++    private func transferPerchWord(
++        _ image: Data, mode: Int32, slot: ImgContainer, elementId: String, page: UInt64,
++        confirmedFragments: Bool = false
++    ) async -> (ok: Bool, write: Int, ack: Int) {
++        let started = ProcessInfo.processInfo.systemUptime
++        perchLastWordWrite = nil
++        let fragmentSize = confirmedFragments ? 960 : (mode == 0 ? 4096 : 1536)
++        let count = (image.count + fragmentSize - 1) / fragmentSize
++        imageSessionCounter = imageSessionCounter % 255 + 1
++        let session = imageSessionCounter
++        let expires = started + (confirmedFragments ? 1.5 : (mode == 0 ? 0.85 : 0.65))
++        perchWordAck.begin(session: session, count: count)
++        defer { perchWordAck.finish(session: session) }
++        func elapsed(_ ok: Bool) -> (ok: Bool, write: Int, ack: Int) {
++            let finished = ProcessInfo.processInfo.systemUptime
++            let written = perchLastWordWrite ?? finished
++            return (ok, Int((written - started) * 1000), Int((finished - written) * 1000))
++        }
++        for index in 0..<count {
++            guard stillPresentingPerchWord(elementId, page: page) else { return elapsed(false) }
++            let start = index * fragmentSize
++            let fragment = image.subdata(in: start..<min(start + fragmentSize, image.count))
++            let payload = EvenHubProto.updateImageRawDataMessage(
++                containerID: slot.id, containerName: slot.name,
++                mapSessionId: Int32(session), mapTotalSize: Int32(image.count), compressMode: mode,
++                mapFragmentIndex: Int32(index), mapFragmentPacketSize: Int32(fragment.count), mapRawData: fragment,
++                magicRandom: sendManager.nextMagicRandom()
++            )
++            sendEvenHubCommand(payload, styledPage: page, finishesWord: index == count - 1)
++            if confirmedFragments {
++                let ok = await waitForPerchWordAck(elementId, page: page, session: session, expires: expires, fragment: Int32(index))
++                if !ok { return elapsed(false) }
++            }
++        }
++        if confirmedFragments { return elapsed(true) }
++        return await elapsed(waitForPerchWordAck(elementId, page: page, session: session, expires: expires))
++    }
++
++    private func waitForPerchWordAck(_ id: String, page: UInt64, session: Int, expires: TimeInterval, fragment: Int32? = nil) async -> Bool {
++        while stillPresentingPerchWord(id, page: page), ProcessInfo.processInfo.systemUptime < expires {
++            if let ok = perchWordAck.result(session: session, fragment: fragment) { return ok }
++            do { try await Task.sleep(nanoseconds: 2_000_000) } catch { return false }
++        }
++        return false
++    }
++
+     /// Sweep a set of scene elements as ONE batched structural change (called
+     /// by DeviceManager on scene→legacy and cross-app transitions, outside any
+     /// applySceneFrame batch — without batching, each remove would rebuild).
+@@ -2852,6 +3204,21 @@ class G2: NSObject, SGCManager {
+     /// and `imgAckBox` is never clobbered. A failed image send leaves the container dirty for the
+     /// next cycle; if its bytes changed mid-send, the flag stays set so the newer image is sent next.
+     private func reconcileDisplay() async {
++        if perchSceneActive {
++            let now = ProcessInfo.processInfo.systemUptime
++            if let attempt = perchPagePending {
++                if now - attempt.sent < 1.5 { return }
++                perchPagePending = nil
++                pageCreated = false
++                handlePerchPageFailure("response timed out", retryStartup: !startupPageCreated)
++            }
++            if !pageCreated, perchPageFailures < 2, now >= perchPageRetryAfter,
++               !textContainers.isEmpty || imageContainers.contains(where: { !$0.bmpData.isEmpty }) {
++                createPageWithContainers()
++                return
++            }
++            if !pageCreated { return }
++        }
+         // Page is dead but content is waiting (e.g. captions kept arriving while iOS had us
+         // suspended and the firmware tore the session down). Rebuild the page ONCE here — the
+         // reconcile loop is coalesced (1-deep signal buffer), so a burst of buffered sendText
+@@ -2877,10 +3244,8 @@ class G2: NSObject, SGCManager {
+         // Text: synchronous, no ACK. Send one update per container with pending sends and decrement.
+         for i in textContainers.indices where textContainers[i].pendingSends > 0 {
+             let container = textContainers[i]
+-            // Byte-exact content log (debugDescription escapes \n and non-ASCII)
+-            // — artifact forensics: match on-glass rendering to what was sent.
+             Bridge.log(
+-                "G2: updateText id=\(container.id) rect=\(container.x),\(container.y) \(container.width)x\(container.height) bytes=\(container.content.utf8.count) content=\(container.content.debugDescription)"
++                "G2: updateText id=\(container.id) rect=\(container.x),\(container.y) \(container.width)x\(container.height) bytes=\(container.content.utf8.count)"
+             )
+             let msg = EvenHubProto.updateTextMessage(
+                 containerID: container.id,
+@@ -2890,12 +3255,17 @@ class G2: NSObject, SGCManager {
+             )
+             sendEvenHubCommand(msg)
+             textContainers[i].pendingSends -= 1
++            if let waiter = perchWordWaiter, sceneTextByElement[waiter.element] == container.id {
++                finishPerchWord(true)
++            }
+         }
+ 
+         // Images: ACK-gated, exactly one in flight. Cap iterations defensively so a container that
+         // keeps being re-dirtied mid-send can't spin this pass forever (next tick picks it up).
++        guard !perchStyledWordInFlight, perchStyledWord == nil else { return }
+         var guardCount = 0
+-        while pageCreated, guardCount < imageContainerIDPool.count,
++        while pageCreated, perchStyledWord == nil, (!perchSceneActive || perchPagePending == nil),
++              guardCount < (perchSceneActive ? 1 : imageContainerIDPool.count),
+               let i = imageContainers.firstIndex(where: { $0.dirty })
+         {
+             guardCount += 1
+@@ -2906,6 +3276,7 @@ class G2: NSObject, SGCManager {
+             // teardown, no mic churn). A container only reaches here when dirty, and clearDisplay is
+             // the sole source of an empty-but-dirty container, so this fires exactly on a clear.
+             if sentBytes.isEmpty {
++                if perchSceneActive { imageContainers[i].dirty = false; continue }
+                 if let blank = blankBmp(width: Int(container.width), height: Int(container.height)) {
+                     await sendImageData(
+                         containerID: container.id, containerName: container.name, bmpData: blank
+@@ -2920,9 +3291,11 @@ class G2: NSObject, SGCManager {
+                 }
+                 continue
+             }
++            perchOtherImageInFlight = true
+             await sendImageData(
+                 containerID: container.id, containerName: container.name, bmpData: sentBytes
+             )
++            perchOtherImageInFlight = false
+             // Re-find by id: the array may have shifted (eviction) during the await.
+             if let j = imageContainers.firstIndex(where: { $0.id == container.id }),
+                imageContainers[j].bmpData == sentBytes
+@@ -3049,7 +3422,7 @@ class G2: NSObject, SGCManager {
+             guard self.connectionSession.generation == generation, self.connectionSession.isReady else { return }
+             // Reconcile against DeviceManager's authoritative current view so the glasses
+             // match the phone, not just the last-cached G2 containers.
+-            DeviceManager.shared.sendCurrentState()
++            if !self.perchSceneActive { DeviceManager.shared.sendCurrentState() }
+             self.recoveryInFlight = false
+         }
+     }
+@@ -3321,8 +3694,8 @@ class G2: NSObject, SGCManager {
+     func sendDashboardDisplaySettings() {
+         var dashDisplayW = ProtobufWriter()
+         dashDisplayW.writeInt32Field(1, 4) // displayMode
+-        dashDisplayW.writeInt32Field(2, 3) // statusDisplayCount
+-        dashDisplayW.writeMessageField(3, Data([1, 2, 3])) // statusDisplayOrder
++        dashDisplayW.writeInt32Field(2, perchReaderPresentation ? 0 : 3) // statusDisplayCount
++        dashDisplayW.writeMessageField(3, perchReaderPresentation ? Data() : Data([1, 2, 3])) // statusDisplayOrder
+         dashDisplayW.writeInt32Field(4, 4) // widgetDisplayCount
+         // WidgetType: 1=News, 2=Stock, 3=Schedule, 4=Quicklist, 5=Health
+         dashDisplayW.writeMessageField(5, Data([3, 1, 2, 4, 5]))
+@@ -3521,25 +3894,35 @@ class G2: NSObject, SGCManager {
+         }
+ 
+         let msg: Data
+-        if !pageCreated {
++        let magic = sendManager.nextMagicRandom()
++        let create = perchSceneActive ? !startupPageCreated : !pageCreated
++        if create {
+             Bridge.log("G2: createPageWithContainers() - using createPageMessage (first time)")
+             msg = EvenHubProto.createPageMessage(
+                 textContainers: textContainerProps,
+                 imageContainers: imageContainerProps,
+-                magicRandom: sendManager.nextMagicRandom(),
+-                appId: activeMenuAppId
++                magicRandom: magic,
++                appId: activeMenuAppId, menu: perchMenu
+             )
+         } else {
+             Bridge.log("G2: createPageWithContainers() - using rebuildPageMessage")
+             msg = EvenHubProto.rebuildPageMessage(
+                 textContainers: textContainerProps,
+                 imageContainers: imageContainerProps,
+-                magicRandom: sendManager.nextMagicRandom(),
+-                appId: activeMenuAppId
++                magicRandom: magic,
++                appId: activeMenuAppId, menu: perchMenu
+             )
+         }
+         pageGeneration &+= 1
+         lastImuReportTimestamp = nil
++        if perchSceneActive {
++            perchPagePending = (magic, ProcessInfo.processInfo.systemUptime)
++            startupPageCreated = true
++            perchMenuSent = perchMenu
++            Bridge.log("G2: Perch " + (create ? "startup" : "rebuild") + " sent (" +
++                String(textContainerProps.count - 1) + " text, " + String(perchMenu.count) + " menu; images: " +
++                imageContainers.map { String($0.width) + "×" + String($0.height) }.joined(separator: ", "))
++        }
+         sendEvenHubCommand(msg)
+         pageCreated = true
+     }
+@@ -3642,7 +4025,20 @@ class G2: NSObject, SGCManager {
+ 
+     // MARK: - SGCManager: Audio Control
+ 
++    private func applyPerchMic() {
++        guard pageCreated, perchPagePending == nil, perchMicRequested != evenHubMicActive else { return }
++        sendEvenHubCommand(EvenHubProto.audioControlMessage(enable: perchMicRequested))
++        evenHubMicActive = perchMicRequested
++        Bridge.log("G2: Perch microphone " + (perchMicRequested ? "enabled" : "disabled"))
++    }
++
+     func setMicEnabled(_ enabled: Bool) {
++        if perchSceneActive {
++            perchMicRequested = enabled
++            DeviceStore.shared.apply("glasses", "micEnabled", enabled)
++            applyPerchMic()
++            return
++        }
+         Bridge.log("G2: setMicEnabled(\(enabled))")
+         if enabled && !pageCreated {
+             restartMic()
+@@ -3767,6 +4163,19 @@ class G2: NSObject, SGCManager {
+         receiveManager = G2ReceiveManager()
+         startupPageCreated = false
+         pageCreated = false
++        perchSceneActive = false
++        perchReaderPresentation = false
++        perchMicRequested = false
++        perchMenu = []
++        acceptedPerchMenu = []
++        perchStyledWord = nil
++        perchStyledPainted = nil
++        perchStyledImagePage = nil
++        perchMenuSent = []
++        lastPerchMenuClick = nil
++        perchPagePending = nil
++        perchPageRetryAfter = 0
++        perchPageFailures = 0
+         pageGeneration &+= 1
+         evenHubMicActive = false
+         recoveryInFlight = false
+@@ -3782,6 +4191,11 @@ class G2: NSObject, SGCManager {
+         publishNotificationStatus()
+     }
+ 
++    func reconnectPerchDisplay() {
++        guard perchSceneActive, !isDisconnecting else { return }
++        recoverConnection()
++    }
++
+     private func recoverConnection() {
+         resetConnection()
+         startReconnectionTimer()
+@@ -4126,8 +4540,8 @@ class G2: NSObject, SGCManager {
+ 
+         var dashDisplayW = ProtobufWriter()
+         dashDisplayW.writeInt32Field(1, 4) // displayMode
+-        dashDisplayW.writeInt32Field(2, 3) // statusDisplayCount
+-        dashDisplayW.writeMessageField(3, Data([1, 2, 3])) // statusDisplayOrder
++        dashDisplayW.writeInt32Field(2, perchReaderPresentation ? 0 : 3) // statusDisplayCount
++        dashDisplayW.writeMessageField(3, perchReaderPresentation ? Data() : Data([1, 2, 3])) // statusDisplayOrder
+         dashDisplayW.writeInt32Field(4, Int32(widgetOrder.count)) // widgetDisplayCount
+         dashDisplayW.writeMessageField(5, Data(widgetOrder)) // widgetDisplayOrder: Schedule first
+         dashDisplayW.writeInt32Field(6, dashboardHalfDayFormat()) // halfDayFormat
+@@ -4554,6 +4968,14 @@ class G2: NSObject, SGCManager {
+         }
+     }
+ 
++    private func handlePerchPageFailure(_ reason: String, retryStartup: Bool) {
++        perchPageFailures += 1
++        startupPageCreated = !retryStartup
++        perchPageRetryAfter = ProcessInfo.processInfo.systemUptime + 0.5
++        Bridge.log("G2: Perch page " + reason)
++        if perchPageFailures == 2 { Bridge.log("G2: Perch page needs fallback") }
++    }
++
+     private func handleEvenHubResponse(_ payload: Data) {
+         // Parse evenhub_main_msg_ctx: field 1 = Cmd (varint), field 13 = DevEvent (submessage)
+         var reader = ProtobufReader(payload)
+@@ -4574,6 +4996,41 @@ class G2: NSObject, SGCManager {
+             return
+         }
+ 
++        if perchSceneActive, cmdValue == 21 {
++            guard let bytes = fields[24] as? Data else { return }
++            var reader = ProtobufReader(bytes)
++            guard let id = reader.parseFields()[1] as? Int32,
++                  acceptedPerchMenu.contains(where: { $0.id == id }) else { return }
++            let now = ProcessInfo.processInfo.systemUptime
++            if let lastPerchMenuClick, lastPerchMenuClick.id == id, now - lastPerchMenuClick.time < 0.18 { return }
++            lastPerchMenuClick = (id, now)
++            Bridge.sendTypedMessage("perch_context_menu", body: ["id": id])
++            return
++        }
++
++        if perchSceneActive, cmdValue == 1 || cmdValue == 8 {
++            let responseField = cmdValue == 1 ? 4 : 8
++            guard let response = fields[responseField] as? Data else { return }
++            var responseReader = ProtobufReader(response)
++            let responseFields = responseReader.parseFields()
++            let result = responseFields[1] as? Int32 ?? responseFields[8] as? Int32 ?? 0
++            guard let attempt = perchPagePending,
++                  fields[2] as? Int32 == attempt.magic || fields[2] == nil else { return }
++            perchPagePending = nil
++            let accepted = result == (cmdValue == 1 ? 0 : 6)
++            pageCreated = accepted
++            if accepted {
++                acceptedPerchMenu = perchMenuSent
++                applyPerchMic()
++                perchPageFailures = 0
++                Bridge.log("G2: Perch page accepted (result " + String(result) + ")")
++            } else {
++                handlePerchPageFailure("rejected (result " + String(result) + ")", retryStartup: cmdValue == 8)
++            }
++            signalDisplayDirty()
++            return
++        }
++
+         if cmdValue == EvenHubResponseCmd.osNotifyEventToApp.rawValue {
+             // Device event from glasses (touch/gesture or sensor data)
+             guard let devEventData = fields[13] as? Data else { return }
+@@ -4800,7 +5257,7 @@ class G2: NSObject, SGCManager {
+                 setControllerFullyConnected()
+             }
+ 
+-            if eventType == .doubleClick {
++            if eventType == .doubleClick && !perchReaderPresentation {
+                 // trigger dashboard:
+                 let isHeadUp = DeviceStore.shared.get("glasses", "headUp") as? Bool ?? false
+ 
+@@ -4841,6 +5298,11 @@ class G2: NSObject, SGCManager {
+             // dashboard-close handler (and the reconcile page-down path). Don't touch
+             // micEnabled (user intent) — recovery reads it to re-arm; clobbering it strands the mic.
+             if eventType == .systemExit || eventType == .abnormalExit {
++                if perchSceneActive {
++                    startupPageCreated = false
++                    perchPagePending = nil
++                    perchPageRetryAfter = ProcessInfo.processInfo.systemUptime + 0.25
++                }
+                 pageCreated = false
+                 evenHubMicActive = false // firmware killed the mic with the page
+             }
+@@ -4893,7 +5355,8 @@ class G2: NSObject, SGCManager {
+         case .foregroundEnter: return "foreground_enter"
+         case .foregroundExit: return "foreground_exit"
+         case .systemExit: return "system_exit"
+-        case .imuDataReport: return nil
++        case .longPress: return "hold"
++        case .imuDataReport, .longPressRelease: return nil
+         case .abnormalExit: return nil // don't report abnormal exits as gestures
+         }
+     }
+@@ -5546,6 +6009,7 @@ extension G2: CBPeripheralDelegate {
+               let ackSession = resFields[3] as? Int32
+         else { return }
+         let ackFragment = (resFields[6] as? Int32) ?? 0
++        perchWordAck.note(session: Int(ackSession), fragment: ackFragment, success: errorCode == 4)
+         Bridge.log(
+             "G2: img_res: session=\(ackSession) fragment=\(ackFragment) errorCode=\(errorCode) success=\(errorCode == 4)"
+         )

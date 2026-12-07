@@ -7,27 +7,27 @@
   },
   "data": {
     "interval": 60,
-    "endpoint": "https://library.example.org/flowread/widget",
+    "endpoint": "https://library.example.org/wordperch/widget",
     "request": {
       "method": "GET",
-      "url": "https://library.example.org/flowread/widget"
+      "url": "https://library.example.org/wordperch/widget"
     },
     "responseMap": {
       "title": "$.title",
       "chapter": "$.chapter",
       "progressCaption": "$.progressCaption",
-      "ring": "$.ring",
-      "recent": "$.recent"
+      "recent": "$.recent",
+      "cover": "$.cover"
     }
   },
   "defaultData": {
     "config": {},
     "response": {
-      "title": "Your reading progress",
+      "title": "Loading reading position…",
       "chapter": "",
       "progressCaption": "",
       "recent": "",
-      "ring": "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"
+      "cover": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg=="
     }
   },
   "bindings": {
@@ -40,11 +40,11 @@
     "progressCaption": {
       "from": "data.progressCaption"
     },
-    "ring": {
-      "from": "data.ring"
-    },
     "recent": {
       "from": "data.recent"
+    },
+    "cover": {
+      "from": "data.cover"
     }
   }
 }

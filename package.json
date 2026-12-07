@@ -22,7 +22,10 @@
     "@evenrealities/even_hub_sdk": "0.0.16",
     "@evenrealities/pretext": "0.1.4",
     "@fontsource/instrument-serif": "5.3.0",
+    "@heroicons/react": "2.2.0",
+    "@sherpaw/kws": "0.3.0",
     "@stylexjs/stylex": "0.19.0",
+    "cmu-pronouncing-dictionary": "3.0.0",
     "fflate": "^0.8.3",
     "react": "19.2.3",
     "react-dom": "19.2.3"

@@ -2,28 +2,130 @@
   "card": {
     "containerTotalNum": 6,
     "textObject": [
-      {"containerID": 1, "containerName": "label", "xPosition": 20, "yPosition": 20, "width": 312, "height": 28, "content": "Wordperch"},
-      {"containerID": 2, "containerName": "title", "xPosition": 140, "yPosition": 73, "width": 192, "height": 84, "content": ""},
-      {"containerID": 3, "containerName": "chapter", "xPosition": 140, "yPosition": 164, "width": 192, "height": 56, "content": ""},
-      {"containerID": 4, "containerName": "progressCaption", "xPosition": 30, "yPosition": 184, "width": 104, "height": 28, "content": ""},
-      {"containerID": 6, "containerName": "hint", "xPosition": 20, "yPosition": 244, "width": 312, "height": 28, "content": "R1 shortcut · Hold to open"}
+      {
+        "containerID": 1,
+        "containerName": "label",
+        "xPosition": 20,
+        "yPosition": 12,
+        "width": 312,
+        "height": 32,
+        "content": "Continue reading"
+      },
+      {
+        "containerID": 2,
+        "containerName": "title",
+        "xPosition": 132,
+        "yPosition": 58,
+        "width": 206,
+        "height": 89,
+        "content": ""
+      },
+      {
+        "containerID": 3,
+        "containerName": "chapter",
+        "xPosition": 132,
+        "yPosition": 151,
+        "width": 205,
+        "height": 66,
+        "content": ""
+      },
+      {
+        "containerID": 4,
+        "containerName": "progressCaption",
+        "xPosition": 18,
+        "yPosition": 177,
+        "width": 112,
+        "height": 39,
+        "content": ""
+      },
+      {
+        "containerID": 6,
+        "containerName": "hint",
+        "xPosition": 20,
+        "yPosition": 248,
+        "width": 310,
+        "height": 34,
+        "content": "Hold R1 to open"
+      }
     ],
     "imageObject": [
-      {"containerID": 7, "containerName": "ring", "xPosition": 20, "yPosition": 74, "width": 100, "height": 100}
+      {
+        "containerID": 7,
+        "containerName": "cover",
+        "xPosition": 29,
+        "yPosition": 66,
+        "width": 68,
+        "height": 100
+      }
     ]
   },
   "expanded": {
     "containerTotalNum": 7,
     "textObject": [
-      {"containerID": 1, "containerName": "label", "xPosition": 24, "yPosition": 20, "width": 528, "height": 28, "content": "Wordperch"},
-      {"containerID": 2, "containerName": "title", "xPosition": 152, "yPosition": 70, "width": 400, "height": 56, "content": ""},
-      {"containerID": 3, "containerName": "chapter", "xPosition": 152, "yPosition": 128, "width": 400, "height": 56, "content": ""},
-      {"containerID": 4, "containerName": "progressCaption", "xPosition": 34, "yPosition": 184, "width": 104, "height": 28, "content": ""},
-      {"containerID": 5, "containerName": "recent", "xPosition": 152, "yPosition": 184, "width": 400, "height": 84, "content": ""},
-      {"containerID": 6, "containerName": "hint", "xPosition": 24, "yPosition": 220, "width": 112, "height": 56, "content": "Hold R1\nto open"}
+      {
+        "containerID": 1,
+        "containerName": "label",
+        "xPosition": 20,
+        "yPosition": 12,
+        "width": 528,
+        "height": 32,
+        "content": "Continue reading"
+      },
+      {
+        "containerID": 2,
+        "containerName": "title",
+        "xPosition": 132,
+        "yPosition": 58,
+        "width": 418,
+        "height": 55,
+        "content": ""
+      },
+      {
+        "containerID": 3,
+        "containerName": "chapter",
+        "xPosition": 132,
+        "yPosition": 116,
+        "width": 418,
+        "height": 54,
+        "content": ""
+      },
+      {
+        "containerID": 4,
+        "containerName": "progressCaption",
+        "xPosition": 18,
+        "yPosition": 177,
+        "width": 112,
+        "height": 39,
+        "content": ""
+      },
+      {
+        "containerID": 5,
+        "containerName": "recent",
+        "xPosition": 170,
+        "yPosition": 178,
+        "width": 381,
+        "height": 94,
+        "content": ""
+      },
+      {
+        "containerID": 6,
+        "containerName": "hint",
+        "xPosition": 20,
+        "yPosition": 248,
+        "width": 150,
+        "height": 34,
+        "content": "Hold R1 to open"
+      }
     ],
     "imageObject": [
-      {"containerID": 7, "containerName": "ring", "xPosition": 24, "yPosition": 74, "width": 100, "height": 100}
+      {
+        "containerID": 7,
+        "containerName": "cover",
+        "xPosition": 29,
+        "yPosition": 66,
+        "width": 68,
+        "height": 100
+      }
     ]
   }
 }

@@ -2,14 +2,14 @@
   "package_id": "com.wordperch.reader",
   "edition": "202601",
   "name": "Wordperch",
-  "version": "0.1.21",
+  "version": "0.2.33",
   "min_app_version": "2.5.0",
   "min_sdk_version": "0.0.16",
   "entrypoint": "index.html",
   "permissions": [
     {
       "name": "g2-microphone",
-      "desc": "Record a short clip from the glasses when you choose Search by voice to find a book by title or author."
+      "desc": "Use the glasses microphone for searches, notes, and conversations. Wake detection stays on the phone. When GPT voice is enabled, conversation audio streams to OpenAI."
     }
   ],
   "supported_languages": [

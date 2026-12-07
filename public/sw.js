@@ -1,5 +1,6 @@
-const prefix = 'flowread-shell-'
-const root = new URL('./', self.location.href).href
+const scope = new URL('./', self.location.href)
+const prefix = scope.pathname.endsWith('/wordperch/reader/') ? 'wordperch-shell-' : 'flowread-shell-'
+const root = scope.href
 
 self.addEventListener('install', event => event.waitUntil((async () => {
   const index = await fetch(root, {cache: 'no-store'})
@@ -11,6 +12,7 @@ self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(key)
   await cache.put(root, index)
   await cache.addAll([...assets, './flowread-icon.png', './manifest.webmanifest'].map(path => new URL(path, root).href))
+  await cache.add(new URL('./wordperch-welcome.webp', root)).catch(() => {})
   await self.skipWaiting()
 })()))
 
@@ -27,7 +29,7 @@ self.addEventListener('fetch', event => {
   if (request.mode === 'navigate') {
     // Use one matching version of the reader shell and its asset files.
     event.respondWith(caches.match(root).then(cached => cached ?? fetch(request)))
-  } else if (/^(?:assets\/|flowread-icon\.png$|manifest\.webmanifest$)/.test(relative)) {
+  } else if (/^(?:assets\/|flowread-icon\.png$|wordperch-welcome\.webp$|manifest\.webmanifest$)/.test(relative)) {
     event.respondWith(caches.match(request).then(cached => cached ?? fetch(request)))
   }
 })

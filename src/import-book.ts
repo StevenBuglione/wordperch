@@ -7,6 +7,9 @@ export function bookInputFromEpub(parsed: EpubBook, filename: string): BookInput
   return {
     title: parsed.title || fallbackTitle,
     author: parsed.author || 'Unknown author',
+    authors: parsed.authors,
+    genres: parsed.genres,
+    cover: parsed.cover,
     originalFilename: filename,
     text: parsed.text,
     chapters: parsed.sections,

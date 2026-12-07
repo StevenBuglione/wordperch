@@ -1,0 +1,4 @@
+interface:
+  display_name: "Wordperch Tailnet Setup"
+  short_description: "Connect Wordperch to a private Tailscale library"
+  default_prompt: "Use $wordperch-tailnet-setup to connect my EPUB library to Wordperch on my Even glasses and iPhone."

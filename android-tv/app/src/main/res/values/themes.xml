@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Wordperch" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#101B30</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>

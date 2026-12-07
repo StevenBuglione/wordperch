@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contentId, createLibrary, type LibraryStore } from './library'
+import { bookFromInput, contentId, createLibrary, type LibraryStore } from './library'
 import { createReader } from './reader'
 
 describe('book library', () => {
@@ -53,5 +53,36 @@ describe('book library', () => {
     expect((await library.get(book.id))?.progress).toMatchObject({ index: 2, wpm: 250, complete: true })
     await Promise.all([library.updateProgress(book.id, { snapshot: '{"index":0}', index: 0, wpm: 100, complete: false }), library.delete(book.id)])
     expect(await library.get(book.id)).toBeUndefined()
+  })
+  it('keeps a verified remote copy and the newest progress when the same EPUB is imported either way', async () => {
+    const library = createLibrary()
+    const input = {title: 'Novel', author: 'Author', originalFilename: 'novel.epub', text: 'one two three four'}
+    const locallyImported = await library.add(input)
+    const cover = new Blob(['cover'], {type: 'image/jpeg'})
+    await library.updateProgress(locallyImported.id, {snapshot: '', index: 2, wpm: 415, complete: false, savedAt: 250})
+    await library.add({...input, cover})
+    const linked = await library.add({...input, source: 'https://example.test/wordperch', kavitaId: '11', edition: 'abc'})
+    expect(linked.progress).toMatchObject({index: 2, wpm: 415})
+    expect(linked.cover?.size).toBe(5)
+    expect((await library.get(locallyImported.id))?.id).toBe(linked.id)
+    expect((await library.add(input)).id).toBe(linked.id)
+    await library.add({...input, text: 'one two three revised'})
+    expect(await library.list()).toHaveLength(2)
+  })
+  it('reconciles books saved by older versions without losing the old ID or bookmark', async () => {
+    const common = {title: 'Novel', author: 'Author', originalFilename: 'novel.epub', text: 'one two three four'}
+    const imported = bookFromInput('legacy-local-id', common)
+    imported.progress = {snapshot: '', index: 3, wpm: 330, complete: false, savedAt: 1234}
+    const remote = bookFromInput('remote-id', {...common, source: 'https://example.test/wordperch', kavitaId: '77', edition: 'abc'})
+    const data = new Map([[imported.id, imported], [remote.id, remote]])
+    const library = createLibrary({
+      get: async id => data.get(id), list: async () => [...data.values()],
+      put: async book => { data.set(book.id, book) }, delete: async id => { data.delete(id) },
+    })
+    expect(await library.list()).toMatchObject([{id: remote.id, kavitaId: '77', progress: {index: 3}}])
+    expect(data.size).toBe(1)
+    expect((await library.get(imported.id))?.id).toBe(remote.id)
+    await library.updateProgress(imported.id, {...imported.progress, index: 1})
+    expect((await library.get(remote.id))?.progress.index).toBe(1)
   })
 })

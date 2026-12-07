@@ -1,0 +1,55 @@
+import java.util.Base64
+
+plugins {
+    id("com.android.application") version "8.10.1"
+    id("org.jetbrains.kotlin.android") version "2.1.21"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.1.21"
+}
+
+val pilotCa = providers.gradleProperty("wordperchPilotCa")
+    .map { Base64.getEncoder().encodeToString(file(it).readBytes()) }
+    .orElse("")
+val pilotUrl = providers.gradleProperty("wordperchPilotUrl").orElse("")
+
+android {
+    namespace = "com.wordperch.tv"
+    compileSdk = 36
+    defaultConfig {
+        applicationId = "com.wordperch.tv"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 3
+        versionName = "0.1.2"
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    buildTypes {
+        debug {
+            val address = pilotUrl.get()
+            require(address.isEmpty() || address == "https://library.wordperch.internal/wordperch") {
+                "The private pilot CA is scoped to the Wordperch pilot hostname."
+            }
+            buildConfigField("String", "PILOT_GATEWAY", "\"$address\"")
+            buildConfigField("String", "PILOT_CA", "\"${pilotCa.get()}\"")
+        }
+        release {
+            buildConfigField("String", "PILOT_GATEWAY", "\"\"")
+            buildConfigField("String", "PILOT_CA", "\"\"")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+kotlin { jvmToolchain(17) }
+
+dependencies {
+    implementation(platform("androidx.compose:compose-bom:2025.05.01"))
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.compose.animation:animation")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.tv:tv-material:1.0.1")
+}

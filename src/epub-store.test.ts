@@ -4,11 +4,14 @@ import { importEpubToLibrary } from './import-book'
 import { createLibrary } from './library'
 
 function epubBuffer(version: string, title: string, author: string, chapter: string) {
+  const cover = version === '2.0' ? '<meta name="cover" content="cover"/>' : ''
+  const coverProps = version === '3.0' ? 'properties="cover-image"' : ''
   return zipSync({
     'META-INF/container.xml': strToU8('<container><rootfiles><rootfile full-path="OEBPS/book.opf"/></rootfiles></container>'),
-    'OEBPS/book.opf': strToU8(`<package version="${version}"><metadata><dc:title>${title}</dc:title><dc:creator>${author}</dc:creator></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="nav"/><itemref idref="c1"/></spine></package>`),
+    'OEBPS/book.opf': strToU8(`<package version="${version}"><metadata><dc:title>${title}</dc:title><dc:creator>${author}</dc:creator>${cover}</metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"/><item id="cover" href="cover.png" media-type="image/png" ${coverProps}/></manifest><spine><itemref idref="nav"/><itemref idref="c1"/></spine></package>`),
     'OEBPS/nav.xhtml': strToU8('<html><body><nav>Skip</nav></body></html>'),
     'OEBPS/ch1.xhtml': strToU8(`<html><body><h1>${chapter}</h1><p>Readable ${version} spine text.</p></body></html>`),
+    'OEBPS/cover.png': Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aKLUAAAAASUVORK5CYII='), byte => byte.charCodeAt(0)),
   }).buffer
 }
 
@@ -38,5 +41,7 @@ describe('EPUB library store', () => {
       originalFilename: filename,
     })
     expect(fetched?.text.trim()).not.toBe('')
+    expect(fetched?.cover?.type).toBe('image/png')
+    expect(fetched?.cover?.size).toBeGreaterThan(30)
   })
 })
