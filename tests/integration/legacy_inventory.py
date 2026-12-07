@@ -32,8 +32,8 @@ def main():
             "WORDPERCH_ASSETS_DIR": str(root / "unexpected-assets"),
         }
 
-        def inspect(archive, expected_error=None):
-            result = subprocess.run([str(EXEC), "legacy", "inventory", str(archive)], capture_output=True,
+        def inspect(archive, expected_error=None, mode="inventory"):
+            result = subprocess.run([str(EXEC), "legacy", mode, str(archive)], capture_output=True,
                                     text=True, env=environment, timeout=15)
             if expected_error:
                 assert result.returncode and expected_error in result.stderr and not result.stdout, result.stderr
@@ -51,6 +51,14 @@ def main():
             snapshot(db, vault, archive)
             report = inspect(archive)
             assert inspect(archive) == report
+            dry = inspect(archive, mode="dry-run")
+            assert dry == inspect(archive, mode="dry-run")
+            assert dry["inventory"] == report
+            first, second = dry["bookmarks"]
+            assert first["record"] == 1 and first["disposition"] == "reanchor_review_required"
+            assert first["legacyIndex"] == 1 and first["legacyUtf16Offset"] == 4
+            assert len(first["sourceSha256"]) == 64
+            assert second["record"] == 2 and second["disposition"] == "coarse_position"
             assert report["archiveSha256"] == digest(archive) and report["format"] == 1
             assert len(report["tables"]) == expected_count and digest(db) == before
             assert report["files"][0]["category"] == "database"
@@ -89,6 +97,7 @@ def main():
         assert len(changed) == len(contents) and changed != contents
         corrupted.write_bytes(changed)
         inspect(corrupted, "CRC check")
+        inspect(corrupted, "CRC check", mode="dry-run")
 
         unknown = root / "unsupported-db.zip"
         database = root / "unrelated.sqlite3"
@@ -97,7 +106,7 @@ def main():
         snapshot(database, data / "legacy/early/vault", unknown)
         inspect(unknown, "Unrecognized V1 database schema")
         assert not forbidden_state.exists() and not (root / "unexpected-assets").exists()
-    print("V1 snapshot inventory verified on early and populated data. Traversal, symlink, CRC and unrelated database refused.")
+    print("V1 snapshot inventory and bookmark dry run verified on early and populated data. Traversal, symlink, CRC and unrelated database refused.")
 
 
 if __name__ == "__main__":

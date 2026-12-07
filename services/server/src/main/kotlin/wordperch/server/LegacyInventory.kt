@@ -28,7 +28,11 @@ private val archiveJson = Json { ignoreUnknownKeys = true }
 @Serializable internal data class LegacyFile(val category: String, val bytes: Long, val sha256: String)
 @Serializable internal data class LegacyInventory(val format: Int, val archiveSha256: String, val tables: List<LegacyTable>, val files: List<LegacyFile>)
 
-internal fun inspectLegacySnapshot(source: Path): LegacyInventory {
+internal fun inspectLegacySnapshot(source: Path): LegacyInventory = inspectLegacyArchive(source, false).inventory
+
+internal fun reviewLegacySnapshot(source: Path): LegacyReview = inspectLegacyArchive(source, true)
+
+private fun inspectLegacyArchive(source: Path, review: Boolean): LegacyReview {
     val maxArchive = 512L * 1024 * 1024
     require(Files.isRegularFile(source, NOFOLLOW_LINKS) && Files.size(source) in 1..maxArchive) {
         "Supply a regular V1 snapshot ZIP of at most 512 MiB."
@@ -75,7 +79,8 @@ internal fun inspectLegacySnapshot(source: Path): LegacyInventory {
             }
             val finalDigest = Files.newInputStream(source).use { fingerprints(it, maxArchive, null).sha256 }
             require(finalDigest == archiveDigest) { "The input changed while it was being inspected." }
-            return LegacyInventory(1, archiveDigest, legacyDatabaseTables(database), files)
+            val (tables, bookmarks) = legacyDatabaseTables(database, review)
+            return LegacyReview(LegacyInventory(1, archiveDigest, tables, files), bookmarks)
         }
     } finally {
         Files.deleteIfExists(database)
@@ -109,7 +114,7 @@ private fun verifyEntry(entry: ZipArchiveEntry, actual: Fingerprint) {
     require(actual.bytes == entry.size && actual.crc == entry.crc) { "An archive member failed its size or CRC check." }
 }
 
-private fun legacyDatabaseTables(database: Path): List<LegacyTable> {
+private fun legacyDatabaseTables(database: Path, review: Boolean): Pair<List<LegacyTable>, List<LegacyBookmarkReview>> {
     val config = SQLiteConfig().apply { setReadOnly(true) }
     return DriverManager.getConnection("jdbc:sqlite:${database.toUri()}?immutable=1", config.toProperties()).use { db ->
         val tables = db.createStatement().use { query ->
@@ -128,7 +133,7 @@ private fun legacyDatabaseTables(database: Path): List<LegacyTable> {
             }.sorted()
         }
         require(tables.size <= 500 && "books" in tables && "progress" in tables) { "Unrecognized V1 database schema." }
-        tables.map { name ->
+        val counts = tables.map { name ->
             val quoted = "\"${name.replace("\"", "\"\"")}\""
             val count = db.createStatement().use { query ->
                 query.executeQuery("SELECT COUNT(*) FROM main.$quoted").use {
@@ -138,5 +143,6 @@ private fun legacyDatabaseTables(database: Path): List<LegacyTable> {
             }
             LegacyTable(name, count, legacyTables[name] ?: "unclassified")
         }
+        counts to if (review) reviewLegacyBookmarks(db) else emptyList()
     }
 }
