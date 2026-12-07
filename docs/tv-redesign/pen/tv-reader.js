@@ -15,7 +15,7 @@ const formatTime = (minutes) =>
   minutes < 1 ? "<1 min" : Math.ceil(minutes) + " min";
 const storeKey = (edition) => "wordperch-tv:" + edition;
 
-function readSaved(edition) {
+export function readSaved(edition) {
   try {
     return JSON.parse(localStorage.getItem(storeKey(edition))) || {};
   } catch {
@@ -182,7 +182,7 @@ export async function openReader(id, exit, contents) {
   $("#tv-loading").textContent = "Opening book…";
   panel.focus();
   $("#tv-exit").onclick = exit;
-  $("#tv-chapters").onclick = () => contents(session ? currentChapter() : 0);
+  $("#tv-chapters").onclick = () => contents(session?.index ?? 0);
   try {
     if (cache?.id !== id) {
       const [core, book] = await Promise.all([

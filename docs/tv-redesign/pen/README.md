@@ -67,6 +67,21 @@ Review the focus outline and shelf preview from couch distance, confirm the rela
 
 **Read on TV** opens one word at a time for any prepared edition. OK plays or pauses. While paused, Left and Right step a word, and Down opens controls for pace, type size and chapters. During playback, Up and Down adjust speed. The reader pauses at chapter boundaries and restores its word and settings in this browser. Its first visit can start from the gateway bookmark when the downloaded edition fingerprint matches. The preview does not write positions to the live reading gateway.
 
-Run `python prepare-reader.py "$WORDPERCH_GATEWAY" all --ca "$WORDPERCH_CA"` before refreshing the snapshot to prepare every EPUB, or substitute one or more numeric catalog IDs for `all`. This uses the Wordperch EPUB parser, tokenizer and focus-letter algorithm. All text stays under the private local-library directory. Export the updated Pen screens after running snapshot.py. Chapter pages use five editable slots which the browser fills from the real EPUB contents.
+Run `python prepare-reader.py "$WORDPERCH_GATEWAY" all --ca "$WORDPERCH_CA"` before refreshing the snapshot to prepare every EPUB, or substitute one or more numeric catalog IDs for `all`. This uses the Wordperch EPUB parser, tokenizer and focus-letter algorithm. All text stays under the private local-library directory. Export the updated Pen screens after running snapshot.py. Full contents pages use five editable slots filled from the EPUB. Prepared chapter guides use illustrated cards.
 
 A private `reader-cache/<id>.art.json` can describe an edition’s location backdrop and cast. The preparation step checks the edition fingerprint and locates each evidence phrase in its named chapter. The design shows each image or bio only once the matching resume position has passed all its supporting phrases. Source pages identify the chapter and the images as interpretations. History books use a reading and chapter view with the original jacket until editorially verified material is prepared. Technical books use the general book view.
+
+## Chapter previews and saved material
+
+Open [Dune’s chapter guide](http://127.0.0.1:8246/#TV%20contents%2075). Focus a card to see its full landscape, short premise and reading time at your current speed. Left and Right cross page and part boundaries. OK resumes the bookmarked chapter or starts the selected chapter at its opening. Parts jumps between the book’s own divisions. Contents keeps front matter, appendices and every original section accessible. Home shows chapters first. Inside the book opens its cast, available recap, notes and visual boards. Saved opens both collections across the library.
+
+The local pilot has a distinct AI-generated landscape and an original editorial title and teaser for each of the 48 numbered chapters in the owned Dune EPUB. Generated titles are paired with the original chapter number. Teasers describe the opening situation. Art depicts an opening location, object or atmosphere. An epigraph, reveal, or end-of-chapter recap can give away the story even when it occurs near the beginning of a file. Keep these out of all pre-reading previews. The private chapter pack records its edition fingerprint, exact section boundaries, textual evidence and image briefs.
+
+For another prepared edition, run the following in the same environment as the gateway’s configured ChatGPT/Codex CLI profile. The script reuses Wordperch’s existing text and image adapters. An unpublished work file lets it resume after an interrupted run. Only a completed pack replaces the previous edition guide. The snapshot validates the edition and image files before enabling its illustrated rail.
+
+```sh
+python prepare-chapters.py 75
+python snapshot.py "$WORDPERCH_GATEWAY" --ca "$WORDPERCH_CA"
+```
+
+Rerun the Pen export after refreshing. A title with named or ambiguous chapter boundaries can supply a JSON selection via `--selection`, for example `[{"name":"Part I","starts":[120,3200]}]`. These are exact Wordperch word offsets from the prepared edition. Books without a completed pack retain their full contents. Artwork, chapter evidence, and the source books stay in the private review directory.

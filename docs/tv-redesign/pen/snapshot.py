@@ -12,6 +12,7 @@ from urllib import request
 from urllib.parse import urlsplit
 
 from library_design import build
+from chapter_guide import load_guide
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "local-library"
@@ -93,6 +94,7 @@ def snapshot(base, ca):
     for record in (OUT / "reader-cache").glob("*.meta.json"):
         meta = json.loads(record.read_text())
         if (OUT / "editions" / (meta["id"] + ".json")).is_file():
+            meta["guide"] = load_guide(OUT, meta)
             readers[meta["id"]] = meta
     chapter_index = {
         k: [{"title": s["title"], "start": s["start"]} for s in v["sections"]]

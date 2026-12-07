@@ -140,6 +140,23 @@ def book_feature(book, reader, bookmark, art, boards, notes, section):
         action("View chapters", 214, 170, "TV contents " + identifier),
         text("Explore this book", 51, 524, 680, 32, WHITE, 620, tracking=-1),
     ]
+    if reader.get("guide"):
+        from chapter_guide import feature_rail
+
+        # The title, reading action and first chapter row share the same viewport.
+        fg = fg[:4]
+        for node, y in zip(fg, [113, 141, 261, 306]):
+            node["y"] = y
+        for name, dest, x, width, primary in [
+            ("Read on TV", "TV read " + identifier, 53, 150, True),
+            ("Inside the book", "Book extras " + identifier, 216, 174, False),
+        ]:
+            control = action(name, x, width, dest, primary)
+            control["y"] = 351
+            fg.append(control)
+        if art.get("people"):
+            fg.append(chip("Explore the cast", 403, 351, 180, "Cast " + identifier))
+        return fg + feature_rail(book, reader, bookmark), bg
     entries = []
     if art.get("people"):
         entries.append(
@@ -300,6 +317,11 @@ def cast_screens(book, art, screen):
 
 def reader_screens(book, meta, screen):
     root = "TV contents " + book["id"]
+    if meta.get("guide"):
+        from chapter_guide import guide_screens
+
+        guide_screens(book, meta, screen)
+        root = "All sections " + book["id"]
     read = "TV read " + book["id"]
     sections = meta["sections"]
     ui = [

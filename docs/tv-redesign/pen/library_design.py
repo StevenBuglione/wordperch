@@ -260,10 +260,11 @@ def header(active):
     nodes = [
         icon("brand", 52, 28, 29, PAPER),
         text("Wordperch", 92, 25, 185, 24, WHITE, 680, tracking=-1),
-        rect("Navigation", 425, 19, 444, 48, "#232329", 24),
+        rect("Navigation", 485, 19, 304, 48, "#232329", 24),
     ]
-    x = 433
-    for name, w in [("Home", 81), ("Library", 95), ("Notebook", 122), ("Boards", 103)]:
+    x = 492
+    active = "Saved" if active in {"Notebook", "Boards"} else active
+    for name, w in [("Home", 82), ("Library", 97), ("Saved", 96)]:
         nodes.append(chip(name, x, 23, w, name, name == active))
         x += w + 5
     nodes += [
@@ -489,6 +490,17 @@ def build(library, notes, boards, resume, assets, readers=None):
             notes_for(book),
             section,
         )
+        if reader.get("guide") and section == "Library":
+            from chapter_guide import extras
+
+            extras(
+                book,
+                (art.get("hero") or {}).get("asset"),
+                art.get("people"),
+                scoped_boards,
+                notes_for(book),
+                screen,
+            )
         screen(route, book["display"], section, fg, bg)
         return True
 
@@ -557,6 +569,38 @@ def build(library, notes, boards, resume, assets, readers=None):
                 ui + pager(name, i, len(shelves)),
             )
 
+    saved = [
+        label("Your library", 54, 139, 1000, GOLD),
+        text("Saved", 48, 177, 1100, 76, WHITE, 550, True, tracking=-2),
+    ]
+    for j, (title, count, dest, symbol, color) in enumerate(
+        [
+            ("Notes", qty(len(notes), "note"), "Notebook", "note", "#35423F"),
+            ("Visual boards", qty(len(boards), "board"), "Boards", "boards", "#3D3846"),
+        ]
+    ):
+        saved.append(
+            frame(
+                title,
+                53 + j * 596,
+                335,
+                572,
+                221,
+                [
+                    rect(
+                        "Material", 0, 0, 572, 221, gradient(color, "#1C1D22", 145), 15
+                    ),
+                    icon(symbol, 28, 25, 35, PAPER),
+                    text(title, 25, 105, 508, 37, WHITE, 580, True),
+                    text(count, 28, 164, 510, 19, MUTED),
+                ],
+                CLEAR,
+                15,
+                dest,
+                j == 0,
+            )
+        )
+    screen("Saved", "Saved", "Saved", saved)
     book_shelf("Library", books)
     book_shelf(
         "Fiction",

@@ -1,4 +1,10 @@
-import { openReader, closeReader, readerKey, jumpReader } from "./tv-reader.js";
+import {
+  openReader,
+  closeReader,
+  readerKey,
+  jumpReader,
+  readSaved,
+} from "./tv-reader.js";
 const localFolder = "local-library/";
 const useSample = new URLSearchParams(location.search).get("sample") === "1";
 const local =
@@ -53,6 +59,7 @@ if (local) {
   const links = [
     "Home",
     "Library",
+    "Saved",
     "Notebook",
     "All notes",
     "Needs review",
@@ -84,6 +91,72 @@ const chapterIndex = local
     )
   : {};
 const shelfPages = new Map();
+const spotlight = $("#episode-preview");
+const railPages = new Map();
+for (const board of boards.values()) {
+  const cards = (board.children || []).filter((n) => n.metadata?.episode);
+  if (!cards.length) continue;
+  const id = board.metadata.route.split(" ")[2];
+  if (!railPages.has(id)) railPages.set(id, []);
+  railPages.get(id).push({ route: board.metadata.route, cards });
+}
+function showEpisode(data) {
+  const { title, part, book, section, asset, teaser, start, end, edition } =
+    data;
+  const saved = readSaved(edition);
+  const index = Number.isFinite(saved.index) ? saved.index : data.index;
+  const wpm = Math.max(100, Number(saved.wpm) || data.wpm || 300);
+  const resumed = index > start && index < end;
+  spotlight.querySelector("img").src = prefix + "assets/" + asset + ".webp";
+  spotlight.querySelector(".episode-series").textContent =
+    book + "   /   " + part;
+  spotlight.querySelector("h1").textContent = title;
+  spotlight.querySelector(".episode-teaser").textContent = teaser;
+  const minutes = Math.max(
+    1,
+    Math.ceil((end - (resumed ? index : start)) / wpm),
+  );
+  spotlight.querySelector(".episode-meta").textContent =
+    section +
+    "   ·   " +
+    (resumed
+      ? "Continue reading   ·   " + minutes + " min left"
+      : minutes + " min read");
+  spotlight.hidden = false;
+}
+function openChapterRail(id, index) {
+  const pages = railPages.get(id);
+  if (pages) {
+    const page = pages.find((p) =>
+      p.cards.some(
+        ({ metadata: { episode: e } }) => index >= e.start && index < e.end,
+      ),
+    );
+    if (page) {
+      const card = page.cards.find(
+        ({ metadata: { episode: e } }) => index >= e.start && index < e.end,
+      );
+      return go(page.route, card.id);
+    }
+    // Front matter, dividers and appendices are still addressable.
+    shelfPages.set(
+      id,
+      Math.max(
+        0,
+        Math.floor(chapterIndex[id].findLastIndex((s) => s.start <= index) / 5),
+      ),
+    );
+    return go("All sections " + id);
+  }
+  shelfPages.set(
+    id,
+    Math.max(
+      0,
+      Math.floor(chapterIndex[id].findLastIndex((s) => s.start <= index) / 5),
+    ),
+  );
+  go("TV contents " + id);
+}
 function positions(node, x = 0, y = 0) {
   let found = [];
   for (const item of node.children || []) {
@@ -117,7 +190,8 @@ function go(next, restore = "", push = true) {
     history.push({ route, id: currentId, query });
   clearTimeout(previewTimer);
   clearTimeout(captionTimer);
-  const edition = /^TV contents (\d+)$/.exec(next)?.[1];
+  const edition = /^(?:TV contents|All sections) (\d+)$/.exec(next)?.[1];
+  spotlight.hidden = true;
   const toc = chapterIndex[edition] || [];
   const shelf = shelfPages.get(edition) || 0;
   const match = /^Recap ([1-3])$/.exec(next);
@@ -203,6 +277,7 @@ function go(next, restore = "", push = true) {
     el.onfocus = () => {
       targets.forEach((v) => v.el.classList.toggle("focused", v === t));
       currentId = n.id;
+      if (n.metadata.episode) showEpisode(n.metadata.episode);
       clearTimeout(previewTimer);
       if (n.metadata.preview && n.metadata.preview !== route) {
         previewTimer = setTimeout(() => go(n.metadata.preview, "", false), 210);
@@ -213,6 +288,13 @@ function go(next, restore = "", push = true) {
     };
     el.onclick = () => {
       select(t);
+      if (n.metadata.jumpFocus !== undefined) {
+        const dest = boards.get(n.metadata.action);
+        const card = dest.children.find(
+          (b) => b.metadata?.chapterStart === n.metadata.jumpFocus,
+        );
+        return go(n.metadata.action, card?.id);
+      }
       act(n.metadata.action);
     };
     controls.append(el);
@@ -223,15 +305,19 @@ function go(next, restore = "", push = true) {
     targets.find((t) => t.n.metadata.initial) ||
     targets.find((t) => t.n.y > 95) ||
     targets[0];
+  const firstEpisode = targets.find((t) => t.n.metadata.episode);
+  if (firstEpisode) {
+    for (const { n } of targets.filter((t) => t.n.metadata.episode)) {
+      const still = new Image();
+      still.src = prefix + "assets/" + n.metadata.episode.asset + ".webp";
+    }
+    showEpisode(firstEpisode.n.metadata.episode);
+  }
   select(choice);
   $("#announce").textContent = board.name;
   document.title = board.name + " · Wordperch review";
   const tv = /^TV read (\d+)$/.exec(next);
-  if (tv)
-    openReader(tv[1], back, (index) => {
-      shelfPages.set(tv[1], Math.floor(index / 5));
-      go("TV contents " + tv[1]);
-    });
+  if (tv) openReader(tv[1], back, (index) => openChapterRail(tv[1], index));
   if (next === "Search" && query) showResults(restore);
   if (match && (guideRunning || fromPause) && !restore) {
     guideRunning = true;
@@ -275,9 +361,17 @@ function back() {
 }
 function act(a) {
   if (a === "TV previous" || a === "TV next") {
-    const id = route.slice("TV contents ".length);
+    const id = route.split(" ").at(-1);
     shelfPages.set(id, (shelfPages.get(id) || 0) + (a === "TV next" ? 1 : -1));
     return go(route, currentId, false);
+  }
+  const episode = /^TV episode (\d+) (\d+)$/.exec(a);
+  if (episode) {
+    const e = targets.find((t) => t.n.metadata.action === a).n.metadata.episode;
+    const saved = readSaved(e.edition);
+    const index = Number.isFinite(saved.index) ? saved.index : e.index;
+    jumpReader(index >= e.start && index < e.end ? index : e.start);
+    return go("TV read " + episode[1]);
   }
   const jump = /^TV jump (\d+) (\d+)$/.exec(a);
   if (jump) {
@@ -321,6 +415,19 @@ function move(dx, dy) {
   }
   const from = targets.find((t) => t.n.id === currentId);
   if (!from) return;
+  if (dx && from.n.metadata.episode) {
+    const id = route.split(" ")[2];
+    const pages = railPages.get(id);
+    const index = pages.findIndex((p) => p.route === route);
+    const cards = pages[index].cards;
+    const edge = dx > 0 ? cards.at(-1) : cards[0];
+    if (edge.id === from.n.id) {
+      const next = pages[index + dx];
+      if (next)
+        go(next.route, (dx > 0 ? next.cards[0] : next.cards.at(-1)).id, false);
+      return;
+    }
+  }
   const point = (t) => [t.n.x + t.n.width / 2, t.n.y + t.n.height / 2],
     [x, y] = point(from);
   const candidates = targets
