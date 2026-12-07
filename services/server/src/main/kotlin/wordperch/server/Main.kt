@@ -86,26 +86,24 @@ private fun run(args: Array<String>) {
     val origins = setOf("http://127.0.0.1:$localPort", "http://localhost:$localPort") + listOfNotNull(externalOrigin.ifEmpty { null })
     val config = WebConfig(origins, env["WORDPERCH_BASE_PATH"].orEmpty(), Path(env["WORDPERCH_WEB_DIR"] ?: "dist").toAbsolutePath())
     require(Files.isRegularFile(config.web.resolve("server.html"))) { "Build the web setup page and set WORDPERCH_WEB_DIR." }
-    val requestedLibrary = env["WORDPERCH_KAVITA_URL"]?.takeIf(String::isNotBlank)
-    val library = requestedLibrary?.let {
-        try {
-            val base = Kavita.parse(it, env["WORDPERCH_ALLOW_PRIVATE_HTTP"] == "true")
-            val keyPath = env["WORDPERCH_KEY_FILE"] ?: error("Set WORDPERCH_KEY_FILE for a configured library.")
-            val pageSize = (env["WORDPERCH_CATALOG_PAGE_SIZE"] ?: "30").toInt()
-            require(pageSize in 1..100)
-            Library(store, base, readKey(Path(keyPath)), env["WORDPERCH_ALLOW_READER_ADMISSION"] == "true", assets, pageSize)
-        } catch (_: Exception) {
-            System.err.println("WordPerch library is unavailable. Check the configured Kavita URL and owner-only key.")
-            null
-        }
+    val setup = LibrarySetup(
+        store, env["WORDPERCH_KEY_FILE"]?.let(::Path), assets,
+        env["WORDPERCH_ALLOW_PRIVATE_HTTP"] == "true", env["WORDPERCH_ALLOW_READER_ADMISSION"] == "true",
+        (env["WORDPERCH_CATALOG_PAGE_SIZE"]?.toIntOrNull() ?: 30).coerceIn(1, 100),
+        env["WORDPERCH_KAVITA_URL"]?.takeIf(String::isNotBlank),
+    )
+    try {
+        setup.load()
+    } catch (_: Exception) {
+        System.err.println("WordPerch library is unavailable. Check the configured Kavita URL and owner-only key.")
     }
     val port = (env["WORDPERCH_PORT"] ?: "8785").toInt()
     embeddedServer(Netty, host = env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1", port = port) {
-        wordperch(store, config, library)
+        wordperch(store, config, setup)
     }.start(wait = true)
 }
 
-internal fun Application.wordperch(store: Store, config: WebConfig, library: Library? = null) {
+internal fun Application.wordperch(store: Store, config: WebConfig, setup: LibrarySetup? = null) {
     install(ContentNegotiation) { json() }
     install(StatusPages) {
         exception<KavitaFailure> { call, error ->
@@ -121,7 +119,9 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
                 "reader_admission_closed" -> HttpStatusCode.Forbidden
                 "book_not_found" -> HttpStatusCode.NotFound
                 "download_denied" -> HttpStatusCode.Forbidden
-                "edition_selection_required", "edition_requires_prepare" -> HttpStatusCode.Conflict
+                "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound" -> HttpStatusCode.Conflict
+                "installation_key_required" -> HttpStatusCode.ServiceUnavailable
+                "invalid_kavita_origin" -> HttpStatusCode.UnprocessableEntity
                 "invalid_catalog_cursor", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
                 "epub_text_limit", "epub_size_limit", "incomplete_epub" -> HttpStatusCode.UnprocessableEntity
                 else -> HttpStatusCode.Unauthorized
@@ -195,11 +195,49 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
                 call.privateResponse()
                 call.respond(SetupStatus(state))
             }
+            post("/api/v2/admin/library") {
+                val origin = call.request.headers[HttpHeaders.Origin]
+                if (origin == null || origin !in config.origins) {
+                    call.error(HttpStatusCode.Forbidden, "untrusted_origin")
+                    return@post
+                }
+                val owner = withContext(Dispatchers.IO) { store.ownerForSession(call.request.cookies[cookieName]) }
+                if (owner == null) {
+                    call.error(HttpStatusCode.Forbidden, "owner_required")
+                    return@post
+                }
+                if (setup == null) {
+                    call.error(HttpStatusCode.ServiceUnavailable, "reader_unavailable")
+                    return@post
+                }
+                if (!call.request.contentType().match(ContentType.Application.Json)) {
+                    call.error(HttpStatusCode.UnsupportedMediaType, "expected_json")
+                    return@post
+                }
+                val body = call.request.receiveChannel().readBuffer(2049L).readByteArray()
+                if (body.size > 2048) {
+                    call.error(HttpStatusCode.PayloadTooLarge, "request_too_large")
+                    return@post
+                }
+                val request = try {
+                    Json.decodeFromString<LibraryConfiguration>(body.decodeToString(throwOnInvalidSequence = true))
+                } catch (_: IllegalArgumentException) {
+                    call.error(HttpStatusCode.BadRequest, "invalid_library_configuration")
+                    return@post
+                }
+                if (request.origin.length > 768 || !request.authKey.trim().matches(Regex("[A-Za-z0-9._~-]{8,128}"))) {
+                    call.error(HttpStatusCode.UnprocessableEntity, "invalid_library_configuration")
+                    return@post
+                }
+                call.privateResponse()
+                call.respond(setup.configure(request.origin, request.authKey.trim()))
+            }
             get("/api/v2/capabilities") {
                 call.privateResponse()
-                call.respond(Features(2, library != null))
+                call.respond(Features(2, setup?.active != null))
             }
             post("/api/v2/auth/kavita") {
+                val library = setup?.active
                 val origin = call.request.headers[HttpHeaders.Origin]
                 if (origin == null || origin !in config.origins) {
                     call.error(HttpStatusCode.Forbidden, "untrusted_origin")
@@ -234,6 +272,7 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
                 call.respond(library.profile(token))
             }
             post("/api/v2/auth/logout") {
+                val library = setup?.active
                 val origin = call.request.headers[HttpHeaders.Origin]
                 if (origin == null || origin !in config.origins) {
                     call.error(HttpStatusCode.Forbidden, "untrusted_origin")
@@ -247,6 +286,7 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
                 call.respond(HttpStatusCode.NoContent)
             }
             get("/api/v2/books") {
+                val library = setup?.active
                 val query = call.request.queryParameters["query"].orEmpty().trim()
                 val cursor = call.request.queryParameters["cursor"]
                 if (query.length > 100 || (cursor?.length ?: 0) > 200) {
@@ -261,6 +301,7 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
                 call.respond(library.shelf(call.request.cookies[readerCookie], query, cursor))
             }
             get("/api/v2/books/{id}") {
+                val library = setup?.active
                 val source = library
                 if (source == null) {
                     call.error(HttpStatusCode.ServiceUnavailable, "reader_unavailable")
@@ -271,6 +312,7 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
                 call.respond(source.detail(call.request.cookies[readerCookie], id))
             }
             post("/api/v2/books/{id}/prepare") {
+                val library = setup?.active
                 val origin = call.request.headers[HttpHeaders.Origin]
                 val source = library
                 if (origin == null || origin !in config.origins) {
@@ -286,6 +328,7 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
                 call.respond(source.prepare(call.request.cookies[readerCookie], id))
             }
             get("/api/v2/books/{id}/cover") {
+                val library = setup?.active
                 val source = library
                 if (source == null) {
                     call.error(HttpStatusCode.ServiceUnavailable, "reader_unavailable")
@@ -297,6 +340,7 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
                 call.respondBytes(cover.bytes, ContentType.parse(cover.type))
             }
             get("/api/v2/editions/{edition}/manifest") {
+                val library = setup?.active
                 if (library == null) {
                     call.error(HttpStatusCode.ServiceUnavailable, "reader_unavailable")
                     return@get
@@ -306,6 +350,7 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
                 call.respond(library.manifest(call.request.cookies[readerCookie], edition))
             }
             get("/api/v2/editions/{edition}/blocks/{id}") {
+                val library = setup?.active
                 if (library == null) {
                     call.error(HttpStatusCode.ServiceUnavailable, "reader_unavailable")
                     return@get
@@ -316,6 +361,7 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
                 call.respond(library.block(call.request.cookies[readerCookie], edition, id))
             }
             get("/api/v2/editions/{edition}/progress") {
+                val library = setup?.active
                 if (library == null) {
                     call.error(HttpStatusCode.ServiceUnavailable, "reader_unavailable")
                     return@get
@@ -330,6 +376,7 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
                 }
             }
             put("/api/v2/editions/{edition}/progress") {
+                val library = setup?.active
                 val origin = call.request.headers[HttpHeaders.Origin]
                 if (origin == null || origin !in config.origins) {
                     call.error(HttpStatusCode.Forbidden, "untrusted_origin")
@@ -383,6 +430,7 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
                 }
             }
             get("/api/v2/me") {
+                val library = setup?.active
                 val reader = call.request.cookies[readerCookie]
                 if (reader != null && library != null) {
                     call.privateResponse()

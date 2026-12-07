@@ -2,13 +2,24 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 
-const [url, key, stopFile] = JSON.parse(readFileSync(0, 'utf8'))
+const [url, key, stopFile, setup] = JSON.parse(readFileSync(0, 'utf8'))
 const browser = await chromium.launch({executablePath: process.env.CHROME_BIN || undefined})
-try {
+async function exercise() {
   const page = await browser.newPage()
   await page.goto(url)
+  if (setup) {
+    await page.getByLabel('Your name').fill('Independent owner')
+    await page.getByLabel('Claim code').fill(setup.code)
+    await page.getByRole('button', {name: 'Claim server'}).click()
+    await page.getByLabel('Kavita server URL').fill(setup.origin)
+    await page.getByLabel('Verification Auth Key').fill(setup.key)
+    await page.getByRole('button', {name: 'Verify and connect'}).click()
+    await page.getByText('Connected to Kavita', {exact: false}).waitFor()
+    console.log('Browser owner claim and Kavita setup passed.')
+  }
   await page.getByLabel('Kavita Auth Key').fill(key)
   await page.getByRole('button', {name: 'Sign in', exact: true}).click()
+  if (setup) return
   await page.getByLabel('Search books').waitFor()
   assert.equal(await page.getByText('Alice Private', {exact: true}).count(), 0)
   await page.getByLabel('Search books').fill('Crossing')
@@ -79,7 +90,7 @@ try {
   await page.reload()
   await page.getByLabel('Kavita Auth Key').waitFor()
   assert.equal(await page.getByText('Night Crossing', {exact: true}).count(), 0)
-} finally {
-  await browser.close()
 }
+
+try { await exercise() } finally { await browser.close() }
 console.log('Browser sign-in, scoped search, EPUB reading, offline relaunch and sign-out passed.')

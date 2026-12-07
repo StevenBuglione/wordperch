@@ -23,7 +23,9 @@ Set `KAVITA_BOOKS` to an existing EPUB directory and start `docker compose --pro
 docker compose exec wordperch wordperch admin init-key
 ```
 
-Set `WORDPERCH_KAVITA_URL=http://kavita:5000` and `WORDPERCH_ALLOW_PRIVATE_HTTP=true` in the Compose environment for the private managed network. For external Kavita set the trusted HTTPS URL including any subpath. Enable `WORDPERCH_ALLOW_READER_ADMISSION=true` if readers with verified Kavita keys may join. Recreate the WordPerch container and sign in with a reader-scoped Kavita Auth Key. The browser owner claim remains available if the library is down. The key file is separate from database storage. Retain it independently in a protected backup. [Kavita Docker layout](https://wiki.kavitareader.com/installation/docker/) · [Kavita privacy settings](https://wiki.kavitareader.com/troubleshooting/faq/)
+Enable `WORDPERCH_ALLOW_PRIVATE_HTTP=true` in the Compose environment if using HTTP on the private managed network. Enable `WORDPERCH_ALLOW_READER_ADMISSION=true` if readers with verified Kavita keys may join. Recreate the WordPerch container after changing those policy settings.
+
+While signed in as the instance owner, open **Connect Kavita**. Enter `http://kavita:5000` for the private managed profile or a trusted HTTPS URL including the subpath for an external Kavita. Provide a verification Auth Key from a stock Kavita account. WordPerch verifies the reported version and reachable API without saving that key. After setup, each reader signs in with their own Kavita key. An explicit environment URL remains available for automation. The browser owner claim remains available if the library is down. The key file is separate from database storage. Retain it independently in a protected backup. [Kavita Docker layout](https://wiki.kavitareader.com/installation/docker/) · [Kavita privacy settings](https://wiki.kavitareader.com/troubleshooting/faq/)
 
 ## Private proxy and Tailscale
 

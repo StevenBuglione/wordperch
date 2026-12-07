@@ -263,6 +263,29 @@
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
+    },
+    "/api/v2/admin/library": {
+      "post": {
+        "operationId": "connectKavita",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LibraryConfiguration"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Verified, bound Kavita origin",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LibraryConfigured"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
     }
   },
   "components": {
@@ -378,6 +401,16 @@
         "type": "object",
         "required": ["descriptor", "text"],
         "properties": {"descriptor": {"$ref": "#/components/schemas/BlockDescriptor"}, "text": {"type": "string"}}
+      },
+      "LibraryConfiguration": {
+        "type": "object",
+        "required": ["origin", "authKey"],
+        "properties": {"origin": {"type": "string", "format": "uri"}, "authKey": {"type": "string"}}
+      },
+      "LibraryConfigured": {
+        "type": "object",
+        "required": ["version", "configured"],
+        "properties": {"version": {"type": "string"}, "configured": {"type": "boolean"}}
       }
     },
     "responses": {

@@ -9,6 +9,7 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { Theme } from '@astryxdesign/core/theme'
 import { themes } from '../../src/astryx-themes'
 import { ReaderShelf } from './shelf'
+import { ConfigureLibrary } from './configure-library'
 import { cachedReader } from './offline'
 import type { components } from './setup.generated'
 
@@ -28,6 +29,7 @@ function SetupPage() {
   const [state, setState] = useState<SetupState>('checking')
   const [owner, setOwner] = useState<Owner>()
   const [library, setLibrary] = useState(false)
+  const [connectedVersion, setConnectedVersion] = useState('')
   const [offline, setOffline] = useState(false)
   const [showRecovery, setShowRecovery] = useState(false)
   const [name, setName] = useState('')
@@ -115,6 +117,11 @@ function SetupPage() {
           </form>
         </>}
       </VStack></Section>
+      {owner && !library && <ConfigureLibrary api={api} onConnected={version => {
+        setLibrary(true)
+        setConnectedVersion(version)
+      }} />}
+      {connectedVersion && <Text role="status">Connected to Kavita {connectedVersion}.</Text>}
       {library && <ReaderShelf api={api} offline={offline} reconnect={() => void refresh()} />}
     </VStack></LayoutContent>} />
 }

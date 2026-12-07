@@ -242,7 +242,7 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
         "WORDPERCH_STATE_DIR": str(directory / "wp-state"),
         "WORDPERCH_ASSETS_DIR": str(directory / "wp-assets"),
         "WORDPERCH_KEY_FILE": str(directory / "wp-key.tink"),
-        "WORDPERCH_KAVITA_URL": api.origin,
+        "WORDPERCH_KAVITA_URL": "",
         "WORDPERCH_ALLOW_PRIVATE_HTTP": "true",
         "WORDPERCH_ALLOW_READER_ADMISSION": "true",
         "WORDPERCH_CATALOG_PAGE_SIZE": "1",
@@ -268,7 +268,22 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
                     sleep(0.2)
             else:
                 raise RuntimeError("The WordPerch test service did not start")
-            wp.request("setup/claim", body={"code": code, "name": "Independent owner"}, status=201)
+            config = {"origin": api.origin, "authKey": alice_key}
+            wp.request("admin/library", body=config, status=403)
+            chrome = os.environ.get("CHROME_BIN") or shutil.which("chromium") or shutil.which("google-chrome")
+            if chrome is None:
+                raise RuntimeError("Install Chromium or set CHROME_BIN for WordPerch browser verification.")
+            subprocess.run(["node", str(ROOT / "tests/integration/shelf_browser.mjs")], text=True,
+                           input=json.dumps([wp.origin + "/reader/", alice_key, None, {
+                               "code": code, "origin": api.origin, "key": alice_key,
+                           }]), env={**os.environ, "CHROME_BIN": chrome}, check=True, timeout=45)
+            recovery = subprocess.check_output([str(executable), "admin", "recover"], text=True, env=env).strip()
+            _, owner_cookie = wp.request("setup/claim", body={"code": recovery, "name": "Independent owner"}, status=201)
+            wp.request("admin/library", body={**config, "authKey": "invalid-verification-key"}, session=owner_cookie, status=401)
+            settings, _ = wp.request("admin/library", body=config, session=owner_cookie)
+            assert settings["configured"] and settings["version"].lstrip("v") == PIN["serverVersion"]
+            assert wp.request("capabilities")[0]["libraryConfigured"]
+            wp.request("admin/library", body={**config, "origin": api.origin + "/other"}, session=owner_cookie, status=409)
             wp.request("books", status=401)
             profiles, cookies = {}, {}
             for reader, key in {"alice": alice_key, "bob": bob_key, "viewer": viewer_key}.items():
@@ -276,6 +291,7 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
                 assert profiles[reader]["name"] == reader
                 assert cookies[reader].startswith("wordperch-reader=")
             assert len({profile["id"] for profile in profiles.values()}) == 3
+            wp.request("admin/library", body=config, session=cookies["alice"], status=403)
             def all_books(reader):
                 initial, _ = wp.request("books", session=cookies[reader])
                 cards = list(initial["books"])
@@ -368,9 +384,6 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
             assert updated["id"] == profiles["alice"]["id"]
             wp.request("books", session=cookie)
             wp.request("books", session=cookies["bob"])
-            chrome = os.environ.get("CHROME_BIN") or shutil.which("chromium") or shutil.which("google-chrome")
-            if chrome is None:
-                raise RuntimeError("Install Chromium or set CHROME_BIN for the WordPerch shelf proof.")
             marker = directory / "server-cycle"
             # Suspend and resume the actual listener to verify the worker shell against an
             # unavailable server. The independent SQLite snapshot test covers process restore.
