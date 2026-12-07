@@ -1,0 +1,10 @@
+[versions]
+kotlin = "2.4.21"
+
+serialization = "1.10.0"
+
+[libraries]
+kotlinx-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+
+[plugins]
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }

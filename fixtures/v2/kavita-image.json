@@ -1,0 +1,12 @@
+{
+  "repository": "docker.io/jvmilazz0/kavita",
+  "tag": "0.9.1",
+  "serverVersion": "0.9.1.4",
+  "indexDigest": "sha256:31181a32f0dda73cae68721867028a7253d57881b58bea5754cd9e578e75421a",
+  "platforms": {
+    "linux/amd64": "sha256:c3ccdc5b4d935cd3a50cfc3776a0cfa3d55e04abbf77015e0c31156f72347123",
+    "linux/arm64": "sha256:9c27c5d9967cbc131ac21d3f709d441824c761bce134a269fda5e463224f05bf"
+  },
+  "sourceRevision": "d77d956b9551227d8be2ee488b08f14aa3a341e5",
+  "openapiSha256": "8d13f021eed83cd76205933282d48a4b884d5ee7354a068c33149833a68df820"
+}
