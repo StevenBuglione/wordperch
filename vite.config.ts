@@ -2,11 +2,16 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { defineConfig } from 'vite'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
   server: { host: true, port: 5173 },
-  build: { target: 'es2022', assetsInlineLimit: name => name.endsWith('.woff2') ? true : undefined },
-  plugins: [{
+  publicDir: mode === 'server' ? false : 'public',
+  build: {
+    target: 'es2022',
+    assetsInlineLimit: name => name.endsWith('.woff2') ? true : undefined,
+    ...(mode === 'server' ? { rolldownOptions: { input: 'server.html' } } : {}),
+  },
+  plugins: mode === 'server' ? [] : [{
     name: 'wordperch-reader-service-worker',
     apply: 'build',
     async writeBundle({dir}, bundle) {
@@ -24,4 +29,4 @@ export default defineConfig({
       await writeFile(join(dir, 'sw.js'), `// Reader build: ${assets}\n${worker}`)
     },
   }],
-})
+}))

@@ -1,0 +1,51 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "WordPerch local owner setup", "version": "2.0.0"},
+  "paths": {
+    "/api/v2/setup/status": {"get": {
+      "operationId": "setupStatus",
+      "responses": {"200": {"description": "Setup state", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SetupStatus"}}}}}
+    }},
+    "/api/v2/setup/claim": {"post": {
+      "operationId": "claimInstallation",
+      "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ClaimRequest"}}}},
+      "responses": {
+        "201": {"description": "Owner session issued in an HttpOnly cookie", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SetupStatus"}}}},
+        "400": {"$ref": "#/components/responses/Error"},
+        "401": {"$ref": "#/components/responses/Error"},
+        "403": {"$ref": "#/components/responses/Error"},
+        "409": {"$ref": "#/components/responses/Error"},
+        "413": {"$ref": "#/components/responses/Error"},
+        "415": {"$ref": "#/components/responses/Error"},
+        "422": {"$ref": "#/components/responses/Error"},
+        "429": {"$ref": "#/components/responses/Error"},
+        "503": {"$ref": "#/components/responses/Error"}
+      }
+    }},
+    "/api/v2/me": {"get": {
+      "operationId": "currentOwner",
+      "responses": {
+        "200": {"description": "Current authenticated owner", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Owner"}}}},
+        "401": {"$ref": "#/components/responses/Error"}
+      }
+    }}
+  },
+  "components": {
+    "schemas": {
+      "ClaimRequest": {"type": "object", "required": ["code", "name"], "additionalProperties": false, "properties": {
+        "code": {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 80}
+      }},
+      "SetupStatus": {"type": "object", "required": ["state"], "properties": {
+        "state": {"type": "string", "enum": ["claim_required", "owner_exists", "owner_ready"]}
+      }},
+      "Owner": {"type": "object", "required": ["name", "role"], "properties": {
+        "name": {"type": "string"}, "role": {"type": "string", "const": "instance_administrator"}
+      }},
+      "Error": {"type": "object", "required": ["code"], "properties": {"code": {"type": "string"}}}
+    },
+    "responses": {
+      "Error": {"description": "Safe failure code", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    }
+  }
+}

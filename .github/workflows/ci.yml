@@ -36,6 +36,12 @@ jobs:
         run: npx --no-install astryx doctor --built dist
       - name: Test the gateway, assistant, notes and TV
         run: python3 -m unittest discover -s server
+      - name: Verify generated API types
+        run: npm run test:contracts
+      - name: Build the Kotlin server's setup UI
+        run: npm run build:server-web
+      - name: Check the built setup UI
+        run: npx --no-install astryx doctor --built dist-server
       - name: Verify the synthetic fixture inputs
         run: python3 -m unittest discover -s tests/integration
 
@@ -49,6 +55,8 @@ jobs:
           java-version: '17.0.20+101'
       - uses: gradle/actions/setup-gradle@4c125117fe7c5aed11272ec4213f602f012f89f2 # v5
       - name: Check the JVM project
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
         run: ./gradlew --console=plain check
       - name: Build the TV without pilot credentials
         run: ./gradlew -p android-tv :app:assembleDebug

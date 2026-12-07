@@ -6,12 +6,16 @@ case "${1:-}" in
         ./gradlew --console=plain :shared:core:jvmTest :shared:core:compileProductionExecutableKotlinJs
         exec python3 tests/integration/anchor_browser.py
         ;;
+    install)
+        shift
+        exec node tests/integration/install.mjs "$@"
+        ;;
     kavita-contract)
         shift
         exec python3 tests/integration/kavita_contract.py "$@"
         ;;
     *)
-        printf 'Usage: %s {fixture-parity|kavita-contract}\n' "$0" >&2
+        printf 'Usage: %s {fixture-parity|kavita-contract|install}\n' "$0" >&2
         exit 2
         ;;
 esac

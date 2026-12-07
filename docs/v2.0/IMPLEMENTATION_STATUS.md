@@ -6,10 +6,10 @@ Updated December 7, 2026. Work is isolated on `v2.0`. Application baseline `da09
 
 | Packet | Depends on | State | Verified work and remaining acceptance |
 | --- | --- | --- | --- |
-| WP-00 Capture baseline | — | Verified locally | Fixture generator, fixed fingerprints/UTF-16 goldens, V1 compatibility test, [export inventory](V1_EXPORT_INVENTORY.md), checksummed wrapper and branch CI. Fresh Linux, Android and both iOS simulator builds recorded below. Hosted Linux and iOS passed. The first Android CI job rejected the JDK version syntax before build. The corrected version passed Android on the next hosted run. |
+| WP-00 Capture baseline | — | Verified locally | Fixture generator, fixed fingerprints/UTF-16 goldens, V1 compatibility test, [export inventory](V1_EXPORT_INVENTORY.md), checksummed wrapper and branch CI. Fresh Linux, Android and both iOS simulator builds recorded below. Hosted Linux and iOS passed. The first Android CI job rejected the JDK version syntax before build. The corrected version passed all three jobs in the next hosted run. |
 | WP-01 Adoption | 00 | In progress | Stock Kavita auth, catalog ACL, denied downloads, fingerprints and raw progress round trip passed on amd64. JVM and generated browser anchor vectors passed. See the [adoption decision](WP-01-ADOPTION.md) for partial proof and open probes. |
-| WP-02 Server and install | 00 and 01 image evidence | In progress | Bootstrap race, migrations, standalone recovery, real Compose and second client on a private ingress. |
-| WP-03 Per-reader catalog | 01 and 02 | Not started | Source identity, auth/session, permission-filtered shelf and live denial across modes. |
+| WP-02 Server and install | 00 and 01 image evidence | In progress | Kotlin/Ktor setup, SQLite migrations, claim race and recovery passed in both disposable Compose modes. A second private tailnet client and live sidecar enrollment remain open. [Evidence](WP-02-SERVER.md) |
+| WP-03 Per-reader catalog | 01 and 02 | In progress | Implement the per-reader Kavita link, sessions, identity/ACL reconciliation and shelf against the verified stock contract. |
 | WP-04 Reading and offline | 01 KMP and 03 | Not started | Edition preparation, digest checks, exact write/retry/rewind, evidence and offline relaunch. |
 | WP-05 Devices and TV | 03 and 04 | Not started | D-pad pairing and handoff, signed grants, ordered sessions, shipped TV source and device recovery. |
 | WP-06 Providers and jobs | 01 provider/DB and 03 | Not started | Prove optional local inference and official harness, schedule/lease fencing and recovery. |
@@ -32,7 +32,7 @@ Updated December 7, 2026. Work is isolated on `v2.0`. Application baseline `da09
 | Standalone iOS and direct Gateway | `npm run build:ios`, `sh ios/Gateway/SDK/prepare-mentra.sh` and both [unsigned Xcode simulator commands](04-clients-devices.md#test-inventory-and-exit-criteria) | Both passed from a clean Git archive on macOS 26.4, Xcode 26.6 (17F113), iOS simulator runtime 26.5, Node 24.14.1 and npm 11.11.0. No physical actions or pairing exercised. |
 | GitHub CI | [Workflow](../../.github/workflows/ci.yml) | Runs for pushes to `main` and `v2.0`, and pull requests. Ubuntu 24.04, macOS 26, Node 24.21.0 with its bundled npm, Python 3.14.8, Temurin 17.0.20+101 (the upstream SemVer for 17.0.20.1+1), Xcode 26.6 and pinned action revisions. |
 
-The [first hosted run](https://github.com/StevenBuglione/wordperch/actions/runs/47921603973) passed Linux and iOS. It failed Android during JDK version selection.
+The [first hosted run](https://github.com/StevenBuglione/wordperch/actions/runs/47921603973) passed Linux and iOS. It failed Android during JDK version selection. The [corrected baseline run](https://github.com/StevenBuglione/wordperch/actions/runs/47922108648) passed all jobs. The subsequent [KMP run](https://github.com/StevenBuglione/wordperch/actions/runs/47922561279) hit Maven Central HTTP 429 while resolving the Kotlin BOM. The local JVM and browser checks passed.
 
 The wrapper distribution and the checked-in wrapper JAR were verified against Gradle's published SHA-256 values. V2 JVM modules follow the approved layout under `shared/core` and `services/server`. The existing Android build retains its Android Kotlin 2.1.21 and SDK 36 pins. The first Kotlin modules will introduce the version catalog. [Gradle wrapper verification](https://docs.gradle.org/current/userguide/gradle_wrapper.html) · [GitHub macOS runner image](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md)
 
@@ -40,4 +40,4 @@ Baseline tooling and fixture changes are in the `WP-00` commit. For the exact Gi
 
 ## Open decisions and exact next action
 
-Build the Kotlin host and verify atomic bootstrap, restart and Compose with the stock image pin. Extend the Kavita probe to verify expired/rotated keys, a replaced source/rescan, a second independently seeded instance and a configured subpath. Measure a real EPUB reader page conversion before enabling coarse sync. The remaining research gates are listed in [WP-01 adoption](WP-01-ADOPTION.md).
+Implement owner-only connection configuration and independently authenticated Kavita reader access with a scoped shelf. Reuse the existing stock contract test and repeat with the real WordPerch endpoint. Verify the second-tailnet-device setup separately. Extend the Kavita probe to verify expired/rotated keys, a replaced source/rescan, a second independently seeded instance and a configured subpath. Measure a real EPUB reader page conversion before enabling coarse sync. The remaining research gates are listed in [WP-01 adoption](WP-01-ADOPTION.md).

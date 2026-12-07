@@ -1,3 +1,10 @@
+pluginManagement {
+    repositories {
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
 rootProject.name = "wordperch"
 
 dependencyResolutionManagement {
@@ -7,3 +14,4 @@ dependencyResolutionManagement {
 }
 
 include(":shared:core")
+include(":services:server")

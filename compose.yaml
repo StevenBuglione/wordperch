@@ -1,0 +1,46 @@
+services:
+  wordperch:
+    image: ${WORDPERCH_IMAGE:-wordperch:v2-development}
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,exec,mode=0700,uid=10001,gid=10001
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      WORDPERCH_LOCAL_PORT: ${WORDPERCH_HOST_PORT:-8785}
+      WORDPERCH_PUBLIC_ORIGIN: ${WORDPERCH_PUBLIC_ORIGIN:-}
+      WORDPERCH_BASE_PATH: ${WORDPERCH_BASE_PATH:-}
+    ports:
+      - "127.0.0.1:${WORDPERCH_HOST_PORT:-8785}:8785"
+    volumes:
+      - wordperch-state:/var/lib/wordperch/state
+      - wordperch-assets:/var/lib/wordperch/assets
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8785/health/ready"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+      start_period: 15s
+  kavita:
+    profiles: [kavita]
+    image: docker.io/jvmilazz0/kavita:0.9.1@sha256:31181a32f0dda73cae68721867028a7253d57881b58bea5754cd9e578e75421a
+    environment:
+      TZ: ${TZ:-UTC}
+    ports:
+      - "127.0.0.1:${KAVITA_HOST_PORT:-8786}:5000"
+    volumes:
+      - kavita-config:/kavita/config
+      - type: bind
+        source: ${KAVITA_BOOKS:-./books}
+        target: /books
+        read_only: true
+        bind:
+          create_host_path: false
+volumes:
+  wordperch-state:
+  wordperch-assets:
+  kavita-config:
