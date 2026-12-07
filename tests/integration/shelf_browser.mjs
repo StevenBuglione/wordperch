@@ -2,8 +2,36 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 
-const [url, key, stopFile, setup] = JSON.parse(readFileSync(0, 'utf8'))
+const [url, key, stopFile, setup, compete] = JSON.parse(readFileSync(0, 'utf8'))
 const browser = await chromium.launch({executablePath: process.env.CHROME_BIN || undefined})
+
+async function signIn(page) {
+  await page.getByLabel('Kavita Auth Key').fill(key)
+  await page.getByRole('button', {name: 'Sign in', exact: true}).click()
+  await page.getByLabel('Search books').waitFor()
+}
+
+async function openCrossing(page) {
+  await page.getByLabel('Search books').fill('Crossing')
+  await page.getByRole('button', {name: 'Search', exact: true}).click()
+  await page.getByText('Night Crossing', {exact: true}).click()
+  await page.getByRole('heading', {name: 'Night Crossing', exact: true}).waitFor()
+}
+
+async function mark(page, word) {
+  await page.locator('[data-reader-offset]').filter({hasText: word}).evaluate((node, word) => {
+    const text = node.firstChild
+    const start = text.textContent.indexOf(word)
+    const range = document.createRange()
+    range.setStart(text, start)
+    range.setEnd(text, start + word.length)
+    window.getSelection().removeAllRanges()
+    window.getSelection().addRange(range)
+  }, word)
+  await page.getByRole('button', {name: 'Mark selected word'}).click()
+  await page.getByText('Selected position. Save it to resume here.', {exact: true}).waitFor()
+}
+
 async function exercise() {
   const page = await browser.newPage()
   await page.goto(url)
@@ -26,39 +54,22 @@ async function exercise() {
     await page.getByRole('button', {name: 'Use an invitation'}).click()
     await page.getByLabel('Reader invitation code').fill(code)
   }
-  await page.getByLabel('Kavita Auth Key').fill(key)
-  await page.getByRole('button', {name: 'Sign in', exact: true}).click()
-  await page.getByLabel('Search books').waitFor()
+  await signIn(page)
   if (setup) {
     await page.getByText('Signed in as alice', {exact: true}).waitFor()
     console.log('Browser owner claim, Kavita setup, reader invitation and redemption passed.')
     return
   }
   assert.equal(await page.getByText('Alice Private', {exact: true}).count(), 0)
-  await page.getByLabel('Search books').fill('Crossing')
-  await page.getByRole('button', {name: 'Search', exact: true}).click()
-  await page.getByText('Night Crossing', {exact: true}).waitFor()
-  await page.getByText('Night Crossing', {exact: true}).click()
+  await openCrossing(page)
   await page.getByText('A📖 red bird', {exact: false}).waitFor()
   await page.getByRole('button', {name: 'Next section'}).click()
   await page.getByText('COPPER-MARKER', {exact: false}).waitFor()
-  await page.locator('[data-reader-offset]').filter({hasText: 'COPPER-MARKER'}).evaluate(node => {
-    const text = node.firstChild
-    const start = text.textContent.indexOf('COPPER-MARKER')
-    const range = document.createRange()
-    range.setStart(text, start)
-    range.setEnd(text, start + 'COPPER-MARKER'.length)
-    window.getSelection().removeAllRanges()
-    window.getSelection().addRange(range)
-  })
-  await page.getByRole('button', {name: 'Mark selected word'}).click()
-  await page.getByText('Selected position. Save it to resume here.', {exact: true}).waitFor()
+  await mark(page, 'COPPER-MARKER')
   await page.getByRole('button', {name: 'Save reading position'}).click()
   await page.getByText('Reading position saved.', {exact: true}).waitFor()
   await page.reload()
-  await page.getByLabel('Search books').fill('Crossing')
-  await page.getByRole('button', {name: 'Search', exact: true}).click()
-  await page.getByText('Night Crossing', {exact: true}).click()
+  await openCrossing(page)
   await page.getByText('COPPER-MARKER.', {exact: true}).waitFor()
   await page.getByRole('button', {name: 'Download for offline'}).click()
   await page.getByText('Book saved for offline reading.', {exact: true}).waitFor()
@@ -78,6 +89,17 @@ async function exercise() {
   await page.getByText('Night Crossing', {exact: true}).click()
   await page.getByText('A📖 red bird', {exact: false}).waitFor()
   await page.getByRole('button', {name: 'Back to library'}).click()
+  const second = compete ? await browser.newPage() : undefined
+  if (second) {
+    await second.goto(url)
+    await signIn(second)
+    await openCrossing(second)
+    await second.getByRole('button', {name: 'Previous section'}).click()
+    await second.getByText('A📖 red bird', {exact: false}).waitFor()
+    await mark(second, 'red')
+    await second.getByRole('button', {name: 'Save reading position'}).click()
+    await second.getByText('Reading position saved.', {exact: true}).waitFor()
+  }
   if (stopFile) {
     writeFileSync(stopFile, 'stop')
     for (let i = 0; i < 70 && !existsSync(stopFile + '.stopped'); i++) {
@@ -93,10 +115,25 @@ async function exercise() {
   }
   await context.setOffline(false)
   await page.getByRole('button', {name: 'Reconnect'}).click()
-  await page.getByLabel('Search books').fill('Crossing')
-  await page.getByRole('button', {name: 'Search', exact: true}).click()
-  await page.getByText('Night Crossing', {exact: true}).click()
+  await openCrossing(page)
   await page.getByText('A📖 red bird', {exact: false}).waitFor()
+  if (second) {
+    await page.getByText('Another device saved a position.', {exact: false}).waitFor()
+    await page.reload()
+    await openCrossing(page)
+    await page.getByText('Another device saved a position.', {exact: false}).waitFor()
+    await page.getByRole('button', {name: 'Resume saved position'}).click()
+    await page.getByText('red bird', {exact: true}).waitFor()
+    assert.equal(await page.getByText('Another device saved a position.', {exact: false}).count(), 0)
+    await page.getByRole('button', {name: 'Back to library'}).click()
+    await openCrossing(page)
+    await page.getByText('red bird', {exact: true}).waitFor()
+    await second.reload()
+    await openCrossing(second)
+    await second.getByText('red bird', {exact: true}).waitFor()
+    await second.close()
+    console.log('Two independent browser sessions resolved an offline checkpoint conflict.')
+  }
   assert.equal(await page.getByText('This position has not synced yet.', {exact: false}).count(), 0)
   await page.getByRole('button', {name: 'Sign out'}).click()
   await page.getByLabel('Kavita Auth Key').waitFor()
