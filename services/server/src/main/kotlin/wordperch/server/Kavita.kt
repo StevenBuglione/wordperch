@@ -1,7 +1,7 @@
 package wordperch.server
 
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
+import io.ktor.client.engine.java.Java
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -26,15 +26,19 @@ import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
+import java.net.UnknownHostException
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLException
 
-internal class Kavita(private val base: URI) : AutoCloseable {
+internal class Kavita(private val base: URI, trust: SSLContext? = null) : AutoCloseable {
     private val json = Json { ignoreUnknownKeys = true }
-    private val http = HttpClient(CIO) {
+    private val http = HttpClient(Java) {
+        if (trust != null) engine { config { sslContext(trust) } }
         followRedirects = false
         install(HttpTimeout) {
             connectTimeoutMillis = 3_000
@@ -183,7 +187,13 @@ internal class Kavita(private val base: URI) : AutoCloseable {
             throw error
         } catch (_: SerializationException) {
             throw KavitaFailure("upstream_contract")
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            if (generateSequence<Throwable>(error) { it.cause }.any { it is SSLException }) {
+                throw KavitaFailure("upstream_tls_error")
+            }
+            if (generateSequence<Throwable>(error) { it.cause }.any { it is UnknownHostException }) {
+                throw KavitaFailure("upstream_dns_error")
+            }
             throw KavitaFailure("upstream_unavailable")
         }
     }

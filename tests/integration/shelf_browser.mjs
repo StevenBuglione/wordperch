@@ -36,9 +36,9 @@ async function exercise() {
   const page = await browser.newPage()
   await page.goto(url)
   if (setup) {
-    await page.getByLabel('Your name').fill('Independent owner')
-    await page.getByLabel('Claim code').fill(setup.code)
-    await page.getByRole('button', {name: 'Claim server'}).click()
+    await page.getByLabel(setup.recovery ? 'Owner name' : 'Your name').fill('Independent owner')
+    await page.getByLabel(setup.recovery ? 'Recovery code' : 'Claim code').fill(setup.code)
+    await page.getByRole('button', {name: setup.recovery ? 'Recover owner access' : 'Claim server'}).click()
     await page.getByLabel('Kavita server URL').fill(setup.origin)
     await page.getByLabel('Verification Auth Key').fill(setup.key)
     const connecting = page.waitForResponse(response => response.url().endsWith('/admin/library') && response.request().method() === 'POST')

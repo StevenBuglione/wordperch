@@ -17,7 +17,7 @@ ktor-content = { module = "io.ktor:ktor-server-content-negotiation-jvm", version
 ktor-errors = { module = "io.ktor:ktor-server-status-pages-jvm", version.ref = "ktor" }
 ktor-rate-limit = { module = "io.ktor:ktor-server-rate-limit-jvm", version.ref = "ktor" }
 ktor-test = { module = "io.ktor:ktor-server-test-host-jvm", version.ref = "ktor" }
-ktor-client = { module = "io.ktor:ktor-client-cio-jvm", version.ref = "ktor" }
+ktor-client = { module = "io.ktor:ktor-client-java-jvm", version.ref = "ktor" }
 tink = { module = "com.google.crypto.tink:tink", version.ref = "tink" }
 db-scheduler = { module = "com.github.kagkarlsson:db-scheduler", version.ref = "db-scheduler" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }

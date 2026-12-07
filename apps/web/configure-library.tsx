@@ -29,6 +29,9 @@ export function ConfigureLibrary({ api, onConnected }: { api: URL; onConnected: 
         const failure: components['schemas']['Error'] = await response.json()
         setMessage(failure.code === 'installation_key_required'
           ? 'On the server, run docker compose exec wordperch wordperch admin init-key. Then try again.'
+          : failure.code === 'invalid_kavita_ca' ? 'Check that the mounted Kavita CA bundle contains readable CA certificates.'
+          : failure.code === 'upstream_tls_error' ? 'Kavita certificate verification failed. Check the hostname, certificate validity and trusted CA.'
+          : failure.code === 'upstream_dns_error' ? 'The WordPerch server cannot resolve the Kavita hostname. Check its address and DNS settings.'
           : response.status === 401 ? 'Kavita rejected the verification key.'
           : response.status === 409 ? 'This installation is already bound to a different Kavita origin.'
           : response.status === 422 ? 'Check the Kavita URL and verification key format.'

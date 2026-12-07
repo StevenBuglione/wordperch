@@ -1,0 +1,11 @@
+services:
+  wordperch:
+    environment:
+      WORDPERCH_KAVITA_CA_FILE: /run/wordperch/kavita-ca.pem
+    volumes:
+      - type: bind
+        source: ${KAVITA_CA_PEM:?Set KAVITA_CA_PEM to the absolute path of the CA bundle}
+        target: /run/wordperch/kavita-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false

@@ -10,6 +10,7 @@ import os
 import shutil
 import signal
 import socket
+import ssl
 from pathlib import Path
 from secrets import token_urlsafe
 import subprocess
@@ -135,7 +136,7 @@ def acquire(api, rows, key):
     return items
 
 
-def exercise(api, directory, *, wordperch=False, same_origin_replacement=False):
+def exercise(api, directory, *, wordperch=False, same_origin_replacement=False, private_ca=False):
     api.wait()
     admin = api.call("Account/register", body={
         "username": "fixtureadmin", "email": "admin@wordperch.test", "password": "Wp!Admin-9-" + token_urlsafe(24),
@@ -210,14 +211,17 @@ def exercise(api, directory, *, wordperch=False, same_origin_replacement=False):
     assert markers == [1, 2, 1]
     assert api.call("Reader/get-progress", key=bob_key, query=progress_query)["pageNum"] == 0
     if wordperch:
-        with routed_kavita(api, same_origin_replacement) as (origin, replace):
-            verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer_key, alice_token, admin,
-                             libraries["Bob Private"], private_cover)
+        ca_file, tls = create_private_ca(directory) if private_ca else (None, None)
+        with routed_kavita(api, same_origin_replacement or private_ca, tls) as (origin, replace):
+            verify_wordperch(api, origin, replace if same_origin_replacement else None, directory,
+                             alice_key, bob_key, viewer_key, alice_token, admin,
+                             libraries["Bob Private"], private_cover, ca_file)
     return {
         "wordperchShelfVerified": wordperch,
         "kavita": PIN["serverVersion"], "sourceRevision": PIN["sourceRevision"],
         "durableInstallationIdVisibleToAdministrator": True, "readerCreatedUtcPresent": True,
         "sameOriginReplacementVerified": same_origin_replacement,
+        "privateCaVerified": private_ca,
         "image": IMAGE, "scopedAccounts": [item[0] for item in accounts],
         "separateIdentityAndLibraryGrants": True, "invalidKeyRejected": True,
         "acquisitionDigests": {"alice": sorted(set(d for _, d in alice_items)), "bob": sorted(set(d for _, d in bob_items))},
@@ -249,8 +253,33 @@ class WordPerch(Kavita):
             return (json.loads(data) if data else None), (response.headers.get("Set-Cookie") or "").split(";", 1)[0]
 
 
+def create_private_ca(directory):
+    openssl = os.environ.get("OPENSSL_BIN") or shutil.which("openssl")
+    if openssl is None:
+        raise RuntimeError("Install OpenSSL or set OPENSSL_BIN for the private CA fixture.")
+    private = directory / "tls"
+    private.mkdir(mode=0o700)
+
+    def run(*args):
+        subprocess.run([openssl, *args], cwd=private, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, check=True, timeout=15)
+
+    run("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=WordPerch Fixture CA",
+        "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign",
+        "-keyout", "ca.key", "-out", "ca.pem")
+    run("req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=localhost",
+        "-keyout", "server.key", "-out", "server.csr")
+    (private / "extensions").write_text(
+        "basicConstraints=critical,CA:FALSE\nsubjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth\n"
+    )
+    run("x509", "-req", "-in", "server.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial",
+        "-days", "1", "-extfile", "extensions", "-out", "server.pem")
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.load_cert_chain(private / "server.pem", private / "server.key")
+    return private / "ca.pem", tls
+
+
 @contextmanager
-def routed_kavita(original, enabled):
+def routed_kavita(original, enabled, tls=None):
     if not enabled:
         yield original.origin, None
         return
@@ -287,16 +316,21 @@ def routed_kavita(original, enabled):
         target_port = int(port)
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Relay) as server:
+        if tls is not None:
+            server.socket = tls.wrap_socket(server.socket, server_side=True)
         worker = Thread(target=server.serve_forever)
         worker.start()
         try:
-            yield f"http://127.0.0.1:{server.server_port}{original_url.path}", replace
+            origin = f"http://127.0.0.1:{server.server_port}"
+            if tls is not None:
+                origin = f"https://localhost:{server.server_port}"
+            yield origin + original_url.path, replace
         finally:
             server.shutdown()
             worker.join()
 
 
-def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer_key, alice_token, admin, bob_library, private_cover):
+def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer_key, alice_token, admin, bob_library, private_cover, ca_file):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -317,6 +351,7 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
         "WORDPERCH_PORT": str(port),
         "WORDPERCH_LOCAL_PORT": str(port),
         "WORDPERCH_PUBLIC_ORIGIN": "",
+        "WORDPERCH_KAVITA_CA_FILE": str(ca_file) if ca_file else "",
     }
     subprocess.run([str(executable), "admin", "init-key"], check=True, env=env)
     code = subprocess.check_output([str(executable), "admin", "claim"], text=True, env=env).strip()
@@ -341,12 +376,25 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             wait_for_server(process)
             config = {"origin": origin, "authKey": alice_key}
             wp.request("admin/library", body=config, status=403)
+            if ca_file:
+                _, trial_owner = wp.request("setup/claim", body={"code": code, "name": "Independent owner"}, status=201)
+                mismatch, _ = wp.request("admin/library", body={**config, "origin": origin.replace("localhost", "127.0.0.1")},
+                                         session=trial_owner, status=503)
+                assert mismatch["code"] == "upstream_tls_error"
+                bundle = ca_file.read_bytes()
+                try:
+                    ca_file.write_bytes(b"invalid fixture CA")
+                    invalid, _ = wp.request("admin/library", body=config, session=trial_owner, status=503)
+                    assert invalid["code"] == "invalid_kavita_ca"
+                finally:
+                    ca_file.write_bytes(bundle)
+                code = subprocess.check_output([str(executable), "admin", "recover"], text=True, env=env).strip()
             chrome = os.environ.get("CHROME_BIN") or shutil.which("chromium") or shutil.which("google-chrome")
             if chrome is None:
                 raise RuntimeError("Install Chromium or set CHROME_BIN for WordPerch browser verification.")
             subprocess.run(["node", str(ROOT / "tests/integration/shelf_browser.mjs")], text=True,
                            input=json.dumps([wp.origin + "/reader/", alice_key, None, {
-                               "code": code, "origin": origin, "key": alice_key,
+                               "code": code, "origin": origin, "key": alice_key, "recovery": ca_file is not None,
                            }]), env={**os.environ, "CHROME_BIN": chrome}, check=True, timeout=45)
             recovery = subprocess.check_output([str(executable), "admin", "recover"], text=True, env=env).strip()
             _, owner_cookie = wp.request("setup/claim", body={"code": recovery, "name": "Independent owner"}, status=201)
@@ -605,7 +653,7 @@ def verify_same_origin_replacement(wp, original, replace, *, alice_key, alice_se
         docker("stop", "-t", "5", second)
 
 
-def run(wordperch, subpath, same_origin_replacement):
+def run(wordperch, subpath, same_origin_replacement, private_ca):
     with TemporaryDirectory(prefix="wordperch-kavita-contract-") as directory:
         data = Path(directory) / "fixture"
         subprocess.run(["python3", str(FIXTURES / "generate.py"), str(data)], check=True)
@@ -628,7 +676,7 @@ def run(wordperch, subpath, same_origin_replacement):
             if not port.isdecimal():
                 raise RuntimeError("The fixture port must be published on loopback")
             result = exercise(Kavita(port, base_path), data, wordperch=wordperch,
-                              same_origin_replacement=same_origin_replacement)
+                              same_origin_replacement=same_origin_replacement, private_ca=private_ca)
             result["upstreamBasePath"] = base_path or "/"
             result["platform"] = docker("image", "inspect", IMAGE, "--format", "{{.Os}}/{{.Architecture}}")
             print(json.dumps(result, indent=2))
@@ -641,7 +689,10 @@ if __name__ == "__main__":
     parser.add_argument("--wordperch", action="store_true", help="also verify the built Kotlin service")
     parser.add_argument("--subpath", action="store_true", help="verify stock Kavita's native BaseUrl setting")
     parser.add_argument("--same-origin-replacement", action="store_true", help="repoint a stable URL to a separate stock server")
+    parser.add_argument("--private-ca", action="store_true", help="verify a private CA over HTTPS to a stock upstream")
     arguments = parser.parse_args()
     if arguments.same_origin_replacement and (not arguments.wordperch or arguments.subpath):
         parser.error("--same-origin-replacement requires --wordperch with the default upstream root")
-    run(arguments.wordperch, arguments.subpath, arguments.same_origin_replacement)
+    if arguments.private_ca and (not arguments.wordperch or arguments.same_origin_replacement):
+        parser.error("--private-ca requires --wordperch and cannot be combined with --same-origin-replacement")
+    run(arguments.wordperch, arguments.subpath, arguments.same_origin_replacement, arguments.private_ca)

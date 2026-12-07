@@ -24,6 +24,7 @@ import java.sql.Connection
 import java.time.Clock
 import java.util.Base64
 import java.util.UUID
+import javax.net.ssl.SSLContext
 
 private val privateMode = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
 
@@ -54,6 +55,7 @@ internal class Library(
     private val staging: Path,
     private val pageSize: Int = 30,
     private val clock: Clock = Clock.systemUTC(),
+    trust: SSLContext? = null,
 ) : AutoCloseable {
     private val connection = store.transaction { db ->
         db.prepareStatement("INSERT OR IGNORE INTO library_connection VALUES(1,?,?)").use { statement ->
@@ -71,7 +73,7 @@ internal class Library(
             }
         }
     }
-    private val kavita = Kavita(base)
+    private val kavita = Kavita(base, trust)
 
     suspend fun invite(ownerSession: String?, upstreamName: String): ReaderInvitation = withContext(Dispatchers.IO) {
         store.transaction { db ->
