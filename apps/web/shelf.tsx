@@ -6,6 +6,7 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { readSection, sectionIndex, type OpenSection } from './reading-blocks'
 import { publishCheckpoint } from './checkpoint-client'
+import { SpeedReader } from './speed-reader'
 import { applyCheckpointResult, cachedReaderLease, rememberReader, removeOfflineReader, savedBooks, saveOfflineBook, type OfflineBook, type PendingCheckpoint } from './offline'
 import type { components } from './setup.generated'
 
@@ -34,6 +35,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
   const [syncing, setSyncing] = useState(false)
   const [copy, setCopy] = useState<(Copy & {sections: OpenSection[]})>()
   const [sectionText, setSectionText] = useState('')
+  const [speedReading, setSpeedReading] = useState(false)
   const [sectionPending, setSectionPending] = useState(false)
   const fetchingSection = useRef<AbortController | null>(null)
   const [spine, setSpine] = useState(0)
@@ -94,6 +96,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       setDownloads([])
       setCopy(undefined)
       setSectionText('')
+      setSpeedReading(false)
       saveRequest.current = null
     }
     expire()
@@ -210,6 +213,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       preparation.current?.abort()
       fetchingSection.current?.abort()
       setSectionText('')
+      setSpeedReading(false)
       setCopy(undefined)
       setOpening(undefined)
       setShelf(undefined)
@@ -452,6 +456,13 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
   }
 
   if (copy && reader) {
+    if (speedReading) return <Section>
+      <SpeedReader text={sectionText} offset={offset} onDone={position => {
+        setOffset(position)
+        setSpeedReading(false)
+        setSaveStatus('')
+      }} />
+    </Section>
     const nav = (step: number) => {
       for (let index = spine + step; index >= 0 && index < copy.sections.length; index += step) {
         if (copy.sections[index].length > 0) {
@@ -475,6 +486,8 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       <Text type="supporting">Section {spine + 1} of {copy.sections.length}</Text>
       <HStack gap={2} wrap="wrap">
         <Button label="Mark selected word" variant="ghost" onClick={chooseSelectedWord} isDisabled={saving || sectionPending || downloading} />
+        <Button label="Speed reader" variant="secondary" onClick={() => setSpeedReading(true)}
+          isDisabled={saving || sectionPending || downloading || !sectionText} />
         <Button label="Save reading position" onClick={() => void savePosition()}
           isDisabled={saving || sectionPending || downloading} />
         {!offline && <Button label="Download for offline" variant="secondary" onClick={() => void downloadCopy()}

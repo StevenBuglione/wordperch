@@ -1,0 +1,72 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Button } from '@astryxdesign/core/Button'
+import { HStack, VStack } from '@astryxdesign/core/Layout'
+import { Heading, Text } from '@astryxdesign/core/Text'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { focusParts } from '../../src/focus'
+import { createReader, DEFAULT_WPM, clampWpm, type ReaderState } from '../../src/reader'
+import { readingWords } from '../../src/words'
+
+export function SpeedReader({ text, offset, onDone }: {
+  text: string
+  offset: number
+  onDone: (offset: number) => void
+}) {
+  const words = useMemo(() => readingWords(text), [text])
+  const model = useMemo(() => {
+    const index = words.tokens.findIndex(token => token.end > offset)
+    return createReader(words, {resume: {index: index >= 0 ? index : words.tokens.length - 1, paused: true}})
+  }, [words, offset])
+  const [state, setState] = useState(() => model.getState())
+  const [wpm, setWpm] = useState(String(DEFAULT_WPM))
+  const next = useRef<number | undefined>(undefined)
+
+  function update(value: ReaderState) {
+    window.clearTimeout(next.current)
+    setState(value)
+  }
+
+  useEffect(() => {
+    if (state.paused || state.complete) return
+    next.current = window.setTimeout(() => setState(model.tick()), state.dwellMs)
+    function pauseOnHide() {
+      if (document.hidden) {
+        window.clearTimeout(next.current)
+        setState(model.actions.pause())
+      }
+    }
+    document.addEventListener('visibilitychange', pauseOnHide)
+    return () => {
+      window.clearTimeout(next.current)
+      document.removeEventListener('visibilitychange', pauseOnHide)
+    }
+  }, [model, state])
+
+  const token = words.tokens[state.index]
+  const [before, focus, after] = focusParts(token?.text ?? '')
+  function backToPage() {
+    window.clearTimeout(next.current)
+    onDone(token?.start ?? offset)
+  }
+
+  return <VStack gap={4}>
+    <Heading level={2}>Speed reader</Heading>
+    <Text as="p" type="display-2" display="block" justify="center" data-speed-word>{before}<strong>{focus}</strong>{after}</Text>
+    {state.complete && <Text role="status">End of section.</Text>}
+    <HStack gap={2} wrap="wrap">
+      {state.paused || state.complete
+        ? <Button label="Play" isDisabled={state.complete || !token} onClick={() => update(model.actions.resume())} />
+        : <Button label="Pause" onClick={() => update(model.actions.pause())} />}
+      <Button label="Back to page" variant="secondary" onClick={backToPage} />
+    </HStack>
+    {state.paused && <form onSubmit={event => {
+      event.preventDefault()
+      const limit = clampWpm(wpm.trim() ? Number(wpm) : DEFAULT_WPM)
+      setWpm(String(limit))
+      update(model.actions.setWpm(limit))
+    }}><HStack gap={2} wrap="wrap" vAlign="end">
+      <TextInput label="Words per minute" inputMode="numeric" value={wpm} onChange={setWpm} />
+      <Button label="Set speed" type="submit" variant="secondary" />
+    </HStack></form>}
+  </VStack>
+}

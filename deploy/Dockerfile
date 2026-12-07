@@ -4,7 +4,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY vite.config.ts server.html ./
 COPY apps/web/ apps/web/
-COPY src/astryx-themes.ts src/indexed-store.ts src/
+COPY src/astryx-themes.ts src/indexed-store.ts src/reader.ts src/words.ts src/focus.ts src/
 COPY src/themes/ src/themes/
 RUN npm run build:server-web
 

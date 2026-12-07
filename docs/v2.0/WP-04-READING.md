@@ -6,7 +6,7 @@ For the server parser, use the JDK ZIP and namespace-aware JAXP components with 
 
 The December 7 live test passed two identical prepare operations, source SHA-256, UTF-16/blank-spine vectors, unauthorized direct prepare, browse-only denial, and opening and turning a section in Chromium. The JVM parser tests also verified refusal for unsafe ZIP paths, an external XML declaration and encrypted EPUB. Run the commands in [WP-03](WP-03-LIBRARY.md) and `./gradlew :services:server:test --tests '*EpubTest'`.
 
-This increment prepares bounded text on request and preserves edition identity. It still needs asynchronous preparation, original-file range transfer, stable chapter acquisition selection, word-at-a-time parity, production offline conflict and revocation handling, and confirmed-reading ranges. No physical-device or performance conclusion follows from this browser run.
+This increment prepares bounded text on request and preserves edition identity. It still needs asynchronous preparation, original-file range transfer, stable chapter acquisition selection, native word-at-a-time parity, production offline conflict and revocation handling, and confirmed-reading ranges. No physical-device or performance conclusion follows from this browser run.
 
 ## Exact online checkpoint
 
@@ -35,3 +35,9 @@ The Kotlin core merges overlapping and adjacent half-open source ranges. Scope a
 The browser now attaches the local reader ID to each checkpoint mutation, including automatic offline retries. WordPerch compares it with the authenticated session in the operation path. A stale browser tab using a cookie replaced by another reader receives HTTP 403 before storage changes, and the draft remains queued. The stock fixture sends a missing/mismatched reader ID and verifies the original checkpoint is still empty before exercising valid replay.
 
 The offline lease is enforced while a downloaded book is already open, on tab visibility changes and on reload. Expiry clears the rendered book and locks the local shelf. The queued bookmark remains stored and can replay only after the same reader authenticates online. Chromium advanced through the eight-hour lease while offline, observed the reader lock and saw the exact pending point sync on reconnect. Run `WORDPERCH_VERIFY_OFFLINE_EXPIRY=1 ./ops/verify kavita-contract --wordperch`. This is application-level access control and relies on the device clock; it does not encrypt the local browser store.
+
+## Browser speed reader
+
+Open **Speed reader** from an EPUB section. The browser reuses the existing reader's tokenizer, punctuation-aware dwell and focus letter. It starts paused at the word corresponding to the current exact UTF-16 position. Change WPM and start playback, or return to the page at the currently displayed word and save that position. Playback pauses when the document is hidden, stops at the end of the section and never advances through a suspended timer backlog. The browser runs the loop locally and still requires an explicit bookmark save. It creates no confirmed range on its own.
+
+The stock Kavita browser test opened the speed reader, set 100 WPM, played from the first word, paused on `red`, checked the bold focus letter and returned to the rendered page at the same exact word. The server web build and amd64 Compose image also passed. Persistent speed preferences, automatic pause bookmarks, cross-runtime cadence and physical display timing remain open.

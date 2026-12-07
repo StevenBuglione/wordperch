@@ -11,6 +11,9 @@
 !src/
 !src/astryx-themes.ts
 !src/indexed-store.ts
+!src/reader.ts
+!src/words.ts
+!src/focus.ts
 !src/themes/
 !src/themes/**
 !gradle/
