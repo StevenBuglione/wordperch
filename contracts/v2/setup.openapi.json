@@ -251,6 +251,32 @@
         }
       }
     },
+    "/api/v2/editions/{edition}/content": {
+      "get": {
+        "operationId": "getOriginalEpub",
+        "parameters": [
+          {"name": "edition", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "Range", "in": "header", "schema": {"type": "string"}},
+          {"name": "If-Range", "in": "header", "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized original EPUB identified by the source SHA-256 ETag",
+            "content": {"application/epub+zip": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "206": {
+            "description": "Authorized original EPUB byte range with Content-Range",
+            "content": {"application/epub+zip": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "416": {"description": "Unsatisfiable byte range"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/editions/{edition}/blocks/{id}": {
       "get": {
         "operationId": "readBlock",

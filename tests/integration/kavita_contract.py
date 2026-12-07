@@ -476,9 +476,34 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             wp.request("books/" + private_id + "/prepare", body={}, session=cookies["bob"], status=404)
             progress_path = "editions/" + prepared["editionId"] + "/progress"
             manifest_path = "editions/" + prepared["editionId"] + "/manifest"
+            content_path = "editions/" + prepared["editionId"] + "/content"
             manifest, _ = wp.request(manifest_path, session=cookies["alice"])
             assert manifest["sourceSha256"] == prepared["sourceSha256"]
             assert manifest["textVersion"] == prepared["textVersion"]
+            original, original_headers = wp.request(content_path, session=cookies["alice"], binary=True)
+            assert sha256(original).hexdigest() == prepared["sourceSha256"]
+            assert original_headers.get_content_type() == "application/epub+zip"
+            assert original_headers["ETag"] == '"' + prepared["sourceSha256"] + '"'
+            assert original_headers["Cache-Control"] == "no-store"
+            partial, headers = wp.request(content_path, session=cookies["alice"], status=206, binary=True,
+                                          extra_headers={"Range": "bytes=4-14", "If-Range": original_headers["ETag"]})
+            assert partial == original[4:15] and headers["Content-Range"] == f"bytes 4-14/{len(original)}"
+            full, _ = wp.request(content_path, session=cookies["alice"], binary=True,
+                                 extra_headers={"Range": "bytes=4-14", "If-Range": '"obsolete"'})
+            assert full == original
+            _, unsatisfied = wp.request(content_path, session=cookies["alice"], status=416, binary=True,
+                                        extra_headers={"Range": f"bytes={len(original)}-"})
+            assert unsatisfied["Content-Range"] == f"bytes */{len(original)}"
+            wp.request(content_path, session=cookies["bob"], status=404, extra_headers={"Range": "bytes=4-14"})
+            cached = directory / "wp-assets" / "originals" / (prepared["sourceSha256"] + ".epub")
+            with cached.open("r+b") as handle:
+                first_byte = handle.read(1)
+                handle.seek(0)
+                handle.write(bytes([first_byte[0] ^ 1]))
+            wp.request(content_path, session=cookies["alice"], status=409)
+            recovered, _ = wp.request("books/" + private_id + "/prepare", body={}, session=cookies["alice"])
+            assert recovered["editionId"] == prepared["editionId"]
+            assert wp.request(content_path, session=cookies["alice"], binary=True)[0] == original
             assert [block["spineIndex"] for block in manifest["blocks"]] == [0, 1, 2]
             block_id = manifest["blocks"][0]["id"]
             block_path = "editions/" + prepared["editionId"] + "/blocks/" + block_id
@@ -619,6 +644,9 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             else:
                 raise RuntimeError("Stock rescan did not expose the replaced EPUB")
             assert updated["editionId"] != old_edition["editionId"]
+            old_download = "editions/" + old_edition["editionId"] + "/content"
+            preserved, _ = wp.request(old_download, session=cookies["bob"], binary=True)
+            assert sha256(preserved).hexdigest() == old_edition["sourceSha256"]
             wp.request("editions/" + updated["editionId"] + "/progress", session=cookies["bob"], status=204)
             retained, _ = wp.request("editions/" + old_edition["editionId"] + "/progress", session=cookies["bob"])
             assert retained == old_progress
@@ -637,6 +665,7 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             wp.request(bob_book_path, body={}, session=cookies["bob"], status=404)
             old_path = "editions/" + old_edition["editionId"]
             wp.request(old_path + "/manifest", session=cookies["bob"], status=404)
+            wp.request(old_download, session=cookies["bob"], status=404)
             wp.request(old_path + "/progress", session=cookies["bob"], status=404)
             api.call("Account/update", auth=admin, body={**grants, "libraries": [shared_library, bob_library]})
             assert wp.request(old_path + "/progress", session=cookies["bob"])[0] == retained

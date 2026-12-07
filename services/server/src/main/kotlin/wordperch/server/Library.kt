@@ -11,14 +11,17 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.net.URI
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption.CREATE_NEW
 import java.nio.file.StandardOpenOption.WRITE
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
 import java.security.GeneralSecurityException
+import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.sql.Connection
 import java.time.Clock
@@ -216,7 +219,12 @@ internal class Library(
                 val path = Files.createTempFile(staging, "epub-", ".part")
                 try {
                     val digest = kavita.acquire(key, chapters.single(), path)
-                    Triple(digest, row.name, Epub.read(path))
+                    val resources = Epub.read(path)
+                    val originals = Files.createDirectories(staging.resolve("originals"))
+                    FileChannel.open(path, WRITE).use { it.force(true) }
+                    // The same content digest always names the same verified bytes.
+                    Files.move(path, originals.resolve("$digest.epub"), ATOMIC_MOVE)
+                    Triple(digest, row.name, resources)
                 } finally {
                     // A cancelled client still releases its private temporary bytes.
                     withContext(NonCancellable + Dispatchers.IO) { Files.deleteIfExists(path) }
@@ -269,6 +277,37 @@ internal class Library(
                 }
                 ReadingCopy(edition, staged.second, staged.first, textVersion)
             }
+        }
+    }
+
+    suspend fun original(token: String?, edition: String): OriginalEpub {
+        val digest = withEdition(token, edition) { db, _ ->
+            db.prepareStatement("SELECT source_sha256 FROM reading_edition WHERE id=?").use {
+                it.setString(1, edition)
+                it.executeQuery().use { rows -> check(rows.next()); rows.getString(1) }
+            }
+        }
+        check(digest.matches(Regex("[a-f0-9]{64}")))
+        return withContext(Dispatchers.IO) {
+            val path = staging.resolve("originals").resolve("$digest.epub")
+            if (!Files.isRegularFile(path, NOFOLLOW_LINKS)) throw ReaderFailure("edition_requires_prepare")
+            val size = Files.size(path)
+            if (size !in 1..MAX_EPUB_BYTES) throw ReaderFailure("edition_requires_prepare")
+            val checksum = MessageDigest.getInstance("SHA-256")
+            DigestInputStream(Files.newInputStream(path), checksum).use { bytes ->
+                var total = 0L
+                val buffer = ByteArray(32 * 1024)
+                while (total <= size) {
+                    val count = bytes.read(buffer)
+                    if (count < 0) break
+                    total += count
+                }
+                if (total != size) {
+                    throw ReaderFailure("edition_requires_prepare")
+                }
+            }
+            if (checksum.digest().toHexString() != digest) throw ReaderFailure("edition_requires_prepare")
+            OriginalEpub(path, digest)
         }
     }
 
@@ -496,3 +535,4 @@ internal class Library(
 @Serializable internal data class ShelfBook(val id: String, val title: String, val library: String)
 @Serializable internal data class Shelf(val libraries: List<String>, val books: List<ShelfBook>, val nextCursor: String?)
 internal class ReaderFailure(val reason: String) : Exception(reason)
+internal data class OriginalEpub(val path: Path, val sha256: String)

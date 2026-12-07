@@ -6,7 +6,7 @@ For the server parser, use the JDK ZIP and namespace-aware JAXP components with 
 
 The December 7 live test passed two identical prepare operations, source SHA-256, UTF-16/blank-spine vectors, unauthorized direct prepare, browse-only denial, and opening and turning a section in Chromium. The JVM parser tests also verified refusal for unsafe ZIP paths, an external XML declaration and encrypted EPUB. Run the commands in [WP-03](WP-03-LIBRARY.md) and `./gradlew :services:server:test --tests '*EpubTest'`.
 
-This increment prepares bounded text on request and preserves edition identity. It still needs asynchronous preparation, original-file range transfer, stable chapter acquisition selection, native word-at-a-time parity, production offline conflict and revocation handling, and confirmed-reading ranges. No physical-device or performance conclusion follows from this browser run.
+This increment prepares bounded text on request and preserves edition identity. It still needs asynchronous preparation, stable chapter acquisition selection, native word-at-a-time parity, production offline conflict and revocation handling, and confirmed-reading ranges. No physical-device or performance conclusion follows from this browser run.
 
 ## Exact online checkpoint
 
@@ -43,3 +43,9 @@ Open **Speed reader** from an EPUB section. The browser reuses the existing read
 The stock Kavita browser test opened the speed reader, set 100 WPM, played from the first word, paused on `red`, checked the bold focus letter and returned to the rendered page at the same exact word. The server web build and amd64 Compose image also passed. The test reloaded the reader and resumed the word saved on pause. Persistent speed preferences, automatic bookmarks on section completion, cross-runtime cadence and physical display timing remain open.
 
 On reconnect, the browser revalidates each downloaded edition with the current reader session before renewing its offline lease. A live denial clears the downloaded book text and keeps any queued bookmark separate from the readable shelf. When Kavita restores permission, WordPerch can replay that bookmark. A fresh download is required to read the book offline again. A temporary upstream failure leaves the existing lease deadline in place. `WORDPERCH_VERIFY_OFFLINE_REVOCATION=1` removes and restores a real stock Kavita grant during the Chromium journey and verifies the resulting bookmark in the server. The combined expiry and revocation run passed.
+
+## Original EPUB transfer
+
+After bounded download and EPUB validation, the server flushes the staged original and atomically promotes it to a digest-named file on the assets volume. The SQLite edition points to the same digest. `GET /api/v2/editions/{edition}/content` requires live download rights, validates the stored bytes and streams the original as an EPUB attachment. The strong ETag uses the full source SHA-256. Ktor PartialContent 3.6.2 (Apache-2.0) serves single byte ranges and uses the ETag for If-Range. The existing text-block reader remains the ordinary browser reading path.
+
+The stock test verified full bytes, a 206 with matching If-Range, full fallback on a stale ETag, a 416 for a range beyond end of file, denial to a different reader, intentional corruption detection, repair by reacquiring the original, and retention of the old original after a changed edition. Each request currently hashes the file before streaming. Storage budget, garbage collection, native range clients and throughput tuning remain open. [Ktor PartialContent](https://ktor.io/docs/server-partial-content.html)

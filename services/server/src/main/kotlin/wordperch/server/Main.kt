@@ -11,6 +11,8 @@ import io.ktor.server.application.call
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.http.content.staticFiles
+import io.ktor.server.http.content.LocalPathContent
+import io.ktor.server.plugins.partialcontent.PartialContent
 import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.statuspages.StatusPages
@@ -423,6 +425,22 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
                 val id = requireNotNull(call.parameters["id"])
                 call.privateResponse()
                 call.respond(library.block(call.request.cookies[readerCookie], edition, id))
+            }
+            route("/api/v2/editions/{edition}/content") {
+                install(PartialContent) { maxRangeCount = 1 }
+                get {
+                    val library = setup?.active
+                    if (library == null) {
+                        call.error(HttpStatusCode.ServiceUnavailable, "reader_unavailable")
+                        return@get
+                    }
+                    val edition = requireNotNull(call.parameters["edition"])
+                    val original = library.original(call.request.cookies[readerCookie], edition)
+                    call.privateResponse()
+                    call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=book.epub")
+                    call.response.header(HttpHeaders.ETag, "\"${original.sha256}\"")
+                    call.respond(LocalPathContent(original.path, ContentType.parse("application/epub+zip")))
+                }
             }
             get("/api/v2/editions/{edition}/progress") {
                 val library = setup?.active
