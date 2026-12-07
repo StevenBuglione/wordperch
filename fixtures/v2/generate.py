@@ -6,7 +6,9 @@ import io
 import json
 from pathlib import Path
 import sqlite3
+import struct
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
+import zlib
 
 HERE = Path(__file__).parent
 READING = json.loads((HERE / "reading.json").read_text(encoding="utf-8"))
@@ -30,7 +32,17 @@ def put_text(path, value):
     path.write_text(value, encoding="utf-8", newline="\n")
 
 
-def epub(identifier, title, creator, replacement=None):
+def fixture_cover():
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    width, height = 80, 120
+    row = b"\0" + b"\x16\x3f\x6d" * width
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(row * height, level=0)) + chunk(b"IEND", b""))
+
+
+def epub(identifier, title, creator, replacement=None, cover=None):
     manifest, spine, nav, resources = [], [], [], {}
     for i, resource in enumerate(READING["resources"], start=1):
         filename = resource["file"]
@@ -47,6 +59,9 @@ def epub(identifier, title, creator, replacement=None):
             sections.append(f'<section id="{anchor}">{paragraphs}</section>')
         resources["EPUB/" + filename] = f'{XHTML} lang="en"><head><title>{escape(title)}</title></head><body>' + "\n".join(sections) + "</body></html>"
 
+    if cover is not None:
+        manifest.append('<item id="cover-image" href="cover.png" media-type="image/png" properties="cover-image"/>')
+        resources["EPUB/cover.png"] = cover
     files = {
         "mimetype": "application/epub+zip",
         "META-INF/container.xml": CONTAINER,
@@ -65,7 +80,7 @@ def epub(identifier, title, creator, replacement=None):
             entry = ZipInfo(name, (2023, 11, 14, 22, 13, 20))
             entry.create_system = 3
             entry.external_attr = 0o100644 << 16
-            archive.writestr(entry, body.encode("utf-8"))
+            archive.writestr(entry, body.encode("utf-8") if isinstance(body, str) else body)
     return output.getvalue()
 
 
@@ -148,7 +163,7 @@ def generate(output):
         "library/Shared/Harbor/Harbor.epub": original,
         "library/Shared/Harbor Duplicate/Harbor Duplicate.epub": original,
         "library/Alice Private/Harbor Other/Harbor Other.epub": epub(
-            "urn:wordperch:collision", READING["title"], "Other Fixture Author", "GLASS-MARKER"),
+            "urn:wordperch:collision", READING["title"], "Other Fixture Author", "GLASS-MARKER", cover=fixture_cover()),
         "library/Bob Private/Night Crossing/Night Crossing.epub": epub(
             "urn:wordperch:crossing", "Night Crossing", "Fixture Author", "COPPER-MARKER"),
         "revisions/Harbor.epub": epub("urn:wordperch:harbor", READING["title"], "Fixture Author", "ORCHID-ECHO"),

@@ -197,6 +197,8 @@ def exercise(api, directory, *, wordperch=False, same_origin_replacement=False):
         api.call("Download/chapter", key=key, query={"chapterId": item["chapterId"]}, status=(401, 403, 404), binary=True)
     assert api.call("Image/chapter-cover", key=bob_key, query={"chapterId": private["chapterId"]},
                     status=(401, 403, 404), binary=True)[0] in (401, 403, 404)
+    _, private_cover = api.call("Image/series-cover", key=alice_key, query={"seriesId": private["seriesId"]}, binary=True)
+    assert len(private_cover) > 64
 
     progress_query = {"chapterId": shared["chapterId"]}
     progress = api.call("Reader/get-progress", key=alice_key, query=progress_query)
@@ -210,7 +212,7 @@ def exercise(api, directory, *, wordperch=False, same_origin_replacement=False):
     if wordperch:
         with routed_kavita(api, same_origin_replacement) as (origin, replace):
             verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer_key, alice_token, admin,
-                             libraries["Bob Private"])
+                             libraries["Bob Private"], private_cover)
     return {
         "wordperchShelfVerified": wordperch,
         "kavita": PIN["serverVersion"], "sourceRevision": PIN["sourceRevision"],
@@ -229,7 +231,7 @@ class WordPerch(Kavita):
         super().__init__(port)
         self.origin += "/private"
 
-    def request(self, path, *, body=None, session=None, status=200, method=None, extra_headers=None):
+    def request(self, path, *, body=None, session=None, status=200, method=None, extra_headers=None, binary=False):
         request = Request(self.origin + "/api/v2/" + path,
                           method=method, data=json.dumps(body).encode() if body is not None else None,
                           headers={"Origin": self.origin.removesuffix("/private"), "Content-Type": "application/json",
@@ -242,6 +244,8 @@ class WordPerch(Kavita):
             if response.code not in ((status,) if isinstance(status, int) else status):
                 raise AssertionError(f"WordPerch {request.get_method()} /api/v2/{path}: HTTP {response.code}, expected {status}")
             data = response.read()
+            if binary:
+                return data, response.headers
             return (json.loads(data) if data else None), (response.headers.get("Set-Cookie") or "").split(";", 1)[0]
 
 
@@ -292,7 +296,7 @@ def routed_kavita(original, enabled):
             worker.join()
 
 
-def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer_key, alice_token, admin, bob_library):
+def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer_key, alice_token, admin, bob_library, private_cover):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -396,6 +400,10 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             wp.request("books?" + urlencode({"cursor": ("B" if cursor[0] != "B" else "A") + cursor[1:]}), session=cookies["alice"], status=422)
             private_id = next(book["id"] for book in alice_books if book["library"] == "Alice Private")
             wp.request("books/" + private_id, session=cookies["alice"])
+            cover, headers = wp.request("books/" + private_id + "/cover", session=cookies["alice"], binary=True)
+            assert cover == private_cover
+            assert len(cover) > 64 and headers["Cache-Control"] == "no-store"
+            assert headers.get_content_type() in ("image/png", "image/jpeg", "image/webp")
             wp.request("books/" + private_id, session=cookies["bob"], status=404)
             wp.request("books/" + private_id + "/cover", session=cookies["bob"], status=404)
             prepared, _ = wp.request("books/" + private_id + "/prepare", body={}, session=cookies["alice"])
