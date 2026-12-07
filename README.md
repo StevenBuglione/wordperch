@@ -12,6 +12,8 @@ Wordperch opens at your last saved word on the glasses. It can recover your late
 
 With a private gateway connected, the Even widget follows the book you open and displays its cover, chapter and percent read. Offline changes are queued for reconnection. Even checks for widget updates at one-minute intervals while the host is running. The expanded card also shows up to two other recently read books. After installing your Even build, assign R1’s long press to Wordperch in **Settings → Gesture Customization → Long-press → Ring**. Hold R1 to open your saved position.
 
+The [cross-device product audit](docs/product-audit/README.md) includes current UI captures, verified defects, fixes and hardware release criteria.
+
 ## Open the standalone home-screen build
 
 In Safari, open your gateway’s `/wordperch/reader/` page and use **Share → Add to Home Screen**. The hosted reader starts with the gateway serving that page. If it requires an access key, enter it under **Settings → Library connection**. The home-screen reader keeps downloaded books locally for offline reading.
