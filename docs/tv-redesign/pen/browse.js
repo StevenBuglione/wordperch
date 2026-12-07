@@ -134,7 +134,7 @@ function searchScore(query, headline, secondary) {
   return query.split(" ").every(word => [title, ...fields].some(field => field.includes(word))) ? 6 : Infinity;
 }
 
-function renderSearch(catalog, go, snapshot) {
+function renderSearch(catalog, go, snapshot, useTvKeyboard) {
   const page = el("section", "wp-tv-search");
   page.dataset.scope = snapshot?.searchScope || "All";
   page.dataset.browsing = String(Boolean(snapshot?.searchBrowsing));
@@ -146,11 +146,21 @@ function renderSearch(catalog, go, snapshot) {
   input.type = "search";
   input.autocomplete = "off";
   input.maxLength = 160;
+  if (useTvKeyboard) {
+    input.readOnly = true;
+    input.inputMode = "none";
+    input.setAttribute("aria-describedby", "wp-search-entry-help");
+  }
   input.placeholder = "Books, authors, notes and more";
   input.setAttribute("aria-label", "Search books, notes and boards");
   input.dataset.focus = "search-input";
   input.value = snapshot?.query ?? catalog.query ?? "";
   field.append(input);
+  if (useTvKeyboard) {
+    const help = el("span", "wp-search-sr", "Press Select to use the on-screen keyboard, or type with a connected keyboard.");
+    help.id = "wp-search-entry-help";
+    field.append(help);
+  }
   const mode = band(el("section", "wp-search-modes"));
   const keys = el("section", "wp-search-keys");
   const edits = band(el("section", "wp-search-edits"));
@@ -204,21 +214,15 @@ function renderSearch(catalog, go, snapshot) {
   for (const label of ["All", "Books", "Notes", "Boards"]) {
     scopes.append(btn(label, "search-scope-" + label, () => { page.dataset.scope = label; render(); }, "wp-search-control"));
   }
-  function card(item, discovery) {
-    if (discovery && item.group === "Books") {
-      const target = btn("", item.route, () => open(item.route), "wp-search-discovery");
-      const art = el("span", "wp-search-discovery-art");
-      if (item.art) art.append(picture(item.art));
-      else art.append(el("span", "", item.title));
-      target.append(art, el("strong", "", item.title));
-      target.setAttribute("aria-label", [item.title, item.subtitle].filter(Boolean).join(", "));
-      return target;
-    }
+  function card(item) {
     const target = btn("", item.route, () => open(item.route), "wp-search-result");
-    const art = el("span", "wp-search-thumbnail wp-search-type-" + item.group.toLowerCase());
+    const art = el("span", "wp-search-art wp-search-type-" + item.group.toLowerCase());
     art.setAttribute("aria-hidden", "true");
     if (item.art) art.append(picture(item.art));
-    else art.append(el("span", "", item.group === "Books" ? "Book" : item.group === "Notes" ? "Note" : "Board"));
+    else {
+      art.append(el("small", "", item.label || "Book"));
+      art.append(el("strong", "", item.preview || item.title));
+    }
     const text = el("span", "wp-search-result-text");
     text.append(el("strong", "", item.title), el("small", "", item.subtitle || item.group));
     target.append(art, text);
@@ -234,7 +238,8 @@ function renderSearch(catalog, go, snapshot) {
     }));
     const saved = catalog.saved.map(record => ({
       title: record.title, subtitle: [record.kind, record.book, record.chapter].filter(Boolean).join(" · "),
-      art: record.art, group: record.kind === "Note" ? "Notes" : "Boards", route: record.route,
+      art: record.art, label: record.kind, preview: record.body || record.nodes?.[0]?.title || record.quote,
+      group: record.kind === "Note" ? "Notes" : "Boards", route: record.route,
       score: searchScore(search, record.title, [record.book, record.chapter, record.kind, record.body, ...(record.ideas || [])]),
     }));
     for (const button of scopes.children) button.setAttribute("aria-pressed", String(button.textContent === scope));
@@ -250,7 +255,7 @@ function renderSearch(catalog, go, snapshot) {
       }
       const suggestions = (scope === "All" ? library : filtered)
         .sort((a,b) => Number(b.route === "Edition " + catalog.current) - Number(a.route === "Edition " + catalog.current)).slice(0, 12);
-      collection(suggestions, scope === "All" || scope === "Books");
+      collection(suggestions);
       return;
     }
     const ranked = filtered.filter(item => Number.isFinite(item.score))
@@ -259,9 +264,9 @@ function renderSearch(catalog, go, snapshot) {
     if (!ranked.length) found.append(el("p", "wp-search-empty", "Try a shorter title, an author’s last name or a different result type."));
     collection(ranked);
   }
-  function collection(items, discovery = false) {
-    const list = band(el("section", "wp-search-grid" + (discovery ? " wp-search-shelf" : "")));
-    list.append(...items.map(item => card(item, discovery)));
+  function collection(items) {
+    const list = band(el("section", "wp-search-grid"));
+    list.append(...items.map(card));
     found.append(list);
   }
   input.addEventListener("input", render);
@@ -273,6 +278,11 @@ function renderSearch(catalog, go, snapshot) {
     page.dataset.browsing = "false";
     (lastKey?.isConnected ? lastKey : keys.querySelector("button"))?.focus({preventScroll:true});
   }
+  function editQuery() {
+    lastKey = keys.querySelector("button");
+    focusKeyboard();
+  }
+  if (useTvKeyboard) input.onclick = editQuery;
   page.addEventListener("focusin", ({target}) => { if (pane.contains(target)) lastKey = target; });
   page.addEventListener("keydown", event => {
     const {key} = event;
@@ -280,6 +290,20 @@ function renderSearch(catalog, go, snapshot) {
     const row = event.target.closest("[data-band]");
     const first = key === "ArrowLeft" && row?.firstElementChild === event.target;
     const atEnd = key === "ArrowRight" && row?.lastElementChild === event.target;
+    if (useTvKeyboard && !event.altKey && !event.ctrlKey && !event.metaKey && !event.isComposing) {
+      if (Array.from(key).length === 1) {
+        event.preventDefault(); event.stopPropagation(); append(key);
+        return;
+      }
+      if (key === "Backspace") {
+        event.preventDefault(); event.stopPropagation(); query(Array.from(input.value).slice(0, -1).join(""));
+        return;
+      }
+      if (event.target === input && key === "Enter") {
+        event.preventDefault(); event.stopPropagation(); editQuery();
+        return;
+      }
+    }
     if ((key === "Enter" && event.target === input) || (insideKeys && atEnd && event.target !== input)) {
       event.preventDefault(); event.stopPropagation(); focusResults();
     } else if (!insideKeys && first && !row?.matches(".wp-search-grid")) {
@@ -325,6 +349,7 @@ export function makeBrowse(
     readSaved = () => ({}),
     jumpReader = () => {},
     action = () => {},
+    useTvKeyboard = false,
   } = {},
 ) {
   const lookup = new Map(catalog.books.map((b) => [b.id, b]));
@@ -710,7 +735,7 @@ export function makeBrowse(
         picture,
       });
     } else if (search) {
-      initial = renderSearch(catalog, go, snapshot);
+      initial = renderSearch(catalog, go, snapshot, useTvKeyboard);
     } else if (notebook || boards) {
       const records = catalog.saved.filter(
         (r) =>

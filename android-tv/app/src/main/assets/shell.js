@@ -56,6 +56,7 @@ window.wordperchRender = function (data) {
         );
       },
       {
+        useTvKeyboard: true,
         jumpReader: (value) => {
           jump = value;
         },
