@@ -15,7 +15,7 @@ Updated December 7, 2026. Work is isolated on `v2.0`. Application baseline `da09
 | WP-06 Providers and jobs | 01 provider/DB and 03 | Not started | Prove optional local inference and official harness, schedule/lease fencing and recovery. |
 | WP-07 Metadata workflow | 04 and 06 | Not started | Select and schedule real books, preserve edits, scope results and port an export. |
 | WP-08 Notes, voice and native | 04–06 and 07 for generated features | Not started | Note revisions/vault import and native journeys with real audio and display verification. |
-| WP-09 Migration | Inventory at 00. Complete after 04, 07, 08 | In progress | Inventory and representative synthetic inputs exist. Build the exporter/importer, reconcile counts and prove recovery without lost or duplicate writes. |
+| WP-09 Migration | Inventory at 00. Complete after 04, 07, 08 | In progress | Read-only ZIP inventory passed on both generated stock V1 snapshots and rejected corrupt inputs. Add owner mapping, record-by-record dry-run, exports and staged import. |
 | WP-10 Operations | Packaging at 02. Complete after 06 and 09 | Not started | Signed pinned artifacts, independently restored backup, upgrade and rollback with failed migration. |
 | WP-11 Qualification | 00–10 | Not started | Clean-host, independent operator and all applicable release gates. |
 

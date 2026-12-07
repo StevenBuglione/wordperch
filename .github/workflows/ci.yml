@@ -58,6 +58,10 @@ jobs:
         env:
           CHROME_BIN: /usr/bin/google-chrome
         run: ./gradlew --console=plain check
+      - name: Verify the V1 inventory command
+        run: |
+          ./gradlew --console=plain :services:server:installDist
+          ./ops/verify legacy-inventory
       - name: Build the TV without pilot credentials
         run: ./gradlew -p android-tv :app:assembleDebug
 

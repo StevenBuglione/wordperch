@@ -14,8 +14,11 @@ case "${1:-}" in
         shift
         exec python3 tests/integration/kavita_contract.py "$@"
         ;;
+    legacy-inventory)
+        exec python3 tests/integration/legacy_inventory.py
+        ;;
     *)
-        printf 'Usage: %s {fixture-parity|kavita-contract|install}\n' "$0" >&2
+        printf 'Usage: %s {fixture-parity|kavita-contract|install|legacy-inventory}\n' "$0" >&2
         exit 2
         ;;
 esac

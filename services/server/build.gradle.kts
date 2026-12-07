@@ -18,6 +18,7 @@ dependencies {
     implementation(libs.ktor.client)
     implementation(libs.tink)
     implementation(libs.jsoup)
+    implementation(libs.commons.compress)
     implementation(project(":shared:core"))
     implementation(libs.ktor.content)
     implementation(libs.ktor.json)

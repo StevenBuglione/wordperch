@@ -17,3 +17,19 @@ The input may come from the same owner on several devices. Ask the operator to m
 | User-owned EPUBs, calibre or remote OPDS | Original bytes or an explicitly authorized upstream reference. | Device-only imports remain device-only by default. Require user review when assigning remote legacy IDs to a new Kavita edition. |
 
 Inspect the actual schema before dry-run, since v1 adds some tables lazily. WP-09 adds the export commands and reconciliation workflow. The current [synthetic variants](../../fixtures/v2/README.md) exercise that input shape. V1 server code, client store names and deployment boundaries are indexed in the [contributor handbook](../contributing/architecture.md).
+
+## Inspect an existing snapshot
+
+Run the local server distribution's inventory command against a copied V1 ZIP. It prints JSON to stdout and leaves the input archive and WordPerch state untouched.
+
+```sh
+./gradlew :services:server:installDist
+services/server/build/install/wordperch/bin/wordperch legacy inventory /path/to/v1-snapshot.zip
+./ops/verify legacy-inventory
+```
+
+The report captures the archive's SHA-256, per-table row counts and each accepted file's type, byte count and SHA-256. It omits vault filenames and contents. The command verifies the V1 manifest, size limits, per-entry CRC and SQLite integrity. It stages one database in a temporary directory and opens it read-only with the schema marked untrusted. The inventory accepts V1 ZIP exports up to 512 MiB both compressed and expanded, with up to 10,000 vault files. Large snapshots, copied database/vault pairs and per-device exports still need their own tested input flow.
+
+Apache Commons Compress 1.28.0 (Apache-2.0) provides the ZIP reader and Unix file-type metadata. The JDK ZIP API lacks the necessary public link metadata. Accept only stored and deflated files in the V1 layout. Reject symbolic links, repeated entries, paths outside that layout and oversized members before any import. Upgrade with the same fixture, malformed archive cases and the restore drill. [Release](https://github.com/apache/commons-compress/tree/rel/commons-compress-1.28.0) · [ZIP API](https://commons.apache.org/proper/commons-compress/zip) · [Apache security reports](https://commons.apache.org/proper/commons-compress/security.html)
+
+The installed command passed repeatable inventory using ZIP files produced by the actual V1 snapshot code for early and populated fixtures. It also refused a traversal entry, a symlink, a bad CRC and a database without the V1 schema. A staged import, per-record dispositions, owner mapping and restore remain future work.

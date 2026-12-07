@@ -73,6 +73,10 @@ fun main(args: Array<String>) {
 }
 
 private fun run(args: Array<String>) {
+    if (args.size == 3 && args[0] == "legacy" && args[1] == "inventory") {
+        println(Json.encodeToString(inspectLegacySnapshot(Path(args[2]))))
+        return
+    }
     val env = System.getenv()
     val state = Path(env["WORDPERCH_STATE_DIR"] ?: "data/state").toAbsolutePath().normalize()
     val assets = Path(env["WORDPERCH_ASSETS_DIR"] ?: "data/assets").toAbsolutePath().normalize()
@@ -82,7 +86,7 @@ private fun run(args: Array<String>) {
             listOf("admin", "claim") -> println(store.issue(recovery = false))
             listOf("admin", "recover") -> println(store.issue(recovery = true))
             listOf("admin", "init-key") -> initializeKey(Path(requireNotNull(env["WORDPERCH_KEY_FILE"])))
-            else -> error("Usage: wordperch [admin claim|admin recover|admin init-key]")
+            else -> error("Usage: wordperch [admin claim|admin recover|admin init-key|legacy inventory <snapshot.zip>]")
         }
         return
     }
