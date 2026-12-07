@@ -1,3 +1,4 @@
+import { openReader, closeReader, readerKey, jumpReader } from "./tv-reader.js";
 const localFolder = "local-library/";
 const useSample = new URLSearchParams(location.search).get("sample") === "1";
 const local =
@@ -77,6 +78,12 @@ function status(message) {
   toast.hidden = false;
   toastTimer = setTimeout(() => (toast.hidden = true), 2800);
 }
+const chapterIndex = local
+  ? await fetch(prefix + "chapters.json", { cache: "no-store" }).then((r) =>
+      r.ok ? r.json() : {},
+    )
+  : {};
+const shelfPages = new Map();
 function positions(node, x = 0, y = 0) {
   let found = [];
   for (const item of node.children || []) {
@@ -102,6 +109,7 @@ function resolved(r) {
   return r;
 }
 function go(next, restore = "", push = true) {
+  closeReader();
   next = resolved(next);
   const board = boards.get(next);
   if (!board) throw Error("Unknown review screen " + next);
@@ -109,6 +117,9 @@ function go(next, restore = "", push = true) {
     history.push({ route, id: currentId, query });
   clearTimeout(previewTimer);
   clearTimeout(captionTimer);
+  const edition = /^TV contents (\d+)$/.exec(next)?.[1];
+  const toc = chapterIndex[edition] || [];
+  const shelf = shelfPages.get(edition) || 0;
   const match = /^Recap ([1-3])$/.exec(next);
   const fromPause = route.startsWith("Pause ");
   if (match && !/^Recap [1-3]$/.test(route) && !fromPause)
@@ -130,10 +141,51 @@ function go(next, restore = "", push = true) {
     photo.classList.add("enter");
   }
   controls.replaceChildren();
-  targets = positions(board).map((n) => {
+  targets = positions(board).flatMap((n) => {
+    const slot = /^TV chapter slot (\d+)$/.exec(n.metadata.action);
+    let entry;
+    if (slot) {
+      entry = toc[shelf * 5 + Number(slot[1])];
+
+      if (entry)
+        n.metadata = {
+          ...n.metadata,
+          label: entry.title,
+          action: "TV jump " + edition + " " + entry.start,
+        };
+    }
+    if (
+      (slot && !entry) ||
+      (n.metadata.action === "TV previous" && shelf === 0) ||
+      (n.metadata.action === "TV next" && (shelf + 1) * 5 >= toc.length)
+    ) {
+      // Cover inactive pagination artwork with the screen background.
+      const mask = document.createElement("i");
+      Object.assign(mask.style, {
+        position: "absolute",
+        left: n.x - 2 + "px",
+        top: n.y - 2 + "px",
+        width: n.width + 4 + "px",
+        height: n.height + 4 + "px",
+        background: "#101115",
+      });
+      controls.append(mask);
+      return [];
+    }
     const el = document.createElement("button"),
       t = { n, el };
     el.className = "target";
+    if (entry) {
+      el.classList.add("chapter-row");
+      const number = document.createElement("small");
+      number.textContent = String(shelf * 5 + Number(slot[1]) + 1).padStart(
+        2,
+        "0",
+      );
+      const title = document.createElement("span");
+      title.textContent = entry.title;
+      el.append(number, title);
+    }
     el.setAttribute("aria-label", n.metadata.label);
     el.title = n.metadata.label;
     Object.assign(el.style, {
@@ -174,6 +226,12 @@ function go(next, restore = "", push = true) {
   select(choice);
   $("#announce").textContent = board.name;
   document.title = board.name + " · Wordperch review";
+  const tv = /^TV read (\d+)$/.exec(next);
+  if (tv)
+    openReader(tv[1], back, (index) => {
+      shelfPages.set(tv[1], Math.floor(index / 5));
+      go("TV contents " + tv[1]);
+    });
   if (next === "Search" && query) showResults(restore);
   if (match && (guideRunning || fromPause) && !restore) {
     guideRunning = true;
@@ -216,6 +274,16 @@ function back() {
   } else go("Home", "", false);
 }
 function act(a) {
+  if (a === "TV previous" || a === "TV next") {
+    const id = route.slice("TV contents ".length);
+    shelfPages.set(id, (shelfPages.get(id) || 0) + (a === "TV next" ? 1 : -1));
+    return go(route, currentId, false);
+  }
+  const jump = /^TV jump (\d+) (\d+)$/.exec(a);
+  if (jump) {
+    jumpReader(Number(jump[2]));
+    return go("TV read " + jump[1]);
+  }
   switch (a) {
     case "Back":
       return back();
@@ -345,7 +413,7 @@ searchBox.querySelector("form").onsubmit = (e) => {
 };
 searchBox.querySelector("[value=cancel]").onclick = () => searchBox.close();
 document.addEventListener("keydown", (e) => {
-  if (searchBox.open || $("#review").open) return;
+  if (searchBox.open || $("#review").open || readerKey(e)) return;
   const arrows = {
     ArrowLeft: [-1, 0],
     ArrowRight: [1, 0],

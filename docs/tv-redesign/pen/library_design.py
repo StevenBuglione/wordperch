@@ -4,6 +4,7 @@ import hashlib
 import re
 import textwrap
 from itertools import count
+from copy import deepcopy
 
 BG = "#101115"
 PANEL = "#1B1D23"
@@ -301,7 +302,8 @@ def stamp(nodes, route):
         visit(node)
 
 
-def build(library, notes, boards, resume, assets):
+def build(library, notes, boards, resume, assets, readers=None):
+    readers = readers or {}
     books = []
     for item in library:
         book = {**item, "id": str(item["id"]), "display": book_title(item["title"])}
@@ -409,8 +411,9 @@ def build(library, notes, boards, resume, assets):
 
     pages = []
 
-    def screen(route, name, section, content):
-        nodes = header(section) + content
+    def screen(route, name, section, content, backdrop=None, chrome=True):
+
+        nodes = deepcopy(backdrop or []) + (header(section) if chrome else []) + content
         stamp(nodes, route)
         idx = len(pages)
         board = frame(name, idx % 6 * 1360, idx // 6 * 800, 1280, 720, nodes, BG)
@@ -456,47 +459,113 @@ def build(library, notes, boards, resume, assets):
         intro = title_block("Your library", qty(len(books), "book")) + [
             chip("Browse library", 54, 322, 180, "Library", True)
         ]
-    screen("Home", "Wordperch · Continue reading", "Home", intro)
-    # Shared shelves support every catalog title, including books without notes.
-    shelves = paginate(books, 6)
-    for i, batch in enumerate(shelves):
-        ui = title_block("Library", qty(len(books), "book") + " in Kavita")
-        for j, b in enumerate(batch):
-            x = 52 + j * 199
-            ui.append(
-                frame(
-                    b["display"],
-                    x,
-                    249,
-                    178,
-                    369,
-                    [
-                        rect("Cover mount", 0, 0, 178, 241, "#222329", 10),
-                        *cover(b, 8, 8, 162, 225),
-                        text(
-                            short(b["display"], 49),
-                            2,
-                            255,
-                            174,
-                            22,
-                            WHITE,
-                            580,
-                            lead=1.1,
-                        ),
-                        text(short(b["author"], 23), 2, 338, 174, 16, MUTED),
-                    ],
-                    CLEAR,
-                    8,
-                    book_route(b),
-                    j == 0,
-                )
-            )
-        screen(
-            paged("Library", i),
-            f"Library · Page {i+1}",
-            "Library",
-            ui + pager("Library", i, len(shelves)),
+    from cinematic import book_feature, eligible_art, cast_screens, reader_screens
+
+    def feature(book, section, route):
+        reader = readers.get(book["id"])
+        if not reader:
+            return False
+        verified_position = (
+            resume
+            if current is book and resume.get("edition") == reader["edition"]
+            else {}
         )
+        art = eligible_art(reader.get("art"), verified_position.get("textOffset", 0))
+        scoped_boards = [
+            item
+            for item in boards_for(book)
+            if item.get("source", {}).get("edition") == reader["edition"]
+            and not item["source"].get("libraryOffsets")
+            and 0
+            < item["source"].get("cutoff", 0)
+            <= verified_position.get("textOffset", 0)
+        ]
+        fg, bg = book_feature(
+            book,
+            reader,
+            verified_position,
+            art,
+            scoped_boards,
+            notes_for(book),
+            section,
+        )
+        screen(route, book["display"], section, fg, bg)
+        return True
+
+    if not current or not feature(current, "Home", "Home"):
+        screen("Home", "Wordperch · Continue reading", "Home", intro)
+
+    # Shared shelves support every catalog title, including books without notes.
+    def book_shelf(name, selection):
+        shelves = paginate(selection, 6)
+        for i, batch in enumerate(shelves):
+            ui = [
+                text(name, 50, 100, 1000, 52, WHITE, 600, tracking=-2),
+                text(
+                    qty(len(selection), "book") + " in Kavita", 54, 165, 500, 18, MUTED
+                ),
+            ]
+            for choice, x, w in [
+                ("Fiction", 53, 108),
+                ("History", 171, 110),
+                ("Library", 291, 137),
+            ]:
+                ui.append(
+                    chip(
+                        "All books" if choice == "Library" else choice,
+                        x,
+                        192,
+                        w,
+                        choice,
+                        choice == name,
+                    )
+                )
+            for j, b in enumerate(batch):
+                x = 52 + j * 199
+                ui.append(
+                    frame(
+                        b["display"],
+                        x,
+                        252,
+                        178,
+                        369,
+                        [
+                            rect("Cover mount", 0, 0, 178, 241, "#222329", 10),
+                            *cover(b, 8, 8, 162, 225),
+                            text(
+                                short(b["display"], 49),
+                                2,
+                                255,
+                                174,
+                                22,
+                                WHITE,
+                                580,
+                                lead=1.1,
+                            ),
+                            text(short(b["author"], 23), 2, 338, 174, 16, MUTED),
+                        ],
+                        CLEAR,
+                        8,
+                        book_route(b),
+                        j == 0,
+                    )
+                )
+            screen(
+                paged(name, i),
+                f"{name} · Page {i+1}",
+                "Library",
+                ui + pager(name, i, len(shelves)),
+            )
+
+    book_shelf("Library", books)
+    book_shelf(
+        "Fiction",
+        [b for b in books if "fiction" in {s.lower() for s in b.get("genres", [])}],
+    )
+    book_shelf(
+        "History",
+        [b for b in books if any("histor" in s.lower() for s in b.get("genres", []))],
+    )
     screen(
         "Search",
         "Search Kavita",
@@ -520,6 +589,16 @@ def build(library, notes, boards, resume, assets):
         ],
     )
     for b in books:
+        if feature(b, "Library", book_route(b)):
+            meta = readers[b["id"]]
+            offset = (
+                resume.get("textOffset", 0)
+                if current is b and resume.get("edition") == meta["edition"]
+                else 0
+            )
+            cast_screens(b, eligible_art(meta.get("art"), offset), screen)
+            reader_screens(b, meta, screen)
+            continue
         ns, bs = notes_for(b), boards_for(b)
         titlepages = paragraphs(b["display"], 40, 3)
         ui = [

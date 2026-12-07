@@ -252,3 +252,166 @@ dialog button {
   transform: scale(1.012);
   outline-offset: 2px;
 }
+#tv-reader {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: #0a0c0f;
+  color: #f3efe7;
+  outline: none;
+  --word-size: 82px;
+  font-family: Inter, system-ui, sans-serif;
+}
+#tv-reader[hidden],
+#tv-reader:not(.busy) #tv-loading,
+#tv-reader.busy .tv-chrome,
+#tv-reader.busy #tv-word,
+.in-reader #review,
+.in-reader #controls,
+.in-reader #scene {
+  display: none;
+}
+#tv-reader header {
+  position: absolute;
+  top: 42px;
+  left: 60px;
+  right: 60px;
+}
+#tv-caption {
+  margin: 0;
+  font-size: 22px;
+  color: #d1cec9;
+}
+#tv-state {
+  font-size: 18px;
+  color: #c9b69c;
+  margin: 12px 0;
+}
+#tv-reader footer {
+  position: absolute;
+  bottom: 36px;
+  left: 60px;
+  right: 60px;
+}
+#tv-reader .tv-chrome {
+  transition: opacity 0.16s ease;
+}
+#tv-reader.playing .tv-chrome {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+#tv-word {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  font:
+    400 var(--word-size)/1.22 Georgia,
+    serif;
+  white-space: pre;
+  letter-spacing: 0;
+}
+#tv-left,
+#tv-right {
+  position: absolute;
+  top: 0;
+}
+#tv-left {
+  right: 100%;
+}
+#tv-right {
+  left: 100%;
+}
+#tv-pivot {
+  font-weight: 700;
+}
+#tv-stats {
+  font-size: 18px;
+  color: #d1cec9;
+  margin: 14px 0 20px;
+}
+#tv-reader progress {
+  width: 100%;
+  height: 4px;
+  accent-color: #dec9a9;
+}
+#tv-reader nav {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#tv-reader button {
+  border: 0;
+  border-radius: 22px;
+  background: #252930;
+  color: #f4f2ed;
+  padding: 8px 17px;
+  cursor: pointer;
+}
+#tv-reader button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+#tv-reader #tv-play {
+  background: #f4eee5;
+  color: #151519;
+  min-width: 110px;
+}
+#tv-reader output {
+  padding: 0 4px;
+  min-width: 61px;
+  text-align: center;
+}
+#tv-reader small {
+  display: block;
+  margin-top: 18px;
+  font-size: 15px;
+  color: #a9a9a9;
+}
+#tv-loading {
+  position: absolute;
+  left: 60px;
+  top: 45%;
+  font-size: 29px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #tv-reader .tv-chrome {
+    transition: none;
+  }
+}
+.target.chapter-row {
+  display: flex;
+  align-items: center;
+  gap: 34px;
+  padding: 0 58px 0 17px;
+  text-align: left;
+  color: #f4efe7;
+}
+.chapter-row small,
+.chapter-row span {
+  position: relative;
+  z-index: 2;
+}
+.chapter-row small {
+  font-size: 16px;
+  color: #e7c894;
+}
+.chapter-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 23px;
+}
+.target.chapter-row,
+.target.chapter-row.focused::before {
+  background: #202329;
+}
+.target.chapter-row::after {
+  content: "›";
+  position: absolute;
+  right: 24px;
+  font-size: 23px;
+  color: #c0bec5;
+}

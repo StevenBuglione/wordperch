@@ -62,3 +62,11 @@ execute({input: "const boards = Get(Pages()[0].id, {depth:1}).children.filter(n 
 ## Acceptance before implementation
 
 Review the focus outline and shelf preview from couch distance, confirm the relationship view makes the direction of kinship obvious, and check that the recap interruption feels natural. Transfer approved screens to Compose with native focus semantics, TalkBack labels, responsive text and reduced motion. Keep actual narration on the reading session’s audio route and advance the Sony event on a confirmed spoken segment. The remote and the agent must share the same navigation model. The live hardware acceptance sheet covers optical reading speed, AirPods audibility, cross-device restore and Synology persistence.
+
+## Book artwork and reading on TV
+
+**Read on TV** opens one word at a time for any prepared edition. OK plays or pauses. While paused, Left and Right step a word, and Down opens controls for pace, type size and chapters. During playback, Up and Down adjust speed. The reader pauses at chapter boundaries and restores its word and settings in this browser. Its first visit can start from the gateway bookmark when the downloaded edition fingerprint matches. The preview does not write positions to the live reading gateway.
+
+Run `python prepare-reader.py "$WORDPERCH_GATEWAY" all --ca "$WORDPERCH_CA"` before refreshing the snapshot to prepare every EPUB, or substitute one or more numeric catalog IDs for `all`. This uses the Wordperch EPUB parser, tokenizer and focus-letter algorithm. All text stays under the private local-library directory. Export the updated Pen screens after running snapshot.py. Chapter pages use five editable slots which the browser fills from the real EPUB contents.
+
+A private `reader-cache/<id>.art.json` can describe an edition’s location backdrop and cast. The preparation step checks the edition fingerprint and locates each evidence phrase in its named chapter. The design shows each image or bio only once the matching resume position has passed all its supporting phrases. Source pages identify the chapter and the images as interpretations. History books use a reading and chapter view with the original jacket until editorially verified material is prepared. Technical books use the general book view.

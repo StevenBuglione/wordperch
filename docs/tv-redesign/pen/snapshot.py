@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import ssl
 import subprocess
+import shutil
 from urllib import request
 from urllib.parse import urlsplit
 
@@ -42,6 +43,9 @@ def snapshot(base, ca):
 
     assets = OUT / "assets"
     assets.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(
+        HERE / "assets" / "history-bindery.webp", assets / "history-bindery.webp"
+    )
     pictures = {}
     for book in library:
         if book.get("cover") and re.fullmatch(r"[0-9]+", str(book["id"])):
@@ -85,8 +89,21 @@ def snapshot(base, ca):
 
     with ThreadPoolExecutor(4) as pool:
         available = set(pool.map(photo, pictures.items()))
-    doc, search = build(library, notes, boards, resume or {}, available)
-    for name, value in [("Wordperch-Kavita.pen", doc), ("search.json", search)]:
+    readers = {}
+    for record in (OUT / "reader-cache").glob("*.meta.json"):
+        meta = json.loads(record.read_text())
+        if (OUT / "editions" / (meta["id"] + ".json")).is_file():
+            readers[meta["id"]] = meta
+    chapter_index = {
+        k: [{"title": s["title"], "start": s["start"]} for s in v["sections"]]
+        for k, v in readers.items()
+    }
+    doc, search = build(library, notes, boards, resume or {}, available, readers)
+    for name, value in [
+        ("Wordperch-Kavita.pen", doc),
+        ("search.json", search),
+        ("chapters.json", chapter_index),
+    ]:
         tmp = OUT / (name + ".tmp")
         tmp.write_text(json.dumps(value, ensure_ascii=False, indent=2))
         tmp.replace(OUT / name)
