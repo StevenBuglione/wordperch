@@ -191,6 +191,79 @@
         }
       }
     },
+    "/api/v2/editions/{edition}/read-ranges": {
+      "parameters": [{"in": "path", "name": "edition", "required": true, "schema": {"type": "string"}}],
+      "get": {
+        "operationId": "readEvidence",
+        "parameters": [{"in": "query", "name": "href", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "Reading evidence", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReadingEvidence"}}}},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "acknowledgeReading",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReadingBatch"}}}},
+        "responses": {
+          "200": {"description": "Reading evidence", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReadingAck"}}}},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/editions/{edition}/read-ranges/writer": {
+      "parameters": [{"in": "path", "name": "edition", "required": true, "schema": {"type": "string"}}],
+      "post": {
+        "operationId": "startReadingWriter",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReadingWriterInput"}}}},
+        "responses": {
+          "200": {"description": "Reading evidence", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReadingWriter"}}}},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/editions/{edition}/read-ranges/writer/{epoch}": {
+      "parameters": [{"in": "path", "name": "edition", "required": true, "schema": {"type": "string"}}],
+      "delete": {
+        "operationId": "releaseReadingWriter",
+        "parameters": [{"in": "path", "name": "epoch", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "responses": {
+          "204": {"description": "Writer released"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/editions/{edition}/progress": {
       "parameters": [
         {
@@ -547,6 +620,30 @@
         "type": "object",
         "required": ["descriptor", "text"],
         "properties": {"descriptor": {"$ref": "#/components/schemas/BlockDescriptor"}, "text": {"type": "string"}}
+      },
+      "ReadingWriterInput": {
+        "type": "object", "required": ["href", "offset", "baseRevision"],
+        "properties": {"href": {"type": "string"}, "offset": {"type": "integer"}, "baseRevision": {"type": "integer"}}
+      },
+      "ReadingWriter": {
+        "type": "object", "required": ["epoch", "offset", "expiresAt"],
+        "properties": {"epoch": {"type": "string", "format": "uuid"}, "offset": {"type": "integer"}, "expiresAt": {"type": "integer"}}
+      },
+      "ReadingBatch": {
+        "type": "object", "required": ["epoch", "sequence", "end", "operationId"],
+        "properties": {"epoch": {"type": "string", "format": "uuid"}, "sequence": {"type": "integer", "minimum": 1},
+          "end": {"type": "integer"}, "operationId": {"type": "string", "format": "uuid"}}
+      },
+      "ReadingAck": {
+        "type": "object", "required": ["sequence", "end", "expiresAt"],
+        "properties": {"sequence": {"type": "integer"}, "end": {"type": "integer"}, "expiresAt": {"type": "integer"}}
+      },
+      "ReadingEvidence": {
+        "type": "object", "required": ["ranges"],
+        "properties": {"ranges": {"type": "array", "items": {
+          "type": "object", "required": ["href", "start", "end"],
+          "properties": {"href": {"type": "string"}, "start": {"type": "integer"}, "end": {"type": "integer"}}
+        }}}
       },
       "SourceReplacementInput": {
         "type": "object", "required": ["reviewId", "authKey"],

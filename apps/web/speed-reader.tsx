@@ -6,8 +6,9 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { focusParts } from '../../src/focus'
 import { createReader, DEFAULT_WPM, clampWpm, type ReaderState } from '../../src/reader'
 import { readingWords } from '../../src/words'
+import type { ReadingTracker } from './reading-evidence'
 
-export function SpeedReader({ text, offset, initialWpm, onSpeed, onDone, onPause, saving, status }: {
+export function SpeedReader({ text, offset, initialWpm, onSpeed, onDone, onPause, saving, status, startEvidence }: {
   text: string
   offset: number
   initialWpm: number
@@ -16,6 +17,7 @@ export function SpeedReader({ text, offset, initialWpm, onSpeed, onDone, onPause
   onPause: (offset: number) => void
   saving: boolean
   status: string
+  startEvidence?: (offset: number) => ReadingTracker
 }) {
   const words = useMemo(() => readingWords(text), [text])
   const model = useMemo(() => {
@@ -24,7 +26,20 @@ export function SpeedReader({ text, offset, initialWpm, onSpeed, onDone, onPause
   }, [words, offset, initialWpm])
   const [state, setState] = useState(() => model.getState())
   const [wpm, setWpm] = useState(String(initialWpm))
+  const [finishing, setFinishing] = useState(false)
   const next = useRef<number | undefined>(undefined)
+  const tracker = useRef<ReadingTracker>(undefined)
+  const closing = useRef(Promise.resolve())
+
+  function finishEvidence() {
+    if (tracker.current) {
+      closing.current = tracker.current.close()
+      tracker.current = undefined
+    }
+    return closing.current
+  }
+
+  useEffect(() => () => { void finishEvidence() }, [])
 
   function update(value: ReaderState) {
     window.clearTimeout(next.current)
@@ -33,11 +48,22 @@ export function SpeedReader({ text, offset, initialWpm, onSpeed, onDone, onPause
 
   useEffect(() => {
     if (state.paused || state.complete) return
-    next.current = window.setTimeout(() => setState(model.tick()), state.dwellMs)
+    next.current = window.setTimeout(() => {
+      if (document.hidden) return
+      const token = words.tokens[state.index]
+      if (token) {
+        const end = words.tokens[state.index + 1]?.start ?? text.length
+        tracker.current?.observed(Math.max(end, token.end))
+      }
+      const value = model.tick()
+      setState(value)
+      if (value.complete) void finishEvidence()
+    }, state.dwellMs)
     function pauseOnHide() {
       if (document.hidden) {
         window.clearTimeout(next.current)
         setState(model.actions.pause())
+        void finishEvidence()
       }
     }
     document.addEventListener('visibilitychange', pauseOnHide)
@@ -45,13 +71,13 @@ export function SpeedReader({ text, offset, initialWpm, onSpeed, onDone, onPause
       window.clearTimeout(next.current)
       document.removeEventListener('visibilitychange', pauseOnHide)
     }
-  }, [model, state])
+  }, [model, state, text, words])
 
   const token = words.tokens[state.index]
   const [before, focus, after] = focusParts(token?.text ?? '')
   function backToPage() {
     window.clearTimeout(next.current)
-    onDone(token?.start ?? offset)
+    void finishEvidence().then(() => onDone(token?.start ?? offset))
   }
 
   return <VStack gap={4}>
@@ -61,13 +87,20 @@ export function SpeedReader({ text, offset, initialWpm, onSpeed, onDone, onPause
     {status && <Text role="status">{status}</Text>}
     <HStack gap={2} wrap="wrap">
       {state.paused || state.complete
-        ? <Button label="Play" isDisabled={saving || state.complete || !token} onClick={() => update(model.actions.resume())} />
+        ? <Button label="Play" isDisabled={saving || finishing || state.complete || !token} onClick={() => {
+          if (token) tracker.current = startEvidence?.(token.start)
+          update(model.actions.resume())
+        }} />
         : <Button label="Pause" onClick={() => {
           const paused = model.actions.pause()
           update(paused)
-          onPause(words.tokens[paused.index]?.start ?? offset)
+          setFinishing(true)
+          void finishEvidence().then(() => {
+            onPause(words.tokens[paused.index]?.start ?? offset)
+            setFinishing(false)
+          })
         }} />}
-      <Button label="Back to page" variant="secondary" isDisabled={saving} onClick={backToPage} />
+      <Button label="Back to page" variant="secondary" isDisabled={saving || finishing} onClick={backToPage} />
     </HStack>
     {state.paused && <form onSubmit={event => {
       event.preventDefault()

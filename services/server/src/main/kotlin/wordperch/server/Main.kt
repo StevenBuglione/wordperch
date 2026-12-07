@@ -25,6 +25,7 @@ import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondRedirect
+import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
@@ -147,11 +148,12 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
                 "download_denied" -> HttpStatusCode.Forbidden
                 "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound",
                 "upstream_identity_changed", "source_changed", "source_review_expired",
-                "source_review_target_changed", "source_not_configured" -> HttpStatusCode.Conflict
-                "installation_key_required", "invalid_kavita_ca" -> HttpStatusCode.ServiceUnavailable
+                "source_review_target_changed", "source_not_configured", "reading_writer_busy", "reading_writer_expired",
+                "reading_revision_changed", "reading_batch_conflict", "reading_batch_too_early" -> HttpStatusCode.Conflict
+                "installation_key_required", "invalid_kavita_ca", "reader_unavailable" -> HttpStatusCode.ServiceUnavailable
                 "invalid_kavita_origin" -> HttpStatusCode.UnprocessableEntity
                 "invalid_catalog_cursor", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
-                "epub_text_limit", "epub_size_limit", "incomplete_epub" -> HttpStatusCode.UnprocessableEntity
+                "epub_text_limit", "epub_size_limit", "incomplete_epub", "invalid_reading_batch" -> HttpStatusCode.UnprocessableEntity
                 else -> HttpStatusCode.Unauthorized
             }
             call.error(status, error.reason)
@@ -476,6 +478,44 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
                     call.respond(LocalPathContent(original.path, ContentType.parse("application/epub+zip")))
                 }
             }
+            route("/api/v2/editions/{edition}/read-ranges") {
+                get {
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val href = call.request.queryParameters["href"]?.takeIf { it.length in 1..1024 }
+                        ?: throw ReaderFailure("invalid_anchor")
+                    call.privateResponse()
+                    call.respond(library.getReadingEvidence(call.request.cookies[readerCookie],
+                        requireNotNull(call.parameters["edition"]), href))
+                }
+                post {
+                    if (!call.trustedMutation(config)) return@post
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val batch = call.sourceRequest<ReadingBatch>("invalid_reading_batch") ?: return@post
+                    if (!uuidFormat.matches(batch.epoch) || !uuidFormat.matches(batch.operationId) || batch.sequence <= 0)
+                        throw ReaderFailure("invalid_reading_batch")
+                    call.privateResponse()
+                    call.respond(library.acknowledgeReading(call.request.cookies[readerCookie],
+                        requireNotNull(call.parameters["edition"]), batch))
+                }
+                post("/writer") {
+                    if (!call.trustedMutation(config)) return@post
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val input = call.sourceRequest<ReadingWriterInput>("invalid_reading_batch") ?: return@post
+                    if (input.href.length !in 1..1024 || input.baseRevision < 0) throw ReaderFailure("invalid_reading_batch")
+                    call.privateResponse()
+                    call.respond(library.startReading(call.request.cookies[readerCookie],
+                        requireNotNull(call.parameters["edition"]), input))
+                }
+                delete("/writer/{epoch}") {
+                    if (!call.trustedMutation(config)) return@delete
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val epoch = requireNotNull(call.parameters["epoch"])
+                    if (!uuidFormat.matches(epoch)) throw ReaderFailure("invalid_reading_batch")
+                    call.privateResponse()
+                    library.stopReading(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]), epoch)
+                    call.respond(HttpStatusCode.NoContent)
+                }
+            }
             get("/api/v2/editions/{edition}/progress") {
                 val library = setup?.active
                 if (library == null) {
@@ -593,7 +633,13 @@ private suspend fun ApplicationCall.sourceOwner(store: Store, config: WebConfig)
     return token
 }
 
-private suspend inline fun <reified T> ApplicationCall.sourceRequest(): T? {
+private suspend fun ApplicationCall.trustedMutation(config: WebConfig): Boolean {
+    if (request.headers[HttpHeaders.Origin] in config.origins) return true
+    error(HttpStatusCode.Forbidden, "untrusted_origin")
+    return false
+}
+
+private suspend inline fun <reified T> ApplicationCall.sourceRequest(errorCode: String = "invalid_library_configuration"): T? {
     if (!request.contentType().match(ContentType.Application.Json)) {
         error(HttpStatusCode.UnsupportedMediaType, "expected_json")
         return null
@@ -606,7 +652,7 @@ private suspend inline fun <reified T> ApplicationCall.sourceRequest(): T? {
     return try {
         Json.decodeFromString<T>(body.decodeToString(throwOnInvalidSequence = true))
     } catch (_: IllegalArgumentException) {
-        error(HttpStatusCode.BadRequest, "invalid_library_configuration")
+        error(HttpStatusCode.BadRequest, errorCode)
         null
     }
 }

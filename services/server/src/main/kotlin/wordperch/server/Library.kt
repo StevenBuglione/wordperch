@@ -63,6 +63,7 @@ internal class Library(
 ) : AutoCloseable {
     private val connection = source.id
     private val kavita = Kavita(base, trust)
+    private val evidenceWriter = EvidenceWriter()
 
     suspend fun invite(ownerSession: String?, upstreamName: String): ReaderInvitation = withContext(Dispatchers.IO) {
         store.transaction { db ->
@@ -365,6 +366,32 @@ internal class Library(
             saveCheckpoint(db, user, edition, operation, expected, request)
         }
     }
+
+    suspend fun startReading(token: String?, edition: String, input: ReadingWriterInput): ReadingWriter {
+        val grant = grant(token)
+        return withEdition(grant, edition) { db, user ->
+            evidenceWriter.start(db, user, grant.session, edition, input, clock.millis())
+        }
+    }
+
+    suspend fun acknowledgeReading(token: String?, edition: String, batch: ReadingBatch): ReadingAck {
+        val grant = grant(token)
+        return withEdition(grant, edition) { db, user ->
+            evidenceWriter.acknowledge(db, user, grant.session, edition, batch, clock.millis())
+        }
+    }
+
+    suspend fun stopReading(token: String?, edition: String, epoch: String) {
+        val grant = grant(token)
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                evidenceWriter.stop(db, grant.id, grant.session, edition, epoch)
+            }
+        }
+    }
+
+    suspend fun getReadingEvidence(token: String?, edition: String, href: String): ReadingEvidence =
+        withEdition(token, edition) { db, user -> confirmedEvidence(db, user, edition, href) }
 
     private suspend fun <T> withEdition(token: String?, edition: String, action: (Connection, String) -> T): T =
         withEdition(grant(token), edition, action)

@@ -84,6 +84,13 @@ async function exercise() {
   assert.equal(download.suggestedFilename(), 'book.epub')
   const downloadedFile = readFileSync(await download.path())
   assert.equal(createHash('sha256').update(downloadedFile).digest('hex'), (await manifest.json()).sourceSha256)
+  const readRanges = new URL('read-ranges?href=chapter-1.xhtml', content).href
+  const coverage = async () => {
+    const response = await page.request.get(readRanges)
+    assert.equal(response.status(), 200)
+    return (await response.json()).ranges
+  }
+  const initialCoverage = await coverage()
   await page.getByRole('button', {name: 'Speed reader'}).click()
   await page.getByLabel('Words per minute').fill('100')
   await page.getByRole('button', {name: 'Set speed'}).click()
@@ -94,6 +101,8 @@ async function exercise() {
   await page.getByRole('button', {name: 'Pause'}).click()
   assert.equal(await speedWord.locator('strong').textContent(), 'e')
   await page.getByText('Reading position saved.', {exact: true}).waitFor()
+  assert.deepEqual(await coverage(), [{href: 'chapter-1.xhtml', start: 0, end: 4}])
+  assert.ok(initialCoverage.length === 0 || initialCoverage[0].end === 4)
   await page.getByRole('button', {name: 'Back to page'}).click()
   await page.getByText('red bird', {exact: true}).waitFor()
   await page.reload()
@@ -110,6 +119,10 @@ async function exercise() {
   await page.reload()
   await openCrossing(page)
   await page.getByText(marker + '.', {exact: true}).waitFor()
+  assert.deepEqual(await coverage(), [{href: 'chapter-1.xhtml', start: 0, end: 4}])
+  const later = await page.request.get(new URL('read-ranges?href=chapter-3.xhtml', content).href)
+  assert.equal(later.status(), 200)
+  assert.deepEqual((await later.json()).ranges, [])
   await page.getByRole('button', {name: 'Download for offline'}).click()
   await page.getByText('Book saved for offline reading.', {exact: true}).waitFor()
   await page.waitForFunction(() => navigator.serviceWorker.controller)

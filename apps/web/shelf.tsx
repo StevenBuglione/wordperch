@@ -7,6 +7,7 @@ import { List, ListItem } from '@astryxdesign/core/List'
 import { readSection, sectionIndex, type OpenSection } from './reading-blocks'
 import { publishCheckpoint } from './checkpoint-client'
 import { SpeedReader } from './speed-reader'
+import { trackReading } from './reading-evidence'
 import { DEFAULT_WPM } from '../../src/reader'
 import { applyCheckpointResult, cachedReaderLease, rememberReader, removeOfflineReader, renewOfflineLease, revokeOfflineEdition, savedBooks, savedReadingSpeed, saveOfflineBook, saveReadingSpeed, type OfflineBook, type PendingCheckpoint } from './offline'
 import type { components } from './setup.generated'
@@ -480,6 +481,8 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
   if (copy && reader) {
     if (speedReading) return <Section>
       <SpeedReader text={sectionText} offset={offset} initialWpm={startSpeed} saving={saving} status={saveStatus}
+        startEvidence={offline ? undefined : start => trackReading(api, copy.editionId, copy.sections[spine].href,
+          start, checkpoint?.revision ?? 0)}
         onSpeed={wpm => { void saveReadingSpeed(api, reader, wpm).catch(() => setSaveStatus('Could not save the reading speed on this device.')) }}
         onPause={position => void savePosition(position)} onDone={position => {
           setOffset(position)
