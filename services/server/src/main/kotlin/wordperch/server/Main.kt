@@ -89,16 +89,28 @@ private fun run(args: Array<String>) {
         println(Json.encodeToString(inspectLegacySnapshot(Path(args[2]))))
         return
     }
+    if (args.size == 3 && args[0] == "backup" && args[1] == "verify") {
+        println(Json.encodeToString(verifyDatabaseBackup(Path(args[2]))))
+        return
+    }
+    if (args.size == 4 && args[0] == "backup" && args[1] == "restore") {
+        println(Json.encodeToString(restoreDatabaseBackup(Path(args[2]), Path(args[3]))))
+        return
+    }
     val env = System.getenv()
     val state = Path(env["WORDPERCH_STATE_DIR"] ?: "data/state").toAbsolutePath().normalize()
     val assets = Path(env["WORDPERCH_ASSETS_DIR"] ?: "data/assets").toAbsolutePath().normalize()
     val store = Store(state, assets)
+    if (args.size == 3 && args[0] == "backup" && args[1] == "create") {
+        println(Json.encodeToString(backupDatabase(store, Path(args[2]))))
+        return
+    }
     if (args.isNotEmpty()) {
         when (args.toList()) {
             listOf("admin", "claim") -> println(store.issue(recovery = false))
             listOf("admin", "recover") -> println(store.issue(recovery = true))
             listOf("admin", "init-key") -> initializeKey(Path(requireNotNull(env["WORDPERCH_KEY_FILE"])))
-            else -> error("Usage: wordperch [admin claim|admin recover|admin init-key|legacy inventory <snapshot.zip>]")
+            else -> error("Usage: wordperch [admin claim|admin recover|admin init-key|legacy inventory <snapshot.zip>|backup create <directory>|backup verify <directory>|backup restore <snapshot> <new-state-directory>]")
         }
         return
     }

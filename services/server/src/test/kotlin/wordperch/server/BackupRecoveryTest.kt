@@ -6,6 +6,8 @@ import org.sqlite.SQLiteConnection
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class BackupRecoveryTest {
@@ -41,4 +43,33 @@ class BackupRecoveryTest {
             }
         }
     }
+
+    @Test
+    fun productionCommandLogicVerifiesAndRestoresToNewStateWithoutOldSessions() {
+        val root = directory.newFolder().toPath()
+        val original = Store(root.resolve("active"), root.resolve("assets"))
+        val owner = original.claim(original.issue(recovery = false), "Fixture Owner") as Claim.Success
+        val snapshot = root.resolve("snapshot")
+        val result = backupDatabase(original, snapshot)
+        assertEquals(result, verifyDatabaseBackup(snapshot))
+        assertFailsWith<IllegalArgumentException> { backupDatabase(original, snapshot) }
+
+        val restored = root.resolve("restored")
+        assertEquals(result, restoreDatabaseBackup(snapshot, restored))
+        assertFailsWith<IllegalArgumentException> { restoreDatabaseBackup(snapshot, restored) }
+        val fresh = Store(restored, root.resolve("restored-assets"))
+        assertTrue(fresh.claimed())
+        assertNull(fresh.ownerForSession(owner.session))
+        assertEquals("Fixture Owner", original.ownerForSession(owner.session))
+        val recovered = fresh.claim(fresh.issue(recovery = true), "Fixture Owner") as Claim.Success
+        assertEquals("Fixture Owner", fresh.ownerForSession(recovered.session))
+
+        val database = snapshot.resolve("wordperch.sqlite3")
+        Files.write(database, byteArrayOf(1), java.nio.file.StandardOpenOption.APPEND)
+        assertFailsWith<IllegalArgumentException> { verifyDatabaseBackup(snapshot) }
+        val damagedRestore = root.resolve("damaged")
+        assertFailsWith<IllegalArgumentException> { restoreDatabaseBackup(snapshot, damagedRestore) }
+        assertTrue(Files.notExists(damagedRestore))
+    }
+
 }
