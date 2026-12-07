@@ -105,13 +105,15 @@ async function exercise() {
     for (let i = 0; i < 70 && !existsSync(stopFile + '.stopped'); i++) {
       await new Promise(resolve => setTimeout(resolve, 100))
     }
+    assert.ok(existsSync(stopFile + '.stopped'), 'The server was not stopped')
     await context.setOffline(false)
     await page.reload()
     await page.getByText('Offline library', {exact: true}).waitFor()
     writeFileSync(stopFile + '.restart', 'restart')
-    for (let i = 0; i < 100 && !existsSync(stopFile + '.ready'); i++) {
+    for (let i = 0; i < 200 && !existsSync(stopFile + '.ready'); i++) {
       await new Promise(resolve => setTimeout(resolve, 100))
     }
+    assert.ok(existsSync(stopFile + '.ready'), 'The server did not recover')
   }
   await context.setOffline(false)
   await page.getByRole('button', {name: 'Reconnect'}).click()

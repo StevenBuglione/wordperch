@@ -320,19 +320,25 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
     }
     subprocess.run([str(executable), "admin", "init-key"], check=True, env=env)
     code = subprocess.check_output([str(executable), "admin", "claim"], text=True, env=env).strip()
-    with subprocess.Popen([str(executable)], env=env, stderr=subprocess.DEVNULL) as process:
+    def launch():
+        return subprocess.Popen([str(executable)], env=env, stderr=subprocess.DEVNULL)
+
+    def wait_for_server(process):
+        until = monotonic() + 20
+        while monotonic() < until:
+            try:
+                wp.request("setup/status")
+                return
+            except (URLError, ConnectionError, TimeoutError):
+                if process.poll() is not None:
+                    raise RuntimeError("The WordPerch test service exited before readiness")
+                sleep(0.2)
+        raise RuntimeError("The WordPerch test service did not start")
+
+    with launch() as initial_process:
+        process = initial_process
         try:
-            until = monotonic() + 45
-            while monotonic() < until:
-                try:
-                    wp.request("setup/status")
-                    break
-                except (URLError, ConnectionError, TimeoutError):
-                    if process.poll() is not None:
-                        raise RuntimeError("The WordPerch test service exited before readiness")
-                    sleep(0.2)
-            else:
-                raise RuntimeError("The WordPerch test service did not start")
+            wait_for_server(process)
             config = {"origin": origin, "authKey": alice_key}
             wp.request("admin/library", body=config, status=403)
             chrome = os.environ.get("CHROME_BIN") or shutil.which("chromium") or shutil.which("google-chrome")
@@ -478,36 +484,61 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             wp.request("books", session=cookie)
             wp.request("books", session=cookies["bob"])
             marker = directory / "server-cycle"
-            # Suspend and resume the actual listener to verify the worker shell against an
-            # unavailable server. The independent SQLite snapshot test covers process restore.
+            restart_mode = os.environ.get("WORDPERCH_VERIFY_SERVER_CYCLE")
+            cycle_error = []
+            # Ask the browser to reload against an actually unavailable listener.
             def cycle():
+                nonlocal process
                 stopped = marker.with_suffix(".stopped")
                 restart = marker.with_suffix(".restart")
                 ready = marker.with_suffix(".ready")
+                paused = False
                 try:
                     deadline = monotonic() + 30
                     while not marker.exists() and monotonic() < deadline:
                         sleep(0.05)
                     if not marker.exists():
                         return
-                    os.kill(process.pid, signal.SIGSTOP)
-                    stopped.write_text("suspended")
+                    if restart_mode == "restart":
+                        process.kill()
+                        process.wait(timeout=5)
+                    else:
+                        os.kill(process.pid, signal.SIGSTOP)
+                        paused = True
+                    stopped.write_text("offline")
                     deadline = monotonic() + 15
                     while not restart.exists() and monotonic() < deadline:
                         sleep(0.05)
-                finally:
-                    if stopped.exists():
+                    if restart_mode == "restart":
+                        process = launch()
+                    else:
                         os.kill(process.pid, signal.SIGCONT)
-                        ready.write_text("resumed")
+                        paused = False
+                    wait_for_server(process)
+                    ready.write_text("ready")
+                except Exception as error:
+                    cycle_error.append(error)
+                finally:
+                    if paused:
+                        os.kill(process.pid, signal.SIGCONT)
             # Chromium already exercises a disconnected browser in the routine suite.
             # Process suspension uses a bounded browser fetch timeout in the optional run.
             browser_args = [wp.origin + "/reader/", bob_key, None, None, os.environ.get("WORDPERCH_VERIFY_OFFLINE_CONFLICT") == "1"]
-            if os.environ.get("WORDPERCH_VERIFY_SERVER_CYCLE") == "1":
+            worker = None
+            if restart_mode in ("1", "restart"):
                 browser_args[2] = str(marker)
-                Thread(target=cycle, daemon=True).start()
-            subprocess.run(["node", str(ROOT / "tests/integration/shelf_browser.mjs")], text=True,
-                           input=json.dumps(browser_args),
-                           env={**os.environ, "CHROME_BIN": chrome}, check=True, timeout=65)
+                worker = Thread(target=cycle, daemon=True)
+                worker.start()
+            try:
+                subprocess.run(["node", str(ROOT / "tests/integration/shelf_browser.mjs")], text=True,
+                               input=json.dumps(browser_args),
+                               env={**os.environ, "CHROME_BIN": chrome}, check=True, timeout=65)
+            finally:
+                if worker is not None:
+                    worker.join(25)
+                    assert not worker.is_alive(), "Server restart worker did not finish"
+                    if cycle_error:
+                        raise cycle_error[0]
             # The host owns the fixture bytes. Kavita receives its normal forced scan.
             bob_private = next(book["id"] for book in bob_books if book["library"] == "Bob Private")
             bob_book_path = "books/" + bob_private + "/prepare"
@@ -540,7 +571,9 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             if replace is not None:
                 verify_same_origin_replacement(wp, api, replace, alice_key=rotated, alice_session=cookie)
         finally:
-            process.terminate()
+            if process.poll() is None:
+                process.terminate()
+                process.wait(timeout=10)
 
 
 def verify_same_origin_replacement(wp, original, replace, *, alice_key, alice_session):
