@@ -52,6 +52,7 @@ internal fun readKey(path: Path): Aead {
 
 internal class Library(
     private val store: Store,
+    private val source: LibrarySource,
     base: URI,
     private val cipher: Aead,
     private val allowNew: Boolean,
@@ -60,27 +61,13 @@ internal class Library(
     private val clock: Clock = Clock.systemUTC(),
     trust: SSLContext? = null,
 ) : AutoCloseable {
-    private val connection = store.transaction { db ->
-        db.prepareStatement("INSERT OR IGNORE INTO library_connection VALUES(1,?,?)").use { statement ->
-            statement.setString(1, UUID.randomUUID().toString())
-            statement.setString(2, base.toASCIIString())
-            statement.executeUpdate()
-        }
-        db.createStatement().use { query ->
-            query.executeQuery("SELECT id,base_url FROM library_connection WHERE singleton=1").use {
-                check(it.next())
-                require(it.getString(2) == base.toASCIIString()) {
-                    "This state is bound to another Kavita origin. Use the existing URL until source remapping is supported."
-                }
-                it.getString(1)
-            }
-        }
-    }
+    private val connection = source.id
     private val kavita = Kavita(base, trust)
 
     suspend fun invite(ownerSession: String?, upstreamName: String): ReaderInvitation = withContext(Dispatchers.IO) {
         store.transaction { db ->
             if (store.ownerForSession(db, ownerSession) == null) throw ReaderFailure("owner_required")
+            requireActiveSource(db)
             issueReaderInvitation(db, connection, upstreamName, clock.instant().epochSecond)
         }
     }
@@ -90,6 +77,7 @@ internal class Library(
         val created = account.creation()
         return withContext(Dispatchers.IO) {
             store.transaction { db ->
+                requireActiveSource(db)
                 val previous = db.prepareStatement("""
                     SELECT id,upstream_created_utc,key_ciphertext FROM library_reader WHERE connection_id=? AND upstream_id=?
                 """).use {
@@ -480,12 +468,14 @@ internal class Library(
 
     private fun stillCurrent(db: Connection, grant: Grant): Boolean = db.prepareStatement("""
         SELECT 1 FROM library_reader r JOIN reader_session s ON s.reader_id=r.id
-        WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND s.verifier=? AND s.expiry>?
+        JOIN library_active_source a ON a.connection_id=r.connection_id
+        WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND s.verifier=? AND s.expiry>? AND a.connection_id=?
     """).use {
         it.setString(1, grant.id)
         it.setBytes(2, grant.encryptedKey)
         it.setBytes(3, grant.session)
         it.setLong(4, clock.instant().epochSecond)
+        it.setString(5, connection)
         it.executeQuery().use { rows -> rows.next() }
     }
 
@@ -523,10 +513,12 @@ internal class Library(
                 db.prepareStatement("""
                     SELECT r.id,r.upstream_id,r.name,r.key_ciphertext,r.upstream_created_utc
                     FROM library_reader r JOIN reader_session s ON s.reader_id=r.id
-                    WHERE s.verifier=? AND s.expiry>? AND r.active=1
+                    JOIN library_active_source a ON a.connection_id=r.connection_id
+                    WHERE s.verifier=? AND s.expiry>? AND r.active=1 AND a.connection_id=?
                 """).use {
                     it.setBytes(1, digest)
                     it.setLong(2, clock.instant().epochSecond)
+                    it.setString(3, connection)
                     it.executeQuery().use { rows ->
                         if (!rows.next()) throw ReaderFailure("sign_in_required")
                         Grant(rows.getString(1), rows.getInt(2), rows.getString(3), rows.getBytes(4), digest, rows.getString(5))
@@ -537,6 +529,10 @@ internal class Library(
     }
 
     private fun scope(id: String, upstreamId: Int) = "$connection/$id/$upstreamId".encodeToByteArray()
+
+    private fun requireActiveSource(db: Connection) {
+        if (!sourceIsActive(db, connection)) throw ReaderFailure("source_changed")
+    }
 
     private data class ExistingReader(val id: String, val created: String?, val encryptedKey: ByteArray)
     private data class Grant(

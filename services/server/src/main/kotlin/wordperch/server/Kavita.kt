@@ -54,6 +54,10 @@ internal class Kavita(private val base: URI, trust: SSLContext? = null) : AutoCl
         if (it.kavitaVersion.removePrefix("v") != "0.9.1.4") throw KavitaFailure("upstream_version")
     }
 
+    suspend fun installation(key: String): String = response<KavitaInstallation> {
+        http.get(endpoint("Server/server-info-slim")) { header("x-api-key", key) }
+    }.installId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{4,128}")) } ?: throw KavitaFailure("upstream_contract")
+
     suspend fun libraries(key: String): List<KavitaLibrary> = response {
         http.get(endpoint("Library/libraries")) { header("x-api-key", key) }
     }
@@ -238,6 +242,7 @@ internal class Kavita(private val base: URI, trust: SSLContext? = null) : AutoCl
     }
 }
 @Serializable internal data class KavitaLibrary(val id: Int, val name: String)
+@Serializable private data class KavitaInstallation(val installId: String)
 @Serializable internal data class KavitaSeries(val id: Int, val libraryId: Int, val name: String)
 @Serializable private data class KavitaSearch(val series: List<KavitaSearchItem>)
 @Serializable private data class KavitaSearchItem(val seriesId: Int, val libraryId: Int, val name: String)

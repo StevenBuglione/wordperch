@@ -11,6 +11,7 @@ import { themes } from '../../src/astryx-themes'
 import { ReaderShelf } from './shelf'
 import { ConfigureLibrary } from './configure-library'
 import { InviteReader } from './invite-reader'
+import { ReplaceLibrary } from './replace-library'
 import { cachedReaderLease } from './offline'
 import type { components } from './setup.generated'
 
@@ -31,6 +32,7 @@ function SetupPage() {
   const [owner, setOwner] = useState<Owner>()
   const [library, setLibrary] = useState(false)
   const [connectedVersion, setConnectedVersion] = useState('')
+  const [generation, setGeneration] = useState(0)
   const [offline, setOffline] = useState(false)
   const [showRecovery, setShowRecovery] = useState(false)
   const [name, setName] = useState('')
@@ -124,7 +126,12 @@ function SetupPage() {
       }} />}
       {connectedVersion && <Text role="status">Connected to Kavita {connectedVersion}.</Text>}
       {owner && library && <InviteReader api={api} />}
-      {library && <ReaderShelf api={api} offline={offline} reconnect={() => void refresh()} />}
+      {owner && library && <ReplaceLibrary api={api} onReplaced={value => {
+        setConnectedVersion('')
+        setGeneration(value)
+      }} />}
+      {generation > 0 && <Text role="status">Kavita generation {generation} is active.</Text>}
+      {library && <ReaderShelf key={generation} api={api} offline={offline} reconnect={() => void refresh()} />}
     </VStack></LayoutContent>} />
 }
 

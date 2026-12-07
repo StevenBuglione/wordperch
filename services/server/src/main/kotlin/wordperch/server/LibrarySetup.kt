@@ -7,6 +7,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.net.URI
 import java.nio.file.Path
+import java.time.Clock
 import javax.net.ssl.SSLContext
 
 internal class LibrarySetup(
@@ -18,36 +19,110 @@ internal class LibrarySetup(
     private val pageSize: Int,
     private val initialOrigin: String?,
     private val caPath: Path? = null,
+    private val clock: Clock = Clock.systemUTC(),
 ) {
     private val lock = Mutex()
     @Volatile var active: Library? = null
         private set
 
     fun load() {
-        val url = savedOrigin() ?: initialOrigin ?: return
-        val base = Kavita.parse(url, allowHttp)
-        active = build(base, trust(base))
+        val existing = store.dataSource.connection.use(::activeSource)
+        val base = parse(existing?.origin ?: initialOrigin ?: return)
+        val key = encryptionKey()
+        val trust = trust(base)
+        val source = existing ?: store.transaction { db ->
+            activeSource(db) ?: installSource(db, 1, base.toASCIIString(), null)
+        }
+        active = Library(store, source, base, key, admitReaders, assets, pageSize, clock, trust)
     }
 
     suspend fun configure(origin: String, key: String): LibraryConfigured = lock.withLock {
-        val upstream = try {
-            Kavita.parse(origin, allowHttp)
-        } catch (_: Exception) {
-            throw ReaderFailure("invalid_kavita_origin")
+        val upstream = parse(origin)
+        val existing = withContext(Dispatchers.IO) { store.dataSource.connection.use(::activeSource) }
+        if (existing != null && existing.origin != upstream.toASCIIString()) throw ReaderFailure("kavita_origin_already_bound")
+        val cipher = withContext(Dispatchers.IO) { encryptionKey() }
+        val trust = withContext(Dispatchers.IO) { trust(upstream) }
+        val (version, installId) = Kavita(upstream, trust).use {
+            val account = it.account(key)
+            account.kavitaVersion to if ("Admin" in account.roles) it.installation(key) else null
         }
-        val existing = withContext(Dispatchers.IO) { savedOrigin() }
-        if (existing != null && existing != upstream.toASCIIString()) throw ReaderFailure("kavita_origin_already_bound")
-        withContext(Dispatchers.IO) {
-            try {
-                readKey(keyPath ?: throw ReaderFailure("installation_key_required"))
-            } catch (_: Exception) {
-                throw ReaderFailure("installation_key_required")
+        val saved = withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                val current = activeSource(db)
+                if (current?.id != existing?.id) throw ReaderFailure("source_changed")
+                if (current == null) return@transaction installSource(db, 1, upstream.toASCIIString(), installId)
+                if (installId == null) return@transaction current
+                if (current.installId != null && current.installId != installId) throw ReaderFailure("source_changed")
+                db.prepareStatement("UPDATE library_connection SET kavita_install_id=? WHERE id=?").use {
+                    it.setString(1, installId)
+                    it.setString(2, current.id)
+                    it.executeUpdate()
+                }
+                current.copy(installId = installId)
             }
         }
-        val trust = withContext(Dispatchers.IO) { trust(upstream) }
-        val version = Kavita(upstream, trust).use { it.account(key).kavitaVersion }
-        if (active == null) active = withContext(Dispatchers.IO) { build(upstream, trust) }
+        if (active == null) active = Library(store, saved, upstream, cipher, admitReaders, assets, pageSize, clock, trust)
         LibraryConfigured(version, true)
+    }
+
+    suspend fun reviewReplacement(owner: String, origin: String, key: String): SourceReplacementPreview = lock.withLock {
+        val upstream = parse(origin)
+        val trust = withContext(Dispatchers.IO) { trust(upstream) }
+        val (installId, version, libraries) = Kavita(upstream, trust).use {
+            val identity = administratorInstallation(it, key)
+            Triple(identity.first, identity.second, it.libraries(key).size)
+        }
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (store.ownerForSession(db, owner) == null) throw ReaderFailure("owner_required")
+                val current = activeSource(db) ?: throw ReaderFailure("source_not_configured")
+                val next = recordReplacement(db, owner, current, upstream.toASCIIString(), installId, clock.instant().epochSecond + 600)
+                SourceReplacementPreview(next.id, current.generation, current.generation + 1, next.origin, version,
+                    libraries, archiveCounts(db, current.id), next.expires, installId == current.installId)
+            }
+        }
+    }
+
+    suspend fun replace(owner: String, id: String, key: String): SourceReplacementResult = lock.withLock {
+        val now = clock.instant().epochSecond
+        val preview = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (store.ownerForSession(db, owner) == null) throw ReaderFailure("owner_required")
+                replacementReview(db, owner, id, now).also {
+                    if (activeSource(db)?.id !in listOfNotNull(it.previousSource, it.activated)) throw ReaderFailure("source_changed")
+                }
+            }
+        }
+        val upstream = parse(preview.origin)
+        val trust = withContext(Dispatchers.IO) { trust(upstream) }
+        val cipher = withContext(Dispatchers.IO) { encryptionKey() }
+        val verified = Kavita(upstream, trust).use { administratorInstallation(it, key).first }
+        if (preview.installId != verified) throw ReaderFailure("source_review_target_changed")
+        val source = withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+            val switched = store.transaction { db ->
+                if (store.ownerForSession(db, owner) == null) throw ReaderFailure("owner_required")
+                val review = replacementReview(db, owner, id, clock.instant().epochSecond)
+                val current = activeSource(db) ?: throw ReaderFailure("source_not_configured")
+                if (review.activated == current.id) current else finishReplacement(db, current, review, clock.instant().epochSecond)
+            }
+            val previous = active
+            active = Library(store, switched, upstream, cipher, admitReaders, assets, pageSize, clock, trust)
+            previous?.close()
+            switched
+        }
+        SourceReplacementResult(source.generation)
+    }
+
+    private suspend fun administratorInstallation(kavita: Kavita, key: String): Pair<String, String> {
+        val account = kavita.account(key)
+        if ("Admin" !in account.roles) throw ReaderFailure("kavita_admin_required")
+        return kavita.installation(key) to account.kavitaVersion
+    }
+
+    private fun parse(origin: String) = try {
+        Kavita.parse(origin, allowHttp)
+    } catch (_: Exception) {
+        throw ReaderFailure("invalid_kavita_origin")
     }
 
     private fun trust(base: URI) = try {
@@ -56,18 +131,19 @@ internal class LibrarySetup(
         throw ReaderFailure("invalid_kavita_ca")
     }
 
-    private fun build(base: URI, trust: SSLContext?) = Library(
-        store, base, readKey(keyPath ?: error("Set WORDPERCH_KEY_FILE.")), admitReaders, assets, pageSize, trust = trust,
-    )
-
-    private fun savedOrigin(): String? = store.dataSource.connection.use { db ->
-        db.createStatement().use {
-            it.executeQuery("SELECT base_url FROM library_connection WHERE singleton=1").use { rows ->
-                if (rows.next()) rows.getString(1) else null
-            }
-        }
+    private fun encryptionKey() = try {
+        readKey(keyPath ?: throw ReaderFailure("installation_key_required"))
+    } catch (_: Exception) {
+        throw ReaderFailure("installation_key_required")
     }
 }
 
 @Serializable internal data class LibraryConfiguration(val origin: String, val authKey: String)
 @Serializable internal data class LibraryConfigured(val version: String, val configured: Boolean)
+@Serializable internal data class SourceReplacementInput(val reviewId: String, val authKey: String)
+@Serializable internal data class SourceReplacementPreview(
+    val reviewId: String, val currentGeneration: Int, val nextGeneration: Int, val origin: String,
+    val version: String, val availableLibraries: Int, val archived: SourceArchiveCounts,
+    val expiresAt: Long, val matchesCurrentInstallation: Boolean,
+)
+@Serializable internal data class SourceReplacementResult(val generation: Int)

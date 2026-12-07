@@ -17,7 +17,7 @@ class ReaderInvitationTest {
         val store = Store(state, assets)
         val first = store.transaction { db ->
             db.createStatement().use {
-                it.executeUpdate("INSERT INTO library_connection VALUES(1,'fixture-source','https://example.test')")
+                it.executeUpdate("INSERT INTO library_connection(id,generation,base_url) VALUES('fixture-source',1,'https://example.test')")
             }
             issueReaderInvitation(db, "fixture-source", "reader", 50L)
         }

@@ -312,6 +312,54 @@
         }
       }
     },
+    "/api/v2/admin/library/replacement/preview": {
+      "post": {
+        "operationId": "previewSourceReplacement",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LibraryConfiguration"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Owner-authorized source replacement",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SourceReplacementPreview"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/library/replacement/activate": {
+      "post": {
+        "operationId": "activateSourceReplacement",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SourceReplacementInput"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Owner-authorized source replacement",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SourceReplacementResult"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/reader-invitations": {
       "post": {
         "operationId": "inviteReader",
@@ -499,6 +547,32 @@
         "type": "object",
         "required": ["descriptor", "text"],
         "properties": {"descriptor": {"$ref": "#/components/schemas/BlockDescriptor"}, "text": {"type": "string"}}
+      },
+      "SourceReplacementInput": {
+        "type": "object", "required": ["reviewId", "authKey"],
+        "properties": {"reviewId": {"type": "string", "format": "uuid"}, "authKey": {"type": "string"}}
+      },
+      "SourceReplacementResult": {
+        "type": "object", "required": ["generation"],
+        "properties": {"generation": {"type": "integer", "minimum": 1}}
+      },
+      "SourceReplacementPreview": {
+        "type": "object",
+        "required": ["reviewId", "currentGeneration", "nextGeneration", "origin", "version", "availableLibraries", "archived", "expiresAt", "matchesCurrentInstallation"],
+        "properties": {
+          "reviewId": {"type": "string", "format": "uuid"},
+          "currentGeneration": {"type": "integer", "minimum": 1},
+          "nextGeneration": {"type": "integer", "minimum": 2},
+          "origin": {"type": "string", "format": "uri"},
+          "version": {"type": "string"},
+          "availableLibraries": {"type": "integer", "minimum": 0},
+          "archived": {
+            "type": "object", "required": ["readers", "titles", "checkpoints"],
+            "properties": {"readers": {"type": "integer"}, "titles": {"type": "integer"}, "checkpoints": {"type": "integer"}}
+          },
+          "expiresAt": {"type": "integer"},
+          "matchesCurrentInstallation": {"type": "boolean"}
+        }
       },
       "LibraryConfiguration": {
         "type": "object",

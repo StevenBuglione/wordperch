@@ -19,7 +19,7 @@ class CheckpointTest {
         val exact = CheckpointRequest("chapter.xhtml", 4)
         first.transaction { db ->
             db.createStatement().use {
-                it.execute("INSERT INTO library_connection VALUES(1,'connection','https://fixture.test')")
+                it.execute("INSERT INTO library_connection(id,generation,base_url) VALUES('connection',1,'https://fixture.test')")
                 it.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('first','connection',1,'First',X'00',1)")
                 it.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('second','connection',2,'Second',X'00',1)")
                 it.execute("INSERT INTO library_series VALUES('item','connection',1)")

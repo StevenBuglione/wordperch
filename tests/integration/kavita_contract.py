@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 import shutil
+import sqlite3
 import signal
 import socket
 import ssl
@@ -709,17 +710,23 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
                 for file in db_file.parent.glob("wordperch.sqlite3*"):
                     assert secret.encode() not in file.read_bytes()
             if replace is not None:
-                verify_same_origin_replacement(wp, api, replace, alice_key=rotated, alice_session=cookie)
+                process.terminate()
+                process.wait(timeout=10)
+                process = launch()
+                wait_for_server(process)
+                verify_same_origin_replacement(wp, api, replace, directory, origin, admin, owner_cookie,
+                                               alice_key=rotated, alice_session=cookie)
         finally:
             if process.poll() is None:
                 process.terminate()
                 process.wait(timeout=10)
 
 
-def verify_same_origin_replacement(wp, original, replace, *, alice_key, alice_session):
+def verify_same_origin_replacement(wp, original, replace, directory, origin, old_admin, owner, *, alice_key, alice_session):
     label = "org.wordperch.fixture=" + token_urlsafe(12)
     second = docker("run", "--rm", "-d", "--label", label, "-p", "127.0.0.1::5000",
-                    "--tmpfs", "/kavita/config:rw", "-e", "TZ=UTC", IMAGE)
+                    "--tmpfs", "/kavita/config:rw", "-e", "TZ=UTC",
+                    "--mount", f"type=bind,source={directory / 'library'},target=/books,readonly", IMAGE)
     try:
         port = docker("port", second, "5000/tcp").removeprefix("127.0.0.1:")
         assert port.isdecimal()
@@ -729,7 +736,26 @@ def verify_same_origin_replacement(wp, original, replace, *, alice_key, alice_se
             "username": "otheradmin", "email": "otheradmin@wordperch.test",
             "password": "Wp!Admin-9-" + token_urlsafe(24),
         })["token"]
-        incoming_id, incoming_key, _ = create_reader(incoming, admin, "alice", [], True)
+        shared = create_libraries(incoming, admin)["Shared"]
+        incoming_id, incoming_key, _ = create_reader(incoming, admin, "alice", [shared], True)
+        old_key = original.call("Account/create-auth-key", auth=old_admin,
+                                body={"name": "Original generation review", "keyLength": 32})["key"]
+        new_key = incoming.call("Account/create-auth-key", auth=admin,
+                                body={"name": "Replacement generation review", "keyLength": 32})["key"]
+        wp.request("admin/library", body={"origin": origin, "authKey": old_key}, session=owner)
+        old_profile, _ = wp.request("me", session=alice_session)
+        def titles(session):
+            result, cursor = {}, None
+            while True:
+                page, _ = wp.request("books" + ("?cursor=" + cursor if cursor else ""), session=session)
+                result.update({row["title"]: row["id"] for row in page["books"]})
+                cursor = page.get("nextCursor")
+                if not cursor:
+                    return result
+
+        before = titles(alice_session)
+        old_invite, _ = wp.request("admin/reader-invitations", body={"upstreamName": "alice"},
+                                   session=owner, status=201)
         existing = original.call("Account", key=alice_key)
         successor = incoming.call("Account", key=incoming_key)
         assert existing["id"] == incoming_id == successor["id"]
@@ -740,7 +766,45 @@ def verify_same_origin_replacement(wp, original, replace, *, alice_key, alice_se
         assert error["code"] == "upstream_identity_changed"
         wp.request("books", session=alice_session, status=401)
         replace(urlsplit(original.origin).port)
-        wp.request("auth/kavita", body={"key": alice_key})
+        _, before_switch = wp.request("auth/kavita", body={"key": alice_key})
+        preview_path = "admin/library/replacement/preview"
+        activate_path = "admin/library/replacement/activate"
+        review_body = {"origin": origin, "authKey": new_key}
+        wp.request(preview_path, body=review_body, session=before_switch, status=403)
+        wp.request(preview_path, body={"origin": origin, "authKey": alice_key}, session=owner, status=403)
+        replace(port)
+        review, _ = wp.request(preview_path, body=review_body, session=owner)
+        assert (review["currentGeneration"], review["nextGeneration"], review["matchesCurrentInstallation"]) == (1, 2, False)
+        assert review["archived"]["readers"] >= 2 and review["archived"]["checkpoints"] >= 1
+        assert review["availableLibraries"] == 3
+        replace(urlsplit(original.origin).port)
+        wp.request("books", session=before_switch)
+        activate = {"reviewId": review["reviewId"], "authKey": old_key}
+        changed, _ = wp.request(activate_path, body=activate, session=owner, status=409)
+        assert changed["code"] == "source_review_target_changed"
+        wp.request("books", session=before_switch)
+        replace(port)
+        activate["authKey"] = new_key
+        result, _ = wp.request(activate_path, body=activate, session=owner)
+        assert result["generation"] == 2
+        assert wp.request(activate_path, body=activate, session=owner)[0] == result
+        wp.request("books", session=before_switch, status=401)
+        wp.request("auth/kavita", body={"key": alice_key}, status=401)
+        wp.request("auth/kavita", body={"key": incoming_key, "invitation": old_invite["code"]}, status=403)
+        invite, _ = wp.request("admin/reader-invitations", body={"upstreamName": "alice"}, session=owner, status=201)
+        profile, cookie = wp.request("auth/kavita", body={"key": incoming_key, "invitation": invite["code"]})
+        assert profile["id"] != old_profile["id"]
+        after = titles(cookie)
+        assert set(before) & set(after) and set(before.values()).isdisjoint(after.values())
+        wp.request("books/" + next(iter(before.values())), session=cookie, status=404)
+        with sqlite3.connect(directory / "wp-state" / "wordperch.sqlite3") as database:
+            assert database.execute("SELECT generation FROM library_connection ORDER BY generation").fetchall() == [(1,), (2,)]
+            assert database.execute("""
+                SELECT count(*) FROM reading_checkpoint c JOIN library_reader r ON c.principal_id=r.id
+                JOIN library_connection s ON r.connection_id=s.id WHERE s.generation=1
+            """).fetchone()[0] > 0
+            assert not database.execute("PRAGMA foreign_key_check").fetchall()
+            assert database.execute("SELECT count(*) FROM installation_audit WHERE action='library-source-replaced'").fetchone() == (1,)
     finally:
         docker("stop", "-t", "5", second)
 

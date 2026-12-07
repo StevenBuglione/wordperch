@@ -46,6 +46,7 @@ import kotlin.time.Duration.Companion.seconds
 
 private val claimFormat = Regex("[A-Za-z0-9_-]{43}")
 private val kavitaKeyFormat = Regex("[A-Za-z0-9._~-]{8,128}")
+private val uuidFormat = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 private const val cookieName = "wordperch-owner"
 private const val readerCookie = "wordperch-reader"
 private val readerSignInLimit = RateLimitName("reader-sign-in")
@@ -140,12 +141,13 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
         exception<ReaderFailure> { call, error ->
             val status = when (error.reason) {
                 "reader_admission_closed", "invitation_invalid_or_expired", "owner_required",
-                "checkpoint_reader_changed" -> HttpStatusCode.Forbidden
+                "checkpoint_reader_changed", "kavita_admin_required" -> HttpStatusCode.Forbidden
                 "invitation_limit" -> HttpStatusCode.Conflict
                 "book_not_found" -> HttpStatusCode.NotFound
                 "download_denied" -> HttpStatusCode.Forbidden
                 "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound",
-                "upstream_identity_changed" -> HttpStatusCode.Conflict
+                "upstream_identity_changed", "source_changed", "source_review_expired",
+                "source_review_target_changed", "source_not_configured" -> HttpStatusCode.Conflict
                 "installation_key_required", "invalid_kavita_ca" -> HttpStatusCode.ServiceUnavailable
                 "invalid_kavita_origin" -> HttpStatusCode.UnprocessableEntity
                 "invalid_catalog_cursor", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
@@ -257,6 +259,28 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
                 }
                 call.privateResponse()
                 call.respond(setup.configure(request.origin, request.authKey.trim()))
+            }
+            post("/api/v2/admin/library/replacement/preview") {
+                val owner = call.sourceOwner(store, config) ?: return@post
+                val library = setup ?: throw ReaderFailure("source_not_configured")
+                val request = call.sourceRequest<LibraryConfiguration>() ?: return@post
+                if (request.origin.length > 768 || !request.authKey.trim().matches(kavitaKeyFormat)) {
+                    call.error(HttpStatusCode.UnprocessableEntity, "invalid_library_configuration")
+                    return@post
+                }
+                call.privateResponse()
+                call.respond(library.reviewReplacement(owner, request.origin, request.authKey.trim()))
+            }
+            post("/api/v2/admin/library/replacement/activate") {
+                val owner = call.sourceOwner(store, config) ?: return@post
+                val library = setup ?: throw ReaderFailure("source_not_configured")
+                val request = call.sourceRequest<SourceReplacementInput>() ?: return@post
+                if (!uuidFormat.matches(request.reviewId) || !request.authKey.trim().matches(kavitaKeyFormat)) {
+                    call.error(HttpStatusCode.UnprocessableEntity, "invalid_source_review")
+                    return@post
+                }
+                call.privateResponse()
+                call.respond(library.replace(owner, request.reviewId, request.authKey.trim()))
             }
             post("/api/v2/admin/reader-invitations") {
                 if (call.request.headers[HttpHeaders.Origin] !in config.origins) {
@@ -554,6 +578,37 @@ private fun ApplicationCall.privateResponse() {
 private suspend fun ApplicationCall.error(status: HttpStatusCode, code: String) {
     privateResponse()
     respond(status, Failure(code))
+}
+
+private suspend fun ApplicationCall.sourceOwner(store: Store, config: WebConfig): String? {
+    if (request.headers[HttpHeaders.Origin] !in config.origins) {
+        error(HttpStatusCode.Forbidden, "untrusted_origin")
+        return null
+    }
+    val token = request.cookies[cookieName]
+    if (token == null || withContext(Dispatchers.IO) { store.ownerForSession(token) } == null) {
+        error(HttpStatusCode.Forbidden, "owner_required")
+        return null
+    }
+    return token
+}
+
+private suspend inline fun <reified T> ApplicationCall.sourceRequest(): T? {
+    if (!request.contentType().match(ContentType.Application.Json)) {
+        error(HttpStatusCode.UnsupportedMediaType, "expected_json")
+        return null
+    }
+    val body = request.receiveChannel().readBuffer(2049L).readByteArray()
+    if (body.size > 2048) {
+        error(HttpStatusCode.PayloadTooLarge, "request_too_large")
+        return null
+    }
+    return try {
+        Json.decodeFromString<T>(body.decodeToString(throwOnInvalidSequence = true))
+    } catch (_: IllegalArgumentException) {
+        error(HttpStatusCode.BadRequest, "invalid_library_configuration")
+        null
+    }
 }
 
 @Serializable private data class ClaimRequest(val code: String, val name: String)

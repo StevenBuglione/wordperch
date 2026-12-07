@@ -246,6 +246,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/admin/library/replacement/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewSourceReplacement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/admin/library/replacement/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["activateSourceReplacement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/admin/reader-invitations": {
         parameters: {
             query?: never;
@@ -380,6 +412,31 @@ export interface components {
         TextBlock: {
             descriptor: components["schemas"]["BlockDescriptor"];
             text: string;
+        };
+        SourceReplacementInput: {
+            /** Format: uuid */
+            reviewId: string;
+            authKey: string;
+        };
+        SourceReplacementResult: {
+            generation: number;
+        };
+        SourceReplacementPreview: {
+            /** Format: uuid */
+            reviewId: string;
+            currentGeneration: number;
+            nextGeneration: number;
+            /** Format: uri */
+            origin: string;
+            version: string;
+            availableLibraries: number;
+            archived: {
+                readers: number;
+                titles: number;
+                checkpoints: number;
+            };
+            expiresAt: number;
+            matchesCurrentInstallation: boolean;
         };
         LibraryConfiguration: {
             /** Format: uri */
@@ -873,6 +930,72 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    previewSourceReplacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryConfiguration"];
+            };
+        };
+        responses: {
+            /** @description Owner-authorized source replacement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceReplacementPreview"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    activateSourceReplacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceReplacementInput"];
+            };
+        };
+        responses: {
+            /** @description Owner-authorized source replacement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceReplacementResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            502: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
