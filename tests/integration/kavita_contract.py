@@ -296,6 +296,18 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
             assert prepared["resources"][1]["text"] == ""
             wp.request("books/" + private_id + "/prepare", body={}, session=cookies["bob"], status=404)
             progress_path = "editions/" + prepared["editionId"] + "/progress"
+            manifest_path = "editions/" + prepared["editionId"] + "/manifest"
+            manifest, _ = wp.request(manifest_path, session=cookies["alice"])
+            assert manifest["sourceSha256"] == prepared["sourceSha256"]
+            assert manifest["textVersion"] == prepared["textVersion"]
+            assert [block["spineIndex"] for block in manifest["blocks"]] == [0, 1, 2]
+            block_id = manifest["blocks"][0]["id"]
+            block_path = "editions/" + prepared["editionId"] + "/blocks/" + block_id
+            block, _ = wp.request(block_path, session=cookies["alice"])
+            assert block["text"] == prepared["resources"][0]["text"]
+            assert sha256(block["text"].encode()).hexdigest() == block["descriptor"]["sha256"]
+            wp.request(manifest_path, session=cookies["bob"], status=404)
+            wp.request(block_path, session=cookies["bob"], status=404)
             wp.request(progress_path, session=cookies["bob"], status=404)
             wp.request(progress_path, session=cookies["alice"], status=204)
             def checkpoint(offset, *, operation=None, rev=None, status=200):

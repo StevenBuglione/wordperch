@@ -119,7 +119,7 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
                 "reader_admission_closed" -> HttpStatusCode.Forbidden
                 "book_not_found" -> HttpStatusCode.NotFound
                 "download_denied" -> HttpStatusCode.Forbidden
-                "edition_selection_required" -> HttpStatusCode.Conflict
+                "edition_selection_required", "edition_requires_prepare" -> HttpStatusCode.Conflict
                 "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
                 "epub_text_limit", "epub_size_limit", "incomplete_epub" -> HttpStatusCode.UnprocessableEntity
                 else -> HttpStatusCode.Unauthorized
@@ -293,6 +293,25 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
                 val cover = source.cover(call.request.cookies[readerCookie], id)
                 call.privateResponse()
                 call.respondBytes(cover.bytes, ContentType.parse(cover.type))
+            }
+            get("/api/v2/editions/{edition}/manifest") {
+                if (library == null) {
+                    call.error(HttpStatusCode.ServiceUnavailable, "reader_unavailable")
+                    return@get
+                }
+                val edition = requireNotNull(call.parameters["edition"])
+                call.privateResponse()
+                call.respond(library.manifest(call.request.cookies[readerCookie], edition))
+            }
+            get("/api/v2/editions/{edition}/blocks/{id}") {
+                if (library == null) {
+                    call.error(HttpStatusCode.ServiceUnavailable, "reader_unavailable")
+                    return@get
+                }
+                val edition = requireNotNull(call.parameters["edition"])
+                val id = requireNotNull(call.parameters["id"])
+                call.privateResponse()
+                call.respond(library.block(call.request.cookies[readerCookie], edition, id))
             }
             get("/api/v2/editions/{edition}/progress") {
                 if (library == null) {

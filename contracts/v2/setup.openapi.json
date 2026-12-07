@@ -226,6 +226,43 @@
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
+    },
+    "/api/v2/editions/{edition}/manifest": {
+      "get": {
+        "operationId": "readingManifest",
+        "parameters": [{"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "Authorized immutable text",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReadingManifest"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/editions/{edition}/blocks/{id}": {
+      "get": {
+        "operationId": "readBlock",
+        "parameters": [
+          {"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized immutable text",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TextBlock"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
     }
   },
   "components": {
@@ -325,6 +362,33 @@
           "code": {"type": "string"},
           "current": {"oneOf": [{"$ref": "#/components/schemas/Checkpoint"}, {"type": "null"}]}
         }
+      },
+      "BlockDescriptor": {
+        "type": "object",
+        "required": ["id", "href", "spineIndex", "start", "end", "sha256"],
+        "properties": {
+          "id": {"type": "string"},
+          "href": {"type": "string"},
+          "spineIndex": {"type": "integer"},
+          "start": {"type": "integer"},
+          "end": {"type": "integer"},
+          "sha256": {"type": "string"}
+        }
+      },
+      "ReadingManifest": {
+        "type": "object",
+        "required": ["editionId", "sourceSha256", "textVersion", "blocks"],
+        "properties": {
+          "editionId": {"type": "string", "format": "uuid"},
+          "sourceSha256": {"type": "string"},
+          "textVersion": {"type": "string"},
+          "blocks": {"type": "array", "items": {"$ref": "#/components/schemas/BlockDescriptor"}}
+        }
+      },
+      "TextBlock": {
+        "type": "object",
+        "required": ["descriptor", "text"],
+        "properties": {"descriptor": {"$ref": "#/components/schemas/BlockDescriptor"}, "text": {"type": "string"}}
       }
     },
     "responses": {

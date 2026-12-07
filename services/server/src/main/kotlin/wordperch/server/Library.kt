@@ -162,6 +162,7 @@ internal class Library(
             }
         }
         val grant = grant(token)
+        val blockDescriptors = withContext(Dispatchers.Default) { readingBlocks(staged.third) }
         return withContext(Dispatchers.IO) {
             store.transaction { db ->
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
@@ -191,7 +192,60 @@ internal class Library(
                     }
                     insert.executeBatch()
                 }
+                db.prepareStatement("INSERT OR IGNORE INTO reading_block VALUES(?,?,?,?,?,?,?)").use { insert ->
+                    for (block in blockDescriptors) {
+                        insert.setString(1, edition)
+                        insert.setString(2, block.id)
+                        insert.setString(3, block.href)
+                        insert.setInt(4, block.spineIndex)
+                        insert.setInt(5, block.start)
+                        insert.setInt(6, block.end)
+                        insert.setString(7, block.sha256)
+                        insert.addBatch()
+                    }
+                    insert.executeBatch()
+                }
                 ReadingCopy(edition, staged.second, staged.first, textVersion, staged.third)
+            }
+        }
+    }
+
+    suspend fun manifest(token: String?, edition: String): ReadingManifest = withEdition(token, edition) { db, _ ->
+        val identity = db.prepareStatement("SELECT source_sha256,text_version FROM reading_edition WHERE id=?").use {
+            it.setString(1, edition)
+            it.executeQuery().use { rows -> check(rows.next()); rows.getString(1) to rows.getString(2) }
+        }
+        val blocks = db.prepareStatement("""
+            SELECT id,href,spine_index,start_utf16,end_utf16,sha256 FROM reading_block
+            WHERE edition_id=? ORDER BY spine_index,start_utf16
+        """).use {
+            it.setString(1, edition)
+            it.executeQuery().use { rows ->
+                buildList {
+                    while (rows.next()) add(BlockDescriptor(rows.getString(1), rows.getString(2), rows.getInt(3),
+                        rows.getInt(4), rows.getInt(5), rows.getString(6)))
+                }
+            }
+        }
+        if (blocks.isEmpty()) throw ReaderFailure("edition_requires_prepare")
+        ReadingManifest(edition, identity.first, identity.second, blocks)
+    }
+
+    suspend fun block(token: String?, edition: String, id: String): TextBlock = withEdition(token, edition) { db, _ ->
+        db.prepareStatement("""
+            SELECT b.id,b.href,b.spine_index,b.start_utf16,b.end_utf16,b.sha256,r.text
+            FROM reading_block b JOIN reading_resource r ON r.edition_id=b.edition_id AND r.href=b.href
+            WHERE b.edition_id=? AND b.id=?
+        """).use {
+            it.setString(1, edition)
+            it.setString(2, id)
+            it.executeQuery().use { rows ->
+                if (!rows.next()) throw ReaderFailure("book_not_found")
+                val descriptor = BlockDescriptor(rows.getString(1), rows.getString(2), rows.getInt(3),
+                    rows.getInt(4), rows.getInt(5), rows.getString(6))
+                val text = rows.getString(7).substring(descriptor.start, descriptor.end)
+                check(sha256(text.encodeToByteArray()) == descriptor.sha256) { "Stored block digest mismatch." }
+                TextBlock(descriptor, text)
             }
         }
     }
