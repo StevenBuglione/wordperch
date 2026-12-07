@@ -1,5 +1,7 @@
 // Scrollable TV compositions use the same private edition IDs and destinations as Pen.
 
+import { detailRecord, renderDetail } from "./tv-detail.js";
+
 const root = document.querySelector("#browse");
 const asset = (name) =>
   name.startsWith("/media/")
@@ -130,6 +132,7 @@ export function makeBrowse(
     readSaved = () => ({}),
     jumpReader = () => {},
     extraDestinations = [],
+    action = () => {},
   } = {},
 ) {
   const lookup = new Map(catalog.books.map((b) => [b.id, b]));
@@ -201,10 +204,9 @@ export function makeBrowse(
       ]),
       query: catalog.query,
       noteInputs: [
-        ...root.querySelectorAll(
-          ".wp-note-filters input,.wp-note-filters select",
-        ),
-      ].map((input) => input.value),
+        root.querySelector(".wp-note-filters")?.dataset.filter,
+        root.querySelector(".wp-note-filters input")?.value,
+      ],
     };
   }
   function show(route, restore, episode, scroll, snapshot) {
@@ -223,6 +225,15 @@ export function makeBrowse(
       !!scope &&
       (collection[1] === "All sections" || collection[1] === "TV contents") &&
       !!scope.sections?.length;
+    const record = detailRecord(catalog, route);
+    const scenario = catalog.scenario;
+    const utility = [
+      "Session",
+      "Glasses",
+      "Settings",
+      "Offline",
+      "Connecting",
+    ].includes(route);
     const search = route === "Search";
     const home = route === "Home",
       library = route === "Library",
@@ -241,7 +252,10 @@ export function makeBrowse(
         notebook ||
         boards ||
         contents ||
-        search
+        search ||
+        record ||
+        utility ||
+        scenario
       )
     ) {
       root.hidden = true;
@@ -251,13 +265,19 @@ export function makeBrowse(
     root.replaceChildren();
     contentFocus = undefined;
     root.scrollTop = 0;
-    const place = notebook
-      ? "Notebook"
-      : boards
-        ? "Boards"
-        : contents || detail || person
-          ? "Library"
-          : route;
+    const place = scenario
+      ? scenario.area
+      : record
+        ? record.kind === "Note"
+          ? "Notebook"
+          : "Boards"
+        : notebook
+          ? "Notebook"
+          : boards
+            ? "Boards"
+            : contents || detail || person
+              ? "Library"
+              : route;
     const nav = band(el("nav", "wp-locator"));
     nav.setAttribute("aria-label", "Main navigation");
     invoker = btn(place, "navigation", openDrawer, "wp-menubutton");
@@ -309,6 +329,50 @@ export function makeBrowse(
       }
     };
     root.append(drawer);
+    const notice = catalog.activity;
+    if (notice) {
+      const toast = band(el("aside", "wp-activity"));
+      toast.setAttribute("role", "status");
+      toast.append(
+        el(
+          "b",
+          "",
+          notice.stage === "failed"
+            ? "Illustration interrupted"
+            : notice.stage === "preparing"
+              ? "Preparing your illustration"
+              : "Creating your illustration",
+        ),
+      );
+      toast.append(
+        el("p", "", notice.stage === "failed" ? notice.detail : notice.title),
+      );
+      toast.append(
+        btn(
+          notice.stage === "failed" ? "Dismiss" : "Hide",
+          "activity-dismiss",
+          () => action("activity-dismiss"),
+          "wp-secondary",
+        ),
+      );
+      if (notice.stage !== "failed") toast.classList.add("wp-in-progress");
+      root.append(toast);
+    }
+    if (catalog.reply) {
+      const reply = band(el("aside", "wp-activity wp-reply"));
+      reply.setAttribute("aria-label", "Jeff");
+      reply.append(
+        el("b", "", "Jeff"),
+        el("p", "", catalog.reply),
+        btn(
+          "Dismiss",
+          "reply-dismiss",
+          () => action("reply-dismiss"),
+          "wp-secondary",
+        ),
+      );
+      root.append(reply);
+    }
     root.dataset.route = route;
     root.dataset.surface = home
       ? "home"
@@ -429,16 +493,34 @@ export function makeBrowse(
       hero.append(inner);
       root.append(hero);
     }
-    if (search) {
+    if (record || utility || scenario) {
+      initial = renderDetail({
+        root,
+        route,
+        record,
+        catalog,
+        go,
+        action,
+        button: btn,
+        band,
+        picture,
+      });
+    } else if (search) {
       root.append(el("h1", "wp-page-title", "Search"));
-      const form = band(el("form", "wp-search"));
+      const form = band(el("form", "wp-search wp-actions"));
       const input = el("input");
       input.type = "search";
       input.setAttribute("aria-label", "Title or author");
       input.placeholder = "Title or author";
       input.dataset.focus = "search-input";
       input.value = snapshot?.query ?? catalog.query ?? "";
-      form.append(input);
+      const submit = btn(
+        "Show results",
+        "search-results",
+        () => root.querySelector(".wp-poster")?.focus(),
+        "wp-primary",
+      );
+      form.append(input, submit);
       root.append(form);
       function results() {
         catalog.query = input.value;
@@ -454,12 +536,17 @@ export function makeBrowse(
           posters(
             q
               ? matches.length + (matches.length === 1 ? " match" : " matches")
-              : "All books",
+              : "Browse by title",
             matches,
           );
         else root.append(el("p", "wp-empty", "No books match this search."));
       }
       input.addEventListener("input", results);
+      input.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        root.querySelector(".wp-poster")?.focus();
+      });
       form.onsubmit = (e) => {
         e.preventDefault();
         root.querySelector(".wp-poster")?.focus();
@@ -527,8 +614,6 @@ export function makeBrowse(
         const filters = band(
           el("section", "wp-actions wp-shortcuts wp-note-filters"),
         );
-        const select = el("select");
-        select.setAttribute("aria-label", "Filter notes");
         const groups = new Map([
           ["All notes", records],
           [
@@ -545,8 +630,71 @@ export function makeBrowse(
           ].filter(Boolean))
             groups.set(key, [...(groups.get(key) || []), record]);
         }
-        for (const label of groups.keys())
-          select.append(el("option", "", label));
+        let selected = groups.has(snapshot?.noteInputs?.[0])
+          ? snapshot.noteInputs[0]
+          : "All notes";
+        const select = btn(
+          selected,
+          "note-filter",
+          () => {
+            const dialog = el("dialog", "wp-filter-dialog wp-drawer");
+            dialog.setAttribute("aria-label", "Filter notes");
+            const close = () => {
+              dialog.close();
+              dialog.remove();
+              select.focus({ preventScroll: true });
+            };
+            dialog.append(el("b", "wp-drawerbrand", "Filter notes"));
+            for (const label of groups.keys()) {
+              const item = btn(
+                label,
+                "filter-" + label,
+                () => {
+                  selected = label;
+                  select.textContent = label;
+                  filters.dataset.filter = selected;
+                  filterNotes();
+                  close();
+                },
+                "wp-destination",
+              );
+              if (label === selected) item.setAttribute("aria-current", "true");
+              dialog.append(item);
+            }
+            dialog.oncancel = (event) => {
+              event.preventDefault();
+              close();
+            };
+            dialog.onkeydown = (event) => {
+              const buttons = [...dialog.querySelectorAll("button")];
+              if (event.key === "Escape" || event.key === "ArrowLeft") {
+                event.preventDefault();
+                event.stopPropagation();
+                close();
+              }
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                event.stopPropagation();
+                const i = buttons.indexOf(document.activeElement);
+                buttons[
+                  Math.max(
+                    0,
+                    Math.min(
+                      buttons.length - 1,
+                      i + (event.key === "ArrowDown" ? 1 : -1),
+                    ),
+                  )
+                ].focus();
+              }
+            };
+            root.append(dialog);
+            dialog.showModal();
+            dialog.querySelector("[aria-current]")?.focus();
+          },
+          "wp-secondary",
+        );
+        select.setAttribute("aria-haspopup", "dialog");
+        filters.dataset.filter = selected;
         const input = el("input");
         input.type = "search";
         input.placeholder = "Search notes";
@@ -560,7 +708,7 @@ export function makeBrowse(
           root.querySelector(".wp-empty-results")?.remove();
           const q = input.value.trim().toLocaleLowerCase();
           const matches = groups
-            .get(select.value)
+            .get(selected)
             .filter((r) =>
               [
                 r.title,
@@ -581,10 +729,9 @@ export function makeBrowse(
               el("p", "wp-empty wp-empty-results", "No matching notes."),
             );
         };
-        if (groups.has(snapshot?.noteInputs?.[0]))
-          select.value = snapshot.noteInputs[0];
+
         if (snapshot?.noteInputs?.[1]) input.value = snapshot.noteInputs[1];
-        select.onchange = filterNotes;
+
         input.oninput = filterNotes;
         input.onkeydown = (e) => {
           if (e.key === "Enter") {
@@ -625,24 +772,55 @@ export function makeBrowse(
           target?.focus({ preventScroll: true });
           if (target) reveal(target);
         },
-        "wp-secondary",
+        "wp-primary",
       );
       controls.append(jump);
       head.append(controls);
-      const list = band(el("section", "wp-contents"));
-      list.setAttribute("aria-label", "Book sections");
+      root.append(head);
+      const parts = new Map();
+      const illustrated = new Map(
+        (scope.parts || []).flatMap((part) =>
+          part.chapters.map((chapter) => [
+            chapter.start,
+            { part: part.name, ...chapter },
+          ]),
+        ),
+      );
+      let group = "Chapters";
       for (const chapter of chapters) {
-        const row = btn(chapter.title, "toc-" + chapter.start, () => {
-          jumpReader(chapter === current ? pos.index : chapter.start);
-          go("TV read " + scope.id);
-        });
-        if (chapter === current) {
-          row.setAttribute("aria-current", "location");
-          row.append(el("small", "", "Current chapter"));
-        }
-        list.append(row);
+        if (illustrated.has(chapter.start))
+          group = illustrated.get(chapter.start).part;
+        const label = chapter.frontMatter ? "Front and back matter" : group;
+        if (!parts.has(label)) parts.set(label, []);
+        parts.get(label).push(chapter);
       }
-      root.append(head, list);
+      for (const [label, rows] of [...parts].sort(
+        ([a], [b]) =>
+          Number(a === "Front and back matter") -
+          Number(b === "Front and back matter"),
+      )) {
+        const list = band(el("section", "wp-contents"));
+        list.setAttribute("aria-label", label);
+        list.append(el("h2", "", label));
+        for (const chapter of rows) {
+          const card = illustrated.get(chapter.start);
+          const row = btn("", "toc-" + chapter.start, () => {
+            jumpReader(chapter === current ? pos.index : chapter.start);
+            go("TV read " + scope.id);
+          });
+          if (card?.asset) row.append(picture(card.asset));
+          const label = el("strong", "", chapter.title);
+          if (card && card.title !== chapter.title)
+            label.append(el("small", "", card.title));
+          row.append(label);
+          if (chapter === current) {
+            row.setAttribute("aria-current", "location");
+            row.append(el("small", "wp-current-chapter", "Current chapter"));
+          }
+          list.append(row);
+        }
+        root.append(list);
+      }
       initial = jump;
     } else if (person) {
       const article = el("article", "wp-profile");
@@ -904,7 +1082,14 @@ export function makeBrowse(
     return true;
   }
   show.openDrawer = openDrawer;
-  show.closeDrawer = closeDrawer;
+  show.closeDrawer = () => {
+    const filter = root.querySelector(".wp-filter-dialog[open]");
+    if (filter) {
+      filter.dispatchEvent(new Event("cancel", { cancelable: true }));
+      return true;
+    }
+    return closeDrawer();
+  };
   show.capture = capture;
   show.update = (book) => lookup.set(book.id, book);
   return show;
@@ -937,6 +1122,11 @@ export function moveBrowse(dx, dy) {
   const from = document.activeElement;
   const bands = [...root.querySelectorAll("[data-band]")];
   const current = from?.closest("[data-band]");
+  if (dy && from?.classList.contains("wp-detail-text")) {
+    const at = from.scrollTop;
+    from.scrollTop += dy * from.clientHeight * 0.8;
+    if (from.scrollTop !== at) return;
+  }
   if (!current) return;
   if (from.closest(".wp-contents") && dy) {
     const buttons = [...current.querySelectorAll("button")];
@@ -952,7 +1142,10 @@ export function moveBrowse(dx, dy) {
     return r.x + r.width / 2;
   };
   const buttons = (band) => [
-    ...band.querySelectorAll("button:not(:disabled),input,select"),
+    ...band.querySelectorAll(
+      'button:not(:disabled),input,select,[tabindex="0"]',
+    ),
+    ...(band.matches('[tabindex="0"]') ? [band] : []),
   ];
   let target;
   if (dx) {
@@ -965,7 +1158,10 @@ export function moveBrowse(dx, dy) {
     }
   } else {
     const next = bands[bands.indexOf(current) + dy];
-    if (next) {
+    if (next?.classList.contains("wp-contents")) {
+      const rows = buttons(next);
+      target = dy > 0 ? rows[0] : rows.at(-1);
+    } else if (next) {
       const visible = buttons(next).filter((n) => {
         const r = n.getBoundingClientRect();
         return r.right > 30 && r.left < innerWidth - 30;

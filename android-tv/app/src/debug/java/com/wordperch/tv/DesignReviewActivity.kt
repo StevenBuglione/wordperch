@@ -17,6 +17,7 @@ class DesignReviewActivity : Activity() {
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
             View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
         browser = WebView(this)
+        if (android.os.Build.HARDWARE in setOf("ranchu", "goldfish")) browser.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
         browser.settings.apply {
             javaScriptEnabled = true
             cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
@@ -31,7 +32,10 @@ class DesignReviewActivity : Activity() {
         }
         setContentView(browser)
         browser.requestFocus()
-        browser.loadUrl("http://127.0.0.1:8246/")
+        val state = intent.getStringExtra("scenario").orEmpty()
+        val url = if (state.isBlank()) "http://127.0.0.1:8246/" else
+            "http://127.0.0.1:8246/?sample=1#" + android.net.Uri.encode(state)
+        browser.loadUrl(url)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

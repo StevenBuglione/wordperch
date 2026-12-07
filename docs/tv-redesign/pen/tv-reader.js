@@ -1,5 +1,29 @@
 // The TV review consumes the same parsed edition, tokens and focus-letter rule as the reading app.
-const panel = document.querySelector("#tv-reader");
+const panel = document.createElement("section");
+panel.id = "tv-reader";
+panel.hidden = true;
+panel.tabIndex = -1;
+panel.setAttribute("aria-label", "One-word TV reader");
+panel.innerHTML = `
+  <header class="tv-chrome"><p id="tv-caption"></p><h1 id="tv-chapter"></h1></header>
+  <p id="tv-loading" role="status"></p>
+  <section id="tv-word" aria-label="Reading word"><span id="tv-left"></span><strong id="tv-pivot"></strong><span id="tv-right"></span></section>
+  <footer class="tv-chrome">
+    <p id="tv-state" role="status"></p>
+    <progress id="tv-progress" max="1" aria-label="Book progress"></progress>
+    <p id="tv-stats"></p>
+    <nav aria-label="Reading controls">
+      <button id="tv-play" type="button">Play</button>
+      <button id="tv-slower" type="button" aria-label="Decrease speed">−</button>
+      <output id="tv-speed"></output>
+      <button id="tv-faster" type="button" aria-label="Increase speed">+</button>
+      <button id="tv-smaller" type="button" aria-label="Smaller type">A−</button>
+      <button id="tv-bigger" type="button" aria-label="Larger type">A+</button>
+      <button id="tv-chapters" type="button">Contents</button>
+      <button id="tv-exit" type="button">Back</button>
+    </nav>
+  </footer>`;
+document.querySelector("#screen").append(panel);
 const $ = (id) => panel.querySelector(id);
 let session,
   timer,
@@ -7,7 +31,7 @@ let session,
   jump,
   running = false,
   chapterEnd = false;
-let size = 82,
+let size = 96,
   cache,
   deadline = 0;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -42,50 +66,119 @@ function chapterBounds() {
     s = session;
   return [s.sections[i], s.sections[i + 1]?.start ?? s.tokens.length];
 }
-function paintWord() {
-  const { tokens, index, focusParts } = session;
-  const [left, center, right] = focusParts(tokens[index].text);
+function drawWord(word, size) {
+  const [left, center, right] = word || ["", "", ""];
   $("#tv-left").textContent = left;
   $("#tv-pivot").textContent = center;
   $("#tv-right").textContent = right;
   panel.style.setProperty("--word-size", size + "px");
-  const width = Math.max($("#tv-left").offsetWidth, $("#tv-right").offsetWidth);
-  const scale = Math.min(1, 553 / Math.max(1, width));
+  const width =
+    $("#tv-pivot").offsetWidth +
+    2 * Math.max($("#tv-left").offsetWidth, $("#tv-right").offsetWidth);
+  const scale = Math.min(1, (panel.clientWidth * 0.91) / Math.max(1, width));
   $("#tv-word").style.transform = "translate(-50%, -50%) scale(" + scale + ")";
+}
+function paintWord() {
+  const { tokens, index, focusParts } = session;
+  drawWord(focusParts(tokens[index].text), size);
+}
+function drawFrame(frame) {
+  const {
+    book,
+    chapter,
+    index,
+    size,
+    wpm,
+    count,
+    start,
+    end,
+    playing,
+    finished,
+    complete,
+    word,
+    failed,
+  } = frame;
+  const busy = !word && !failed;
+  const wasPlaying = panel.classList.contains("playing");
+  const wasBusy = panel.classList.contains("busy");
+  panel.classList.toggle("busy", busy);
+  panel.classList.toggle("failed", !!failed);
+  panel.classList.toggle("playing", !!playing);
+  if (word) drawWord(word, size);
+  if (playing) {
+    if (!wasPlaying) panel.focus({ preventScroll: true });
+    return;
+  }
+  $("#tv-loading").textContent = busy ? "Opening chapter…" : "";
+  $("#tv-caption").textContent = book;
+  $("#tv-chapter").textContent = chapter || "";
+  $("#tv-state").textContent = failed
+    ? "Couldn’t open this chapter."
+    : complete
+      ? "Book complete"
+      : finished
+        ? "Chapter complete"
+        : "";
+  $("#tv-progress").hidden = !word;
+  $("#tv-progress").value = (index + 1) / Math.max(1, count);
+  $("#tv-stats").textContent = word
+    ? `${Math.floor((100 * (index - start + 1)) / Math.max(1, end - start))}% of chapter · ${formatTime((end - index - 1) / wpm)} left　 /　 ${Math.floor((100 * (index + 1)) / count)}% of book · ${formatTime((count - index - 1) / wpm)} left`
+    : "";
+  $("#tv-speed").textContent = wpm + " WPM";
+  $("#tv-play").textContent = failed
+    ? "Retry"
+    : complete
+      ? "Read again"
+      : finished
+        ? "Next chapter"
+        : "Play";
+  if ((wasPlaying || wasBusy) && !busy)
+    $("#tv-play").focus({ preventScroll: true });
 }
 function paint() {
   if (!session) return;
-  const { book, tokens, index, wpm } = session;
-  const [chapter, end] = chapterBounds(),
-    ratio = (index + 1) / tokens.length;
-  paintWord();
-  panel.classList.toggle("playing", running);
-  $("#tv-caption").textContent = book + "   /   " + chapter.title;
-  $("#tv-state").textContent = chapterEnd
-    ? end === tokens.length
-      ? "Book complete"
-      : "Chapter complete"
-    : "Paused";
-  $("#tv-progress").value = ratio;
-  const chapterPercent = Math.floor(
-    (100 * (index - chapter.start + 1)) / Math.max(1, end - chapter.start),
-  );
-  $("#tv-stats").textContent =
-    chapterPercent +
-    "% of chapter · " +
-    formatTime((end - index - 1) / wpm) +
-    " left     /     " +
-    Math.floor(ratio * 100) +
-    "% of book · " +
-    formatTime((tokens.length - index - 1) / wpm) +
-    " left";
-  $("#tv-speed").textContent = wpm + " WPM";
-  $("#tv-size").textContent = size + " px";
-  $("#tv-play").textContent = chapterEnd
-    ? end === tokens.length
-      ? "Read again"
-      : "Next chapter"
-    : "Play";
+  const { book, tokens, index, wpm, focusParts } = session;
+  const [chapter, end] = chapterBounds();
+  drawFrame({
+    book,
+    chapter: chapter.title,
+    index,
+    size,
+    wpm,
+    count: tokens.length,
+    start: chapter.start,
+    end,
+    playing: running,
+    finished: chapterEnd,
+    complete: chapterEnd && end === tokens.length,
+    word: focusParts(tokens[index].text),
+  });
+}
+let host, hostedFrame;
+const keys = {
+  "tv-play": "reader-start",
+  "tv-slower": "reader-speed-down",
+  "tv-faster": "reader-speed-up",
+  "tv-smaller": "reader-size-down",
+  "tv-bigger": "reader-size-up",
+  "tv-chapters": "reader-contents",
+  "tv-exit": "reader-back",
+};
+export function renderHostedReader(frame, action) {
+  hostedFrame = frame;
+  host = frame ? action : undefined;
+  panel.hidden = !frame;
+  document.body.classList.toggle("in-reader", !!frame);
+  if (!frame) return;
+  drawFrame(frame);
+  if (!panel.contains(document.activeElement)) {
+    if (frame.word || frame.failed)
+      $("#tv-play").focus({ preventScroll: true });
+    else $("#tv-exit").focus({ preventScroll: true });
+  }
+}
+function call(button, local) {
+  $(`#${button}`).onclick = () => (host ? host(keys[button]) : local());
 }
 function pause() {
   running = false;
@@ -153,7 +246,7 @@ function step(direction) {
 }
 function resize(change) {
   if (session) {
-    size = clamp(size + change, 36, 128);
+    size = clamp(size + change, 48, 160);
     paint();
     persist();
   }
@@ -181,8 +274,9 @@ export async function openReader(id, exit, contents) {
   document.body.classList.add("in-reader");
   $("#tv-loading").textContent = "Opening book…";
   panel.focus({ preventScroll: true });
-  $("#tv-exit").onclick = exit;
-  $("#tv-chapters").onclick = () => contents(session?.index ?? 0);
+  call("tv-play", toggle);
+  call("tv-exit", exit);
+  call("tv-chapters", () => contents(session?.index ?? 0));
   try {
     if (cache?.id !== id) {
       const [core, book] = await Promise.all([
@@ -215,23 +309,34 @@ export async function openReader(id, exit, contents) {
       ),
       wpm: clamp(safe(prefs.wpm, book.wpm || 300), 100, 2400),
     };
-    size = clamp(safe(prefs.size, 82), 36, 128);
+    size = clamp(safe(prefs.size, 96), 48, 160);
     panel.classList.remove("busy");
     paint();
     persist();
   } catch {
-    if (revision === token)
-      $("#tv-loading").textContent = "Book unavailable. Press Back to return.";
+    if (revision !== token) return;
+    drawFrame({
+      book: "Wordperch",
+      chapter: "Chapter unavailable",
+      failed: true,
+    });
+    $("#tv-play").onclick = () => {
+      jump = override;
+      void openReader(id, exit, contents);
+    };
   }
 }
 export function readerKey(e) {
   if (panel.hidden) return false;
   if (["Escape", "Backspace", "BrowserBack"].includes(e.key)) return false;
-  if (!session) return true;
-  const buttons = [...panel.querySelectorAll("nav button")];
+  if (!session && !hostedFrame) return true;
+  const playing = host ? hostedFrame.playing : running;
+  const buttons = [...panel.querySelectorAll("nav button")].filter(
+    (button) => button.getClientRects().length,
+  );
   const item = buttons.indexOf(document.activeElement);
   if (
-    !running &&
+    !playing &&
     item >= 0 &&
     ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)
   ) {
@@ -243,7 +348,7 @@ export function readerKey(e) {
       ].focus();
     return true;
   }
-  if (!running && item < 0 && e.key === "ArrowDown") {
+  if (!playing && item < 0 && e.key === "ArrowDown") {
     e.preventDefault();
     $("#tv-play").focus();
     return true;
@@ -270,16 +375,34 @@ export function readerKey(e) {
     return true;
   if (actions[e.key]) {
     e.preventDefault();
-    if (!e.repeat || e.key.startsWith("Arrow")) actions[e.key]();
+    if (!e.repeat || e.key.startsWith("Arrow")) {
+      const map = {
+        ArrowUp: "reader-speed-up",
+        ArrowDown: "reader-speed-down",
+        ArrowLeft: "reader-previous",
+        ArrowRight: "reader-next",
+        Enter: "reader-start",
+        " ": "reader-start",
+        MediaPlayPause: "reader-start",
+        "+": "reader-size-up",
+        "-": "reader-size-down",
+        c: "reader-contents",
+        C: "reader-contents",
+      };
+      if (host) host(map[e.key]);
+      else actions[e.key]();
+    }
   }
   return true;
 }
-$("#tv-play").onclick = toggle;
-$("#tv-slower").onclick = () => speed(-25);
-$("#tv-faster").onclick = () => speed(25);
-$("#tv-smaller").onclick = () => resize(-4);
-$("#tv-bigger").onclick = () => resize(4);
-$("#tv-word").onclick = toggle;
+call("tv-play", toggle);
+call("tv-slower", () => speed(-25));
+call("tv-faster", () => speed(25));
+call("tv-smaller", () => resize(-4));
+call("tv-bigger", () => resize(4));
+call("tv-exit", () => {});
+call("tv-chapters", () => {});
+$("#tv-word").onclick = () => (host ? host("reader-start") : toggle());
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && running) pause();
 });

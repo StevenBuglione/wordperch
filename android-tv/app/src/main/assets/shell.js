@@ -1,5 +1,7 @@
 import { makeBrowse, moveBrowse } from "./browse.js";
 
+import { readerKey, renderHostedReader } from "./tv-reader.js";
+
 const root = document.querySelector("#browse");
 let catalog, show, route, jump;
 const visited = new Map();
@@ -48,6 +50,13 @@ window.wordperchRender = function (data) {
         jumpReader: (value) => {
           jump = value;
         },
+        action: (name, data) =>
+          Wordperch.act(
+            name,
+            typeof data === "number"
+              ? String(data)
+              : JSON.stringify(data ?? null),
+          ),
         extraDestinations: ["Session", "Glasses", "Settings"],
       },
     );
@@ -55,6 +64,17 @@ window.wordperchRender = function (data) {
     catalog.current = data.catalog.current;
     catalog.books = data.catalog.books;
     catalog.saved = data.catalog.saved;
+    for (const key of [
+      "activity",
+      "reply",
+      "activeBoard",
+      "boardStep",
+      "boardSource",
+      "boardSaving",
+      "boardSaved",
+      "connection",
+    ])
+      catalog[key] = data.catalog[key];
     for (const book of catalog.books) show.update(book);
   }
   rememberScreen();
@@ -66,7 +86,15 @@ window.wordperchRender = function (data) {
   }
   show(route, old?.focus, undefined, old?.scroll, old);
 };
+window.wordperchReader = function (frame) {
+  renderHostedReader(frame, (name) => Wordperch.act(name, ""));
+  if (!frame) window.wordperchRestoreFocus?.();
+};
 window.wordperchBack = function () {
+  if (document.body.classList.contains("in-reader")) {
+    Wordperch.act("reader-back", "");
+    return;
+  }
   if (show?.closeDrawer()) return;
   if (route === "Home") show?.openDrawer();
   else go("Back");
@@ -80,7 +108,7 @@ window.wordperchRestoreFocus = function () {
   target?.focus({ preventScroll: true });
 };
 document.addEventListener("keydown", (event) => {
-  if (event.defaultPrevented) return;
+  if (event.defaultPrevented || readerKey(event)) return;
   const input = document.activeElement?.tagName === "INPUT";
   if (event.key === "Escape" || (!input && event.key === "Backspace")) {
     event.preventDefault();

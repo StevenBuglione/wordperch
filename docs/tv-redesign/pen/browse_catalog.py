@@ -67,7 +67,9 @@ def browse_catalog(library, notes, boards, resume, assets, readers, asset_dir):
                 book=source.get("title", ""),
                 chapter=source.get("chapter", ""),
                 art=asset if asset in assets else "",
-                nodes=[dict(id=n.get("id"), parent=n.get("parent", ""), title=n.get("title", "")) for n in b.get("nodes", [])[:4]],
+                type=b.get("kind", ""),
+                subtitle=b.get("subtitle", ""),
+                nodes=b.get("nodes", []),
             )
         )
     for n in sorted(notes, key=lambda n: -n.get("created", 0)):

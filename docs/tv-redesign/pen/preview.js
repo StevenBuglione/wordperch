@@ -97,17 +97,30 @@ const catalog =
   (await fetch(prefix + "browse.json", { cache: "no-store" })
     .then((r) => (r.ok ? r.json() : null))
     .catch(() => null));
+function reviewAction(name, value) {
+  if (name === "connect" || name === "connect-retry")
+    status("The local review uses a captured library.");
+  if (name === "scenario") act(value);
+  if (name === "note-back") {
+    if (history.at(-1)?.route === value) back();
+    else go(value, "note-source", false);
+  }
+}
 const browseRoot = $("#browse");
-const showBrowse =
-  catalog &&
-  makeBrowse(
-    catalog,
-    (dest) => (dest === "Back" ? back() : go(dest)),
-    (id) => {
-      currentId = id;
-    },
-    { readSaved, jumpReader },
-  );
+const reviewCatalog = catalog || { books: [], saved: [] };
+const showBrowse = makeBrowse(
+  reviewCatalog,
+  (dest) => (dest === "Back" ? back() : go(dest)),
+  (id) => {
+    currentId = id;
+  },
+  {
+    readSaved,
+    jumpReader,
+    extraDestinations: ["Session", "Glasses", "Settings"],
+    action: reviewAction,
+  },
+);
 if (local)
   $("#review").hidden = !new URLSearchParams(location.search).has("review");
 const shelfPages = new Map();
@@ -201,11 +214,45 @@ function resolved(r) {
   if (r === "Boards" && savedBoard) return "Boards saved";
   return r;
 }
+function scenarioFor(route, board) {
+  const kind = /^(Quiz|Answer|Review) /.test(route)
+    ? "Chapter quiz"
+    : /^(Draft|Filed|Note$|Original$)/.test(route)
+      ? "Notebook"
+      : /^(Pending|Portrait|Image failed|Scope|Consent|Audio lost|Offline|Characters|Ada|Family source|Recap|Passage|Pause)/.test(
+            route,
+          )
+        ? "Session"
+        : "";
+  if (!kind || !board || catalog) return null;
+  const actions = positions(board)
+    .filter((n) => n.y > 95)
+    .map((n, index) => ({
+      label: n.metadata.label,
+      go: n.metadata.action,
+      index,
+    }));
+  const labels = new Set(actions.map((a) => a.label));
+  const flat = (node) =>
+    node.type === "text" && typeof node.content === "string"
+      ? [node.content]
+      : (node.children || []).flatMap(flat);
+  const copy = (board.children || [])
+    .filter((n) => Number(n.y || 0) > 88)
+    .flatMap(flat)
+    .map((s) => s.trim())
+    .filter((s) => s && !labels.has(s));
+  // Text is taken from the scenario, with live buttons supplied by the common renderer.
+  const meta = copy.shift() || "";
+  const title =
+    (/^Quiz /.test(route) ? copy.splice(1, 1)[0] : copy.shift()) || board.name;
+  return { area: kind, title, meta, copy: [...new Set(copy)], actions, question: /^Quiz /.test(route) };
+}
 function go(next, restore = "", push = true, scroll, snapshot) {
   closeReader();
   next = resolved(next);
   const board = boards.get(next);
-  if (!board) throw Error("Unknown review screen " + next);
+
   if (push && route && route !== next)
     history.push({
       route,
@@ -239,16 +286,29 @@ function go(next, restore = "", push = true, scroll, snapshot) {
       (restore && rail.cards.find((c) => c.id === restore)) ||
       (!restore && rail.cards[0])
     )?.metadata.episode;
+  reviewCatalog.scenario = scenarioFor(next, board);
   const browsing =
-    showBrowse && showBrowse(next, restore, episode, scroll, snapshot);
+    (catalog || reviewCatalog.scenario) &&
+    showBrowse(next, restore, episode, scroll, snapshot);
   document.body.classList.toggle("in-browse", !!browsing);
   if (browsing) {
     controls.replaceChildren();
     targets = [];
-    $("#announce").textContent = board.name;
-    document.title = board.name + " · Wordperch";
+    $("#announce").textContent = board?.name || next;
+    document.title = (board?.name || next) + " · Wordperch";
+    runScenario(next, match, fromPause, restore);
     return;
   }
+  const reader = /^TV read (\d+)$/.exec(next);
+  if (reader && local) {
+    controls.replaceChildren();
+    targets = [];
+    void openReader(reader[1], back, (index) =>
+      openChapterRail(reader[1], index),
+    );
+    return;
+  }
+  if (!board) return go("Home", "", false);
   const src = prefix + "frames/" + board.id + ".webp";
   photo.src = src;
   photo.alt = board.name;
@@ -357,11 +417,13 @@ function go(next, restore = "", push = true, scroll, snapshot) {
     showEpisode(firstEpisode.n.metadata.episode);
   }
   select(choice);
-  $("#announce").textContent = board.name;
+  $("#announce").textContent = board?.name || next;
   document.title = board.name + " · Wordperch review";
-  const tv = /^TV read (\d+)$/.exec(next);
-  if (tv) openReader(tv[1], back, (index) => openChapterRail(tv[1], index));
+
   if (next === "Search" && query) showResults(restore);
+  runScenario(next, match, fromPause, restore);
+}
+function runScenario(next, match, fromPause, restore) {
   if (match && (guideRunning || fromPause) && !restore) {
     guideRunning = true;
     const n = Number(match[1]);
@@ -577,6 +639,7 @@ document.addEventListener("keydown", (e) => {
   };
   if (e.key === "Escape" || e.key === "Backspace") {
     e.preventDefault();
+    if (!browseRoot.hidden && showBrowse.closeDrawer()) return;
     if (!browseRoot.hidden && route === "Home") showBrowse.openDrawer();
     else back();
     return;
@@ -620,8 +683,8 @@ $("#restart").onclick = () => {
   go("Home", "", false);
 };
 const initial = decodeURIComponent(location.hash.slice(1));
-go(boards.has(resolved(initial)) ? initial : "Home");
+go(initial || "Home");
 addEventListener("hashchange", () => {
   const destination = decodeURIComponent(location.hash.slice(1));
-  if (boards.has(resolved(destination))) go(destination);
+  if (destination && destination !== route) go(destination);
 });

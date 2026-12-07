@@ -22,23 +22,25 @@ import org.json.JSONObject
 
 private const val uiOrigin = "https://wordperch.invalid"
 private val uiFiles = mapOf("shell.html" to "text/html", "shell.js" to "application/javascript",
+    "tv-detail.js" to "application/javascript", "tv-reader.js" to "application/javascript",
     "browse.js" to "application/javascript", "browse.css" to "text/css", "preview.css" to "text/css")
 
-private class TvUiBridge(val readyCallback: () -> Unit, val openCallback: (String, Int) -> Unit, val focusCallback: (String) -> Unit) {
+private class TvUiBridge(val readyCallback: () -> Unit, val openCallback: (String, Int) -> Unit, val focusCallback: (String) -> Unit, val actionCallback: (String, String) -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     @JavascriptInterface fun ready() { main.post(readyCallback) }
     @JavascriptInterface fun open(route: String, offset: Int) { main.post { openCallback(route, offset) } }
+    @JavascriptInterface fun act(action: String, data: String) { if (action.length <= 40 && data.length <= 4096) main.post { actionCallback(action, data) } }
     @JavascriptInterface fun focus(label: String) { main.post { focusCallback(label.take(150)) } }
 }
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-internal fun BrowseWeb(gateway: Gateway, state: String, backEnabled: Boolean,
-                       open: (String, Int) -> Unit, focused: (String) -> Unit, onRendered: () -> Unit) {
+internal fun BrowseWeb(gateway: Gateway?, state: String, reader: String?,
+                       open: (String, Int) -> Unit, action: (String, String) -> Unit, focused: (String) -> Unit) {
     val context = LocalContext.current
     val latestOpen by rememberUpdatedState(open)
+    val latestAction by rememberUpdatedState(action)
     val latestFocus by rememberUpdatedState(focused)
-    val rendered by rememberUpdatedState(onRendered)
     var pageLoad by remember(gateway) { mutableIntStateOf(0) }
     val browser = remember(gateway) {
         WebView(context).apply {
@@ -56,7 +58,7 @@ internal fun BrowseWeb(gateway: Gateway, state: String, backEnabled: Boolean,
             settings.loadWithOverviewMode = true
             settings.textZoom = 100
             isFocusableInTouchMode = true
-            addJavascriptInterface(TvUiBridge({ pageLoad++ }, { r, i -> latestOpen(r, i) }, { latestFocus(it) }), "Wordperch")
+            addJavascriptInterface(TvUiBridge({ pageLoad++ }, { r, i -> latestOpen(r, i) }, { latestFocus(it) }, { name, data -> latestAction(name, data) }), "Wordperch")
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
@@ -69,7 +71,7 @@ internal fun BrowseWeb(gateway: Gateway, state: String, backEnabled: Boolean,
                         if (file in uiFiles || file in setOf("fonts/serif.ttf", "fonts/sans.ttf", "fonts/sans-bold.ttf")) {
                             WebResourceResponse(uiFiles[file] ?: "font/ttf", if (file.endsWith(".ttf")) null else "UTF-8", context.assets.open(file))
                         } else if (path.startsWith("/media/")) {
-                            val bytes = gateway.media(path.removePrefix("/media")) ?: return missing()
+                            val bytes = gateway?.media(path.removePrefix("/media")) ?: return missing()
                             val mime = when {
                                 bytes.size >= 12 && String(bytes, 8, 4, Charsets.US_ASCII) == "WEBP" -> "image/webp"
                                 bytes.firstOrNull()?.toInt() == -1 -> "image/jpeg"
@@ -100,15 +102,13 @@ internal fun BrowseWeb(gateway: Gateway, state: String, backEnabled: Boolean,
         AndroidView({ browser }, Modifier.requiredSize(maxWidth, maxHeight))
     }
     LaunchedEffect(browser, pageLoad, state) {
-        if (pageLoad > 0) browser.evaluateJavascript("window.wordperchRender($state)") { rendered() }
+        if (pageLoad > 0) browser.evaluateJavascript("window.wordperchRender($state)", null)
     }
-    LaunchedEffect(browser, backEnabled) {
-        if (backEnabled) {
-            browser.requestFocus()
-            browser.postDelayed({ browser.evaluateJavascript("window.wordperchRestoreFocus?.()", null) }, 160)
-        }
+    LaunchedEffect(browser, pageLoad, reader) {
+        if (pageLoad > 0) browser.evaluateJavascript("window.wordperchReader?.(${reader ?: "null"})", null)
     }
-    BackHandler(backEnabled) { browser.evaluateJavascript("window.wordperchBack()", null) }
+    LaunchedEffect(browser) { browser.requestFocus() }
+    BackHandler { browser.evaluateJavascript("window.wordperchBack()", null) }
     DisposableEffect(browser) {
         onDispose { browser.removeJavascriptInterface("Wordperch"); browser.destroy() }
     }
@@ -116,7 +116,8 @@ internal fun BrowseWeb(gateway: Gateway, state: String, backEnabled: Boolean,
 
 private fun List<String>.json() = JSONArray(this)
 internal fun browseState(route: String, query: String?, books: List<Entry>, current: String?, edition: TvEdition?,
-                         savedIndex: Int?, speed: Int?, notes: List<Entry>, boards: List<Scene>): String {
+                         savedIndex: Int?, speed: Int?, notes: List<Entry>, boards: List<Scene>,
+                         detail: JSONObject): String {
     val catalog = JSONObject()
     val rows = books.sortedBy { it.title.lowercase() }.map { b ->
         JSONObject().put("id", b.id).put("title", b.title).put("author", b.detail).put("genres", b.genres.json())
@@ -143,14 +144,28 @@ internal fun browseState(route: String, query: String?, books: List<Entry>, curr
             }
     }
     val saved = JSONArray()
-    for (b in boards) {
-        val kind = when (b.kind) { "image" -> "Illustration"; "recap" -> "Chapter recap"; "tree" -> "Relationship map"; "guide" -> "Guide"; else -> "Board" }
-        saved.put(JSONObject().put("route","Board ${b.id}").put("title",b.title).put("kind",kind)
-            .put("book",b.sourceTitle).put("chapter",b.sourceChapter).put("art",if(b.image.isBlank()) "" else "/media${b.image}")
-            .put("nodes",JSONArray(b.nodes.take(4).map { JSONObject().put("id",it.id).put("parent",it.parent).put("title",it.title) })))
-    }
+    for (b in boards) saved.put(boardRecord(b))
     for (n in notes.sortedByDescending { it.created }) saved.put(JSONObject().put("route","Note ${n.id}").put("kind","Note")
         .put("title",n.noteTitle).put("ideas",n.ideas.json()).put("question",n.question).put("body",n.noteBody).put("book",n.title).put("chapter",n.detail).put("edition",n.edition).put("quote",n.quote))
+    for (key in detail.keys()) catalog.put(key, detail.get(key))
     catalog.put("books", JSONArray(rows)).put("current", current.orEmpty()).put("saved", saved)
     return JSONObject().put("route", route).put("catalog",catalog).also { if(query != null) it.put("query",query) }.toString()
+}
+
+internal fun boardRecord(board: Scene): JSONObject {
+    val label = when (board.kind) {
+        "image" -> "Illustration"
+        "recap" -> "Chapter recap"
+        "tree" -> "Relationship map"
+        "characters" -> "Cast"
+        else -> "Guide"
+    }
+    val nodes = board.nodes.map {
+        JSONObject().put("id", it.id).put("parent", it.parent).put("title", it.title)
+            .put("relationship", it.relationship).put("body", it.body).put("quote", it.quote)
+    }
+    return JSONObject().put("route", "Board ${board.id}").put("title", board.title)
+        .put("type", board.kind).put("kind", label).put("subtitle", board.subtitle)
+        .put("book", board.sourceTitle).put("chapter", board.sourceChapter)
+        .put("art", if (board.image.isBlank()) "" else "/media${board.image}").put("nodes", JSONArray(nodes))
 }
