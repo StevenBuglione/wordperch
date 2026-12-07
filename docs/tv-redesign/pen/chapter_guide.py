@@ -15,6 +15,7 @@ from library_design import (
     label,
     picture,
     rect,
+    short,
     text,
 )
 
@@ -73,9 +74,10 @@ def chapter_rows(meta):
 
 def chapter_tile(item, x, y, w, h, action, initial=False):
     layers = [
-        picture(item["asset"], 0, 0, w, h - 60, 10),
-        text(item["section"].upper(), 1, h - 51, w - 6, 13, MUTED, 630, tracking=1.1),
-        text(item["title"], 0, h - 32, w - 5, 22, WHITE, 620, tracking=-0.65),
+        picture(item["asset"], 0, 0, w, h - 85, 10),
+        text(item["section"].upper(), 1, h - 77, w - 6, 13, MUTED, 630, tracking=1),
+        text(item["title"], 0, h - 57, w - 5, 21, WHITE, 620, tracking=-0.65),
+        text(short(item["teaser"], 82), 0, h - 30, w - 4, 13, MUTED, 470, lead=1.14),
     ]
     card = frame(
         item["section"] + " · " + item["title"],

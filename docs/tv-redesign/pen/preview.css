@@ -20,6 +20,7 @@ select {
   inset: 0;
   display: grid;
   place-items: center;
+  overflow: clip;
 }
 #stage {
   position: relative;
@@ -310,8 +311,10 @@ dialog button {
   font:
     400 var(--word-size)/1.22 Georgia,
     serif;
-  white-space: pre;
+  white-space: normal;
   letter-spacing: 0;
+  display: inline-flex;
+  align-items: baseline;
 }
 #tv-left,
 #tv-right {

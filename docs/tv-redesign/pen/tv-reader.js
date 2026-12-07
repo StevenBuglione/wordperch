@@ -180,7 +180,7 @@ export async function openReader(id, exit, contents) {
   panel.classList.add("busy");
   document.body.classList.add("in-reader");
   $("#tv-loading").textContent = "Opening book…";
-  panel.focus();
+  panel.focus({ preventScroll: true });
   $("#tv-exit").onclick = exit;
   $("#tv-chapters").onclick = () => contents(session?.index ?? 0);
   try {
@@ -236,7 +236,7 @@ export function readerKey(e) {
     ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)
   ) {
     e.preventDefault();
-    if (e.key === "ArrowUp") panel.focus();
+    if (e.key === "ArrowUp") panel.focus({ preventScroll: true });
     else if (e.key !== "ArrowDown")
       buttons[
         clamp(item + (e.key === "ArrowRight" ? 1 : -1), 0, buttons.length - 1)

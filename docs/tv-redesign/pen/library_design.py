@@ -260,14 +260,16 @@ def header(active):
     nodes = [
         icon("brand", 52, 28, 29, PAPER),
         text("Wordperch", 92, 25, 185, 24, WHITE, 680, tracking=-1),
-        rect("Navigation", 485, 19, 304, 48, "#232329", 24),
     ]
-    x = 492
+    x = 282
     active = "Saved" if active in {"Notebook", "Boards"} else active
     for name, w in [("Home", 82), ("Library", 97), ("Saved", 96)]:
-        nodes.append(chip(name, x, 23, w, name, name == active))
-        x += w + 5
-    nodes += [
+        layers = [text(name, 4, 10, w - 8, 19, WHITE if name == active else MUTED, 620)]
+        if name == active:
+            layers.append(rect("Selected tab", 4, 38, len(name) * 10, 2, WHITE))
+        nodes.append(frame(name, x, 18, w, 46, layers, CLEAR, 4, name))
+        x += w + 11
+    nodes.append(
         frame(
             "Search library",
             1178,
@@ -275,12 +277,11 @@ def header(active):
             49,
             44,
             [icon("search", 14, 10, 22, WHITE)],
-            PANEL,
-            22,
+            CLEAR,
+            8,
             "Search",
-        ),
-        rect("Top rule", 52, 84, 1176, 1, "#303037"),
-    ]
+        )
+    )
     return nodes
 
 
@@ -489,6 +490,7 @@ def build(library, notes, boards, resume, assets, readers=None):
             scoped_boards,
             notes_for(book),
             section,
+            [b for b in books if "fiction" in b.get("genres", [])],
         )
         if reader.get("guide") and section == "Library":
             from chapter_guide import extras

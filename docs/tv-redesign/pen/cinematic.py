@@ -71,7 +71,7 @@ def action(name, x, w, dest, primary=False):
     return btn
 
 
-def book_feature(book, reader, bookmark, art, boards, notes, section):
+def book_feature(book, reader, bookmark, art, boards, notes, section, fiction):
     identifier = book["id"]
     history = any("histor" in g.casefold() for g in book.get("genres", []))
     chapter = bookmark.get("chapter") or next(
@@ -81,6 +81,13 @@ def book_feature(book, reader, bookmark, art, boards, notes, section):
     hero = (art.get("hero") or {}).get("asset") or (
         "history-bindery" if history else None
     )
+    key_art = art.get("hero") or {}
+    if (
+        section == "Home"
+        and key_art.get("featureAsset")
+        and any(p["id"] == key_art.get("featurePerson") for p in art.get("people", []))
+    ):
+        hero = key_art["featureAsset"]
     if hero:
         bg = [
             picture(hero, 0, 0, 1280, 573),
@@ -144,18 +151,75 @@ def book_feature(book, reader, bookmark, art, boards, notes, section):
         from chapter_guide import feature_rail
 
         # The title, reading action and first chapter row share the same viewport.
-        fg = fg[:4]
-        for node, y in zip(fg, [113, 141, 261, 306]):
-            node["y"] = y
+        chapters = [c for p in reader["guide"]["parts"] for c in p["chapters"]]
+        chapter = next(
+            (c for c in chapters if c["start"] <= reader["index"] < c["end"]),
+            chapters[0],
+        )
+        fg = [
+            label(book["author"], 54, 130, 650, PAPER),
+            text(
+                title.upper() if len(title) < 8 else title,
+                48,
+                157,
+                730,
+                size,
+                WHITE,
+                530,
+                True,
+                tracking=7 if len(title) < 8 else -2,
+            ),
+            text(
+                f"{len(chapters)} chapters"
+                + (f"   ·   {progress}% read" if bookmark else ""),
+                54,
+                275,
+                670,
+                19,
+                PAPER,
+            ),
+            text(chapter["teaser"], 54, 310, 615, 20, WHITE, 480),
+        ]
         for name, dest, x, width, primary in [
-            ("Read on TV", "TV read " + identifier, 53, 150, True),
-            ("Inside the book", "Book extras " + identifier, 216, 174, False),
+            (
+                "Resume " + chapter["section"] if bookmark else "Read on TV",
+                "TV read " + identifier,
+                53,
+                219,
+                True,
+            ),
+            (
+                "Book details" if section == "Home" else "Contents",
+                ("Edition " if section == "Home" else "All sections ") + identifier,
+                289,
+                167,
+                False,
+            ),
         ]:
             control = action(name, x, width, dest, primary)
-            control["y"] = 351
+            control["y"] = 387
             fg.append(control)
-        if art.get("people"):
-            fg.append(chip("Explore the cast", 403, 351, 180, "Cast " + identifier))
+        if section == "Home" and fiction:
+            fg.append(
+                text(
+                    "Fiction in your library", 51, 460, 830, 32, WHITE, 680, tracking=-1
+                )
+            )
+            for i, novel in enumerate(fiction[:7]):
+                fg.append(
+                    frame(
+                        novel["display"],
+                        53 + 172 * i,
+                        515,
+                        155,
+                        205,
+                        cover(novel, 0, 0, 155, 205),
+                        CLEAR,
+                        8,
+                        "Edition " + novel["id"],
+                    )
+                )
+            return fg, bg
         return fg + feature_rail(book, reader, bookmark), bg
     entries = []
     if art.get("people"):

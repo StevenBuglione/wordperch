@@ -25,3 +25,18 @@ Deploy `server/tv_workspace.py` with the authenticated Wordperch gateway. Set `W
 The gateway uses its local filesystem for live SQLite. The Synology receives verified, versioned snapshots of the database and Obsidian vault. The database includes saved TV boards and generated images, reading progress, conversations, note receipts, and queued dictations. EPUBs remain in their existing Kavita library or on the device that imported them. [SQLite WAL guidance](https://www.sqlite.org/wal.html)
 
 The hourly `wordperch-nas-backup.timer` on the gateway runs `server/nas_backup.py`. The script copies the live database through SQLite's backup API, verifies the copied database, uploads the archive over SFTP, downloads it to compare hashes, and publishes it by renaming the temporary upload. For a restore drill, extract to a new directory and run `PRAGMA integrity_check` before pointing a test gateway at the recovered database and vault. The recovery point is the most recent successful snapshot.
+
+### 1080p TV emulator on x86-64 Linux
+
+The optional emulator environment includes Google's Android TV 36 image, KVM support on a KVM-enabled host, and the Play Store. Building the expression uses the Android SDK license. Run from the repository root.
+
+```sh
+nix-build android-tv/support/emulator.nix -o /tmp/wordperch-tv-sdk
+export ANDROID_HOME=/tmp/wordperch-tv-sdk/libexec/android-sdk
+export ANDROID_AVD_HOME="${XDG_CONFIG_HOME:-$HOME/.config}/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+/tmp/wordperch-tv-sdk/bin/avdmanager create avd -n Wordperch_TV_1080p -k 'system-images;android-36;android-tv;x86_64' -d tv_1080p
+/tmp/wordperch-tv-sdk/bin/emulator @Wordperch_TV_1080p -gpu software
+```
+
+Create the AVD once. Use arrows and Enter for TV navigation. For Google sign-in with a desktop keyboard, close the emulator and set `hw.keyboard=yes` in that AVD’s `config.ini` before relaunching. The primary interface remains a D-pad. The [design review instructions](../docs/tv-redesign/pen/README.md#review-the-scrolling-library-on-an-android-tv) cover the separate debug activity and workstation preview.

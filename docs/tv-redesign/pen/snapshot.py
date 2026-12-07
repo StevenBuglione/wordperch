@@ -11,6 +11,7 @@ import shutil
 from urllib import request
 from urllib.parse import urlsplit
 
+from browse_catalog import browse_catalog
 from library_design import build
 from chapter_guide import load_guide
 
@@ -104,6 +105,12 @@ def snapshot(base, ca):
     for name, value in [
         ("Wordperch-Kavita.pen", doc),
         ("search.json", search),
+        (
+            "browse.json",
+            browse_catalog(
+                library, notes, boards, resume or {}, available, readers, assets
+            ),
+        ),
         ("chapters.json", chapter_index),
     ]:
         tmp = OUT / (name + ".tmp")

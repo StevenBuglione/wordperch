@@ -1,3 +1,4 @@
+import { makeBrowse, moveBrowse } from "./browse.js";
 import {
   openReader,
   closeReader,
@@ -70,10 +71,11 @@ if (local) {
   document.body.classList.add("library-review");
 }
 function fit() {
-  const scale = Math.min(innerWidth / 1280, innerHeight / 720);
+  const { clientWidth: width, clientHeight: height } = $("#screen");
+  const scale = Math.min(width / 1280, height / 720);
   stage.style.position = "absolute";
-  stage.style.left = (innerWidth - 1280 * scale) / 2 + "px";
-  stage.style.top = (innerHeight - 720 * scale) / 2 + "px";
+  stage.style.left = (width - 1280 * scale) / 2 + "px";
+  stage.style.top = (height - 720 * scale) / 2 + "px";
   stage.style.transformOrigin = "0 0";
   stage.style.transform = "scale(" + scale + ")";
 }
@@ -90,6 +92,19 @@ const chapterIndex = local
       r.ok ? r.json() : {},
     )
   : {};
+const catalog =
+  local &&
+  (await fetch(prefix + "browse.json", { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null));
+const browseRoot = $("#browse");
+const showBrowse =
+  catalog &&
+  makeBrowse(catalog, go, (id) => {
+    currentId = id;
+  });
+if (local)
+  $("#review").hidden = !new URLSearchParams(location.search).has("review");
 const shelfPages = new Map();
 const spotlight = $("#episode-preview");
 const railPages = new Map();
@@ -181,13 +196,18 @@ function resolved(r) {
   if (r === "Boards" && savedBoard) return "Boards saved";
   return r;
 }
-function go(next, restore = "", push = true) {
+function go(next, restore = "", push = true, scroll) {
   closeReader();
   next = resolved(next);
   const board = boards.get(next);
   if (!board) throw Error("Unknown review screen " + next);
   if (push && route && route !== next)
-    history.push({ route, id: currentId, query });
+    history.push({
+      route,
+      id: currentId,
+      query,
+      scroll: browseRoot.hidden ? undefined : browseRoot.scrollTop,
+    });
   clearTimeout(previewTimer);
   clearTimeout(captionTimer);
   const edition = /^(?:TV contents|All sections) (\d+)$/.exec(next)?.[1];
@@ -206,6 +226,22 @@ function go(next, restore = "", push = true) {
   toast.hidden = true;
   results.hidden = true;
   if (next !== "Search") query = "";
+  const rail = railPages.get(next.split(" ")[2])?.find((p) => p.route === next);
+  const episode =
+    rail &&
+    (
+      (restore && rail.cards.find((c) => c.id === restore)) ||
+      (!restore && rail.cards[0])
+    )?.metadata.episode;
+  const browsing = showBrowse && showBrowse(next, restore, episode, scroll);
+  document.body.classList.toggle("in-browse", !!browsing);
+  if (browsing) {
+    controls.replaceChildren();
+    targets = [];
+    $("#announce").textContent = board.name;
+    document.title = board.name + " · Wordperch";
+    return;
+  }
   const src = prefix + "frames/" + board.id + ".webp";
   photo.src = src;
   photo.alt = board.name;
@@ -352,7 +388,7 @@ function back() {
   }
   const prior = history.pop();
   if (prior) {
-    go(prior.route, prior.id, false);
+    go(prior.route, prior.id, false, prior.scroll);
     if (route === "Search" && prior.query) {
       query = prior.query;
       showResults(prior.id);
@@ -551,7 +587,8 @@ document.addEventListener("keydown", (e) => {
   }
   if (arrows[e.key]) {
     e.preventDefault();
-    move(...arrows[e.key]);
+    if (!browseRoot.hidden) moveBrowse(...arrows[e.key]);
+    else move(...arrows[e.key]);
   }
 });
 $("#start").onclick = () => {

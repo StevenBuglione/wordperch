@@ -85,3 +85,21 @@ python snapshot.py "$WORDPERCH_GATEWAY" --ca "$WORDPERCH_CA"
 ```
 
 Rerun the Pen export after refreshing. A title with named or ambiguous chapter boundaries can supply a JSON selection via `--selection`, for example `[{"name":"Part I","starts":[120,3200]}]`. These are exact Wordperch word offsets from the prepared edition. Books without a completed pack retain their full contents. Artwork, chapter evidence, and the source books stay in the private review directory.
+
+## Review the scrolling library on an Android TV
+
+The private preview loads Home, Library, Saved, and book details from `local-library/browse.json`. Refreshing the snapshot updates shelves, artwork, notes and edition-specific bookmarks. The title and chapter shelves use live text and remote focus. Pen supplies the editable compositions and the remaining detail screens. Add `?review=1` to show the scenario picker.
+
+Use an Android TV 1080p virtual device with Google's Android 36 TV system image or a development TV. From the repository root, serve this directory on workstation loopback, install the debug build, and open the dedicated design review. Replace SERIAL with the selected TV from `adb devices -l`. These commands only expose the review to that device.
+
+```sh
+python -m http.server 8246 --bind 127.0.0.1 --directory docs/tv-redesign/pen
+# In another terminal
+adb -s SERIAL install -r android-tv/app/build/outputs/apk/debug/app-debug.apk
+adb -s SERIAL reverse tcp:8246 tcp:8246
+adb -s SERIAL shell am start -n com.wordperch.tv/.DesignReviewActivity
+```
+
+Test Home → Book details → Chapters → a later chapter → Back using the D-pad. The same card should regain focus. Move down to Cast and open a portrait. The design activity exists only in debug builds. Use the regular launcher to review the shipping Compose app.
+
+For TV references, capture each stable browsing state after confirming the foreground activity. Check that the screenshot decodes before filing it. For surfaces that do not return an image, use the publisher's living-room material and label it separately. [Android screen capture](https://developer.android.com/tools/adb#screencap) · [Android TV focus](https://developer.android.com/design/ui/tv/guides/styles/focus-system) · [Apple living-room browsing](https://support.apple.com/guide/tvapp/find-things-to-watch-atvbb35c9fc3/web) · [Netflix's TV design demonstration](https://about.netflix.com/en/news/unveiling-our-innovative-new-tv-experience)
