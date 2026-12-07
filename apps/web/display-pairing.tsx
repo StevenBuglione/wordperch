@@ -1,13 +1,15 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@astryxdesign/core/Button'
 import { Layout, LayoutContent, LayoutHeader, Section, VStack } from '@astryxdesign/core/Layout'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
+import { focusParts } from '../../src/focus'
 import type { components } from './setup.generated'
 
 type Pairing = components['schemas']['DisplayCode']
 type Candidate = components['schemas']['DisplayCandidate']
 type Device = components['schemas']['DisplayDevice']
+type Reading = components['schemas']['DisplayReading']
 
 function send(api: URL, route: string, body: unknown, signal?: AbortSignal) {
   return fetch(new URL(route, api), {
@@ -18,9 +20,14 @@ function send(api: URL, route: string, body: unknown, signal?: AbortSignal) {
 export function DisplayPairing({ api }: { api: URL }) {
   const [pairing, setPairing] = useState<Pairing>()
   const [device, setDevice] = useState<Device>()
+  const [reading, setReading] = useState<Reading>()
   const [checking, setChecking] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const startButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!checking && !device && !pairing) startButton.current?.focus()
+  }, [checking, device, pairing])
   const approvalUrl = new URL('../../reader/', api)
 
   useEffect(() => {
@@ -65,15 +72,26 @@ export function DisplayPairing({ api }: { api: URL }) {
   useEffect(() => {
     if (!device) return
     const abort = new AbortController()
-    const timer = window.setInterval(() => {
-      void fetch(new URL('display', api), {signal: abort.signal}).then(response => {
-        if (response.status === 401) {
+    let timer: number
+    const update = async () => {
+      try {
+        const status = await fetch(new URL('display', api), {signal: abort.signal})
+        if (status.status === 401) {
           setDevice(undefined)
+          setReading(undefined)
           setError('This display was disconnected. Pair again to continue.')
+          return
         }
-      }).catch(() => {})
-    }, 5000)
-    return () => { window.clearInterval(timer); abort.abort() }
+        if (!status.ok) throw new Error()
+        const reading = await fetch(new URL('display/reading', api), {signal: abort.signal})
+        setReading(reading.status === 200 ? await reading.json() as Reading : undefined)
+      } catch {
+        if (!abort.signal.aborted) setReading(undefined)
+      }
+      if (!abort.signal.aborted) timer = window.setTimeout(() => void update(), 3000)
+    }
+    void update()
+    return () => { window.clearTimeout(timer); abort.abort() }
   }, [api, device])
 
   async function start() {
@@ -95,24 +113,31 @@ export function DisplayPairing({ api }: { api: URL }) {
       const response = await fetch(new URL('display', api), {method: 'DELETE', signal: AbortSignal.timeout(5000)})
       if (!response.ok) throw new Error()
       setDevice(undefined)
+      setReading(undefined)
     } catch {
       setError('Could not disconnect this display. Try again.')
     }
   }
 
+  const [before, focus, after] = focusParts(reading?.word ?? '')
   return <Layout height="auto" contentWidth={720} header={<LayoutHeader><Heading level={1}>WordPerch TV</Heading></LayoutHeader>}
     content={<LayoutContent><Section><VStack gap={4}>
       {error && <Text role="alert">{error}</Text>}
       {checking ? <Text role="status">Connecting…</Text> : device ? <>
-        <Heading level={2}>Display connected</Heading>
-        <Text>{device.name}</Text>
+        {reading ? <>
+          <Heading level={2}>{reading.title}</Heading>
+          <Text as="p" type="display-2" display="block" justify="center" data-display-word>{before}<strong>{focus}</strong>{after}</Text>
+        </> : <>
+          <Heading level={2}>Display connected</Heading>
+          <Text>{device.name}</Text>
+        </>}
         <Button label="Disconnect display" variant="secondary" onClick={() => void disconnect()} />
       </> : pairing ? <>
         <Heading level={2}>Pair this display</Heading>
         <Text>On your phone, open {approvalUrl.href} and choose Pair a display.</Text>
         <Text type="display-2" data-pairing-code>{pairing.code}</Text>
         <Button label="Cancel" variant="secondary" onClick={() => setPairing(undefined)} />
-      </> : <Button label="Start pairing" onClick={() => void start()} isDisabled={busy} />}
+      </> : <Button label="Start pairing" onClick={() => void start()} isDisabled={busy} ref={startButton} />}
     </VStack></Section></LayoutContent>} />
 }
 
@@ -189,5 +214,51 @@ export function ManageDisplays({ api }: { api: URL }) {
       {devices.map(device => <Button key={device.id} label={`Revoke ${device.name}`} variant="secondary"
         onClick={() => void revoke(device)} />)}
     </>}
+  </VStack>
+}
+
+
+export function ShowOnDisplay({ api, edition, href, offset }: { api: URL; edition: string; href: string; offset: number }) {
+  const [devices, setDevices] = useState<Device[]>()
+  const [message, setMessage] = useState('')
+  const [working, setWorking] = useState(false)
+
+  async function open() {
+    setMessage('')
+    setWorking(true)
+    try {
+      const result = await fetch(new URL('devices', api), {signal: AbortSignal.timeout(5000)})
+      if (!result.ok) throw new Error()
+      setDevices(await result.json() as Device[])
+    } catch {
+      setMessage('Could not load paired displays.')
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  async function show(device: Device) {
+    setWorking(true)
+    setMessage('')
+    try {
+      const result = await send(api, `editions/${encodeURIComponent(edition)}/display`,
+        {deviceId: device.id, href, offset}, AbortSignal.timeout(5000))
+      if (!result.ok) throw new Error()
+      setDevices(undefined)
+      setMessage(`Position shared with ${device.name}.`)
+    } catch {
+      setMessage('Could not share this position. Check that the display is paired.')
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  return <VStack gap={2}>
+    <Button label={devices ? 'Close display picker' : 'Show current word on TV'} variant="ghost" isDisabled={working}
+      onClick={() => devices ? setDevices(undefined) : void open()} />
+    {devices?.length === 0 && <Text>Pair a display from Library first.</Text>}
+    {devices?.map(device => <Button key={device.id} label={`Show on ${device.name}`} variant="secondary" isDisabled={working}
+      onClick={() => void show(device)} />)}
+    {message && <Text role="status">{message}</Text>}
   </VStack>
 }

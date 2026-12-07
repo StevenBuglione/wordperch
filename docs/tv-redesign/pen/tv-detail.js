@@ -364,6 +364,9 @@ export function renderDetail({
       const connect = button("Connect", "connect", () =>
         action("connect", { address: address.value, key: key.value }), "wp-primary");
       form.append(connect);
+      form.append(button("Pair with WordPerch 2.0", "connect-v2", () =>
+        action("pair-v2-display", { address: address.value })));
+
       page.append(form);
       form.hidden = Boolean(catalog.connection?.connected && !catalog.connection?.error);
       if (form.hidden) {

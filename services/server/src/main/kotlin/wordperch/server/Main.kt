@@ -389,6 +389,14 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
                 call.privateResponse()
                 call.respond(display)
             }
+            get("/api/v2/display/reading") {
+                val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches)
+                    ?: throw ReaderFailure("sign_in_required")
+                val reading = library.readDisplay(token)
+                call.privateResponse()
+                if (reading == null) call.respond(HttpStatusCode.NoContent) else call.respond(reading)
+            }
             delete("/api/v2/display") {
                 if (!call.trustedMutation(config)) return@delete
                 val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches)
@@ -572,6 +580,16 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
                     call.response.header(HttpHeaders.ETag, "\"${original.sha256}\"")
                     call.respond(LocalPathContent(original.path, ContentType.parse("application/epub+zip")))
                 }
+            }
+            post("/api/v2/editions/{edition}/display") {
+                if (!call.trustedMutation(config)) return@post
+                val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                val input = call.sourceRequest<DisplayReadingInput>("invalid_display_request") ?: return@post
+                if (!uuidFormat.matches(input.deviceId) || input.href.length !in 1..1024)
+                    throw ReaderFailure("invalid_display_request")
+                library.sendDisplayReading(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]), input)
+                call.privateResponse()
+                call.respond(HttpStatusCode.NoContent)
             }
             route("/api/v2/editions/{edition}/checkpoint-recovery") {
                 post("/export") {

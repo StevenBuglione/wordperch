@@ -171,6 +171,37 @@
         }
       }
     },
+    "/api/v2/display/reading": {
+      "get": {
+        "operationId": "displayReading",
+        "responses": {
+          "200": {"description": "Authorized reading position", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayReading"}}}},
+          "204": {"description": "No shared position"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/editions/{edition}/display": {
+      "parameters": [{"in": "path", "name": "edition", "required": true, "schema": {"type": "string"}}],
+      "post": {
+        "operationId": "shareReadingWord",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayReadingInput"}}}},
+        "responses": {
+          "204": {"description": "Shared to the selected display"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display": {
       "get": {
         "operationId": "currentDisplay",
@@ -836,6 +867,13 @@
       "CheckpointRecoveryPreview": {
         "type": "object", "required": ["sourceGeneration", "href", "offset"],
         "properties": {"sourceGeneration": {"type": "integer"}, "href": {"type": "string"}, "offset": {"type": "integer"}}
+      },
+      "DisplayReadingInput": {
+        "type": "object", "required": ["deviceId","href","offset"],
+        "properties": {"deviceId": {"type": "string", "format": "uuid"}, "href": {"type": "string"}, "offset": {"type": "integer"}}
+      },
+      "DisplayReading": {
+        "type": "object", "required": ["title","word"], "properties": {"title": {"type": "string"}, "word": {"type": "string"}}
       },
       "DisplayRequest": {
         "type": "object", "required": ["name"], "properties": {"name": {"type": "string", "maxLength": 64}}

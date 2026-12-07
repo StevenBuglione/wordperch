@@ -367,6 +367,26 @@ internal class Library(
         }
     }
 
+    suspend fun sendDisplayReading(token: String?, edition: String, input: DisplayReadingInput) {
+        val grant = grant(token)
+        withNamedEdition(grant, edition) { db, user, title ->
+            shareReading(db, user, edition, title, grant.session, input, clock.instant().epochSecond)
+        }
+    }
+
+    suspend fun readDisplay(token: String): DisplayReading? {
+        val attachment = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db -> displayAttachment(db, token, clock.instant().epochSecond) }
+        } ?: return null
+        val grant = grantForDigest(attachment.readerSession)
+        return withEdition(grant, attachment.edition) { db, _ ->
+            val current = displayAttachment(db, token, clock.instant().epochSecond) ?: return@withEdition null
+            if (current.edition != attachment.edition || !current.readerSession.contentEquals(attachment.readerSession))
+                return@withEdition null
+            DisplayReading(current.title, displayWord(db, current.edition, current.href, current.offset))
+        }
+    }
+
     suspend fun exportRecovery(token: String?, edition: String): CheckpointRecoveryCode =
         withEdition(token, edition) { db, user -> exportCheckpointRecovery(db, user, edition, clock.instant().epochSecond) }
 
@@ -415,7 +435,10 @@ internal class Library(
     private suspend fun <T> withEdition(token: String?, edition: String, action: (Connection, String) -> T): T =
         withEdition(grant(token), edition, action)
 
-    private suspend fun <T> withEdition(grant: Grant, edition: String, action: (Connection, String) -> T): T {
+    private suspend fun <T> withEdition(grant: Grant, edition: String, action: (Connection, String) -> T): T =
+        withNamedEdition(grant, edition) { db, user, _ -> action(db, user) }
+
+    private suspend fun <T> withNamedEdition(grant: Grant, edition: String, action: (Connection, String, String) -> T): T {
         val id = withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db ->
                 db.prepareStatement("SELECT series_id FROM reading_edition WHERE id=?").use {
@@ -424,13 +447,14 @@ internal class Library(
                 }
             }
         } ?: throw ReaderFailure("book_not_found")
-        withBook(grant, id) { _, _, _, account ->
+        val title = withBook(grant, id) { _, row, _, account ->
             if (!account.canDownload()) throw ReaderFailure("download_denied")
+            row.name
         }
         return withContext(Dispatchers.IO) {
             store.transaction { db ->
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
-                action(db, grant.id)
+                action(db, grant.id, title)
             }
         }
     }
@@ -553,8 +577,11 @@ internal class Library(
 
     private suspend fun grant(token: String?): Grant {
         if (token == null || !Regex("[A-Za-z0-9_-]{43}").matches(token)) throw ReaderFailure("sign_in_required")
-        val digest = verifier(token)
-        return withContext(Dispatchers.IO) {
+        return grantForDigest(verifier(token))
+    }
+
+    private suspend fun grantForDigest(digest: ByteArray): Grant =
+        withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db ->
                 db.prepareStatement("""
                     SELECT r.id,r.upstream_id,r.name,r.key_ciphertext,r.upstream_created_utc
@@ -572,7 +599,6 @@ internal class Library(
                 }
             }
         }
-    }
 
     private fun scope(id: String, upstreamId: Int) = "$connection/$id/$upstreamId".encodeToByteArray()
 

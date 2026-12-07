@@ -37,16 +37,33 @@ class MainActivity : ComponentActivity() {
         val reviewAddress = address ?: review?.getString("address", null)
         val access = if (BuildConfig.DEBUG) intent.getStringExtra("testAccess") else null
         setContent {
-            Workspace(reviewAddress ?: prefs.getString("gateway", BuildConfig.PILOT_GATEWAY).orEmpty(), access.orEmpty(), displayId) {
-                review?.edit()?.remove("address")?.apply()
-                prefs.edit().putString("gateway", it).apply()
-            }
+            var displayAddress by remember { mutableStateOf(
+                (if (BuildConfig.DEBUG) intent.getStringExtra("testDisplay") else null)
+                    ?: prefs.getString("v2-display-address", null)
+            ) }
+            val activeDisplay = displayAddress?.takeIf { displayUrl(it) != null }
+            if (activeDisplay != null) DisplayWeb(activeDisplay) {
+                displayAddress = null
+                prefs.edit().remove("v2-display-address").apply()
+            } else Workspace(reviewAddress ?: prefs.getString("gateway", BuildConfig.PILOT_GATEWAY).orEmpty(), access.orEmpty(), displayId,
+                rememberAddress = {
+                    review?.edit()?.remove("address")?.apply()
+                    prefs.edit().putString("gateway", it).apply()
+                },
+                openDisplay = {
+                    prefs.edit().putString("v2-display-address", it).apply()
+                    displayAddress = it
+                },
+            )
         }
     }
 }
 
 @Composable
-private fun Workspace(initialAddress: String, initialToken: String, displayId: String, rememberAddress: (String) -> Unit) {
+private fun Workspace(
+    initialAddress: String, initialToken: String, displayId: String,
+    rememberAddress: (String) -> Unit, openDisplay: (String) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     var gateway by remember { mutableStateOf(runCatching { Gateway(initialAddress, initialToken) }.getOrNull()) }
     var address by remember { mutableStateOf(initialAddress) }
@@ -220,6 +237,12 @@ private fun Workspace(initialAddress: String, initialToken: String, displayId: S
         val server = gateway
         val currentBoard = board
         when (name) {
+            "pair-v2-display" -> {
+                val entered = runCatching { JSONObject(raw).optString("address").trim() }.getOrNull() ?: return
+                if (displayUrl(entered) == null) dataError = "Enter the private WordPerch server HTTPS address."
+                else openDisplay(entered)
+            }
+
             "note-back" -> {
                 val destination = raw.trim('"')
                 if (notes.any { destination == "Note ${it.id}" } && webRoute == "$destination source") {
