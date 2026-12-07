@@ -22,12 +22,16 @@ const leaseDuration = 8 * 60 * 60 * 1000
 const maxBooks = 12
 const maxTextUnits = 12 * 1024 * 1024
 
+async function record(api: URL): Promise<OfflineProfile | undefined> {
+  return await access('readonly', store => store.get(api.href)) as OfflineProfile | undefined
+}
+
 async function read(api: URL): Promise<OfflineProfile | undefined> {
-  const found = await access('readonly', store => store.get(api.href)) as OfflineProfile | undefined
+  const found = await record(api)
   return found && found.expires > Date.now() ? found : undefined
 }
 
-function change(api: URL, update: (current?: OfflineProfile) => OfflineProfile | undefined) {
+function change(api: URL, update: (current?: OfflineProfile) => OfflineProfile | undefined, includeExpired = false) {
   let error: unknown
   return access('readwrite', store => {
     error = undefined
@@ -35,7 +39,7 @@ function change(api: URL, update: (current?: OfflineProfile) => OfflineProfile |
     request.onsuccess = () => {
       try {
         const current = request.result as OfflineProfile | undefined
-        const next = update(current && current.expires > Date.now() ? current : undefined)
+        const next = update(current && (includeExpired || current.expires > Date.now()) ? current : undefined)
         if (next) store.put(next, api.href)
       } catch (problem) {
         error = problem
@@ -47,14 +51,15 @@ function change(api: URL, update: (current?: OfflineProfile) => OfflineProfile |
   })
 }
 
-export async function cachedReader(api: URL): Promise<Reader | undefined> {
-  return (await read(api))?.reader
+export async function cachedReaderLease(api: URL): Promise<{reader: Reader; expires: number} | undefined> {
+  const profile = await record(api)
+  return profile && {reader: profile.reader, expires: profile.expires}
 }
 
 export function rememberReader(api: URL, reader: Reader) {
   return change(api, current => ({
     reader, expires: Date.now() + leaseDuration, books: current?.reader.id === reader.id ? current.books : [],
-  }))
+  }), true)
 }
 
 export async function savedBooks(api: URL, reader: Reader): Promise<OfflineBook[]> {

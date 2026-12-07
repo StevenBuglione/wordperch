@@ -572,7 +572,11 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
                         os.kill(process.pid, signal.SIGCONT)
             # Chromium already exercises a disconnected browser in the routine suite.
             # Process suspension uses a bounded browser fetch timeout in the optional run.
-            browser_args = [wp.origin + "/reader/", bob_key, None, None, os.environ.get("WORDPERCH_VERIFY_OFFLINE_CONFLICT") == "1"]
+            browser_args = [
+                wp.origin + "/reader/", bob_key, None, None,
+                os.environ.get("WORDPERCH_VERIFY_OFFLINE_CONFLICT") == "1",
+                os.environ.get("WORDPERCH_VERIFY_OFFLINE_EXPIRY") == "1",
+            ]
             worker = None
             if restart_mode in ("1", "restart"):
                 browser_args[2] = str(marker)

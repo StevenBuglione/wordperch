@@ -11,7 +11,7 @@ import { themes } from '../../src/astryx-themes'
 import { ReaderShelf } from './shelf'
 import { ConfigureLibrary } from './configure-library'
 import { InviteReader } from './invite-reader'
-import { cachedReader } from './offline'
+import { cachedReaderLease } from './offline'
 import type { components } from './setup.generated'
 
 type SetupState = components['schemas']['SetupStatus']['state'] | 'checking' | 'unreachable'
@@ -57,7 +57,7 @@ function SetupPage() {
       }
     } catch {
       setState('unreachable')
-      if (await cachedReader(api).catch(() => undefined)) { setLibrary(true); setOffline(true) }
+      if (await cachedReaderLease(api).catch(() => undefined)) { setLibrary(true); setOffline(true) }
     }
   }
 

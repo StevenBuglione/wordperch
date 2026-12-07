@@ -6,7 +6,7 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { readSection, sectionIndex, type OpenSection } from './reading-blocks'
 import { publishCheckpoint } from './checkpoint-client'
-import { applyCheckpointResult, cachedReader, rememberReader, removeOfflineReader, savedBooks, saveOfflineBook, type OfflineBook, type PendingCheckpoint } from './offline'
+import { applyCheckpointResult, cachedReaderLease, rememberReader, removeOfflineReader, savedBooks, saveOfflineBook, type OfflineBook, type PendingCheckpoint } from './offline'
 import type { components } from './setup.generated'
 
 type Reader = components['schemas']['Reader']
@@ -16,6 +16,8 @@ type Page = components['schemas']['Shelf']
 
 export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: boolean; reconnect: () => void }) {
   const [reader, setReader] = useState<Reader>()
+  const [leaseExpiry, setLeaseExpiry] = useState(0)
+  const [leaseExpired, setLeaseExpired] = useState(false)
   const [checked, setChecked] = useState(false)
   const [key, setKey] = useState('')
   const [invitation, setInvitation] = useState('')
@@ -50,15 +52,19 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
     async function restore() {
       try {
         if (offline) {
-          setReader(await cachedReader(api))
+          const lease = await cachedReaderLease(api)
+          if (abort.signal.aborted) return
+          setLeaseExpiry(lease?.expires ?? 0)
+          setLeaseExpired(Boolean(lease && lease.expires <= Date.now()))
+          setReader(lease && lease.expires > Date.now() ? lease.reader : undefined)
           return
         }
         const response = await fetch(new URL('me', api), {signal: abort.signal})
         if (response.ok) {
           const profile: Reader | components['schemas']['Owner'] = await response.json()
           if (profile.role === 'reader') {
-            setReader(profile)
             await rememberReader(api, profile).catch(() => {})
+            if (!abort.signal.aborted) setReader(profile)
           } else await removeOfflineReader(api).catch(() => {})
         } else if (response.status === 401) {
           if (!abort.signal.aborted) {
@@ -78,6 +84,26 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
     void restore()
     return () => abort.abort()
   }, [api, offline])
+
+  useEffect(() => {
+    if (!offline || leaseExpiry === 0) return
+    function expire() {
+      if (Date.now() < leaseExpiry) return
+      setLeaseExpired(true)
+      setReader(undefined)
+      setDownloads([])
+      setCopy(undefined)
+      setSectionText('')
+      saveRequest.current = null
+    }
+    expire()
+    const timer = window.setTimeout(expire, Math.max(0, leaseExpiry - Date.now()))
+    document.addEventListener('visibilitychange', expire)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', expire)
+    }
+  }, [leaseExpiry, offline])
 
   useEffect(() => {
     if (!reader) return
@@ -280,6 +306,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
 
   async function savePosition() {
     if (!copy || !reader || saving) return
+    if (offline && Date.now() >= leaseExpiry) return
     const resource = copy.sections[spine]
     let request = saveRequest.current
     if (!request || request.href !== resource.href || request.offset !== offset) {
@@ -359,6 +386,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
   }
 
   function openDownload(book: OfflineBook) {
+    if (offline && Date.now() >= leaseExpiry) return
     const position = book.pending ?? book.checkpoint
     const index = position ? book.copy.sections.findIndex(item => item.href === position.href) : -1
     const first = index >= 0 ? index : book.sections.findIndex(Boolean)
@@ -394,6 +422,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
   async function showSection(index: number, at: number) {
     if (!copy || sectionPending || saving || downloading) return
     if (offline) {
+      if (Date.now() >= leaseExpiry) return
       const book = downloads.find(item => item.copy.editionId === copy.editionId)
       if (!book) return
       setSectionText(book.sections[index])
@@ -476,7 +505,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       <Button label="Cancel" variant="ghost" onClick={() => preparation.current?.abort()} />
     </HStack>}
     {!checked && <Text role="status">Checking reader session…</Text>}
-    {checked && !reader && <form onSubmit={event => void signIn(event)}>
+    {checked && !reader && !offline && <form onSubmit={event => void signIn(event)}>
       <VStack gap={2}>
         <Text>Use an Auth Key from your own Kavita account.</Text>
         <TextInput label="Kavita Auth Key" type="password" value={key} onChange={setKey} isRequired autoComplete="off" />
@@ -487,7 +516,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       </VStack>
     </form>}
     {offline && <HStack gap={2} wrap="wrap">
-      <Text role="status">Offline library</Text>
+      <Text role="status">{leaseExpired ? 'Offline access expired. Reconnect to verify your library.' : 'Offline library'}</Text>
       <Button label="Reconnect" onClick={reconnect} />
     </HStack>}
     {reader && <>

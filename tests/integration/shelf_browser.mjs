@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 
-const [url, key, stopFile, setup, compete] = JSON.parse(readFileSync(0, 'utf8'))
+const [url, key, stopFile, setup, compete, expire] = JSON.parse(readFileSync(0, 'utf8'))
 const browser = await chromium.launch({executablePath: process.env.CHROME_BIN || undefined})
 
 async function signIn(page) {
@@ -34,6 +34,7 @@ async function mark(page, word) {
 
 async function exercise() {
   const page = await browser.newPage()
+  if (expire) await page.clock.install()
   await page.goto(url)
   if (setup) {
     await page.getByLabel(setup.recovery ? 'Owner name' : 'Your name').fill('Independent owner')
@@ -88,7 +89,18 @@ async function exercise() {
   await page.getByText('Offline library', {exact: true}).waitFor()
   await page.getByText('Night Crossing', {exact: true}).click()
   await page.getByText('A📖 red bird', {exact: false}).waitFor()
-  await page.getByRole('button', {name: 'Back to library'}).click()
+  if (expire) {
+    await page.clock.fastForward(8 * 60 * 60 * 1000 + 60_000)
+    await page.getByText('Offline access expired.', {exact: false}).waitFor()
+    assert.equal(await page.locator('[data-reading-text]').count(), 0)
+    assert.equal(await page.getByText('Night Crossing', {exact: true}).count(), 0)
+    await page.reload()
+    await page.getByText('Offline access expired.', {exact: false}).waitFor()
+    assert.equal(await page.getByText('Night Crossing', {exact: true}).count(), 0)
+    console.log('The offline lease expired with the reader open, and remained expired after reload.')
+  } else {
+    await page.getByRole('button', {name: 'Back to library'}).click()
+  }
   const second = compete ? await browser.newPage() : undefined
   if (second) {
     await second.goto(url)
@@ -119,6 +131,11 @@ async function exercise() {
   await page.getByRole('button', {name: 'Reconnect'}).click()
   await openCrossing(page)
   await page.getByText('A📖 red bird', {exact: false}).waitFor()
+  if (expire && !compete) {
+    const pendingText = page.getByText('This position has not synced yet.', {exact: false})
+    assert.equal(await pendingText.count(), 0)
+    console.log('The same online account recovered its queued checkpoint after lease expiry.')
+  }
   if (second) {
     await page.getByText('Another device saved a position.', {exact: false}).waitFor()
     await page.reload()
