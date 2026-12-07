@@ -17,7 +17,7 @@ export type OfflineBook = {
 }
 
 export type PendingCheckpoint = { id: string; href: string; offset: number; base?: number }
-type OfflineProfile = {reader: Reader; expires: number; books: OfflineBook[]}
+type OfflineProfile = {reader: Reader; expires: number; books: OfflineBook[]; speed?: number}
 const access = indexedStore('wordperch-v2-offline', 'profiles')
 const leaseDuration = 8 * 60 * 60 * 1000
 const maxBooks = 12
@@ -61,7 +61,20 @@ export function rememberReader(api: URL, reader: Reader) {
   return change(api, current => ({
     reader, expires: current?.reader.id === reader.id ? current.expires : Date.now() + leaseDuration,
     books: current?.reader.id === reader.id ? current.books : [],
+    speed: current?.reader.id === reader.id ? current.speed : undefined,
   }), true)
+}
+
+export async function savedReadingSpeed(api: URL, reader: Reader): Promise<number | undefined> {
+  const profile = await read(api)
+  return profile?.reader.id === reader.id ? profile.speed : undefined
+}
+
+export function saveReadingSpeed(api: URL, reader: Reader, speed: number) {
+  return change(api, current => {
+    if (current?.reader.id !== reader.id) throw new Error('Reader profile unavailable')
+    return {...current, speed}
+  })
 }
 
 export function renewOfflineLease(api: URL, reader: Reader) {

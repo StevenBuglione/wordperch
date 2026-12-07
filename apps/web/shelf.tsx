@@ -7,7 +7,8 @@ import { List, ListItem } from '@astryxdesign/core/List'
 import { readSection, sectionIndex, type OpenSection } from './reading-blocks'
 import { publishCheckpoint } from './checkpoint-client'
 import { SpeedReader } from './speed-reader'
-import { applyCheckpointResult, cachedReaderLease, rememberReader, removeOfflineReader, renewOfflineLease, revokeOfflineEdition, savedBooks, saveOfflineBook, type OfflineBook, type PendingCheckpoint } from './offline'
+import { DEFAULT_WPM } from '../../src/reader'
+import { applyCheckpointResult, cachedReaderLease, rememberReader, removeOfflineReader, renewOfflineLease, revokeOfflineEdition, savedBooks, savedReadingSpeed, saveOfflineBook, saveReadingSpeed, type OfflineBook, type PendingCheckpoint } from './offline'
 import type { components } from './setup.generated'
 
 type Reader = components['schemas']['Reader']
@@ -37,6 +38,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
   const [copy, setCopy] = useState<(Copy & {sections: OpenSection[]})>()
   const [sectionText, setSectionText] = useState('')
   const [speedReading, setSpeedReading] = useState(false)
+  const [startSpeed, setStartSpeed] = useState(DEFAULT_WPM)
   const [sectionPending, setSectionPending] = useState(false)
   const fetchingSection = useRef<AbortController | null>(null)
   const [spine, setSpine] = useState(0)
@@ -477,7 +479,8 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
 
   if (copy && reader) {
     if (speedReading) return <Section>
-      <SpeedReader text={sectionText} offset={offset} saving={saving} status={saveStatus}
+      <SpeedReader text={sectionText} offset={offset} initialWpm={startSpeed} saving={saving} status={saveStatus}
+        onSpeed={wpm => { void saveReadingSpeed(api, reader, wpm).catch(() => setSaveStatus('Could not save the reading speed on this device.')) }}
         onPause={position => void savePosition(position)} onDone={position => {
           setOffset(position)
           setSpeedReading(false)
@@ -508,7 +511,10 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
         <Button label="Mark selected word" variant="ghost" onClick={chooseSelectedWord} isDisabled={saving || sectionPending || downloading} />
         <Button label="Speed reader" variant="secondary" onClick={() => {
           setSaveStatus('')
-          setSpeedReading(true)
+          void savedReadingSpeed(api, reader).catch(() => undefined).then(value => {
+            setStartSpeed(value ?? DEFAULT_WPM)
+            setSpeedReading(true)
+          })
         }}
           isDisabled={saving || sectionPending || downloading || !sectionText} />
         <Button label="Save reading position" onClick={() => void savePosition()}

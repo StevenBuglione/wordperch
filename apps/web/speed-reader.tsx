@@ -7,9 +7,11 @@ import { focusParts } from '../../src/focus'
 import { createReader, DEFAULT_WPM, clampWpm, type ReaderState } from '../../src/reader'
 import { readingWords } from '../../src/words'
 
-export function SpeedReader({ text, offset, onDone, onPause, saving, status }: {
+export function SpeedReader({ text, offset, initialWpm, onSpeed, onDone, onPause, saving, status }: {
   text: string
   offset: number
+  initialWpm: number
+  onSpeed: (wpm: number) => void
   onDone: (offset: number) => void
   onPause: (offset: number) => void
   saving: boolean
@@ -18,10 +20,10 @@ export function SpeedReader({ text, offset, onDone, onPause, saving, status }: {
   const words = useMemo(() => readingWords(text), [text])
   const model = useMemo(() => {
     const index = words.tokens.findIndex(token => token.end > offset)
-    return createReader(words, {resume: {index: index >= 0 ? index : words.tokens.length - 1, paused: true}})
-  }, [words, offset])
+    return createReader(words, {wpm: initialWpm, resume: {index: index >= 0 ? index : words.tokens.length - 1, paused: true}})
+  }, [words, offset, initialWpm])
   const [state, setState] = useState(() => model.getState())
-  const [wpm, setWpm] = useState(String(DEFAULT_WPM))
+  const [wpm, setWpm] = useState(String(initialWpm))
   const next = useRef<number | undefined>(undefined)
 
   function update(value: ReaderState) {
@@ -72,6 +74,7 @@ export function SpeedReader({ text, offset, onDone, onPause, saving, status }: {
       const limit = clampWpm(wpm.trim() ? Number(wpm) : DEFAULT_WPM)
       setWpm(String(limit))
       update(model.actions.setWpm(limit))
+      onSpeed(limit)
     }}><HStack gap={2} wrap="wrap" vAlign="end">
       <TextInput label="Words per minute" inputMode="numeric" value={wpm} onChange={setWpm} />
       <Button label="Set speed" type="submit" variant="secondary" />
