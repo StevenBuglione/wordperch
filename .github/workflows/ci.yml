@@ -23,5 +23,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Test and build
         run: npm run check
-      - name: Test the library service
-        run: python3 server/test_flowread.py
+      - name: Check the built phone UI
+        run: npx --no-install astryx doctor --built dist
+      - name: Test the gateway, assistant, notes and TV
+        run: python3 -m unittest discover -s server

@@ -1,5 +1,6 @@
 """Turn one short G2 microphone clip into text on the library server."""
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import threading
@@ -11,6 +12,11 @@ MAX_ASSISTANT_BYTES = SAMPLE_RATE * 2 * 14
 MIN_CLIP_BYTES = SAMPLE_RATE * 2 // 4
 TRANSCRIBER = threading.BoundedSemaphore(1)
 CONVERSATION_TRANSCRIBER = threading.BoundedSemaphore(1)
+
+
+def spoken_text(decoded):
+    # whisper.cpp can emit a decoder marker for silence inside an otherwise valid clip.
+    return " ".join(re.sub(r"\[BLANK_AUDIO\]", " ", decoded, flags=re.I).split())
 
 
 def transcribe(pcm, executable, model, *, dictation=False, assistant=False):
@@ -35,7 +41,7 @@ def transcribe(pcm, executable, model, *, dictation=False, assistant=False):
                 args.extend(("-ac",str(max(320,(len(pcm) + 639) // 640 + 64)),"-nf","-bs","1","-bo","1"))
             subprocess.run(args, cwd=temporary, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                            stderr=subprocess.DEVNULL, check=True, timeout=900 if dictation else 20)
-            return " ".join(result.with_suffix(".txt").read_text(encoding="utf-8").split())[:32000 if dictation else 1000 if assistant else 160]
+            return spoken_text(result.with_suffix(".txt").read_text(encoding="utf-8"))[:32000 if dictation else 1000 if assistant else 160]
     finally:
         TRANSCRIBER.release()
 

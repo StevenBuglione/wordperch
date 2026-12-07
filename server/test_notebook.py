@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 from uuid import uuid4
 from dictations import Dictations, MIN_CLIP_BYTES
+from voice import spoken_text
 from notebook import AssistantError, assistant_options, Vault, assistant, chapter_quiz, quiz_excerpt
 
 
@@ -77,6 +78,10 @@ class VaultRoundTrip(unittest.TestCase):
 
 
 class RecordingJobs(unittest.TestCase):
+    def test_whisper_silence_marker_is_not_a_note(self):
+        self.assertEqual(spoken_text(" [BLANK_AUDIO]\n[BLANK_AUDIO] "), "")
+        self.assertEqual(spoken_text("[BLANK_AUDIO] Keep the [draft] here."), "Keep the [draft] here.")
+
     @patch("dictations.threading.Thread.start")
     def test_restarted_job_deduplicates_and_clears_audio(self, _thread):
         with tempfile.TemporaryDirectory() as temp:

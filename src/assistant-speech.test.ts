@@ -4,14 +4,17 @@ import type { Gateway } from './kavita'
 
 afterEach(() => {vi.useRealTimers(); vi.unstubAllGlobals()})
 
-it('uses the live connection for transcription and only unmutes when Wordperch supplies an answer', async () => {
+it.each([true, false])('uses the microphone session for transcription and verifies reply playback (audio track attached: %s)', async hasTrack => {
   vi.useFakeTimers()
   vi.stubGlobal('window',globalThis)
-  let output!: {muted:boolean}
+  let output!: {muted:boolean; currentTime:number}
   vi.stubGlobal('Audio',class {
+    currentTime = 0
     muted = false
     paused = false
     constructor() {output = this}
+    getAttribute() {return null}
+    async play() {}
     pause() {}
   })
   vi.stubGlobal('AudioContext',class {
@@ -29,7 +32,13 @@ it('uses the live connection for transcription and only unmutes when Wordperch s
     addTrack() {}
     async createOffer() {return this.localDescription}
     async setLocalDescription() {}
-    async setRemoteDescription() {}
+    ontrack?: (event: unknown) => void
+    async setRemoteDescription() {
+      if (hasTrack) {
+        const track = {kind:'audio',readyState:'live',enabled:true,muted:false}
+        this.ontrack?.({track,streams:[{getAudioTracks:() => [track]}]})
+      }
+    }
     async getStats() {return new Map()}
     close() {}
   })
@@ -39,10 +48,12 @@ it('uses the live connection for transcription and only unmutes when Wordperch s
   const emit = (data:unknown) => events.dispatchEvent(new MessageEvent('message',{data:JSON.stringify(data)}))
   const speakLive = vi.fn(async () => {
     expect(output.muted).toBe(false)
+    output.currentTime = .2
     emit({type:'output_transcript.added',item:{text:'The keeper guided the ferry.'}})
     emit({type:'turn.done',turn:{role:'assistant'}})
   })
-  const speech = createGPTSpeech(() => ({startLiveVoice,endLiveVoice,speakLive}) as unknown as Gateway,trace)
+  const voiceReply = vi.fn().mockRejectedValue(new Error('Media unavailable'))
+  const speech = createGPTSpeech(() => ({startLiveVoice,endLiveVoice,speakLive,voiceReply}) as unknown as Gateway,trace)
   const controller = new AbortController()
   speech.begin(controller.signal)
   await vi.advanceTimersByTimeAsync(100)
@@ -56,8 +67,13 @@ it('uses the live connection for transcription and only unmutes when Wordperch s
   const progress = vi.fn()
   const guide = new AbortController()
   const spoken = speech.speak('The keeper guided the ferry.',guide.signal,progress,controller.signal)
-  await vi.advanceTimersByTimeAsync(500)
-  expect(await spoken).toBe(true)
+  await vi.advanceTimersByTimeAsync(1800)
+  expect(await spoken).toBe(hasTrack)
+  expect(voiceReply).toHaveBeenCalledTimes(hasTrack ? 0 : 1)
+  if (!hasTrack) {
+    controller.abort()
+    return
+  }
   expect(progress).toHaveBeenCalledWith(.98)
   expect(output.muted).toBe(true)
   expect(endLiveVoice).not.toHaveBeenCalled()

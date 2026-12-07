@@ -389,7 +389,7 @@ export function createGPTSpeech(gateway: () => Gateway | null, trace?: Diagnosti
     const server = gateway()
     if (!server || signal.aborted) return false
     if (backgrounded() || typeof RTCPeerConnection === 'undefined') return playMediaReply(server,text,signal,progress)
-    let started = 0
+    let mediaAdvanced = false
     let reply: typeof requestedReply
     try {
       const {id} = await (active?.signal === connectionSignal ? active.ready : open(server,connectionSignal))
@@ -401,7 +401,8 @@ export function createGPTSpeech(gateway: () => Gateway | null, trace?: Diagnosti
         await delay(Math.min(2400,(active.nextAudio - context.currentTime) * 1000 + 180),signal)
       }
       const start = performance.now()
-      started = start
+      const initialStream = output.srcObject
+      const initialTime = output.currentTime
       requestedAt = start
       reply = {signal:connectionSignal,stop:signal,received:0,length:Math.max(1,text.length),progress}
       requestedReply = reply
@@ -411,8 +412,17 @@ export function createGPTSpeech(gateway: () => Gateway | null, trace?: Diagnosti
       const words = text.trim().split(/\s+/).length
       const deadline = start + Math.min(42000,5500 + words * 480)
       while (performance.now() < deadline) {
+        const stream = output.srcObject as MediaStream | null
+        const trackReady = stream?.getAudioTracks().some(track => track.readyState === 'live' && track.enabled && !track.muted)
+        if (!mediaAdvanced && trackReady && !output.paused && !output.muted &&
+            output.currentTime > (stream === initialStream ? initialTime : 0)) {
+          mediaAdvanced = true
+          trace?.('realtime.reply-playing',{route:'webrtc',duration:Math.round(performance.now()-start)})
+        }
         if (heard < start && performance.now() - start > 6500) throw new Error('Realtime audio did not arrive.')
-        if (ended >= start && heard >= start) {
+        if (ended >= start && heard >= start && !mediaAdvanced && performance.now() - ended > 1200)
+          throw new Error('Realtime reply had no advancing audio track.')
+        if (ended >= start && heard >= start && mediaAdvanced) {
           await delay(450,signal)
           if (output.paused) throw new Error('Realtime playback is paused.')
           return true
@@ -420,15 +430,14 @@ export function createGPTSpeech(gateway: () => Gateway | null, trace?: Diagnosti
         if (heard >= start && performance.now() - heard > Math.max(2200,words * 370)) break
         await delay(120,signal)
       }
-      if (heard >= start && !output.paused) return true
+      if (heard >= start && mediaAdvanced && !output.paused) return true
       throw new Error('Realtime audio did not play.')
     } catch (error) {
       if (signal.aborted) return false
-      const needsFallback = !started || heard < started || audio?.paused
       trace?.('realtime.reply-failed',{code:error instanceof Error ? error.name : undefined,paused:audio?.paused,
         reason:heard >= requestedAt ? 'audio-playback' : 'no-audio-events'})
       if (active?.signal === connectionSignal) active.dispose()
-      if (needsFallback) return playMediaReply(server,text,signal,progress)
+      if (!mediaAdvanced && !muted) return playMediaReply(server,text,signal,progress)
       return false
     }
     finally {

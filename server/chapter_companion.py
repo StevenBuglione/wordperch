@@ -7,7 +7,7 @@ import unicodedata
 
 MAX_PASSAGES = 120
 MAX_TEXT = 96_000
-BOARD_FORMAT = 5
+BOARD_FORMAT = 6
 RELATIONSHIPS = ("parent", "sibling", "partner", "family", "ally", "rival", "member", "commands", "companion")
 
 
@@ -127,12 +127,12 @@ def cache_key(packet, kind, question):
     for passage in packet["passages"]:
         digest.update(str(passage["start"]).encode())
         digest.update(b"\0")
+        digest.update(passage["text"].encode())
+        digest.update(b"\0")
     for anchor in packet.get("anchors",[]):
         digest.update(str(anchor["start"]).encode())
         digest.update(b"\0")
         digest.update(anchor["text"].encode())
-        digest.update(b"\0")
-        digest.update(passage["text"].encode())
         digest.update(b"\0")
     return digest.hexdigest()[:32]
 

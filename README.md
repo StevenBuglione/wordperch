@@ -23,7 +23,7 @@ Use Node 24, npm, and Python 3.9 or later. The optional devenv configuration pin
 ```sh
 npm ci
 npm run check
-python3 server/test_flowread.py
+python3 -m unittest discover -s server
 ```
 
 Run `npm run dev` to try the phone reader in a browser with a local EPUB. Fresh installs start without a remote library connection. To connect the standalone reader, go to **Settings → Library connection**, enter your own Wordperch gateway URL, and supply an access key if your gateway requires it.

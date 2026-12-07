@@ -243,6 +243,25 @@ def passage_walkthrough(packet):
     return scene
 
 
+def character_quote(text, match):
+    # Keep the exact EPUB substring so the reader can reopen the citation.
+    boundaries = list(re.finditer(r"(?<=[.!?])\s+|\n+", text))
+    start = max((edge.end() for edge in boundaries if edge.end() <= match.start()), default=0)
+    end = next((edge.start() for edge in boundaries if edge.start() >= match.end()), len(text))
+    if end - start < 10:
+        end = next((edge.start() for edge in boundaries if edge.start() > end), len(text))
+        if end - start < 10:
+            start = max((edge.end() for edge in boundaries if edge.end() < start), default=0)
+    if end - start > 380:
+        start = max(start, match.start() - 120)
+        end = min(end, match.end() + 170)
+        while start < match.start() and start and not text[start - 1].isspace():
+            start += 1
+        while end > match.end() and end < len(text) and not text[end].isspace():
+            end -= 1
+    return text[start:end].strip()
+
+
 def character_index(packet, question):
     rules = (
         'Build a cast list from the bounded book passages only. No relationships, roles, motives, descriptions, '
@@ -271,7 +290,7 @@ def character_index(packet, question):
             match = pattern.search(text)
             if not match:
                 continue
-            quote = text[max(0, match.start() - 65):match.end() + 105].strip()
+            quote = character_quote(text, match)
             if len(quote) < 10:
                 continue
             node = {"id":f"person-{len(nodes)+1}","title":name,"body":quote,"source":passage["id"],"quote":quote}

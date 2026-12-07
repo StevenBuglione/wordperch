@@ -5,7 +5,7 @@ from zipfile import ZipFile
 from pathlib import Path
 from unittest.mock import patch
 
-from chapter_companion import build_scene, reading_packet
+from chapter_companion import build_scene, cache_key, reading_packet
 from notebook import Vault
 from reader_epub import chapter_excerpt
 from tv_workspace import Workspace, narrate
@@ -93,6 +93,25 @@ class ChapterCompanionTests(unittest.TestCase):
         self.assertEqual(result["title"], "Characters in these passages")
         self.assertEqual([node["title"] for node in result["nodes"]], ["Mara", "Ada"])
         self.assertTrue(all(not node["parent"] and node["title"] in node["quote"] for node in result["nodes"]))
+
+    def test_cast_quote_uses_sentence_boundaries_and_stays_anchored(self):
+        sentence = "At sunset Mara crossed the harbour with a lantern."
+        text = ("Earlier the watchkeeper patrolled the shore. " * 4 + sentence
+                + " A different thought occurred to the watchkeeper." * 4)
+        packet = reading_packet(dict(edition="test", book="Coast", chapter="Two", cutoff=len(text),
+                                     passages=[dict(start=0, end=len(text), text=text)]))
+        with patch("tv_workspace.companion_model", side_effect=[{"nodes":[]},{"people":[{"name":"Mara"}]}]):
+            node = narrate("characters", packet, "Show the cast")["nodes"][0]
+        self.assertEqual(node["quote"], sentence)
+        self.assertEqual(text[node["position"]:node["position"] + len(sentence)], sentence)
+
+    def test_changing_any_passage_invalidates_the_board_with_or_without_reader_anchors(self):
+        packet = reading_packet(reading())
+        changed = reading_packet(reading())
+        changed["passages"][0]["text"] = FIRST.replace("light", "clock")
+        for anchors in ([], [{"start": 0, "text":"Chapter two"}]):
+            self.assertNotEqual(cache_key(dict(packet, anchors=anchors), "recap", "Recap"),
+                                cache_key(dict(changed, anchors=anchors), "recap", "Recap"))
 
     def test_full_chapter_loads_from_the_verified_edition_across_spine_files(self):
         book = BytesIO()
