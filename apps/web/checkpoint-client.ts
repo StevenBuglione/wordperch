@@ -8,9 +8,11 @@ export type CheckpointResult =
   | { kind: 'conflict'; current?: Saved }
   | { kind: 'retry' }
 
-export async function publishCheckpoint(api: URL, edition: string, request: PendingCheckpoint,
+export async function publishCheckpoint(api: URL, readerId: string, edition: string, request: PendingCheckpoint,
                                         signal?: AbortSignal): Promise<CheckpointResult> {
-  const headers: Record<string, string> = {'Content-Type': 'application/json', 'Idempotency-Key': request.id}
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json', 'Idempotency-Key': request.id, 'WordPerch-Reader': readerId,
+  }
   if (request.base === undefined) headers['If-None-Match'] = '*'
   else headers['If-Match'] = `"${request.base}"`
   const response = await fetch(new URL(`editions/${encodeURIComponent(edition)}/progress`, api), {

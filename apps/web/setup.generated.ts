@@ -668,6 +668,7 @@ export interface operations {
             query?: never;
             header: {
                 "Idempotency-Key": string;
+                "WordPerch-Reader": string;
                 "If-Match"?: string;
                 "If-None-Match"?: string;
             };

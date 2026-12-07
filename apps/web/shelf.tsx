@@ -114,7 +114,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
             const local = await savedBooks(api, activeReader)
             for (const book of local) {
               if (!book.pending || book.conflict || abort.signal.aborted) continue
-              const result = await publishCheckpoint(api, book.copy.editionId, book.pending, abort.signal)
+              const result = await publishCheckpoint(api, activeReader.id, book.copy.editionId, book.pending, abort.signal)
               if (abort.signal.aborted) return
               await applyCheckpointResult(api, activeReader, book.copy.editionId, book.pending.id, result)
             }
@@ -279,7 +279,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
   }
 
   async function savePosition() {
-    if (!copy || saving) return
+    if (!copy || !reader || saving) return
     const resource = copy.sections[spine]
     let request = saveRequest.current
     if (!request || request.href !== resource.href || request.offset !== offset) {
@@ -288,7 +288,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
     }
     if (offline) {
       const book = downloads.find(item => item.copy.editionId === copy.editionId)
-      if (!book || !reader) return
+      if (!book) return
       try {
         const local = {...book, pending: request, conflict: false}
         await saveOfflineBook(api, reader, local)
@@ -302,7 +302,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
     setSaving(true)
     setSaveStatus('')
     try {
-      const result = await publishCheckpoint(api, copy.editionId, request)
+      const result = await publishCheckpoint(api, reader.id, copy.editionId, request)
       if (result.kind === 'conflict') {
         setCheckpoint(result.current)
         saveRequest.current = null

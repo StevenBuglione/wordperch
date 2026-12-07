@@ -132,7 +132,8 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
         }
         exception<ReaderFailure> { call, error ->
             val status = when (error.reason) {
-                "reader_admission_closed", "invitation_invalid_or_expired", "owner_required" -> HttpStatusCode.Forbidden
+                "reader_admission_closed", "invitation_invalid_or_expired", "owner_required",
+                "checkpoint_reader_changed" -> HttpStatusCode.Forbidden
                 "invitation_limit" -> HttpStatusCode.Conflict
                 "book_not_found" -> HttpStatusCode.NotFound
                 "download_denied" -> HttpStatusCode.Forbidden
@@ -445,6 +446,7 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
                     return@put
                 }
                 val operation = call.request.headers["Idempotency-Key"]
+                val principal = call.request.headers["WordPerch-Reader"]
                 val match = call.request.headers[HttpHeaders.IfMatch]
                 val none = call.request.headers[HttpHeaders.IfNoneMatch]
                 val expected = when {
@@ -453,7 +455,8 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
                         match.drop(1).dropLast(1).toIntOrNull()
                     else -> null
                 }
-                if (expected == null || operation == null || !operation.matches(Regex("[A-Za-z0-9_-]{16,100}"))) {
+                if (expected == null || operation == null || !operation.matches(Regex("[A-Za-z0-9_-]{16,100}")) ||
+                    principal == null || !principal.matches(Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"))) {
                     call.error(HttpStatusCode.PreconditionRequired, "checkpoint_preconditions")
                     return@put
                 }
@@ -473,7 +476,7 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
                     return@put
                 }
                 val edition = requireNotNull(call.parameters["edition"])
-                val result = library.writeCheckpoint(call.request.cookies[readerCookie], edition, operation, expected, request)
+                val result = library.writeCheckpoint(call.request.cookies[readerCookie], edition, principal, operation, expected, request)
                 call.privateResponse()
                 when (result) {
                     is CheckpointWrite.Saved -> {

@@ -31,3 +31,5 @@ With `WORDPERCH_VERIFY_OFFLINE_CONFLICT=1`, the Chromium fixture opened an indep
 ## Shared coverage rules
 
 The Kotlin core merges overlapping and adjacent half-open source ranges. Scope advances only through contiguous confirmed text from the start of the resource. A seek alone supplies no range. A skipped interval stops the covered prefix even when later words were acknowledged. The JVM and generated JavaScript run the same UTF-16 fixture, including invalid surrogate splits, blank resources and reversed, empty or incomplete ranges. The coverage API is a pure domain rule. Writing trusted evidence still depends on fenced reading sessions, transactional receipts and end-to-end authorization.
+
+The browser now attaches the local reader ID to each checkpoint mutation, including automatic offline retries. WordPerch compares it with the authenticated session in the operation path. A stale browser tab using a cookie replaced by another reader receives HTTP 403 before storage changes, and the draft remains queued. The stock fixture sends a missing/mismatched reader ID and verifies the original checkpoint is still empty before exercising valid replay.

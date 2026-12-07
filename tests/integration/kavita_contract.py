@@ -423,8 +423,10 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             wp.request(block_path, session=cookies["bob"], status=404)
             wp.request(progress_path, session=cookies["bob"], status=404)
             wp.request(progress_path, session=cookies["alice"], status=204)
-            def checkpoint(offset, *, operation=None, rev=None, status=200):
+            def checkpoint(offset, *, operation=None, rev=None, status=200, principal=profiles["alice"]["id"]):
                 headers = {"Idempotency-Key": operation or token_urlsafe(24)}
+                if principal is not None:
+                    headers["WordPerch-Reader"] = principal
                 if rev is None:
                     headers["If-None-Match"] = "*"
                 else:
@@ -432,6 +434,10 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
                 return wp.request(progress_path, method="PUT", session=cookies["alice"], status=status,
                                   extra_headers=headers, body={"href": "chapter-1.xhtml", "offset": offset})[0]
             operation = token_urlsafe(24)
+            checkpoint(4, status=428, principal=None)
+            wrong_reader = checkpoint(4, status=403, principal=profiles["bob"]["id"])
+            assert wrong_reader["code"] == "checkpoint_reader_changed"
+            wp.request(progress_path, session=cookies["alice"], status=204)
             first = checkpoint(4, operation=operation)
             assert first["revision"] == 1 and first["offset"] == 4
             assert checkpoint(4, operation=operation) == first

@@ -313,12 +313,19 @@ internal class Library(
     suspend fun readCheckpoint(token: String?, edition: String): Checkpoint? =
         withEdition(token, edition) { db, user -> checkpoint(db, user, edition) }
 
-    suspend fun writeCheckpoint(token: String?, edition: String, operation: String, expected: Int,
-                                request: CheckpointRequest): CheckpointWrite =
-        withEdition(token, edition) { db, user -> saveCheckpoint(db, user, edition, operation, expected, request) }
-
-    private suspend fun <T> withEdition(token: String?, edition: String, action: (Connection, String) -> T): T {
+    suspend fun writeCheckpoint(token: String?, edition: String, principal: String, operation: String, expected: Int,
+                                request: CheckpointRequest): CheckpointWrite {
         val grant = grant(token)
+        if (grant.id != principal) throw ReaderFailure("checkpoint_reader_changed")
+        return withEdition(grant, edition) { db, user ->
+            saveCheckpoint(db, user, edition, operation, expected, request)
+        }
+    }
+
+    private suspend fun <T> withEdition(token: String?, edition: String, action: (Connection, String) -> T): T =
+        withEdition(grant(token), edition, action)
+
+    private suspend fun <T> withEdition(grant: Grant, edition: String, action: (Connection, String) -> T): T {
         val id = withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db ->
                 db.prepareStatement("SELECT series_id FROM reading_edition WHERE id=?").use {
@@ -327,7 +334,7 @@ internal class Library(
                 }
             }
         } ?: throw ReaderFailure("book_not_found")
-        withBook(token, id) { _, _, _, account ->
+        withBook(grant, id) { _, _, _, account ->
             if (account.roles.none { it == "Download" || it == "Admin" }) throw ReaderFailure("download_denied")
         }
         return withContext(Dispatchers.IO) {
@@ -338,8 +345,10 @@ internal class Library(
         }
     }
 
-    private suspend fun <T> withBook(token: String?, id: String, action: suspend (String, KavitaSeries, String, KavitaAccount) -> T): T {
-        val grant = grant(token)
+    private suspend fun <T> withBook(token: String?, id: String, action: suspend (String, KavitaSeries, String, KavitaAccount) -> T): T =
+        withBook(grant(token), id, action)
+
+    private suspend fun <T> withBook(grant: Grant, id: String, action: suspend (String, KavitaSeries, String, KavitaAccount) -> T): T {
         val upstreamId = withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db ->
                 db.prepareStatement("SELECT upstream_id FROM library_series WHERE id=? AND connection_id=?").use {

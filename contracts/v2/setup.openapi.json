@@ -204,6 +204,7 @@
         "operationId": "saveCheckpoint",
         "parameters": [
           {"name": "Idempotency-Key", "in": "header", "required": true, "schema": {"type": "string"}},
+          {"name": "WordPerch-Reader", "in": "header", "required": true, "schema": {"type": "string", "format": "uuid"}},
           {"name": "If-Match", "in": "header", "required": false, "schema": {"type": "string"}},
           {"name": "If-None-Match", "in": "header", "required": false, "schema": {"type": "string"}}
         ],
