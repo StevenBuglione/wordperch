@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Wordperch TV · Design review</title>
+    <link rel="stylesheet" href="preview.css" />
+    <script type="module" src="preview.js"></script>
+  </head>
+  <body>
+    <main id="screen" aria-label="Wordperch TV design prototype">
+      <div id="stage" tabindex="-1">
+        <img id="scene" alt="" />
+        <div id="controls"></div>
+        <div id="search-results" hidden></div>
+        <div id="toast" role="status" hidden></div>
+      </div>
+    </main>
+    <p id="announce" class="sr" aria-live="polite"></p>
+    <dialog id="search-box">
+      <form>
+        <label for="query">Search your library</label
+        ><input
+          id="query"
+          type="search"
+          placeholder="Title or author"
+          autocomplete="off"
+        /><small>Search these three review editions by title or author.</small>
+        <div>
+          <button type="button" value="cancel">Cancel</button
+          ><button type="submit">Search</button>
+        </div>
+      </form>
+    </dialog>
+    <details id="review">
+      <summary>Review controls</summary>
+      <div>
+        <p>
+          Use the arrows to move, Enter to choose, and Backspace or Esc to
+          return. All content is fictional. G2, audio, filing and generation are
+          simulated.
+        </p>
+        <label for="scenario">Open a scenario</label
+        ><select id="scenario">
+          <option>Home</option>
+          <option>Library</option>
+          <option>Recap 1</option>
+          <option>Characters</option>
+          <option>Notebook</option>
+          <option>Draft</option>
+          <option>Quiz 1</option>
+          <option>Pending</option>
+          <option>Audio lost</option>
+          <option>Image failed</option>
+          <option>Offline</option>
+          <option>Scope</option></select
+        ><button id="start">Open</button
+        ><button id="restart">Reset review</button>
+      </div>
+    </details>
+    <noscript
+      >This interactive review requires JavaScript. Open Wordperch-TV.pen for
+      the editable designs.</noscript
+    >
+  </body>
+</html>

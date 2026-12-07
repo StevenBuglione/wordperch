@@ -1,0 +1,37 @@
+# Wordperch TV design review
+
+Open [Wordperch-TV.pen](Wordperch-TV.pen) with the Pen editor. It contains 48 editable 16:9 boards and the five original artwork files in [assets](assets). The target is the Sony Android TV. The layout uses the Apple TV conventions of edge-to-edge artwork and directional focus. Selecting a book or character on the TV preserves the word where the reader paused on G2. Voice input stays on the glasses. [Apple’s tvOS design guidance](https://developer.apple.com/design/human-interface-guidelines/designing-for-tvos) · [Focus and selection](https://developer.apple.com/design/human-interface-guidelines/focus-and-selection/)
+
+![Wordperch home with a bookmark on Chapter 4 and the preceding chapter’s recap, cast, quiz and notebook](frames/c38LJR.webp)
+
+## Try the remote
+
+Serve this directory with `python3 -m http.server 8246 --bind 127.0.0.1` and open [the local review](http://127.0.0.1:8246/). Use the arrow keys to focus, Enter to select and Esc or Backspace to go back. Pointer input also works. Review controls in the lower corner opens specific failure scenarios and resets the fixture.
+
+| Journey | What to try |
+| --- | --- |
+| Browse | From Home choose Library. Move right from *The Night Atlas* to *Red Meridian*. After a brief dwell its artwork, author and reading status appear. Press Enter to open it, then Back to return focus to the same book. Search for “Lina” to find an edition by author. |
+| Follow a chapter | From Home choose Chapter recap. Three events explain Chapter 3 while the bookmark remains in Chapter 4. In the timed guide, each caption gets its own scene. A directional key interrupts the automatic progression. Pause guide and Resume guide continue from that event. |
+| Follow the evidence | Choose the second event, **A page is missing**, then Read passage. Draft a note, compare Original words, save it and open Notebook. **The missing page** leads back to the torn-log passage. Both the original dictation and the edited version stay accessible. |
+| Explore a family | Open The cast. Move between Mara and Ada by selecting the relationship, then read its source. Request Mara’s portrait and choose Keep browsing. Its eventual completion leaves the reader on the screen they chose. Save the finished portrait and retrieve it in Boards. |
+| Review and recover | Answer all three quiz questions, including a wrong answer, and open its evidence. Use Review controls to try a lost audio route, an interrupted image request, the cached library or a board beyond the bookmark. Only an explicit scope expansion opens the later chapter passage. |
+
+The browser uses the native Pen exports for the presentation, and the positions and action labels from the editable document for its controls. Changes in focus, input, results, receipts and Back behavior run locally. Search uses the three fictional review editions. The portrait wait and narration clock are simulated. The review saves its note and board flags for the browser tab. Live G2 commands, model output, audible playback, durable filing and real device recovery have their own gates in the [delivery plan](../../product-audit/delivery-plan.md).
+
+## Editing and exporting
+
+The Pen CLI used here was 0.3.22 and the VS Code editor extension was 0.6.86. Open the complete folder so the image fills resolve. The file uses native text, image fills, frames, paths, named color variables and a shared identity component. Each screen carries a stable route in its metadata. Interactive layers carry a destination and accessible label. Shelf tiles can also preview another screen on focus. [Pen installation](https://docs.pen.dev/getting-started/installation) · [CLI reference](https://docs.pen.dev/for-developers/pen-cli)
+
+To refresh the browser review after editing, open the saved document in the Pen CLI from this directory. Inside its interactive shell, export all screen frames to the absolute path of the existing `frames` folder. The browser reads the current document when it loads.
+
+```sh
+pen interactive --in Wordperch-TV.pen
+```
+
+```js
+execute({input: "const boards = Get(Pages()[0].id, {depth:1}).children.filter(n => n.metadata?.type === 'tv-screen'); Export(boards.map(n => n.id), 'webp', '/absolute/path/to/frames', {scale:1, quality:88})"})
+```
+
+## Acceptance before implementation
+
+Review the focus outline and shelf preview from couch distance, confirm the relationship view makes the direction of kinship obvious, and check that the recap interruption feels natural. Transfer approved screens to Compose with native focus semantics, TalkBack labels, responsive text and reduced motion. Keep actual narration on the reading session’s audio route and advance the Sony event on a confirmed spoken segment. The remote and the agent must share the same navigation model. The live hardware acceptance sheet covers optical reading speed, AirPods audibility, cross-device restore and Synology persistence.

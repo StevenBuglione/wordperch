@@ -1,0 +1,224 @@
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #05070a;
+  color: #f4f7fa;
+  font-family: Inter, system-ui, sans-serif;
+}
+button,
+input,
+select {
+  font: inherit;
+}
+#screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+#stage {
+  position: relative;
+  width: 1280px;
+  height: 720px;
+  flex: none;
+  transform-origin: center;
+  outline: none;
+}
+#scene,
+#controls {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#scene {
+  object-fit: cover;
+}
+.target {
+  position: absolute;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  outline: none;
+  color: transparent;
+  cursor: pointer;
+  border-radius: var(--radius, 12px);
+  isolation: isolate;
+}
+.target.focused {
+  z-index: 1;
+}
+.target.focused::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--image);
+  background-size: 1280px 720px;
+  background-position: var(--crop);
+  border-radius: inherit;
+  outline: 3px solid #f3f9fc;
+  outline-offset: 3px;
+  box-shadow: 0 8px 26px #0009;
+  transform: scale(1.025);
+  transition: transform 0.14s ease-out;
+  pointer-events: none;
+}
+#scene.enter {
+  animation: appear 0.17s ease-out;
+}
+@keyframes appear {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+#toast {
+  position: absolute;
+  z-index: 4;
+  right: 62px;
+  bottom: 42px;
+  max-width: 480px;
+  padding: 15px 23px;
+  border-radius: 14px;
+  background: #21312d;
+  color: #effff9;
+  font-size: 21px;
+  box-shadow: 0 4px 26px #0008;
+}
+#review {
+  position: fixed;
+  bottom: 3px;
+  right: 8px;
+  z-index: 6;
+  font-size: 12px;
+  color: #c0ced7;
+  background: #10161ce8;
+  border-radius: 8px;
+  max-width: min(355px, 88vw);
+}
+#review summary {
+  cursor: pointer;
+  padding: 5px 10px;
+}
+#review > div {
+  padding: 0 12px 12px;
+}
+#review label,
+#review select {
+  display: block;
+  margin: 8px 0;
+}
+#review button,
+#review select {
+  padding: 5px;
+  border-radius: 5px;
+  border: 1px solid #62717a;
+  color: white;
+  background: #22313a;
+}
+#review button {
+  margin-right: 7px;
+}
+dialog {
+  border: 1px solid #52636b;
+  border-radius: 22px;
+  width: min(490px, 87vw);
+  background: #172128;
+  color: #f5fafb;
+  padding: 30px;
+}
+dialog::backdrop {
+  background: #060c12ac;
+}
+dialog label {
+  display: block;
+  font-size: 28px;
+  font-weight: 650;
+  margin-bottom: 18px;
+}
+dialog input {
+  width: 100%;
+  padding: 13px;
+  color: inherit;
+  background: #0a1116;
+  border: 1px solid #80929c;
+  border-radius: 10px;
+}
+dialog small {
+  display: block;
+  margin: 13px 0 22px;
+  color: #bfd0d4;
+}
+dialog form > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+dialog button {
+  border: 0;
+  border-radius: 24px;
+  padding: 9px 19px;
+  cursor: pointer;
+}
+#search-results {
+  position: absolute;
+  left: 60px;
+  top: 376px;
+  width: 1160px;
+  height: 320px;
+  background: #0c1015;
+  padding: 8px 0;
+  z-index: 2;
+}
+#search-results h2 {
+  font-size: 24px;
+  margin: 0 0 15px;
+}
+#search-results button {
+  display: inline-flex;
+  align-items: end;
+  margin: 0 16px 0 0;
+  height: 164px;
+  width: 347px;
+  background-size: cover;
+  background-position: center;
+  padding: 16px;
+  border: 0;
+  border-radius: 12px;
+  color: #fff;
+  font-weight: 650;
+  font-size: 22px;
+  text-align: left;
+}
+.found:focus-visible {
+  outline: 4px solid white;
+  outline-offset: 4px;
+}
+#search-results p {
+  font-size: 22px;
+  color: #bdccd2;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+  .target.focused::before {
+    transform: none;
+  }
+}

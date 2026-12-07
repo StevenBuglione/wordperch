@@ -1,5 +1,7 @@
 # Wordperch TV Companion redesign
 
+For the current visual direction, use the [editable Pen design and remote walkthrough](pen/README.md). The earlier reference images below document the original concept. The [audit delivery plan](../product-audit/delivery-plan.md) governs implementation and release acceptance.
+
 December 6, 2026 · Complete implementation plan for approval
 
 Turn the TV into the visual continuation of a Wordperch reading session. Finish a chapter and ask Jeff to walk you through its events on the Sony. Select an event, ask who a character is, and follow their relationships without going past what you've read. Ask Jeff to save a thought and it goes to the right book and chapter automatically. The G2 is the conversational entry point, the paired TV is the visual surface, and the iPhone keeps the reading position, offline captures, and audio route. This plan owns the shared rollout order. Use the existing [glasses assistant design](../assistant-redesign-plan.md) for the reader and R1 flow, and the [Intelligent Notebook design](intelligent-notebook.md) for note types, filing, search, and Obsidian compatibility.

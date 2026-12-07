@@ -1,0 +1,353 @@
+const doc = await fetch("Wordperch-TV.pen").then((response) => {
+  if (!response.ok) throw Error("Could not open the Pen design");
+  return response.json();
+});
+const boards = new Map(
+  doc.children
+    .flatMap((page) => page.children)
+    .filter((n) => n.metadata?.type === "tv-screen")
+    .map((n) => [n.metadata.route, n]),
+);
+const $ = (selector) => document.querySelector(selector);
+const stage = $("#stage"),
+  controls = $("#controls"),
+  photo = $("#scene"),
+  toast = $("#toast"),
+  results = $("#search-results"),
+  searchBox = $("#search-box");
+const books = [
+  ["The Night Atlas", "Eleanor Byrne", "Book", "night-atlas"],
+  ["Red Meridian", "Julian Ashe", "Red Meridian", "red-orbit"],
+  ["The Shape of Waterways", "Lina Morrow", "Waterways", "river"],
+];
+let route = "",
+  targets = [],
+  history = [],
+  currentId = "",
+  jobTimer,
+  toastTimer,
+  previewTimer,
+  pending = false,
+  query = "";
+let captionTimer,
+  guideRunning = false;
+let savedNote = sessionStorage.getItem("wp-review-note") === "yes",
+  savedBoard = sessionStorage.getItem("wp-review-board") === "yes";
+function fit() {
+  const scale = Math.min(innerWidth / 1280, innerHeight / 720);
+  stage.style.position = "absolute";
+  stage.style.left = (innerWidth - 1280 * scale) / 2 + "px";
+  stage.style.top = (innerHeight - 720 * scale) / 2 + "px";
+  stage.style.transformOrigin = "0 0";
+  stage.style.transform = "scale(" + scale + ")";
+}
+addEventListener("resize", fit);
+fit();
+function status(message) {
+  clearTimeout(toastTimer);
+  toast.textContent = message;
+  toast.hidden = false;
+  toastTimer = setTimeout(() => (toast.hidden = true), 2800);
+}
+function positions(node, x = 0, y = 0) {
+  let found = [];
+  for (const item of node.children || []) {
+    const nx = x + (item.x || 0),
+      ny = y + (item.y || 0);
+    if (item.metadata?.type === "tv-action")
+      found.push({ ...item, x: nx, y: ny });
+    else if (item.type !== "ref") found.push(...positions(item, nx, ny));
+  }
+  return found;
+}
+function select(target, preventScroll = true) {
+  if (!target) return;
+  targets.forEach((t) => t.el.classList.toggle("focused", t === target));
+  currentId = target.n.id;
+  target.el.focus({ preventScroll });
+}
+function resolved(r) {
+  if (r === "Library") return "Shelf 1";
+  if (r === "Notebook" && savedNote) return "Notebook saved";
+  if (r === "Boards" && savedBoard) return "Boards saved";
+  return r;
+}
+function go(next, restore = "", push = true) {
+  next = resolved(next);
+  const board = boards.get(next);
+  if (!board) throw Error("Unknown review screen " + next);
+  if (push && route && route !== next)
+    history.push({ route, id: currentId, query });
+  clearTimeout(previewTimer);
+  clearTimeout(captionTimer);
+  const match = /^Recap ([1-3])$/.exec(next);
+  const fromPause = route.startsWith("Pause ");
+  if (match && !/^Recap [1-3]$/.test(route) && !fromPause)
+    guideRunning = push && !restore;
+  if (!match) guideRunning = false;
+  const changed = route !== next;
+  route = next;
+  toast.hidden = true;
+  results.hidden = true;
+  if (next !== "Search") query = "";
+  const src = "frames/" + board.id + ".webp";
+  photo.src = src;
+  photo.alt = board.name;
+  photo.classList.remove("enter");
+  if (changed) {
+    void photo.offsetWidth;
+    photo.classList.add("enter");
+  }
+  controls.replaceChildren();
+  targets = positions(board).map((n) => {
+    const el = document.createElement("button"),
+      t = { n, el };
+    el.className = "target";
+    el.setAttribute("aria-label", n.metadata.label);
+    el.title = n.metadata.label;
+    Object.assign(el.style, {
+      left: n.x + "px",
+      top: n.y + "px",
+      width: n.width + "px",
+      height: n.height + "px",
+    });
+    el.style.setProperty(
+      "--radius",
+      (typeof n.cornerRadius === "number" ? n.cornerRadius : 12) + "px",
+    );
+    el.style.setProperty("--image", "url(" + src + ")");
+    el.style.setProperty("--crop", -n.x + "px " + -n.y + "px");
+    el.onfocus = () => {
+      targets.forEach((v) => v.el.classList.toggle("focused", v === t));
+      currentId = n.id;
+      clearTimeout(previewTimer);
+      if (n.metadata.preview && n.metadata.preview !== route) {
+        previewTimer = setTimeout(() => go(n.metadata.preview, "", false), 210);
+      }
+    };
+    el.onpointermove = () => {
+      if (currentId !== n.id) select(t);
+    };
+    el.onclick = () => {
+      select(t);
+      act(n.metadata.action);
+    };
+    controls.append(el);
+    return t;
+  });
+  const choice =
+    targets.find((t) => t.n.id === restore) ||
+    targets.find((t) => t.n.metadata.initial) ||
+    targets.find((t) => t.n.y > 95) ||
+    targets[0];
+  select(choice);
+  $("#announce").textContent = board.name;
+  document.title = board.name + " · Wordperch review";
+  if (next === "Search" && query) showResults();
+  if (match && (guideRunning || fromPause) && !restore) {
+    guideRunning = true;
+    const n = Number(match[1]);
+    captionTimer = setTimeout(() => {
+      if (route !== next) return;
+      if (n < 3) go("Recap " + (n + 1), "", false);
+      else {
+        guideRunning = false;
+        status("Chapter recap complete");
+      }
+    }, 9500);
+  }
+  if (next === "Pending" && !pending) {
+    pending = true;
+    clearTimeout(jobTimer);
+    jobTimer = setTimeout(() => {
+      pending = false;
+      if (route === "Pending") go("Portrait", "", false);
+      else status("Mara’s portrait is ready. Open it from Characters.");
+      portraitReady = true;
+    }, 3500);
+  }
+}
+let portraitReady = false;
+function back() {
+  if (!results.hidden) {
+    query = "";
+    results.hidden = true;
+    select(targets.find((t) => t.n.metadata.action === "Input"));
+    return;
+  }
+  const prior = history.pop();
+  if (prior) {
+    go(prior.route, prior.id, false);
+    if (route === "Search" && prior.query) {
+      query = prior.query;
+      showResults();
+    }
+  } else go("Home", "", false);
+}
+function act(a) {
+  switch (a) {
+    case "Back":
+      return back();
+    case "Input":
+      $("#query").value = query;
+      searchBox.showModal();
+      $("#query").focus();
+      return;
+    case "Pending":
+      return go(portraitReady ? "Portrait" : "Pending");
+    case "Cancel portrait":
+      clearTimeout(jobTimer);
+      pending = false;
+      portraitReady = false;
+      go("Characters", "", false);
+      return status("Portrait request cancelled");
+    case "Save note":
+      savedNote = true;
+      sessionStorage.setItem("wp-review-note", "yes");
+      go("Filed");
+      return status("Filed in The Night Atlas · Chapter 3 · Ideas");
+    case "Save board":
+      savedBoard = true;
+      sessionStorage.setItem("wp-review-board", "yes");
+      go("Boards");
+      return status("Mara Vale saved to Boards");
+    default:
+      return go(a);
+  }
+}
+function move(dx, dy) {
+  if (guideRunning) {
+    clearTimeout(captionTimer);
+    guideRunning = false;
+  }
+  const from = targets.find((t) => t.n.id === currentId);
+  if (!from) return;
+  const point = (t) => [t.n.x + t.n.width / 2, t.n.y + t.n.height / 2],
+    [x, y] = point(from);
+  const candidates = targets
+    .filter((t) => t !== from)
+    .map((t) => {
+      const [tx, ty] = point(t);
+      const along = (tx - x) * dx + (ty - y) * dy;
+      const cross = Math.abs((ty - y) * dx - (tx - x) * dy);
+      const overlap = dx
+        ? Math.min(from.n.y + from.n.height, t.n.y + t.n.height) -
+          Math.max(from.n.y, t.n.y)
+        : Math.min(from.n.x + from.n.width, t.n.x + t.n.width) -
+          Math.max(from.n.x, t.n.x);
+      return {
+        t,
+        along,
+        score: (overlap > 0 ? 0 : 10000) + along + cross * 0.8,
+      };
+    })
+    .filter((o) => o.along > 1)
+    .sort((a, b) => a.score - b.score);
+  if (candidates.length) select(candidates[0].t);
+}
+function showResults() {
+  results.replaceChildren();
+  results.hidden = false;
+  const matches = books.filter((b) =>
+    query
+      .toLowerCase()
+      .trim()
+      .split(/\s+/)
+      .every((q) => (b[0] + " " + b[1]).toLowerCase().includes(q)),
+  );
+  const heading = document.createElement("h2");
+  heading.textContent =
+    matches.length +
+    " " +
+    (matches.length === 1 ? "match" : "matches") +
+    " for “" +
+    query +
+    "”";
+  results.append(heading);
+  for (const [title, author, dest, asset] of matches) {
+    const b = document.createElement("button");
+    b.className = "found";
+    b.style.backgroundImage =
+      "linear-gradient(transparent,#05080ccc),url(assets/" + asset + ".webp)";
+    b.textContent = title + " · " + author;
+    b.onclick = () => go(dest);
+    results.append(b);
+  }
+  if (!matches.length) {
+    const p = document.createElement("p");
+    p.textContent = "Try another title or author.";
+    results.append(p);
+  }
+  const edit = document.createElement("button");
+  edit.className = "found";
+  edit.style.cssText =
+    "width:auto;height:auto;padding:12px 22px;background:#263037;display:block;margin-top:16px";
+  edit.textContent = "Edit search";
+  edit.onclick = () => act("Input");
+  results.append(edit);
+  results.querySelector("button")?.focus();
+}
+searchBox.querySelector("form").onsubmit = (e) => {
+  e.preventDefault();
+  query = $("#query").value.trim();
+  searchBox.close();
+  if (query) showResults();
+  else go("Search", "", false);
+};
+searchBox.querySelector("[value=cancel]").onclick = () => searchBox.close();
+document.addEventListener("keydown", (e) => {
+  if (searchBox.open || $("#review").open) return;
+  const arrows = {
+    ArrowLeft: [-1, 0],
+    ArrowRight: [1, 0],
+    ArrowUp: [0, -1],
+    ArrowDown: [0, 1],
+  };
+  if (e.key === "Escape" || e.key === "Backspace") {
+    e.preventDefault();
+    back();
+    return;
+  }
+  if (!results.hidden) {
+    if (document.activeElement?.closest("#search-results") && arrows[e.key]) {
+      e.preventDefault();
+      const all = [...results.querySelectorAll("button")],
+        k = all.indexOf(document.activeElement);
+      all[
+        Math.max(
+          0,
+          Math.min(
+            all.length - 1,
+            k + (e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1),
+          ),
+        )
+      ].focus();
+    }
+    return;
+  }
+  if (arrows[e.key]) {
+    e.preventDefault();
+    move(...arrows[e.key]);
+  }
+});
+$("#start").onclick = () => {
+  const r = $("#scenario").value;
+  $("#review").open = false;
+  go(r);
+};
+$("#restart").onclick = () => {
+  sessionStorage.removeItem("wp-review-board");
+  sessionStorage.removeItem("wp-review-note");
+  savedNote = savedBoard = portraitReady = pending = false;
+  clearTimeout(jobTimer);
+  history = [];
+  query = "";
+  $("#review").open = false;
+  go("Home", "", false);
+};
+const initial = decodeURIComponent(location.hash.slice(1));
+go(boards.has(initial) ? initial : "Home");
+addEventListener("hashchange", () => {
+  const destination = decodeURIComponent(location.hash.slice(1));
+  if (boards.has(destination)) go(destination);
+});
