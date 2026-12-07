@@ -2,6 +2,8 @@
 
 Wordperch is an EPUB reader for iPhone, Even G2 glasses, and the R1 ring. Read a page on your phone or see one word at a time on your glasses. Import EPUBs or browse and download books from your own Kavita or calibre Content server. Wordperch saves downloaded books and your reading position for offline use.
 
+The [contributor handbook](docs/contributing/README.md) covers the web and iPhone readers, both glasses transports, the Android TV companion, and the library gateway. Start there for architecture, local reproduction, debugging, and release verification.
+
 On first launch, choose EPUB files, Kavita, or calibre. For a remote library, Wordperch provides a setup prompt and a downloadable agent skill selected for your source. You can change your choice in **Settings → Library source**. [Store description](STORE.md)
 
 On iPhone, swipe or tap a page edge to turn the page. Tap the center or the page indicator to reveal the library, contents, text size, and Word mode controls. The sliders icon opens speed settings and chapter and book estimates. During playback, Wordperch highlights the current word in the page. At up to 400 WPM, choose 16, 20, 24, 28, 30, 40, 48 or 56 px for a centered word with a bold focus letter. Choose **System font** to use the glasses’ built-in type at any speed. Above 400 WPM, playback uses the built-in font automatically. Your size preference is restored when you slow down. The pause screen labels the target WPM and the recent pace accepted by the Even bridge. Time estimates use the slower measured pace when available. A private library service lets the standalone app follow the active glasses session. It also keeps an exact Wordperch bookmark for each book edition and syncs a section-level position to Kavita through its existing KOReader endpoint.
@@ -20,7 +22,7 @@ In Safari, open your gateway’s `/wordperch/reader/` page and use **Share → A
 
 ## Build and test
 
-Use Node 24, npm, and Python 3.9 or later. The optional devenv configuration pins Node 24.
+Use Node 24, npm, and Python 3.10 or later. Use Python 3.11 or later for the Synology backup helper. The optional devenv configuration pins Node 24.
 
 ```sh
 npm ci

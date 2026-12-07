@@ -2,6 +2,8 @@
 
 Project-specific guidance for AI coding agents.
 
+Read the [contributor handbook](docs/contributing/README.md) to find the active runtime, authoritative state, debug commands, and relevant acceptance checks. Treat older audits and approved plans as design history unless the current code and verification ledger confirm the behavior. State the tested transport, build and hardware when handing off a user-facing change.
+
 <!-- ASTRYX:START -->
 Astryx v0.7.19 · 174 components
 CLI: run every command as `npx astryx <cmd>` (shown below as `astryx ...`).

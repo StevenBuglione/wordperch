@@ -23,7 +23,7 @@ async function run() {
   const app = {
     output: async (callback: typeof draw) => { draw=callback; await reading() },
     setHeadsetInput: () => {},
-    readingAssistant: {active: () => false, choosingBook: () => false, cardInput: async () => false},
+    readingAssistant: {active: () => false, choosingBook: () => false, presenting: () => false, cardInput: async () => false},
     action: async (action:string) => {
       if (action === 'library') { selection = 0; await library() }
       if (action === 'resume-book') await reading()

@@ -1,6 +1,6 @@
 # Wordperch TV Companion
 
-The native Compose app shares the private Wordperch gateway with the phone and glasses. Library, Notebook, and Boards expose the current selection to Jeff. The app can open a matched book or note, move between tabs and board steps, or show a generated walkthrough, family tree, or image. Board layouts use validated data rendered with native controls.
+The Kotlin/Compose host shares the private Wordperch gateway with the phone and glasses. It supplies authenticated data, word playback, and D-pad input to a WebView that renders the same TV JavaScript as the desktop preview. Home, Search and Settings are the global destinations. Chapters, Notes and Boards belong to the book page. Jeff can open a match, show a sourced walkthrough, or present a character view or illustration. [Contributor handbook](../docs/contributing/README.md) · [TV user workflows](../docs/contributing/surfaces.md#android-tv)
 
 ## Design references
 
