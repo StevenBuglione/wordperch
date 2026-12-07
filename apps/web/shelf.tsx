@@ -18,6 +18,8 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
   const [reader, setReader] = useState<Reader>()
   const [checked, setChecked] = useState(false)
   const [key, setKey] = useState('')
+  const [invitation, setInvitation] = useState('')
+  const [showInvitation, setShowInvitation] = useState(false)
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
   const [history, setHistory] = useState<string[]>([])
@@ -142,18 +144,22 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
     setError('')
     setPending(true)
     try {
-      const request: components['schemas']['SignInRequest'] = {key: key.trim()}
+      const request: components['schemas']['SignInRequest'] = {
+        key: key.trim(), ...(showInvitation && invitation.trim() ? {invitation: invitation.trim()} : {}),
+      }
       const response = await fetch(new URL('auth/kavita', api), {
         method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(request),
       })
       if (!response.ok) {
         setError(response.status === 401 ? 'Kavita rejected that Auth Key.' :
-          response.status === 403 ? 'Reader admission is closed. Contact the instance owner.' :
+          response.status === 403 ? 'Use a current invitation for your exact Kavita username. Ask the instance owner for a new code.' :
           response.status === 429 ? 'Too many sign-in attempts. Wait a minute and try again.' :
           'Cannot sign in. Check the Auth Key and confirm that Kavita is reachable.')
         return
       }
       setKey('')
+      setInvitation('')
+      setShowInvitation(false)
       const signedIn: Reader = await response.json()
       await rememberReader(api, signedIn).catch(() => {})
       setReader(signedIn)
@@ -471,6 +477,9 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       <VStack gap={2}>
         <Text>Use an Auth Key from your own Kavita account.</Text>
         <TextInput label="Kavita Auth Key" type="password" value={key} onChange={setKey} isRequired autoComplete="off" />
+        {showInvitation
+          ? <TextInput label="Reader invitation code" type="password" value={invitation} onChange={setInvitation} autoComplete="off" />
+          : <Button label="Use an invitation" type="button" variant="ghost" onClick={() => setShowInvitation(true)} />}
         <Button type="submit" label="Sign in" isDisabled={pending || !key.trim()} />
       </VStack>
     </form>}

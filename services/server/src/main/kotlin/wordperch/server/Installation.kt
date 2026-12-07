@@ -137,16 +137,18 @@ internal class Store(state: Path, assets: Path, private val clock: Clock = Clock
     }
 
     fun ownerForSession(token: String?): String? {
+        return dataSource.connection.use { db -> ownerForSession(db, token) }
+    }
+
+    internal fun ownerForSession(db: Connection, token: String?): String? {
         if (token == null || !tokenPattern.matches(token)) return null
-        return dataSource.connection.use { db ->
-            db.prepareStatement("""
-                SELECT owner FROM installation WHERE singleton=1
-                AND EXISTS(SELECT 1 FROM admin_session WHERE verifier=? AND expiry>?)
-            """).use {
-                it.setBytes(1, verifier(token))
-                it.setLong(2, clock.instant().epochSecond)
-                it.executeQuery().use { result -> if (result.next()) result.getString(1) else null }
-            }
+        return db.prepareStatement("""
+            SELECT owner FROM installation WHERE singleton=1
+            AND EXISTS(SELECT 1 FROM admin_session WHERE verifier=? AND expiry>?)
+        """).use {
+            it.setBytes(1, verifier(token))
+            it.setLong(2, clock.instant().epochSecond)
+            it.executeQuery().use { result -> if (result.next()) result.getString(1) else null }
         }
     }
 

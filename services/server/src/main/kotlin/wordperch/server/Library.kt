@@ -72,7 +72,14 @@ internal class Library(
     }
     private val kavita = Kavita(base)
 
-    suspend fun signIn(key: String): String {
+    suspend fun invite(ownerSession: String?, upstreamName: String): ReaderInvitation = withContext(Dispatchers.IO) {
+        store.transaction { db ->
+            if (store.ownerForSession(db, ownerSession) == null) throw ReaderFailure("owner_required")
+            issueReaderInvitation(db, connection, upstreamName, clock.instant().epochSecond)
+        }
+    }
+
+    suspend fun signIn(key: String, invitation: String?): String {
         val account = kavita.account(key)
         return withContext(Dispatchers.IO) {
             store.transaction { db ->
@@ -81,7 +88,13 @@ internal class Library(
                     it.setInt(2, account.id)
                     it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
                 }
-                if (previous == null && !allowNew) throw ReaderFailure("reader_admission_closed")
+                if (invitation != null) {
+                    if (!consumeReaderInvitation(db, invitation, connection, account.username, clock.instant().epochSecond)) {
+                        throw ReaderFailure("invitation_invalid_or_expired")
+                    }
+                } else if (previous == null && !allowNew) {
+                    throw ReaderFailure("reader_admission_closed")
+                }
                 val principal = previous ?: UUID.randomUUID().toString()
                 val payload = cipher.encrypt(key.encodeToByteArray(), scope(principal, account.id))
                 db.prepareStatement("DELETE FROM reader_session WHERE expiry<=?").use {

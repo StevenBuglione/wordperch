@@ -214,6 +214,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/admin/reader-invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["inviteReader"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/admin/library": {
         parameters: {
             query?: never;
@@ -259,6 +275,18 @@ export interface components {
         };
         SignInRequest: {
             key: string;
+            invitation?: string;
+        };
+        InviteReaderRequest: {
+            upstreamName: string;
+        };
+        ReaderInvitation: {
+            code: string;
+            /**
+             * Format: int64
+             * @description UTC Unix seconds
+             */
+            expiresAt: number;
         };
         Features: {
             /** @constant */
@@ -731,6 +759,36 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    inviteReader: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteReaderRequest"];
+            };
+        };
+        responses: {
+            /** @description Owner-issued single-use reader invitation */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderInvitation"];
+                };
+            };
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+            422: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

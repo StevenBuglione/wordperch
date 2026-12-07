@@ -1,5 +1,6 @@
 """Test a new, disposable stock Kavita container through its public HTTP API."""
 from argparse import ArgumentParser
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
 import os
@@ -225,7 +226,7 @@ class WordPerch(Kavita):
         except HTTPError as error:
             response = error
         with response:
-            if response.code != status:
+            if response.code not in ((status,) if isinstance(status, int) else status):
                 raise AssertionError(f"WordPerch {request.get_method()} /api/v2/{path}: HTTP {response.code}, expected {status}")
             data = response.read()
             return (json.loads(data) if data else None), (response.headers.get("Set-Cookie") or "").split(";", 1)[0]
@@ -244,7 +245,7 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
         "WORDPERCH_KEY_FILE": str(directory / "wp-key.tink"),
         "WORDPERCH_KAVITA_URL": "",
         "WORDPERCH_ALLOW_PRIVATE_HTTP": "true",
-        "WORDPERCH_ALLOW_READER_ADMISSION": "true",
+        "WORDPERCH_ALLOW_READER_ADMISSION": "false",
         "WORDPERCH_CATALOG_PAGE_SIZE": "1",
         "WORDPERCH_BASE_PATH": "/private",
         "WORDPERCH_WEB_DIR": str(ROOT / "dist-server"),
@@ -286,9 +287,27 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
             wp.request("admin/library", body={**config, "origin": api.origin + "/other"}, session=owner_cookie, status=409)
             wp.request("books", status=401)
             profiles, cookies = {}, {}
-            for reader, key in {"alice": alice_key, "bob": bob_key, "viewer": viewer_key}.items():
-                profiles[reader], cookies[reader] = wp.request("auth/kavita", body={"key": key})
-                assert profiles[reader]["name"] == reader
+            profiles["alice"], cookies["alice"] = wp.request("auth/kavita", body={"key": alice_key})
+            invitation_path = "admin/reader-invitations"
+            wp.request(invitation_path, body={"upstreamName": "bob"}, status=403)
+            wp.request(invitation_path, body={"upstreamName": "bob"}, session=cookies["alice"], status=403)
+            wp.request(invitation_path, body={"upstreamName": "bob"}, session=owner_cookie,
+                       extra_headers={"Origin": "https://other.example.test"}, status=403)
+            wp.request("auth/kavita", body={"key": bob_key}, status=403)
+            bob_invite = wp.request(invitation_path, body={"upstreamName": "bob"}, session=owner_cookie, status=201)[0]["code"]
+            wrong_account, _ = wp.request("auth/kavita", body={"key": viewer_key, "invitation": bob_invite}, status=403)
+            assert wrong_account["code"] == "invitation_invalid_or_expired"
+            profiles["bob"], cookies["bob"] = wp.request("auth/kavita", body={"key": bob_key, "invitation": bob_invite})
+            wp.request("auth/kavita", body={"key": bob_key, "invitation": bob_invite}, status=403)
+            viewer_invite = wp.request(invitation_path, body={"upstreamName": "viewer"}, session=owner_cookie, status=201)[0]["code"]
+            def redeem_viewer():
+                return wp.request("auth/kavita", body={"key": viewer_key, "invitation": viewer_invite}, status=(200, 403))
+            with ThreadPoolExecutor(max_workers=2) as workers:
+                outcomes = list(workers.map(lambda _: redeem_viewer(), range(2)))
+            profiles["viewer"], cookies["viewer"] = next((value, cookie) for value, cookie in outcomes if cookie)
+            assert [value["code"] for value, cookie in outcomes if not cookie] == ["invitation_invalid_or_expired"]
+            for reader, profile in profiles.items():
+                assert profile["name"] == reader
                 assert cookies[reader].startswith("wordperch-reader=")
             assert len({profile["id"] for profile in profiles.values()}) == 3
             wp.request("admin/library", body=config, session=cookies["alice"], status=403)
@@ -440,7 +459,7 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
             wp.request("editions/" + updated["editionId"] + "/progress", session=cookies["bob"], status=204)
             retained, _ = wp.request("editions/" + old_edition["editionId"] + "/progress", session=cookies["bob"])
             assert retained == old_progress
-            for secret in (alice_key, rotated, bob_key, viewer_key):
+            for secret in (alice_key, rotated, bob_key, viewer_key, bob_invite, viewer_invite):
                 db_file = directory / "wp-state" / "wordperch.sqlite3"
                 for file in db_file.parent.glob("wordperch.sqlite3*"):
                     assert secret.encode() not in file.read_bytes()

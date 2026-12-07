@@ -265,6 +265,27 @@
         }
       }
     },
+    "/api/v2/admin/reader-invitations": {
+      "post": {
+        "operationId": "inviteReader",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/InviteReaderRequest"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "Owner-issued single-use reader invitation",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderInvitation"}}}
+          },
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/library": {
       "post": {
         "operationId": "connectKavita",
@@ -320,7 +341,27 @@
           "role": {"type": "string", "const": "reader"}
         }
       },
-      "SignInRequest": {"type": "object", "required": ["key"], "properties": {"key": {"type": "string"}}},
+      "SignInRequest": {
+        "type": "object",
+        "required": ["key"],
+        "properties": {
+          "key": {"type": "string"},
+          "invitation": {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"}
+        }
+      },
+      "InviteReaderRequest": {
+        "type": "object",
+        "required": ["upstreamName"],
+        "properties": {"upstreamName": {"type": "string", "minLength": 1, "maxLength": 80}}
+      },
+      "ReaderInvitation": {
+        "type": "object",
+        "required": ["code", "expiresAt"],
+        "properties": {
+          "code": {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"},
+          "expiresAt": {"type": "integer", "format": "int64", "description": "UTC Unix seconds"}
+        }
+      },
       "Features": {
         "type": "object",
         "required": ["apiMajor", "libraryConfigured"],

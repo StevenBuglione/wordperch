@@ -43,6 +43,7 @@ import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.seconds
 
 private val claimFormat = Regex("[A-Za-z0-9_-]{43}")
+private val kavitaKeyFormat = Regex("[A-Za-z0-9._~-]{8,128}")
 private const val cookieName = "wordperch-owner"
 private const val readerCookie = "wordperch-reader"
 private val readerSignInLimit = RateLimitName("reader-sign-in")
@@ -131,7 +132,8 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
         }
         exception<ReaderFailure> { call, error ->
             val status = when (error.reason) {
-                "reader_admission_closed" -> HttpStatusCode.Forbidden
+                "reader_admission_closed", "invitation_invalid_or_expired", "owner_required" -> HttpStatusCode.Forbidden
+                "invitation_limit" -> HttpStatusCode.Conflict
                 "book_not_found" -> HttpStatusCode.NotFound
                 "download_denied" -> HttpStatusCode.Forbidden
                 "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound" -> HttpStatusCode.Conflict
@@ -240,12 +242,44 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
                     call.error(HttpStatusCode.BadRequest, "invalid_library_configuration")
                     return@post
                 }
-                if (request.origin.length > 768 || !request.authKey.trim().matches(Regex("[A-Za-z0-9._~-]{8,128}"))) {
+                if (request.origin.length > 768 || !request.authKey.trim().matches(kavitaKeyFormat)) {
                     call.error(HttpStatusCode.UnprocessableEntity, "invalid_library_configuration")
                     return@post
                 }
                 call.privateResponse()
                 call.respond(setup.configure(request.origin, request.authKey.trim()))
+            }
+            post("/api/v2/admin/reader-invitations") {
+                if (call.request.headers[HttpHeaders.Origin] !in config.origins) {
+                    call.error(HttpStatusCode.Forbidden, "untrusted_origin")
+                    return@post
+                }
+                val library = setup?.active
+                if (library == null) {
+                    call.error(HttpStatusCode.ServiceUnavailable, "reader_unavailable")
+                    return@post
+                }
+                if (!call.request.contentType().match(ContentType.Application.Json)) {
+                    call.error(HttpStatusCode.UnsupportedMediaType, "expected_json")
+                    return@post
+                }
+                val body = call.request.receiveChannel().readBuffer(1025L).readByteArray()
+                if (body.size > 1024) {
+                    call.error(HttpStatusCode.PayloadTooLarge, "request_too_large")
+                    return@post
+                }
+                val name = try {
+                    Json.decodeFromString<InviteReaderRequest>(body.decodeToString(throwOnInvalidSequence = true)).upstreamName.trim()
+                } catch (_: IllegalArgumentException) {
+                    ""
+                }
+                if (name.length !in 1..80 || name.any { it.isISOControl() }) {
+                    call.error(HttpStatusCode.UnprocessableEntity, "invalid_reader_name")
+                    return@post
+                }
+                val invitation = library.invite(call.request.cookies[cookieName], name)
+                call.privateResponse()
+                call.respond(HttpStatusCode.Created, invitation)
             }
             get("/api/v2/capabilities") {
                 call.privateResponse()
@@ -272,16 +306,22 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
                         call.error(HttpStatusCode.PayloadTooLarge, "request_too_large")
                         return@post
                     }
-                    val key = try {
-                        Json.decodeFromString<SignInRequest>(body.decodeToString(throwOnInvalidSequence = true)).key.trim()
+                    val request = try {
+                        Json.decodeFromString<SignInRequest>(body.decodeToString(throwOnInvalidSequence = true))
                     } catch (_: IllegalArgumentException) {
-                        ""
+                        null
                     }
-                    if (!key.matches(Regex("[A-Za-z0-9._~-]{8,128}"))) {
+                    val key = request?.key?.trim().orEmpty()
+                    if (!key.matches(kavitaKeyFormat)) {
                         call.error(HttpStatusCode.UnprocessableEntity, "invalid_key_format")
                         return@post
                     }
-                    val token = library.signIn(key)
+                    val invitation = request?.invitation?.trim()?.takeIf(String::isNotEmpty)
+                    if (invitation != null && !claimFormat.matches(invitation)) {
+                        call.error(HttpStatusCode.UnprocessableEntity, "invalid_invitation_format")
+                        return@post
+                    }
+                    val token = library.signIn(key, invitation)
                     call.response.cookies.append(Cookie(readerCookie, token, httpOnly = true, secure = origin.startsWith("https:"),
                         maxAge = Store.SESSION_SECONDS, path = config.base.ifEmpty { "/" }, extensions = mapOf("SameSite" to "Strict")))
                     call.privateResponse()
@@ -485,7 +525,8 @@ private suspend fun ApplicationCall.error(status: HttpStatusCode, code: String) 
 @Serializable private data class Owner(val name: String, val role: String)
 @Serializable private data class Failure(val code: String)
 
-@Serializable private data class SignInRequest(val key: String)
+@Serializable private data class SignInRequest(val key: String, val invitation: String? = null)
+@Serializable private data class InviteReaderRequest(val upstreamName: String)
 @Serializable private data class Features(val apiMajor: Int, val libraryConfigured: Boolean)
 
 private fun etag(revision: Int): String = "\"$revision\""

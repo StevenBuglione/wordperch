@@ -10,6 +10,7 @@ import { Theme } from '@astryxdesign/core/theme'
 import { themes } from '../../src/astryx-themes'
 import { ReaderShelf } from './shelf'
 import { ConfigureLibrary } from './configure-library'
+import { InviteReader } from './invite-reader'
 import { cachedReader } from './offline'
 import type { components } from './setup.generated'
 
@@ -122,6 +123,7 @@ function SetupPage() {
         setConnectedVersion(version)
       }} />}
       {connectedVersion && <Text role="status">Connected to Kavita {connectedVersion}.</Text>}
+      {owner && library && <InviteReader api={api} />}
       {library && <ReaderShelf api={api} offline={offline} reconnect={() => void refresh()} />}
     </VStack></LayoutContent>} />
 }

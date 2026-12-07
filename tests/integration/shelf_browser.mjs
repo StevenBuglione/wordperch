@@ -15,12 +15,22 @@ async function exercise() {
     await page.getByLabel('Verification Auth Key').fill(setup.key)
     await page.getByRole('button', {name: 'Verify and connect'}).click()
     await page.getByText('Connected to Kavita', {exact: false}).waitFor()
-    console.log('Browser owner claim and Kavita setup passed.')
+    await page.getByLabel('Exact Kavita username').fill('alice')
+    await page.getByRole('button', {name: 'Create invitation'}).click()
+    await page.getByLabel('New invitation code').waitFor()
+    const code = await page.getByLabel('New invitation code').inputValue()
+    assert.match(code, /^[A-Za-z0-9_-]{43}$/)
+    await page.getByRole('button', {name: 'Use an invitation'}).click()
+    await page.getByLabel('Reader invitation code').fill(code)
   }
   await page.getByLabel('Kavita Auth Key').fill(key)
   await page.getByRole('button', {name: 'Sign in', exact: true}).click()
-  if (setup) return
   await page.getByLabel('Search books').waitFor()
+  if (setup) {
+    await page.getByText('Signed in as alice', {exact: true}).waitFor()
+    console.log('Browser owner claim, Kavita setup, reader invitation and redemption passed.')
+    return
+  }
   assert.equal(await page.getByText('Alice Private', {exact: true}).count(), 0)
   await page.getByLabel('Search books').fill('Crossing')
   await page.getByRole('button', {name: 'Search', exact: true}).click()
