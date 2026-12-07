@@ -27,6 +27,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
   const [query, setQuery] = useState('')
   const [history, setHistory] = useState<string[]>([])
   const [shelf, setShelf] = useState<Page>()
+  const [readerCapabilities, setReaderCapabilities] = useState<components['schemas']['ReaderCapabilities']>()
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const [downloads, setDownloads] = useState<OfflineBook[]>([])
@@ -125,6 +126,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
     if (cursor) request.set("cursor", cursor)
     url.search = request.toString()
     setShelf(undefined)
+    setReaderCapabilities(undefined)
     setError('')
     async function load() {
       try {
@@ -140,6 +142,8 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
           if (abort.signal.aborted) return
           setSyncing(true)
           try {
+            const permissions = await fetch(new URL('reader/capabilities', api), {signal: abort.signal})
+            if (permissions.ok && !abort.signal.aborted) setReaderCapabilities(await permissions.json())
             const local = await savedBooks(api, activeReader, true)
             let checkedPermissions = true
             for (const book of local) {
@@ -570,10 +574,13 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       </form>}
       {!offline && !shelf && !error && <Text role="status">{syncing ? 'Syncing reading positions…' : 'Loading library…'}</Text>}
       {!offline && shelf && <>
+        {readerCapabilities?.reason === 'download_denied' && <Text>
+          This Kavita account can browse. Ask the library owner for download access to open books.
+        </Text>}
         {shelf.books.length === 0 ? <Text role="status">No books found.</Text> :
           <List aria-label="Books">{shelf.books.map(book =>
             <ListItem key={book.id} label={book.title} description={book.library}
-              onClick={() => void openBook(book)} />
+              onClick={readerCapabilities?.canRead === false ? undefined : () => void openBook(book)} />
           )}</List>}
         {(history.length > 0 || shelf.nextCursor) && <HStack gap={2}>
           {history.length > 0 && <Button label="Previous page" variant="secondary" onClick={() => setHistory(history.slice(0, -1))} />}

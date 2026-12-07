@@ -433,6 +433,17 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             for reader, profile in profiles.items():
                 assert profile["name"] == reader
                 assert cookies[reader].startswith("wordperch-reader=")
+            wp.request("reader/capabilities", status=401)
+            wp.request("reader/capabilities", session=owner_cookie, status=401)
+            assert wp.request("reader/capabilities", session=cookies["alice"])[0] == {
+                "canBrowse": True, "canRead": True, "reason": None,
+            }
+            assert wp.request("reader/capabilities", session=cookies["viewer"])[0] == {
+                "canBrowse": True, "canRead": False, "reason": "download_denied",
+            }
+            subprocess.run(["node", str(ROOT / "tests/integration/shelf_browser.mjs")], text=True,
+                           input=json.dumps([wp.origin + "/reader/", viewer_key, None, None, False, False, None, True]),
+                           env={**os.environ, "CHROME_BIN": chrome}, check=True, timeout=25)
             assert len({profile["id"] for profile in profiles.values()}) == 3
             wp.request("admin/library", body=config, session=cookies["alice"], status=403)
             def all_books(reader):

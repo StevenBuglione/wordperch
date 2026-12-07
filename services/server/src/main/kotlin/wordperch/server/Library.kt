@@ -149,6 +149,21 @@ internal class Library(
         return ReaderProfile(grant.id, grant.name, "reader")
     }
 
+    suspend fun readerCapabilities(token: String?): ReaderCapabilities {
+        val grant = grant(token)
+        return withUpstream(grant) { _, libraries, account ->
+            val available = libraries.isNotEmpty()
+            val reading = available && account.canDownload()
+            val current = withContext(Dispatchers.IO) { store.dataSource.connection.use { stillCurrent(it, grant) } }
+            if (!current) throw ReaderFailure("sign_in_required")
+            ReaderCapabilities(
+                canBrowse = true,
+                canRead = reading,
+                reason = if (reading) null else if (!available) "no_library_grants" else "download_denied",
+            )
+        }
+    }
+
     suspend fun shelf(token: String?, query: String, cursor: String?): Shelf {
         val grant = grant(token)
         val page = if (cursor == null) 1 else decodeCursor(cursor, grant, query)
@@ -212,7 +227,7 @@ internal class Library(
 
     suspend fun prepare(token: String?, id: String): ReadingCopy {
         val staged = withBook(token, id) { key, row, _, account ->
-            if (account.roles.none { it == "Download" || it == "Admin" }) throw ReaderFailure("download_denied")
+            if (!account.canDownload()) throw ReaderFailure("download_denied")
             val chapters = kavita.chapters(key, row.id)
             if (chapters.size != 1) throw ReaderFailure("edition_selection_required")
             withContext(Dispatchers.IO) {
@@ -376,7 +391,7 @@ internal class Library(
             }
         } ?: throw ReaderFailure("book_not_found")
         withBook(grant, id) { _, _, _, account ->
-            if (account.roles.none { it == "Download" || it == "Admin" }) throw ReaderFailure("download_denied")
+            if (!account.canDownload()) throw ReaderFailure("download_denied")
         }
         return withContext(Dispatchers.IO) {
             store.transaction { db ->
@@ -532,6 +547,7 @@ internal class Library(
 }
 
 @Serializable internal data class ReaderProfile(val id: String, val name: String, val role: String)
+@Serializable internal data class ReaderCapabilities(val canBrowse: Boolean, val canRead: Boolean, val reason: String?)
 @Serializable internal data class ShelfBook(val id: String, val title: String, val library: String)
 @Serializable internal data class Shelf(val libraries: List<String>, val books: List<ShelfBook>, val nextCursor: String?)
 internal class ReaderFailure(val reason: String) : Exception(reason)

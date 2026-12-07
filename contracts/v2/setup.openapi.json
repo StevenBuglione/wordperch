@@ -93,6 +93,21 @@
         "responses": {"204": {"description": "Session removed"}, "403": {"$ref": "#/components/responses/Error"}}
       }
     },
+    "/api/v2/reader/capabilities": {
+      "get": {
+        "operationId": "readerCapabilities",
+        "responses": {
+          "200": {
+            "description": "Current reader permissions",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderCapabilities"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/books": {
       "get": {
         "operationId": "readerShelf",
@@ -385,6 +400,15 @@
         "type": "object",
         "required": ["upstreamName"],
         "properties": {"upstreamName": {"type": "string", "minLength": 1, "maxLength": 80}}
+      },
+      "ReaderCapabilities": {
+        "type": "object",
+        "required": ["canBrowse", "canRead", "reason"],
+        "properties": {
+          "canBrowse": {"type": "boolean"},
+          "canRead": {"type": "boolean"},
+          "reason": {"type": ["string", "null"], "enum": ["no_library_grants", "download_denied", null]}
+        }
       },
       "ReaderInvitation": {
         "type": "object",

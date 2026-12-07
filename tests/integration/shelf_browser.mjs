@@ -3,7 +3,7 @@ import { chromium } from 'playwright-core'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 
-const [url, key, stopFile, setup, compete, expire, revokeFile] = JSON.parse(readFileSync(0, 'utf8'))
+const [url, key, stopFile, setup, compete, expire, revokeFile, browseOnly] = JSON.parse(readFileSync(0, 'utf8'))
 const browser = await chromium.launch({executablePath: process.env.CHROME_BIN || undefined})
 
 async function signIn(page) {
@@ -60,6 +60,14 @@ async function exercise() {
   if (setup) {
     await page.getByText('Signed in as alice', {exact: true}).waitFor()
     console.log('Browser owner claim, Kavita setup, reader invitation and redemption passed.')
+    return
+  }
+  if (browseOnly) {
+    await page.getByText('This Kavita account can browse.', {exact: false}).waitFor()
+    await page.getByText('The Glass Harbor', {exact: true}).waitFor()
+    const row = page.getByRole('list', {name: 'Books'})
+    assert.equal(await row.getByRole('button', {name: /The Glass Harbor/}).count(), 0)
+    console.log('A browse-only reader can see the authorized title and why opening it requires a download grant.')
     return
   }
   const marker = revokeFile ? 'MINT-REVEAL' : 'COPPER-MARKER'

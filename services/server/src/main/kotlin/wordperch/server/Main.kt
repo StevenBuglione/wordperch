@@ -294,6 +294,16 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
                 call.privateResponse()
                 call.respond(Features(2, setup?.active != null))
             }
+            get("/api/v2/reader/capabilities") {
+                val library = setup?.active
+                if (library == null) {
+                    call.error(HttpStatusCode.ServiceUnavailable, "reader_unavailable")
+                    return@get
+                }
+                val result = library.readerCapabilities(call.request.cookies[readerCookie])
+                call.privateResponse()
+                call.respond(result)
+            }
             rateLimit(readerSignInLimit) {
                 post("/api/v2/auth/kavita") {
                     val library = setup?.active
