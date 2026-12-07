@@ -2,6 +2,7 @@ import hashlib
 import io
 import json
 import os
+from pathlib import Path
 import socket
 import subprocess
 import tempfile
@@ -92,7 +93,7 @@ def rejected(status, path, **options):
 with tempfile.TemporaryDirectory() as tmp:
     env = {**os.environ, 'FLOWREAD_PORT':str(gateway_port), 'FLOWREAD_DB':tmp+'/test.sqlite', 'FLOWREAD_OPDS':mock_url+'/feed',
            'FLOWREAD_TAILSCALE_LOGIN':'owner@example.test','FLOWREAD_GATEWAY_TOKEN':'',
-           'FLOWREAD_KOSYNC_URL':mock_url+'/kosync',
+           'WORDPERCH_TV_EDITIONS':tmp+'/tv-editions', 'FLOWREAD_KOSYNC_URL':mock_url+'/kosync',
            'FLOWREAD_KOSYNC_USER':'unit','FLOWREAD_KOSYNC_KEY':'mock'}
     server = subprocess.Popen(['python','server/flowread.py'],env=env)
     try:
@@ -162,6 +163,33 @@ with tempfile.TemporaryDirectory() as tmp:
         with request('/books/21') as response:
             edition = response.headers['X-FlowRead-Edition']
             assert edition == hashlib.sha256(data).hexdigest()
+        pack = Path(env["WORDPERCH_TV_EDITIONS"], "21", edition)
+        pack.mkdir(parents=True)
+        (pack / "index.json").write_text(json.dumps({
+            "edition": edition, "title": "At sea", "count": 4,
+            "sections": [{"start": 0, "end": 4, "image": "portrait", "blocks": [{"start": 0}, {"start": 2}]}],
+            "people": [{"name": "Reader", "image": "portrait"}],
+            "hero": "portrait", "art": {"portrait": 3, "chapter": 0},
+        }))
+        (pack / "0.json").write_text("[]")
+        (pack / "2.json").write_text("[2]")
+        (pack / "portrait.webp").write_bytes(b"test portrait")
+        (pack / "chapter.webp").write_bytes(b"test chapter")
+        route = "/tv/editions/21"
+        rejected(403, route, login=None)
+        rejected(404, "/tv/editions/22")
+        with request(route) as response:
+            tv = json.load(response)
+            assert not tv["hero"] and not tv["people"] and not tv["sections"][0]["image"]
+        rejected(404, route + "/" + edition + "/art/portrait")
+        rejected(404, route + "/" + "e" * 64 + "/art/chapter")
+        rejected(404, route + "/" + edition + "/chapter/77")
+        with request(route + "/" + edition + "/art/chapter") as response:
+            assert response.headers["Content-Type"] == "image/webp" and response.read() == b"test chapter"
+        with request(route + "/" + edition + "/chapter/0") as response:
+            assert json.load(response) == []
+        with request(route + "/" + edition + "/chapter/2") as response:
+            assert json.load(response) == [2]
         with request('/books/21?format=reader', headers={**origin,'Range':'bytes=0-63'}) as response:
             assert response.status == 206 and response.headers['X-FlowRead-Edition'] == edition
             assert 'Content-Range' in response.headers['Access-Control-Expose-Headers']
@@ -253,6 +281,16 @@ with tempfile.TemporaryDirectory() as tmp:
             assert json.load(response)[0]['id'] == '21'
         with request('/progress/21', login=None, headers=auth) as response:
             assert json.load(response)['exact']['index'] == 2
+        current = {"edition": edition, "spine": 1, "index": 2, "textOffset": 3,
+                   "fraction": 0.5, "wpm": 300, "savedAt": int(time.time()*1000), "chapter":"Opening"}
+        with request("/progress/21", current, login=None, headers=auth):
+            pass
+        with request(route, login=None, headers=auth) as response:
+            tv = json.load(response)
+            assert tv["position"]["textOffset"] == 3 and tv["people"][0]["name"] == "Reader" and tv["hero"] == "portrait"
+        with request(route + "/" + edition + "/art/portrait", login=None, headers=auth) as response:
+            assert response.read() == b"test portrait"
+
         print('Passed: optional gateway access key, missing/wrong key rejection, CORS and saved positions.')
     finally:
         server.terminate()

@@ -103,3 +103,20 @@ adb -s SERIAL shell am start -n com.wordperch.tv/.DesignReviewActivity
 Test Home → Book details → Chapters → a later chapter → Back using the D-pad. The same card should regain focus. Move down to Cast and open a portrait. The design activity exists only in debug builds. Use the regular launcher to review the shipping Compose app.
 
 For TV references, capture each stable browsing state after confirming the foreground activity. Check that the screenshot decodes before filing it. For surfaces that do not return an image, use the publisher's living-room material and label it separately. [Android screen capture](https://developer.android.com/tools/adb#screencap) · [Android TV focus](https://developer.android.com/design/ui/tv/guides/styles/focus-system) · [Apple living-room browsing](https://support.apple.com/guide/tvapp/find-things-to-watch-atvbb35c9fc3/web) · [Netflix's TV design demonstration](https://about.netflix.com/en/news/unveiling-our-innovative-new-tv-experience)
+
+## Android TV emulator review
+
+The Android TV launcher packages the browser’s actual JavaScript library, chapter, cast, notebook and board layouts, CSS and fonts. Edit `browse.js` and `browse.css` here to change both the browser prototype and the installed TV interface. Gradle copies only the shared interface files and licensed fonts into the APK. The Kotlin host supplies authenticated data and artwork, routes remote and G2 actions, and opens the native word reader and individual note or board. The device does not need the localhost preview server. The browser design review uses the same private edition preparation. The full-screen hero, compact navigation overlay and cover shelf were checked against the installed Apple TV app at 1920 × 1080. In Wordperch the primary action resumes the reader. Chapter cards open at the selected chapter, and cast profiles can show the supporting passage. Jeff's voice entry point is on G2.
+
+For a gateway with a prepared library, export the editions into a private directory readable by the gateway process. Run from the repository root after preparing the EPUBs. Substitute catalog IDs for the example `75`.
+
+```sh
+python docs/tv-redesign/pen/prepare-reader.py "$WORDPERCH_GATEWAY" 75 --ca "$WORDPERCH_CA"
+node docs/tv-redesign/pen/export-tv-edition.mjs "$WORDPERCH_TV_EDITIONS" 75
+```
+
+Set `WORDPERCH_TV_EDITIONS` to that directory in the gateway service environment. The authenticated edition route matches the current catalog ID and original EPUB fingerprint. Chapter artwork and opening teasers come from prepared guides. Portraits and their source passages use the saved text offset as their reveal boundary. Other titles use their cover and actual EPUB contents. The native reader requests up to 2,048 words at a time and preloads the next block. Playback records the shared word index, exact text offset, spine and speed through the progress and widget routes. Pending checkpoints survive reopening the app and retry against the same gateway.
+
+At 1080p the WebView uses the 1920 × 1080 design viewport. The same font files ship with both targets. The native gateway bridge accepts known navigation actions and serves bundled UI files and authorized artwork through an app-local origin. Reading, progress writes, G2 display events, individual boards, individual notes and connection settings remain native.
+
+The private emulator comparison is served at `local-library/design-review/remote/` on the review host. The gallery, book text, chapter images, notes and captured library stay out of the repository.

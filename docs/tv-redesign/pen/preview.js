@@ -100,9 +100,14 @@ const catalog =
 const browseRoot = $("#browse");
 const showBrowse =
   catalog &&
-  makeBrowse(catalog, go, (id) => {
-    currentId = id;
-  });
+  makeBrowse(
+    catalog,
+    (dest) => (dest === "Back" ? back() : go(dest)),
+    (id) => {
+      currentId = id;
+    },
+    { readSaved, jumpReader },
+  );
 if (local)
   $("#review").hidden = !new URLSearchParams(location.search).has("review");
 const shelfPages = new Map();
@@ -557,6 +562,7 @@ searchBox.querySelector("form").onsubmit = (e) => {
 searchBox.querySelector("[value=cancel]").onclick = () => searchBox.close();
 document.addEventListener("keydown", (e) => {
   if (searchBox.open || $("#review").open || readerKey(e)) return;
+  if (document.activeElement?.matches("#browse input,#browse select") && ["ArrowLeft","ArrowRight","Backspace","Enter"].includes(e.key)) return;
   const arrows = {
     ArrowLeft: [-1, 0],
     ArrowRight: [1, 0],
@@ -565,7 +571,8 @@ document.addEventListener("keydown", (e) => {
   };
   if (e.key === "Escape" || e.key === "Backspace") {
     e.preventDefault();
-    back();
+    if (!browseRoot.hidden && route === "Home") showBrowse.openDrawer();
+    else back();
     return;
   }
   if (!results.hidden) {

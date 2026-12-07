@@ -19,12 +19,12 @@ import org.json.JSONTokener
 
 internal data class Entry(val id: String, val title: String, val detail: String, val body: String = "", val cover: Boolean = false,
     val quote: String = "", val edition: String = "", val headline: String = "", val question: Boolean = false,
-    val ideas: List<String> = emptyList())
+    val ideas: List<String> = emptyList(), val genres: List<String> = emptyList(), val created: Long = 0)
 internal data class Node(val id: String, val title: String, val body: String, val parent: String = "",
     val relationship: String = "", val quote: String = "")
 internal data class Resume(val id: String, val description: String, val fraction: Float)
 internal data class Scene(val id: String, val title: String, val subtitle: String, val kind: String,
-    val nodes: List<Node>, val image: String = "")
+    val nodes: List<Node>, val image: String = "", val sourceEdition: String = "", val cutoff: Int = 0, val libraryOffsets: Boolean = false, val sourceTitle: String = "", val sourceChapter: String = "")
 
 private fun title(value: String): String {
     val plain = value.trimStart(' ', '◑', '◔', '◕', '⭘', '◯', '●', '○').trimStart()
@@ -43,11 +43,21 @@ internal fun scene(data: JSONObject) = Scene(
         Node(it.getString("id"), it.getString("title"), it.getString("body"), it.optString("parent"),
             it.optString("relationship"), it.optString("quote"))
     },
-    data.optString("image"),
+    data.optString("image"), data.optJSONObject("source")?.optString("edition").orEmpty(),
+    data.optJSONObject("source")?.optInt("cutoff") ?: 0, data.optJSONObject("source")?.optBoolean("libraryOffsets") ?: false,
+    data.optJSONObject("source")?.optString("title").orEmpty(), data.optJSONObject("source")?.optString("chapter").orEmpty(),
 )
+
+internal val Entry.noteBody get() = body.trim().takeUnless { it.equals("[BLANK_AUDIO]", true) }.orEmpty()
+internal val Entry.noteTitle get() = if (noteBody.isEmpty()) "Capture needs review"
+    else headline.ifBlank { noteBody.lineSequence().first().take(80) }
+
+private class MissingResource(message: String) : IOException(message)
+private class NewerBookmark : IOException()
 
 internal class Gateway(address: String, private val token: String) {
     private val base = address.trim().trimEnd('/')
+    val storageKey = android.util.Base64.encodeToString(base.toByteArray(), Base64.URL_SAFE or Base64.NO_WRAP)
     private val pictures = object : LruCache<String, ImageBitmap>(12_000_000) {
         override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
     }
@@ -101,6 +111,8 @@ internal class Gateway(address: String, private val token: String) {
             } ?: ByteArray(0)
             if (status !in 200..299) {
                 val message = runCatching { JSONObject(String(bytes, Charsets.UTF_8)).getString("error") }.getOrNull()
+                if (status == 409 && (path.startsWith("/progress/") || path == "/widget/reading")) throw NewerBookmark()
+                if (status == 404) throw MissingResource(message ?: "Unavailable")
                 throw IOException(message ?: "Wordperch gateway returned HTTP $status.")
             }
             return bytes
@@ -110,12 +122,13 @@ internal class Gateway(address: String, private val token: String) {
     }
 
     fun library() = (JSONTokener(String(fetch("/library"), Charsets.UTF_8)).nextValue() as JSONArray).objects().map {
-        Entry(it.getString("id"), title(it.getString("title")), it.optString("author"), cover = it.optBoolean("cover"))
+        Entry(it.getString("id"), title(it.getString("title")), it.optString("author"), cover = it.optBoolean("cover"),
+            genres = it.optJSONArray("genres")?.let { a -> (0 until a.length()).map(a::getString) }.orEmpty())
     }
 
     fun notes() = JSONArray(String(fetch("/notes"), Charsets.UTF_8)).objects().map {
         Entry(it.getString("id"), it.optString("title"), it.optString("chapter"), it.optString("text"),
-            quote = it.optString("quote"), edition = it.optString("edition"), headline = it.optString("headline"),
+            created = it.optLong("created"), quote = it.optString("quote"), edition = it.optString("edition"), headline = it.optString("headline"),
             question = it.optJSONArray("blocks")?.objects()?.any { block -> block.optString("type") == "question" } == true,
             ideas = it.optJSONArray("ideas")?.let { labels -> (0 until labels.length()).map(labels::getString) }.orEmpty())
     }
@@ -128,14 +141,37 @@ internal class Gateway(address: String, private val token: String) {
             data.optDouble("fraction", 0.0).toFloat().coerceIn(0f, 1f))
     }
 
+    fun companion(id: String): TvEdition? {
+        if (!id.matches(Regex("[0-9]+"))) return null
+        val data = try { fetch("/tv/editions/$id") } catch (e: MissingResource) { return null }
+        return TvEdition(id, JSONObject(String(data, Charsets.UTF_8)))
+    }
+    fun words(book: TvEdition, start: Int, end: Int): List<TvWord> {
+        val json = JSONArray(String(fetch(book.base + "/chapter/" + start), Charsets.UTF_8))
+        require(json.length() == end - start && json.length() > 0)
+        return (0 until json.length()).map {
+            val w = json.getJSONArray(it)
+            TvWord(w.getString(0), w.getString(1), w.getString(2), w.getInt(3), w.getInt(4), w.optInt(5))
+        }
+    }
+    fun savePosition(id: String, locator: JSONObject) {
+        try {
+            fetch("/progress/$id", locator)
+            fetch("/widget/reading", locator)
+        } catch (_: NewerBookmark) { /* The gateway already has a newer reading session. */ }
+    }
+
     fun boards() = JSONArray(String(fetch("/tv/boards"), Charsets.UTF_8)).objects().map(::scene)
     fun display(state: JSONObject) = JSONObject(String(fetch("/tv/display", state), Charsets.UTF_8))
     fun pauseGuide(board: String) = fetch("/tv/guide", JSONObject().put("board", board).put("stop", true))
     fun save(scene: Scene) = JSONObject(String(fetch("/tv/boards", JSONObject().put("id", scene.id)), Charsets.UTF_8))
+    fun media(path: String): ByteArray? {
+        if (!Regex("^/(covers/[0-9]+|tv/assets/[0-9a-f]{32}|tv/editions/[0-9]+/[0-9a-f]{64}/art/[A-Za-z0-9_-]{1,120})$").matches(path)) return null
+        return fetch(path)
+    }
     fun picture(path: String): ImageBitmap? {
-        if (!Regex("^/(covers/[0-9]+|tv/assets/[0-9a-f]{32})$").matches(path)) return null
         pictures.get(path)?.let { return it }
-        val bytes = fetch(path)
+        val bytes = media(path) ?: return null
         val dimensions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, dimensions)
         if (dimensions.outWidth !in 1..8192 || dimensions.outHeight !in 1..8192) return null

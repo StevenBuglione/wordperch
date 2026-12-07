@@ -39,10 +39,11 @@ def browse_catalog(library, notes, boards, resume, assets, readers, asset_dir):
                 bookmark=matched,
                 current=resume.get("chapter", "") if matched else "",
                 parts=(reader.get("guide") or {}).get("parts", []),
+                sections=[{"title": s["title"], "start": s["start"]} for s in reader["sections"]],
                 feature=feature or hero.get("asset") or "",
                 backdrop=hero.get("asset") or "",
                 people=[
-                    {key: p[key] for key in ("id", "name", "image", "role")}
+                    {key: p[key] for key in ("id", "name", "image", "role", "bio", "evidence")}
                     for p in people
                 ],
                 boards=[
@@ -66,6 +67,7 @@ def browse_catalog(library, notes, boards, resume, assets, readers, asset_dir):
                 book=source.get("title", ""),
                 chapter=source.get("chapter", ""),
                 art=asset if asset in assets else "",
+                nodes=[dict(id=n.get("id"), parent=n.get("parent", ""), title=n.get("title", "")) for n in b.get("nodes", [])[:4]],
             )
         )
     for n in sorted(notes, key=lambda n: -n.get("created", 0)):
@@ -74,6 +76,11 @@ def browse_catalog(library, notes, boards, resume, assets, readers, asset_dir):
                 route="Note " + n["id"],
                 title=note_title(n),
                 kind="Note",
+                quote=n.get("quote", "").strip(),
+                edition=n.get("edition", ""),
+                ideas=n.get("ideas", []),
+                question=any(b.get("type") == "question" for b in n.get("blocks", [])),
+                body=n.get("text", ""),
                 book=n.get("title", ""),
                 chapter=n.get("chapter", ""),
                 art="",

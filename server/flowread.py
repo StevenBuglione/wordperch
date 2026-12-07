@@ -16,6 +16,7 @@ import threading
 import time
 import uuid
 import urllib.parse as url
+import tv_editions
 import diagnostics
 from perch_link import PerchLink
 from reader_tools import ReaderTools
@@ -619,6 +620,20 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(*dictations.submit(recording[1], body))
             if method == "POST" and self.headers.get_content_type() != "application/json":
                 return self.respond(415, {"error": "Send a JSON request."})
+            if path.path.startswith("/tv/editions/") and method == "GET":
+                identifier = path.path.split("/")[3]
+                if identifier.isdecimal() and identifier in read_catalog():
+                    with database() as db:
+                        row = db.execute("SELECT b.sha,p.payload FROM books b LEFT JOIN progress p ON p.id=b.id WHERE b.id=?", (identifier,)).fetchone()
+                    if row:
+                        bookmark = json.loads(row["payload"]) if row["payload"] else {}
+                        latest = resume_bookmark()
+                        if latest and str(latest["id"]) == identifier and latest.get("savedAt", 0) >= bookmark.get("savedAt", 0):
+                            bookmark = latest
+                        result = tv_editions.response(os.environ.get("WORDPERCH_TV_EDITIONS"), path.path, row["sha"], bookmark)
+                        if result is not None:
+                            return self.respond(200, *result)
+                return self.respond(404, {"error": "This edition has no prepared TV companion."})
             if path.path == "/tv/boards":
                 if method == "GET":
                     return self.respond(200, tv_workspace.boards())

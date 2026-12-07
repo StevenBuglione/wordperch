@@ -41,6 +41,9 @@ for (const { id, edition, file, resume } of specs) {
     .filter((s) => s.wordCount > 0)
     .map((s) => ({
       title: s.title,
+      spineIndex: parsed.spines.findLast(
+        (spine) => spine.startIndex <= s.startIndex,
+      )?.spineIndex,
       start: readingIndex(tokenized, { index: s.startIndex }),
       frontMatter: s.frontMatter,
     }))
@@ -51,6 +54,7 @@ for (const { id, edition, file, resume } of specs) {
     edition: digest,
     title: parsed.title,
     sections,
+    spines: parsed.spines,
     wordCount: tokenized.tokens.length,
     index: matched
       ? readingIndex(tokenized, resume)
