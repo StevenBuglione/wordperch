@@ -308,18 +308,19 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
     selection.removeAllRanges()
   }
 
-  async function savePosition() {
+  async function savePosition(position = offset) {
     if (!copy || !reader || saving) return
     if (offline && Date.now() >= leaseExpiry) return
     const resource = copy.sections[spine]
     let request = saveRequest.current
-    if (!request || request.href !== resource.href || request.offset !== offset) {
-      request = {id: crypto.randomUUID(), href: resource.href, offset, base: checkpoint?.revision}
+    if (!request || request.href !== resource.href || request.offset !== position) {
+      request = {id: crypto.randomUUID(), href: resource.href, offset: position, base: checkpoint?.revision}
       saveRequest.current = request
     }
     if (offline) {
       const book = downloads.find(item => item.copy.editionId === copy.editionId)
       if (!book) return
+      setSaving(true)
       try {
         const local = {...book, pending: request, conflict: false}
         await saveOfflineBook(api, reader, local)
@@ -327,6 +328,8 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
         setSaveStatus('Position saved on this device. Reconnect to sync it.')
       } catch {
         setSaveStatus('Could not store the offline position.')
+      } finally {
+        setSaving(false)
       }
       return
     }
@@ -457,11 +460,11 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
 
   if (copy && reader) {
     if (speedReading) return <Section>
-      <SpeedReader text={sectionText} offset={offset} onDone={position => {
-        setOffset(position)
-        setSpeedReading(false)
-        setSaveStatus('')
-      }} />
+      <SpeedReader text={sectionText} offset={offset} saving={saving} status={saveStatus}
+        onPause={position => void savePosition(position)} onDone={position => {
+          setOffset(position)
+          setSpeedReading(false)
+        }} />
     </Section>
     const nav = (step: number) => {
       for (let index = spine + step; index >= 0 && index < copy.sections.length; index += step) {
@@ -486,7 +489,10 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       <Text type="supporting">Section {spine + 1} of {copy.sections.length}</Text>
       <HStack gap={2} wrap="wrap">
         <Button label="Mark selected word" variant="ghost" onClick={chooseSelectedWord} isDisabled={saving || sectionPending || downloading} />
-        <Button label="Speed reader" variant="secondary" onClick={() => setSpeedReading(true)}
+        <Button label="Speed reader" variant="secondary" onClick={() => {
+          setSaveStatus('')
+          setSpeedReading(true)
+        }}
           isDisabled={saving || sectionPending || downloading || !sectionText} />
         <Button label="Save reading position" onClick={() => void savePosition()}
           isDisabled={saving || sectionPending || downloading} />

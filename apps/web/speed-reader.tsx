@@ -7,10 +7,13 @@ import { focusParts } from '../../src/focus'
 import { createReader, DEFAULT_WPM, clampWpm, type ReaderState } from '../../src/reader'
 import { readingWords } from '../../src/words'
 
-export function SpeedReader({ text, offset, onDone }: {
+export function SpeedReader({ text, offset, onDone, onPause, saving, status }: {
   text: string
   offset: number
   onDone: (offset: number) => void
+  onPause: (offset: number) => void
+  saving: boolean
+  status: string
 }) {
   const words = useMemo(() => readingWords(text), [text])
   const model = useMemo(() => {
@@ -53,11 +56,16 @@ export function SpeedReader({ text, offset, onDone }: {
     <Heading level={2}>Speed reader</Heading>
     <Text as="p" type="display-2" display="block" justify="center" data-speed-word>{before}<strong>{focus}</strong>{after}</Text>
     {state.complete && <Text role="status">End of section.</Text>}
+    {status && <Text role="status">{status}</Text>}
     <HStack gap={2} wrap="wrap">
       {state.paused || state.complete
-        ? <Button label="Play" isDisabled={state.complete || !token} onClick={() => update(model.actions.resume())} />
-        : <Button label="Pause" onClick={() => update(model.actions.pause())} />}
-      <Button label="Back to page" variant="secondary" onClick={backToPage} />
+        ? <Button label="Play" isDisabled={saving || state.complete || !token} onClick={() => update(model.actions.resume())} />
+        : <Button label="Pause" onClick={() => {
+          const paused = model.actions.pause()
+          update(paused)
+          onPause(words.tokens[paused.index]?.start ?? offset)
+        }} />}
+      <Button label="Back to page" variant="secondary" isDisabled={saving} onClick={backToPage} />
     </HStack>
     {state.paused && <form onSubmit={event => {
       event.preventDefault()

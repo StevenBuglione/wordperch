@@ -73,7 +73,11 @@ async function exercise() {
   await page.waitForFunction(() => document.querySelector('[data-speed-word]')?.textContent === 'red')
   await page.getByRole('button', {name: 'Pause'}).click()
   assert.equal(await speedWord.locator('strong').textContent(), 'e')
+  await page.getByText('Reading position saved.', {exact: true}).waitFor()
   await page.getByRole('button', {name: 'Back to page'}).click()
+  await page.getByText('red bird', {exact: true}).waitFor()
+  await page.reload()
+  await openCrossing(page)
   await page.getByText('red bird', {exact: true}).waitFor()
   await page.getByRole('button', {name: 'Next section'}).click()
   await page.getByText('COPPER-MARKER', {exact: false}).waitFor()
@@ -131,7 +135,8 @@ async function exercise() {
     assert.ok(existsSync(stopFile + '.stopped'), 'The server was not stopped')
     await context.setOffline(false)
     await page.reload()
-    await page.getByText('Offline library', {exact: true}).waitFor()
+    await page.getByText(expire ? 'Offline access expired. Reconnect to verify your library.' : 'Offline library',
+      {exact: true}).waitFor()
     writeFileSync(stopFile + '.restart', 'restart')
     for (let i = 0; i < 200 && !existsSync(stopFile + '.ready'); i++) {
       await new Promise(resolve => setTimeout(resolve, 100))
