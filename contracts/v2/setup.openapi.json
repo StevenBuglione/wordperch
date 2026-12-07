@@ -170,6 +170,62 @@
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
+    },
+    "/api/v2/editions/{edition}/progress": {
+      "parameters": [
+        {
+          "name": "edition",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "format": "uuid"}
+        }
+      ],
+      "get": {
+        "operationId": "getCheckpoint",
+        "responses": {
+          "200": {
+            "description": "Reader checkpoint",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Checkpoint"}}}
+          },
+          "204": {"description": "No checkpoint"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "put": {
+        "operationId": "saveCheckpoint",
+        "parameters": [
+          {"name": "Idempotency-Key", "in": "header", "required": true, "schema": {"type": "string"}},
+          {"name": "If-Match", "in": "header", "required": false, "schema": {"type": "string"}},
+          {"name": "If-None-Match", "in": "header", "required": false, "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CheckpointRequest"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Committed or replayed checkpoint",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Checkpoint"}}}
+          },
+          "412": {
+            "description": "Checkpoint has changed",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StaleCheckpoint"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "428": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
     }
   },
   "components": {
@@ -246,6 +302,28 @@
           "sourceSha256": {"type": "string"},
           "textVersion": {"type": "string"},
           "resources": {"type": "array", "items": {"$ref": "#/components/schemas/ReadingResource"}}
+        }
+      },
+      "CheckpointRequest": {
+        "type": "object",
+        "required": ["href", "offset"],
+        "properties": {"href": {"type": "string"}, "offset": {"type": "integer", "minimum": 0}}
+      },
+      "Checkpoint": {
+        "type": "object",
+        "required": ["href", "offset", "revision"],
+        "properties": {
+          "href": {"type": "string"},
+          "offset": {"type": "integer", "minimum": 0},
+          "revision": {"type": "integer", "minimum": 1}
+        }
+      },
+      "StaleCheckpoint": {
+        "type": "object",
+        "required": ["code", "current"],
+        "properties": {
+          "code": {"type": "string"},
+          "current": {"oneOf": [{"$ref": "#/components/schemas/Checkpoint"}, {"type": "null"}]}
         }
       }
     },

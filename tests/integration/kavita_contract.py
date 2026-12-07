@@ -213,11 +213,11 @@ class WordPerch(Kavita):
         super().__init__(port)
         self.origin += "/private"
 
-    def request(self, path, *, body=None, session=None, status=200):
+    def request(self, path, *, body=None, session=None, status=200, method=None, extra_headers=None):
         request = Request(self.origin + "/api/v2/" + path,
-                          data=json.dumps(body).encode() if body is not None else None,
+                          method=method, data=json.dumps(body).encode() if body is not None else None,
                           headers={"Origin": self.origin.removesuffix("/private"), "Content-Type": "application/json",
-                                   **({"Cookie": session} if session else {})})
+                                   **({"Cookie": session} if session else {}), **(extra_headers or {})})
         try:
             response = OPEN(request, timeout=15)
         except HTTPError as error:
@@ -225,7 +225,8 @@ class WordPerch(Kavita):
         with response:
             if response.code != status:
                 raise AssertionError(f"WordPerch {request.get_method()} /api/v2/{path}: HTTP {response.code}, expected {status}")
-            return json.loads(response.read()), (response.headers.get("Set-Cookie") or "").split(";", 1)[0]
+            data = response.read()
+            return (json.loads(data) if data else None), (response.headers.get("Set-Cookie") or "").split(";", 1)[0]
 
 
 def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token):
@@ -294,6 +295,28 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
             assert prepared["resources"][0]["utf16Length"] == 40
             assert prepared["resources"][1]["text"] == ""
             wp.request("books/" + private_id + "/prepare", body={}, session=cookies["bob"], status=404)
+            progress_path = "editions/" + prepared["editionId"] + "/progress"
+            wp.request(progress_path, session=cookies["bob"], status=404)
+            wp.request(progress_path, session=cookies["alice"], status=204)
+            def checkpoint(offset, *, operation=None, rev=None, status=200):
+                headers = {"Idempotency-Key": operation or token_urlsafe(24)}
+                if rev is None:
+                    headers["If-None-Match"] = "*"
+                else:
+                    headers["If-Match"] = f'"{rev}"'
+                return wp.request(progress_path, method="PUT", session=cookies["alice"], status=status,
+                                  extra_headers=headers, body={"href": "chapter-1.xhtml", "offset": offset})[0]
+            operation = token_urlsafe(24)
+            first = checkpoint(4, operation=operation)
+            assert first["revision"] == 1 and first["offset"] == 4
+            assert checkpoint(4, operation=operation) == first
+            checkpoint(8, operation=operation, status=409)
+            checkpoint(2, rev=1, status=422)
+            assert checkpoint(8, rev=1)["revision"] == 2
+            assert checkpoint(4, rev=1, status=412)["current"]["offset"] == 8
+            rewound = checkpoint(4, rev=2)
+            assert rewound["revision"] == 3 and rewound["offset"] == 4
+            assert wp.request(progress_path, session=cookies["alice"])[0] == rewound
             bob_shelf, _ = wp.request("books", session=cookies["bob"])
             shared = next(book["id"] for book in bob_shelf["books"] if book["library"] == "Shared")
             wp.request("books/" + shared + "/prepare", body={}, session=cookies["viewer"], status=403)

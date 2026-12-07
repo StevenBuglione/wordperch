@@ -181,7 +181,45 @@ internal class Library(
                     it.setString(3, textVersion)
                     it.executeQuery().use { rows -> check(rows.next()); rows.getString(1) }
                 }
+                db.prepareStatement("INSERT OR IGNORE INTO reading_resource VALUES(?,?,?,?)").use { insert ->
+                    for (resource in staged.third) {
+                        insert.setString(1, edition)
+                        insert.setString(2, resource.href)
+                        insert.setString(3, resource.text)
+                        insert.setString(4, resource.textSha256)
+                        insert.addBatch()
+                    }
+                    insert.executeBatch()
+                }
                 ReadingCopy(edition, staged.second, staged.first, textVersion, staged.third)
+            }
+        }
+    }
+
+    suspend fun readCheckpoint(token: String?, edition: String): Checkpoint? =
+        withEdition(token, edition) { db, user -> checkpoint(db, user, edition) }
+
+    suspend fun writeCheckpoint(token: String?, edition: String, operation: String, expected: Int,
+                                request: CheckpointRequest): CheckpointWrite =
+        withEdition(token, edition) { db, user -> saveCheckpoint(db, user, edition, operation, expected, request) }
+
+    private suspend fun <T> withEdition(token: String?, edition: String, action: (Connection, String) -> T): T {
+        val grant = grant(token)
+        val id = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                db.prepareStatement("SELECT series_id FROM reading_edition WHERE id=?").use {
+                    it.setString(1, edition)
+                    it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+                }
+            }
+        } ?: throw ReaderFailure("book_not_found")
+        withBook(token, id) { _, _, _, account ->
+            if (account.roles.none { it == "Download" || it == "Admin" }) throw ReaderFailure("download_denied")
+        }
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                action(db, grant.id)
             }
         }
     }

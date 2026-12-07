@@ -8,6 +8,7 @@ import type { components } from './setup.generated'
 
 type Reader = components['schemas']['Reader']
 type Copy = components['schemas']['ReadingCopy']
+type Checkpoint = components['schemas']['Checkpoint']
 type Page = components['schemas']['Shelf']
 
 export function ReaderShelf({ api }: { api: URL }) {
@@ -22,6 +23,11 @@ export function ReaderShelf({ api }: { api: URL }) {
   const [pending, setPending] = useState(false)
   const [copy, setCopy] = useState<Copy>()
   const [spine, setSpine] = useState(0)
+  const [offset, setOffset] = useState(0)
+  const [checkpoint, setCheckpoint] = useState<Checkpoint>()
+  const [saveStatus, setSaveStatus] = useState('')
+  const [saving, setSaving] = useState(false)
+  const saveRequest = useRef<{ id: string; href: string; offset: number; base?: number } | null>(null)
   const [opening, setOpening] = useState<string>()
   const preparation = useRef<AbortController | null>(null)
 
@@ -145,7 +151,17 @@ export function ReaderShelf({ api }: { api: URL }) {
         }
       }
       if (abort.signal.aborted) return
-      setSpine(result.resources.findIndex(resource => resource.text))
+      const progress = await fetch(new URL(`editions/${encodeURIComponent(result.editionId)}/progress`, api),
+        {signal: abort.signal})
+      const saved: Checkpoint | undefined = progress.status === 200 ? await progress.json() : undefined
+      if (abort.signal.aborted) return
+      if (!progress.ok) throw new Error('Checkpoint unavailable')
+      const index = saved ? result.resources.findIndex(resource => resource.href === saved.href) : -1
+      setSpine(index >= 0 ? index : result.resources.findIndex(resource => resource.text))
+      setOffset(index >= 0 ? saved!.offset : 0)
+      setCheckpoint(saved)
+      setSaveStatus('')
+      saveRequest.current = null
       setCopy(result)
     } catch {
       if (!abort.signal.aborted) setError('Could not read the downloaded text. Check the connection and try again.')
@@ -157,26 +173,107 @@ export function ReaderShelf({ api }: { api: URL }) {
     }
   }
 
+  function chooseSelectedWord() {
+    const selection = window.getSelection()
+    if (!selection?.rangeCount || selection.isCollapsed || !copy) {
+      setSaveStatus('Select a word or passage in the book, then choose Mark selected word.')
+      return
+    }
+    const range = selection.getRangeAt(0)
+    const paragraph = (node: Node) => (node instanceof HTMLElement ? node : node.parentElement)
+      ?.closest<HTMLElement>('[data-reader-offset]')
+    const container = paragraph(range.startContainer)
+    const end = paragraph(range.endContainer)
+    if (!container || !end || !container.closest('[data-reading-text]')?.contains(end)) {
+      setSaveStatus('Select text inside this section.')
+      return
+    }
+    const prefix = document.createRange()
+    prefix.selectNodeContents(container)
+    prefix.setEnd(range.startContainer, range.startOffset)
+    const selected = Number(container.dataset.readerOffset) + prefix.toString().length
+    const source = copy.resources[spine].text
+    if (!Number.isSafeInteger(selected) || selected < offset || selected >= source.length) return
+    setOffset(selected)
+    setSaveStatus('Selected position. Save it to resume here.')
+    selection.removeAllRanges()
+  }
+
+  async function savePosition() {
+    if (!copy || saving) return
+    const resource = copy.resources[spine]
+    let request = saveRequest.current
+    if (!request || request.href !== resource.href || request.offset !== offset || request.base !== checkpoint?.revision) {
+      request = {id: crypto.randomUUID(), href: resource.href, offset, base: checkpoint?.revision}
+      saveRequest.current = request
+    }
+    const headers: Record<string, string> = {'Content-Type': 'application/json', 'Idempotency-Key': request.id}
+    if (request.base === undefined) headers['If-None-Match'] = '*'
+    else headers['If-Match'] = `"${request.base}"`
+    setSaving(true)
+    setSaveStatus('')
+    try {
+      const response = await fetch(new URL(`editions/${encodeURIComponent(copy.editionId)}/progress`, api), {
+        method: 'PUT', headers, body: JSON.stringify({href: request.href, offset: request.offset}),
+      })
+      if (response.status === 412) {
+        const stale: components['schemas']['StaleCheckpoint'] = await response.json()
+        setCheckpoint(stale.current ?? undefined)
+        setSaveStatus('Another device saved a position. Choose Resume saved position or save this spot again.')
+      } else if (response.ok) {
+        const saved: Checkpoint = await response.json()
+        setCheckpoint(saved)
+        setSaveStatus('Reading position saved.')
+      } else {
+        setSaveStatus('The server could not save this position. Try again.')
+      }
+    } catch {
+      setSaveStatus('Could not confirm the save. Try again to check this position.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   if (copy && reader) {
     const resource = copy.resources[spine]
     const nav = (step: number) => {
       for (let index = spine + step; index >= 0 && index < copy.resources.length; index += step) {
         if (copy.resources[index].text) {
           setSpine(index)
+          setOffset(0)
           return
         }
       }
     }
+    let paragraphOffset = offset
+    const paragraphs = resource.text.slice(offset).split('\n\n').map(text => {
+      const start = paragraphOffset
+      paragraphOffset += text.length + 2
+      return {start, text}
+    })
     return <Section><VStack gap={4}>
       <HStack gap={2} wrap="wrap">
-        <Button label="Back to library" variant="ghost" onClick={() => setCopy(undefined)} />
-        <Button label="Sign out" variant="ghost" onClick={() => void signOut()} />
+        <Button label="Back to library" variant="ghost" isDisabled={saving} onClick={() => setCopy(undefined)} />
+        <Button label="Sign out" variant="ghost" isDisabled={saving} onClick={() => void signOut()} />
       </HStack>
       <Heading level={2}>{copy.title}</Heading>
       <Text type="supporting">Section {spine + 1} of {copy.resources.length}</Text>
-      <VStack gap={2}>{resource.text.split('\n\n').map((paragraph, index) =>
-        <Text key={index} as="p">{paragraph}</Text>
-      )}</VStack>
+      <HStack gap={2} wrap="wrap">
+        <Button label="Mark selected word" variant="ghost" onClick={chooseSelectedWord} isDisabled={saving} />
+        <Button label="Save reading position" onClick={() => void savePosition()} isDisabled={saving} />
+        {checkpoint && <Button label="Resume saved position" variant="secondary" isDisabled={saving} onClick={() => {
+          const index = copy.resources.findIndex(item => item.href === checkpoint.href)
+          if (index >= 0) {
+            setSpine(index)
+            setOffset(checkpoint.offset)
+            setSaveStatus('')
+          }
+        }} />}
+      </HStack>
+      {saveStatus && <Text role="status">{saveStatus}</Text>}
+      <article data-reading-text><VStack gap={2}>{paragraphs.map(paragraph =>
+        <Text key={paragraph.start} as="p" data-reader-offset={paragraph.start}>{paragraph.text}</Text>
+      )}</VStack></article>
       <HStack gap={2} wrap="wrap">
         <Button label="Previous section" variant="secondary" onClick={() => nav(-1)}
           isDisabled={!copy.resources.slice(0, spine).some(item => item.text)} />

@@ -22,6 +22,7 @@ import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import io.ktor.utils.io.readBuffer
@@ -119,7 +120,7 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
                 "book_not_found" -> HttpStatusCode.NotFound
                 "download_denied" -> HttpStatusCode.Forbidden
                 "edition_selection_required" -> HttpStatusCode.Conflict
-                "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
+                "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
                 "epub_text_limit", "epub_size_limit", "incomplete_epub" -> HttpStatusCode.UnprocessableEntity
                 else -> HttpStatusCode.Unauthorized
             }
@@ -293,6 +294,73 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
                 call.privateResponse()
                 call.respondBytes(cover.bytes, ContentType.parse(cover.type))
             }
+            get("/api/v2/editions/{edition}/progress") {
+                if (library == null) {
+                    call.error(HttpStatusCode.ServiceUnavailable, "reader_unavailable")
+                    return@get
+                }
+                val edition = requireNotNull(call.parameters["edition"])
+                val checkpoint = library.readCheckpoint(call.request.cookies[readerCookie], edition)
+                call.privateResponse()
+                if (checkpoint == null) call.respond(HttpStatusCode.NoContent)
+                else {
+                    call.response.header(HttpHeaders.ETag, etag(checkpoint.revision))
+                    call.respond(checkpoint)
+                }
+            }
+            put("/api/v2/editions/{edition}/progress") {
+                val origin = call.request.headers[HttpHeaders.Origin]
+                if (origin == null || origin !in config.origins) {
+                    call.error(HttpStatusCode.Forbidden, "untrusted_origin")
+                    return@put
+                }
+                if (library == null) {
+                    call.error(HttpStatusCode.ServiceUnavailable, "reader_unavailable")
+                    return@put
+                }
+                val operation = call.request.headers["Idempotency-Key"]
+                val match = call.request.headers[HttpHeaders.IfMatch]
+                val none = call.request.headers[HttpHeaders.IfNoneMatch]
+                val expected = when {
+                    match == null && none == "*" -> 0
+                    match != null && none == null && match.matches(Regex("\"[1-9][0-9]{0,9}\"")) ->
+                        match.drop(1).dropLast(1).toIntOrNull()
+                    else -> null
+                }
+                if (expected == null || operation == null || !operation.matches(Regex("[A-Za-z0-9_-]{16,100}"))) {
+                    call.error(HttpStatusCode.PreconditionRequired, "checkpoint_preconditions")
+                    return@put
+                }
+                if (!call.request.contentType().match(ContentType.Application.Json)) {
+                    call.error(HttpStatusCode.UnsupportedMediaType, "expected_json")
+                    return@put
+                }
+                val body = call.request.receiveChannel().readBuffer(2049L).readByteArray()
+                if (body.size > 2048) {
+                    call.error(HttpStatusCode.PayloadTooLarge, "request_too_large")
+                    return@put
+                }
+                val request = try {
+                    Json.decodeFromString<CheckpointRequest>(body.decodeToString(throwOnInvalidSequence = true))
+                } catch (_: IllegalArgumentException) {
+                    call.error(HttpStatusCode.BadRequest, "invalid_checkpoint")
+                    return@put
+                }
+                val edition = requireNotNull(call.parameters["edition"])
+                val result = library.writeCheckpoint(call.request.cookies[readerCookie], edition, operation, expected, request)
+                call.privateResponse()
+                when (result) {
+                    is CheckpointWrite.Saved -> {
+                        call.response.header(HttpHeaders.ETag, etag(result.checkpoint.revision))
+                        call.respond(result.checkpoint)
+                    }
+                    is CheckpointWrite.Stale -> {
+                        result.current?.let { call.response.header(HttpHeaders.ETag, etag(it.revision)) }
+                        call.respond(HttpStatusCode.PreconditionFailed, StaleCheckpoint("checkpoint_changed", result.current))
+                    }
+                    CheckpointWrite.Conflict -> call.error(HttpStatusCode.Conflict, "operation_reused")
+                }
+            }
             get("/api/v2/me") {
                 val reader = call.request.cookies[readerCookie]
                 if (reader != null && library != null) {
@@ -333,3 +401,6 @@ private suspend fun ApplicationCall.error(status: HttpStatusCode, code: String) 
 
 @Serializable private data class SignInRequest(val key: String)
 @Serializable private data class Features(val apiMajor: Int, val libraryConfigured: Boolean)
+
+private fun etag(revision: Int): String = "\"$revision\""
+@Serializable private data class StaleCheckpoint(val code: String, val current: Checkpoint?)
