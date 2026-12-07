@@ -258,7 +258,7 @@ export interface components {
         Shelf: {
             libraries: string[];
             books: components["schemas"]["ShelfBook"][];
-            nextPage: number | null;
+            nextCursor: string | null;
         };
         ReadingCopy: {
             /** Format: uuid */
@@ -465,7 +465,7 @@ export interface operations {
         parameters: {
             query?: {
                 query?: string;
-                page?: number;
+                cursor?: string;
             };
             header?: never;
             path?: never;

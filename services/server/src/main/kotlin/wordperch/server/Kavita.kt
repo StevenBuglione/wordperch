@@ -48,14 +48,23 @@ internal class Kavita(private val base: URI) : AutoCloseable {
         http.get(endpoint("Library/libraries")) { header("x-api-key", key) }
     }
 
-    suspend fun series(key: String, page: Int, size: Int): List<KavitaSeries> = response {
-        http.post(endpoint("Series/v2")) {
-            header("x-api-key", key)
-            parameter("PageNumber", page)
-            parameter("PageSize", size)
-            contentType(ContentType.Application.Json)
-            setBody("""{"statements":[],"entityType":0}""")
+    suspend fun series(key: String, page: Int, size: Int): KavitaPage {
+        var pagination: String? = null
+        val rows = response<List<KavitaSeries>> {
+            http.post(endpoint("Series/v2")) {
+                header("x-api-key", key)
+                parameter("PageNumber", page)
+                parameter("PageSize", size)
+                contentType(ContentType.Application.Json)
+                setBody("""{"statements":[],"entityType":0}""")
+            }.also { pagination = it.headers["Pagination"] }
         }
+        val last = try {
+            pagination?.let { json.decodeFromString<KavitaPagination>(it).totalPages }
+        } catch (_: SerializationException) {
+            throw KavitaFailure("upstream_contract")
+        }
+        return KavitaPage(rows, last?.let { page < it } ?: (rows.size == size))
     }
 
     suspend fun search(key: String, query: String): List<KavitaSeries> = response<KavitaSearch> {
@@ -202,3 +211,6 @@ internal data class Cover(val type: String, val bytes: ByteArray)
 
 @Serializable private data class KavitaVolume(val chapters: List<KavitaChapter>)
 @Serializable private data class KavitaChapter(val id: Int)
+
+internal data class KavitaPage(val rows: List<KavitaSeries>, val hasMore: Boolean)
+@Serializable private data class KavitaPagination(val totalPages: Int)

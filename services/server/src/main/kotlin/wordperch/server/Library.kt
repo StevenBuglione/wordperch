@@ -18,8 +18,10 @@ import java.nio.file.StandardOpenOption.CREATE_NEW
 import java.nio.file.StandardOpenOption.WRITE
 import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
+import java.security.GeneralSecurityException
 import java.sql.Connection
 import java.time.Clock
+import java.util.Base64
 import java.util.UUID
 
 private val privateMode = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
@@ -49,6 +51,7 @@ internal class Library(
     private val cipher: Aead,
     private val allowNew: Boolean,
     private val staging: Path,
+    private val pageSize: Int = 30,
     private val clock: Clock = Clock.systemUTC(),
 ) : AutoCloseable {
     private val connection = store.transaction { db ->
@@ -114,17 +117,20 @@ internal class Library(
         return ReaderProfile(grant.id, grant.name, "reader")
     }
 
-    suspend fun shelf(token: String?, query: String, page: Int): Shelf {
+    suspend fun shelf(token: String?, query: String, cursor: String?): Shelf {
         val grant = grant(token)
+        val page = if (cursor == null) 1 else decodeCursor(cursor, grant, query)
         val upstream = withUpstream(grant) { key, libraries, _ ->
-            val offset = (page - 1) * PAGE_SIZE
-            val series = when {
-                libraries.isEmpty() -> emptyList()
-                query.isEmpty() -> kavita.series(key, page, PAGE_SIZE)
-                else -> kavita.search(key, query).filter { it.libraryId in libraries }.drop(offset).take(PAGE_SIZE + 1)
+            val offset = (page - 1) * pageSize
+            val result = when {
+                libraries.isEmpty() -> KavitaPage(emptyList(), false)
+                query.isEmpty() -> kavita.series(key, page, pageSize)
+                else -> {
+                    val candidates = kavita.search(key, query).filter { it.libraryId in libraries }.drop(offset).take(pageSize + 1)
+                    KavitaPage(candidates.take(pageSize), candidates.size > pageSize)
+                }
             }
-            val hasMore = if (query.isEmpty()) series.size == PAGE_SIZE else series.size > PAGE_SIZE
-            Triple(libraries, series.filter { it.libraryId in libraries }.take(PAGE_SIZE), hasMore)
+            Triple(libraries, result.rows.filter { it.libraryId in libraries }, result.hasMore)
         }
         return withContext(Dispatchers.IO) {
             val cards = store.transaction { db ->
@@ -133,8 +139,35 @@ internal class Library(
                     ShelfBook(seriesId(db, row.id), row.name, upstream.first.getValue(row.libraryId))
                 }
             }
-            Shelf(upstream.first.values.sorted(), cards, if (upstream.third && page < 1000) page + 1 else null)
+            Shelf(upstream.first.values.sorted(), cards, if (upstream.third && page < 1000) encodeCursor(grant, query, page + 1) else null)
         }
+    }
+
+    private fun cursorContext(grant: Grant, query: String) =
+        "catalog/$connection/${grant.id}/${grant.session.toHexString()}/$query".encodeToByteArray()
+
+    private fun encodeCursor(grant: Grant, query: String, page: Int): String {
+        val deadline = clock.instant().epochSecond + 15 * 60
+        return Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(cipher.encrypt("$page:$deadline".encodeToByteArray(), cursorContext(grant, query)))
+    }
+
+    private fun decodeCursor(value: String, grant: Grant, query: String): Int {
+        if (!value.matches(Regex("[A-Za-z0-9_-]{24,200}"))) throw ReaderFailure("invalid_catalog_cursor")
+        val bytes = try {
+            cipher.decrypt(Base64.getUrlDecoder().decode(value), cursorContext(grant, query))
+        } catch (_: GeneralSecurityException) {
+            throw ReaderFailure("invalid_catalog_cursor")
+        } catch (_: IllegalArgumentException) {
+            throw ReaderFailure("invalid_catalog_cursor")
+        }
+        val text = bytes.decodeToString()
+        val page = text.substringBefore(':').toIntOrNull()
+        val deadline = text.substringAfter(':').toLongOrNull()
+        if (page == null || page !in 2..1000 || deadline == null || deadline <= clock.instant().epochSecond) {
+            throw ReaderFailure("invalid_catalog_cursor")
+        }
+        return page
     }
 
     suspend fun detail(token: String?, id: String): ShelfBook = withBook(token, id) { _, row, label, _ ->
@@ -400,10 +433,9 @@ internal class Library(
     private data class Grant(val id: String, val upstreamId: Int, val name: String, val encryptedKey: ByteArray, val session: ByteArray)
 
     override fun close() = kavita.close()
-    companion object { private const val PAGE_SIZE = 30 }
 }
 
 @Serializable internal data class ReaderProfile(val id: String, val name: String, val role: String)
 @Serializable internal data class ShelfBook(val id: String, val title: String, val library: String)
-@Serializable internal data class Shelf(val libraries: List<String>, val books: List<ShelfBook>, val nextPage: Int?)
+@Serializable internal data class Shelf(val libraries: List<String>, val books: List<ShelfBook>, val nextCursor: String?)
 internal class ReaderFailure(val reason: String) : Exception(reason)

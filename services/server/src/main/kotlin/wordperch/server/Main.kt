@@ -91,7 +91,9 @@ private fun run(args: Array<String>) {
         try {
             val base = Kavita.parse(it, env["WORDPERCH_ALLOW_PRIVATE_HTTP"] == "true")
             val keyPath = env["WORDPERCH_KEY_FILE"] ?: error("Set WORDPERCH_KEY_FILE for a configured library.")
-            Library(store, base, readKey(Path(keyPath)), env["WORDPERCH_ALLOW_READER_ADMISSION"] == "true", assets)
+            val pageSize = (env["WORDPERCH_CATALOG_PAGE_SIZE"] ?: "30").toInt()
+            require(pageSize in 1..100)
+            Library(store, base, readKey(Path(keyPath)), env["WORDPERCH_ALLOW_READER_ADMISSION"] == "true", assets, pageSize)
         } catch (_: Exception) {
             System.err.println("WordPerch library is unavailable. Check the configured Kavita URL and owner-only key.")
             null
@@ -120,7 +122,7 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
                 "book_not_found" -> HttpStatusCode.NotFound
                 "download_denied" -> HttpStatusCode.Forbidden
                 "edition_selection_required", "edition_requires_prepare" -> HttpStatusCode.Conflict
-                "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
+                "invalid_catalog_cursor", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
                 "epub_text_limit", "epub_size_limit", "incomplete_epub" -> HttpStatusCode.UnprocessableEntity
                 else -> HttpStatusCode.Unauthorized
             }
@@ -246,8 +248,8 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
             }
             get("/api/v2/books") {
                 val query = call.request.queryParameters["query"].orEmpty().trim()
-                val page = (call.request.queryParameters["page"] ?: "1").toIntOrNull()
-                if (query.length > 100 || page == null || page !in 1..1000) {
+                val cursor = call.request.queryParameters["cursor"]
+                if (query.length > 100 || (cursor?.length ?: 0) > 200) {
                     call.error(HttpStatusCode.UnprocessableEntity, "invalid_catalog_query")
                     return@get
                 }
@@ -256,7 +258,7 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
                     return@get
                 }
                 call.privateResponse()
-                call.respond(library.shelf(call.request.cookies[readerCookie], query, page))
+                call.respond(library.shelf(call.request.cookies[readerCookie], query, cursor))
             }
             get("/api/v2/books/{id}") {
                 val source = library

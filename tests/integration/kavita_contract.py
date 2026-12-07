@@ -245,6 +245,7 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
         "WORDPERCH_KAVITA_URL": api.origin,
         "WORDPERCH_ALLOW_PRIVATE_HTTP": "true",
         "WORDPERCH_ALLOW_READER_ADMISSION": "true",
+        "WORDPERCH_CATALOG_PAGE_SIZE": "1",
         "WORDPERCH_BASE_PATH": "/private",
         "WORDPERCH_WEB_DIR": str(ROOT / "dist-server"),
         "WORDPERCH_BIND_ADDRESS": "127.0.0.1",
@@ -275,15 +276,30 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
                 assert profiles[reader]["name"] == reader
                 assert cookies[reader].startswith("wordperch-reader=")
             assert len({profile["id"] for profile in profiles.values()}) == 3
+            def all_books(reader):
+                initial, _ = wp.request("books", session=cookies[reader])
+                cards = list(initial["books"])
+                cursor = initial["nextCursor"]
+                while cursor is not None:
+                    page, _ = wp.request("books?" + urlencode({"cursor": cursor}), session=cookies[reader])
+                    cards.extend(page["books"])
+                    cursor = page["nextCursor"]
+                    assert len(cards) <= 5
+                return initial, cards
             for reader, allowed in {
                 "alice": {"Shared", "Alice Private"}, "bob": {"Shared", "Bob Private"}, "viewer": {"Shared"},
             }.items():
-                shelf, _ = wp.request("books", session=cookies[reader])
+                shelf, books = all_books(reader)
                 assert set(shelf["libraries"]) == allowed
-                assert {book["library"] for book in shelf["books"]} == allowed
-                assert all(set(book) == {"id", "library", "title"} for book in shelf["books"])
-            alice_shelf, _ = wp.request("books", session=cookies["alice"])
-            private_id = next(book["id"] for book in alice_shelf["books"] if book["library"] == "Alice Private")
+                assert {book["library"] for book in books} == allowed
+                assert all(set(book) == {"id", "library", "title"} for book in books)
+            first_page, alice_books = all_books("alice")
+            cursor = first_page["nextCursor"]
+            assert cursor and isinstance(cursor, str)
+            wp.request("books?" + urlencode({"cursor": cursor}), session=cookies["bob"], status=422)
+            wp.request("books?" + urlencode({"query": "Harbor", "cursor": cursor}), session=cookies["alice"], status=422)
+            wp.request("books?" + urlencode({"cursor": ("B" if cursor[0] != "B" else "A") + cursor[1:]}), session=cookies["alice"], status=422)
+            private_id = next(book["id"] for book in alice_books if book["library"] == "Alice Private")
             wp.request("books/" + private_id, session=cookies["alice"])
             wp.request("books/" + private_id, session=cookies["bob"], status=404)
             wp.request("books/" + private_id + "/cover", session=cookies["bob"], status=404)
@@ -331,8 +347,8 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
             rewound = checkpoint(4, rev=2)
             assert rewound["revision"] == 3 and rewound["offset"] == 4
             assert wp.request(progress_path, session=cookies["alice"])[0] == rewound
-            bob_shelf, _ = wp.request("books", session=cookies["bob"])
-            shared = next(book["id"] for book in bob_shelf["books"] if book["library"] == "Shared")
+            _, bob_books = all_books("bob")
+            shared = next(book["id"] for book in bob_books if book["library"] == "Shared")
             wp.request("books/" + shared + "/prepare", body={}, session=cookies["viewer"], status=403)
             searched, _ = wp.request("books?query=Crossing", session=cookies["bob"])
             assert len(searched["books"]) == 1 and searched["books"][0]["title"] == "Night Crossing", searched
@@ -387,7 +403,7 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
                            input=json.dumps(browser_args),
                            env={**os.environ, "CHROME_BIN": chrome}, check=True, timeout=65)
             # The host owns the fixture bytes. Kavita receives its normal forced scan.
-            bob_private = next(book["id"] for book in bob_shelf["books"] if book["library"] == "Bob Private")
+            bob_private = next(book["id"] for book in bob_books if book["library"] == "Bob Private")
             bob_book_path = "books/" + bob_private + "/prepare"
             old_edition, _ = wp.request(bob_book_path, body={}, session=cookies["bob"])
             old_progress, _ = wp.request("editions/" + old_edition["editionId"] + "/progress", session=cookies["bob"])

@@ -20,7 +20,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
   const [key, setKey] = useState('')
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
-  const [page, setPage] = useState(1)
+  const [history, setHistory] = useState<string[]>([])
   const [shelf, setShelf] = useState<Page>()
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
@@ -89,7 +89,10 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
     const activeReader = reader
     const abort = new AbortController()
     const url = new URL('books', api)
-    url.search = new URLSearchParams({query, page: String(page)}).toString()
+    const request = new URLSearchParams({query})
+    const cursor = history.at(-1)
+    if (cursor) request.set("cursor", cursor)
+    url.search = request.toString()
     setShelf(undefined)
     setError('')
     async function load() {
@@ -120,6 +123,8 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
             if (!abort.signal.aborted) setSyncing(false)
           }
           if (!abort.signal.aborted) setShelf(result)
+        } else if (response.status === 422 && cursor) {
+          setHistory([])
         } else {
           setError('Kavita is unavailable or denied access to this catalog.')
         }
@@ -129,7 +134,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
     }
     void load()
     return () => abort.abort()
-  }, [api, offline, page, query, reader])
+  }, [api, history, offline, query, reader])
 
   async function signIn(event: FormEvent) {
     event.preventDefault()
@@ -175,7 +180,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       setError('')
       setQuery('')
       setSearch('')
-      setPage(1)
+      setHistory([])
       setReader(undefined)
     } catch {
       setError('Could not sign out. Try again.')
@@ -480,7 +485,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       {offline && (downloads.length ? <List aria-label="Downloaded books">{downloads.map(book =>
         <ListItem label={book.copy.title} key={book.copy.editionId} onClick={() => openDownload(book)} />
       )}</List> : <Text role="status">No downloaded books.</Text>)}
-      {!offline && <form onSubmit={event => { event.preventDefault(); setPage(1); setQuery(search.trim()) }}>
+      {!offline && <form onSubmit={event => { event.preventDefault(); setHistory([]); setQuery(search.trim()) }}>
         <HStack gap={2} vAlign="end" wrap="wrap">
           <TextInput label="Search books" type="search" value={search} onChange={setSearch} />
           <Button label="Search" type="submit" />
@@ -493,9 +498,9 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
             <ListItem key={book.id} label={book.title} description={book.library}
               onClick={() => void openBook(book)} />
           )}</List>}
-        {(page > 1 || shelf.nextPage) && <HStack gap={2}>
-          {page > 1 && <Button label="Previous page" variant="secondary" onClick={() => setPage(page - 1)} />}
-          {shelf.nextPage && <Button label="Next page" variant="secondary" onClick={() => setPage(shelf.nextPage!)} />}
+        {(history.length > 0 || shelf.nextCursor) && <HStack gap={2}>
+          {history.length > 0 && <Button label="Previous page" variant="secondary" onClick={() => setHistory(history.slice(0, -1))} />}
+          {shelf.nextCursor && <Button label="Next page" variant="secondary" onClick={() => setHistory([...history, shelf.nextCursor!])} />}
         </HStack>}
       </>}
     </>}
