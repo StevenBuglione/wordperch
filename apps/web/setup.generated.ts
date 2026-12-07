@@ -396,6 +396,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/editions/{edition}/study-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+            };
+            cookie?: never;
+        };
+        get: operations["listStudyNotes"];
+        put?: never;
+        post: operations["saveStudyNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/editions/{edition}/study-jobs": {
         parameters: {
             query?: never;
@@ -805,6 +823,15 @@ export interface components {
             enabled: boolean;
             ready: boolean;
             model?: string | null;
+        };
+        StudyNoteInput: {
+            /** Format: uuid */
+            jobId: string;
+        };
+        StudyNote: components["schemas"]["StudyPrompt"] & {
+            /** Format: uuid */
+            id: string;
+            createdAt: number;
         };
         QueueStudyPrompt: {
             href: string;
@@ -1673,6 +1700,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listStudyNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Private study notes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyNote"][];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    saveStudyNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudyNoteInput"];
+            };
+        };
+        responses: {
+            /** @description Saved study note */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyNote"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

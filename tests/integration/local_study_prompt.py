@@ -50,6 +50,13 @@ def check(wp, edition_id, reader, other):
             break
         assert completed["state"] in ("queued", "running") and monotonic() < deadline, completed["state"]
         sleep(0.5)
+    notes = api + "/study-notes"
+    assert wp.request(notes, session=reader)[0] == []
+    wp.request(notes, session=other, status=404)
+    saved, _ = wp.request(notes, session=reader, body={"jobId": started["id"]})
+    assert saved["quote"] == completed["result"]["quote"] and saved["start"] == completed["result"]["start"]
+    assert wp.request(notes, session=reader, body={"jobId": started["id"]})[0] == saved
+    assert wp.request(notes, session=reader)[0] == [saved]
     next_job, _ = wp.request(queued, session=reader, status=202, body={**arguments, "operationId": str(uuid4())})
     cancelled, _ = wp.request(queued + "/" + next_job["id"], session=reader, method="DELETE")
     assert cancelled["state"] == "cancelled"

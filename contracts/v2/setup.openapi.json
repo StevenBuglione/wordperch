@@ -453,6 +453,31 @@
         }
       }
     },
+    "/api/v2/editions/{edition}/study-notes": {
+      "parameters": [{"in": "path", "name": "edition", "required": true, "schema": {"type": "string"}}],
+      "get": {
+        "operationId": "listStudyNotes",
+        "responses": {
+          "200": {"description": "Private study notes", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/StudyNote"}}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "saveStudyNote",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StudyNoteInput"}}}},
+        "responses": {
+          "200": {"description": "Saved study note", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StudyNote"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/editions/{edition}/study-jobs": {
       "parameters": [{"in": "path", "name": "edition", "required": true, "schema": {"type": "string"}}],
       "post": {
@@ -996,6 +1021,17 @@
       "LocalProviderStatus": {
         "type": "object", "required": ["enabled","ready"],
         "properties": {"enabled": {"type": "boolean"}, "ready": {"type": "boolean"}, "model": {"type": ["string","null"]}}
+      },
+      "StudyNoteInput": {
+        "type": "object", "required": ["jobId"], "properties": {"jobId": {"type": "string", "format": "uuid"}}
+      },
+      "StudyNote": {
+        "allOf": [
+          {"$ref": "#/components/schemas/StudyPrompt"},
+          {"type": "object", "required": ["id","createdAt"], "properties": {
+            "id": {"type": "string", "format": "uuid"}, "createdAt": {"type": "integer"}
+          }}
+        ]
       },
       "QueueStudyPrompt": {
         "type": "object", "required": ["href","consent","operationId"],

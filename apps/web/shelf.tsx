@@ -10,7 +10,7 @@ import { SpeedReader } from './speed-reader'
 import { trackReading } from './reading-evidence'
 import { ManageDisplays, ShowOnDisplay } from './display-pairing'
 import { CheckpointRecovery } from './checkpoint-recovery'
-import { StudyPrompt } from './study-prompt'
+import { StudyNotes, StudyPrompt } from './study-prompt'
 import { DEFAULT_WPM } from '../../src/reader'
 import { applyCheckpointResult, cachedReaderLease, rememberReader, removeOfflineReader, renewOfflineLease, revokeOfflineEdition, savedBooks, savedReadingSpeed, saveOfflineBook, saveReadingSpeed, type OfflineBook, type PendingCheckpoint } from './offline'
 import type { components } from './setup.generated'
@@ -544,6 +544,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       {saveStatus && <Text role="status">{saveStatus}</Text>}
       {!offline && sectionText && <ShowOnDisplay key={copy.editionId} api={api} edition={copy.editionId} currentPosition={() => displayPosition.current} />}
       {!offline && sectionText && <StudyPrompt key={`${copy.editionId}/${spine}`} api={api} edition={copy.editionId} href={copy.sections[spine].href} />}
+      {!offline && <StudyNotes key={copy.editionId} api={api} edition={copy.editionId} />}
       {!offline && <CheckpointRecovery key={copy.editionId} api={api} edition={copy.editionId} checkpoint={checkpoint}
         onRestored={setCheckpoint} />}
       <article data-reading-text><VStack gap={2}>{paragraphs.map(paragraph =>

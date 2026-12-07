@@ -214,7 +214,7 @@ internal fun Application.wordperch(
                 "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound",
                 "upstream_identity_changed", "source_changed", "source_review_expired",
                 "source_review_target_changed", "source_not_configured", "reading_writer_busy", "reading_writer_expired",
-                "reading_revision_changed", "reading_batch_conflict", "reading_batch_too_early", "checkpoint_recovery_conflict", "study_prompt_needs_reading", "display_command_conflict", "display_command_expired" -> HttpStatusCode.Conflict
+                "reading_revision_changed", "reading_batch_conflict", "reading_batch_too_early", "checkpoint_recovery_conflict", "study_prompt_needs_reading", "study_note_needs_result", "display_command_conflict", "display_command_expired" -> HttpStatusCode.Conflict
                 "installation_key_required", "invalid_kavita_ca", "reader_unavailable", "local_provider_unavailable" -> HttpStatusCode.ServiceUnavailable
                 "invalid_kavita_origin", "invalid_display_request", "invalid_checkpoint_recovery", "ungrounded_study_prompt" -> HttpStatusCode.UnprocessableEntity
                 "invalid_catalog_cursor", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
@@ -497,6 +497,23 @@ internal fun Application.wordperch(
                     requireNotNull(call.parameters["edition"]), input.href, local)
                 call.privateResponse()
                 call.respond(result)
+            }
+            route("/api/v2/editions/{edition}/study-notes") {
+                get {
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val notes = library.listStudyNotes(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]))
+                    call.privateResponse()
+                    call.respond(notes)
+                }
+                post {
+                    if (!call.trustedMutation(config)) return@post
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val input = call.sourceRequest<StudyNoteInput>("invalid_reading_batch") ?: return@post
+                    if (!uuidFormat.matches(input.jobId)) throw ReaderFailure("invalid_reading_batch")
+                    val note = library.saveStudyNote(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]), input.jobId)
+                    call.privateResponse()
+                    call.respond(note)
+                }
             }
             route("/api/v2/editions/{edition}/study-jobs") {
                 post {

@@ -18,6 +18,8 @@ export function StudyPrompt({ api, edition, href }: { api: URL; edition: string;
   const busy = submitting || Boolean(jobId)
   const [error, setError] = useState('')
   const [question, setQuestion] = useState<Question>()
+  const [completedJob, setCompletedJob] = useState('')
+  const [noteSaved, setNoteSaved] = useState(false)
   const [explain, setExplain] = useState(false)
 
   useEffect(() => {
@@ -52,6 +54,7 @@ export function StudyPrompt({ api, edition, href }: { api: URL; edition: string;
         if (job.state === 'succeeded') {
           setError('')
           setQuestion(job.result)
+          setCompletedJob(job.id)
           setJobId('')
           return
         }
@@ -76,6 +79,8 @@ export function StudyPrompt({ api, edition, href }: { api: URL; edition: string;
     setSubmitting(true)
     setError('')
     setQuestion(undefined)
+    setCompletedJob('')
+    setNoteSaved(false)
     setExplain(false)
     try {
       const body: components['schemas']['QueueStudyPrompt'] = {href, consent: true, operationId: crypto.randomUUID()}
@@ -102,8 +107,22 @@ export function StudyPrompt({ api, edition, href }: { api: URL; edition: string;
     }
     const job: Job = await response.json()
     setQuestion(job.result)
+    if (job.result) setCompletedJob(job.id)
     setJobId('')
     setError(job.state === 'cancelled' ? 'Study question cancelled.' : '')
+  }
+
+  async function saveNote() {
+    try {
+      const response = await fetch(new URL(`editions/${encodeURIComponent(edition)}/study-notes`, api), {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({jobId: completedJob}), signal: AbortSignal.timeout(5000),
+      })
+      if (!response.ok) throw new Error()
+      setNoteSaved(true)
+    } catch {
+      setError('Could not save this study note. Try again.')
+    }
   }
 
   if (!status?.enabled) return null
@@ -120,8 +139,37 @@ export function StudyPrompt({ api, edition, href }: { api: URL; edition: string;
         <Text>{question.question}</Text>
         <Button label={explain ? 'Hide source passage' : 'Show source passage'} variant="secondary" onClick={() => setExplain(!explain)} />
         {explain && <Text>“{question.quote}”</Text>}
+        {completedJob && <Button label="Save study note" variant="ghost" isDisabled={noteSaved} onClick={() => void saveNote()} />}
+        {noteSaved && <Text role="status">Saved to this book’s study notes.</Text>}
       </>}
       <Button label="Generate with local model" isDisabled={busy || !status.ready} onClick={() => void generate()} />
     </>}
+  </VStack>
+}
+
+
+export function StudyNotes({ api, edition }: {api: URL; edition: string}) {
+  const [notes, setNotes] = useState<components['schemas']['StudyNote'][]>()
+  const [error, setError] = useState(false)
+
+  async function open() {
+    setError(false)
+    try {
+      const response = await fetch(new URL(`editions/${encodeURIComponent(edition)}/study-notes`, api), {signal: AbortSignal.timeout(5000)})
+      if (!response.ok) throw new Error()
+      setNotes(await response.json())
+    } catch {
+      setError(true)
+    }
+  }
+
+  return <VStack gap={2}>
+    <Button label={notes ? 'Close study notes' : 'Study notes'} variant="ghost" onClick={() => notes ? setNotes(undefined) : void open()} />
+    {error && <Text role="alert">Could not load the study notes.</Text>}
+    {notes?.length === 0 && <Text>No saved study notes for this edition.</Text>}
+    {notes?.map(note => <VStack key={note.id} gap={1}>
+      <Heading level={3}>{note.question}</Heading>
+      <Text>“{note.quote}”</Text>
+    </VStack>)}
   </VStack>
 }

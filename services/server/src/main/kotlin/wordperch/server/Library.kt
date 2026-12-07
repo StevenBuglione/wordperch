@@ -461,6 +461,12 @@ internal class Library(
             else studyJob(db, user, edition, id, studyJobTime())
         }
 
+    suspend fun saveStudyNote(token: String?, edition: String, job: String): StudyNote =
+        withEdition(token, edition) { db, user -> saveStudyNote(db, user, edition, job, studyJobTime()) }
+
+    suspend fun listStudyNotes(token: String?, edition: String): List<StudyNote> =
+        withEdition(token, edition) { db, user -> listStudyNotes(db, user, edition) }
+
     suspend fun runStudyWork(work: StudyWork, provider: LocalReadingProvider): StudyPrompt {
         if (work.profile != provider.profile) throw ReaderFailure("study_profile_changed")
         val grant = grantForDigest(work.session)

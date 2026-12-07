@@ -45,6 +45,15 @@ class StudyJobTest {
             cancelStudyJob(db, "reader", edition, second.id, 67)
             completeStudyJob(db, secondWork, output, null, 68)
             assertEquals("cancelled", studyJob(db, "reader", edition, second.id, 68).state)
+            assertFailsWith<ReaderFailure> { saveStudyNote(db, "reader", edition, second.id, 68) }
+            val third = queueStudyJob(db, "reader", session, edition, request.copy(operationId = "save"), "fixture-local", 70)
+            completeStudyJob(db, requireNotNull(claimStudyJob(db, 71)), output, null, 72)
+            val saved = saveStudyNote(db, "reader", edition, third.id, 73)
+            assertEquals(saved, saveStudyNote(db, "reader", edition, third.id, 74))
+            assertEquals(listOf(saved), listStudyNotes(db, "reader", edition))
+            assertEquals(emptyList(), listStudyNotes(db, "other", edition))
+            assertEquals(saved, saveStudyNote(db, "reader", edition, third.id, 4_000))
+
         }
     }
 }
