@@ -396,6 +396,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/editions/{edition}/publication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getPublicationMetadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/editions/{edition}/study-notes": {
         parameters: {
             query?: never;
@@ -823,6 +841,12 @@ export interface components {
             enabled: boolean;
             ready: boolean;
             model?: string | null;
+        };
+        PublicationMetadata: {
+            title: string | null;
+            creators: string[];
+            languages: string[];
+            publisher: string | null;
         };
         StudyNoteInput: {
             /** Format: uuid */
@@ -1700,6 +1724,39 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getPublicationMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Metadata from the verified EPUB package */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationMetadata"];
+                };
+            };
+            /** @description Prepare this edition to record the package metadata */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

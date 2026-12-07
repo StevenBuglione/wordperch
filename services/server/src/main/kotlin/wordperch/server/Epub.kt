@@ -16,6 +16,7 @@ private const val MAX_TEXT_ENTRY = 1024 * 1024
 private const val MAX_TEXT_TOTAL = 8 * MAX_TEXT_ENTRY
 private const val CONTAINER_NS = "urn:oasis:names:tc:opendocument:xmlns:container"
 private const val OPF_NS = "http://www.idpf.org/2007/opf"
+private const val DC_NS = "http://purl.org/dc/elements/1.1/"
 private val whitespace = Regex("[\\p{Z}\\s]+")
 private val blockTags = setOf("p", "h1", "h2", "h3", "h4", "h5", "h6", "div", "li", "pre", "blockquote", "section", "article")
 
@@ -46,7 +47,7 @@ internal class Epub private constructor(private val archive: ZipFile) {
         return factory.newDocumentBuilder().parse(text(path).inputStream()).documentElement
     }
 
-    private fun resources(): List<ReadingResource> {
+    private fun publication(): EpubPublication {
         val entries = archive.entries().asSequence().take(4097).toList()
         if (entries.size > 4096) throw ReaderFailure("epub_text_limit")
         if (entries.any { !safePath(it.name) } || entries.map(ZipEntry::getName).toSet().size != entries.size) {
@@ -71,7 +72,7 @@ internal class Epub private constructor(private val archive: ZipFile) {
         }
         val spine = opf.getElementsByTagNameNS(OPF_NS, "itemref")
         if (spine.length !in 1..2048) throw ReaderFailure("invalid_epub")
-        return (0 until spine.length).map { index ->
+        val resources = (0 until spine.length).map { index ->
             val ref = spine.item(index) as Element
             val item = manifest[ref.getAttribute("idref")] ?: throw ReaderFailure("invalid_epub")
             if (item.getAttribute("media-type") !in setOf("application/xhtml+xml", "text/html")) {
@@ -113,11 +114,26 @@ internal class Epub private constructor(private val archive: ZipFile) {
                 throw ReaderFailure("unsupported_epub")
             }
         }
+        return EpubPublication(resources, metadata(opf))
+    }
+
+    private fun metadata(opf: Element): PublicationMetadata {
+        fun fields(name: String, limit: Int): List<String> {
+            val nodes = opf.getElementsByTagNameNS(DC_NS, name)
+            return (0 until minOf(nodes.length, 64)).mapNotNull { index ->
+                val value = nodes.item(index).textContent.replace(whitespace, " ").trim()
+                value.takeIf { it.length in 1..256 && it.none(Char::isISOControl) }
+            }.distinct().take(limit)
+        }
+        return PublicationMetadata(fields("title", 1).firstOrNull(), fields("creator", 16),
+            fields("language", 8), fields("publisher", 1).firstOrNull())
     }
 
     companion object {
-        fun read(path: Path): List<ReadingResource> = try {
-            ZipFile(path.toFile()).use { Epub(it).resources() }
+        fun read(path: Path): List<ReadingResource> = readPublication(path).resources
+
+        fun readPublication(path: Path): EpubPublication = try {
+            ZipFile(path.toFile()).use { Epub(it).publication() }
         } catch (error: ReaderFailure) {
             throw error
         } catch (_: java.io.IOException) {
@@ -135,6 +151,11 @@ internal class Epub private constructor(private val archive: ZipFile) {
 }
 
 private typealias ElementNode = org.jsoup.nodes.Element
+
+internal data class EpubPublication(val resources: List<ReadingResource>, val metadata: PublicationMetadata)
+@Serializable internal data class PublicationMetadata(
+    val title: String?, val creators: List<String>, val languages: List<String>, val publisher: String?,
+)
 
 @Serializable internal data class ReadingResource(val href: String, val text: String, val utf16Length: Int, val textSha256: String)
 @Serializable internal data class ReadingCopy(

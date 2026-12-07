@@ -63,6 +63,7 @@ try {
   if (!await matching.count()) await phonePage.getByRole('button', {name: 'Next page'}).click()
   await matching.click({timeout: 8000})
   await phonePage.getByRole('heading', {name: 'The Glass Harbor', exact: true}).waitFor()
+  await phonePage.getByText('Other Fixture Author', {exact: true}).waitFor()
   await phonePage.getByRole('button', {name: 'Show current word on TV'}).click()
   await phonePage.getByRole('button', {name: 'Show on WordPerch TV'}).click()
   await tvPage.locator('[data-display-word]').waitFor()

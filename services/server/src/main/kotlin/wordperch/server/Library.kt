@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import java.net.URI
 import java.nio.channels.FileChannel
 import java.nio.file.Files
@@ -223,12 +224,12 @@ internal class Library(
                 val path = Files.createTempFile(staging, "epub-", ".part")
                 try {
                     val digest = kavita.acquire(key, chapters.single(), path)
-                    val resources = Epub.read(path)
+                    val publication = Epub.readPublication(path)
                     val originals = Files.createDirectories(staging.resolve("originals"))
                     FileChannel.open(path, WRITE).use { it.force(true) }
                     // The same content digest always names the same verified bytes.
                     Files.move(path, originals.resolve("$digest.epub"), ATOMIC_MOVE)
-                    Triple(digest, row.name, resources)
+                    Triple(digest, row.name, publication)
                 } finally {
                     // A cancelled client still releases its private temporary bytes.
                     withContext(NonCancellable + Dispatchers.IO) { Files.deleteIfExists(path) }
@@ -236,7 +237,7 @@ internal class Library(
             }
         }
         val grant = grant(token)
-        val blockDescriptors = withContext(Dispatchers.Default) { readingBlocks(staged.third) }
+        val blockDescriptors = withContext(Dispatchers.Default) { readingBlocks(staged.third.resources) }
         return withContext(Dispatchers.IO) {
             store.transaction { db ->
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
@@ -257,7 +258,7 @@ internal class Library(
                     it.executeQuery().use { rows -> check(rows.next()); rows.getString(1) }
                 }
                 db.prepareStatement("INSERT OR IGNORE INTO reading_resource VALUES(?,?,?,?)").use { insert ->
-                    for (resource in staged.third) {
+                    for (resource in staged.third.resources) {
                         insert.setString(1, edition)
                         insert.setString(2, resource.href)
                         insert.setString(3, resource.text)
@@ -278,6 +279,11 @@ internal class Library(
                         insert.addBatch()
                     }
                     insert.executeBatch()
+                }
+                db.prepareStatement("INSERT OR IGNORE INTO edition_metadata VALUES(?,?)").use {
+                    it.setString(1, edition)
+                    it.setString(2, Json.encodeToString(staged.third.metadata))
+                    it.executeUpdate()
                 }
                 ReadingCopy(edition, staged.second, staged.first, textVersion)
             }
@@ -354,6 +360,16 @@ internal class Library(
             }
         }
     }
+
+    suspend fun editionMetadata(token: String?, edition: String): PublicationMetadata? =
+        withEdition(token, edition) { db, _ ->
+            db.prepareStatement("SELECT fields FROM edition_metadata WHERE edition_id=?").use {
+                it.setString(1, edition)
+                it.executeQuery().use { rows ->
+                    if (rows.next()) Json.decodeFromString<PublicationMetadata>(rows.getString(1)) else null
+                }
+            }
+        }
 
     suspend fun readCheckpoint(token: String?, edition: String): Checkpoint? =
         withEdition(token, edition) { db, user -> checkpoint(db, user, edition) }

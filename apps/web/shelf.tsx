@@ -40,6 +40,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
   const [downloading, setDownloading] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [copy, setCopy] = useState<(Copy & {sections: OpenSection[]})>()
+  const [publication, setPublication] = useState<components['schemas']['PublicationMetadata']>()
   const [sectionText, setSectionText] = useState('')
   const [speedReading, setSpeedReading] = useState(false)
   const [startSpeed, setStartSpeed] = useState(DEFAULT_WPM)
@@ -59,6 +60,17 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
     const section = copy?.sections[spine]
     displayPosition.current = sectionPending || !section ? undefined : {href: section.href, offset}
   }, [copy, spine, offset, sectionPending])
+
+  useEffect(() => {
+    setPublication(undefined)
+    if (!copy || offline) return
+    const abort = new AbortController()
+    const url = new URL(`editions/${encodeURIComponent(copy.editionId)}/publication`, api)
+    void fetch(url, {signal: abort.signal}).then(async response => {
+      if (response.status === 200) setPublication(await response.json())
+    }).catch(() => {})
+    return () => abort.abort()
+  }, [api, copy, offline])
 
   useEffect(() => () => { preparation.current?.abort(); fetchingSection.current?.abort() }, [])
 
@@ -518,6 +530,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
         <Button label="Sign out" variant="ghost" isDisabled={saving || sectionPending || downloading} onClick={() => void signOut()} />
       </HStack>
       <Heading level={2}>{copy.title}</Heading>
+      {publication?.creators.length ? <Text type="supporting">{publication.creators.join(', ')}</Text> : null}
       <Text type="supporting">Section {spine + 1} of {copy.sections.length}</Text>
       <HStack gap={2} wrap="wrap">
         <Button label="Mark selected word" variant="ghost" onClick={chooseSelectedWord} isDisabled={saving || sectionPending || downloading} />
@@ -542,10 +555,10 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       {sectionPending && <Text role="status">Loading section…</Text>}
       {downloading && <Button label="Cancel download" variant="ghost" onClick={() => fetchingSection.current?.abort()} />}
       {saveStatus && <Text role="status">{saveStatus}</Text>}
-      {!offline && sectionText && <ShowOnDisplay key={copy.editionId} api={api} edition={copy.editionId} currentPosition={() => displayPosition.current} />}
+      {!offline && sectionText && <ShowOnDisplay key={`display/${copy.editionId}`} api={api} edition={copy.editionId} currentPosition={() => displayPosition.current} />}
       {!offline && sectionText && <StudyPrompt key={`${copy.editionId}/${spine}`} api={api} edition={copy.editionId} href={copy.sections[spine].href} />}
-      {!offline && <StudyNotes key={copy.editionId} api={api} edition={copy.editionId} />}
-      {!offline && <CheckpointRecovery key={copy.editionId} api={api} edition={copy.editionId} checkpoint={checkpoint}
+      {!offline && <StudyNotes key={`notes/${copy.editionId}`} api={api} edition={copy.editionId} />}
+      {!offline && <CheckpointRecovery key={`recovery/${copy.editionId}`} api={api} edition={copy.editionId} checkpoint={checkpoint}
         onRestored={setCheckpoint} />}
       <article data-reading-text><VStack gap={2}>{paragraphs.map(paragraph =>
         <Text key={paragraph.start} as="p" data-reader-offset={paragraph.start}>{paragraph.text}</Text>

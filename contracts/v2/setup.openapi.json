@@ -453,6 +453,20 @@
         }
       }
     },
+    "/api/v2/editions/{edition}/publication": {
+      "parameters": [{"in": "path", "name": "edition", "required": true, "schema": {"type": "string"}}],
+      "get": {
+        "operationId": "getPublicationMetadata",
+        "responses": {
+          "200": {"description": "Metadata from the verified EPUB package", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PublicationMetadata"}}}},
+          "204": {"description": "Prepare this edition to record the package metadata"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/editions/{edition}/study-notes": {
       "parameters": [{"in": "path", "name": "edition", "required": true, "schema": {"type": "string"}}],
       "get": {
@@ -1021,6 +1035,13 @@
       "LocalProviderStatus": {
         "type": "object", "required": ["enabled","ready"],
         "properties": {"enabled": {"type": "boolean"}, "ready": {"type": "boolean"}, "model": {"type": ["string","null"]}}
+      },
+      "PublicationMetadata": {
+        "type": "object", "required": ["title","creators","languages","publisher"],
+        "properties": {
+          "title": {"type": ["string","null"]}, "creators": {"type": "array", "items": {"type": "string"}},
+          "languages": {"type": "array", "items": {"type": "string"}}, "publisher": {"type": ["string","null"]}
+        }
       },
       "StudyNoteInput": {
         "type": "object", "required": ["jobId"], "properties": {"jobId": {"type": "string", "format": "uuid"}}

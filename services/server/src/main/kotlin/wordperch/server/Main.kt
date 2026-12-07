@@ -664,6 +664,13 @@ internal fun Application.wordperch(
                 call.privateResponse()
                 call.respondBytes(cover.bytes, ContentType.parse(cover.type))
             }
+            get("/api/v2/editions/{edition}/publication") {
+                val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                val edition = requireNotNull(call.parameters["edition"])
+                val data = library.editionMetadata(call.request.cookies[readerCookie], edition)
+                call.privateResponse()
+                if (data == null) call.respond(HttpStatusCode.NoContent) else call.respond(data)
+            }
             get("/api/v2/editions/{edition}/manifest") {
                 val library = setup?.active
                 if (library == null) {

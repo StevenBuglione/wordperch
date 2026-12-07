@@ -503,6 +503,12 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             content_root = ROOT / "fixtures/v2"
             hashes = json.loads((content_root / "sha256.json").read_text())
             assert prepared["sourceSha256"] == hashes["library/Alice Private/Harbor Other/Harbor Other.epub"]
+            publication_path = "editions/" + prepared["editionId"] + "/publication"
+            publication, _ = wp.request(publication_path, session=cookies["alice"])
+            assert publication["title"] == "The Glass Harbor" and publication["creators"] == ["Other Fixture Author"]
+            assert publication["languages"] == ["en"]
+            wp.request(publication_path, session=cookies["bob"], status=404)
+            wp.request(publication_path, status=401)
             assert prepared["editionId"] == same["editionId"]
             assert "resources" not in prepared
             wp.request("books/" + private_id + "/prepare", body={}, session=cookies["bob"], status=404)
