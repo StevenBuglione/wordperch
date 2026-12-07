@@ -1,4 +1,5 @@
 import { indexedStore } from '../../src/indexed-store'
+import type { CheckpointResult } from './checkpoint-client'
 import type { OpenSection } from './reading-blocks'
 import type { components } from './setup.generated'
 
@@ -11,6 +12,7 @@ export type OfflineBook = {
   sections: string[]
   checkpoint?: Checkpoint
   pending?: PendingCheckpoint
+  conflict?: boolean
 }
 
 export type PendingCheckpoint = { id: string; href: string; offset: number; base?: number }
@@ -72,5 +74,19 @@ export function saveOfflineBook(api: URL, reader: Reader, book: OfflineBook) {
     const units = books.reduce((total, item) => total + item.sections.reduce((length, section) => length + section.length, 0), 0)
     if (books.length > maxBooks || units > maxTextUnits) throw new Error('Offline library limit reached')
     return {...current, books}
+  })
+}
+
+export function applyCheckpointResult(api: URL, reader: Reader, edition: string, operation: string, result: CheckpointResult) {
+  if (result.kind === 'retry') return Promise.resolve()
+  return change(api, current => {
+    if (!current || current.reader.id !== reader.id) return undefined
+    return {
+      ...current, books: current.books.map(book => {
+        if (book.copy.editionId !== edition || book.pending?.id !== operation) return book
+        if (result.kind === 'saved') return {...book, checkpoint: result.current, pending: undefined, conflict: false}
+        return {...book, checkpoint: result.current, conflict: true}
+      }),
+    }
   })
 }

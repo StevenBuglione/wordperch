@@ -4,11 +4,13 @@ from hashlib import sha256
 import json
 import os
 import shutil
+import signal
 import socket
 from pathlib import Path
 from secrets import token_urlsafe
 import subprocess
 from tempfile import TemporaryDirectory
+from threading import Thread
 from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -353,9 +355,37 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
             chrome = os.environ.get("CHROME_BIN") or shutil.which("chromium") or shutil.which("google-chrome")
             if chrome is None:
                 raise RuntimeError("Install Chromium or set CHROME_BIN for the WordPerch shelf proof.")
+            marker = directory / "server-cycle"
+            # Suspend and resume the actual listener to verify the worker shell against an
+            # unavailable server. The independent SQLite snapshot test covers process restore.
+            def cycle():
+                stopped = marker.with_suffix(".stopped")
+                restart = marker.with_suffix(".restart")
+                ready = marker.with_suffix(".ready")
+                try:
+                    deadline = monotonic() + 30
+                    while not marker.exists() and monotonic() < deadline:
+                        sleep(0.05)
+                    if not marker.exists():
+                        return
+                    os.kill(process.pid, signal.SIGSTOP)
+                    stopped.write_text("suspended")
+                    deadline = monotonic() + 15
+                    while not restart.exists() and monotonic() < deadline:
+                        sleep(0.05)
+                finally:
+                    if stopped.exists():
+                        os.kill(process.pid, signal.SIGCONT)
+                        ready.write_text("resumed")
+            # Chromium already exercises a disconnected browser in the routine suite.
+            # Process suspension uses a bounded browser fetch timeout in the optional run.
+            browser_args = [wp.origin + "/reader/", bob_key]
+            if os.environ.get("WORDPERCH_VERIFY_SERVER_CYCLE") == "1":
+                browser_args.append(str(marker))
+                Thread(target=cycle, daemon=True).start()
             subprocess.run(["node", str(ROOT / "tests/integration/shelf_browser.mjs")], text=True,
-                           input=json.dumps([wp.origin + "/reader/", bob_key]),
-                           env={**os.environ, "CHROME_BIN": chrome}, check=True, timeout=45)
+                           input=json.dumps(browser_args),
+                           env={**os.environ, "CHROME_BIN": chrome}, check=True, timeout=65)
             # The host owns the fixture bytes. Kavita receives its normal forced scan.
             bob_private = next(book["id"] for book in bob_shelf["books"] if book["library"] == "Bob Private")
             bob_book_path = "books/" + bob_private + "/prepare"

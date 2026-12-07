@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 
-const [url, key] = JSON.parse(readFileSync(0, 'utf8'))
+const [url, key, stopFile] = JSON.parse(readFileSync(0, 'utf8'))
 const browser = await chromium.launch({executablePath: process.env.CHROME_BIN || undefined})
 try {
   const page = await browser.newPage()
@@ -53,12 +53,24 @@ try {
   await page.getByText('Night Crossing', {exact: true}).click()
   await page.getByText('A📖 red bird', {exact: false}).waitFor()
   await page.getByRole('button', {name: 'Back to library'}).click()
+  if (stopFile) {
+    writeFileSync(stopFile, 'stop')
+    for (let i = 0; i < 70 && !existsSync(stopFile + '.stopped'); i++) {
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    await context.setOffline(false)
+    await page.reload()
+    await page.getByText('Offline library', {exact: true}).waitFor()
+    writeFileSync(stopFile + '.restart', 'restart')
+    for (let i = 0; i < 100 && !existsSync(stopFile + '.ready'); i++) {
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+  }
   await context.setOffline(false)
   await page.getByRole('button', {name: 'Reconnect'}).click()
   await page.getByText('Night Crossing', {exact: true}).click()
-  await page.getByText('This position has not synced yet. Save it to sync with the server.', {exact: true}).waitFor()
-  await page.getByRole('button', {name: 'Save reading position'}).click()
-  await page.getByText('Reading position saved.', {exact: true}).waitFor()
+  await page.getByText('A📖 red bird', {exact: false}).waitFor()
+  assert.equal(await page.getByText('This position has not synced yet.', {exact: false}).count(), 0)
   await page.getByRole('button', {name: 'Sign out'}).click()
   await page.getByLabel('Kavita Auth Key').waitFor()
   await page.reload()

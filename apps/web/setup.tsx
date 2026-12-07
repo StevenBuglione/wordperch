@@ -39,7 +39,7 @@ function SetupPage() {
     setState('checking')
     setOffline(false)
     try {
-      const status = await fetch(new URL('setup/status', api), {cache: 'no-store'})
+      const status = await fetch(new URL('setup/status', api), {cache: 'no-store', signal: AbortSignal.timeout(3000)})
       if (!status.ok) throw new Error()
       const setup: components['schemas']['SetupStatus'] = await status.json()
       setState(setup.state)

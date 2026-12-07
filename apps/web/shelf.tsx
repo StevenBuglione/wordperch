@@ -5,7 +5,8 @@ import { Heading, Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { readSection, sectionIndex, type OpenSection } from './reading-blocks'
-import { cachedReader, rememberReader, removeOfflineReader, savedBooks, saveOfflineBook, type OfflineBook, type PendingCheckpoint } from './offline'
+import { publishCheckpoint } from './checkpoint-client'
+import { applyCheckpointResult, cachedReader, rememberReader, removeOfflineReader, savedBooks, saveOfflineBook, type OfflineBook, type PendingCheckpoint } from './offline'
 import type { components } from './setup.generated'
 
 type Reader = components['schemas']['Reader']
@@ -26,6 +27,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
   const [downloads, setDownloads] = useState<OfflineBook[]>([])
   const [copyId, setCopyId] = useState('')
   const [downloading, setDownloading] = useState(false)
+  const [syncing, setSyncing] = useState(false)
   const [copy, setCopy] = useState<(Copy & {sections: OpenSection[]})>()
   const [sectionText, setSectionText] = useState('')
   const [sectionPending, setSectionPending] = useState(false)
@@ -84,6 +86,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
 
   useEffect(() => {
     if (!reader || offline) return
+    const activeReader = reader
     const abort = new AbortController()
     const url = new URL('books', api)
     url.search = new URLSearchParams({query, page: String(page)}).toString()
@@ -100,6 +103,22 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
           setError('Your Kavita access changed. Sign in with a current Auth Key.')
         } else if (response.ok) {
           const result: Page = await response.json()
+          if (abort.signal.aborted) return
+          setSyncing(true)
+          try {
+            const local = await savedBooks(api, activeReader)
+            for (const book of local) {
+              if (!book.pending || book.conflict || abort.signal.aborted) continue
+              const result = await publishCheckpoint(api, book.copy.editionId, book.pending, abort.signal)
+              if (abort.signal.aborted) return
+              await applyCheckpointResult(api, activeReader, book.copy.editionId, book.pending.id, result)
+            }
+            if (!abort.signal.aborted) setDownloads(await savedBooks(api, activeReader))
+          } catch {
+            // Keep the pending checkpoint if the request is interrupted or storage becomes unavailable.
+          } finally {
+            if (!abort.signal.aborted) setSyncing(false)
+          }
           if (!abort.signal.aborted) setShelf(result)
         } else {
           setError('Kavita is unavailable or denied access to this catalog.')
@@ -191,7 +210,8 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       if (!manifest.ok || !progress.ok) throw new Error('Edition manifest unavailable')
       const sections = sectionIndex(result, await manifest.json())
       const saved: Checkpoint | undefined = progress.status === 200 ? await progress.json() : undefined
-      const local = downloads.find(item => item.copy.editionId === result.editionId)?.pending
+      const downloaded = downloads.find(item => item.copy.editionId === result.editionId)
+      const local = downloaded?.pending
       const position = local ?? saved
       const savedIndex = position ? sections.findIndex(resource => resource.href === position.href) : -1
       const first = savedIndex >= 0 ? savedIndex : sections.findIndex(resource => resource.length > 0)
@@ -202,8 +222,10 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       setSectionText(text)
       setOffset(savedIndex >= 0 ? position!.offset : 0)
       setCheckpoint(saved)
-      setSaveStatus(local ? 'This position has not synced yet. Save it to sync with the server.' : '')
-      saveRequest.current = local ?? null
+      setSaveStatus(downloaded?.conflict
+        ? 'Another device saved a position. Choose Resume saved position or save this spot again.'
+        : local ? 'This position has not synced yet. Save it to sync with the server.' : '')
+      saveRequest.current = downloaded?.conflict ? null : local ?? null
       setCopy({...result, sections})
     } catch {
       if (!abort.signal.aborted) setError('Could not read the downloaded text. Check the connection and try again.')
@@ -253,7 +275,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       const book = downloads.find(item => item.copy.editionId === copy.editionId)
       if (!book || !reader) return
       try {
-        const local = {...book, pending: request}
+        const local = {...book, pending: request, conflict: false}
         await saveOfflineBook(api, reader, local)
         setDownloads(await savedBooks(api, reader))
         setSaveStatus('Position saved on this device. Reconnect to sync it.')
@@ -262,28 +284,25 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       }
       return
     }
-    const headers: Record<string, string> = {'Content-Type': 'application/json', 'Idempotency-Key': request.id}
-    if (request.base === undefined) headers['If-None-Match'] = '*'
-    else headers['If-Match'] = `"${request.base}"`
     setSaving(true)
     setSaveStatus('')
     try {
-      const response = await fetch(new URL(`editions/${encodeURIComponent(copy.editionId)}/progress`, api), {
-        method: 'PUT', headers, body: JSON.stringify({href: request.href, offset: request.offset}),
-      })
-      if (response.status === 412) {
-        const stale: components['schemas']['StaleCheckpoint'] = await response.json()
-        setCheckpoint(stale.current ?? undefined)
+      const result = await publishCheckpoint(api, copy.editionId, request)
+      if (result.kind === 'conflict') {
+        setCheckpoint(result.current)
         saveRequest.current = null
+        if (reader) {
+          await applyCheckpointResult(api, reader, copy.editionId, request.id, result)
+          setDownloads(await savedBooks(api, reader))
+        }
         setSaveStatus('Another device saved a position. Choose Resume saved position or save this spot again.')
-      } else if (response.ok) {
-        const saved: Checkpoint = await response.json()
-        setCheckpoint(saved)
+      } else if (result.kind === 'saved') {
+        setCheckpoint(result.current)
         saveRequest.current = null
         if (reader) {
           const book = downloads.find(item => item.copy.editionId === copy.editionId)
           if (book) {
-            await saveOfflineBook(api, reader, {...book, checkpoint: saved, pending: undefined})
+            await saveOfflineBook(api, reader, {...book, checkpoint: result.current, pending: undefined, conflict: false})
             setDownloads(await savedBooks(api, reader))
           }
         }
@@ -337,6 +356,24 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
     setCheckpoint(book.checkpoint)
     saveRequest.current = book.pending ?? null
     setSaveStatus(book.pending ? 'This position has not synced yet.' : '')
+  }
+
+  async function resumeSavedPosition() {
+    if (!copy || !checkpoint || !reader) return
+    const index = copy.sections.findIndex(item => item.href === checkpoint.href)
+    if (index < 0) return
+    const book = downloads.find(item => item.copy.editionId === copy.editionId)
+    if (book?.pending && book.conflict && !offline) {
+      try {
+        await applyCheckpointResult(api, reader, copy.editionId, book.pending.id, {kind: 'saved', current: checkpoint})
+        setDownloads(await savedBooks(api, reader))
+        saveRequest.current = null
+      } catch {
+        setSaveStatus('Could not accept the saved position. Try again.')
+        return
+      }
+    }
+    await showSection(index, checkpoint.offset)
   }
 
   async function showSection(index: number, at: number) {
@@ -398,10 +435,8 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
           isDisabled={saving || sectionPending || downloading} />
         {!offline && <Button label="Download for offline" variant="secondary" onClick={() => void downloadCopy()}
           isDisabled={downloading || saving || sectionPending} />}
-        {checkpoint && <Button label="Resume saved position" variant="secondary" isDisabled={saving || sectionPending || downloading} onClick={() => {
-          const index = copy.sections.findIndex(item => item.href === checkpoint.href)
-          if (index >= 0) void showSection(index, checkpoint.offset)
-        }} />}
+        {checkpoint && <Button label="Resume saved position" variant="secondary"
+          isDisabled={saving || sectionPending || downloading} onClick={() => void resumeSavedPosition()} />}
       </HStack>
       {sectionPending && <Text role="status">Loading section…</Text>}
       {downloading && <Button label="Cancel download" variant="ghost" onClick={() => fetchingSection.current?.abort()} />}
@@ -451,7 +486,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
           <Button label="Search" type="submit" />
         </HStack>
       </form>}
-      {!offline && !shelf && !error && <Text role="status">Loading library…</Text>}
+      {!offline && !shelf && !error && <Text role="status">{syncing ? 'Syncing reading positions…' : 'Loading library…'}</Text>}
       {!offline && shelf && <>
         {shelf.books.length === 0 ? <Text role="status">No books found.</Text> :
           <List aria-label="Books">{shelf.books.map(book =>
