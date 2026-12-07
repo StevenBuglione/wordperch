@@ -367,10 +367,17 @@ internal class Library(
         }
     }
 
-    suspend fun sendDisplayReading(token: String?, edition: String, input: DisplayReadingInput) {
+    suspend fun sendDisplayReading(token: String?, edition: String, input: DisplayReadingInput): DisplayRevision {
         val grant = grant(token)
-        withNamedEdition(grant, edition) { db, user, title ->
+        return withNamedEdition(grant, edition) { db, user, title ->
             shareReading(db, user, edition, title, grant.session, input, clock.instant().epochSecond)
+        }
+    }
+
+    suspend fun updateDisplayReading(token: String?, edition: String, input: DisplayCommand): DisplayRevision {
+        val grant = grant(token)
+        return withEdition(grant, edition) { db, user ->
+            applyDisplayCommand(db, user, edition, grant.session, input, clock.instant().epochSecond)
         }
     }
 
@@ -383,7 +390,7 @@ internal class Library(
             val current = displayAttachment(db, token, clock.instant().epochSecond) ?: return@withEdition null
             if (current.edition != attachment.edition || !current.readerSession.contentEquals(attachment.readerSession))
                 return@withEdition null
-            DisplayReading(current.title, displayWord(db, current.edition, current.href, current.offset))
+            DisplayReading(current.title, displayWord(db, current.edition, current.href, current.offset), current.revision)
         }
     }
 

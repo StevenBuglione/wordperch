@@ -190,11 +190,27 @@
         "operationId": "shareReadingWord",
         "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayReadingInput"}}}},
         "responses": {
-          "204": {"description": "Shared to the selected display"},
+          "200": {"description": "Display position accepted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayRevision"}}}},
           "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "put": {
+        "operationId": "updateDisplayWord",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayCommand"}}}},
+        "responses": {
+          "200": {"description": "Display position accepted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayRevision"}}}},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
           "413": {"$ref": "#/components/responses/Error"},
           "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
@@ -872,8 +888,21 @@
         "type": "object", "required": ["deviceId","href","offset"],
         "properties": {"deviceId": {"type": "string", "format": "uuid"}, "href": {"type": "string"}, "offset": {"type": "integer"}}
       },
+      "DisplayRevision": {
+        "type": "object", "required": ["epoch","revision"],
+        "properties": {"epoch": {"type": "string", "format": "uuid"}, "revision": {"type": "integer"}}
+      },
+      "DisplayCommand": {
+        "type": "object", "required": ["deviceId","epoch","revision","operationId","href","offset"],
+        "properties": {
+          "deviceId": {"type": "string", "format": "uuid"}, "epoch": {"type": "string", "format": "uuid"},
+          "revision": {"type": "integer"}, "operationId": {"type": "string", "format": "uuid"},
+          "href": {"type": "string"}, "offset": {"type": "integer"}
+        }
+      },
       "DisplayReading": {
-        "type": "object", "required": ["title","word"], "properties": {"title": {"type": "string"}, "word": {"type": "string"}}
+        "type": "object", "required": ["title","word","revision"],
+        "properties": {"title": {"type": "string"}, "word": {"type": "string"}, "revision": {"type": "integer"}}
       },
       "DisplayRequest": {
         "type": "object", "required": ["name"], "properties": {"name": {"type": "string", "maxLength": 64}}

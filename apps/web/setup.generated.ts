@@ -190,7 +190,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        put: operations["updateDisplayWord"];
         post: operations["shareReadingWord"];
         delete?: never;
         options?: never;
@@ -685,9 +685,26 @@ export interface components {
             href: string;
             offset: number;
         };
+        DisplayRevision: {
+            /** Format: uuid */
+            epoch: string;
+            revision: number;
+        };
+        DisplayCommand: {
+            /** Format: uuid */
+            deviceId: string;
+            /** Format: uuid */
+            epoch: string;
+            revision: number;
+            /** Format: uuid */
+            operationId: string;
+            href: string;
+            offset: number;
+        };
         DisplayReading: {
             title: string;
             word: string;
+            revision: number;
         };
         DisplayRequest: {
             name: string;
@@ -1111,6 +1128,41 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    updateDisplayWord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisplayCommand"];
+            };
+        };
+        responses: {
+            /** @description Display position accepted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisplayRevision"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     shareReadingWord: {
         parameters: {
             query?: never;
@@ -1126,12 +1178,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Shared to the selected display */
-            204: {
+            /** @description Display position accepted */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["DisplayRevision"];
+                };
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];

@@ -10,6 +10,7 @@ type Pairing = components['schemas']['DisplayCode']
 type Candidate = components['schemas']['DisplayCandidate']
 type Device = components['schemas']['DisplayDevice']
 type Reading = components['schemas']['DisplayReading']
+type Revision = components['schemas']['DisplayRevision']
 
 function send(api: URL, route: string, body: unknown, signal?: AbortSignal) {
   return fetch(new URL(route, api), {
@@ -218,10 +219,16 @@ export function ManageDisplays({ api }: { api: URL }) {
 }
 
 
-export function ShowOnDisplay({ api, edition, href, offset }: { api: URL; edition: string; href: string; offset: number }) {
+export function ShowOnDisplay({ api, edition, currentPosition }: {
+  api: URL
+  edition: string
+  currentPosition: () => {href: string; offset: number} | undefined
+}) {
   const [devices, setDevices] = useState<Device[]>()
   const [message, setMessage] = useState('')
   const [working, setWorking] = useState(false)
+  const [active, setActive] = useState<{device: Device; update: Revision}>()
+  const endpoint = new URL(`editions/${encodeURIComponent(edition)}/display`, api)
 
   async function open() {
     setMessage('')
@@ -238,13 +245,16 @@ export function ShowOnDisplay({ api, edition, href, offset }: { api: URL; editio
   }
 
   async function show(device: Device) {
+    const position = currentPosition()
+    if (!position) return
     setWorking(true)
     setMessage('')
     try {
-      const result = await send(api, `editions/${encodeURIComponent(edition)}/display`,
-        {deviceId: device.id, href, offset}, AbortSignal.timeout(5000))
+      const result = await send(api, endpoint.href,
+        {deviceId: device.id, ...position}, AbortSignal.timeout(5000))
       if (!result.ok) throw new Error()
       setDevices(undefined)
+      setActive({device, update: await result.json() as Revision})
       setMessage(`Position shared with ${device.name}.`)
     } catch {
       setMessage('Could not share this position. Check that the display is paired.')
@@ -253,9 +263,39 @@ export function ShowOnDisplay({ api, edition, href, offset }: { api: URL; editio
     }
   }
 
+  async function update() {
+    const position = currentPosition()
+    if (!active || !position || working) return
+    setWorking(true)
+    const body: components['schemas']['DisplayCommand'] = {
+      deviceId: active.device.id, ...active.update, operationId: crypto.randomUUID(), ...position,
+    }
+    try {
+      const result = await fetch(endpoint, {
+        method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
+        signal: AbortSignal.timeout(5000),
+      })
+      if (result.status === 409) {
+        setActive(undefined)
+        setMessage('The display session changed or expired. Share the position again.')
+        return
+      }
+      if (!result.ok) throw new Error()
+      setActive({...active, update: await result.json() as Revision})
+      setMessage('Display position updated.')
+    } catch {
+      setMessage('Could not update the display. Share the position again if the connection was interrupted.')
+    } finally {
+      setWorking(false)
+    }
+  }
+
   return <VStack gap={2}>
     <Button label={devices ? 'Close display picker' : 'Show current word on TV'} variant="ghost" isDisabled={working}
       onClick={() => devices ? setDevices(undefined) : void open()} />
+    {active && <form onSubmit={event => { event.preventDefault(); void update() }}>
+      <Button label="Update TV position" variant="secondary" type="submit" isDisabled={working} />
+    </form>}
     {devices?.length === 0 && <Text>Pair a display from Library first.</Text>}
     {devices?.map(device => <Button key={device.id} label={`Show on ${device.name}`} variant="secondary" isDisabled={working}
       onClick={() => void show(device)} />)}

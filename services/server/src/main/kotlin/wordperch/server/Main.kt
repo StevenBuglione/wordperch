@@ -157,7 +157,7 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
                 "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound",
                 "upstream_identity_changed", "source_changed", "source_review_expired",
                 "source_review_target_changed", "source_not_configured", "reading_writer_busy", "reading_writer_expired",
-                "reading_revision_changed", "reading_batch_conflict", "reading_batch_too_early", "checkpoint_recovery_conflict" -> HttpStatusCode.Conflict
+                "reading_revision_changed", "reading_batch_conflict", "reading_batch_too_early", "checkpoint_recovery_conflict", "display_command_conflict", "display_command_expired" -> HttpStatusCode.Conflict
                 "installation_key_required", "invalid_kavita_ca", "reader_unavailable" -> HttpStatusCode.ServiceUnavailable
                 "invalid_kavita_origin", "invalid_display_request", "invalid_checkpoint_recovery" -> HttpStatusCode.UnprocessableEntity
                 "invalid_catalog_cursor", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
@@ -587,9 +587,20 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
                 val input = call.sourceRequest<DisplayReadingInput>("invalid_display_request") ?: return@post
                 if (!uuidFormat.matches(input.deviceId) || input.href.length !in 1..1024)
                     throw ReaderFailure("invalid_display_request")
-                library.sendDisplayReading(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]), input)
+                val update = library.sendDisplayReading(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]), input)
                 call.privateResponse()
-                call.respond(HttpStatusCode.NoContent)
+                call.respond(update)
+            }
+            put("/api/v2/editions/{edition}/display") {
+                if (!call.trustedMutation(config)) return@put
+                val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                val command = call.sourceRequest<DisplayCommand>("invalid_display_request") ?: return@put
+                if (!uuidFormat.matches(command.deviceId) || !uuidFormat.matches(command.epoch) ||
+                    !uuidFormat.matches(command.operationId) || command.href.length !in 1..1024 || command.revision < 1)
+                    throw ReaderFailure("invalid_display_request")
+                val update = library.updateDisplayReading(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]), command)
+                call.privateResponse()
+                call.respond(update)
             }
             route("/api/v2/editions/{edition}/checkpoint-recovery") {
                 post("/export") {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@astryxdesign/core/Button'
 import { HStack, Section, VStack } from '@astryxdesign/core/Layout'
 import { Heading, Text } from '@astryxdesign/core/Text'
@@ -52,6 +52,12 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
   const saveRequest = useRef<PendingCheckpoint | null>(null)
   const [opening, setOpening] = useState<string>()
   const preparation = useRef<AbortController | null>(null)
+
+  const displayPosition = useRef<{href: string; offset: number}>()
+  useLayoutEffect(() => {
+    const section = copy?.sections[spine]
+    displayPosition.current = sectionPending || !section ? undefined : {href: section.href, offset}
+  }, [copy, spine, offset, sectionPending])
 
   useEffect(() => () => { preparation.current?.abort(); fetchingSection.current?.abort() }, [])
 
@@ -535,7 +541,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       {sectionPending && <Text role="status">Loading section…</Text>}
       {downloading && <Button label="Cancel download" variant="ghost" onClick={() => fetchingSection.current?.abort()} />}
       {saveStatus && <Text role="status">{saveStatus}</Text>}
-      {!offline && sectionText && <ShowOnDisplay api={api} edition={copy.editionId} href={copy.sections[spine].href} offset={offset} />}
+      {!offline && sectionText && <ShowOnDisplay key={copy.editionId} api={api} edition={copy.editionId} currentPosition={() => displayPosition.current} />}
       {!offline && <CheckpointRecovery key={copy.editionId} api={api} edition={copy.editionId} checkpoint={checkpoint}
         onRestored={setCheckpoint} />}
       <article data-reading-text><VStack gap={2}>{paragraphs.map(paragraph =>
