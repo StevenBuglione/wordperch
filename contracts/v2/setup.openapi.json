@@ -1,51 +1,218 @@
 {
   "openapi": "3.1.0",
-  "info": {"title": "WordPerch local owner setup", "version": "2.0.0"},
+  "info": {"title": "WordPerch setup and library", "version": "2.0.0"},
   "paths": {
-    "/api/v2/setup/status": {"get": {
-      "operationId": "setupStatus",
-      "responses": {"200": {"description": "Setup state", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SetupStatus"}}}}}
-    }},
-    "/api/v2/setup/claim": {"post": {
-      "operationId": "claimInstallation",
-      "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ClaimRequest"}}}},
-      "responses": {
-        "201": {"description": "Owner session issued in an HttpOnly cookie", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SetupStatus"}}}},
-        "400": {"$ref": "#/components/responses/Error"},
-        "401": {"$ref": "#/components/responses/Error"},
-        "403": {"$ref": "#/components/responses/Error"},
-        "409": {"$ref": "#/components/responses/Error"},
-        "413": {"$ref": "#/components/responses/Error"},
-        "415": {"$ref": "#/components/responses/Error"},
-        "422": {"$ref": "#/components/responses/Error"},
-        "429": {"$ref": "#/components/responses/Error"},
-        "503": {"$ref": "#/components/responses/Error"}
+    "/api/v2/setup/status": {
+      "get": {
+        "operationId": "setupStatus",
+        "responses": {
+          "200": {
+            "description": "Setup state",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SetupStatus"}}}
+          }
+        }
       }
-    }},
-    "/api/v2/me": {"get": {
-      "operationId": "currentOwner",
-      "responses": {
-        "200": {"description": "Current authenticated owner", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Owner"}}}},
-        "401": {"$ref": "#/components/responses/Error"}
+    },
+    "/api/v2/setup/claim": {
+      "post": {
+        "operationId": "claimInstallation",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ClaimRequest"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "Owner session issued in an HttpOnly cookie",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SetupStatus"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
       }
-    }}
+    },
+    "/api/v2/me": {
+      "get": {
+        "operationId": "currentOwner",
+        "responses": {
+          "200": {
+            "description": "Current authenticated owner",
+            "content": {
+              "application/json": {
+                "schema": {"oneOf": [{"$ref": "#/components/schemas/Owner"}, {"$ref": "#/components/schemas/Reader"}]}
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/capabilities": {
+      "get": {
+        "operationId": "capabilities",
+        "responses": {
+          "200": {
+            "description": "Installation features",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Features"}}}
+          }
+        }
+      }
+    },
+    "/api/v2/auth/kavita": {
+      "post": {
+        "operationId": "signInKavita",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SignInRequest"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Reader profile and HttpOnly session cookie",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Reader"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/auth/logout": {
+      "post": {
+        "operationId": "signOut",
+        "responses": {"204": {"description": "Session removed"}, "403": {"$ref": "#/components/responses/Error"}}
+      }
+    },
+    "/api/v2/books": {
+      "get": {
+        "operationId": "readerShelf",
+        "parameters": [
+          {"name": "query", "in": "query", "schema": {"type": "string", "maxLength": 100}},
+          {"name": "page", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 1000}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Permission-filtered series catalog",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Shelf"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/books/{id}": {
+      "get": {
+        "operationId": "bookDetail",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized book detail",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShelfBook"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/books/{id}/cover": {
+      "get": {
+        "operationId": "bookCover",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized book cover",
+            "content": {
+              "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
+              "image/png": {"schema": {"type": "string", "format": "binary"}},
+              "image/webp": {"schema": {"type": "string", "format": "binary"}},
+              "image/gif": {"schema": {"type": "string", "format": "binary"}}
+            }
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    }
   },
   "components": {
     "schemas": {
-      "ClaimRequest": {"type": "object", "required": ["code", "name"], "additionalProperties": false, "properties": {
-        "code": {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"},
-        "name": {"type": "string", "minLength": 1, "maxLength": 80}
-      }},
-      "SetupStatus": {"type": "object", "required": ["state"], "properties": {
-        "state": {"type": "string", "enum": ["claim_required", "owner_exists", "owner_ready"]}
-      }},
-      "Owner": {"type": "object", "required": ["name", "role"], "properties": {
-        "name": {"type": "string"}, "role": {"type": "string", "const": "instance_administrator"}
-      }},
-      "Error": {"type": "object", "required": ["code"], "properties": {"code": {"type": "string"}}}
+      "ClaimRequest": {
+        "type": "object",
+        "required": ["code", "name"],
+        "additionalProperties": false,
+        "properties": {
+          "code": {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 80}
+        }
+      },
+      "SetupStatus": {
+        "type": "object",
+        "required": ["state"],
+        "properties": {"state": {"type": "string", "enum": ["claim_required", "owner_exists", "owner_ready"]}}
+      },
+      "Owner": {
+        "type": "object",
+        "required": ["name", "role"],
+        "properties": {"name": {"type": "string"}, "role": {"type": "string", "const": "instance_administrator"}}
+      },
+      "Error": {"type": "object", "required": ["code"], "properties": {"code": {"type": "string"}}},
+      "Reader": {
+        "type": "object",
+        "required": ["id", "name", "role"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string"},
+          "role": {"type": "string", "const": "reader"}
+        }
+      },
+      "SignInRequest": {"type": "object", "required": ["key"], "properties": {"key": {"type": "string"}}},
+      "Features": {
+        "type": "object",
+        "required": ["apiMajor", "libraryConfigured"],
+        "properties": {"apiMajor": {"type": "integer", "const": 2}, "libraryConfigured": {"type": "boolean"}}
+      },
+      "ShelfBook": {
+        "type": "object",
+        "required": ["id", "title", "library"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "title": {"type": "string"},
+          "library": {"type": "string"}
+        }
+      },
+      "Shelf": {
+        "type": "object",
+        "required": ["libraries", "books", "nextPage"],
+        "properties": {
+          "libraries": {"type": "array", "items": {"type": "string"}},
+          "books": {"type": "array", "items": {"$ref": "#/components/schemas/ShelfBook"}},
+          "nextPage": {"type": ["integer", "null"]}
+        }
+      }
     },
     "responses": {
-      "Error": {"description": "Safe failure code", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+      "Error": {
+        "description": "Safe failure code",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+      }
     }
   }
 }

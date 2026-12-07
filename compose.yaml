@@ -14,11 +14,16 @@ services:
       WORDPERCH_LOCAL_PORT: ${WORDPERCH_HOST_PORT:-8785}
       WORDPERCH_PUBLIC_ORIGIN: ${WORDPERCH_PUBLIC_ORIGIN:-}
       WORDPERCH_BASE_PATH: ${WORDPERCH_BASE_PATH:-}
+      WORDPERCH_KAVITA_URL: ${WORDPERCH_KAVITA_URL:-}
+      WORDPERCH_ALLOW_PRIVATE_HTTP: ${WORDPERCH_ALLOW_PRIVATE_HTTP:-false}
+      WORDPERCH_ALLOW_READER_ADMISSION: ${WORDPERCH_ALLOW_READER_ADMISSION:-false}
+      WORDPERCH_KEY_FILE: /var/lib/wordperch/secrets/library.tink
     ports:
       - "127.0.0.1:${WORDPERCH_HOST_PORT:-8785}:8785"
     volumes:
       - wordperch-state:/var/lib/wordperch/state
       - wordperch-assets:/var/lib/wordperch/assets
+      - wordperch-secrets:/var/lib/wordperch/secrets
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8785/health/ready"]
       interval: 3s
@@ -43,4 +48,5 @@ services:
 volumes:
   wordperch-state:
   wordperch-assets:
+  wordperch-secrets:
   kavita-config:

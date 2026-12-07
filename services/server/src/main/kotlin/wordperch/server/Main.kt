@@ -18,6 +18,7 @@ import io.ktor.server.request.contentType
 import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
@@ -38,6 +39,7 @@ import kotlin.system.exitProcess
 
 private val claimFormat = Regex("[A-Za-z0-9_-]{43}")
 private const val cookieName = "wordperch-owner"
+private const val readerCookie = "wordperch-reader"
 
 internal data class WebConfig(val origins: Set<String>, val base: String, val web: Path) {
     init {
@@ -72,7 +74,8 @@ private fun run(args: Array<String>) {
         when (args.toList()) {
             listOf("admin", "claim") -> println(store.issue(recovery = false))
             listOf("admin", "recover") -> println(store.issue(recovery = true))
-            else -> error("Usage: wordperch [admin claim|admin recover]")
+            listOf("admin", "init-key") -> initializeKey(Path(requireNotNull(env["WORDPERCH_KEY_FILE"])))
+            else -> error("Usage: wordperch [admin claim|admin recover|admin init-key]")
         }
         return
     }
@@ -82,15 +85,42 @@ private fun run(args: Array<String>) {
     val origins = setOf("http://127.0.0.1:$localPort", "http://localhost:$localPort") + listOfNotNull(externalOrigin.ifEmpty { null })
     val config = WebConfig(origins, env["WORDPERCH_BASE_PATH"].orEmpty(), Path(env["WORDPERCH_WEB_DIR"] ?: "dist").toAbsolutePath())
     require(Files.isRegularFile(config.web.resolve("server.html"))) { "Build the web setup page and set WORDPERCH_WEB_DIR." }
+    val requestedLibrary = env["WORDPERCH_KAVITA_URL"]?.takeIf(String::isNotBlank)
+    val library = requestedLibrary?.let {
+        try {
+            val base = Kavita.parse(it, env["WORDPERCH_ALLOW_PRIVATE_HTTP"] == "true")
+            val keyPath = env["WORDPERCH_KEY_FILE"] ?: error("Set WORDPERCH_KEY_FILE for a configured library.")
+            Library(store, base, readKey(Path(keyPath)), env["WORDPERCH_ALLOW_READER_ADMISSION"] == "true")
+        } catch (_: Exception) {
+            System.err.println("WordPerch library is unavailable. Check the configured Kavita URL and owner-only key.")
+            null
+        }
+    }
     val port = (env["WORDPERCH_PORT"] ?: "8785").toInt()
     embeddedServer(Netty, host = env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1", port = port) {
-        wordperch(store, config)
+        wordperch(store, config, library)
     }.start(wait = true)
 }
 
-internal fun Application.wordperch(store: Store, config: WebConfig) {
+internal fun Application.wordperch(store: Store, config: WebConfig, library: Library? = null) {
     install(ContentNegotiation) { json() }
     install(StatusPages) {
+        exception<KavitaFailure> { call, error ->
+            val status = when (error.reason) {
+                "upstream_key_rejected" -> HttpStatusCode.Unauthorized
+                "upstream_access_denied" -> HttpStatusCode.Forbidden
+                else -> HttpStatusCode.ServiceUnavailable
+            }
+            call.error(status, error.reason)
+        }
+        exception<ReaderFailure> { call, error ->
+            val status = when (error.reason) {
+                "reader_admission_closed" -> HttpStatusCode.Forbidden
+                "book_not_found" -> HttpStatusCode.NotFound
+                else -> HttpStatusCode.Unauthorized
+            }
+            call.error(status, error.reason)
+        }
         exception<SQLException> { call, _ ->
             call.error(HttpStatusCode.ServiceUnavailable, "storage_unavailable")
         }
@@ -102,7 +132,7 @@ internal fun Application.wordperch(store: Store, config: WebConfig) {
             else call.error(HttpStatusCode.ServiceUnavailable, "storage_unavailable")
         }
         for (legacy in listOf("/wordperch/reader", "/flowread/reader")) {
-            if (!legacy.startsWith("${config.base}/reader") || config.base.isEmpty()) {
+            if (legacy != "${config.base}/reader") {
                 get(legacy) { call.respondRedirect("${config.base}/reader/") }
                 get("$legacy/") { call.respondRedirect("${config.base}/reader/") }
             }
@@ -158,7 +188,99 @@ internal fun Application.wordperch(store: Store, config: WebConfig) {
                 call.privateResponse()
                 call.respond(SetupStatus(state))
             }
+            get("/api/v2/capabilities") {
+                call.privateResponse()
+                call.respond(Features(2, library != null))
+            }
+            post("/api/v2/auth/kavita") {
+                val origin = call.request.headers[HttpHeaders.Origin]
+                if (origin == null || origin !in config.origins) {
+                    call.error(HttpStatusCode.Forbidden, "untrusted_origin")
+                    return@post
+                }
+                if (library == null || !withContext(Dispatchers.IO) { store.claimed() }) {
+                    call.error(HttpStatusCode.ServiceUnavailable, "reader_unavailable")
+                    return@post
+                }
+                if (!call.request.contentType().match(ContentType.Application.Json)) {
+                    call.error(HttpStatusCode.UnsupportedMediaType, "expected_json")
+                    return@post
+                }
+                val body = call.request.receiveChannel().readBuffer(513L).readByteArray()
+                if (body.size > 512) {
+                    call.error(HttpStatusCode.PayloadTooLarge, "request_too_large")
+                    return@post
+                }
+                val key = try {
+                    Json.decodeFromString<SignInRequest>(body.decodeToString(throwOnInvalidSequence = true)).key.trim()
+                } catch (_: IllegalArgumentException) {
+                    ""
+                }
+                if (!key.matches(Regex("[A-Za-z0-9._~-]{8,128}"))) {
+                    call.error(HttpStatusCode.UnprocessableEntity, "invalid_key_format")
+                    return@post
+                }
+                val token = library.signIn(key)
+                call.response.cookies.append(Cookie(readerCookie, token, httpOnly = true, secure = origin.startsWith("https:"),
+                    maxAge = Store.SESSION_SECONDS, path = config.base.ifEmpty { "/" }, extensions = mapOf("SameSite" to "Strict")))
+                call.privateResponse()
+                call.respond(library.profile(token))
+            }
+            post("/api/v2/auth/logout") {
+                val origin = call.request.headers[HttpHeaders.Origin]
+                if (origin == null || origin !in config.origins) {
+                    call.error(HttpStatusCode.Forbidden, "untrusted_origin")
+                    return@post
+                }
+                library?.signOut(call.request.cookies[readerCookie])
+                call.response.cookies.append(Cookie(readerCookie, "", httpOnly = true, secure = origin.startsWith("https:"),
+                    maxAge = 0, expires = io.ktor.util.date.GMTDate(0), path = config.base.ifEmpty { "/" },
+                    extensions = mapOf("SameSite" to "Strict")))
+                call.privateResponse()
+                call.respond(HttpStatusCode.NoContent)
+            }
+            get("/api/v2/books") {
+                val query = call.request.queryParameters["query"].orEmpty().trim()
+                val page = (call.request.queryParameters["page"] ?: "1").toIntOrNull()
+                if (query.length > 100 || page == null || page !in 1..1000) {
+                    call.error(HttpStatusCode.UnprocessableEntity, "invalid_catalog_query")
+                    return@get
+                }
+                if (library == null) {
+                    call.error(HttpStatusCode.ServiceUnavailable, "reader_unavailable")
+                    return@get
+                }
+                call.privateResponse()
+                call.respond(library.shelf(call.request.cookies[readerCookie], query, page))
+            }
+            get("/api/v2/books/{id}") {
+                val source = library
+                if (source == null) {
+                    call.error(HttpStatusCode.ServiceUnavailable, "reader_unavailable")
+                    return@get
+                }
+                val id = call.parameters["id"] ?: error("Book route missing its ID.")
+                call.privateResponse()
+                call.respond(source.detail(call.request.cookies[readerCookie], id))
+            }
+            get("/api/v2/books/{id}/cover") {
+                val source = library
+                if (source == null) {
+                    call.error(HttpStatusCode.ServiceUnavailable, "reader_unavailable")
+                    return@get
+                }
+                val id = call.parameters["id"] ?: error("Cover route missing its ID.")
+                val cover = source.cover(call.request.cookies[readerCookie], id)
+                call.privateResponse()
+                call.respondBytes(cover.bytes, ContentType.parse(cover.type))
+            }
             get("/api/v2/me") {
+                val reader = call.request.cookies[readerCookie]
+                if (reader != null && library != null) {
+                    call.privateResponse()
+                    call.respond(library.profile(reader))
+                    return@get
+                }
                 val name = withContext(Dispatchers.IO) { store.ownerForSession(call.request.cookies[cookieName]) }
                 if (name == null) call.error(HttpStatusCode.Unauthorized, "sign_in_required")
                 else {
@@ -189,3 +311,6 @@ private suspend fun ApplicationCall.error(status: HttpStatusCode, code: String) 
 @Serializable private data class SetupStatus(val state: String)
 @Serializable private data class Owner(val name: String, val role: String)
 @Serializable private data class Failure(val code: String)
+
+@Serializable private data class SignInRequest(val key: String)
+@Serializable private data class Features(val apiMajor: Int, val libraryConfigured: Boolean)

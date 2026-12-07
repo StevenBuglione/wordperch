@@ -1,0 +1,274 @@
+package wordperch.server
+
+import com.google.crypto.tink.Aead
+import com.google.crypto.tink.InsecureSecretKeyAccess
+import com.google.crypto.tink.TinkProtoKeysetFormat
+import com.google.crypto.tink.aead.AeadConfig2026
+import com.google.crypto.tink.aead.PredefinedAeadParameters
+import com.google.crypto.tink.KeysetHandle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import java.net.URI
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.Path
+import java.nio.file.StandardOpenOption.CREATE_NEW
+import java.nio.file.StandardOpenOption.WRITE
+import java.nio.file.attribute.PosixFilePermission
+import java.nio.file.attribute.PosixFilePermissions
+import java.sql.Connection
+import java.time.Clock
+import java.util.UUID
+
+private val privateMode = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
+
+internal fun initializeKey(path: Path) {
+    val config = AeadConfig2026.get()
+    val contents = TinkProtoKeysetFormat.serializeKeyset(
+        KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, config), InsecureSecretKeyAccess.get(), config
+    )
+    Files.newByteChannel(path, setOf(CREATE_NEW, WRITE), PosixFilePermissions.asFileAttribute(privateMode)).use {
+        val buffer = java.nio.ByteBuffer.wrap(contents)
+        while (buffer.hasRemaining()) it.write(buffer)
+    }
+}
+
+internal fun readKey(path: Path): Aead {
+    require(Files.isRegularFile(path, NOFOLLOW_LINKS) && Files.getPosixFilePermissions(path, NOFOLLOW_LINKS) == privateMode &&
+        Files.size(path) in 1..4096) { "Mount an owner-only, mode 0600 WordPerch encryption key." }
+    val config = AeadConfig2026.get()
+    return TinkProtoKeysetFormat.parseKeyset(Files.readAllBytes(path), InsecureSecretKeyAccess.get(), config)
+        .getPrimitive(config, Aead::class.java)
+}
+
+internal class Library(
+    private val store: Store,
+    base: URI,
+    private val cipher: Aead,
+    private val allowNew: Boolean,
+    private val clock: Clock = Clock.systemUTC(),
+) : AutoCloseable {
+    private val connection = store.transaction { db ->
+        db.prepareStatement("INSERT OR IGNORE INTO library_connection VALUES(1,?,?)").use { statement ->
+            statement.setString(1, UUID.randomUUID().toString())
+            statement.setString(2, base.toASCIIString())
+            statement.executeUpdate()
+        }
+        db.createStatement().use { query ->
+            query.executeQuery("SELECT id,base_url FROM library_connection WHERE singleton=1").use {
+                check(it.next())
+                require(it.getString(2) == base.toASCIIString()) {
+                    "This state is bound to another Kavita origin. Use the existing URL until source remapping is supported."
+                }
+                it.getString(1)
+            }
+        }
+    }
+    private val kavita = Kavita(base)
+
+    suspend fun signIn(key: String): String {
+        val account = kavita.account(key)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                val previous = db.prepareStatement("SELECT id FROM library_reader WHERE connection_id=? AND upstream_id=?").use {
+                    it.setString(1, connection)
+                    it.setInt(2, account.id)
+                    it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+                }
+                if (previous == null && !allowNew) throw ReaderFailure("reader_admission_closed")
+                val principal = previous ?: UUID.randomUUID().toString()
+                val payload = cipher.encrypt(key.encodeToByteArray(), scope(principal, account.id))
+                db.prepareStatement("DELETE FROM reader_session WHERE expiry<=?").use {
+                    it.setLong(1, clock.instant().epochSecond)
+                    it.executeUpdate()
+                }
+                db.prepareStatement("""
+                    INSERT INTO library_reader VALUES(?,?,?,?,?,1)
+                    ON CONFLICT(connection_id,upstream_id) DO UPDATE SET
+                        name=excluded.name,key_ciphertext=excluded.key_ciphertext,active=1
+                """).use {
+                    it.setString(1, principal)
+                    it.setString(2, connection)
+                    it.setInt(3, account.id)
+                    it.setString(4, account.username)
+                    it.setBytes(5, payload)
+                    it.executeUpdate()
+                }
+                val token = secretToken()
+                db.prepareStatement("INSERT INTO reader_session VALUES(?,?,?)").use {
+                    it.setBytes(1, verifier(token))
+                    it.setString(2, principal)
+                    it.setLong(3, clock.instant().epochSecond + Store.SESSION_SECONDS)
+                    it.executeUpdate()
+                }
+                token
+            }
+        }
+    }
+
+    suspend fun profile(token: String?): ReaderProfile {
+        val grant = grant(token)
+        return ReaderProfile(grant.id, grant.name, "reader")
+    }
+
+    suspend fun shelf(token: String?, query: String, page: Int): Shelf {
+        val grant = grant(token)
+        val upstream = withUpstream(grant) { key, libraries ->
+            val offset = (page - 1) * PAGE_SIZE
+            val series = when {
+                libraries.isEmpty() -> emptyList()
+                query.isEmpty() -> kavita.series(key, page, PAGE_SIZE)
+                else -> kavita.search(key, query).filter { it.libraryId in libraries }.drop(offset).take(PAGE_SIZE + 1)
+            }
+            val hasMore = if (query.isEmpty()) series.size == PAGE_SIZE else series.size > PAGE_SIZE
+            Triple(libraries, series.filter { it.libraryId in libraries }.take(PAGE_SIZE), hasMore)
+        }
+        return withContext(Dispatchers.IO) {
+            val cards = store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                upstream.second.map { row ->
+                    ShelfBook(seriesId(db, row.id), row.name, upstream.first.getValue(row.libraryId))
+                }
+            }
+            Shelf(upstream.first.values.sorted(), cards, if (upstream.third && page < 1000) page + 1 else null)
+        }
+    }
+
+    suspend fun detail(token: String?, id: String): ShelfBook = withBook(token, id) { _, row, label ->
+        ShelfBook(id, row.name, label)
+    }
+
+    suspend fun cover(token: String?, id: String): Cover = withBook(token, id) { key, row, _ ->
+        kavita.cover(key, row.id)
+    }
+
+    private suspend fun <T> withBook(token: String?, id: String, action: suspend (String, KavitaSeries, String) -> T): T {
+        val grant = grant(token)
+        val upstreamId = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                db.prepareStatement("SELECT upstream_id FROM library_series WHERE id=? AND connection_id=?").use {
+                    it.setString(1, id)
+                    it.setString(2, connection)
+                    it.executeQuery().use { rows -> if (rows.next()) rows.getInt(1) else null }
+                }
+            }
+        } ?: throw ReaderFailure("book_not_found")
+        val result = try {
+            withUpstream(grant) { key, libraries ->
+                val row = try {
+                    kavita.detail(key, upstreamId)
+                } catch (error: KavitaFailure) {
+                    // Some item-level access checks return 401 even for a valid current key.
+                    if (error.reason in setOf("upstream_key_rejected", "upstream_access_denied", "upstream_not_found")) {
+                        throw ReaderFailure("book_not_found")
+                    }
+                    throw error
+                }
+                val label = libraries[row.libraryId] ?: throw ReaderFailure("book_not_found")
+                action(key, row, label)
+            }
+        } catch (error: KavitaFailure) {
+            if (error.reason == "upstream_not_found") throw ReaderFailure("book_not_found")
+            throw error
+        }
+        val active = withContext(Dispatchers.IO) { store.dataSource.connection.use { stillCurrent(it, grant) } }
+        if (!active) throw ReaderFailure("sign_in_required")
+        return result
+    }
+
+    private suspend fun <T> withUpstream(grant: Grant, action: suspend (String, Map<Int, String>) -> T): T {
+        val key = cipher.decrypt(grant.encryptedKey, scope(grant.id, grant.upstreamId)).decodeToString()
+        try {
+            val account = kavita.account(key)
+            if (account.id != grant.upstreamId) throw KavitaFailure("upstream_key_rejected")
+            val libraries = kavita.libraries(key).associate { it.id to it.name }
+            return action(key, libraries)
+        } catch (reason: KavitaFailure) {
+            if (reason.reason == "upstream_key_rejected") withContext(Dispatchers.IO) {
+                store.transaction { db ->
+                    // A response from an old key must not suspend a newer link.
+                    db.prepareStatement("UPDATE library_reader SET active=0 WHERE id=? AND key_ciphertext=?").use {
+                        it.setString(1, grant.id)
+                        it.setBytes(2, grant.encryptedKey)
+                        if (it.executeUpdate() == 1) db.prepareStatement("DELETE FROM reader_session WHERE reader_id=?").use { sessions ->
+                            sessions.setString(1, grant.id)
+                            sessions.executeUpdate()
+                        }
+                    }
+                }
+            }
+            throw reason
+        }
+    }
+
+    private fun stillCurrent(db: Connection, grant: Grant): Boolean = db.prepareStatement("""
+        SELECT 1 FROM library_reader r JOIN reader_session s ON s.reader_id=r.id
+        WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND s.verifier=? AND s.expiry>?
+    """).use {
+        it.setString(1, grant.id)
+        it.setBytes(2, grant.encryptedKey)
+        it.setBytes(3, grant.session)
+        it.setLong(4, clock.instant().epochSecond)
+        it.executeQuery().use { rows -> rows.next() }
+    }
+
+    private fun seriesId(db: Connection, upstreamId: Int): String {
+        db.prepareStatement("INSERT OR IGNORE INTO library_series VALUES(?,?,?)").use {
+            it.setString(1, UUID.randomUUID().toString())
+            it.setString(2, connection)
+            it.setInt(3, upstreamId)
+            it.executeUpdate()
+        }
+        return db.prepareStatement("SELECT id FROM library_series WHERE connection_id=? AND upstream_id=?").use {
+            it.setString(1, connection)
+            it.setInt(2, upstreamId)
+            it.executeQuery().use { rows -> check(rows.next()); rows.getString(1) }
+        }
+    }
+
+    suspend fun signOut(token: String?) {
+        if (token == null) return
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                db.prepareStatement("DELETE FROM reader_session WHERE verifier=?").use {
+                    it.setBytes(1, verifier(token))
+                    it.executeUpdate()
+                }
+            }
+        }
+    }
+
+    private suspend fun grant(token: String?): Grant {
+        if (token == null || !Regex("[A-Za-z0-9_-]{43}").matches(token)) throw ReaderFailure("sign_in_required")
+        val digest = verifier(token)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                db.prepareStatement("""
+                    SELECT r.id,r.upstream_id,r.name,r.key_ciphertext
+                    FROM library_reader r JOIN reader_session s ON s.reader_id=r.id
+                    WHERE s.verifier=? AND s.expiry>? AND r.active=1
+                """).use {
+                    it.setBytes(1, digest)
+                    it.setLong(2, clock.instant().epochSecond)
+                    it.executeQuery().use { rows ->
+                        if (!rows.next()) throw ReaderFailure("sign_in_required")
+                        Grant(rows.getString(1), rows.getInt(2), rows.getString(3), rows.getBytes(4), digest)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun scope(id: String, upstreamId: Int) = "$connection/$id/$upstreamId".encodeToByteArray()
+
+    private data class Grant(val id: String, val upstreamId: Int, val name: String, val encryptedKey: ByteArray, val session: ByteArray)
+
+    override fun close() = kavita.close()
+    companion object { private const val PAGE_SIZE = 30 }
+}
+
+@Serializable internal data class ReaderProfile(val id: String, val name: String, val role: String)
+@Serializable internal data class ShelfBook(val id: String, val title: String, val library: String)
+@Serializable internal data class Shelf(val libraries: List<String>, val books: List<ShelfBook>, val nextPage: Int?)
+internal class ReaderFailure(val reason: String) : Exception(reason)

@@ -17,7 +17,13 @@ The application uses distinct named volumes for state and assets. Use local disk
 
 ## Managed Kavita
 
-Set `KAVITA_BOOKS` to an existing EPUB directory and start `docker compose --profile kavita up --build -d --wait`. Open Kavita at `http://127.0.0.1:8786` on the host. Give Kavita the media path `/books` when creating a library and wait for its initial scan. Kavita has its own volume and stock account setup. Turn off **Send Data** in Kavita's admin settings for a local-only installation. The WordPerch server can reach this Compose service at `http://kavita:5000`. The WordPerch user-to-Kavita connection is a later packet. [Kavita Docker layout](https://wiki.kavitareader.com/installation/docker/) · [Kavita privacy settings](https://wiki.kavitareader.com/troubleshooting/faq/)
+Set `KAVITA_BOOKS` to an existing EPUB directory and start `docker compose --profile kavita up --build -d --wait`. Open Kavita at `http://127.0.0.1:8786` on the host. Give Kavita the media path `/books` when creating a library and wait for its initial scan. Kavita has its own volume and stock account setup. Turn off **Send Data** in Kavita's admin settings for a local-only installation. The WordPerch server can reach this Compose service at `http://kavita:5000`. To try the reader shelf, initialize the encryption key once while the core is running:
+
+```sh
+docker compose exec wordperch wordperch admin init-key
+```
+
+Set `WORDPERCH_KAVITA_URL=http://kavita:5000` and `WORDPERCH_ALLOW_PRIVATE_HTTP=true` in the Compose environment for the private managed network. For external Kavita set the trusted HTTPS URL including any subpath. Enable `WORDPERCH_ALLOW_READER_ADMISSION=true` if readers with verified Kavita keys may join. Recreate the WordPerch container and sign in with a reader-scoped Kavita Auth Key. The browser owner claim remains available if the library is down. The key file is separate from database storage. Retain it independently in a protected backup. [Kavita Docker layout](https://wiki.kavitareader.com/installation/docker/) · [Kavita privacy settings](https://wiki.kavitareader.com/troubleshooting/faq/)
 
 ## Private proxy and Tailscale
 
@@ -40,4 +46,4 @@ After `npm ci`, build the image with `docker compose -p wordperch-v2-build build
 ./ops/verify install --library managed --ingress loopback
 ```
 
-The checks create unique disposable projects and volumes, and test the real browser setup/recovery and container restart. The external case keeps Kavita absent to verify local recovery. The managed case checks Kavita opens alongside WordPerch. Cross-service reading needs its own test.
+The checks create unique disposable projects and volumes, and test the real browser setup/recovery and container restart. The external case keeps Kavita absent to verify local recovery. The managed case checks Kavita opens alongside WordPerch. The separate `kavita-contract --wordperch` runner proves live stock catalog isolation and sign-in. Opening and resuming books remains a separate gate.

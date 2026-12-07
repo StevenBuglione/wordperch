@@ -23,3 +23,5 @@ Run `./ops/verify fixture-parity` after `npm ci`. The December 7 run passed JVM 
 | Even | Install a real package with one exact HTTPS origin, then verify the shared-origin pilot on two isolated tailnets and widget authorizations separately. | Keep the verified v1 package available. Qualify arbitrary private HTTPS on native and web before advertising it. |
 | T3 Code, ACP and direct harness | Bounded requests, latest reviewed credential rules, denial of tools/egress, cancellation, two-user contexts and cleanup. | Provider unavailable capability, core reader unaffected. Evaluate a narrow direct official adapter when a shared harness fails. |
 | SQLite backup and rollback | Kill/failure boundary tests with snapshot, SQLite integrity checks, referenced assets, restore and retained source. | Keep v1 data intact and avoid cutover or automated updates. |
+
+The follow-up stock probe also created an expired Auth Key and rotated a live key using the stock APIs. Both the expired and superseded keys returned 401. A new key continued to report the same account ID. The WordPerch integration verification is documented in [WP-03](WP-03-LIBRARY.md).

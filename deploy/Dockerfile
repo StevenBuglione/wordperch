@@ -18,7 +18,7 @@ RUN ./gradlew --no-daemon --console=plain :services:server:installDist
 
 FROM docker.io/library/eclipse-temurin:17-jre-jammy@sha256:fd8fcfc0a08450cb9989b780d5c2d4e62d10d94bb7a0624e41d5431dc09fbaf9
 RUN groupadd --system --gid 10001 wordperch && useradd --system --uid 10001 --gid wordperch wordperch \
-    && install -d -o wordperch -g wordperch -m 0700 /var/lib/wordperch/state /var/lib/wordperch/assets
+    && install -d -o wordperch -g wordperch -m 0700 /var/lib/wordperch/state /var/lib/wordperch/assets /var/lib/wordperch/secrets
 COPY --from=jvm /build/services/server/build/install/wordperch /opt/wordperch
 COPY --from=web /build/dist-server /opt/wordperch/web
 ENV PATH="/opt/wordperch/bin:${PATH}" \

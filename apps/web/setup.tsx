@@ -8,6 +8,7 @@ import { Heading, Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { Theme } from '@astryxdesign/core/theme'
 import { themes } from '../../src/astryx-themes'
+import { ReaderShelf } from './shelf'
 import type { components } from './setup.generated'
 
 type SetupState = components['schemas']['SetupStatus']['state'] | 'checking' | 'unreachable'
@@ -25,6 +26,8 @@ const messages: Record<number, string> = {
 function SetupPage() {
   const [state, setState] = useState<SetupState>('checking')
   const [owner, setOwner] = useState<Owner>()
+  const [library, setLibrary] = useState(false)
+  const [showRecovery, setShowRecovery] = useState(false)
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
@@ -39,7 +42,12 @@ function SetupPage() {
       setState(setup.state)
       if (setup.state === 'owner_exists') {
         const session = await fetch(new URL('me', api), {cache: 'no-store'})
-        if (session.ok) setOwner(await session.json())
+        if (session.ok) {
+          const profile: Owner | components['schemas']['Reader'] = await session.json()
+          if (profile.role === 'instance_administrator') setOwner(profile)
+        }
+        const capabilities = await fetch(new URL('capabilities', api))
+        if (capabilities.ok) setLibrary((await capabilities.json() as components['schemas']['Features']).libraryConfigured)
       }
     } catch {
       setState('unreachable')
@@ -84,7 +92,9 @@ function SetupPage() {
           <Button label="Try again" onClick={() => void refresh()} />
         </VStack>}
         {owner && <Text role="status">Signed in as {owner.name}, the instance owner.</Text>}
-        {!owner && (state === 'claim_required' || recovering) && <>
+        {!owner && recovering && library && <Button variant="ghost" label="Owner recovery"
+          onClick={() => setShowRecovery(value => !value)} />}
+        {!owner && (state === 'claim_required' || recovering && (!library || showRecovery)) && <>
           <Text>{recovering ? 'Issue a recovery code from the server host to restore owner access.' :
             'Issue a one-time code from the server host to establish the instance owner.'}</Text>
           <Text as="p"><code>{recovering ? recoveryCommand : setupCommand}</code></Text>
@@ -101,6 +111,7 @@ function SetupPage() {
           </form>
         </>}
       </VStack></Section>
+      {library && <ReaderShelf api={api} />}
     </VStack></LayoutContent>} />
 }
 

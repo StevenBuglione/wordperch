@@ -23,10 +23,10 @@ private val tokenPattern = Regex("[A-Za-z0-9_-]{43}")
 internal fun secretToken(): String = Base64.getUrlEncoder().withoutPadding()
     .encodeToString(ByteArray(32).also(random::nextBytes))
 
-private fun verifier(token: String): ByteArray = MessageDigest.getInstance("SHA-256").digest(token.encodeToByteArray())
+internal fun verifier(token: String): ByteArray = MessageDigest.getInstance("SHA-256").digest(token.encodeToByteArray())
 
 internal class Store(state: Path, assets: Path, private val clock: Clock = Clock.systemUTC()) {
-    private val dataSource: SQLiteDataSource
+    internal val dataSource: SQLiteDataSource
 
     init {
         requireWritableDirectory(state)
@@ -158,7 +158,7 @@ internal class Store(state: Path, assets: Path, private val clock: Clock = Clock
         }
     }
 
-    private fun <T> transaction(action: (Connection) -> T): T = dataSource.connection.use { db ->
+    internal fun <T> transaction(action: (Connection) -> T): T = dataSource.connection.use { db ->
         db.autoCommit = false
         try {
             val result = action(db)

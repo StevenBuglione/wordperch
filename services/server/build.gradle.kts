@@ -15,6 +15,8 @@ application {
 
 dependencies {
     implementation(libs.ktor.netty)
+    implementation(libs.ktor.client)
+    implementation(libs.tink)
     implementation(libs.ktor.content)
     implementation(libs.ktor.json)
     implementation(libs.ktor.errors)
