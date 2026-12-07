@@ -32,5 +32,11 @@ class FixtureAnchorTest {
             val at = offset.getValue("at").jsonPrimitive.int
             assertFalse(validOffsets(text, at, at))
         }
+        for (item in fixture.getValue("coverage").jsonObject.getValue("vectors").jsonArray) {
+            val range = item.jsonObject
+            val text = resources.getValue(range.getValue("file").jsonPrimitive.content)
+            val pairs = range.getValue("pairs").jsonArray.map { it.jsonPrimitive.int }.toIntArray()
+            assertEquals(range.getValue("prefix").jsonPrimitive.int, confirmedPrefixEnd(text, pairs))
+        }
     }
 }

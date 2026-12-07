@@ -1,9 +1,10 @@
-import { anchorQuote } from './core/wordperch-reader-core.mjs'
+import { anchorQuote, confirmedPrefixEnd } from './core/wordperch-reader-core.mjs'
 
 type Vectors = {
   resources: { file: string; canonicalText: string }[]
   anchors: { file: string; startUtf16: number; endUtf16: number; quote: string }[]
   invalidOffsets: { file: string; at: number }[]
+  coverage: { vectors: { file: string; pairs: number[]; prefix: number }[] }
 }
 
 const response = await fetch('./reading.json')
@@ -20,5 +21,8 @@ for (const { file, startUtf16, endUtf16, quote } of vectors.anchors) {
 }
 for (const { file, at } of vectors.invalidOffsets) {
   if (anchorQuote(text(file), at, at) != null) throw new Error('Accepted a split surrogate pair')
+}
+for (const { file, pairs, prefix } of vectors.coverage.vectors) {
+  if (confirmedPrefixEnd(text(file), Int32Array.from(pairs)) !== prefix) throw new Error('Read coverage mismatch')
 }
 document.body.dataset.result = 'passed'

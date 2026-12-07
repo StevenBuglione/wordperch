@@ -38,6 +38,20 @@
     "chapterOneEndUtf16": 40,
     "isolatedSeek": {"file": "chapter-3.xhtml", "at": 44},
     "concealedMarker": "ORCHID-DELTA",
-    "concealedAsset": "test-late-art"
+    "concealedAsset": "test-late-art",
+    "vectors": [
+      {"file": "chapter-1.xhtml", "pairs": [], "prefix": 0},
+      {"file": "chapter-1.xhtml", "pairs": [4,7,7,12], "prefix": 0},
+      {"file": "chapter-1.xhtml", "pairs": [8,12,0,3,3,7], "prefix": 7},
+      {"file": "chapter-1.xhtml", "pairs": [8,12,0,3,3,10,3,10], "prefix": 12},
+      {"file": "chapter-1.xhtml", "pairs": [0,2,3,12], "prefix": -1},
+      {"file": "chapter-1.xhtml", "pairs": [4,4], "prefix": -1},
+      {"file": "chapter-1.xhtml", "pairs": [7,4], "prefix": -1},
+      {"file": "chapter-1.xhtml", "pairs": [0,3,4], "prefix": -1},
+      {"file": "blank.xhtml", "pairs": [], "prefix": 0},
+      {"file": "blank.xhtml", "pairs": [0,1], "prefix": -1},
+      {"file": "chapter-3.xhtml", "pairs": [0,14,44,54], "prefix": 14},
+      {"file": "chapter-3.xhtml", "pairs": [0,29], "prefix": -1}
+    ]
   }
 }
