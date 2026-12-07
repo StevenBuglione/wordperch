@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 
-const [url, key, stopFile, setup, compete, expire] = JSON.parse(readFileSync(0, 'utf8'))
+const [url, key, stopFile, setup, compete, expire, revokeFile] = JSON.parse(readFileSync(0, 'utf8'))
 const browser = await chromium.launch({executablePath: process.env.CHROME_BIN || undefined})
 
 async function signIn(page) {
@@ -61,6 +61,7 @@ async function exercise() {
     console.log('Browser owner claim, Kavita setup, reader invitation and redemption passed.')
     return
   }
+  const marker = revokeFile ? 'MINT-REVEAL' : 'COPPER-MARKER'
   assert.equal(await page.getByText('Alice Private', {exact: true}).count(), 0)
   await openCrossing(page)
   await page.getByText('A📖 red bird', {exact: false}).waitFor()
@@ -80,13 +81,13 @@ async function exercise() {
   await openCrossing(page)
   await page.getByText('red bird', {exact: true}).waitFor()
   await page.getByRole('button', {name: 'Next section'}).click()
-  await page.getByText('COPPER-MARKER', {exact: false}).waitFor()
-  await mark(page, 'COPPER-MARKER')
+  await page.getByText(marker, {exact: false}).waitFor()
+  await mark(page, marker)
   await page.getByRole('button', {name: 'Save reading position'}).click()
   await page.getByText('Reading position saved.', {exact: true}).waitFor()
   await page.reload()
   await openCrossing(page)
-  await page.getByText('COPPER-MARKER.', {exact: true}).waitFor()
+  await page.getByText(marker + '.', {exact: true}).waitFor()
   await page.getByRole('button', {name: 'Download for offline'}).click()
   await page.getByText('Book saved for offline reading.', {exact: true}).waitFor()
   await page.waitForFunction(() => navigator.serviceWorker.controller)
@@ -95,7 +96,7 @@ async function exercise() {
   await page.reload()
   await page.getByText('Offline library', {exact: true}).waitFor()
   await page.getByText('Night Crossing', {exact: true}).click()
-  await page.getByText('COPPER-MARKER.', {exact: true}).waitFor()
+  await page.getByText(marker + '.', {exact: true}).waitFor()
   await page.getByRole('button', {name: 'Previous section'}).click()
   await page.getByText('A📖 red bird', {exact: false}).waitFor()
   await page.getByRole('button', {name: 'Save reading position'}).click()
@@ -115,6 +116,35 @@ async function exercise() {
     console.log('The offline lease expired with the reader open, and remained expired after reload.')
   } else {
     await page.getByRole('button', {name: 'Back to library'}).click()
+  }
+  if (revokeFile) {
+    writeFileSync(revokeFile, 'revoke')
+    for (let i = 0; i < 150 && !existsSync(revokeFile + '.ready'); i++) {
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    assert.ok(existsSync(revokeFile + '.ready'), 'The upstream permission was not revoked')
+    await context.setOffline(false)
+    await page.getByRole('button', {name: 'Reconnect'}).click()
+    await page.getByLabel('Search books').fill('Crossing')
+    await page.getByRole('button', {name: 'Search', exact: true}).click()
+    await page.getByText('No books found.', {exact: true}).waitFor()
+    await context.setOffline(true)
+    await page.reload()
+    await page.getByText('No downloaded books.', {exact: true}).waitFor()
+    assert.equal(await page.getByText('Night Crossing', {exact: true}).count(), 0)
+    writeFileSync(revokeFile + '.restore', 'restore')
+    for (let i = 0; i < 150 && !existsSync(revokeFile + '.restored'); i++) {
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    assert.ok(existsSync(revokeFile + '.restored'), 'The upstream permission was not restored')
+    await context.setOffline(false)
+    await page.getByRole('button', {name: 'Reconnect'}).click()
+    await openCrossing(page)
+    await page.getByText('A📖 red bird', {exact: false}).waitFor()
+    const resumed = page.locator('[data-reader-offset]').first()
+    assert.equal(await resumed.getAttribute('data-reader-offset'), '0')
+    console.log('The revoked download disappeared from the offline shelf, and the queued bookmark synced after access returned.')
+    return
   }
   const second = compete ? await browser.newPage() : undefined
   if (second) {

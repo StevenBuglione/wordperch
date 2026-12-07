@@ -640,6 +640,30 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             wp.request(old_path + "/progress", session=cookies["bob"], status=404)
             api.call("Account/update", auth=admin, body={**grants, "libraries": [shared_library, bob_library]})
             assert wp.request(old_path + "/progress", session=cookies["bob"])[0] == retained
+            revoke_marker = directory / "revoke-cache"
+            if os.environ.get("WORDPERCH_VERIFY_OFFLINE_REVOCATION") == "1":
+                def revoke_cache():
+                    deadline = monotonic() + 40
+                    while not revoke_marker.exists() and monotonic() < deadline:
+                        sleep(0.05)
+                    if revoke_marker.exists():
+                        api.call("Account/update", auth=admin, body=grants)
+                        revoke_marker.with_suffix(".ready").write_text("ready")
+                        restore = revoke_marker.with_suffix(".restore")
+                        deadline = monotonic() + 30
+                        while not restore.exists() and monotonic() < deadline:
+                            sleep(0.05)
+                        api.call("Account/update", auth=admin, body={**grants, "libraries": [shared_library, bob_library]})
+                        revoke_marker.with_suffix(".restored").write_text("restored")
+
+                revoker = Thread(target=revoke_cache, daemon=True)
+                revoker.start()
+                subprocess.run(["node", str(ROOT / "tests/integration/shelf_browser.mjs")], text=True,
+                               input=json.dumps([wp.origin + "/reader/", bob_key, None, None, False, False, str(revoke_marker)]),
+                               env={**os.environ, "CHROME_BIN": chrome}, check=True, timeout=60)
+                revoker.join(timeout=5)
+                final, _ = wp.request("editions/" + updated["editionId"] + "/progress", session=cookies["bob"])
+                assert final["href"] == "chapter-1.xhtml" and final["offset"] == 0 and final["revision"] >= 3
             for secret in (alice_key, rotated, bob_key, viewer_key, bob_invite, viewer_invite):
                 db_file = directory / "wp-state" / "wordperch.sqlite3"
                 for file in db_file.parent.glob("wordperch.sqlite3*"):

@@ -13,6 +13,7 @@ export type OfflineBook = {
   checkpoint?: Checkpoint
   pending?: PendingCheckpoint
   conflict?: boolean
+  revoked?: boolean
 }
 
 export type PendingCheckpoint = { id: string; href: string; offset: number; base?: number }
@@ -58,24 +59,44 @@ export async function cachedReaderLease(api: URL): Promise<{reader: Reader; expi
 
 export function rememberReader(api: URL, reader: Reader) {
   return change(api, current => ({
-    reader, expires: Date.now() + leaseDuration, books: current?.reader.id === reader.id ? current.books : [],
+    reader, expires: current?.reader.id === reader.id ? current.expires : Date.now() + leaseDuration,
+    books: current?.reader.id === reader.id ? current.books : [],
   }), true)
 }
 
-export async function savedBooks(api: URL, reader: Reader): Promise<OfflineBook[]> {
-  const profile = await read(api)
-  return profile?.reader.id === reader.id ? profile.books : []
+export function renewOfflineLease(api: URL, reader: Reader) {
+  return change(api, current => current?.reader.id === reader.id
+    ? {...current, expires: Date.now() + leaseDuration} : undefined, true)
+}
+
+export async function savedBooks(api: URL, reader: Reader, revalidating = false): Promise<OfflineBook[]> {
+  const profile = await (revalidating ? record(api) : read(api))
+  return profile?.reader.id === reader.id ? profile.books.filter(book => revalidating || !book.revoked) : []
 }
 
 export async function removeOfflineReader(api: URL) {
   await access('readwrite', store => store.delete(api.href))
 }
 
+export function revokeOfflineEdition(api: URL, reader: Reader, edition: string) {
+  return change(api, current => {
+    if (!current || current.reader.id !== reader.id) return undefined
+    return {...current, books: current.books.flatMap(book => {
+      if (book.copy.editionId !== edition) return [book]
+      if (!book.pending) return []
+      return [{...book, sections: [], revoked: true}]
+    })}
+  }, true)
+}
+
 export function saveOfflineBook(api: URL, reader: Reader, book: OfflineBook) {
   return change(api, current => {
     if (!current || current.reader.id !== reader.id) throw new Error('Reader lease expired')
-    const books = current.books.filter(previous => previous.copy.editionId !== book.copy.editionId)
-    books.push(book)
+    const previous = current.books.find(item => item.copy.editionId === book.copy.editionId)
+    const books = current.books.filter(item => item.copy.editionId !== book.copy.editionId)
+    books.push(previous?.revoked && previous.pending && !book.pending
+      ? {...book, pending: previous.pending, conflict: previous.conflict}
+      : book)
     const units = books.reduce((total, item) => total + item.sections.reduce((length, section) => length + section.length, 0), 0)
     if (books.length > maxBooks || units > maxTextUnits) throw new Error('Offline library limit reached')
     return {...current, books}
@@ -93,5 +114,5 @@ export function applyCheckpointResult(api: URL, reader: Reader, edition: string,
         return {...book, checkpoint: result.current, conflict: true}
       }),
     }
-  })
+  }, true)
 }

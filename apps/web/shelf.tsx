@@ -7,7 +7,7 @@ import { List, ListItem } from '@astryxdesign/core/List'
 import { readSection, sectionIndex, type OpenSection } from './reading-blocks'
 import { publishCheckpoint } from './checkpoint-client'
 import { SpeedReader } from './speed-reader'
-import { applyCheckpointResult, cachedReaderLease, rememberReader, removeOfflineReader, savedBooks, saveOfflineBook, type OfflineBook, type PendingCheckpoint } from './offline'
+import { applyCheckpointResult, cachedReaderLease, rememberReader, removeOfflineReader, renewOfflineLease, revokeOfflineEdition, savedBooks, saveOfflineBook, type OfflineBook, type PendingCheckpoint } from './offline'
 import type { components } from './setup.generated'
 
 type Reader = components['schemas']['Reader']
@@ -140,13 +140,26 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
           if (abort.signal.aborted) return
           setSyncing(true)
           try {
-            const local = await savedBooks(api, activeReader)
+            const local = await savedBooks(api, activeReader, true)
+            let checkedPermissions = true
             for (const book of local) {
-              if (!book.pending || book.conflict || abort.signal.aborted) continue
+              if (abort.signal.aborted) return
+              const edition = encodeURIComponent(book.copy.editionId)
+              const permission = await fetch(new URL(`editions/${edition}/manifest`, api), {signal: abort.signal})
+              if (permission.status === 403 || permission.status === 404) {
+                await revokeOfflineEdition(api, activeReader, book.copy.editionId)
+                continue
+              }
+              if (!permission.ok) {
+                checkedPermissions = false
+                continue
+              }
+              if (!book.pending || book.conflict) continue
               const result = await publishCheckpoint(api, activeReader.id, book.copy.editionId, book.pending, abort.signal)
               if (abort.signal.aborted) return
               await applyCheckpointResult(api, activeReader, book.copy.editionId, book.pending.id, result)
             }
+            if (checkedPermissions && !abort.signal.aborted) await renewOfflineLease(api, activeReader)
             if (!abort.signal.aborted) setDownloads(await savedBooks(api, activeReader))
           } catch {
             // Keep the pending checkpoint if the request is interrupted or storage becomes unavailable.
