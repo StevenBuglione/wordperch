@@ -511,6 +511,9 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
           isDisabled={saving || sectionPending || downloading} />
         {!offline && <Button label="Download for offline" variant="secondary" onClick={() => void downloadCopy()}
           isDisabled={downloading || saving || sectionPending} />}
+        {!offline && <Button label="Download EPUB file" variant="ghost"
+          href={new URL(`editions/${encodeURIComponent(copy.editionId)}/content`, api).href}
+          isDisabled={downloading || saving || sectionPending} />}
         {checkpoint && <Button label="Resume saved position" variant="secondary"
           isDisabled={saving || sectionPending || downloading} onClick={() => void resumeSavedPosition()} />}
       </HStack>

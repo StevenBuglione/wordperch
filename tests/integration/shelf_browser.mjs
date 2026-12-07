@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 
 const [url, key, stopFile, setup, compete, expire, revokeFile] = JSON.parse(readFileSync(0, 'utf8'))
 const browser = await chromium.launch({executablePath: process.env.CHROME_BIN || undefined})
@@ -65,6 +66,16 @@ async function exercise() {
   assert.equal(await page.getByText('Alice Private', {exact: true}).count(), 0)
   await openCrossing(page)
   await page.getByText('A📖 red bird', {exact: false}).waitFor()
+  const originalLink = page.getByRole('link', {name: 'Download EPUB file'})
+  const content = new URL(await originalLink.getAttribute('href'))
+  const manifest = await page.request.get(new URL('manifest', content).href)
+  assert.equal(manifest.status(), 200)
+  const downloading = page.waitForEvent('download')
+  await originalLink.click()
+  const download = await downloading
+  assert.equal(download.suggestedFilename(), 'book.epub')
+  const downloadedFile = readFileSync(await download.path())
+  assert.equal(createHash('sha256').update(downloadedFile).digest('hex'), (await manifest.json()).sourceSha256)
   await page.getByRole('button', {name: 'Speed reader'}).click()
   await page.getByLabel('Words per minute').fill('100')
   await page.getByRole('button', {name: 'Set speed'}).click()
