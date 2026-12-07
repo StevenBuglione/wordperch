@@ -396,6 +396,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/editions/{edition}/study-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queueStudyJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/editions/{edition}/study-jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["readStudyJob"];
+        put?: never;
+        post?: never;
+        delete: operations["cancelStudyJob"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/editions/{edition}/study-prompt": {
         parameters: {
             query?: never;
@@ -768,6 +805,20 @@ export interface components {
             enabled: boolean;
             ready: boolean;
             model?: string | null;
+        };
+        QueueStudyPrompt: {
+            href: string;
+            consent: boolean;
+            /** Format: uuid */
+            operationId: string;
+        };
+        StudyJobStatus: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {unknown} */
+            state: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+            result?: components["schemas"]["StudyPrompt"];
+            reason?: string;
         };
         StudyPromptRequest: {
             href: string;
@@ -1622,6 +1673,96 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    queueStudyJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueueStudyPrompt"];
+            };
+        };
+        responses: {
+            /** @description Study job state */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyJobStatus"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    readStudyJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Study job state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyJobStatus"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    cancelStudyJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Study job state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyJobStatus"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

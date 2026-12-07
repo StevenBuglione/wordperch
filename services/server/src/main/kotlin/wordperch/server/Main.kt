@@ -32,7 +32,11 @@ import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import io.ktor.utils.io.readBuffer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.io.readByteArray
 import kotlinx.serialization.Serializable
@@ -131,6 +135,35 @@ private fun run(args: Array<String>) {
 internal fun Application.wordperch(
     store: Store, config: WebConfig, setup: LibrarySetup? = null, provider: LocalReadingProvider? = null,
 ) {
+    if (provider != null && setup != null) launch(Dispatchers.IO) {
+        while (isActive) {
+            val work = try {
+                if (setup.active == null) null else store.transaction { claimStudyJob(it, studyJobTime()) }
+            } catch (_: SQLException) {
+                null
+            }
+            if (work != null) {
+                val (result, reason) = try {
+                    val source = setup.active ?: throw ReaderFailure("reader_unavailable")
+                    source.runStudyWork(work, provider) to null
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: ReaderFailure) {
+                    null to failure.reason
+                } catch (_: KavitaFailure) {
+                    null to "library_unavailable"
+                } catch (_: SQLException) {
+                    null to "storage_unavailable"
+                }
+                try {
+                    store.transaction { completeStudyJob(it, work, result, reason, studyJobTime()) }
+                } catch (_: SQLException) {
+                    // Expiry fences this attempt if the database remains unavailable.
+                }
+            }
+            delay(1500)
+        }
+    }
     install(ContentNegotiation) { json() }
     install(RateLimit) {
         register(pairingLimit) {
@@ -158,9 +191,9 @@ internal fun Application.wordperch(
             val status = when (error.reason) {
                 "reader_admission_closed", "invitation_invalid_or_expired", "owner_required",
                 "checkpoint_reader_changed", "kavita_admin_required", "study_prompt_consent_required" -> HttpStatusCode.Forbidden
-                "invitation_limit", "display_pairing_pending" -> HttpStatusCode.Conflict
+                "invitation_limit", "display_pairing_pending", "operation_reused" -> HttpStatusCode.Conflict
                 "display_pairing_limit", "local_provider_busy" -> HttpStatusCode.TooManyRequests
-                "book_not_found", "display_pairing_invalid", "display_not_found", "checkpoint_recovery_missing", "checkpoint_recovery_invalid" -> HttpStatusCode.NotFound
+                "book_not_found", "display_pairing_invalid", "display_not_found", "checkpoint_recovery_missing", "checkpoint_recovery_invalid", "study_job_not_found" -> HttpStatusCode.NotFound
                 "download_denied" -> HttpStatusCode.Forbidden
                 "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound",
                 "upstream_identity_changed", "source_changed", "source_review_expired",
@@ -448,6 +481,34 @@ internal fun Application.wordperch(
                     requireNotNull(call.parameters["edition"]), input.href, local)
                 call.privateResponse()
                 call.respond(result)
+            }
+            route("/api/v2/editions/{edition}/study-jobs") {
+                post {
+                    if (!call.trustedMutation(config)) return@post
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val local = provider ?: throw ReaderFailure("local_provider_unavailable")
+                    val input = call.sourceRequest<QueueStudyPrompt>("invalid_reading_batch") ?: return@post
+                    if (!input.consent) throw ReaderFailure("study_prompt_consent_required")
+                    if (input.href.length !in 1..1024 || !uuidFormat.matches(input.operationId)) throw ReaderFailure("invalid_anchor")
+                    val result = library.enqueueStudy(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]), input, local)
+                    call.privateResponse()
+                    call.respond(HttpStatusCode.Accepted, result)
+                }
+                get("/{id}") {
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val id = call.parameters["id"]?.takeIf(uuidFormat::matches) ?: throw ReaderFailure("study_job_not_found")
+                    val result = library.studyJobState(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]), id, false)
+                    call.privateResponse()
+                    call.respond(result)
+                }
+                delete("/{id}") {
+                    if (!call.trustedMutation(config)) return@delete
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val id = call.parameters["id"]?.takeIf(uuidFormat::matches) ?: throw ReaderFailure("study_job_not_found")
+                    val result = library.studyJobState(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]), id, true)
+                    call.privateResponse()
+                    call.respond(result)
+                }
             }
             get("/api/v2/reader/capabilities") {
                 val library = setup?.active

@@ -6,11 +6,16 @@ import type { components } from './setup.generated'
 
 type Status = components['schemas']['LocalProviderStatus']
 type Question = components['schemas']['StudyPrompt']
+type Job = components['schemas']['StudyJobStatus']
 
 export function StudyPrompt({ api, edition, href }: { api: URL; edition: string; href: string }) {
   const [status, setStatus] = useState<Status>()
   const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [collection] = useState(() => new URL(`editions/${encodeURIComponent(edition)}/study-jobs/`, api))
+  const storageKey = `wordperch.study-job:${collection.pathname}:${href}`
+  const [jobId, setJobId] = useState(() => sessionStorage.getItem(storageKey) ?? '')
+  const busy = submitting || Boolean(jobId)
   const [error, setError] = useState('')
   const [question, setQuestion] = useState<Question>()
   const [explain, setExplain] = useState(false)
@@ -23,27 +28,82 @@ export function StudyPrompt({ api, edition, href }: { api: URL; edition: string;
     return () => abort.abort()
   }, [api])
 
+  useEffect(() => {
+    if (jobId) {
+      sessionStorage.setItem(storageKey, jobId)
+      setOpen(true)
+    } else sessionStorage.removeItem(storageKey)
+  }, [jobId, storageKey])
+
+  useEffect(() => {
+    if (!jobId) return
+    const abort = new AbortController()
+    let timer: number
+    async function poll() {
+      try {
+        const response = await fetch(new URL(jobId, collection), {signal: abort.signal})
+        if ([401, 403, 404].includes(response.status)) {
+          setError('This study question is no longer available.')
+          setJobId('')
+          return
+        }
+        if (!response.ok) throw new Error()
+        const job: Job = await response.json()
+        if (job.state === 'succeeded') {
+          setError('')
+          setQuestion(job.result)
+          setJobId('')
+          return
+        }
+        if (job.state === 'failed' || job.state === 'cancelled') {
+          setError(job.state === 'cancelled' ? 'Study question cancelled.' :
+            job.reason === 'ungrounded_study_prompt' ? 'The model could not produce a verifiable quotation. Try again.' :
+              'The generation attempt ended before a verified result was saved. You can try again.')
+          setJobId('')
+          return
+        }
+      } catch {
+        if (abort.signal.aborted) return
+        setError('Waiting to reconnect to your study question…')
+      }
+      if (!abort.signal.aborted) timer = window.setTimeout(() => void poll(), 1500)
+    }
+    void poll()
+    return () => { abort.abort(); window.clearTimeout(timer) }
+  }, [collection, jobId])
+
   async function generate() {
-    setBusy(true)
+    setSubmitting(true)
     setError('')
     setQuestion(undefined)
     setExplain(false)
     try {
-      const body: components['schemas']['StudyPromptRequest'] = {href, consent: true}
-      const response = await fetch(new URL(`editions/${encodeURIComponent(edition)}/study-prompt`, api), {
+      const body: components['schemas']['QueueStudyPrompt'] = {href, consent: true, operationId: crypto.randomUUID()}
+      const response = await fetch(collection.href.replace(/\/$/, ''), {
         method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
-        signal: AbortSignal.timeout(35000),
+        signal: AbortSignal.timeout(7000),
       })
-      if (response.ok) setQuestion(await response.json() as Question)
+      if (response.ok) setJobId((await response.json() as Job).id)
       else if (response.status === 409) setError('Read from the start of this section in the speed reader, then try again.')
-      else if (response.status === 422) setError('The model did not return a verifiable quotation. Try again.')
-      else if (response.status === 429) setError('The local model is busy. Try again shortly.')
+      else if (response.status === 429) setError('The local model has a pending request. Try again shortly.')
       else setError('The local model is unavailable.')
     } catch {
       setError('Could not reach the local model.')
     } finally {
-      setBusy(false)
+      setSubmitting(false)
     }
+  }
+
+  async function cancel() {
+    const response = await fetch(new URL(jobId, collection), {method: 'DELETE', signal: AbortSignal.timeout(7000)}).catch(() => undefined)
+    if (!response?.ok) {
+      setError('Could not cancel the question. Try again.')
+      return
+    }
+    const job: Job = await response.json()
+    setQuestion(job.result)
+    setJobId('')
+    setError(job.state === 'cancelled' ? 'Study question cancelled.' : '')
   }
 
   if (!status?.enabled) return null
@@ -54,6 +114,7 @@ export function StudyPrompt({ api, edition, href }: { api: URL; edition: string;
       <Text>{status.ready ? `Generate a question from your confirmed reading with ${status.model} on this server.` :
         'The configured local model is unavailable.'}</Text>
       {busy && <Text role="status">Generating a question…</Text>}
+      {jobId && <Button label="Cancel question" variant="secondary" onClick={() => void cancel()} />}
       {error && <Text role="alert">{error}</Text>}
       {question && <>
         <Text>{question.question}</Text>

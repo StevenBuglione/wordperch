@@ -54,6 +54,8 @@ internal class LocalReadingProvider(private val origin: URI, private val model: 
         }
     }
 
+    val profile = "$model@$digest"
+
     suspend fun status(): LocalProviderStatus = LocalProviderStatus(true, matchesPin(), model)
 
     suspend fun studyPrompt(href: String, source: String): StudyPrompt {

@@ -1,6 +1,6 @@
 """Disposable WordPerch/Kavita and a pinned local-only Ollama smoke."""
 import os
-from time import sleep
+from time import monotonic, sleep
 from uuid import uuid4
 
 import kavita_contract as fixture
@@ -35,6 +35,24 @@ def check(wp, edition_id, reader, other):
     units = chapter.encode("utf-16-le")
     assert prompt["href"] == href and prompt["question"].endswith("?")
     assert units[prompt["start"] * 2:prompt["end"] * 2].decode("utf-16-le") == prompt["quote"]
+    queued = api + "/study-jobs"
+    arguments = {"href": href, "consent": True, "operationId": str(uuid4())}
+    started, _ = wp.request(queued, session=reader, body=arguments, status=202)
+    job = queued + "/" + started["id"]
+    assert wp.request(queued, session=reader, body=arguments, status=202)[0]["id"] == started["id"]
+    wp.request(job, session=other, status=404)
+    deadline = monotonic() + 45
+    while True:
+        completed, _ = wp.request(job, session=reader)
+        if completed["state"] == "succeeded":
+            result = completed["result"]
+            assert units[result["start"] * 2:result["end"] * 2].decode("utf-16-le") == result["quote"]
+            break
+        assert completed["state"] in ("queued", "running") and monotonic() < deadline, completed["state"]
+        sleep(0.5)
+    next_job, _ = wp.request(queued, session=reader, status=202, body={**arguments, "operationId": str(uuid4())})
+    cancelled, _ = wp.request(queued + "/" + next_job["id"], session=reader, method="DELETE")
+    assert cancelled["state"] == "cancelled"
     wp.request(api + "/read-ranges/writer/" + lease["epoch"], session=reader, method="DELETE", status=204)
     print("Grounded local study question passed with isolated reader, explicit consent and verified UTF-16 citation.")
 

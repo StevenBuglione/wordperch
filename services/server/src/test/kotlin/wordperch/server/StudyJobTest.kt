@@ -1,0 +1,50 @@
+package wordperch.server
+
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+
+class StudyJobTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun aLostWorkerCannotPublishAfterExpiryOrCancellation() {
+        val root = folder.root.toPath()
+        val data = root.resolve("data")
+        val assets = root.resolve("assets")
+        val session = verifier("session")
+        val edition = "edition"
+        val sourceHref = "first.xhtml"
+        val output = StudyPrompt("What rang?", "The bell rang.", sourceHref, 0, 14)
+        val request = QueueStudyPrompt(sourceHref, true, "unique-operation")
+        val (id, work) = Store(data, assets).transaction { db ->
+            val source = installSource(db, 1, "https://fixture.test", null)
+            db.createStatement().use {
+                it.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('reader','${source.id}',1,'Reader',X'00',1)")
+                it.execute("INSERT INTO library_series VALUES('book','${source.id}',1)")
+                it.execute("INSERT INTO reading_edition VALUES('edition','book','source','text-v1')")
+                it.execute("INSERT INTO reading_resource VALUES('edition','first.xhtml','The bell rang.','hash')")
+            }
+            val first = queueStudyJob(db, "reader", session, edition, request, "fixture-local", 1)
+            assertEquals(first, queueStudyJob(db, "reader", session, edition, request, "fixture-local", 2))
+            assertFailsWith<ReaderFailure> { queueStudyJob(db, "reader", session, edition, request, "new-local", 2) }
+            first.id to requireNotNull(claimStudyJob(db, 3))
+        }
+        Store(data, assets).transaction { db ->
+            assertEquals("running", studyJob(db, "reader", edition, id, 62).state)
+            assertNull(claimStudyJob(db, 63))
+            completeStudyJob(db, work, output, null, 64)
+            val expired = studyJob(db, "reader", edition, id, 64)
+            assertEquals("provider_outcome_unknown", expired.reason)
+            assertNull(expired.result)
+            val second = queueStudyJob(db, "reader", session, edition, request.copy(operationId = "retry"), "fixture-local", 65)
+            val secondWork = requireNotNull(claimStudyJob(db, 66))
+            cancelStudyJob(db, "reader", edition, second.id, 67)
+            completeStudyJob(db, secondWork, output, null, 68)
+            assertEquals("cancelled", studyJob(db, "reader", edition, second.id, 68).state)
+        }
+    }
+}

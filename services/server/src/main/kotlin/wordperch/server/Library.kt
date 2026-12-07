@@ -436,16 +436,41 @@ internal class Library(
         }
     }
 
-    suspend fun createStudyPrompt(token: String?, edition: String, href: String, provider: LocalReadingProvider): StudyPrompt {
-        val source = withEdition(token, edition) { db, user ->
-            val text = evidenceText(db, edition, href)
-            val end = confirmedPrefix(db, user, edition, href).coerceAtMost(800)
-            val safeEnd = if (wordperch.reader.validOffsets(text, 0, end)) end else end - 1
-            if (safeEnd < 12) throw ReaderFailure("study_prompt_needs_reading")
-            text.substring(0, safeEnd)
+    private fun studySource(db: Connection, user: String, edition: String, href: String): String {
+        val text = evidenceText(db, edition, href)
+        val end = confirmedPrefix(db, user, edition, href).coerceAtMost(800)
+        val safeEnd = if (wordperch.reader.validOffsets(text, 0, end)) end else end - 1
+        if (safeEnd < 12) throw ReaderFailure("study_prompt_needs_reading")
+        return text.substring(0, safeEnd)
+    }
+
+    suspend fun createStudyPrompt(token: String?, edition: String, href: String, provider: LocalReadingProvider): StudyPrompt =
+        generateStudyPrompt(grant(token), edition, href, provider)
+
+    suspend fun enqueueStudy(token: String?, edition: String, request: QueueStudyPrompt, provider: LocalReadingProvider): StudyJobStatus {
+        val grant = grant(token)
+        return withEdition(grant, edition) { db, user ->
+            studySource(db, user, edition, request.href)
+            queueStudyJob(db, user, grant.session, edition, request, provider.profile, studyJobTime())
         }
+    }
+
+    suspend fun studyJobState(token: String?, edition: String, id: String, cancel: Boolean): StudyJobStatus =
+        withEdition(token, edition) { db, user ->
+            if (cancel) cancelStudyJob(db, user, edition, id, studyJobTime())
+            else studyJob(db, user, edition, id, studyJobTime())
+        }
+
+    suspend fun runStudyWork(work: StudyWork, provider: LocalReadingProvider): StudyPrompt {
+        if (work.profile != provider.profile) throw ReaderFailure("study_profile_changed")
+        val grant = grantForDigest(work.session)
+        return generateStudyPrompt(grant, work.edition, work.href, provider)
+    }
+
+    private suspend fun generateStudyPrompt(grant: Grant, edition: String, href: String, provider: LocalReadingProvider): StudyPrompt {
+        val source = withEdition(grant, edition) { db, user -> studySource(db, user, edition, href) }
         val prompt = provider.studyPrompt(href, source)
-        withEdition(token, edition) { _, _ -> Unit }
+        withEdition(grant, edition) { _, _ -> Unit }
         return prompt
     }
 

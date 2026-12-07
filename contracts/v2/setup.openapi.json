@@ -453,6 +453,43 @@
         }
       }
     },
+    "/api/v2/editions/{edition}/study-jobs": {
+      "parameters": [{"in": "path", "name": "edition", "required": true, "schema": {"type": "string"}}],
+      "post": {
+        "operationId": "queueStudyJob",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/QueueStudyPrompt"}}}},
+        "responses": {
+          "202": {"description": "Study job state", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StudyJobStatus"}}}},
+          "400": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/editions/{edition}/study-jobs/{id}": {
+      "parameters": [{"in": "path", "name": "edition", "required": true, "schema": {"type": "string"}}, {"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+      "get": {"operationId": "readStudyJob", "responses": {
+          "200": {"description": "Study job state", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StudyJobStatus"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+      }},
+      "delete": {"operationId": "cancelStudyJob", "responses": {
+          "200": {"description": "Study job state", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StudyJobStatus"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+      }}
+    },
     "/api/v2/editions/{edition}/study-prompt": {
       "parameters": [{"in": "path", "name": "edition", "required": true, "schema": {"type": "string"}}],
       "post": {
@@ -959,6 +996,15 @@
       "LocalProviderStatus": {
         "type": "object", "required": ["enabled","ready"],
         "properties": {"enabled": {"type": "boolean"}, "ready": {"type": "boolean"}, "model": {"type": ["string","null"]}}
+      },
+      "QueueStudyPrompt": {
+        "type": "object", "required": ["href","consent","operationId"],
+        "properties": {"href": {"type": "string"}, "consent": {"type": "boolean"}, "operationId": {"type": "string", "format": "uuid"}}
+      },
+      "StudyJobStatus": {
+        "type": "object", "required": ["id","state"],
+        "properties": {"id": {"type": "string", "format": "uuid"}, "state": {"enum": ["queued","running","succeeded","failed","cancelled"]},
+          "result": {"$ref": "#/components/schemas/StudyPrompt"}, "reason": {"type": "string"}}
       },
       "StudyPromptRequest": {
         "type": "object", "required": ["href","consent"], "properties": {"href": {"type": "string"}, "consent": {"type": "boolean"}}
