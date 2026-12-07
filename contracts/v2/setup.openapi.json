@@ -340,6 +340,62 @@
         }
       }
     },
+    "/api/v2/editions/{edition}/checkpoint-recovery/export": {
+      "parameters": [{"in": "path", "name": "edition", "required": true, "schema": {"type": "string"}}],
+      "post": {
+        "operationId": "exportCheckpointRecovery",
+        "responses": {
+          "200": {"description": "Exact bookmark recovery", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CheckpointRecoveryCode"}}}},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/editions/{edition}/checkpoint-recovery/preview": {
+      "parameters": [{"in": "path", "name": "edition", "required": true, "schema": {"type": "string"}}],
+      "post": {
+        "operationId": "previewCheckpointRecovery",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CheckpointRecoveryInput"}}}},
+        "responses": {
+          "200": {"description": "Exact bookmark recovery", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CheckpointRecoveryPreview"}}}},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/editions/{edition}/checkpoint-recovery/restore": {
+      "parameters": [{"in": "path", "name": "edition", "required": true, "schema": {"type": "string"}}],
+      "post": {
+        "operationId": "restoreCheckpointRecovery",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CheckpointRecoveryInput"}}}},
+        "responses": {
+          "200": {"description": "Exact bookmark recovery", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Checkpoint"}}}},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/editions/{edition}/read-ranges": {
       "parameters": [{"in": "path", "name": "edition", "required": true, "schema": {"type": "string"}}],
       "get": {
@@ -769,6 +825,17 @@
         "type": "object",
         "required": ["descriptor", "text"],
         "properties": {"descriptor": {"$ref": "#/components/schemas/BlockDescriptor"}, "text": {"type": "string"}}
+      },
+      "CheckpointRecoveryInput": {
+        "type": "object", "required": ["code"], "properties": {"code": {"type": "string"}}
+      },
+      "CheckpointRecoveryCode": {
+        "type": "object", "required": ["code", "expiresAt"],
+        "properties": {"code": {"type": "string"}, "expiresAt": {"type": "integer"}}
+      },
+      "CheckpointRecoveryPreview": {
+        "type": "object", "required": ["sourceGeneration", "href", "offset"],
+        "properties": {"sourceGeneration": {"type": "integer"}, "href": {"type": "string"}, "offset": {"type": "integer"}}
       },
       "DisplayRequest": {
         "type": "object", "required": ["name"], "properties": {"name": {"type": "string", "maxLength": 64}}

@@ -753,8 +753,11 @@ def verify_same_origin_replacement(wp, original, replace, directory, origin, old
             "username": "otheradmin", "email": "otheradmin@wordperch.test",
             "password": "Wp!Admin-9-" + token_urlsafe(24),
         })["token"]
-        shared = create_libraries(incoming, admin)["Shared"]
-        incoming_id, incoming_key, _ = create_reader(incoming, admin, "alice", [shared], True)
+        libraries = create_libraries(incoming, admin)
+        shared = libraries["Shared"]
+        private = libraries["Alice Private"]
+        incoming_id, incoming_key, _ = create_reader(incoming, admin, "alice", [shared, private, libraries["Bob Private"]], True)
+        _, another_key, _ = create_reader(incoming, admin, "bob", [private], True)
         old_key = original.call("Account/create-auth-key", auth=old_admin,
                                 body={"name": "Original generation review", "keyLength": 32})["key"]
         new_key = incoming.call("Account/create-auth-key", auth=admin,
@@ -765,12 +768,18 @@ def verify_same_origin_replacement(wp, original, replace, directory, origin, old
             result, cursor = {}, None
             while True:
                 page, _ = wp.request("books" + ("?cursor=" + cursor if cursor else ""), session=session)
-                result.update({row["title"]: row["id"] for row in page["books"]})
+                result.update({(row["title"], row["library"]): row["id"] for row in page["books"]})
                 cursor = page.get("nextCursor")
                 if not cursor:
                     return result
 
         before = titles(alice_session)
+        old_copy, _ = wp.request("books/" + before[("The Glass Harbor", "Alice Private")] + "/prepare", body={}, session=alice_session)
+        old_scope = "editions/" + old_copy["editionId"]
+        assert wp.request(old_scope + "/progress", session=alice_session)[0]["offset"] == 4
+        first_recovery, _ = wp.request(old_scope + "/checkpoint-recovery/export", body={}, session=alice_session)
+        recovery, _ = wp.request(old_scope + "/checkpoint-recovery/export", body={}, session=alice_session)
+        wp.request(old_scope + "/checkpoint-recovery/preview", body={"code": recovery["code"]}, session=alice_session, status=404)
         old_invite, _ = wp.request("admin/reader-invitations", body={"upstreamName": "alice"},
                                    session=owner, status=201)
         existing = original.call("Account", key=alice_key)
@@ -814,6 +823,25 @@ def verify_same_origin_replacement(wp, original, replace, directory, origin, old
         after = titles(cookie)
         assert set(before) & set(after) and set(before.values()).isdisjoint(after.values())
         wp.request("books/" + next(iter(before.values())), session=cookie, status=404)
+        copied, _ = wp.request("books/" + after[("The Glass Harbor", "Alice Private")] + "/prepare", body={}, session=cookie)
+        assert copied["editionId"] != old_copy["editionId"] and copied["sourceSha256"] == old_copy["sourceSha256"]
+        target = "editions/" + copied["editionId"]
+        arguments = {"code": recovery["code"]}
+        wp.request(target + "/checkpoint-recovery/preview", body={"code": first_recovery["code"]}, session=cookie, status=404)
+        wp.request(target + "/checkpoint-recovery/preview", body=arguments, session=owner, status=401)
+        collision, _ = wp.request("books/" + after[("Night Crossing", "Bob Private")] + "/prepare", body={}, session=cookie)
+        wp.request("editions/" + collision["editionId"] + "/checkpoint-recovery/preview", body=arguments, session=cookie, status=404)
+        matched, _ = wp.request(target + "/checkpoint-recovery/preview", body=arguments, session=cookie)
+        assert matched == {"sourceGeneration": 1, "href": "chapter-1.xhtml", "offset": 4}
+        wp.request(target + "/progress", session=cookie, status=204)
+        restored, _ = wp.request(target + "/checkpoint-recovery/restore", body=arguments, session=cookie)
+        assert restored == {"href": "chapter-1.xhtml", "offset": 4, "revision": 1}
+        assert wp.request(target + "/checkpoint-recovery/restore", body=arguments, session=cookie)[0] == restored
+        assert wp.request(target + "/read-ranges?href=chapter-1.xhtml", session=cookie)[0]["ranges"] == []
+        invite, _ = wp.request("admin/reader-invitations", body={"upstreamName": "bob"}, session=owner, status=201)
+        _, other_cookie = wp.request("auth/kavita", body={"key": another_key, "invitation": invite["code"]})
+        wp.request(target + "/checkpoint-recovery/preview", body=arguments, session=other_cookie, status=404)
+        wp.request(target + "/progress", session=other_cookie, status=204)
         with sqlite3.connect(directory / "wp-state" / "wordperch.sqlite3") as database:
             assert database.execute("SELECT generation FROM library_connection ORDER BY generation").fetchall() == [(1,), (2,)]
             assert database.execute("""
@@ -822,6 +850,9 @@ def verify_same_origin_replacement(wp, original, replace, directory, origin, old
             """).fetchone()[0] > 0
             assert not database.execute("PRAGMA foreign_key_check").fetchall()
             assert database.execute("SELECT count(*) FROM installation_audit WHERE action='library-source-replaced'").fetchone() == (1,)
+            assert database.execute("SELECT count(*) FROM installation_audit WHERE action='archived-checkpoint-restored'").fetchone() == (1,)
+            for code in (first_recovery["code"], recovery["code"]):
+                assert code.encode() not in (directory / "wp-state" / "wordperch.sqlite3").read_bytes()
     finally:
         docker("stop", "-t", "5", second)
 

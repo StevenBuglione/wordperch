@@ -9,6 +9,7 @@ import { publishCheckpoint } from './checkpoint-client'
 import { SpeedReader } from './speed-reader'
 import { trackReading } from './reading-evidence'
 import { ManageDisplays } from './display-pairing'
+import { CheckpointRecovery } from './checkpoint-recovery'
 import { DEFAULT_WPM } from '../../src/reader'
 import { applyCheckpointResult, cachedReaderLease, rememberReader, removeOfflineReader, renewOfflineLease, revokeOfflineEdition, savedBooks, savedReadingSpeed, saveOfflineBook, saveReadingSpeed, type OfflineBook, type PendingCheckpoint } from './offline'
 import type { components } from './setup.generated'
@@ -534,6 +535,8 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       {sectionPending && <Text role="status">Loading section…</Text>}
       {downloading && <Button label="Cancel download" variant="ghost" onClick={() => fetchingSection.current?.abort()} />}
       {saveStatus && <Text role="status">{saveStatus}</Text>}
+      {!offline && <CheckpointRecovery key={copy.editionId} api={api} edition={copy.editionId} checkpoint={checkpoint}
+        onRestored={setCheckpoint} />}
       <article data-reading-text><VStack gap={2}>{paragraphs.map(paragraph =>
         <Text key={paragraph.start} as="p" data-reader-offset={paragraph.start}>{paragraph.text}</Text>
       )}</VStack></article>

@@ -152,14 +152,14 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
                 "checkpoint_reader_changed", "kavita_admin_required" -> HttpStatusCode.Forbidden
                 "invitation_limit", "display_pairing_pending" -> HttpStatusCode.Conflict
                 "display_pairing_limit" -> HttpStatusCode.TooManyRequests
-                "book_not_found", "display_pairing_invalid", "display_not_found" -> HttpStatusCode.NotFound
+                "book_not_found", "display_pairing_invalid", "display_not_found", "checkpoint_recovery_missing", "checkpoint_recovery_invalid" -> HttpStatusCode.NotFound
                 "download_denied" -> HttpStatusCode.Forbidden
                 "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound",
                 "upstream_identity_changed", "source_changed", "source_review_expired",
                 "source_review_target_changed", "source_not_configured", "reading_writer_busy", "reading_writer_expired",
-                "reading_revision_changed", "reading_batch_conflict", "reading_batch_too_early" -> HttpStatusCode.Conflict
+                "reading_revision_changed", "reading_batch_conflict", "reading_batch_too_early", "checkpoint_recovery_conflict" -> HttpStatusCode.Conflict
                 "installation_key_required", "invalid_kavita_ca", "reader_unavailable" -> HttpStatusCode.ServiceUnavailable
-                "invalid_kavita_origin", "invalid_display_request" -> HttpStatusCode.UnprocessableEntity
+                "invalid_kavita_origin", "invalid_display_request", "invalid_checkpoint_recovery" -> HttpStatusCode.UnprocessableEntity
                 "invalid_catalog_cursor", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
                 "epub_text_limit", "epub_size_limit", "incomplete_epub", "invalid_reading_batch" -> HttpStatusCode.UnprocessableEntity
                 else -> HttpStatusCode.Unauthorized
@@ -573,6 +573,30 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
                     call.respond(LocalPathContent(original.path, ContentType.parse("application/epub+zip")))
                 }
             }
+            route("/api/v2/editions/{edition}/checkpoint-recovery") {
+                post("/export") {
+                    if (!call.trustedMutation(config)) return@post
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    call.privateResponse()
+                    call.respond(library.exportRecovery(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"])))
+                }
+                post("/preview") {
+                    if (!call.trustedMutation(config)) return@post
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val code = call.checkpointRecoveryCode() ?: return@post
+                    call.privateResponse()
+                    call.respond(library.previewRecovery(call.request.cookies[readerCookie],
+                        requireNotNull(call.parameters["edition"]), code))
+                }
+                post("/restore") {
+                    if (!call.trustedMutation(config)) return@post
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val code = call.checkpointRecoveryCode() ?: return@post
+                    call.privateResponse()
+                    call.respond(library.restoreRecovery(call.request.cookies[readerCookie],
+                        requireNotNull(call.parameters["edition"]), code))
+                }
+            }
             route("/api/v2/editions/{edition}/read-ranges") {
                 get {
                     val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
@@ -726,6 +750,11 @@ private suspend fun ApplicationCall.sourceOwner(store: Store, config: WebConfig)
         return null
     }
     return token
+}
+
+private suspend fun ApplicationCall.checkpointRecoveryCode(): String? {
+    val code = sourceRequest<CheckpointRecoveryInput>("invalid_checkpoint_recovery")?.code ?: return null
+    return code.takeIf(claimFormat::matches) ?: throw ReaderFailure("invalid_checkpoint_recovery")
 }
 
 private fun ApplicationCall.displayId(): String = parameters["id"]?.takeIf(uuidFormat::matches)

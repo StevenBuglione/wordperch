@@ -367,6 +367,15 @@ internal class Library(
         }
     }
 
+    suspend fun exportRecovery(token: String?, edition: String): CheckpointRecoveryCode =
+        withEdition(token, edition) { db, user -> exportCheckpointRecovery(db, user, edition, clock.instant().epochSecond) }
+
+    suspend fun previewRecovery(token: String?, edition: String, code: String): CheckpointRecoveryPreview =
+        withEdition(token, edition) { db, user -> previewCheckpointRecovery(db, user, edition, code, clock.instant().epochSecond) }
+
+    suspend fun restoreRecovery(token: String?, edition: String, code: String): Checkpoint =
+        withEdition(token, edition) { db, user -> restoreCheckpointRecovery(db, user, edition, code, clock.instant().epochSecond) }
+
     suspend fun <T> manageDisplays(token: String?, action: (Connection, String, Long) -> T): T {
         val grant = grant(token)
         return withContext(Dispatchers.IO) {
