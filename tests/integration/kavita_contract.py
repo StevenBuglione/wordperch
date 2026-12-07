@@ -361,7 +361,7 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
             bob_book_path = "books/" + bob_private + "/prepare"
             old_edition, _ = wp.request(bob_book_path, body={}, session=cookies["bob"])
             old_progress, _ = wp.request("editions/" + old_edition["editionId"] + "/progress", session=cookies["bob"])
-            assert old_progress["offset"] > 0
+            assert old_progress["revision"] >= 2 and old_progress["href"] == "chapter-1.xhtml"
             replacement = (directory / "revisions/Night Crossing.epub").read_bytes()
             original_file = directory / "library/Bob Private/Night Crossing/Night Crossing.epub"
             replacement_file = original_file.with_suffix(".pending")

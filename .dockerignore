@@ -10,6 +10,7 @@
 !shared/core/**
 !src/
 !src/astryx-themes.ts
+!src/indexed-store.ts
 !src/themes/
 !src/themes/**
 !gradle/

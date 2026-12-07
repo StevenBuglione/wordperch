@@ -6,7 +6,7 @@ For the server parser, use the JDK ZIP and namespace-aware JAXP components with 
 
 The December 7 live test passed two identical prepare operations, source SHA-256, UTF-16/blank-spine vectors, unauthorized direct prepare, browse-only denial, and opening and turning a section in Chromium. The JVM parser tests also verified refusal for unsafe ZIP paths, an external XML declaration and encrypted EPUB. Run the commands in [WP-03](WP-03-LIBRARY.md) and `./gradlew :services:server:test --tests '*EpubTest'`.
 
-This increment prepares bounded text on request and preserves edition identity. It still needs asynchronous preparation, original-file range transfer, stable chapter acquisition selection, word-at-a-time parity, offline storage, offline checkpoint synchronization and confirmed-reading ranges. No physical-device or performance conclusion follows from this browser run.
+This increment prepares bounded text on request and preserves edition identity. It still needs asynchronous preparation, original-file range transfer, stable chapter acquisition selection, word-at-a-time parity, production offline conflict and revocation handling, and confirmed-reading ranges. No physical-device or performance conclusion follows from this browser run.
 
 ## Exact online checkpoint
 
@@ -17,3 +17,9 @@ The browser supports a manual checkpoint and reopens at that point. The live HTT
 ## Addressable reading blocks
 
 Prepared editions now store stable ordered block descriptors once per source fingerprint and text version. Blocks keep resource-local UTF-16 coordinates, avoid splitting surrogate pairs, and include a SHA-256 of UTF-8 text. Manifest and individual block routes each revalidate the caller's live grant before returning data. A release using the earlier whole-text development endpoint can reprepare to populate block descriptors. Preparing returns an edition identity. The web reader then obtains the manifest and verifies the requested section’s blocks before rendering. A failed section transfer leaves the previous section visible. The live fixture replaced the EPUB under its existing stock catalog item and rescanned Kavita. WordPerch created a fresh edition with no inherited checkpoint and retained the old edition’s checkpoint.
+
+## Browser offline increment
+
+The service worker caches the version-matched shell and its static files. The private book text, exact edition descriptors, saved position and pending mutation remain in IndexedDB under the installation URL and active local reader. Only an explicit download stores the verified text. The browser uses an eight-hour local lease and caps cached items and text. Signing out clears the device's local shelf. A signed-out or revoked reader's record is cleared after the app discovers the lost session. Access cannot be revoked on a disconnected device until it reconnects or its lease expires.
+
+The Chromium journey disabled all browser networking, relaunched the offline shell, reopened the downloaded book, rewound and saved a position, then relaunched offline again. After reconnect, the reader opened the book and manually synced the pending operation. The same stable operation ID and expected revision are retained until acknowledgement. The current implementation asks the reader to save after reconnect. An automatic queue drain, durable cross-device conflict review, offline sign-out revocation delivery, individual book removal and a test with the actual server stopped remain open. The proof uses loopback Chromium and does not qualify Safari, TV or the glasses.

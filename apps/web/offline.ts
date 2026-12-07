@@ -1,0 +1,76 @@
+import { indexedStore } from '../../src/indexed-store'
+import type { OpenSection } from './reading-blocks'
+import type { components } from './setup.generated'
+
+type Reader = components['schemas']['Reader']
+type Copy = components['schemas']['ReadingCopy']
+type Checkpoint = components['schemas']['Checkpoint']
+export type OfflineBook = {
+  bookId: string
+  copy: Copy & {sections: OpenSection[]}
+  sections: string[]
+  checkpoint?: Checkpoint
+  pending?: PendingCheckpoint
+}
+
+export type PendingCheckpoint = { id: string; href: string; offset: number; base?: number }
+type OfflineProfile = {reader: Reader; expires: number; books: OfflineBook[]}
+const access = indexedStore('wordperch-v2-offline', 'profiles')
+const leaseDuration = 8 * 60 * 60 * 1000
+const maxBooks = 12
+const maxTextUnits = 12 * 1024 * 1024
+
+async function read(api: URL): Promise<OfflineProfile | undefined> {
+  const found = await access('readonly', store => store.get(api.href)) as OfflineProfile | undefined
+  return found && found.expires > Date.now() ? found : undefined
+}
+
+function change(api: URL, update: (current?: OfflineProfile) => OfflineProfile | undefined) {
+  let error: unknown
+  return access('readwrite', store => {
+    error = undefined
+    const request = store.get(api.href)
+    request.onsuccess = () => {
+      try {
+        const current = request.result as OfflineProfile | undefined
+        const next = update(current && current.expires > Date.now() ? current : undefined)
+        if (next) store.put(next, api.href)
+      } catch (problem) {
+        error = problem
+      }
+    }
+    return request
+  }).then(() => {
+    if (error) throw error
+  })
+}
+
+export async function cachedReader(api: URL): Promise<Reader | undefined> {
+  return (await read(api))?.reader
+}
+
+export function rememberReader(api: URL, reader: Reader) {
+  return change(api, current => ({
+    reader, expires: Date.now() + leaseDuration, books: current?.reader.id === reader.id ? current.books : [],
+  }))
+}
+
+export async function savedBooks(api: URL, reader: Reader): Promise<OfflineBook[]> {
+  const profile = await read(api)
+  return profile?.reader.id === reader.id ? profile.books : []
+}
+
+export async function removeOfflineReader(api: URL) {
+  await access('readwrite', store => store.delete(api.href))
+}
+
+export function saveOfflineBook(api: URL, reader: Reader, book: OfflineBook) {
+  return change(api, current => {
+    if (!current || current.reader.id !== reader.id) throw new Error('Reader lease expired')
+    const books = current.books.filter(previous => previous.copy.editionId !== book.copy.editionId)
+    books.push(book)
+    const units = books.reduce((total, item) => total + item.sections.reduce((length, section) => length + section.length, 0), 0)
+    if (books.length > maxBooks || units > maxTextUnits) throw new Error('Offline library limit reached')
+    return {...current, books}
+  })
+}

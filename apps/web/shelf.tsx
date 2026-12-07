@@ -5,6 +5,7 @@ import { Heading, Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { readSection, sectionIndex, type OpenSection } from './reading-blocks'
+import { cachedReader, rememberReader, removeOfflineReader, savedBooks, saveOfflineBook, type OfflineBook, type PendingCheckpoint } from './offline'
 import type { components } from './setup.generated'
 
 type Reader = components['schemas']['Reader']
@@ -12,7 +13,7 @@ type Copy = components['schemas']['ReadingCopy']
 type Checkpoint = components['schemas']['Checkpoint']
 type Page = components['schemas']['Shelf']
 
-export function ReaderShelf({ api }: { api: URL }) {
+export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: boolean; reconnect: () => void }) {
   const [reader, setReader] = useState<Reader>()
   const [checked, setChecked] = useState(false)
   const [key, setKey] = useState('')
@@ -22,6 +23,9 @@ export function ReaderShelf({ api }: { api: URL }) {
   const [shelf, setShelf] = useState<Page>()
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  const [downloads, setDownloads] = useState<OfflineBook[]>([])
+  const [copyId, setCopyId] = useState('')
+  const [downloading, setDownloading] = useState(false)
   const [copy, setCopy] = useState<(Copy & {sections: OpenSection[]})>()
   const [sectionText, setSectionText] = useState('')
   const [sectionPending, setSectionPending] = useState(false)
@@ -31,7 +35,7 @@ export function ReaderShelf({ api }: { api: URL }) {
   const [checkpoint, setCheckpoint] = useState<Checkpoint>()
   const [saveStatus, setSaveStatus] = useState('')
   const [saving, setSaving] = useState(false)
-  const saveRequest = useRef<{ id: string; href: string; offset: number; base?: number } | null>(null)
+  const saveRequest = useRef<PendingCheckpoint | null>(null)
   const [opening, setOpening] = useState<string>()
   const preparation = useRef<AbortController | null>(null)
 
@@ -41,10 +45,25 @@ export function ReaderShelf({ api }: { api: URL }) {
     const abort = new AbortController()
     async function restore() {
       try {
+        if (offline) {
+          setReader(await cachedReader(api))
+          return
+        }
         const response = await fetch(new URL('me', api), {signal: abort.signal})
         if (response.ok) {
           const profile: Reader | components['schemas']['Owner'] = await response.json()
-          if (profile.role === 'reader') setReader(profile)
+          if (profile.role === 'reader') {
+            setReader(profile)
+            await rememberReader(api, profile).catch(() => {})
+          } else await removeOfflineReader(api).catch(() => {})
+        } else if (response.status === 401) {
+          if (!abort.signal.aborted) {
+            setReader(undefined)
+            setDownloads([])
+            setCopy(undefined)
+            setSectionText('')
+            await removeOfflineReader(api).catch(() => {})
+          }
         }
       } catch {
         if (!abort.signal.aborted) setError('Cannot reach the server.')
@@ -54,10 +73,17 @@ export function ReaderShelf({ api }: { api: URL }) {
     }
     void restore()
     return () => abort.abort()
-  }, [api])
+  }, [api, offline])
 
   useEffect(() => {
     if (!reader) return
+    let live = true
+    void savedBooks(api, reader).then(books => { if (live) setDownloads(books) }).catch(() => {})
+    return () => { live = false }
+  }, [api, reader])
+
+  useEffect(() => {
+    if (!reader || offline) return
     const abort = new AbortController()
     const url = new URL('books', api)
     url.search = new URLSearchParams({query, page: String(page)}).toString()
@@ -69,6 +95,8 @@ export function ReaderShelf({ api }: { api: URL }) {
         if (abort.signal.aborted) return
         if (response.status === 401) {
           setReader(undefined)
+          setDownloads([])
+          void removeOfflineReader(api).catch(() => {})
           setError('Your Kavita access changed. Sign in with a current Auth Key.')
         } else if (response.ok) {
           const result: Page = await response.json()
@@ -82,7 +110,7 @@ export function ReaderShelf({ api }: { api: URL }) {
     }
     void load()
     return () => abort.abort()
-  }, [api, page, query, reader])
+  }, [api, offline, page, query, reader])
 
   async function signIn(event: FormEvent) {
     event.preventDefault()
@@ -101,7 +129,9 @@ export function ReaderShelf({ api }: { api: URL }) {
         return
       }
       setKey('')
-      setReader(await response.json())
+      const signedIn: Reader = await response.json()
+      await rememberReader(api, signedIn).catch(() => {})
+      setReader(signedIn)
     } catch {
       setError('Cannot reach the server.')
     } finally {
@@ -111,8 +141,12 @@ export function ReaderShelf({ api }: { api: URL }) {
 
   async function signOut() {
     try {
-      const response = await fetch(new URL('auth/logout', api), {method: 'POST'})
-      if (!response.ok) throw new Error()
+      if (!offline) {
+        const response = await fetch(new URL('auth/logout', api), {method: 'POST'})
+        if (!response.ok) throw new Error()
+      }
+      await removeOfflineReader(api)
+      setDownloads([])
       preparation.current?.abort()
       fetchingSection.current?.abort()
       setSectionText('')
@@ -134,6 +168,7 @@ export function ReaderShelf({ api }: { api: URL }) {
     const abort = new AbortController()
     preparation.current = abort
     setOpening(book.title)
+    setCopyId(book.id)
     setError('')
     try {
       const response = await fetch(new URL(`books/${encodeURIComponent(book.id)}/prepare`, api), {
@@ -156,17 +191,19 @@ export function ReaderShelf({ api }: { api: URL }) {
       if (!manifest.ok || !progress.ok) throw new Error('Edition manifest unavailable')
       const sections = sectionIndex(result, await manifest.json())
       const saved: Checkpoint | undefined = progress.status === 200 ? await progress.json() : undefined
-      const savedIndex = saved ? sections.findIndex(resource => resource.href === saved.href) : -1
+      const local = downloads.find(item => item.copy.editionId === result.editionId)?.pending
+      const position = local ?? saved
+      const savedIndex = position ? sections.findIndex(resource => resource.href === position.href) : -1
       const first = savedIndex >= 0 ? savedIndex : sections.findIndex(resource => resource.length > 0)
       if (first < 0) throw new Error('No readable section')
       const text = await readSection(api, result.editionId, sections[first], abort.signal)
       if (abort.signal.aborted) return
       setSpine(first)
       setSectionText(text)
-      setOffset(savedIndex >= 0 ? saved!.offset : 0)
+      setOffset(savedIndex >= 0 ? position!.offset : 0)
       setCheckpoint(saved)
-      setSaveStatus('')
-      saveRequest.current = null
+      setSaveStatus(local ? 'This position has not synced yet. Save it to sync with the server.' : '')
+      saveRequest.current = local ?? null
       setCopy({...result, sections})
     } catch {
       if (!abort.signal.aborted) setError('Could not read the downloaded text. Check the connection and try again.')
@@ -208,9 +245,22 @@ export function ReaderShelf({ api }: { api: URL }) {
     if (!copy || saving) return
     const resource = copy.sections[spine]
     let request = saveRequest.current
-    if (!request || request.href !== resource.href || request.offset !== offset || request.base !== checkpoint?.revision) {
+    if (!request || request.href !== resource.href || request.offset !== offset) {
       request = {id: crypto.randomUUID(), href: resource.href, offset, base: checkpoint?.revision}
       saveRequest.current = request
+    }
+    if (offline) {
+      const book = downloads.find(item => item.copy.editionId === copy.editionId)
+      if (!book || !reader) return
+      try {
+        const local = {...book, pending: request}
+        await saveOfflineBook(api, reader, local)
+        setDownloads(await savedBooks(api, reader))
+        setSaveStatus('Position saved on this device. Reconnect to sync it.')
+      } catch {
+        setSaveStatus('Could not store the offline position.')
+      }
+      return
     }
     const headers: Record<string, string> = {'Content-Type': 'application/json', 'Idempotency-Key': request.id}
     if (request.base === undefined) headers['If-None-Match'] = '*'
@@ -224,10 +274,19 @@ export function ReaderShelf({ api }: { api: URL }) {
       if (response.status === 412) {
         const stale: components['schemas']['StaleCheckpoint'] = await response.json()
         setCheckpoint(stale.current ?? undefined)
+        saveRequest.current = null
         setSaveStatus('Another device saved a position. Choose Resume saved position or save this spot again.')
       } else if (response.ok) {
         const saved: Checkpoint = await response.json()
         setCheckpoint(saved)
+        saveRequest.current = null
+        if (reader) {
+          const book = downloads.find(item => item.copy.editionId === copy.editionId)
+          if (book) {
+            await saveOfflineBook(api, reader, {...book, checkpoint: saved, pending: undefined})
+            setDownloads(await savedBooks(api, reader))
+          }
+        }
         setSaveStatus('Reading position saved.')
       } else {
         setSaveStatus('The server could not save this position. Try again.')
@@ -239,8 +298,57 @@ export function ReaderShelf({ api }: { api: URL }) {
     }
   }
 
+  async function downloadCopy() {
+    if (!reader || !copy || offline || downloading) return
+    const abort = new AbortController()
+    fetchingSection.current = abort
+    setDownloading(true)
+    setSaveStatus(`Downloading section 1 of ${copy.sections.length}…`)
+    try {
+      const sections: string[] = []
+      for (const [index, section] of copy.sections.entries()) {
+        setSaveStatus(`Downloading section ${index + 1} of ${copy.sections.length}…`)
+        sections.push(await readSection(api, copy.editionId, section, abort.signal))
+      }
+      if (abort.signal.aborted) return
+      const item: OfflineBook = {bookId: copyId, copy, sections, checkpoint}
+      await saveOfflineBook(api, reader, item)
+      setDownloads(await savedBooks(api, reader))
+      setSaveStatus('Book saved for offline reading.')
+    } catch {
+      if (abort.signal.aborted) setSaveStatus('Download cancelled.')
+      else setSaveStatus('Could not save the book offline. Space may be full. Sign out to clear downloads on this device.')
+    } finally {
+      if (fetchingSection.current === abort) fetchingSection.current = null
+      setDownloading(false)
+    }
+  }
+
+  function openDownload(book: OfflineBook) {
+    const position = book.pending ?? book.checkpoint
+    const index = position ? book.copy.sections.findIndex(item => item.href === position.href) : -1
+    const first = index >= 0 ? index : book.sections.findIndex(Boolean)
+    if (first < 0) return
+    setCopyId(book.bookId)
+    setCopy(book.copy)
+    setSpine(first)
+    setSectionText(book.sections[first])
+    setOffset(index >= 0 ? position!.offset : 0)
+    setCheckpoint(book.checkpoint)
+    saveRequest.current = book.pending ?? null
+    setSaveStatus(book.pending ? 'This position has not synced yet.' : '')
+  }
+
   async function showSection(index: number, at: number) {
-    if (!copy || sectionPending || saving) return
+    if (!copy || sectionPending || saving || downloading) return
+    if (offline) {
+      const book = downloads.find(item => item.copy.editionId === copy.editionId)
+      if (!book) return
+      setSectionText(book.sections[index])
+      setOffset(at)
+      setSpine(index)
+      return
+    }
     fetchingSection.current?.abort()
     const abort = new AbortController()
     fetchingSection.current = abort
@@ -279,29 +387,33 @@ export function ReaderShelf({ api }: { api: URL }) {
     })
     return <Section><VStack gap={4}>
       <HStack gap={2} wrap="wrap">
-        <Button label="Back to library" variant="ghost" isDisabled={saving || sectionPending} onClick={() => setCopy(undefined)} />
-        <Button label="Sign out" variant="ghost" isDisabled={saving || sectionPending} onClick={() => void signOut()} />
+        <Button label="Back to library" variant="ghost" isDisabled={saving || sectionPending || downloading} onClick={() => setCopy(undefined)} />
+        <Button label="Sign out" variant="ghost" isDisabled={saving || sectionPending || downloading} onClick={() => void signOut()} />
       </HStack>
       <Heading level={2}>{copy.title}</Heading>
       <Text type="supporting">Section {spine + 1} of {copy.sections.length}</Text>
       <HStack gap={2} wrap="wrap">
-        <Button label="Mark selected word" variant="ghost" onClick={chooseSelectedWord} isDisabled={saving || sectionPending} />
-        <Button label="Save reading position" onClick={() => void savePosition()} isDisabled={saving || sectionPending} />
-        {checkpoint && <Button label="Resume saved position" variant="secondary" isDisabled={saving || sectionPending} onClick={() => {
+        <Button label="Mark selected word" variant="ghost" onClick={chooseSelectedWord} isDisabled={saving || sectionPending || downloading} />
+        <Button label="Save reading position" onClick={() => void savePosition()}
+          isDisabled={saving || sectionPending || downloading} />
+        {!offline && <Button label="Download for offline" variant="secondary" onClick={() => void downloadCopy()}
+          isDisabled={downloading || saving || sectionPending} />}
+        {checkpoint && <Button label="Resume saved position" variant="secondary" isDisabled={saving || sectionPending || downloading} onClick={() => {
           const index = copy.sections.findIndex(item => item.href === checkpoint.href)
           if (index >= 0) void showSection(index, checkpoint.offset)
         }} />}
       </HStack>
       {sectionPending && <Text role="status">Loading section…</Text>}
+      {downloading && <Button label="Cancel download" variant="ghost" onClick={() => fetchingSection.current?.abort()} />}
       {saveStatus && <Text role="status">{saveStatus}</Text>}
       <article data-reading-text><VStack gap={2}>{paragraphs.map(paragraph =>
         <Text key={paragraph.start} as="p" data-reader-offset={paragraph.start}>{paragraph.text}</Text>
       )}</VStack></article>
       <HStack gap={2} wrap="wrap">
         <Button label="Previous section" variant="secondary" onClick={() => nav(-1)}
-          isDisabled={sectionPending || saving || !copy.sections.slice(0, spine).some(item => item.length > 0)} />
+          isDisabled={downloading || sectionPending || saving || !copy.sections.slice(0, spine).some(item => item.length > 0)} />
         <Button label="Next section" variant="secondary" onClick={() => nav(1)}
-          isDisabled={sectionPending || saving || !copy.sections.slice(spine + 1).some(item => item.length > 0)} />
+          isDisabled={downloading || sectionPending || saving || !copy.sections.slice(spine + 1).some(item => item.length > 0)} />
       </HStack>
     </VStack></Section>
   }
@@ -321,19 +433,26 @@ export function ReaderShelf({ api }: { api: URL }) {
         <Button type="submit" label="Sign in" isDisabled={pending || !key.trim()} />
       </VStack>
     </form>}
+    {offline && <HStack gap={2} wrap="wrap">
+      <Text role="status">Offline library</Text>
+      <Button label="Reconnect" onClick={reconnect} />
+    </HStack>}
     {reader && <>
       <HStack gap={2} wrap="wrap">
         <Text>Signed in as {reader.name}</Text>
         <Button variant="ghost" label="Sign out" onClick={() => void signOut()} />
       </HStack>
-      <form onSubmit={event => { event.preventDefault(); setPage(1); setQuery(search.trim()) }}>
+      {offline && (downloads.length ? <List aria-label="Downloaded books">{downloads.map(book =>
+        <ListItem label={book.copy.title} key={book.copy.editionId} onClick={() => openDownload(book)} />
+      )}</List> : <Text role="status">No downloaded books.</Text>)}
+      {!offline && <form onSubmit={event => { event.preventDefault(); setPage(1); setQuery(search.trim()) }}>
         <HStack gap={2} vAlign="end" wrap="wrap">
           <TextInput label="Search books" type="search" value={search} onChange={setSearch} />
           <Button label="Search" type="submit" />
         </HStack>
-      </form>
-      {!shelf && !error && <Text role="status">Loading library…</Text>}
-      {shelf && <>
+      </form>}
+      {!offline && !shelf && !error && <Text role="status">Loading library…</Text>}
+      {!offline && shelf && <>
         {shelf.books.length === 0 ? <Text role="status">No books found.</Text> :
           <List aria-label="Books">{shelf.books.map(book =>
             <ListItem key={book.id} label={book.title} description={book.library}

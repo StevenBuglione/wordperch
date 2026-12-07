@@ -9,6 +9,7 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { Theme } from '@astryxdesign/core/theme'
 import { themes } from '../../src/astryx-themes'
 import { ReaderShelf } from './shelf'
+import { cachedReader } from './offline'
 import type { components } from './setup.generated'
 
 type SetupState = components['schemas']['SetupStatus']['state'] | 'checking' | 'unreachable'
@@ -27,6 +28,7 @@ function SetupPage() {
   const [state, setState] = useState<SetupState>('checking')
   const [owner, setOwner] = useState<Owner>()
   const [library, setLibrary] = useState(false)
+  const [offline, setOffline] = useState(false)
   const [showRecovery, setShowRecovery] = useState(false)
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
@@ -35,6 +37,7 @@ function SetupPage() {
 
   async function refresh() {
     setState('checking')
+    setOffline(false)
     try {
       const status = await fetch(new URL('setup/status', api), {cache: 'no-store'})
       if (!status.ok) throw new Error()
@@ -51,6 +54,7 @@ function SetupPage() {
       }
     } catch {
       setState('unreachable')
+      if (await cachedReader(api).catch(() => undefined)) { setLibrary(true); setOffline(true) }
     }
   }
 
@@ -87,7 +91,7 @@ function SetupPage() {
       <Section><VStack gap={2}>
         <Heading level={2}>{owner ? 'Server claimed' : 'Set up your server'}</Heading>
         {state === 'checking' && <Text role="status">Checking setup status…</Text>}
-        {state === 'unreachable' && <VStack gap={2}>
+        {state === 'unreachable' && !offline && <VStack gap={2}>
           <Text role="status">Cannot reach this server. Check its address and try again.</Text>
           <Button label="Try again" onClick={() => void refresh()} />
         </VStack>}
@@ -111,10 +115,12 @@ function SetupPage() {
           </form>
         </>}
       </VStack></Section>
-      {library && <ReaderShelf api={api} />}
+      {library && <ReaderShelf api={api} offline={offline} reconnect={() => void refresh()} />}
     </VStack></LayoutContent>} />
 }
 
 createRoot(document.getElementById('server-app')!).render(
   <Theme theme={themes.wordperch} mode="dark"><SetupPage /></Theme>,
 )
+
+if ('serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => {})
