@@ -66,6 +66,8 @@ def browse_catalog(library, notes, boards, resume, assets, readers, asset_dir):
                 kind=SINGULAR.get(b.get("kind"), "Board"),
                 book=source.get("title", ""),
                 chapter=source.get("chapter", ""),
+                edition=source.get("edition", ""),
+                cutoff=source.get("cutoff", 0),
                 art=asset if asset in assets else "",
                 type=b.get("kind", ""),
                 subtitle=b.get("subtitle", ""),
@@ -84,6 +86,7 @@ def browse_catalog(library, notes, boards, resume, assets, readers, asset_dir):
                 question=any(b.get("type") == "question" for b in n.get("blocks", [])),
                 body=n.get("text", ""),
                 book=n.get("title", ""),
+                bookId=n.get("bookId", ""),
                 chapter=n.get("chapter", ""),
                 art="",
             )

@@ -1,6 +1,6 @@
 // Scrollable TV compositions use the same private edition IDs and destinations as Pen.
 
-import { detailRecord, renderDetail } from "./tv-detail.js";
+import { detailRecord, renderDetail, recordBook } from "./tv-detail.js";
 
 const root = document.querySelector("#browse");
 const asset = (name) =>
@@ -116,6 +116,199 @@ function savedItem(record, go) {
   );
   return b;
 }
+
+function searchText(value = "") {
+  return String(value ?? "").normalize("NFKD").replace(/\p{M}/gu, "").toLocaleLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+function searchScore(query, headline, secondary) {
+  const title = searchText(headline);
+  const fields = secondary.map(searchText);
+  if (title === query) return 0;
+  if (title.startsWith(query)) return 1;
+  if (fields.some(field => field === query)) return 2;
+  if (fields.some(field => field.startsWith(query))) return 3;
+  if (title.includes(query)) return 4;
+  if (fields.some(field => field.includes(query))) return 5;
+  return query.split(" ").every(word => [title, ...fields].some(field => field.includes(word))) ? 6 : Infinity;
+}
+
+function renderSearch(catalog, go, snapshot) {
+  const page = el("section", "wp-tv-search");
+  page.dataset.scope = snapshot?.searchScope || "All";
+  page.dataset.browsing = String(Boolean(snapshot?.searchBrowsing));
+  const title = el("h1", "wp-search-title", "Search");
+  const pane = el("section", "wp-search-inputs");
+  pane.setAttribute("aria-label", "Search keyboard");
+  const field = band(el("section", "wp-search-field"));
+  const input = el("input");
+  input.type = "search";
+  input.autocomplete = "off";
+  input.maxLength = 160;
+  input.placeholder = "Books, authors, notes and more";
+  input.setAttribute("aria-label", "Search books, notes and boards");
+  input.dataset.focus = "search-input";
+  input.value = snapshot?.query ?? catalog.query ?? "";
+  field.append(input);
+  const mode = band(el("section", "wp-search-modes"));
+  const keys = el("section", "wp-search-keys");
+  const edits = band(el("section", "wp-search-edits"));
+  const results = el("section", "wp-search-pane");
+  results.setAttribute("aria-label", "Search results");
+  const scopes = band(el("nav", "wp-search-scopes"));
+  scopes.setAttribute("aria-label", "Result type");
+  const matches = el("section", "wp-search-matches");
+  const count = el("p", "wp-search-count");
+  count.setAttribute("role", "status");
+  const found = el("section", "wp-search-found");
+  matches.append(count, found);
+  results.append(scopes, matches);
+  pane.append(mode, keys, edits);
+  page.append(title, field, pane, results);
+  root.append(page);
+  let numeric = false;
+  let lastKey;
+  let recent = [];
+  const recentKey = "wordperch.tv.recent-searches";
+  try {
+    const stored = JSON.parse(localStorage.getItem(recentKey));
+    if (Array.isArray(stored)) recent = stored.filter(value => typeof value === "string").slice(0, 4);
+  } catch { /* The search still works with storage unavailable. */ }
+  function remember() {
+    const value = input.value.trim();
+    if (!value) return;
+    recent = [value, ...recent.filter(term => searchText(term) !== searchText(value))].slice(0, 4);
+    try { localStorage.setItem(recentKey, JSON.stringify(recent)); } catch { /* Session history remains available. */ }
+  }
+  function open(route) { remember(); go(route); }
+  function query(value) { input.value = value.slice(0, 160); render(); }
+  function append(value) { query(input.value + value); }
+  function keyboard() {
+    for (const button of mode.children) button.setAttribute("aria-pressed", String(button.dataset.focus === (numeric ? "search-num" : "search-abc")));
+    const rows = numeric ? ["123456", "7890-’", ".,:!?&"] : ["abcdef", "ghijkl", "mnopqr", "stuvwx", "yz"];
+    keys.replaceChildren(...rows.map(row => {
+      const line = band(el("section", "wp-search-keyrow"));
+      line.append(...Array.from(row, key => btn(key, "search-key-" + key, () => append(key), "wp-search-key")));
+      return line;
+    }));
+  }
+  for (const [label, name, numbers] of [["Letters", "abc", false], ["Numbers", "num", true]]) {
+    mode.append(btn(label, "search-" + name, () => { numeric = numbers; keyboard(); }, "wp-search-control"));
+  }
+  for (const [label, name, change] of [
+    ["Space", "space", () => append(" ")],
+    ["Delete", "delete", () => query(Array.from(input.value).slice(0, -1).join(""))],
+    ["Clear", "clear", () => query("")],
+  ]) edits.append(btn(label, "search-" + name, change, "wp-search-control"));
+  for (const label of ["All", "Books", "Notes", "Boards"]) {
+    scopes.append(btn(label, "search-scope-" + label, () => { page.dataset.scope = label; render(); }, "wp-search-control"));
+  }
+  function card(item, discovery) {
+    if (discovery && item.group === "Books") {
+      const target = btn("", item.route, () => open(item.route), "wp-search-discovery");
+      const art = el("span", "wp-search-discovery-art");
+      if (item.art) art.append(picture(item.art));
+      else art.append(el("span", "", item.title));
+      target.append(art, el("strong", "", item.title));
+      target.setAttribute("aria-label", [item.title, item.subtitle].filter(Boolean).join(", "));
+      return target;
+    }
+    const target = btn("", item.route, () => open(item.route), "wp-search-result");
+    const art = el("span", "wp-search-thumbnail wp-search-type-" + item.group.toLowerCase());
+    art.setAttribute("aria-hidden", "true");
+    if (item.art) art.append(picture(item.art));
+    else art.append(el("span", "", item.group === "Books" ? "Book" : item.group === "Notes" ? "Note" : "Board"));
+    const text = el("span", "wp-search-result-text");
+    text.append(el("strong", "", item.title), el("small", "", item.subtitle || item.group));
+    target.append(art, text);
+    return target;
+  }
+  function render() {
+    catalog.query = input.value;
+    const search = searchText(input.value);
+    const scope = page.dataset.scope;
+    const library = catalog.books.map(book => ({
+      title: book.title, subtitle: book.author, art: book.cover, group: "Books", route: "Edition " + book.id,
+      score: searchScore(search, book.title, [book.author, ...(book.genres || [])]),
+    }));
+    const saved = catalog.saved.map(record => ({
+      title: record.title, subtitle: [record.kind, record.book, record.chapter].filter(Boolean).join(" · "),
+      art: record.art, group: record.kind === "Note" ? "Notes" : "Boards", route: record.route,
+      score: searchScore(search, record.title, [record.book, record.chapter, record.kind, record.body, ...(record.ideas || [])]),
+    }));
+    for (const button of scopes.children) button.setAttribute("aria-pressed", String(button.textContent === scope));
+    const filtered = [...library, ...saved].filter(item => scope === "All" || item.group === scope);
+    found.replaceChildren();
+    if (!search) {
+      count.textContent = "Browse your library";
+      if (recent.length) {
+        const list = band(el("section", "wp-search-recent"));
+        list.setAttribute("aria-label", "Recent searches");
+        for (const term of recent) list.append(btn(term, "search-recent-" + term, () => { query(term); focusResults(); }, "wp-search-control"));
+        found.append(list);
+      }
+      const suggestions = (scope === "All" ? library : filtered)
+        .sort((a,b) => Number(b.route === "Edition " + catalog.current) - Number(a.route === "Edition " + catalog.current)).slice(0, 12);
+      collection(suggestions, scope === "All" || scope === "Books");
+      return;
+    }
+    const ranked = filtered.filter(item => Number.isFinite(item.score))
+      .sort((a,b) => a.score - b.score || Number(b.group === "Books") - Number(a.group === "Books"));
+    count.textContent = ranked.length ? (scope === "All" ? "Top results" : scope) : "No results";
+    if (!ranked.length) found.append(el("p", "wp-search-empty", "Try a shorter title, an author’s last name or a different result type."));
+    collection(ranked);
+  }
+  function collection(items, discovery = false) {
+    const list = band(el("section", "wp-search-grid" + (discovery ? " wp-search-shelf" : "")));
+    list.append(...items.map(item => card(item, discovery)));
+    found.append(list);
+  }
+  input.addEventListener("input", render);
+  function focusResults() {
+    page.dataset.browsing = String(Boolean(input.value.trim()));
+    (found.querySelector("button") || scopes.firstChild)?.focus({preventScroll:true});
+  }
+  function focusKeyboard() {
+    page.dataset.browsing = "false";
+    (lastKey?.isConnected ? lastKey : keys.querySelector("button"))?.focus({preventScroll:true});
+  }
+  page.addEventListener("focusin", ({target}) => { if (pane.contains(target)) lastKey = target; });
+  page.addEventListener("keydown", event => {
+    const {key} = event;
+    const insideKeys = pane.contains(event.target) || event.target === input;
+    const row = event.target.closest("[data-band]");
+    const first = key === "ArrowLeft" && row?.firstElementChild === event.target;
+    const atEnd = key === "ArrowRight" && row?.lastElementChild === event.target;
+    if ((key === "Enter" && event.target === input) || (insideKeys && atEnd && event.target !== input)) {
+      event.preventDefault(); event.stopPropagation(); focusResults();
+    } else if (!insideKeys && first && !row?.matches(".wp-search-grid")) {
+      event.preventDefault(); event.stopPropagation();
+      focusKeyboard();
+    } else if (!insideKeys && key === "ArrowUp" && row === scopes) {
+      event.preventDefault(); event.stopPropagation(); input.focus();
+    } else if (event.target === input && key === "ArrowDown") {
+      event.preventDefault(); event.stopPropagation(); focusKeyboard();
+    } else if (row?.matches(".wp-search-grid") && key.startsWith("Arrow")) {
+      event.preventDefault(); event.stopPropagation();
+      const cards = [...row.children];
+      const index = cards.indexOf(event.target);
+      const columns = getComputedStyle(row).gridTemplateColumns.split(" ").length;
+      if (key === "ArrowLeft" && index % columns === 0) return focusKeyboard();
+      if (key === "ArrowUp" && index < columns) return (found.querySelector(".wp-search-recent button") || scopes.firstChild)?.focus({preventScroll:true});
+      if (key === "ArrowRight" && index % columns === columns - 1) return;
+      const target = cards[index + {ArrowLeft:-1, ArrowRight:1, ArrowUp:-columns, ArrowDown:columns}[key]];
+      target?.focus({preventScroll:true});
+      if (target) reveal(target);
+    } else if (insideKeys && key === "Backspace" && event.target !== input) {
+      event.preventDefault(); event.stopPropagation(); query(Array.from(input.value).slice(0, -1).join(""));
+    }
+  });
+  keyboard();
+  render();
+  return input.value ? found.querySelector("button") || keys.querySelector("button") : keys.querySelector("button");
+}
+
 function position(book, readSaved) {
   const saved = book.edition ? readSaved(book.edition) : {};
   return {
@@ -131,7 +324,6 @@ export function makeBrowse(
   {
     readSaved = () => ({}),
     jumpReader = () => {},
-    extraDestinations = [],
     action = () => {},
   } = {},
 ) {
@@ -183,7 +375,7 @@ export function makeBrowse(
         closeDrawer();
       }
     } else if (
-      e.key === "ArrowLeft" &&
+      e.key === "ArrowLeft" && !e.target.closest(".wp-tv-search") &&
       document.activeElement ===
         document.activeElement?.closest("[data-band]")?.querySelector("button")
     ) {
@@ -203,6 +395,9 @@ export function makeBrowse(
         row.scrollLeft,
       ]),
       query: catalog.query,
+      searchScope: root.querySelector(".wp-tv-search")?.dataset.scope,
+      searchBrowsing: root.querySelector(".wp-tv-search")?.dataset.browsing === "true",
+      librarySort: root.querySelector("[data-focus^=sort-][aria-pressed=true]")?.textContent,
       noteInputs: [
         root.querySelector(".wp-note-filters")?.dataset.filter,
         root.querySelector(".wp-note-filters input")?.value,
@@ -280,7 +475,7 @@ export function makeBrowse(
               : route;
     const nav = band(el("nav", "wp-locator"));
     nav.setAttribute("aria-label", "Main navigation");
-    invoker = btn(place, "navigation", openDrawer, "wp-menubutton");
+    invoker = btn("Menu", "navigation", openDrawer, "wp-menubutton");
     invoker.setAttribute("aria-label", "Open Wordperch navigation");
     invoker.setAttribute("aria-haspopup", "dialog");
     invoker.setAttribute("aria-expanded", "false");
@@ -292,13 +487,9 @@ export function makeBrowse(
     drawer.setAttribute("aria-label", "Wordperch navigation");
     drawer.append(el("b", "wp-drawerbrand", "Wordperch"));
     for (const name of [
-      "Search",
       "Home",
-      "Library",
-      "Saved",
-      "Notebook",
-      "Boards",
-      ...extraDestinations,
+      "Search",
+      "Settings",
     ]) {
       const b = btn(
         name,
@@ -381,7 +572,7 @@ export function makeBrowse(
         : person
           ? "portrait"
           : "collection";
-    const featured = home
+    const featured = scope && (notebook || boards) ? scope : home
       ? lookup.get(catalog.current) || catalog.books[0]
       : contents
         ? null
@@ -392,7 +583,7 @@ export function makeBrowse(
         books.map((b) => poster(b, go, title)),
       );
     }
-    let initial, directChapter;
+    let initial, directChapter, chapterPicker;
     if (featured) {
       const pos = position(featured, readSaved);
       const chapters = featured.parts?.flatMap((p) => p.chapters) || [];
@@ -447,7 +638,7 @@ export function makeBrowse(
           : "Read on TV"
         : home
           ? "Book details"
-          : "Open book notes";
+          : "Chapters unavailable";
       initial = btn(
         primary,
         "hero-primary",
@@ -467,6 +658,7 @@ export function makeBrowse(
         initial.prepend(play);
       }
       actions.append(initial);
+      if (!home && !featured.edition) initial.disabled = true;
       if (home && featured.edition)
         actions.append(
           btn(
@@ -476,10 +668,24 @@ export function makeBrowse(
             "wp-secondary",
           ),
         );
-      else if (featured.edition)
-        actions.append(
+      if (home) actions.append(btn("Browse all", "browse-all", () => go("Library"), "wp-secondary"));
+      if (detail || scope && (notebook || boards)) {
+        const sections = band(el("nav", "wp-book-sections"));
+        sections.setAttribute("aria-label", "Book sections");
+        for (const [label, destination, current] of [
+          ["Chapters", "Edition ", detail], ["Notes", "Book notes ", notebook], ["Boards", "Book boards ", boards],
+        ]) {
+          const target = btn(label, "book-section-" + label, () => { if (!current) go(destination + featured.id); }, "wp-secondary");
+          if (current) target.setAttribute("aria-current", "page");
+          sections.append(target);
+          if (current && !detail) initial = target;
+        }
+        inner.append(actions, sections);
+      } else inner.append(actions);
+      if (detail && featured.edition)
+        chapterPicker =
           btn(
-            "Contents",
+            "All chapters",
             "contents",
             () =>
               go(
@@ -487,9 +693,7 @@ export function makeBrowse(
                   featured.id,
               ),
             "wp-secondary",
-          ),
-        );
-      inner.append(actions);
+          );
       hero.append(inner);
       root.append(hero);
     }
@@ -506,69 +710,19 @@ export function makeBrowse(
         picture,
       });
     } else if (search) {
-      root.append(el("h1", "wp-page-title", "Search"));
-      const form = band(el("form", "wp-search wp-actions"));
-      const input = el("input");
-      input.type = "search";
-      input.setAttribute("aria-label", "Title or author");
-      input.placeholder = "Title or author";
-      input.dataset.focus = "search-input";
-      input.value = snapshot?.query ?? catalog.query ?? "";
-      const submit = btn(
-        "Show results",
-        "search-results",
-        () => root.querySelector(".wp-poster")?.focus(),
-        "wp-primary",
-      );
-      form.append(input, submit);
-      root.append(form);
-      function results() {
-        catalog.query = input.value;
-        root.querySelector(".wp-section")?.remove();
-        root.querySelector(".wp-empty")?.remove();
-        const q = input.value.trim().toLocaleLowerCase();
-        const matches = catalog.books.filter((b) =>
-          [b.title, b.author].some((t) =>
-            (t || "").toLocaleLowerCase().includes(q),
-          ),
-        );
-        if (matches.length)
-          posters(
-            q
-              ? matches.length + (matches.length === 1 ? " match" : " matches")
-              : "Browse by title",
-            matches,
-          );
-        else root.append(el("p", "wp-empty", "No books match this search."));
-      }
-      input.addEventListener("input", results);
-      input.addEventListener("keydown", (event) => {
-        if (event.key !== "Enter") return;
-        event.preventDefault();
-        root.querySelector(".wp-poster")?.focus();
-      });
-      form.onsubmit = (e) => {
-        e.preventDefault();
-        root.querySelector(".wp-poster")?.focus();
-      };
-      results();
-      initial = input;
+      initial = renderSearch(catalog, go, snapshot);
     } else if (notebook || boards) {
       const records = catalog.saved.filter(
         (r) =>
           (r.kind === "Note") === notebook &&
-          (!scope ||
-            (notebook
-              ? r.edition
-                ? r.edition === scope.edition
-                : r.book === scope.title
-              : scope.boards?.includes(r.route.slice(6)))),
+          (!scope || (notebook ? recordBook(catalog, r)?.id === scope.id :
+            scope.boards?.includes(r.route.slice(6)) || !r.cutoff && recordBook(catalog, r)?.id === scope.id)),
       );
       const lead =
         records.find((r) =>
           notebook ? r.title !== "Capture needs review" : r.art,
         ) || records[0];
-      if (lead) {
+      if (lead && !scope) {
         const hero = el(
           "section",
           "wp-hero wp-bookhero wp-collectionhero" +
@@ -600,17 +754,20 @@ export function makeBrowse(
         copy.append(actions);
         hero.append(copy);
         root.append(hero);
-      } else
-        root.append(el("h1", "wp-page-title", scope ? scope.title : place));
+      } else if (!scope)
+        root.append(el("h1", "wp-page-title", place));
       if (!records.length)
         root.append(
           el(
             "p",
             "wp-empty",
-            notebook ? "No notes saved here yet." : "No boards saved here yet.",
+            catalog.connection?.error ? "Couldn’t refresh this collection." : notebook ? "No notes yet. Ask Jeff on G2 to save a thought." : "No boards yet. Ask Jeff on G2 to create a recap or visual.",
           ),
         );
-      if (notebook && records.length) {
+      if (scope && notebook) {
+        for (const chapter of new Set(records.map((r) => r.chapter || "General")))
+          rail(chapter, records.filter((r) => (r.chapter || "General") === chapter).map((r) => savedItem(r, go)), "wp-book-notes");
+      } else if (notebook && records.length) {
         const filters = band(
           el("section", "wp-actions wp-shortcuts wp-note-filters"),
         );
@@ -761,7 +918,7 @@ export function makeBrowse(
       const pos = position(scope, readSaved);
       const chapters = scope.sections;
       const current =
-        chapters.findLast((c) => c.start <= pos.index) || chapters[0];
+        chapters.findLast((c) => c.start <= (catalog.chapterPickerIndex ?? pos.index)) || chapters[0];
       const jump = btn(
         "Current chapter",
         "toc-current",
@@ -805,7 +962,7 @@ export function makeBrowse(
         for (const chapter of rows) {
           const card = illustrated.get(chapter.start);
           const row = btn("", "toc-" + chapter.start, () => {
-            jumpReader(chapter === current ? pos.index : chapter.start);
+            jumpReader(chapter === current ? (catalog.chapterPickerIndex ?? pos.index) : chapter.start);
             go("TV read " + scope.id);
           });
           if (card?.asset) row.append(picture(card.asset));
@@ -821,7 +978,8 @@ export function makeBrowse(
         }
         root.append(list);
       }
-      initial = jump;
+      initial = catalog.chapterPickerIndex != null ? root.querySelector("[aria-current=location]") ?? jump : jump;
+      if (initial !== jump) directChapter = initial;
     } else if (person) {
       const article = el("article", "wp-profile");
       const img = picture(person.image);
@@ -872,21 +1030,29 @@ export function makeBrowse(
           b.genres.some((g) => ["history", "biography & memoir"].includes(g)),
         ),
       );
+      rail("Recently saved", catalog.saved.slice(0, 6).map((r) => savedItem(r, go)));
       for (const genre of ["religion", "computing"])
         posters(
           formatGenre(genre),
           catalog.books.filter((b) => b.genres.includes(genre)),
         );
     } else if (library) {
-      root.append(el("h1", "wp-page-title", "Library"));
-      posters("All books", catalog.books);
-      for (const genre of [
-        ...new Set(catalog.books.flatMap((b) => b.genres)),
-      ].sort())
-        posters(
-          formatGenre(genre),
-          catalog.books.filter((b) => b.genres.includes(genre)),
-        );
+      root.append(el("h1", "wp-page-title", "Browse all"));
+      const filters = band(el("nav", "wp-actions wp-shortcuts"));
+      const sorts = ["Title", "Author", "Genre"];
+      const drawLibrary = (sort) => {
+        filters.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(sort === b.textContent)));
+        root.querySelectorAll(".wp-section").forEach((section) => section.remove());
+        if (sort === "Genre") {
+          const genres = [...new Set(catalog.books.map((b) => b.genres.at(0) || "Other"))].sort();
+          for (const genre of genres) posters(formatGenre(genre), catalog.books.filter((b) => (b.genres.at(0) || "Other") === genre));
+        } else posters("All books", sort === "Title" ? catalog.books :
+          [...catalog.books].sort((a, b) => (a.author || "").localeCompare(b.author || "")));
+      };
+      for (const sort of sorts) filters.append(btn(sort, "sort-" + sort, () => drawLibrary(sort), "wp-secondary"));
+      root.append(filters);
+      drawLibrary(snapshot?.librarySort || "Title");
+      initial = filters.firstElementChild;
     } else if (saved) {
       root.append(el("h1", "wp-page-title", "Saved"));
       const shortcuts = band(el("div", "wp-actions wp-shortcuts"));
@@ -1015,7 +1181,9 @@ export function makeBrowse(
             ),
           ),
         );
-        if (parts.length > 1) chapterBar.append(tabs);
+        const picker = chapterPicker;
+        if (picker) tabs.append(picker);
+        if (parts.length > 1 || picker) chapterBar.append(tabs);
         draw();
       }
       rail(
@@ -1035,25 +1203,7 @@ export function makeBrowse(
           return b;
         }),
       );
-      const material = catalog.saved
-        .filter((r) => book.boards?.includes(r.route.slice(6)))
-        .map((r) => savedItem(r, go));
-      for (const [name, route] of [
-        ["Book notebook", "Book notes "],
-        ["All boards", "Book boards "],
-      ])
-        material.push(
-          savedItem(
-            {
-              route: route + book.id,
-              title: name,
-              kind: "Collection",
-              book: book.title,
-            },
-            go,
-          ),
-        );
-      rail("Inside the book", material);
+      if (!parts.length) root.append(el("p", "wp-empty", "Reading on TV is unavailable for this edition."));
       posters(
         "Related books",
         catalog.books.filter(
@@ -1096,6 +1246,14 @@ export function makeBrowse(
 }
 
 function reveal(target) {
+  const matches = target.closest(".wp-search-matches");
+  if (matches) {
+    const box = matches.getBoundingClientRect();
+    const card = target.getBoundingClientRect();
+    if (card.top < box.top + 6) matches.scrollTop += card.top - box.top - 6;
+    if (card.bottom > box.bottom - 6) matches.scrollTop += card.bottom - box.bottom + 6;
+    return;
+  }
   const row = target.closest(".wp-row");
   const bounds = target.getBoundingClientRect();
   if (row) {
@@ -1120,7 +1278,8 @@ function reveal(target) {
 
 export function moveBrowse(dx, dy) {
   const from = document.activeElement;
-  const bands = [...root.querySelectorAll("[data-band]")];
+  const searchColumn = from?.closest(".wp-search-inputs,.wp-search-pane");
+  const bands = [...(searchColumn || root).querySelectorAll("[data-band]")];
   const current = from?.closest("[data-band]");
   if (dy && from?.classList.contains("wp-detail-text")) {
     const at = from.scrollTop;
@@ -1158,6 +1317,14 @@ export function moveBrowse(dx, dy) {
     }
   } else {
     const next = bands[bands.indexOf(current) + dy];
+    if (!next && dy < 0 && searchColumn) {
+      root.querySelector(".wp-search-field input")?.focus({ preventScroll: true });
+      return;
+    }
+    if (from?.matches(".wp-search-field input") && dy < 0) {
+      root.querySelector(".wp-menubutton")?.focus({preventScroll:true});
+      return;
+    }
     if (next?.classList.contains("wp-contents")) {
       const rows = buttons(next);
       target = dy > 0 ? rows[0] : rows.at(-1);

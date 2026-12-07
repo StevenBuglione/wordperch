@@ -1,9 +1,11 @@
 import { makeBrowse, moveBrowse } from "./browse.js";
 
-import { readerKey, renderHostedReader } from "./tv-reader.js";
+import { createLiveView } from "./tv-live.js";
+import { closeReaderOptions, readerKey, renderHostedReader } from "./tv-reader.js";
 
 const root = document.querySelector("#browse");
-let catalog, show, route, jump;
+let catalog, show, route, jump, browseState, appliedSearch;
+const live = createLiveView(document.querySelector("#screen"), value => Wordperch.act("live-action", JSON.stringify(value)));
 const visited = new Map();
 const storagePrefix = "wordperch.tv.navigation.";
 function rememberScreen() {
@@ -31,6 +33,13 @@ function go(destination) {
 }
 
 window.wordperchRender = function (data) {
+  const { live: session, ...catalogState } = data.catalog;
+  const nextState = JSON.stringify([data.route, data.query, data.queryVersion, catalogState]);
+  if (browseState === nextState) {
+    live.update(session);
+    return;
+  }
+  browseState = nextState;
   if (!show) {
     catalog = data.catalog;
     show = makeBrowse(
@@ -57,7 +66,6 @@ window.wordperchRender = function (data) {
               ? String(data)
               : JSON.stringify(data ?? null),
           ),
-        extraDestinations: ["Session", "Glasses", "Settings"],
       },
     );
   } else {
@@ -73,6 +81,7 @@ window.wordperchRender = function (data) {
       "boardSaving",
       "boardSaved",
       "connection",
+      "chapterPickerIndex",
     ])
       catalog[key] = data.catalog[key];
     for (const book of catalog.books) show.update(book);
@@ -80,17 +89,21 @@ window.wordperchRender = function (data) {
   rememberScreen();
   route = data.route;
   const old = restoreScreen();
-  if (data.query !== undefined) {
+  if (data.route === "Search" && data.query !== undefined && appliedSearch !== data.queryVersion) {
+    appliedSearch = data.queryVersion;
     catalog.query = data.query;
-    if (old) old.query = data.query;
+    show(route, undefined, undefined, 0, {query: data.query});
+  } else {
+    show(route, old?.focus, undefined, old?.scroll, old);
   }
-  show(route, old?.focus, undefined, old?.scroll, old);
+  live.update(session);
 };
 window.wordperchReader = function (frame) {
   renderHostedReader(frame, (name) => Wordperch.act(name, ""));
   if (!frame) window.wordperchRestoreFocus?.();
 };
 window.wordperchBack = function () {
+  if (live.back() || closeReaderOptions()) return;
   if (document.body.classList.contains("in-reader")) {
     Wordperch.act("reader-back", "");
     return;

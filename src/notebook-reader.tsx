@@ -578,7 +578,7 @@ export function readerNotebook(hooks: Hooks) {
       if (!quiz || answer === undefined) return
       return quiz.answer === answer ? 'Correct.' : `The answer is ${quiz.choices[quiz.answer]}.`
     },
-    assistantSettings, saveAssistantNote: (anchor: Anchor, text: string, edits?:import("./notebook").NoteEdits) => store.save(anchor,text,undefined,edits),
+    assistantSettings, saveAssistantNote: (anchor: Anchor, text: string, edits?:import("./notebook").NoteEdits, queuedId?:string) => store.save(anchor,text,undefined,edits,queuedId),
     async open(page:'compose'|'list'|'quiz',onPhone:boolean,allBooks=false) {afterBoundary=false;wholeNotebook=allBooks || !hooks.context();start(page === 'quiz' ? 'quiz-setup' : page,onPhone);if(page==='quiz')setupQuiz()},
     boundary(hasNext:boolean) {wholeNotebook=false;afterBoundary=true;nextChapter=hasNext;start('boundary',!hooks.glasses());state={...state,next:hasNext};draw()},
     async prepare() {

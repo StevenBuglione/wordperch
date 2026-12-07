@@ -171,6 +171,11 @@ class Vault:
                     "headline": (previous or {}).get("headline") or " ".join(body.split()[:10])[:84],
                     "home": {"edition": fields["edition"], "book": fields["title"], "chapter": fields["chapter"]},
                     "blocks": [{"id": "thought", "type": kind, "text": body}], "ideas": note_ideas(body)}
+            if isinstance(data.get("bookId"), str) and re.fullmatch(r"[0-9]{1,18}", data["bookId"]):
+                note["bookId"] = data["bookId"]
+                note["home"]["bookId"] = data["bookId"]
+            if isinstance(data.get("headline"), str) and 0 < len(data["headline"].strip()) <= 84:
+                note["headline"] = data["headline"].strip()
             for field in NOTE_EDITS:
                 if isinstance(data.get(field), str) and len(data[field]) <= 32000:
                     note[field] = data[field]
@@ -180,6 +185,21 @@ class Vault:
             db.execute("INSERT INTO structured_notes VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload", (key, payload))
             db.execute("INSERT INTO structured_note_receipts VALUES(?,?)", (operation, key))
             return 200, note
+
+    def undo_initial_structured(self, key, operation):
+        with LOCK, self.structured_connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            receipt = db.execute("SELECT id FROM structured_note_receipts WHERE operation=?", (operation,)).fetchone()
+            if not receipt or receipt[0] != key:
+                return False
+            row = db.execute("SELECT payload FROM structured_notes WHERE id=?", (key,)).fetchone()
+            if not row:
+                return True
+            prior = db.execute("SELECT parent FROM structured_note_revisions WHERE id=? AND revision=?", (key, operation)).fetchone()
+            if not prior or prior[0] or json.loads(row[0])["revision"] != operation:
+                return False
+            db.execute("DELETE FROM structured_notes WHERE id=?", (key,))
+            return True
 
     def save(self, data):
         key = data["id"]

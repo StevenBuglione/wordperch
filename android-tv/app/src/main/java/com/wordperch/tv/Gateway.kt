@@ -19,7 +19,7 @@ import org.json.JSONTokener
 
 internal data class Entry(val id: String, val title: String, val detail: String, val body: String = "", val cover: Boolean = false,
     val quote: String = "", val edition: String = "", val headline: String = "", val question: Boolean = false,
-    val ideas: List<String> = emptyList(), val genres: List<String> = emptyList(), val created: Long = 0)
+    val ideas: List<String> = emptyList(), val genres: List<String> = emptyList(), val created: Long = 0, val bookId: String = "")
 internal data class Node(val id: String, val title: String, val body: String, val parent: String = "",
     val relationship: String = "", val quote: String = "")
 internal data class Resume(val id: String, val description: String, val fraction: Float)
@@ -128,7 +128,7 @@ internal class Gateway(address: String, private val token: String) {
 
     fun notes() = JSONArray(String(fetch("/notes"), Charsets.UTF_8)).objects().map {
         Entry(it.getString("id"), it.optString("title"), it.optString("chapter"), it.optString("text"),
-            created = it.optLong("created"), quote = it.optString("quote"), edition = it.optString("edition"), headline = it.optString("headline"),
+            created = it.optLong("created"), bookId = it.optString("bookId"), quote = it.optString("quote"), edition = it.optString("edition"), headline = it.optString("headline"),
             question = it.optJSONArray("blocks")?.objects()?.any { block -> block.optString("type") == "question" } == true,
             ideas = it.optJSONArray("ideas")?.let { labels -> (0 until labels.length()).map(labels::getString) }.orEmpty())
     }
@@ -163,6 +163,7 @@ internal class Gateway(address: String, private val token: String) {
 
     fun boards() = JSONArray(String(fetch("/tv/boards"), Charsets.UTF_8)).objects().map(::scene)
     fun display(state: JSONObject) = JSONObject(String(fetch("/tv/display", state), Charsets.UTF_8))
+    fun liveAction(data: JSONObject) = JSONObject(String(fetch("/tv/live/action", data), Charsets.UTF_8))
     fun pauseGuide(board: String) = fetch("/tv/guide", JSONObject().put("board", board).put("stop", true))
     fun save(scene: Scene) = JSONObject(String(fetch("/tv/boards", JSONObject().put("id", scene.id)), Charsets.UTF_8))
     fun media(path: String): ByteArray? {

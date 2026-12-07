@@ -13,7 +13,7 @@ val pilotUrl = providers.gradleProperty("wordperchPilotUrl").orElse("")
 
 val sharedTvUi = tasks.register<Sync>("bundleSharedTvUi") {
     from(rootProject.file("../docs/tv-redesign/pen")) {
-        include("browse.js", "browse.css", "preview.css", "tv-detail.js", "tv-reader.js", "fonts/**")
+        include("browse.js", "browse.css", "preview.css", "tv-detail.js", "tv-reader.js", "tv-live.js", "fonts/**")
     }
     into(layout.buildDirectory.dir("generated/shared-tv-assets"))
 }
@@ -27,8 +27,8 @@ android {
         applicationId = "com.wordperch.tv"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.2.2"
+        versionCode = 8
+        versionName = "0.2.4"
     }
     sourceSets["main"].assets.srcDir(sharedTvUi.map { it.destinationDir })
     buildFeatures {

@@ -20,6 +20,65 @@ function setup(overrides: Partial<Parameters<typeof createReadingAssistant>[0]> 
 
 afterEach(() => vi.useRealTimers())
 
+it('opens Jeff Live on the glasses, accepts natural dictation and returns the actual filing receipt', async () => {
+  let version = 0
+  const tvLive = vi.fn(async (change:Record<string,unknown>) => {
+    if (change.action === 'draft' || change.action === 'save') version++
+    return {version, draftVersion:version,open:true,draft:change.action === 'save' ? {state:'saved',receipt:'Saved to The Harbor, First chapter.'} : undefined}
+  })
+  const polishNote = vi.fn().mockResolvedValue({body:'The lamp helped the boats.'})
+  const {assistant} = setup({gateway:() => ({tvLive,polishNote}) as unknown as Gateway})
+  assistant.start(true,false,false,true)
+  await assistant.turn('Help me make a note on TV')
+  await assistant.turn('I think the lamp helped the boats.')
+  await assistant.turn('Shorten the note')
+  await assistant.turn('Save it')
+  expect(tvLive.mock.calls.map(([change])=>change.action).filter(action=>action!=='stage' && action!=='status')).toEqual(['open','draft','draft','save'])
+  expect(tvLive.mock.calls.find(([change])=>change.action==='draft')?.[0]).toMatchObject({
+    body:'The lamp helped the boats.', original:'I think the lamp helped the boats.', anchor
+  })
+  expect(polishNote).toHaveBeenCalledTimes(2)
+  assistant.close(false)
+})
+
+it('interrupts a spoken TV reply and keeps the voice connection for the next turn', async () => {
+  const tvLive = vi.fn(async (_change:Record<string,unknown>) => ({version:1,draftVersion:0,open:true}))
+  const speak = vi.fn((_text:string, signal:AbortSignal, _progress?: (ratio:number) => void, _connection?:AbortSignal) =>
+    new Promise<boolean>(resolve => signal.addEventListener('abort',() => resolve(false),{once:true})))
+  const {assistant,view} = setup({gateway:() => ({tvLive}) as unknown as Gateway,speak})
+  assistant.start(true)
+  const turn = assistant.turn('Help me make a note on TV')
+  await vi.waitFor(() => expect(speak).toHaveBeenCalledOnce())
+  const [,speech,,connection] = speak.mock.calls[0]
+  expect(assistant.interruptReply()).toBe(true)
+  expect(speech.aborted).toBe(true)
+  expect(connection?.aborted).toBe(false)
+  await turn
+  expect(view.mock.lastCall?.[0].phase).toBe('listening')
+  assistant.close(false)
+  expect(connection?.aborted).toBe(true)
+})
+
+it('queues an interrupted TV save on iPhone with the same note identity', async () => {
+  const tvLive = vi.fn(async (change:Record<string,unknown>) => {
+    if (change.action === 'save') throw new TypeError('Network disconnected')
+    return {version:1,draftVersion:1,open:true,bookId:'75'}
+  })
+  const polishNote = vi.fn().mockResolvedValue(undefined)
+  const {assistant, save, view} = setup({gateway:() => ({tvLive,polishNote}) as unknown as Gateway})
+  assistant.start(true)
+  await assistant.turn('Help me make a note on TV')
+  await assistant.turn('The lamp brought them home.')
+  await assistant.turn('Save it')
+  const draft = tvLive.mock.calls.find(([change])=>change.action==='draft')?.[0]
+  expect(draft?.draftId).toEqual(expect.any(String))
+  expect(save).toHaveBeenCalledExactlyOnceWith(anchor,'The lamp brought them home.',{
+    original:'The lamp brought them home.', structured:true, bookId:'75',
+  },draft?.draftId)
+  expect(view.mock.lastCall?.[0].message).toContain('Saved on iPhone.')
+  assistant.close(false)
+})
+
 describe('reading conversation', () => {
   it('advances longer replies as native audio plays and respects a manual page turn',async()=>{
     vi.useFakeTimers()

@@ -1,5 +1,5 @@
 import type { HeadsetFrame } from './app'
-import type { Gateway } from './kavita'
+import { GatewayError, type Gateway } from './kavita'
 import type { Anchor, NoteEdits, QuizSettings } from './notebook'
 import type { ConversationPage, ConversationTurn } from './assistant-memory'
 import type { DiagnosticMark } from './diagnostics'
@@ -29,6 +29,10 @@ type Session = {data: Snapshot; glasses: boolean; direct: boolean; history: {que
   chapterClarification?:string;
   followUpListening?:boolean;
   televisionActive?:boolean; manualPage?:boolean;
+  tvLive?: {id:string; owner:string; server:Gateway; version:number; queue:Promise<unknown>; open:boolean; bookId?:string};
+  tvThought?: {id:string; body:string; original:string; anchor:Anchor; pending?:boolean};
+  tvEvidence?: Anchor;
+  waitingForTvNote?: boolean;
   tvGuide?: {token:string; abort:AbortController; server:Gateway}; tvSource?:Anchor;
   card?:'answer'|'source'|'actions'|'section'; sectionIndex?:number; cardSelection?:number; suspended?: boolean}
 type Hooks = {
@@ -38,7 +42,7 @@ type Hooks = {
   pause: () => void
   resume: (glasses: boolean) => void
   changed: (view: AssistantView | undefined, glasses: boolean) => void
-  save: (anchor: Anchor, text: string, edits?: NoteEdits) => Promise<unknown>
+  save: (anchor: Anchor, text: string, edits?: NoteEdits, queuedId?:string) => Promise<unknown>
   wakeWords: () => string[]
   speak?: (text: string, signal: AbortSignal, progress?:(ratio:number)=>void, connectionSignal?: AbortSignal) => Promise<boolean> | undefined
   liveAudio?: (pcm: Uint8Array, signal: AbortSignal) => void
@@ -106,6 +110,53 @@ function rows(text: string) {
 
 export function createReadingAssistant(hooks: Hooks) {
   let current: Session | undefined
+
+  function liveChange(session:Session, change: Record<string,unknown>): Promise<Awaited<ReturnType<Gateway['tvLive']>> | undefined> {
+    const live = session.tvLive
+    if (!live?.open) return Promise.resolve(undefined)
+    const sent = live.queue.catch(() => {}).then(async () => {
+      if (!live.open) return
+      const args = {id:live.id,owner:live.owner}
+      if (['save','undo','discard','draft'].includes(String(change.action))) {
+        const confirmed = await live.server.tvLive({...args,action:'status'})
+        live.version = confirmed.draftVersion
+        live.open = confirmed.open
+        if (!live.open) return confirmed
+      }
+      const result = await live.server.tvLive({...args,version:live.version,...change})
+      live.version = result.draftVersion
+      live.open = result.open
+      return result
+    })
+    live.queue = sent
+    return sent
+  }
+
+  function liveStage(session:Session, stage:string, caption?:string, question?:string, source?:string) {
+    if (!session.tvLive?.open) return
+    void liveChange(session, {action:'stage',turn:session.revision,stage,caption,question,source}).catch(() => {})
+  }
+  function offline(error: unknown) {
+    return error instanceof TypeError || (error instanceof Error && error.name === 'TimeoutError') ||
+      (error instanceof GatewayError && [502,503,504].includes(error.status))
+  }
+  async function saveLiveThought(session:Session) {
+    const thought = session.tvThought!
+    try {
+      if (thought.pending) {
+        const {id:draftId,body,original,anchor} = thought
+        const draft = await liveChange(session,{action:'draft',draftId,body,original,anchor})
+        if (draft?.draft?.id) thought.id = draft.draft.id
+        thought.pending = false
+      }
+      const updated = await liveChange(session,{action:'save'})
+      return updated?.draft?.receipt || 'Check the draft on the TV.'
+    } catch (error) {
+      if (!offline(error)) throw error
+      await hooks.save(thought.anchor,thought.body,{structured:true,original:thought.original,bookId:session.tvLive?.bookId},thought.id)
+      return 'Saved on iPhone. It will sync to your notebook when you reconnect.'
+    }
+  }
 
   function stopGuide(session: Session) {
     const guide = session.tvGuide
@@ -175,6 +226,8 @@ export function createReadingAssistant(hooks: Hooks) {
     clearTimeout(session.animation)
     clearTimeout(session.idle)
     session.view = {...session.view, phase, message, evidence, heading:undefined, sections:undefined, next:undefined, conversations:undefined, presentation: presentation || !session.dedicated}
+    if (phase === 'listening' || phase === 'thinking' || phase === 'transcribing')
+      liveStage(session,phase === 'transcribing' ? 'thinking' : phase,message)
     hooks.trace?.('assistant.phase',{phase,mode:session.view.presentation ? 'hud' : 'conversation'})
     session.offset = 0
     session.card = undefined
@@ -200,6 +253,7 @@ export function createReadingAssistant(hooks: Hooks) {
     current = undefined
     clearTimeout(session.idle)
     clearTimeout(session.animation)
+    void liveChange(session,{action:'dismiss'}).catch(() => {})
     session.abort.abort()
     stopGuide(session)
     session.input.abort()
@@ -208,11 +262,25 @@ export function createReadingAssistant(hooks: Hooks) {
     if (resume) hooks.resume(session.glasses)
     hooks.changed(undefined, session.glasses)
   }
+  function interruptReply() {
+    const session = current
+    if (!session?.glasses || !session.tvLive?.open || !session.speaking) return false
+    session.revision++
+    stopGuide(session)
+    session.input.abort()
+    session.input = new AbortController()
+    session.speaking = false
+    session.audioIssue = undefined
+    setView(session,'listening','I’m listening.')
+    hooks.trace?.('assistant.interrupted',{source:'ring'})
+    return true
+  }
   function fail(session: Session, error: unknown) {
     if (current !== session) return
     hooks.trace?.('assistant.failed',{code:error instanceof Error ? error.name : 'unknown',
       status:typeof error === 'object' && error && 'status' in error ? Number(error.status) : undefined})
     setView(session, 'error', error instanceof Error ? error.message : 'Couldn’t reach your reading assistant.')
+    liveStage(session,'answer',session.view.message)
   }
 
   async function replyTo(session: Session, revision: number, question: string, reply: string, evidence?: string, presentation = false, quiet = false,
@@ -223,7 +291,13 @@ export function createReadingAssistant(hooks: Hooks) {
     hooks.trace?.('assistant.reply',{length:reply.length})
     session.manualPage = false
     let lastSpeechProgress = 0
+    let reportedPlayback = false
+    liveStage(session,'answer',reply,question,evidence || '')
     const speech = quiet ? undefined : hooks.speak?.(reply,session.input.signal,ratio=>{
+      if (!reportedPlayback && current === session && revision === session.revision) {
+        reportedPlayback = true
+        liveStage(session,'speaking',reply)
+      }
       if (current!==session || revision!==session.revision || session.card!=='answer' || session.manualPage || ratio<lastSpeechProgress) return
       lastSpeechProgress = ratio
       const pages = textPages(reply)
@@ -238,12 +312,13 @@ export function createReadingAssistant(hooks: Hooks) {
     session.view = {...session.view,chapter}
     setView(session, 'answer', reply, evidence, presentation)
     if (!session.view.presentation && !session.card) {session.card='answer';show(session)}
-    if (!speech) return
+    if (!speech) { liveStage(session,'audio-unavailable',reply); return }
     clearTimeout(session.idle)
     const spoken = await speech
     if (current !== session || revision !== session.revision) return
     session.speaking = false
     session.audioIssue = spoken ? undefined : 'GPT audio unavailable'
+    liveStage(session,spoken ? 'answer' : 'audio-unavailable',reply)
     hooks.trace?.('assistant.audio-reply',{accepted:spoken})
     armIdle(session)
     show(session)
@@ -318,6 +393,81 @@ export function createReadingAssistant(hooks: Hooks) {
         await replyTo(session,++session.revision,text,'I’ll remember that.')
         return
       }
+      const server = hooks.gateway()
+      const tvText = session.glasses ? televisionRequest(text) : undefined
+      const liveText = tvText ?? text
+      const startLive = session.glasses && /\b(?:talk (?:it |this )?through|talk through this|live conversation|help me (?:make|write|turn).{0,35}(?:a )?note)\b/i.test(liveText)
+        && (tvText !== undefined || /\b(?:note|TV|television)\b/i.test(liveText))
+      if (startLive && !session.tvLive?.open && session.data.anchor.edition) {
+        if (!server || typeof server.tvLive !== 'function') return replyTo(session,++session.revision,text,'Connect to your Wordperch gateway to start a TV conversation.')
+        const id = crypto.randomUUID(), owner = crypto.randomUUID()
+        const anchor = {...session.data.anchor}
+        const result = await server.tvLive({action:'open',id,owner,anchor,name:hooks.name()},signal)
+        if (current !== session || signal.aborted) {
+          void server.tvLive({action:'dismiss',id,owner}).catch(() => {})
+          return
+        }
+        session.tvLive = {id,owner,server,version:result.draftVersion,queue:Promise.resolve(),open:result.open,bookId:result.bookId}
+        if (!/\b(?:chapter [0-9]|why|how)\b/i.test(liveText) || /\bnote\b/i.test(liveText)) {
+          session.waitingForTvNote = /\bnote\b/i.test(liveText)
+          return replyTo(session,++session.revision,text,session.waitingForTvNote ? 'What would you like the note to say?' : 'I’m here. What would you like to talk through?')
+        }
+        text = liveText
+      }
+      const liveCommand = withoutPunctuation(liveText)
+      if (session.tvLive?.open) {
+        if (/^(?:save (?:it|that|this|the draft|the note|my note)(?: to my notebook| as a note)?|yes save it|undo(?: that| save)?|discard (?:the |my )?draft)$/.test(liveCommand) && session.tvThought) {
+          const action = liveCommand.startsWith('undo') ? 'undo' : liveCommand.startsWith('discard') ? 'discard' : 'save'
+          const revision = ++session.revision
+          if (action === 'save') {
+            const receipt = await saveLiveThought(session)
+            if (current === session && revision === session.revision) return replyTo(session,revision,text,receipt)
+            return
+          }
+          const updated = await liveChange(session,{action})
+          if (current !== session || revision !== session.revision) return
+          if (action === 'discard') session.tvThought = undefined
+          else if (updated?.draft?.id) session.tvThought.id = updated.draft.id
+          return replyTo(session,revision,text,updated?.draft?.receipt || (action === 'discard' ? 'Discarded the draft.' : 'Check the draft on the TV.'))
+        }
+        const dictated = liveText.match(/^(?:please )?(take a note|save (?:this|my) (?:thought|note|idea|theory)|(?:make|draft|write) (?:a |the )?note|note that|my thought is|write down)\s*(?:[:,]\s*|\bthat\s+)?(.+)$/i)
+        const edit = session.tvThought && /^(?:shorten|rewrite|revise|clarify|change|make (?:it|the note)|add (?:to )?(?:the note|that)|that was my theory)\b/i.test(liveText)
+        const spontaneousNote = session.waitingForTvNote && !dictated && !edit
+        if (dictated || edit || spontaneousNote) {
+          session.waitingForTvNote = false
+          const revision = ++session.revision
+          const previous = session.tvThought
+          const anchor = previous && edit ? previous.anchor : session.tvEvidence ?? session.data.anchor
+          const original = previous && edit ? previous.original : (dictated?.[2] || liveText).trim()
+          const instruction = previous && edit
+            ? 'Apply this requested edit while keeping the reader’s meaning: '+liveText+'\n\nExisting draft: '+previous.body
+            : original
+          setView(session,'thinking',edit ? 'Revising your draft' : 'Drafting your note')
+          const polished = await server?.polishNote(anchor.quote,instruction,session.data.quiz.model,signal).catch(() => undefined)
+          if (current !== session || revision !== session.revision || signal.aborted) return
+          if (edit && !polished?.body) return replyTo(session,revision,text,'I couldn’t revise it yet. Your draft is still here.')
+          const body = polished?.body || original
+          const draftId = previous && edit ? previous.id : crypto.randomUUID()
+          session.tvThought = {id:draftId,body,original,anchor,pending:true}
+          const explicit = dictated && /^(?:take|save|write down|note that)/i.test(dictated[1])
+          try {
+            const draft = await liveChange(session,{action:'draft',body,original,anchor,draftId})
+            if (draft?.draft?.id && draft.draft.state === 'draft') session.tvThought.id = draft.draft.id
+            session.tvThought.pending = false
+          } catch (error) {
+            if (!offline(error)) throw error
+            if (!explicit) return replyTo(session,revision,text,'The TV is unreachable. Your draft is still here. Say “save it” to keep it on your iPhone.')
+          }
+          if (explicit) {
+            const receipt = await saveLiveThought(session)
+            return replyTo(session,revision,text,receipt)
+          }
+          return replyTo(session,revision,text, edit ? 'I updated the draft. Say “save it” when it’s ready.' : 'Your draft is on the TV. You can revise it or say “save it.”')
+        }
+        if (tvText !== undefined && !/\b(?:image|portrait|picture|tree|recap|walkthrough|map|quiz|open|show my (?:notes|notebook|boards))\b/i.test(liveText))
+          text = liveText
+        liveStage(session,'thinking','Checking your request')
+      }
       if (session.note) {
         const draft = session.note
         if (/^(discard (?:my |the )?(?:draft|note)|no don.t save it)$/.test(command)) {
@@ -367,19 +517,18 @@ export function createReadingAssistant(hooks: Hooks) {
         return replyTo(session,++session.revision,text,'Save the last question and answer with this passage? Say “Yes” to save.',undefined,false,false,anchor)
       }
 
-      const server = hooks.gateway()
       if (/^(?:(?:hey|hi|hello|are you there|are you still there|are you still here|are you listening|are you still here listening|can you hear me)(?: jeff)?)$/.test(command)) {
         await replyTo(session,++session.revision,text,'I’m here.',undefined,true)
         return
       }
-      const television = session.glasses || fromChapterMenu ? televisionRequest(text, session.televisionActive) : undefined
+      const television = session.glasses || fromChapterMenu ? televisionRequest(text, session.televisionActive && !session.tvLive?.open) : undefined
       if (television !== undefined) {
         const revision = ++session.revision
         session.televisionActive = true
         if (!television) return replyTo(session,revision,text,'What would you like me to show on the TV?')
         if (!server) return replyTo(session,revision,text,'Connect to your Wordperch gateway to control the TV.')
         setView(session,'thinking','Working on the TV request')
-        hooks.beginVoice?.(signal)
+        hooks.beginVoice?.(session.abort.signal)
         const visual = chapterVisualRequest(television)
         const reading = visual && hooks.chapterVisual?.(television,visual)
         if (typeof reading === 'string') return replyTo(session,revision,text,reading)
@@ -671,6 +820,15 @@ export function createReadingAssistant(hooks: Hooks) {
       const reply = await server.readingTurn(task, source, thought, session.data.quiz, signal)
       if (current !== session || revision !== session.revision) return
       const evidence = reply.evidence && source.split(excerptGap).some(part => part.includes(reply.evidence)) ? reply.evidence : undefined
+      if (session.tvLive?.open && evidence) {
+        const localStart = Math.max(0, session.data.anchor.position + session.data.anchor.quote.length - session.data.source.length)
+        const exact = (topic?.text || session.data.source).indexOf(evidence)
+        // A sampled chapter can contain gaps. Keep the chapter anchor if an exact offset is unavailable.
+        const prefix = topic?.text.slice(0,exact) || ''
+        const position = topic ? topic.start + (prefix.includes(excerptGap) ? 0 : Math.max(0,exact)) : localStart + Math.max(0,exact)
+        session.tvEvidence = {...session.data.anchor,edition:topic?.edition ?? session.data.anchor.edition,
+          title:topic?.title ?? session.data.anchor.title,chapter:topic?.chapter ?? session.data.anchor.chapter,quote:evidence,position}
+      }
       if (task === 'reading-question') session.question = reply.reply
       if (task === 'reading-grade') session.question = undefined
       const speaking = replyTo(session,revision,text,reply.reply,task === 'reading-question' ? undefined : evidence,false,false,about)
@@ -679,6 +837,9 @@ export function createReadingAssistant(hooks: Hooks) {
           typeof s.evidence==='string' && s.evidence.trim().length>=4 && source.split(excerptGap).some(part=>part.includes(s.evidence))).slice(0,3):undefined
         session.card='answer';session.view = {...session.view,heading:reply.heading.slice(0,56),sections,next:reply.next}
         show(session)
+        if (sections?.length && session.tvLive?.open)
+          void liveChange(session,{action:'visual',turn:revision,layout:/compare|contrast/i.test(text)?'comparison':'sequence',
+            heading:reply.heading,sections}).catch(() => {})
       }
       await speaking
     } catch (error) { if (!signal.aborted) fail(session, error) }
@@ -728,6 +889,7 @@ export function createReadingAssistant(hooks: Hooks) {
       return true
     },
     active: () => Boolean(current),
+    interruptReply,
     waitingForSpeech: () => current?.view.phase === 'listening',
     presenting: () => Boolean(current?.view.presentation && !current.suspended),
     readerStatus(context = false) {
@@ -773,7 +935,7 @@ export function createReadingAssistant(hooks: Hooks) {
       if (!data) return false
       if(review || !glasses || !hooks.control)hooks.pause()
       const abort = new AbortController()
-      const session: Session = {data, glasses, detectedWake, direct, history:[], abort,input:direct ? new AbortController() : abort, offset:0, reveal:Infinity, revision:0,
+      const session: Session = {data, glasses, detectedWake, direct, history:[], abort,input:new AbortController(), offset:0, reveal:Infinity, revision:0,
         dedicated:review || !glasses,
         view:{name:hooks.name(), chapter:data.anchor.chapter, phase:'listening', message:''}}
       current = session

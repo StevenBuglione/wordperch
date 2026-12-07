@@ -257,8 +257,8 @@ dialog button {
   position: absolute;
   inset: 0;
   z-index: 10;
-  background: #0a0c0f;
-  color: #f3efe7;
+  background: var(--wp-background);
+  color: var(--wp-text);
   outline: none;
   --word-size: 82px;
   font-family: "Wordperch UI", system-ui, sans-serif;
@@ -283,11 +283,11 @@ dialog button {
 #tv-caption {
   margin: 0;
   font-size: 22px;
-  color: #d1cec9;
+  color: var(--wp-muted);
 }
 #tv-state {
   font-size: 18px;
-  color: #c9b69c;
+  color: var(--wp-accent);
   margin: 12px 0;
 }
 #tv-reader footer {
@@ -525,3 +525,11 @@ dialog button {
   font-size: 17px;
   color: #ddd9d2;
 }
+
+#tv-adjustments:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding-inline-start: 0.3em;
+}
+#tv-reader :is(button, section)[hidden] { display: none; }

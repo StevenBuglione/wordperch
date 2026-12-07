@@ -1,7 +1,9 @@
+import { createLiveView } from "./tv-live.js";
 import { makeBrowse, moveBrowse } from "./browse.js";
 import {
   openReader,
   closeReader,
+  closeReaderOptions,
   readerKey,
   jumpReader,
   readSaved,
@@ -117,12 +119,28 @@ const showBrowse = makeBrowse(
   {
     readSaved,
     jumpReader,
-    extraDestinations: ["Session", "Glasses", "Settings"],
     action: reviewAction,
   },
 );
 if (local)
   $("#review").hidden = !new URLSearchParams(location.search).has("review");
+// An explicit review scene demonstrates the shared display without a connected microphone.
+const liveReview = createLiveView(document.querySelector("#screen"), ({action}) => {
+  if (action === "dismiss") liveReview.update(null);
+  else {
+    const save = action === "save";
+    liveExample.draft.state = save ? "saved" : "draft";
+    liveExample.draft.receipt = save ? "Saved to Dune, Chapter 3 · Preview" : "Save undone · Preview";
+    liveReview.update(liveExample);
+  }
+});
+const liveExample = {
+  id: "preview", version: 1, open: true, name: "Jeff", stage: "answer", book: "Dune", chapter: "Chapter 3",
+  caption: "I’ve drafted your thought. Say “save it” when you’re ready.",
+  draft: {headline: "Jessica’s choice", body: "My reading: Jessica’s choices show how much she is willing to risk for Paul.", state: "draft"},
+  source: "Sample scene. In a live conversation, this opens the exact passage from your edition.",
+  history: [{question: "Help me make a note about Jessica’s choice.", reply: "I’ll keep your interpretation and attach the passage."}],
+};
 const shelfPages = new Map();
 const spotlight = $("#episode-preview");
 const railPages = new Map();
@@ -251,9 +269,12 @@ function scenarioFor(route, board) {
 function go(next, restore = "", push = true, scroll, snapshot) {
   closeReader();
   next = resolved(next);
+  reviewCatalog.chapterPickerIndex = undefined;
   const board = boards.get(next);
 
-  if (push && route && route !== next)
+  const book = /^(?:Edition|Book notes|Book boards) (\d+)$/;
+  const sameBookSections = book.exec(route)?.[1] && book.exec(route)[1] === book.exec(next)?.[1];
+  if (push && route && route !== next && !sameBookSections)
     history.push({
       route,
       id: currentId,
@@ -639,6 +660,7 @@ document.addEventListener("keydown", (e) => {
   };
   if (e.key === "Escape" || e.key === "Backspace") {
     e.preventDefault();
+    if (closeReaderOptions() || liveReview.back()) return;
     if (!browseRoot.hidden && showBrowse.closeDrawer()) return;
     if (!browseRoot.hidden && route === "Home") showBrowse.openDrawer();
     else back();
@@ -684,6 +706,7 @@ $("#restart").onclick = () => {
 };
 const initial = decodeURIComponent(location.hash.slice(1));
 go(initial || "Home");
+if (new URLSearchParams(location.search).get("live") === "preview") liveReview.update(liveExample);
 addEventListener("hashchange", () => {
   const destination = decodeURIComponent(location.hash.slice(1));
   if (destination && destination !== route) go(destination);

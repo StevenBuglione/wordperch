@@ -85,7 +85,13 @@ export class Gateway {
   async saveNote(note: LocalNote): Promise<VaultNote> {
     const {id, operation, text, revision, edition, title, chapter, quote, position, created} = note
     return (await this.request('/notes', {id, operation, text, revision, edition, title, chapter, quote, position, created,original:note.original,suggestedFrom:note.suggestedFrom,suggestion:note.suggestion,citation:note.citation,
-      structured:note.structured,headline:note.headline})).json()
+      structured:note.structured,headline:note.headline,bookId:note.bookId})).json()
+  }
+
+  async tvLive(change: Record<string, unknown>, signal?: AbortSignal): Promise<{
+    version: number; draftVersion:number; open: boolean; bookId?:string; draft?: {id:string; body:string; state:string; receipt?:string}
+  }> {
+    return (await this.request('/tv/live', change, 6000, signal, undefined, change.action === 'dismiss')).json()
   }
 
   async presentOnTv(text: string, book: string, signal: AbortSignal): Promise<{reply: string}> {

@@ -7,6 +7,22 @@ const text = (tag, value, className = "") => {
 };
 const sourceLabel = (item) =>
   [item.book, item.chapter].filter(Boolean).join(" · ");
+export function recordBook(catalog, record) {
+  const exact = catalog.books.find((book) => record.bookId && book.id === String(record.bookId));
+  if (exact) return exact;
+  const edition = catalog.books.filter((book) => record.edition && book.edition === record.edition);
+  if (edition.length === 1) return edition[0];
+  const normalize = (value = "") => {
+    const plain = value.normalize("NFKC").replace(/^[\s◑◔◕⭘◯●○]+/, "").trim().toLowerCase();
+    const at = plain.lastIndexOf(" - ");
+    if (at < 0) return plain;
+    const left = plain.slice(0, at);
+    const right = plain.slice(at + 3);
+    return left === right || [":", " (", ","].some(suffix => left.startsWith(right + suffix)) ? left : plain;
+  };
+  const title = record.book && catalog.books.filter((book) => normalize(book.title) === normalize(record.book));
+  return title?.length === 1 ? title[0] : undefined;
+}
 export function detailRecord(catalog, route) {
   const saved = catalog.activeBoard
     ? [catalog.activeBoard, ...catalog.saved]
@@ -102,9 +118,7 @@ export function renderDetail({
 
   if (record?.kind === "Note") {
     const source = route.endsWith(" source");
-    const book = catalog.books.find(
-      (b) => b.title.toLowerCase() === record.book?.toLowerCase(),
-    );
+    const book = recordBook(catalog, record);
     title(
       source ? "Source passage" : "Notebook",
       record.title,
@@ -131,7 +145,7 @@ export function renderDetail({
     if (!source && record.quote)
       add("Read passage", "note-source", () => go(record.route + " source"));
     if (book && !source)
-      add("Book notebook", "note-book", () => go("Book notes " + book.id));
+      add("Book notes", "note-book", () => go("Book notes " + book.id));
     if (source)
       add("Back to note", "note-source-back", () =>
         action("note-back", record.route),
@@ -274,7 +288,7 @@ export function renderDetail({
           action("board-save"),
         );
     }
-    back();
+    if (!source) back();
   } else if (catalog.scenario) {
     const scenario = catalog.scenario;
     title(scenario.area, scenario.title, scenario.meta);
@@ -300,7 +314,7 @@ export function renderDetail({
       Settings: [
         "Settings",
         "Library connection",
-        "Use the same gateway as Wordperch on your phone and glasses.",
+        catalog.connection?.connected ? "Connected to Wordperch" : "Use the same gateway as Wordperch on your phone and glasses.",
       ],
       Connecting: [
         "Library",
@@ -324,6 +338,8 @@ export function renderDetail({
         add("Open notebook", "cached-notes", () => go("Notebook"));
     }
     if (route === "Settings") {
+      const help = text("p", "To talk with Jeff, start on your G2. Say “Talk through this with me on the TV.”", "wp-detail-meta");
+      page.append(help);
       const form = band(text("form", "", "wp-connection-form"));
       form.onsubmit = (event) => event.preventDefault();
       const field = (name, type, value) => {
@@ -345,10 +361,17 @@ export function renderDetail({
       const key = field("Access key", "password");
       if (catalog.connection?.error)
         form.append(text("p", catalog.connection.error, "wp-detail-status"));
+      const connect = button("Connect", "connect", () =>
+        action("connect", { address: address.value, key: key.value }), "wp-primary");
+      form.append(connect);
       page.append(form);
-      add("Connect", "connect", () =>
-        action("connect", { address: address.value, key: key.value }),
-      );
+      form.hidden = Boolean(catalog.connection?.connected && !catalog.connection?.error);
+      if (form.hidden) {
+        add("Change connection", "connection-edit", () => {
+          form.hidden = false;
+          address.focus();
+        });
+      } else primary = address;
     }
     back();
   }

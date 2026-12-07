@@ -28,13 +28,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("connection", MODE_PRIVATE)
+        val displayId = prefs.getString("display", null) ?: java.util.UUID.randomUUID().toString().also {
+            prefs.edit().putString("display", it).apply()
+        }
         val address = if (BuildConfig.DEBUG) intent.getStringExtra("testGateway") else null
         val review = if (BuildConfig.DEBUG) getSharedPreferences("emulator-review", MODE_PRIVATE) else null
         if (address == "http://127.0.0.1:8253") review?.edit()?.putString("address", address)?.apply()
         val reviewAddress = address ?: review?.getString("address", null)
         val access = if (BuildConfig.DEBUG) intent.getStringExtra("testAccess") else null
         setContent {
-            Workspace(reviewAddress ?: prefs.getString("gateway", BuildConfig.PILOT_GATEWAY).orEmpty(), access.orEmpty()) {
+            Workspace(reviewAddress ?: prefs.getString("gateway", BuildConfig.PILOT_GATEWAY).orEmpty(), access.orEmpty(), displayId) {
                 review?.edit()?.remove("address")?.apply()
                 prefs.edit().putString("gateway", it).apply()
             }
@@ -43,7 +46,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Workspace(initialAddress: String, initialToken: String, rememberAddress: (String) -> Unit) {
+private fun Workspace(initialAddress: String, initialToken: String, displayId: String, rememberAddress: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var gateway by remember { mutableStateOf(runCatching { Gateway(initialAddress, initialToken) }.getOrNull()) }
     var address by remember { mutableStateOf(initialAddress) }
@@ -58,7 +61,9 @@ private fun Workspace(initialAddress: String, initialToken: String, rememberAddr
     var focus by remember { mutableStateOf("") }
     var reply by remember { mutableStateOf("") }
     var imageActivity by remember { mutableStateOf<ImageActivity?>(null) }
+    var liveVisual by remember { mutableStateOf<Pair<String, JSONObject>?>(null) }
     var hiddenImageActivity by remember { mutableStateOf("") }
+    var live by remember(gateway) { mutableStateOf<JSONObject?>(null) }
     var connected by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(gateway != null) }
     var saving by remember { mutableStateOf(false) }
@@ -70,8 +75,10 @@ private fun Workspace(initialAddress: String, initialToken: String, rememberAddr
     var resumeWord by remember { mutableStateOf(false) }
     val continued = books.firstOrNull { it.id == resume?.id } ?: books.firstOrNull()
     var webRoute by remember { mutableStateOf("Home") }
+    var webQueryVersion by remember { mutableIntStateOf(0) }
     val webHistory = remember { mutableStateListOf<Destination>() }
     var webQuery by remember { mutableStateOf<String?>(null) }
+    var chapterPickerIndex by remember { mutableStateOf<Int?>(null) }
     var pendingRead by remember { mutableStateOf<Pair<String, Int>?>(null) }
     var readerEdition by remember { mutableStateOf<TvEdition?>(null) }
     val webId = webRoute.let { Regex("^(?:Edition|Cast|TV contents|All sections|Book notes|Book boards) ([0-9]+).*").matchEntire(it)?.groupValues?.get(1) }
@@ -83,11 +90,15 @@ private fun Workspace(initialAddress: String, initialToken: String, rememberAddr
     var readerFrame by remember { mutableStateOf<String?>(null) }
     var readerAction by remember { mutableStateOf(0 to "") }
     fun changeWeb(route: String, push: Boolean = true) {
-        if (push && webRoute != route) {
+        val sameBookSection = Regex("^(?:Edition|Book notes|Book boards) ([0-9]+)$")
+        val previousBook = sameBookSection.matchEntire(webRoute)?.groupValues?.get(1)
+        val nextBook = sameBookSection.matchEntire(route)?.groupValues?.get(1)
+        if (push && webRoute != route && (previousBook == null || previousBook != nextBook)) {
             val state = board?.let { BoardPosition(it, node, boardSource, tab) }
             webHistory.add(Destination(webRoute, state))
         }
         webRoute = route
+        chapterPickerIndex = null
         tab = when { route.startsWith("Book notes") || route.startsWith("Note ") || route == "Notebook" -> "Notebook"; route.startsWith("Book boards") || route.startsWith("Board ") || route in setOf("Saved","Boards") -> "Boards"; else -> "Library" }
         board = null
         node = 0
@@ -239,6 +250,33 @@ private fun Workspace(initialAddress: String, initialToken: String, rememberAddr
                 catch (_: Exception) { reply = "Couldn’t save this board. Try again." }
                 finally { saving = false }
             }
+            "live-action" -> if (server != null) {
+                val data = runCatching { JSONObject(raw) }.getOrNull() ?: return
+                if (data.optString("action") !in setOf("save", "undo", "dismiss", "open-visual")) return
+                if (data.optString("id") != live?.optString("id")) return
+                val visual = if (data.optString("action") == "open-visual") liveVisual?.takeIf { it.first == data.optString("id") }?.second else null
+                if (data.optString("action") == "open-visual") {
+                    if (visual == null) return
+                    data.put("action", "dismiss")
+                }
+                data.put("display", displayId)
+                scope.launch {
+                    try {
+                        val next = withContext(Dispatchers.IO) { server.liveAction(data) }
+                        if (next.optString("id") == live?.optString("id") &&
+                            next.optInt("version") >= (live?.optInt("version") ?: 0)) live = next
+                        if (data.optString("action") != "dismiss") generation++
+                        if (visual != null) {
+                            liveVisual = null
+                            val incoming = scene(visual.getJSONObject("scene"))
+                            changeWeb("Board ${incoming.id}")
+                            board = incoming
+                            reply = ""
+                        }
+                    } catch (error: CancellationException) { throw error }
+                    catch (error: Exception) { reply = error.message ?: "The note changed. Try again." }
+                }
+            }
             "reply-dismiss" -> reply = ""
             "activity-dismiss" -> imageActivity?.let { hiddenImageActivity = it.id }
             "connect-retry" -> server?.let { generation++ }
@@ -265,9 +303,19 @@ private fun Workspace(initialAddress: String, initialToken: String, rememberAddr
         when (result.optString("action")) {
             "navigate" -> {
                 val dest = result.getString("tab")
-                if (dest in setOf("Library", "Session", "Notebook", "Boards")) changeWeb(dest)
+                if (dest in setOf("Library", "Session", "Notebook", "Boards")) {
+                    val book = result.optString("bookId").takeIf { id -> books.any { it.id == id } }
+                        ?: webId ?: requestedBook?.id
+                    val location = when {
+                        book != null && dest == "Notebook" -> "Book notes $book"
+                        book != null && dest == "Boards" -> "Book boards $book"
+                        dest == "Session" -> "Glasses"
+                        else -> dest
+                    }
+                    changeWeb(location)
+                }
             }
-            "search" -> { webQuery = result.getString("query"); changeWeb("Search") }
+            "search" -> { webQuery = result.getString("query"); webQueryVersion++; changeWeb("Search") }
             "open" -> {
                 val destination = result.getString("tab")
                 val entries = if (destination == "Notebook") notes else books
@@ -305,23 +353,40 @@ private fun Workspace(initialAddress: String, initialToken: String, rememberAddr
         val server = gateway ?: return@LaunchedEffect
         var after = 0
         var activityVersion = 0
+        var liveVersion = 0
+        var seenNoteUpdate = ""
         var first = true
         var acknowledge = false
         while (isActive) {
             if (acknowledge) withFrameNanos { }
             val state = JSONObject().put("after", after).put("tab", tab).put("step", node)
-                .put("activityVersion", activityVersion).put("snapshot", first)
+                .put("displayId", displayId).put("liveVersion", liveVersion).put("activityVersion", activityVersion).put("snapshot", first)
                 .put("acknowledge", acknowledge)
                 .put("entry", webRoute.takeIf { it.startsWith("Note ") }?.substringAfter("Note ")?.substringBefore(" ") ?: webId.orEmpty()).put("board", board?.id.orEmpty()).put("focused", focus)
             try {
                 val update = withContext(Dispatchers.IO) { server.display(state) }
                 after = update.getInt("sequence")
                 activityVersion = update.optInt("activityVersion")
+                liveVersion = update.optInt("liveVersion")
+                val nextLive = update.optJSONObject("live")
+                if (nextLive?.optString("id") != live?.optString("id")) liveVisual = null
+                if (nextLive == null || nextLive.optString("id") != live?.optString("id") ||
+                    nextLive.optInt("version") >= (live?.optInt("version") ?: 0)) live = nextLive
+                val noteUpdate = nextLive?.takeIf { it.optInt("notesChanged") > 0 }
+                    ?.let { it.optString("id") + ":" + it.optInt("notesChanged") }.orEmpty()
+                if (noteUpdate.isNotEmpty() && noteUpdate != seenNoteUpdate) {
+                    seenNoteUpdate = noteUpdate
+                    generation++
+                }
                 imageActivity = update.optJSONObject("activity")?.let {
                     ImageActivity(it.getString("id"), it.getString("stage"), it.getString("title"), it.getString("detail"))
                 }
                 val result = update.optJSONObject("result")
-                result?.let(::applyPresentation)
+                val visualReady = result?.optJSONObject("scene")?.optString("kind") in setOf("image", "characters", "recap")
+                val activeId = live?.takeIf { it.optBoolean("open") }?.optString("id")
+                if (visualReady && activeId != null && result?.optJSONObject("scene")?.optString("kind") != "recap") {
+                    liveVisual = activeId to result!!
+                } else result?.let(::applyPresentation)
                 acknowledge = result != null
                 first = false
             } catch (error: CancellationException) { throw error }
@@ -332,13 +397,22 @@ private fun Workspace(initialAddress: String, initialToken: String, rememberAddr
     LaunchedEffect(gateway, generation) { gateway?.let { refresh(it) } }
     Box(Modifier.fillMaxSize().background(Color(0xff0b0c0e))) {
         val currentEdition = edition
-        val connection = JSONObject().put("address", address).put("error", dataError)
+        val connection = JSONObject().put("address", address).put("error", dataError).put("connected", connected)
         val detailState = JSONObject().put("connection", connection)
             .put("boardStep", node).put("boardSource", boardSource).put("boardSaving", saving)
         imageActivity?.takeUnless { it.id == hiddenImageActivity }?.let { item ->
             detailState.put("activity", JSONObject().put("stage", item.stage).put("title", item.title).put("detail", item.detail))
         }
         if (reply.isNotBlank()) detailState.put("reply", reply)
+        chapterPickerIndex?.let { detailState.put("chapterPickerIndex", it) }
+        live?.let { session ->
+            val payload = JSONObject(session.toString())
+            imageActivity?.let { payload.put("activity", JSONObject().put("stage", it.stage).put("title", it.title)) }
+            liveVisual?.takeIf { it.first == session.optString("id") }?.second?.optJSONObject("scene")?.let {
+                payload.put("availableVisual", it.optString("kind"))
+            }
+            detailState.put("live", payload)
+        }
         board?.let { selected ->
             detailState.put("activeBoard", boardRecord(selected))
                 .put("boardSaved", selected.id in justSaved || boards.any { it.id == selected.id })
@@ -348,8 +422,8 @@ private fun Workspace(initialAddress: String, initialToken: String, rememberAddr
             webRoute == "Home" && !connected -> if (gateway == null) "Settings" else "Offline"
             else -> webRoute
         }
-        val webState = remember(displayRoute, webQuery, books, continued?.id, currentEdition, notes, boards, detailState.toString(), reading) {
-            browseState(displayRoute, webQuery, books, continued?.id, currentEdition,
+        val webState = remember(displayRoute, webQuery, webQueryVersion, books, continued?.id, currentEdition, notes, boards, detailState.toString(), reading) {
+            browseState(displayRoute, webQuery, webQueryVersion, books, continued?.id, currentEdition,
                 currentEdition?.let { savedTvIndex(it, prefs) }, currentEdition?.let { readingSpeed(it, prefs) }, notes, boards, detailState)
         }
         key(gateway) {
@@ -362,7 +436,7 @@ private fun Workspace(initialAddress: String, initialToken: String, rememberAddr
             if (shown != null && server != null) key(shown.edition, section.start) {
                 WordReader(shown, section, server, resumeWord, readerAction,
                     present = { readerFrame = it }, sendBookmark = { scope.launch { flushBookmarks(server) } },
-                    openContents = { changeWeb("All sections ${shown.id}"); retryEdition++ },
+                    openContents = { index -> changeWeb("All sections ${shown.id}"); chapterPickerIndex = index; retryEdition++ },
                     nextChapter = { reading = it; resumeWord = false },
                     close = { reading = null; readerFrame = null; retryEdition++ })
             }
@@ -384,7 +458,7 @@ private fun savedTvIndex(book: TvEdition, prefs: android.content.SharedPreferenc
 
 @Composable
 private fun WordReader(book: TvEdition, section: TvSection, gateway: Gateway, resume: Boolean, action: Pair<Int, String>,
-                       present: (String) -> Unit, sendBookmark: () -> Unit, openContents: () -> Unit,
+                       present: (String) -> Unit, sendBookmark: () -> Unit, openContents: (Int) -> Unit,
                        nextChapter: (TvSection) -> Unit, close: () -> Unit) {
     val prefs=LocalContext.current.getSharedPreferences("tv-reading",0)
     val segment = remember { mutableStateMapOf<Int, List<TvWord>>() }
@@ -495,7 +569,7 @@ private fun WordReader(book: TvEdition, section: TvSection, gateway: Gateway, re
         consumed = action.first
         when (action.second) {
             "reader-back" -> { save(); close() }
-            "reader-contents" -> { save(); openContents() }
+            "reader-contents" -> { save(); openContents(absolute) }
             "reader-start" -> when {
                 failed -> retry++
                 playing -> { playing = false; save() }

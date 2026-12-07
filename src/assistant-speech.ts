@@ -25,7 +25,7 @@ export function createGPTSpeech(gateway: () => Gateway | null, trace?: Diagnosti
   let heard = 0
   let ended = 0
   let requestedAt = 0
-  let requestedReply: {signal:AbortSignal; stop:AbortSignal; received:number; length:number; progress?:(ratio:number)=>void} | undefined
+  let requestedReply: {signal:AbortSignal; stop:AbortSignal; received:number; length:number; playing?:boolean; progress?:(ratio:number)=>void} | undefined
   let muted = false
   let client: string | undefined
 
@@ -99,7 +99,7 @@ export function createGPTSpeech(gateway: () => Gateway | null, trace?: Diagnosti
           heard = performance.now()
           if (data.type === 'output_transcript.added' && data.item?.text) {
             reply.received += data.item.text.length
-            reply.progress?.(Math.min(.98,reply.received / reply.length))
+            if (reply.playing) reply.progress?.(Math.min(.98,reply.received / reply.length))
           }
         } else if (!reply && data.type === 'turn.done' && data.turn?.role === 'user' && data.turn.transcript) {
           const text = data.turn.transcript.trim()
@@ -417,6 +417,8 @@ export function createGPTSpeech(gateway: () => Gateway | null, trace?: Diagnosti
         if (!mediaAdvanced && trackReady && !output.paused && !output.muted &&
             output.currentTime > (stream === initialStream ? initialTime : 0)) {
           mediaAdvanced = true
+          reply.playing = true
+          progress?.(Math.min(.98, reply.received / reply.length))
           trace?.('realtime.reply-playing',{route:'webrtc',duration:Math.round(performance.now()-start)})
         }
         if (heard < start && performance.now() - start > 6500) throw new Error('Realtime audio did not arrive.')

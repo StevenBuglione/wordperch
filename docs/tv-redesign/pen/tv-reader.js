@@ -14,16 +14,29 @@ panel.innerHTML = `
     <p id="tv-stats"></p>
     <nav aria-label="Reading controls">
       <button id="tv-play" type="button">Play</button>
+      <button id="tv-chapters" type="button">Chapters</button>
+      <button id="tv-options" type="button" aria-expanded="false" aria-controls="tv-adjustments">Reading options</button>
+      <section id="tv-adjustments" aria-label="Reading options" hidden>
       <button id="tv-slower" type="button" aria-label="Decrease speed">−</button>
       <output id="tv-speed"></output>
       <button id="tv-faster" type="button" aria-label="Increase speed">+</button>
       <button id="tv-smaller" type="button" aria-label="Smaller type">A−</button>
       <button id="tv-bigger" type="button" aria-label="Larger type">A+</button>
-      <button id="tv-chapters" type="button">Contents</button>
-      <button id="tv-exit" type="button">Back</button>
+      </section>
+      <button id="tv-exit" type="button" hidden>Back</button>
     </nav>
   </footer>`;
 document.querySelector("#screen").append(panel);
+function setOptions(open) {
+  $("#tv-adjustments").hidden = !open;
+  $("#tv-options").setAttribute("aria-expanded", String(open));
+}
+export function closeReaderOptions() {
+  if (panel.hidden || $("#tv-adjustments").hidden) return false;
+  setOptions(false);
+  $("#tv-options").focus({preventScroll:true});
+  return true;
+}
 const $ = (id) => panel.querySelector(id);
 let session,
   timer,
@@ -106,6 +119,7 @@ function drawFrame(frame) {
   panel.classList.toggle("playing", !!playing);
   if (word) drawWord(word, size);
   if (playing) {
+    if (!wasPlaying) { setOptions(false); }
     if (!wasPlaying) panel.focus({ preventScroll: true });
     return;
   }
@@ -174,7 +188,7 @@ export function renderHostedReader(frame, action) {
   if (!panel.contains(document.activeElement)) {
     if (frame.word || frame.failed)
       $("#tv-play").focus({ preventScroll: true });
-    else $("#tv-exit").focus({ preventScroll: true });
+    else panel.focus({ preventScroll: true });
   }
 }
 function call(button, local) {
@@ -257,6 +271,7 @@ export function closeReader() {
   persist();
   session = undefined;
   running = chapterEnd = false;
+  setOptions(false);
   panel.hidden = true;
   panel.classList.remove("playing", "busy");
   document.body.classList.remove("in-reader");
@@ -395,6 +410,11 @@ export function readerKey(e) {
   }
   return true;
 }
+$("#tv-options").onclick = () => {
+  const open = $("#tv-adjustments").hidden;
+  setOptions(open);
+  if (open) $("#tv-slower").focus({preventScroll:true});
+};
 call("tv-play", toggle);
 call("tv-slower", () => speed(-25));
 call("tv-faster", () => speed(25));

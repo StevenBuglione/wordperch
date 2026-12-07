@@ -36,6 +36,7 @@ from perch_speech import prewarm, stream_reply
 from assistant_stt_vosk import StreamingRecognition
 from voice_receiver import receivers, device_scope
 from tv_workspace import Workspace, TVError
+from tv_live import LiveError
 
 if config_path := os.environ.get("FLOWREAD_CONFIG"):
     with open(config_path, encoding="utf-8") as configuration:
@@ -439,7 +440,7 @@ def tv_chapter_source(identifier, chapter, *, edition=None):
         return None
 
 
-tv_workspace = Workspace(DB, read_catalog, vault.list, source=tv_chapter_source)
+tv_workspace = Workspace(DB, read_catalog, vault.list, source=tv_chapter_source, vault=vault)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -640,6 +641,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200, tv_workspace.save(self.payload(1024)))
             if path.path == "/tv/display" and method == "POST":
                 return self.respond(200, tv_workspace.display(self.payload(4096)))
+            if path.path in ("/tv/live", "/tv/live/action") and method == "POST":
+                return self.respond(200, tv_workspace.conversation(self.payload(36000), remote=path.path.endswith("/action")))
             if path.path == "/tv/present" and method == "POST":
                 return self.respond(200, tv_workspace.present(self.payload(8000)))
             if path.path == "/tv/chapter" and method == "POST":
@@ -784,7 +787,7 @@ class Handler(BaseHTTPRequestHandler):
             data, edition = load_original()
             self.respond(200, data, "application/epub+zip", {"X-FlowRead-Edition": edition,
                          "Access-Control-Expose-Headers": "X-FlowRead-Edition"})
-        except TVError as error:
+        except (TVError, LiveError) as error:
             self.respond(error.status, {"error": str(error)})
         except (AssistantError, CliError, VoiceError) as error:
             self.respond(503, {"error": str(error)})

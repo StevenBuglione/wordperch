@@ -419,7 +419,7 @@ export function mount({native, hostedGateway, sharedGateway}: {native: boolean; 
         void publish().catch(pauseOnError)
       } else assistantPanel(view)
     },
-    save: (anchor,text,edits) => notebook.saveAssistantNote(anchor,text,edits),
+    save: (anchor,text,edits,queuedId) => notebook.saveAssistantNote(anchor,text,edits,queuedId),
     chapterVisual(request,kind) {
       const reading = activeReadingContext()
       if (!reading) return 'Open a book on the reading device first.'

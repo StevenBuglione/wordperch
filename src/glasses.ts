@@ -315,6 +315,7 @@ export async function connectGlasses(app: FlowReadApp) {
     }
     if (fromAssistant && (action === 'take-note' || action === 'voice-search')) app.readingAssistant.suspend?.(true)
     if (fromAssistant && action === 'exit') app.readingAssistant.close(false)
+    if (!fromAssistant && action === 'toggle' && app.readingAssistant.active() && app.readingAssistant.interruptReply()) return
     if (!fromAssistant && last.design?.kind === 'passage' && (action === 'rewind' || action === 'advance' || action === 'toggle')) {
       if (action === 'toggle' && app.readingAssistant.active()) app.readingAssistant.close(false)
       await app.action(action)

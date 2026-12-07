@@ -22,7 +22,7 @@ import org.json.JSONObject
 
 private const val uiOrigin = "https://wordperch.invalid"
 private val uiFiles = mapOf("shell.html" to "text/html", "shell.js" to "application/javascript",
-    "tv-detail.js" to "application/javascript", "tv-reader.js" to "application/javascript",
+    "tv-live.js" to "application/javascript", "tv-detail.js" to "application/javascript", "tv-reader.js" to "application/javascript",
     "browse.js" to "application/javascript", "browse.css" to "text/css", "preview.css" to "text/css")
 
 private class TvUiBridge(val readyCallback: () -> Unit, val openCallback: (String, Int) -> Unit, val focusCallback: (String) -> Unit, val actionCallback: (String, String) -> Unit) {
@@ -115,7 +115,7 @@ internal fun BrowseWeb(gateway: Gateway?, state: String, reader: String?,
 }
 
 private fun List<String>.json() = JSONArray(this)
-internal fun browseState(route: String, query: String?, books: List<Entry>, current: String?, edition: TvEdition?,
+internal fun browseState(route: String, query: String?, queryVersion: Int, books: List<Entry>, current: String?, edition: TvEdition?,
                          savedIndex: Int?, speed: Int?, notes: List<Entry>, boards: List<Scene>,
                          detail: JSONObject): String {
     val catalog = JSONObject()
@@ -146,10 +146,12 @@ internal fun browseState(route: String, query: String?, books: List<Entry>, curr
     val saved = JSONArray()
     for (b in boards) saved.put(boardRecord(b))
     for (n in notes.sortedByDescending { it.created }) saved.put(JSONObject().put("route","Note ${n.id}").put("kind","Note")
-        .put("title",n.noteTitle).put("ideas",n.ideas.json()).put("question",n.question).put("body",n.noteBody).put("book",n.title).put("chapter",n.detail).put("edition",n.edition).put("quote",n.quote))
+        .put("title",n.noteTitle).put("ideas",n.ideas.json()).put("question",n.question).put("body",n.noteBody).put("bookId",n.bookId).put("book",n.title).put("chapter",n.detail).put("edition",n.edition).put("quote",n.quote))
     for (key in detail.keys()) catalog.put(key, detail.get(key))
     catalog.put("books", JSONArray(rows)).put("current", current.orEmpty()).put("saved", saved)
-    return JSONObject().put("route", route).put("catalog",catalog).also { if(query != null) it.put("query",query) }.toString()
+    return JSONObject().put("route", route).put("catalog", catalog).also {
+        if (query != null) it.put("query", query).put("queryVersion", queryVersion)
+    }.toString()
 }
 
 internal fun boardRecord(board: Scene): JSONObject {
@@ -166,6 +168,6 @@ internal fun boardRecord(board: Scene): JSONObject {
     }
     return JSONObject().put("route", "Board ${board.id}").put("title", board.title)
         .put("type", board.kind).put("kind", label).put("subtitle", board.subtitle)
-        .put("book", board.sourceTitle).put("chapter", board.sourceChapter)
+        .put("book", board.sourceTitle).put("chapter", board.sourceChapter).put("edition", board.sourceEdition).put("cutoff", board.cutoff)
         .put("art", if (board.image.isBlank()) "" else "/media${board.image}").put("nodes", JSONArray(nodes))
 }

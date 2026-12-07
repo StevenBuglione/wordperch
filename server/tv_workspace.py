@@ -16,6 +16,7 @@ from notebook import AssistantError, assistant_options, generate_ai
 from codex_images import CodexImageError, generate as generate_codex_image, image_media
 from character_references import public_label, references as character_references
 from chapter_companion import build_scene, cache_key, folded, library_packet, reading_packet, RELATIONSHIPS
+from tv_live import LiveConversation, identifier
 
 
 class TVError(Exception):
@@ -413,7 +414,7 @@ def generate_image(prompt):
 
 
 class Workspace:
-    def __init__(self, db, catalog, notes, model=infer, image_model=generate_image, source=None, chapter_model=narrate):
+    def __init__(self, db, catalog, notes, model=infer, image_model=generate_image, source=None, chapter_model=narrate, vault=None):
         self.db = db
         self.catalog = catalog
         self.notes = notes
@@ -432,6 +433,9 @@ class Workspace:
         self.guided = None
         self.chapter_turn = 0
         self.chapter_scope = None
+        self.active_displays = {}
+        self.live_changed = 0
+        self.live = LiveConversation(self.connection, catalog, vault)
 
     def display(self, data):
         snapshot = data.get("snapshot") is True
@@ -441,21 +445,41 @@ class Workspace:
             raise TVError("Invalid TV activity version.")
         tab = data.get("tab")
         step = data.get("step", 0)
+        display_id = identifier(data["displayId"]) if "displayId" in data else None
+        known_live = data.get("liveVersion")
         if type(after) is not int or after < 0 or tab not in TABS or type(step) is not int or not 0 <= step < 12:
             raise TVError("Invalid TV display state.")
         screen = {"tab": tab, "step": step, **{key: clean(data.get(key, ""), 150, optional=True)
                                                for key in ("entry", "board", "focused")}}
         with self.presentation_lock:
+            if display_id:
+                self.active_displays = {key: seen for key, seen in self.active_displays.items() if time.monotonic() - seen < 13}
+                self.active_displays[display_id] = time.monotonic()
             self.screen = screen
             self.screen_seen = time.monotonic()
             if not snapshot and data.get("acknowledge") is not True:
                 self.presentation_lock.wait_for(lambda: self.presentation_sequence != after or
-                    (activity_after is not None and self.activity_version != activity_after), timeout=4)
+                    (activity_after is not None and self.activity_version != activity_after) or
+                    (display_id is not None and self.live_changed != known_live), timeout=4)
             update = {"sequence": self.presentation_sequence, "result":
                       self.presentation if not snapshot and self.presentation_sequence > after else None}
             if activity_after is not None:
                 update.update(activity=self.image_activity, activityVersion=self.activity_version)
-            return update
+            if display_id:
+                update["liveVersion"] = self.live_changed
+        if display_id:
+            update["live"] = self.live.snapshot(display_id)
+        return update
+
+    def conversation(self, data, *, remote=False):
+        now = time.monotonic()
+        with self.presentation_lock:
+            displays = {key for key, seen in self.active_displays.items() if now - seen < 13}
+        result = self.live.update(data, displays, remote=remote)
+        with self.presentation_lock:
+            self.live_changed += 1
+            self.presentation_lock.notify_all()
+        return result
 
     def chapter(self, data):
         kind = data.get("kind")

@@ -2,7 +2,7 @@ import { indexedStore } from './indexed-store'
 import { Gateway, GatewayError } from './kavita'
 
 export type Anchor = {edition: string; title: string; chapter: string; quote: string; position: number}
-export type NoteEdits = {original?:string; suggestedFrom?:string; suggestion?:string; citation?:string; structured?:boolean; headline?:string}
+export type NoteEdits = {original?:string; suggestedFrom?:string; suggestion?:string; citation?:string; structured?:boolean; headline?:string; bookId?:string}
 export type VaultNote = Anchor & NoteEdits & {id: string; created: number; text: string; revision: string}
 export type LocalNote = VaultNote & {scope: string; operation: string; pending?: boolean; recording?: boolean; recordedAt?: number;
   model?:string; audio?: Blob; remote?: VaultNote | null; issue?: string; external?: boolean}
@@ -113,10 +113,11 @@ export function createNotebook(server: () => Gateway | null, changed: () => void
   }
   return {
     scope, sync,
-    async save(anchor: Anchor, text: string, existing?: LocalNote, edits?:NoteEdits) {
+    async save(anchor: Anchor, text: string, existing?: LocalNote, edits?:NoteEdits, queuedId?:string) {
       const note = existing ?? create(anchor, text)
+      if (queuedId) note.id = queuedId
       await update(note.scope, note.id, old => ({...(old ?? note), ...edits, text, revision: note.revision, issue: undefined,
-        operation: crypto.randomUUID(), pending: true}))
+        operation: queuedId ?? crypto.randomUUID(), pending: true}))
       refresh()
       return note.id
     },
