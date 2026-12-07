@@ -443,6 +443,36 @@
         }
       }
     },
+    "/api/v2/reader/local-provider": {
+      "get": {
+        "operationId": "localProviderStatus",
+        "responses": {
+          "200": {"description": "Pinned local inference provider status", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LocalProviderStatus"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/editions/{edition}/study-prompt": {
+      "parameters": [{"in": "path", "name": "edition", "required": true, "schema": {"type": "string"}}],
+      "post": {
+        "operationId": "createLocalStudyPrompt",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StudyPromptRequest"}}}},
+        "responses": {
+          "200": {"description": "A study question with its source citation", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StudyPrompt"}}}},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/editions/{edition}/read-ranges": {
       "parameters": [{"in": "path", "name": "edition", "required": true, "schema": {"type": "string"}}],
       "get": {
@@ -926,6 +956,18 @@
         "properties": {"id": {"type": "string", "format": "uuid"}, "name": {"type": "string"}, "expiresAt": {"type": "integer"}}
       },
       "DisplayDevices": {"type": "array", "items": {"$ref": "#/components/schemas/DisplayDevice"}},
+      "LocalProviderStatus": {
+        "type": "object", "required": ["enabled","ready"],
+        "properties": {"enabled": {"type": "boolean"}, "ready": {"type": "boolean"}, "model": {"type": ["string","null"]}}
+      },
+      "StudyPromptRequest": {
+        "type": "object", "required": ["href","consent"], "properties": {"href": {"type": "string"}, "consent": {"type": "boolean"}}
+      },
+      "StudyPrompt": {
+        "type": "object", "required": ["question","quote","href","start","end"],
+        "properties": {"question": {"type": "string"}, "quote": {"type": "string"}, "href": {"type": "string"},
+          "start": {"type": "integer"}, "end": {"type": "integer"}}
+      },
       "ReadingWriterInput": {
         "type": "object", "required": ["href", "offset", "baseRevision"],
         "properties": {"href": {"type": "string"}, "offset": {"type": "integer"}, "baseRevision": {"type": "integer"}}

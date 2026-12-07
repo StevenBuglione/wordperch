@@ -135,13 +135,34 @@ private fun writer(db: Connection, user: String): WriterRow? = db.prepareStateme
     }
 }
 
-private fun evidenceText(db: Connection, edition: String, href: String): String = db.prepareStatement("""
+internal fun evidenceText(db: Connection, edition: String, href: String): String = db.prepareStatement("""
     SELECT text FROM reading_resource WHERE edition_id=? AND href=?
 """).use {
     it.setString(1, edition)
     it.setString(2, href)
     it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else throw ReaderFailure("invalid_anchor") }
 }
+
+internal fun confirmedPrefix(db: Connection, user: String, edition: String, href: String): Int =
+    db.prepareStatement("""
+        SELECT b.href,max(b.end_utf16),coalesce(max(c.end_utf16),0)
+        FROM reading_block b LEFT JOIN confirmed_reading_range c
+            ON c.principal_id=?1 AND c.edition_id=b.edition_id AND c.href=b.href AND c.start_utf16=0
+        WHERE b.edition_id=?2 AND b.spine_index <=
+            (SELECT min(spine_index) FROM reading_block WHERE edition_id=?2 AND href=?3)
+        GROUP BY b.spine_index,b.href ORDER BY b.spine_index
+    """).use {
+        it.setString(1, user)
+        it.setString(2, edition)
+        it.setString(3, href)
+        it.executeQuery().use rows@{ rows ->
+            while (rows.next()) {
+                if (rows.getString(1) == href) return@rows rows.getInt(3)
+                if (rows.getInt(2) > rows.getInt(3)) return@rows 0
+            }
+            0
+        }
+    }
 
 internal fun confirmedEvidence(db: Connection, user: String, edition: String, href: String): ReadingEvidence {
     evidenceText(db, edition, href)

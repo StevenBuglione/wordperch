@@ -117,12 +117,20 @@ private fun run(args: Array<String>) {
         System.err.println("WordPerch library is unavailable. Check the configured Kavita URL and owner-only key.")
     }
     val port = (env["WORDPERCH_PORT"] ?: "8785").toInt()
+    val provider = env["WORDPERCH_LOCAL_OLLAMA_MODEL"]?.takeIf(String::isNotBlank)?.let {
+        LocalReadingProvider(
+            URI(env["WORDPERCH_LOCAL_OLLAMA_ORIGIN"] ?: "http://127.0.0.1:11434"), it,
+            requireNotNull(env["WORDPERCH_LOCAL_OLLAMA_DIGEST"]) { "Set the installed Ollama model digest." },
+        )
+    }
     embeddedServer(Netty, host = env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1", port = port) {
-        wordperch(store, config, setup)
+        wordperch(store, config, setup, provider)
     }.start(wait = true)
 }
 
-internal fun Application.wordperch(store: Store, config: WebConfig, setup: LibrarySetup? = null) {
+internal fun Application.wordperch(
+    store: Store, config: WebConfig, setup: LibrarySetup? = null, provider: LocalReadingProvider? = null,
+) {
     install(ContentNegotiation) { json() }
     install(RateLimit) {
         register(pairingLimit) {
@@ -149,17 +157,17 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
         exception<ReaderFailure> { call, error ->
             val status = when (error.reason) {
                 "reader_admission_closed", "invitation_invalid_or_expired", "owner_required",
-                "checkpoint_reader_changed", "kavita_admin_required" -> HttpStatusCode.Forbidden
+                "checkpoint_reader_changed", "kavita_admin_required", "study_prompt_consent_required" -> HttpStatusCode.Forbidden
                 "invitation_limit", "display_pairing_pending" -> HttpStatusCode.Conflict
-                "display_pairing_limit" -> HttpStatusCode.TooManyRequests
+                "display_pairing_limit", "local_provider_busy" -> HttpStatusCode.TooManyRequests
                 "book_not_found", "display_pairing_invalid", "display_not_found", "checkpoint_recovery_missing", "checkpoint_recovery_invalid" -> HttpStatusCode.NotFound
                 "download_denied" -> HttpStatusCode.Forbidden
                 "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound",
                 "upstream_identity_changed", "source_changed", "source_review_expired",
                 "source_review_target_changed", "source_not_configured", "reading_writer_busy", "reading_writer_expired",
-                "reading_revision_changed", "reading_batch_conflict", "reading_batch_too_early", "checkpoint_recovery_conflict", "display_command_conflict", "display_command_expired" -> HttpStatusCode.Conflict
-                "installation_key_required", "invalid_kavita_ca", "reader_unavailable" -> HttpStatusCode.ServiceUnavailable
-                "invalid_kavita_origin", "invalid_display_request", "invalid_checkpoint_recovery" -> HttpStatusCode.UnprocessableEntity
+                "reading_revision_changed", "reading_batch_conflict", "reading_batch_too_early", "checkpoint_recovery_conflict", "study_prompt_needs_reading", "display_command_conflict", "display_command_expired" -> HttpStatusCode.Conflict
+                "installation_key_required", "invalid_kavita_ca", "reader_unavailable", "local_provider_unavailable" -> HttpStatusCode.ServiceUnavailable
+                "invalid_kavita_origin", "invalid_display_request", "invalid_checkpoint_recovery", "ungrounded_study_prompt" -> HttpStatusCode.UnprocessableEntity
                 "invalid_catalog_cursor", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
                 "epub_text_limit", "epub_size_limit", "incomplete_epub", "invalid_reading_batch" -> HttpStatusCode.UnprocessableEntity
                 else -> HttpStatusCode.Unauthorized
@@ -422,6 +430,24 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
                 library.manageDisplays(call.request.cookies[readerCookie]) { db, user, _ -> revokeDisplay(db, user, id) }
                 call.privateResponse()
                 call.respond(HttpStatusCode.NoContent)
+            }
+            get("/api/v2/reader/local-provider") {
+                val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                library.profile(call.request.cookies[readerCookie])
+                call.privateResponse()
+                call.respond(provider?.status() ?: LocalProviderStatus(false, false))
+            }
+            post("/api/v2/editions/{edition}/study-prompt") {
+                if (!call.trustedMutation(config)) return@post
+                val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                val input = call.sourceRequest<StudyPromptRequest>("invalid_reading_batch") ?: return@post
+                if (!input.consent) throw ReaderFailure("study_prompt_consent_required")
+                if (input.href.length !in 1..1024) throw ReaderFailure("invalid_anchor")
+                val local = provider ?: throw ReaderFailure("local_provider_unavailable")
+                val result = library.createStudyPrompt(call.request.cookies[readerCookie],
+                    requireNotNull(call.parameters["edition"]), input.href, local)
+                call.privateResponse()
+                call.respond(result)
             }
             get("/api/v2/reader/capabilities") {
                 val library = setup?.active

@@ -10,6 +10,7 @@ import { SpeedReader } from './speed-reader'
 import { trackReading } from './reading-evidence'
 import { ManageDisplays, ShowOnDisplay } from './display-pairing'
 import { CheckpointRecovery } from './checkpoint-recovery'
+import { StudyPrompt } from './study-prompt'
 import { DEFAULT_WPM } from '../../src/reader'
 import { applyCheckpointResult, cachedReaderLease, rememberReader, removeOfflineReader, renewOfflineLease, revokeOfflineEdition, savedBooks, savedReadingSpeed, saveOfflineBook, saveReadingSpeed, type OfflineBook, type PendingCheckpoint } from './offline'
 import type { components } from './setup.generated'
@@ -53,7 +54,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
   const [opening, setOpening] = useState<string>()
   const preparation = useRef<AbortController | null>(null)
 
-  const displayPosition = useRef<{href: string; offset: number}>()
+  const displayPosition = useRef<{href: string; offset: number}>(undefined)
   useLayoutEffect(() => {
     const section = copy?.sections[spine]
     displayPosition.current = sectionPending || !section ? undefined : {href: section.href, offset}
@@ -542,6 +543,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       {downloading && <Button label="Cancel download" variant="ghost" onClick={() => fetchingSection.current?.abort()} />}
       {saveStatus && <Text role="status">{saveStatus}</Text>}
       {!offline && sectionText && <ShowOnDisplay key={copy.editionId} api={api} edition={copy.editionId} currentPosition={() => displayPosition.current} />}
+      {!offline && sectionText && <StudyPrompt key={`${copy.editionId}/${spine}`} api={api} edition={copy.editionId} href={copy.sections[spine].href} />}
       {!offline && <CheckpointRecovery key={copy.editionId} api={api} edition={copy.editionId} checkpoint={checkpoint}
         onRestored={setCheckpoint} />}
       <article data-reading-text><VStack gap={2}>{paragraphs.map(paragraph =>

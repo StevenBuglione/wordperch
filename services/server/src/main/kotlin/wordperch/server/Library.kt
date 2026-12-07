@@ -436,6 +436,19 @@ internal class Library(
         }
     }
 
+    suspend fun createStudyPrompt(token: String?, edition: String, href: String, provider: LocalReadingProvider): StudyPrompt {
+        val source = withEdition(token, edition) { db, user ->
+            val text = evidenceText(db, edition, href)
+            val end = confirmedPrefix(db, user, edition, href).coerceAtMost(800)
+            val safeEnd = if (wordperch.reader.validOffsets(text, 0, end)) end else end - 1
+            if (safeEnd < 12) throw ReaderFailure("study_prompt_needs_reading")
+            text.substring(0, safeEnd)
+        }
+        val prompt = provider.studyPrompt(href, source)
+        withEdition(token, edition) { _, _ -> Unit }
+        return prompt
+    }
+
     suspend fun getReadingEvidence(token: String?, edition: String, href: String): ReadingEvidence =
         withEdition(token, edition) { db, user -> confirmedEvidence(db, user, edition, href) }
 

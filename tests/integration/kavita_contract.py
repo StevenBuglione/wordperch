@@ -236,18 +236,21 @@ def exercise(api, directory, *, wordperch=False, same_origin_replacement=False, 
     }
 
 
+study_prompt_probe = None
+
+
 class WordPerch(Kavita):
     def __init__(self, port):
         super().__init__(port)
         self.origin += "/private"
 
-    def request(self, path, *, body=None, session=None, status=200, method=None, extra_headers=None, binary=False):
+    def request(self, path, *, body=None, session=None, status=200, method=None, extra_headers=None, binary=False, timeout=15):
         request = Request(self.origin + "/api/v2/" + path,
                           method=method, data=json.dumps(body).encode() if body is not None else None,
                           headers={"Origin": self.origin.removesuffix("/private"), "Content-Type": "application/json",
                                    **({"Cookie": session} if session else {}), **(extra_headers or {})})
         try:
-            response = OPEN(request, timeout=15)
+            response = OPEN(request, timeout=timeout)
         except HTTPError as error:
             response = error
         with response:
@@ -537,6 +540,8 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             block_id = manifest["blocks"][0]["id"]
             block_path = "editions/" + prepared["editionId"] + "/blocks/" + block_id
             block, _ = wp.request(block_path, session=cookies["alice"])
+            if study_prompt_probe is not None:
+                study_prompt_probe(wp, prepared["editionId"], cookies["alice"], cookies["bob"])
             assert block["text"] == "A📖 red bird\n\nThe bell rang. Don’t turn."
             assert block["descriptor"]["end"] == 40
             assert manifest["blocks"][1]["end"] == 0
