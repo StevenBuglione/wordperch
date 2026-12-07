@@ -7,18 +7,25 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
+import io.ktor.client.request.prepareGet
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.utils.io.readBuffer
+import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.io.readByteArray
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.net.URI
+import java.nio.file.Files
+import java.nio.file.Path
+import java.security.MessageDigest
 
 internal class Kavita(private val base: URI) : AutoCloseable {
     private val json = Json { ignoreUnknownKeys = true }
@@ -89,6 +96,56 @@ internal class Kavita(private val base: URI) : AutoCloseable {
         }
     }
 
+    suspend fun chapters(key: String, seriesId: Int): List<Int> = response<List<KavitaVolume>> {
+        http.get(endpoint("Series/volumes")) {
+            header("x-api-key", key)
+            parameter("seriesId", seriesId)
+        }
+    }.flatMap { volume -> volume.chapters.map { it.id } }.distinct()
+
+    suspend fun acquire(key: String, chapterId: Int, path: Path): String {
+        try {
+            return http.prepareGet(endpoint("Download/chapter")) {
+                header("x-api-key", key)
+                parameter("chapterId", chapterId)
+            }.execute { response ->
+                when (response.status.value) {
+                    200 -> Unit
+                    401, 403 -> throw ReaderFailure("download_denied")
+                    404 -> throw ReaderFailure("book_not_found")
+                    else -> throw KavitaFailure("upstream_unavailable")
+                }
+                val digest = MessageDigest.getInstance("SHA-256")
+                withContext(Dispatchers.IO) {
+                    val input = response.bodyAsChannel()
+                    val buffer = ByteArray(32 * 1024)
+                    var total = 0L
+                    Files.newOutputStream(path).use { out ->
+                        while (true) {
+                            val count = input.readAvailable(buffer, 0, buffer.size)
+                            if (count == -1) break
+                            total += count
+                            if (total > MAX_EPUB_BYTES) throw ReaderFailure("epub_size_limit")
+                            digest.update(buffer, 0, count)
+                            out.write(buffer, 0, count)
+                        }
+                    }
+                    val expected = response.headers["Content-Length"]?.toLongOrNull()
+                    if (total == 0L || expected != null && expected != total) throw ReaderFailure("incomplete_epub")
+                }
+                digest.digest().toHexString()
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: ReaderFailure) {
+            throw error
+        } catch (error: KavitaFailure) {
+            throw error
+        } catch (_: Exception) {
+            throw KavitaFailure("upstream_unavailable")
+        }
+    }
+
     private fun endpoint(route: String): String = "${base.toASCIIString().trimEnd('/')}/api/$route"
 
     private suspend inline fun <reified T> response(get: () -> HttpResponse): T {
@@ -133,7 +190,7 @@ internal class Kavita(private val base: URI) : AutoCloseable {
     }
 }
 
-@Serializable internal data class KavitaAccount(val id: Int, val username: String, val kavitaVersion: String)
+@Serializable internal data class KavitaAccount(val id: Int, val username: String, val kavitaVersion: String, val roles: List<String> = emptyList())
 @Serializable internal data class KavitaLibrary(val id: Int, val name: String)
 @Serializable internal data class KavitaSeries(val id: Int, val libraryId: Int, val name: String)
 @Serializable private data class KavitaSearch(val series: List<KavitaSearchItem>)
@@ -142,3 +199,6 @@ internal class Kavita(private val base: URI) : AutoCloseable {
 internal class KavitaFailure(val reason: String) : Exception(reason)
 
 internal data class Cover(val type: String, val bytes: ByteArray)
+
+@Serializable private data class KavitaVolume(val chapters: List<KavitaChapter>)
+@Serializable private data class KavitaChapter(val id: Int)

@@ -90,7 +90,7 @@ private fun run(args: Array<String>) {
         try {
             val base = Kavita.parse(it, env["WORDPERCH_ALLOW_PRIVATE_HTTP"] == "true")
             val keyPath = env["WORDPERCH_KEY_FILE"] ?: error("Set WORDPERCH_KEY_FILE for a configured library.")
-            Library(store, base, readKey(Path(keyPath)), env["WORDPERCH_ALLOW_READER_ADMISSION"] == "true")
+            Library(store, base, readKey(Path(keyPath)), env["WORDPERCH_ALLOW_READER_ADMISSION"] == "true", assets)
         } catch (_: Exception) {
             System.err.println("WordPerch library is unavailable. Check the configured Kavita URL and owner-only key.")
             null
@@ -117,6 +117,10 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
             val status = when (error.reason) {
                 "reader_admission_closed" -> HttpStatusCode.Forbidden
                 "book_not_found" -> HttpStatusCode.NotFound
+                "download_denied" -> HttpStatusCode.Forbidden
+                "edition_selection_required" -> HttpStatusCode.Conflict
+                "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
+                "epub_text_limit", "epub_size_limit", "incomplete_epub" -> HttpStatusCode.UnprocessableEntity
                 else -> HttpStatusCode.Unauthorized
             }
             call.error(status, error.reason)
@@ -262,6 +266,21 @@ internal fun Application.wordperch(store: Store, config: WebConfig, library: Lib
                 val id = call.parameters["id"] ?: error("Book route missing its ID.")
                 call.privateResponse()
                 call.respond(source.detail(call.request.cookies[readerCookie], id))
+            }
+            post("/api/v2/books/{id}/prepare") {
+                val origin = call.request.headers[HttpHeaders.Origin]
+                val source = library
+                if (origin == null || origin !in config.origins) {
+                    call.error(HttpStatusCode.Forbidden, "untrusted_origin")
+                    return@post
+                }
+                if (source == null) {
+                    call.error(HttpStatusCode.ServiceUnavailable, "reader_unavailable")
+                    return@post
+                }
+                val id = call.parameters["id"] ?: error("Prepare route missing its ID.")
+                call.privateResponse()
+                call.respond(source.prepare(call.request.cookies[readerCookie], id))
             }
             get("/api/v2/books/{id}/cover") {
                 val source = library

@@ -150,6 +150,26 @@
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
+    },
+    "/api/v2/books/{id}/prepare": {
+      "post": {
+        "operationId": "prepareBook",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified text for a single readable edition",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReadingCopy"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
     }
   },
   "components": {
@@ -205,6 +225,27 @@
           "libraries": {"type": "array", "items": {"type": "string"}},
           "books": {"type": "array", "items": {"$ref": "#/components/schemas/ShelfBook"}},
           "nextPage": {"type": ["integer", "null"]}
+        }
+      },
+      "ReadingResource": {
+        "type": "object",
+        "required": ["href", "text", "utf16Length", "textSha256"],
+        "properties": {
+          "href": {"type": "string"},
+          "text": {"type": "string"},
+          "utf16Length": {"type": "integer", "minimum": 0},
+          "textSha256": {"type": "string"}
+        }
+      },
+      "ReadingCopy": {
+        "type": "object",
+        "required": ["editionId", "title", "sourceSha256", "textVersion", "resources"],
+        "properties": {
+          "editionId": {"type": "string", "format": "uuid"},
+          "title": {"type": "string"},
+          "sourceSha256": {"type": "string"},
+          "textVersion": {"type": "string"},
+          "resources": {"type": "array", "items": {"$ref": "#/components/schemas/ReadingResource"}}
         }
       }
     },

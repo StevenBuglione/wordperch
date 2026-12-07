@@ -15,6 +15,11 @@ try {
   await page.getByLabel('Search books').fill('Crossing')
   await page.getByRole('button', {name: 'Search', exact: true}).click()
   await page.getByText('Night Crossing', {exact: true}).waitFor()
+  await page.getByText('Night Crossing', {exact: true}).click()
+  await page.getByText('A📖 red bird', {exact: false}).waitFor()
+  await page.getByRole('button', {name: 'Next section'}).click()
+  await page.getByText('COPPER-MARKER', {exact: false}).waitFor()
+  await page.getByRole('button', {name: 'Back to library'}).click()
   await page.getByRole('button', {name: 'Sign out'}).click()
   await page.getByLabel('Kavita Auth Key').waitFor()
   await page.reload()
@@ -23,4 +28,4 @@ try {
 } finally {
   await browser.close()
 }
-console.log('Browser sign-in, scoped search and sign-out passed.')
+console.log('Browser sign-in, scoped search, EPUB reading and sign-out passed.')

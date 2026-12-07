@@ -17,6 +17,8 @@ dependencies {
     implementation(libs.ktor.netty)
     implementation(libs.ktor.client)
     implementation(libs.tink)
+    implementation(libs.jsoup)
+    implementation(project(":shared:core"))
     implementation(libs.ktor.content)
     implementation(libs.ktor.json)
     implementation(libs.ktor.errors)
@@ -26,8 +28,14 @@ dependencies {
     runtimeOnly(libs.logback)
     testImplementation(kotlin("test"))
     testImplementation(libs.ktor.test)
+    testImplementation(libs.db.scheduler)
 }
 
 dependencyLocking {
     lockAllConfigurations()
+}
+
+tasks.test {
+    systemProperty("wordperch.projectRoot", rootProject.projectDir.absolutePath)
+    systemProperty("wordperch.testClassPath", sourceSets.test.get().runtimeClasspath.asPath)
 }

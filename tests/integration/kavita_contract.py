@@ -284,6 +284,19 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
             wp.request("books/" + private_id, session=cookies["alice"])
             wp.request("books/" + private_id, session=cookies["bob"], status=404)
             wp.request("books/" + private_id + "/cover", session=cookies["bob"], status=404)
+            prepared, _ = wp.request("books/" + private_id + "/prepare", body={}, session=cookies["alice"])
+            same, _ = wp.request("books/" + private_id + "/prepare", body={}, session=cookies["alice"])
+            content_root = ROOT / "fixtures/v2"
+            hashes = json.loads((content_root / "sha256.json").read_text())
+            assert prepared["sourceSha256"] == hashes["library/Alice Private/Harbor Other/Harbor Other.epub"]
+            assert prepared["editionId"] == same["editionId"]
+            assert prepared["resources"][0]["text"] == "A📖 red bird\n\nThe bell rang. Don’t turn."
+            assert prepared["resources"][0]["utf16Length"] == 40
+            assert prepared["resources"][1]["text"] == ""
+            wp.request("books/" + private_id + "/prepare", body={}, session=cookies["bob"], status=404)
+            bob_shelf, _ = wp.request("books", session=cookies["bob"])
+            shared = next(book["id"] for book in bob_shelf["books"] if book["library"] == "Shared")
+            wp.request("books/" + shared + "/prepare", body={}, session=cookies["viewer"], status=403)
             searched, _ = wp.request("books?query=Crossing", session=cookies["bob"])
             assert len(searched["books"]) == 1 and searched["books"][0]["title"] == "Night Crossing", searched
             filtered, _ = wp.request("books?query=Crossing", session=cookies["alice"])

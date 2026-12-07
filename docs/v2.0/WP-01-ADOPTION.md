@@ -25,3 +25,7 @@ Run `./ops/verify fixture-parity` after `npm ci`. The December 7 run passed JVM 
 | SQLite backup and rollback | Kill/failure boundary tests with snapshot, SQLite integrity checks, referenced assets, restore and retained source. | Keep v1 data intact and avoid cutover or automated updates. |
 
 The follow-up stock probe also created an expired Auth Key and rotated a live key using the stock APIs. Both the expired and superseded keys returned 401. A new key continued to report the same account ID. The WordPerch integration verification is documented in [WP-03](WP-03-LIBRARY.md).
+
+## Durable scheduler
+
+The db-scheduler 16.12.0 test uses the upstream SQLite schema and polling in Fetch mode. A child JVM claims a pending task, then the test kills it. A second JVM recovers the stale lease from the same SQLite WAL database and records the task once. The database passes integrity check. Run `./gradlew :services:server:test --tests '*SchedulerRecoveryTest'`. The test uses local state and sends no provider requests. The library supplies durable wakeups. WordPerch still needs to own authorization, external attempt receipts, fencing and publication before enabling scheduled jobs. Upgrade with the crash test, a migration rehearsal and the production contention benchmark. [Upstream release and license](https://github.com/kagkarlsson/db-scheduler/releases/tag/v16.12.0) · [SQLite schema](https://github.com/kagkarlsson/db-scheduler/blob/v16.12.0/db-scheduler/src/test/resources/sqlite_tables.sql)

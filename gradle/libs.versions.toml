@@ -6,6 +6,8 @@ sqlite = "3.54.1.0"
 flyway = "13.13.0"
 logback = "1.5.34"
 tink = "1.24.0"
+db-scheduler = "16.12.0"
+jsoup = "1.24.1"
 
 [libraries]
 kotlinx-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
@@ -16,6 +18,8 @@ ktor-errors = { module = "io.ktor:ktor-server-status-pages-jvm", version.ref = "
 ktor-test = { module = "io.ktor:ktor-server-test-host-jvm", version.ref = "ktor" }
 ktor-client = { module = "io.ktor:ktor-client-cio-jvm", version.ref = "ktor" }
 tink = { module = "com.google.crypto.tink:tink", version.ref = "tink" }
+db-scheduler = { module = "com.github.kagkarlsson:db-scheduler", version.ref = "db-scheduler" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 sqlite = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite" }
 flyway = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
 logback = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }

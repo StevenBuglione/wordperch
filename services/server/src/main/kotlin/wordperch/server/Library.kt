@@ -7,6 +7,7 @@ import com.google.crypto.tink.aead.AeadConfig2026
 import com.google.crypto.tink.aead.PredefinedAeadParameters
 import com.google.crypto.tink.KeysetHandle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.net.URI
@@ -47,6 +48,7 @@ internal class Library(
     base: URI,
     private val cipher: Aead,
     private val allowNew: Boolean,
+    private val staging: Path,
     private val clock: Clock = Clock.systemUTC(),
 ) : AutoCloseable {
     private val connection = store.transaction { db ->
@@ -114,7 +116,7 @@ internal class Library(
 
     suspend fun shelf(token: String?, query: String, page: Int): Shelf {
         val grant = grant(token)
-        val upstream = withUpstream(grant) { key, libraries ->
+        val upstream = withUpstream(grant) { key, libraries, _ ->
             val offset = (page - 1) * PAGE_SIZE
             val series = when {
                 libraries.isEmpty() -> emptyList()
@@ -135,15 +137,56 @@ internal class Library(
         }
     }
 
-    suspend fun detail(token: String?, id: String): ShelfBook = withBook(token, id) { _, row, label ->
+    suspend fun detail(token: String?, id: String): ShelfBook = withBook(token, id) { _, row, label, _ ->
         ShelfBook(id, row.name, label)
     }
 
-    suspend fun cover(token: String?, id: String): Cover = withBook(token, id) { key, row, _ ->
+    suspend fun cover(token: String?, id: String): Cover = withBook(token, id) { key, row, _, _ ->
         kavita.cover(key, row.id)
     }
 
-    private suspend fun <T> withBook(token: String?, id: String, action: suspend (String, KavitaSeries, String) -> T): T {
+    suspend fun prepare(token: String?, id: String): ReadingCopy {
+        val staged = withBook(token, id) { key, row, _, account ->
+            if (account.roles.none { it == "Download" || it == "Admin" }) throw ReaderFailure("download_denied")
+            val chapters = kavita.chapters(key, row.id)
+            if (chapters.size != 1) throw ReaderFailure("edition_selection_required")
+            withContext(Dispatchers.IO) {
+                val path = Files.createTempFile(staging, "epub-", ".part")
+                try {
+                    val digest = kavita.acquire(key, chapters.single(), path)
+                    Triple(digest, row.name, Epub.read(path))
+                } finally {
+                    // A cancelled client still releases its private temporary bytes.
+                    withContext(NonCancellable + Dispatchers.IO) { Files.deleteIfExists(path) }
+                }
+            }
+        }
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val textVersion = "wp-epub-text-1"
+                db.prepareStatement("INSERT OR IGNORE INTO reading_edition VALUES(?,?,?,?)").use {
+                    it.setString(1, UUID.randomUUID().toString())
+                    it.setString(2, id)
+                    it.setString(3, staged.first)
+                    it.setString(4, textVersion)
+                    it.executeUpdate()
+                }
+                val edition = db.prepareStatement("""
+                    SELECT id FROM reading_edition WHERE series_id=? AND source_sha256=? AND text_version=?
+                """).use {
+                    it.setString(1, id)
+                    it.setString(2, staged.first)
+                    it.setString(3, textVersion)
+                    it.executeQuery().use { rows -> check(rows.next()); rows.getString(1) }
+                }
+                ReadingCopy(edition, staged.second, staged.first, textVersion, staged.third)
+            }
+        }
+    }
+
+    private suspend fun <T> withBook(token: String?, id: String, action: suspend (String, KavitaSeries, String, KavitaAccount) -> T): T {
         val grant = grant(token)
         val upstreamId = withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db ->
@@ -155,7 +198,7 @@ internal class Library(
             }
         } ?: throw ReaderFailure("book_not_found")
         val result = try {
-            withUpstream(grant) { key, libraries ->
+            withUpstream(grant) { key, libraries, account ->
                 val row = try {
                     kavita.detail(key, upstreamId)
                 } catch (error: KavitaFailure) {
@@ -166,7 +209,7 @@ internal class Library(
                     throw error
                 }
                 val label = libraries[row.libraryId] ?: throw ReaderFailure("book_not_found")
-                action(key, row, label)
+                action(key, row, label, account)
             }
         } catch (error: KavitaFailure) {
             if (error.reason == "upstream_not_found") throw ReaderFailure("book_not_found")
@@ -177,13 +220,13 @@ internal class Library(
         return result
     }
 
-    private suspend fun <T> withUpstream(grant: Grant, action: suspend (String, Map<Int, String>) -> T): T {
+    private suspend fun <T> withUpstream(grant: Grant, action: suspend (String, Map<Int, String>, KavitaAccount) -> T): T {
         val key = cipher.decrypt(grant.encryptedKey, scope(grant.id, grant.upstreamId)).decodeToString()
         try {
             val account = kavita.account(key)
             if (account.id != grant.upstreamId) throw KavitaFailure("upstream_key_rejected")
             val libraries = kavita.libraries(key).associate { it.id to it.name }
-            return action(key, libraries)
+            return action(key, libraries, account)
         } catch (reason: KavitaFailure) {
             if (reason.reason == "upstream_key_rejected") withContext(Dispatchers.IO) {
                 store.transaction { db ->
