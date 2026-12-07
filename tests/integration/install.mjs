@@ -50,6 +50,8 @@ const composeEnv = {
   KAVITA_HOST_PORT: String(kavitaPort),
   WORDPERCH_PUBLIC_ORIGIN: '',
   WORDPERCH_BASE_PATH: base,
+  WORDPERCH_ALLOW_PRIVATE_HTTP: library === 'managed' ? 'true' : 'false',
+  WORDPERCH_KAVITA_URL: '',
   KAVITA_BOOKS: join(directory, 'books/library'),
 }
 
@@ -119,6 +121,41 @@ try {
   await page.getByText('Signed in as Fixture Owner, the instance owner.').waitFor()
   assert.equal((await fetch(origin + base + '/api/v2/me')).status, 401)
   console.log(`Compose ${library}, ${ingress}: healthy boot, first-claim race, browser recovery and owner after restart passed.`)
+  if (library === 'managed') {
+    const seed = spawnSync('python3', ['tests/integration/seed_managed_kavita.py', String(kavitaPort)],
+      {encoding: 'utf8', timeout: 120_000})
+    assert.equal(seed.status, 0, seed.error?.message ?? seed.stderr)
+    const readers = JSON.parse(seed.stdout)
+    assert.equal(compose('exec', '-T', 'wordperch', 'wordperch', 'admin', 'init-key'), '')
+    await page.getByLabel('Kavita server URL').fill('http://kavita:5000')
+    await page.getByLabel('Verification Auth Key').fill(readers.alice)
+    await page.getByRole('button', {name: 'Verify and connect'}).click()
+    await page.getByText('Connected to Kavita', {exact: false}).waitFor()
+    for (const reader of ['alice', 'bob']) {
+      await page.getByLabel('Exact Kavita username').fill(reader)
+      const issuing = page.waitForResponse(response => response.url().endsWith('/admin/reader-invitations'))
+      await page.getByRole('button', {name: 'Create invitation'}).click()
+      const result = await issuing
+      assert.equal(result.status(), 201)
+      const invitation = (await result.json()).code
+      await page.getByLabel('New invitation code').waitFor()
+      const client = await browser.newPage()
+      await client.goto(origin + base + '/reader/')
+      await client.getByLabel('Kavita Auth Key').fill(readers[reader])
+      await client.getByRole('button', {name: 'Use an invitation'}).click()
+      await client.getByLabel('Reader invitation code').fill(invitation)
+      await client.getByRole('button', {name: 'Sign in', exact: true}).click()
+      await client.getByText(`Signed in as ${reader}`, {exact: true}).waitFor()
+      await client.getByText(reader === 'alice' ? 'Alice Private' : 'Bob Private', {exact: true}).waitFor()
+      assert.equal(await client.getByText(reader === 'alice' ? 'Bob Private' : 'Alice Private', {exact: true}).count(), 0)
+      await client.getByText(reader === 'alice' ? 'Alice Private' : 'Bob Private', {exact: true}).click()
+      await client.getByText('A📖 red bird', {exact: false}).waitFor()
+      await client.getByRole('button', {name: 'Save reading position'}).click()
+      await client.getByText('Reading position saved.', {exact: true}).waitFor()
+      await client.close()
+    }
+    console.log('Managed Compose: two stock Kavita readers with disjoint libraries opened their own EPUBs and saved a position.')
+  }
 } finally {
   await browser?.close()
   try {

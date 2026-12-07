@@ -123,6 +123,23 @@ def wait_for_catalog(api, auth, libraries):
     raise RuntimeError("Stock Kavita did not scan all fixture libraries within 90 seconds")
 
 
+def create_libraries(api, admin):
+    library_specs = json.loads((FIXTURES / "library.json").read_text())
+    libraries = {}
+    for entry in library_specs["libraries"]:
+        name = entry["name"]
+        libraries[name] = library(api, admin, name)
+        # Creating a library during an active stock scan can defer it for three hours.
+        wait_for_catalog(api, admin, libraries.values())
+        until = monotonic() + 20
+        while api.call("Server/is-task-running", auth=admin, query={"methodName": "ScanLibrary"}):
+            if monotonic() >= until:
+                raise RuntimeError("Kavita did not release the scan slot")
+            sleep(0.25)
+        sleep(0.65)
+    return libraries
+
+
 def acquire(api, rows, key):
     items = []
     for row in rows:
@@ -145,19 +162,7 @@ def exercise(api, directory, *, wordperch=False, same_origin_replacement=False, 
     install = api.call("Server/server-info-slim", key=admin_key)
     assert isinstance(install["installId"], str) and install["installId"].strip()
     assert api.call("Server/server-info-slim", auth=admin)["installId"] == install["installId"]
-    library_specs = json.loads((FIXTURES / "library.json").read_text())
-    libraries = {}
-    for entry in library_specs["libraries"]:
-        name = entry["name"]
-        libraries[name] = library(api, admin, name)
-        # Creating a library during an active stock scan can defer it for three hours.
-        wait_for_catalog(api, admin, libraries.values())
-        until = monotonic() + 20
-        while api.call("Server/is-task-running", auth=admin, query={"methodName": "ScanLibrary"}):
-            if monotonic() >= until:
-                raise RuntimeError("Kavita did not release the scan slot")
-            sleep(0.25)
-        sleep(0.65)
+    libraries = create_libraries(api, admin)
     alice, alice_key, alice_token = create_reader(api, admin, "alice", [libraries["Shared"], libraries["Alice Private"]], True)
     bob, bob_key, _ = create_reader(api, admin, "bob", [libraries["Shared"], libraries["Bob Private"]], True)
     viewer, viewer_key, _ = create_reader(api, admin, "viewer", [libraries["Shared"]], False)
