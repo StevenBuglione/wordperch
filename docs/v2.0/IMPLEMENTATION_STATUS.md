@@ -1,0 +1,41 @@
+# WordPerch 2.0 implementation status
+
+Updated December 7, 2026. Work is isolated on `v2.0`. Application baseline `da09aca`, reviewed plan `37bcd50`. Production and the `main` branch have their own release history.
+
+## Packets and release gates
+
+| Packet | Depends on | State | Verified work and remaining acceptance |
+| --- | --- | --- | --- |
+| WP-00 Capture baseline | — | Verified locally | Fixture generator, fixed fingerprints/UTF-16 goldens, V1 compatibility test, [export inventory](V1_EXPORT_INVENTORY.md), checksummed wrapper and branch CI. Fresh Linux, Android and both iOS simulator builds recorded below. First hosted workflow result pending. |
+| WP-01 Adoption | 00 | In progress | Official stock Kavita image fetched on Linux amd64. Complete independent account/catalog/download/coarse-progress probes and stock schema verification, KMP/JVM and browser comparison, scheduler restart, provider isolation, backup/rollback and Even provisionability. |
+| WP-02 Server and install | 00 and 01 image evidence | Not started | Bootstrap race, migrations, standalone recovery, real Compose and second client on a private ingress. |
+| WP-03 Per-reader catalog | 01 and 02 | Not started | Source identity, auth/session, permission-filtered shelf and live denial across modes. |
+| WP-04 Reading and offline | 01 KMP and 03 | Not started | Edition preparation, digest checks, exact write/retry/rewind, evidence and offline relaunch. |
+| WP-05 Devices and TV | 03 and 04 | Not started | D-pad pairing and handoff, signed grants, ordered sessions, shipped TV source and device recovery. |
+| WP-06 Providers and jobs | 01 provider/DB and 03 | Not started | Prove optional local inference and official harness, schedule/lease fencing and recovery. |
+| WP-07 Metadata workflow | 04 and 06 | Not started | Select and schedule real books, preserve edits, scope results and port an export. |
+| WP-08 Notes, voice and native | 04–06 and 07 for generated features | Not started | Note revisions/vault import and native journeys with real audio and display verification. |
+| WP-09 Migration | Inventory at 00. Complete after 04, 07, 08 | In progress | Inventory and representative synthetic inputs exist. Build the exporter/importer, reconcile counts and prove recovery without lost or duplicate writes. |
+| WP-10 Operations | Packaging at 02. Complete after 06 and 09 | Not started | Signed pinned artifacts, independently restored backup, upgrade and rollback with failed migration. |
+| WP-11 Qualification | 00–10 | Not started | Clean-host, independent operator and all applicable release gates. |
+
+**Release completion is 0 of 8 verified gates.** G1 install, G2 permissions, G3 reading, G4 metadata, G5 clients, G6 migration, G7 privacy and G8 maintenance each still require an end-to-end v2 implementation and evidence. Baseline compile success grants no v2 device capability.
+
+## WP-00 evidence and pin decisions
+
+| Check | Command | Result |
+| --- | --- | --- |
+| TypeScript baseline | `npm ci --no-audit --no-fund && npm run check` | 138 existing tests and Vite build at `37bcd50`. The fixture characterization adds one test. Linux amd64 used Node 24.21.0, npm 11.19.0 and the npm lockfile. |
+| Built Astryx UI | `npx --no-install astryx doctor --built dist` | 28 passed, 0 warnings, 0 failures. This was a built-output check. Vite reports its existing chunk-size warning. |
+| Python and synthetic inputs | `python3 -m unittest discover -s server` and `python3 -m unittest discover -s tests/integration` | 44 baseline tests and three fixture tests on Python 3.14.8. Baseline gateway tests use a synthetic upstream. |
+| Gradle and Android TV | `./gradlew check` and `./gradlew -p android-tv :app:assembleDebug` | Checksummed Gradle 8.14.4 and OpenJDK 17.0.20.1+1. Fresh baseline built 38 tasks. The wrapper reproduced the same build on the same SDK with the host-provided `aapt2` override. Root `check` acquires JVM tests as modules land. |
+| Standalone iOS and direct Gateway | `npm run build:ios`, `sh ios/Gateway/SDK/prepare-mentra.sh` and both [unsigned Xcode simulator commands](04-clients-devices.md#test-inventory-and-exit-criteria) | Both passed from a clean Git archive on macOS 26.4, Xcode 26.6 (17F113), iOS simulator runtime 26.5, Node 24.14.1 and npm 11.11.0. No physical actions or pairing exercised. |
+| GitHub CI | [Workflow](../../.github/workflows/ci.yml) | Runs for pushes to `main` and `v2.0`, and pull requests. Ubuntu 24.04, macOS 26, Node 24.21.0 with its bundled npm, Python 3.14.8, Temurin 17.0.20.1+1, Xcode 26.6 and pinned action revisions. |
+
+The wrapper distribution and the checked-in wrapper JAR were verified against Gradle's published SHA-256 values. V2 JVM modules follow the approved layout under `shared/core` and `services/server`. The existing Android build retains its Android Kotlin 2.1.21 and SDK 36 pins. The first Kotlin modules will introduce the version catalog. [Gradle wrapper verification](https://docs.gradle.org/current/userguide/gradle_wrapper.html) · [GitHub macOS runner image](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md)
+
+Baseline tooling and fixture changes are in the `WP-00` commit. For the exact Git revision run `git log -1 --format=%H -- fixtures/v2/generate.py`. Native simulator results are from before those changes. The local v1 apps remain the compatibility reference. [Historical V1 release evidence](../contributing/release.md)
+
+## Open decisions and exact next action
+
+Kavita version strings differ from container tags. The official Docker Hub tag `jvmilazz0/kavita:0.9.1` resolves to index `sha256:31181a32f0dda73cae68721867028a7253d57881b58bea5754cd9e578e75421a` and booted as `v0.9.1.4`. The amd64 image label reports source revision `d77d956b9551227d8be2ee488b08f14aa3a341e5`, which differs from the GitHub tag target. Pin the digest and hash OpenAPI at this **image revision**. Seed a fresh container via the public register, library, scan and invite/confirm APIs, resolve its IDs dynamically, and verify Bob's denied Alice-only asset and the viewer's denied acquisition after successful browse. Then test resource-to-page mapping and enable coarse sync only if the required vectors pass. [Published Docker instructions](https://wiki.kavitareader.com/installation/docker/) · [Image-revision API schema](https://github.com/Kareadita/Kavita/blob/d77d956b9551227d8be2ee488b08f14aa3a341e5/openapi.json)

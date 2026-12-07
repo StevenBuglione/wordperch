@@ -4,6 +4,8 @@ Start with one household, one unmodified Kavita instance and two readers who can
 
 This directory is the implementation brief on `v2.0`. Its baseline is [main at da09aca](https://github.com/StevenBuglione/wordperch/commit/da09aca9faae7f30a82599a149cb63c13997bbe0), inspected December 7, 2026. The contracts, tasks, commands labeled **target** and release gates describe work to build. A passing baseline test, an upstream feature or a proposed architecture does not certify a v2 capability. Record tested releases and actual results alongside the implementation.
 
+For implemented work, verification results and the next packet, see the [implementation status](IMPLEMENTATION_STATUS.md).
+
 ## How to use this plan
 
 | Read | What the engineer should take away |

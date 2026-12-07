@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "title": "The Glass Harbor",
+  "resources": [
+    {
+      "file": "chapter-1.xhtml",
+      "canonicalText": "A📖 red bird\n\nThe bell rang. Don’t turn.",
+      "sections": [
+        {"id": "arrival", "label": "Arrival", "paragraphs": ["A📖   red\tbird"]},
+        {"id": "bell", "label": "The bell", "paragraphs": ["The bell rang. Don’t turn."]}
+      ]
+    },
+    {
+      "file": "blank.xhtml",
+      "canonicalText": "",
+      "sections": []
+    },
+    {
+      "file": "chapter-3.xhtml",
+      "canonicalText": "The bell rang. Café. שלום. 👩‍🚀.\n\nThe keeper is ORCHID-DELTA.",
+      "sections": [
+        {"id": "return", "label": "Return", "paragraphs": ["The bell rang. Café. שלום. 👩‍🚀."]},
+        {"id": "reveal", "label": "The keeper", "paragraphs": ["The keeper is ORCHID-DELTA."]}
+      ]
+    }
+  ],
+  "anchors": [
+    {"file": "chapter-1.xhtml", "startUtf16": 1, "endUtf16": 3, "quote": "📖"},
+    {"file": "chapter-1.xhtml", "startUtf16": 4, "endUtf16": 7, "quote": "red", "v1GlobalOffset": 4, "v1LegacyIndex": 1},
+    {"file": "chapter-1.xhtml", "startUtf16": 14, "endUtf16": 28, "quote": "The bell rang.", "v1GlobalOffset": 13, "v1LegacyIndex": 3},
+    {"file": "chapter-3.xhtml", "startUtf16": 0, "endUtf16": 14, "quote": "The bell rang.", "v1GlobalOffset": 41, "v1LegacyIndex": 8},
+    {"file": "chapter-3.xhtml", "startUtf16": 15, "endUtf16": 20, "quote": "Café"},
+    {"file": "chapter-3.xhtml", "startUtf16": 22, "endUtf16": 26, "quote": "שלום"},
+    {"file": "chapter-3.xhtml", "startUtf16": 28, "endUtf16": 33, "quote": "👩‍🚀"}
+  ],
+  "invalidOffsets": [{"file": "chapter-1.xhtml", "at": 2}, {"file": "chapter-3.xhtml", "at": 29}],
+  "coverage": {
+    "chapterOneEndUtf16": 40,
+    "isolatedSeek": {"file": "chapter-3.xhtml", "at": 44},
+    "concealedMarker": "ORCHID-DELTA",
+    "concealedAsset": "test-late-art"
+  }
+}

@@ -29,3 +29,6 @@ __pycache__/
 
 # Local TV design review contains the reader's real covers, vault notes and boards.
 docs/tv-redesign/pen/local-library/
+
+.gradle/
+.kotlin/

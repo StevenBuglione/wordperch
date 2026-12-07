@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "libraries": [
+    {"name": "Shared", "fixturePath": "library/Shared", "items": ["original", "duplicate"]},
+    {"name": "Alice Private", "fixturePath": "library/Alice Private", "items": ["collision"]},
+    {"name": "Bob Private", "fixturePath": "library/Bob Private", "items": ["bob"]}
+  ],
+  "readers": {
+    "alice": {"browse": ["original", "duplicate", "collision"], "download": ["original", "duplicate", "collision"]},
+    "bob": {"browse": ["original", "duplicate", "bob"], "download": ["original", "duplicate", "bob"]},
+    "viewer": {"browse": ["original", "duplicate"], "download": []}
+  },
+  "replacement": {"item": "original", "file": "revisions/Harbor.epub"},
+  "secondInstallation": {"seedSameLibraries": true, "independentGrantsAndIdentity": true}
+}
