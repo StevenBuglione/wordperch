@@ -281,13 +281,11 @@
   overflow-x: auto;
   scrollbar-width: none;
   scroll-padding-inline: var(--gutter);
-  scroll-snap-type: x proximity;
 }
 .wp-row::-webkit-scrollbar {
   display: none;
 }
 .wp-row > button {
-  scroll-snap-align: start;
   flex-shrink: 0;
   min-width: 0;
   background: transparent;
@@ -304,7 +302,7 @@
 }
 .wp-row small,
 .wp-row .wp-teaser {
-  font-size: 0.87em;
+  font-size: 0.91em;
   line-height: 1.35;
   color: #bdbdc0;
   font-weight: 470;
@@ -515,25 +513,10 @@
 }
 
 .wp-chapterbar {
-  position: sticky;
-  top: -1px;
-  z-index: 2;
-  background: #0b0c0ef7;
   padding: 0.3em 0;
 }
 .wp-chapterbar > b {
   display: none;
-  text-align: center;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  font:
-    600 1.15em "Wordperch Display",
-    Georgia,
-    serif;
-}
-.wp-chapterbar.wp-pinned > b {
-  display: block;
-  margin: 0.2em 0 0.45em;
 }
 #browse
   .wp-row
@@ -550,8 +533,8 @@
 }
 
 .wp-locator {
-  position: absolute;
-  z-index: 2;
+  position: fixed;
+  z-index: 5;
   top: 1.25em;
   left: var(--gutter);
 }
@@ -564,15 +547,17 @@
   backdrop-filter: blur(18px);
 }
 #browse .wp-menubutton:focus-visible,
-#browse .wp-destination:focus-visible {
+#browse .wp-destination:focus {
   color: #121315;
   background: #faf9f5;
   outline: 0;
 }
 .wp-drawer {
   position: fixed;
-  inset: 0 auto 0 var(--gutter);
-  margin: auto 0;
+  inset: 1.25em auto auto var(--gutter);
+  margin: 0;
+  max-height: calc(100dvh - 2.5em);
+  overflow: auto;
   width: clamp(200px, 22vw, 340px);
   height: fit-content;
   padding: 1em;
@@ -584,7 +569,7 @@
   backdrop-filter: blur(28px);
 }
 .wp-drawer::backdrop {
-  background: #08090b65;
+  background: #08090b48;
 }
 .wp-drawerbrand {
   display: block;
@@ -702,4 +687,114 @@
 .wp-shortcuts input:focus-visible {
   outline: 3px solid white;
   outline-offset: 2px;
+}
+
+#browse .wp-drawer[open] {
+  animation: wp-menu-open 160ms ease-out;
+}
+@keyframes wp-menu-open {
+  from {
+    opacity: 0;
+    transform: translateX(-0.5em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+#browse .wp-menubutton::before {
+  content: "";
+  display: inline-block;
+  width: 0.35em;
+  height: 0.35em;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  margin: 0 0.7em 0.15em 0;
+}
+#browse .wp-empty {
+  margin: 0.8em var(--gutter) 1.5em;
+  color: #c4c6cc;
+  max-width: 42em;
+}
+#browse .wp-contents-head {
+  padding: 5em var(--gutter) 1.5em;
+  background: linear-gradient(150deg, #272b31, #0b0c0e 62%);
+}
+#browse .wp-contents-head h1 {
+  font:
+    500 clamp(40px, 5vw, 100px)/1.02 "Wordperch Display",
+    serif;
+  letter-spacing: -0.04em;
+}
+.wp-contents {
+  max-width: 49em;
+  gap: 0.25em;
+}
+#browse .wp-contents button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  border-radius: 0.55em;
+  min-height: 2.8em;
+  padding: 0.6em 0.9em;
+  background: #181a20;
+}
+#browse .wp-contents button[aria-current] {
+  box-shadow: inset 3px 0 #dac7a7;
+}
+#browse .wp-contents button:focus-visible {
+  color: #17191d;
+  background: #f4f2ee;
+  outline: 0;
+}
+#browse .wp-contents small {
+  font-size: 0.73em;
+  opacity: 0.8;
+  flex-shrink: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  #browse *,
+  #browse .wp-drawer[open] {
+    animation: none;
+    transition: none;
+  }
+}
+
+.wp-locator {
+  pointer-events: none;
+}
+.wp-menubutton {
+  pointer-events: auto;
+}
+#browse .wp-row > button {
+  scroll-margin-block: 0;
+}
+.wp-episodeplain {
+  display: grid;
+  place-items: center;
+  background: #22272e;
+  padding: 0.85em;
+}
+.wp-episodeplain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, #101218d9, #1012187d);
+}
+.wp-episodeplain b {
+  position: relative;
+  z-index: 1;
+  line-height: 1.25;
+  text-align: center;
+  font-size: 1.1em;
+  color: #faf7f1;
+  text-wrap: balance;
+}
+.wp-plainhero.wp-collectionhero > img {
+  right: 7%;
+  width: 32%;
+  padding: 3.75% 0;
+  object-fit: contain;
 }

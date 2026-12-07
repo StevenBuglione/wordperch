@@ -1,10 +1,29 @@
 import { makeBrowse, moveBrowse } from "./browse.js";
 
 const root = document.querySelector("#browse");
-let catalog, show, route, jump, focusKey;
+let catalog, show, route, jump;
 const visited = new Map();
+const storagePrefix = "wordperch.tv.navigation.";
+function rememberScreen() {
+  if (!route || !show) return;
+  const snapshot = show.capture();
+  if (!snapshot.focus) snapshot.focus = restoreScreen()?.focus;
+  visited.set(route, snapshot);
+  try {
+    localStorage.setItem(storagePrefix + route, JSON.stringify(snapshot));
+  } catch {}
+}
+function restoreScreen() {
+  if (visited.has(route)) return visited.get(route);
+  try {
+    return JSON.parse(localStorage.getItem(storagePrefix + route));
+  } catch {
+    return null;
+  }
+}
 
 function go(destination) {
+  rememberScreen();
   Wordperch.open(destination, Number.isInteger(jump) ? jump : -1);
   jump = undefined;
 }
@@ -16,7 +35,6 @@ window.wordperchRender = function (data) {
       catalog,
       go,
       (key) => {
-        focusKey = key;
         const current = document.activeElement;
         Wordperch.focus(
           (
@@ -39,23 +57,27 @@ window.wordperchRender = function (data) {
     catalog.saved = data.catalog.saved;
     for (const book of catalog.books) show.update(book);
   }
-  if (route) visited.set(route, { focus: focusKey, scroll: root.scrollTop });
+  rememberScreen();
   route = data.route;
-  if (data.query !== undefined) catalog.query = data.query;
-  const old = visited.get(route);
-  show(route, old?.focus, undefined, old?.scroll);
+  const old = restoreScreen();
+  if (data.query !== undefined) {
+    catalog.query = data.query;
+    if (old) old.query = data.query;
+  }
+  show(route, old?.focus, undefined, old?.scroll, old);
 };
 window.wordperchBack = function () {
-  if (root.querySelector("dialog[open]")) {
-    document.activeElement?.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "Escape",
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
-  } else if (route === "Home") show?.openDrawer();
+  if (show?.closeDrawer()) return;
+  if (route === "Home") show?.openDrawer();
   else go("Back");
+};
+window.wordperchRestoreFocus = function () {
+  const preferred = restoreScreen()?.focus;
+  if (!preferred || document.activeElement?.dataset.focus) return;
+  const target = [...root.querySelectorAll("[data-focus]")].find(
+    (node) => node.dataset.focus === preferred,
+  );
+  target?.focus({ preventScroll: true });
 };
 document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented) return;
@@ -65,7 +87,12 @@ document.addEventListener("keydown", (event) => {
     window.wordperchBack();
     return;
   }
-  if (input && !["ArrowDown", "ArrowUp"].includes(event.key)) return;
+  const select = document.activeElement?.tagName === "SELECT";
+  if (
+    (input && !["ArrowDown", "ArrowUp"].includes(event.key)) ||
+    (select && event.key === "Enter")
+  )
+    return;
   const directions = {
     ArrowLeft: [-1, 0],
     ArrowRight: [1, 0],

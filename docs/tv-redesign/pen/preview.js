@@ -201,7 +201,7 @@ function resolved(r) {
   if (r === "Boards" && savedBoard) return "Boards saved";
   return r;
 }
-function go(next, restore = "", push = true, scroll) {
+function go(next, restore = "", push = true, scroll, snapshot) {
   closeReader();
   next = resolved(next);
   const board = boards.get(next);
@@ -212,6 +212,7 @@ function go(next, restore = "", push = true, scroll) {
       id: currentId,
       query,
       scroll: browseRoot.hidden ? undefined : browseRoot.scrollTop,
+      snapshot: browseRoot.hidden ? undefined : showBrowse?.capture(),
     });
   clearTimeout(previewTimer);
   clearTimeout(captionTimer);
@@ -238,7 +239,8 @@ function go(next, restore = "", push = true, scroll) {
       (restore && rail.cards.find((c) => c.id === restore)) ||
       (!restore && rail.cards[0])
     )?.metadata.episode;
-  const browsing = showBrowse && showBrowse(next, restore, episode, scroll);
+  const browsing =
+    showBrowse && showBrowse(next, restore, episode, scroll, snapshot);
   document.body.classList.toggle("in-browse", !!browsing);
   if (browsing) {
     controls.replaceChildren();
@@ -393,8 +395,8 @@ function back() {
   }
   const prior = history.pop();
   if (prior) {
-    go(prior.route, prior.id, false, prior.scroll);
-    if (route === "Search" && prior.query) {
+    go(prior.route, prior.id, false, prior.scroll, prior.snapshot);
+    if (route === "Search" && prior.query && browseRoot.hidden) {
       query = prior.query;
       showResults(prior.id);
     }
@@ -562,7 +564,11 @@ searchBox.querySelector("form").onsubmit = (e) => {
 searchBox.querySelector("[value=cancel]").onclick = () => searchBox.close();
 document.addEventListener("keydown", (e) => {
   if (searchBox.open || $("#review").open || readerKey(e)) return;
-  if (document.activeElement?.matches("#browse input,#browse select") && ["ArrowLeft","ArrowRight","Backspace","Enter"].includes(e.key)) return;
+  if (
+    document.activeElement?.matches("#browse input,#browse select") &&
+    ["ArrowLeft", "ArrowRight", "Backspace", "Enter"].includes(e.key)
+  )
+    return;
   const arrows = {
     ArrowLeft: [-1, 0],
     ArrowRight: [1, 0],

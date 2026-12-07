@@ -13,8 +13,6 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.Canvas
@@ -48,6 +46,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -184,7 +183,10 @@ private fun Workspace(initialAddress: String, initialToken: String, testConnecti
         active = null; board = null; reading = null; readerEdition = null; portrait = null; searching = false
         settings = false; assistant = false; menu = false; pendingRead = null
     }
-    fun webBack() { changeWeb(webHistory.removeLastOrNull() ?: "Home", false) }
+    fun webBack() {
+        reply = ""
+        changeWeb(webHistory.removeLastOrNull() ?: "Home", false)
+    }
     var edition by remember(requestedBook?.id, gateway) { mutableStateOf<TvEdition?>(null) }
     var loadedEditionId by remember(gateway) { mutableStateOf<String?>(null) }
     var editionError by remember(requestedBook?.id, gateway) { mutableStateOf(false) }
@@ -327,7 +329,7 @@ private fun Workspace(initialAddress: String, initialToken: String, testConnecti
                 portrait != null -> portrait = null
                 boardSource -> boardSource = false
                 webRoute != null -> webBack()
-                else -> closePage()
+                else -> backFromNative()
             }
             "step" -> board?.let {
                 if (!result.has("guideId") || (result.getString("guideId") == it.id && result.optInt("fromStep") == node && !boardSource))
@@ -390,17 +392,17 @@ private fun Workspace(initialAddress: String, initialToken: String, testConnecti
         when {
             settings -> settingsFocus.requestFocus()
             assistant -> micFocus.requestFocus()
-            active != null || board != null -> primaryFocus.requestFocus()
+            active != null || board != null || tab == "Session" -> primaryFocus.requestFocus()
         }
     }
 
-    BackHandler(!useWeb && !menu && reading == null && portrait == null && (searching || settings || assistant || active != null || board != null || query.isNotEmpty() || reply.isNotBlank())) {
+    BackHandler(!useWeb && !menu && reading == null && portrait == null && (searching || settings || assistant || active != null || board != null || query.isNotEmpty() || reply.isNotBlank() || (tab == "Session" && webHistory.isNotEmpty()))) {
         when {
             settings -> { if (webHistory.isNotEmpty()) webBack() else settings = false }
-            assistant -> { if (webHistory.isNotEmpty()) webBack() else assistant = false }
-            reply.isNotBlank() -> reply = ""
+            assistant -> { if (tab != "Session" && webHistory.isNotEmpty()) webBack() else assistant = false }
             boardSource -> boardSource = false
-            active != null || board != null -> backFromNative()
+            active != null || board != null || (tab == "Session" && webHistory.isNotEmpty()) -> backFromNative()
+            reply.isNotBlank() -> reply = ""
             searching -> { searching = false; query = "" }
             else -> query = ""
         }
@@ -410,13 +412,6 @@ private fun Workspace(initialAddress: String, initialToken: String, testConnecti
         Box(Modifier.fillMaxSize().background(ink)) {
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxWidth().weight(1f)) {
-                val visibleActivity = imageActivity?.takeUnless { it.id == hiddenImageActivity }
-                AnimatedVisibility(visibleActivity != null, enter = fadeIn(tween(180)) + expandVertically(tween(220)),
-                    exit = fadeOut(tween(120)) + shrinkVertically(tween(180))) {
-                    if (visibleActivity != null) {
-                        ImageProgress(visibleActivity) { hiddenImageActivity = visibleActivity.id }
-                    }
-                }
                 if (useWeb) {
                     val currentEdition = edition
                     val webState = remember(webRoute, webQuery, books, continued?.id, currentEdition, notes, boards, reading) {
@@ -437,31 +432,36 @@ private fun Workspace(initialAddress: String, initialToken: String, testConnecti
                     .padding(horizontal = if (edgeToEdge) 0.dp else 34.dp)
                     .padding(top = if (edgeToEdge) 0.dp else 65.dp, bottom = 26.dp)) {
                 when {
-                    settings -> Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Heading("Connect your library", "Use the same Wordperch gateway as your phone and glasses.")
-                        Edit("Gateway address", address, { address = it }, Modifier.focusRequester(settingsFocus))
-                        Edit("Access key, if configured", token, { token = it }, secret = true)
+                    settings -> Column(Modifier.widthIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+                        DetailTitle("SETTINGS", "Library connection", "Use the same gateway as Wordperch on your phone and glasses.")
+                        Spacer(Modifier.height(8.dp))
+                        Edit("Gateway address", address, { address = it })
+                        Edit("Access key", token, { token = it }, secret = true)
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Action("Connect", selected = true) {
+                            Action("Connect", Modifier.focusRequester(settingsFocus), selected = true) {
                                 runCatching { Gateway(address, token) }
                                     .onSuccess { server ->
                                         connected = false
                                         gateway = server
                                         rememberAddress(address)
-                                        settings = false
+                                        changeWeb("Home", false)
                                     }
                                     .onFailure { dataError = it.message ?: "Check the gateway URL." }
                             }
-                            Action("Cancel") { settings = false }
+                            Action("Cancel") { if (webHistory.isNotEmpty()) webBack() else settings = false }
                         }
                         if (dataError.isNotBlank()) Label(dataError, 16, brass)
                     }
-                    assistant -> Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
-                        Heading("Control from your glasses", "Open Wordperch on your Even G2 and talk to Jeff there.")
-                        Label("“Show my notebook on the TV.”", 23, cream)
-                        Label("“On the TV, walk me through what I just read.”", 23, cream)
-                        Label("“On the TV, go to the next step.”", 23, cream)
-                        Action("Back", modifier = Modifier.focusRequester(micFocus)) { if (webHistory.isNotEmpty()) webBack() else assistant = false }
+                    assistant -> Column(Modifier.widthIn(max = 750.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+                        DetailTitle("EVEN G2", "Talk to Jeff", "Open Wordperch on your glasses and start a conversation with Jeff.")
+                        Column(Modifier.fillMaxWidth().clip(round).background(panel).padding(22.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Label("TRY SAYING", 12, brass, tracked = true)
+                            Label("“Show my notebook on the TV.”", 23, cream)
+                            Label("“Walk me through what I just read on the TV.”", 23, cream)
+                            Label("“Go to the next step on the TV.”", 23, cream)
+                        }
+                        Action("Back", modifier = Modifier.focusRequester(micFocus)) { if (tab != "Session" && webHistory.isNotEmpty()) webBack() else assistant = false }
                     }
                     board != null -> {
                         val shown = board!!
@@ -508,14 +508,18 @@ private fun Workspace(initialAddress: String, initialToken: String, testConnecti
                             var showingSource by remember(item.id) { mutableStateOf(false) }
                             val body = if (showingSource) item.quote else item.noteBody.ifBlank { "This recording has no transcript. The source passage is saved with the note." }
                             val pages = remember(body) { pageText(body, 430) }
-                            Label("NOTEBOOK", 12, green, tracked = true)
+                            Label("NOTEBOOK", 12, brass, tracked = true)
                             Spacer(Modifier.height(5.dp))
-                            Heading(item.noteTitle, listOf(item.title, item.detail).filter(String::isNotBlank).joinToString("   ·   "))
-                            Spacer(Modifier.height(18.dp))
-                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(panel).padding(24.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Label(if (showingSource) "SOURCE PASSAGE" else "READING NOTE", 12, green, tracked = true)
-                                    Label(pages[page.coerceAtMost(pages.lastIndex)], 23, cream, lineSp = 33)
+                            Text(item.noteTitle, fontFamily = FontFamily.Serif, fontSize = 42.sp, lineHeight = 48.sp,
+                                color = cream, modifier = Modifier.widthIn(max = 810.dp))
+                            Spacer(Modifier.height(5.dp))
+                            Label(listOf(item.title, item.detail).filter(String::isNotBlank).joinToString("   ·   "), 17, pale)
+                            Spacer(Modifier.height(22.dp))
+                            Column(Modifier.widthIn(max = 795.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                .background(panel).padding(25.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (showingSource) Label("SOURCE PASSAGE", 12, brass, tracked = true)
+                                Text(pages[page.coerceAtMost(pages.lastIndex)], fontFamily = FontFamily.Serif,
+                                    color = cream, fontSize = 25.sp, lineHeight = 36.sp)
                             }
                             Spacer(Modifier.height(18.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -568,9 +572,13 @@ private fun Workspace(initialAddress: String, initialToken: String, testConnecti
                         }
                     }
                     tab == "Session" -> {
-                        Heading("Session", "Finish a chapter, then choose Chapter recap on TV in Wordperch.")
-                        Spacer(Modifier.height(14.dp))
-                        Action("How to use Jeff") { assistant = true }
+                        DetailTitle("READING SESSION", "Ready for a chapter recap",
+                            "On your glasses, choose Chapter recap on TV at the end of a chapter, or ask Jeff to walk through what you’ve read.")
+                        Spacer(Modifier.height(20.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Action("Talk to Jeff on G2", Modifier.focusRequester(primaryFocus), selected = true) { assistant = true }
+                            Action("Back", onClick = ::backFromNative)
+                        }
                     }
                     tab == "Notebook" -> {
                         val recent = remember(notes, noteSection) {
@@ -679,23 +687,31 @@ private fun Workspace(initialAddress: String, initialToken: String, testConnecti
                     connected -> "Connected to Wordperch"
                     else -> "Preview · sample data"
                 }
-                AnimatedVisibility(!assistant && reply.isNotBlank(), enter = fadeIn(), exit = fadeOut()) {
-                    Row(Modifier.fillMaxWidth().clip(round).background(lifted).padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(15.dp)) {
-                        Label("JEFF", 13, green, tracked = true)
-                        Label(reply, 16, cream, modifier = Modifier.weight(1f), lines = 2)
-                        Action("Dismiss") { reply = "" }
-                    }
-                }
                 if (!useWeb) Spacer(Modifier.height(8.dp))
                 if (loading || dataError.isNotBlank() || !connected) Label(status, 12, if (dataError.isBlank()) muted else brass, lines = 1, modifier = Modifier.padding(horizontal = 34.dp))
+            }
+        }
+        val visibleActivity = imageActivity?.takeUnless { it.id == hiddenImageActivity }
+        AnimatedVisibility(visibleActivity != null,
+            modifier = Modifier.align(Alignment.TopEnd).padding(start = 280.dp, end = 32.dp, top = 14.dp).widthIn(max = 460.dp),
+            enter = fadeIn(tween(180)), exit = fadeOut(tween(120))) {
+            visibleActivity?.let { activity -> ImageProgress(activity) { hiddenImageActivity = activity.id } }
+        }
+        AnimatedVisibility(!assistant && reply.isNotBlank(),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 32.dp, vertical = 18.dp),
+            enter = fadeIn(), exit = fadeOut()) {
+            Row(Modifier.fillMaxWidth().clip(round).background(lifted).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(15.dp)) {
+                Label("JEFF", 13, green, tracked = true)
+                Label(reply, 16, cream, modifier = Modifier.weight(1f), lines = 2)
+                Action("Dismiss") { reply = "" }
             }
         }
         if (!useWeb) Box(Modifier.align(Alignment.TopStart).padding(start = 32.dp, top = 14.dp)) {
             Action("‹   " + if (settings) "Settings" else if (assistant) "Glasses" else if (searching) "Search" else tab,
                 Modifier.focusRequester(menuFocus)) { menu = true }
         }
-        BackHandler(!useWeb && !menu && !assistant && !settings && active == null && board == null && reading == null && portrait == null && !searching && reply.isBlank() && query.isBlank()) { menu = true }
+        BackHandler(!useWeb && !menu && !assistant && !settings && active == null && board == null && reading == null && portrait == null && !searching && reply.isBlank() && query.isBlank() && (tab != "Session" || webHistory.isEmpty())) { menu = true }
         if (menu) TvNavigation(if (searching) "Search" else if (settings) "Settings" else if (assistant) "Glasses" else tab, { menu = false }) { destination ->
             menu = false
             settings = false
@@ -745,8 +761,19 @@ private fun Workspace(initialAddress: String, initialToken: String, testConnecti
 @Composable
 private fun Heading(title: String, subtitle: String) {
     Label(title, 32, heavy = true, lines = 2)
-    Spacer(Modifier.height(5.dp))
-    Label(subtitle, 17, pale, lines = 2)
+    if (subtitle.isNotBlank()) {
+        Spacer(Modifier.height(5.dp))
+        Label(subtitle, 17, pale, lines = 2)
+    }
+}
+
+@Composable
+private fun DetailTitle(section: String, title: String, detail: String) {
+    Label(section, 12, brass, tracked = true)
+    Spacer(Modifier.height(7.dp))
+    Text(title, fontFamily = FontFamily.Serif, fontSize = 45.sp, lineHeight = 51.sp, color = cream)
+    Spacer(Modifier.height(8.dp))
+    Label(detail, 19, pale, modifier = Modifier.widthIn(max = 700.dp))
 }
 
 @Composable
@@ -845,23 +872,40 @@ private fun Tile(type: String, title: String, subtitle: String, modifier: Modifi
 private fun BoardView(scene: Scene, node: Int, gateway: Gateway?, requestFocus: FocusRequester, select: (Int) -> Unit,
                       close: () -> Unit, saving: Boolean, saved: Boolean, showingSource: Boolean,
                       toggleSource: () -> Unit, pause: () -> Unit, onSave: () -> Unit) {
-    if (scene.kind == "image") {
-        Label("ILLUSTRATION", 12, green, tracked = true)
-        Spacer(Modifier.height(5.dp))
-        Label(scene.title, 32, heavy = true, lines = 2)
-        if (scene.subtitle.isNotBlank()) Label(scene.subtitle, 13, muted, lines = 2)
-    } else {
-        Heading(scene.title, scene.subtitle)
+    var imageOpen by remember(scene.id) { mutableStateOf(false) }
+    var passagePage by remember(scene.id, node, showingSource) { mutableIntStateOf(0) }
+    val guided = scene.kind in setOf("recap", "guide")
+    val current = scene.nodes.getOrNull(node)
+    val passage = if (showingSource) current?.quote.orEmpty() else current?.body.orEmpty()
+    val pages = remember(passage) { pageText(passage, 490) }
+    val kind = when (scene.kind) {
+        "image" -> "ILLUSTRATION"
+        "recap" -> "CHAPTER RECAP"
+        "characters" -> "CAST"
+        "tree" -> "RELATIONSHIPS"
+        else -> "GUIDE"
+    }
+    Label(kind, 12, brass, tracked = true)
+    Spacer(Modifier.height(5.dp))
+    Text(scene.title, fontFamily = FontFamily.Serif, fontSize = 42.sp, lineHeight = 48.sp, color = cream, maxLines = 2)
+    if (scene.subtitle.isNotBlank()) Label(scene.subtitle, 16, pale, lines = 2)
+    if (imageOpen) {
+        val dismissFocus = remember { FocusRequester() }
+        Dialog(onDismissRequest = { imageOpen = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            Box(Modifier.fillMaxSize().background(ink).padding(20.dp)) {
+                Picture(gateway, scene.image, Modifier.fillMaxSize(), description = scene.title)
+                Action("Back", Modifier.align(Alignment.BottomStart).focusRequester(dismissFocus)) { imageOpen = false }
+            }
+            LaunchedEffect(Unit) { dismissFocus.requestFocus() }
+        }
     }
     Spacer(Modifier.height(12.dp))
-    val current = scene.nodes.getOrNull(node)
     when (scene.kind) {
-        "tree", "characters" -> Tree(scene.nodes, node, select)
-        "image" -> Picture(gateway, scene.image, Modifier.fillMaxWidth().height(276.dp), description = scene.title)
-        else -> Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            scene.nodes.forEachIndexed { index, step ->
-                Action("${index + 1}  ${step.title}", selected = index == node) { select(index) }
-            }
+        "tree", "characters" -> Tree(scene.nodes, node, requestFocus, select)
+        "image" -> Picture(gateway, scene.image, Modifier.fillMaxWidth().height(305.dp), description = scene.title)
+        else -> if (current != null) {
+            Label("${node + 1} / ${scene.nodes.size}", 15, brass)
+            Label(current.title, 29, heavy = true, lines = 2, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
     }
     Spacer(Modifier.height(8.dp))
@@ -870,19 +914,31 @@ private fun BoardView(scene: Scene, node: Int, gateway: Gateway?, requestFocus: 
             val parent = scene.nodes.firstOrNull { it.id == current.parent }
             Label(listOfNotNull(current.relationship.replaceFirstChar { it.uppercase() }, parent?.title).joinToString(" · "), 17, cream)
         }
-        if (showingSource && current.quote.isNotBlank()) Label("“${current.quote}”", 19, cream, lines = 7)
-        else Label(current.body, 19, pale, lines = 5)
+        if (passage.isNotBlank()) {
+            val body = pages[passagePage.coerceAtMost(pages.lastIndex)]
+            Label(if (showingSource) "“$body”" else body, 21, if (showingSource) cream else pale,
+                modifier = Modifier.widthIn(max = 830.dp), lineSp = 30)
+        }
     }
     Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Action("Back", modifier = Modifier.focusRequester(requestFocus), onClick = close)
+        if (scene.kind == "image") Action("Fullscreen", Modifier.focusRequester(requestFocus), selected = true) { imageOpen = true }
+        if (guided) Action(if (node < scene.nodes.lastIndex) "Next step" else "Start again", Modifier.focusRequester(requestFocus), selected = true) {
+            pause()
+            select(if (node < scene.nodes.lastIndex) node + 1 else 0)
+        }
+        Action("Back", modifier = if (!guided && scene.kind !in setOf("image", "tree", "characters")) Modifier.focusRequester(requestFocus) else Modifier, onClick = close)
         if (current?.quote?.isNotBlank() == true) Action(if (showingSource) "Back to explanation" else "View passage") {
             pause()
             toggleSource()
         }
         if (scene.kind == "recap") Action("Pause Jeff", onClick = pause)
-        if (scene.kind in setOf("guide", "recap") && node > 0) Action("Previous") { select(node - 1) }
-        if (scene.kind in setOf("guide", "recap") && node < scene.nodes.lastIndex) Action("Next") { select(node + 1) }
+        if (guided && node > 0) Action("Previous step") { pause(); select(node - 1) }
+        if (pages.size > 1) {
+            if (passagePage > 0) Action("Previous page") { passagePage-- }
+            if (passagePage < pages.lastIndex) Action("Next page") { passagePage++ }
+            Label("${passagePage + 1} / ${pages.size}", 15, pale, modifier = Modifier.align(Alignment.CenterVertically))
+        }
         if (gateway != null && !scene.id.startsWith("sample:")) {
             when {
                 saved -> Label("Saved to Boards", 15, green, modifier = Modifier.align(Alignment.CenterVertically))
@@ -893,7 +949,7 @@ private fun BoardView(scene: Scene, node: Int, gateway: Gateway?, requestFocus: 
 }
 
 @Composable
-private fun Tree(nodes: List<Node>, selected: Int, select: (Int) -> Unit) {
+private fun Tree(nodes: List<Node>, selected: Int, requestFocus: FocusRequester, select: (Int) -> Unit) {
     val depth = remember(nodes) {
         val lookup = nodes.associateBy { it.id }
         nodes.associate { entry ->
@@ -901,8 +957,8 @@ private fun Tree(nodes: List<Node>, selected: Int, select: (Int) -> Unit) {
         }
     }
     val rows = nodes.groupBy { depth[it.id] ?: 0 }.toSortedMap().values.toList()
-    val stepX = 155.dp
-    val stepY = 45.dp
+    val stepX = 180.dp
+    val stepY = 56.dp
     val width = stepX * (rows.maxOfOrNull { it.size } ?: 1)
     Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(4.dp)) {
         Box(Modifier.width(width).height(stepY * rows.size)) {
@@ -927,8 +983,8 @@ private fun Tree(nodes: List<Node>, selected: Int, select: (Int) -> Unit) {
                         row.forEach { entry ->
                             Box(Modifier.width(stepX), contentAlignment = Alignment.TopCenter) {
                                 val nodeIndex = nodes.indexOf(entry)
-                                val name = if (entry.relationship.isBlank()) entry.title else "${entry.title} · ${entry.relationship}"
-                                Action(name, modifier = Modifier.width(145.dp), selected = nodeIndex == selected) { select(nodeIndex) }
+                                val focus = if (nodeIndex == selected) Modifier.focusRequester(requestFocus) else Modifier
+                                Action(entry.title, modifier = focus.width(166.dp), selected = nodeIndex == selected) { select(nodeIndex) }
                             }
                         }
                     }
@@ -1026,8 +1082,8 @@ private fun TvNavigation(selected: String, close: () -> Unit, choose: (String) -
     Dialog(onDismissRequest = close, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         val window = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
         SideEffect { window?.setDimAmount(.25f) }
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
-            Column(Modifier.padding(start = 20.dp).width(212.dp).clip(RoundedCornerShape(22.dp))
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
+            Column(Modifier.padding(start = 32.dp, top = 14.dp).width(212.dp).clip(RoundedCornerShape(22.dp))
                 .background(Color(0xf026282b)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Label("Wordperch", 22, heavy = true, modifier = Modifier.padding(start = 9.dp, bottom = 8.dp))
                 (listOf("Search") + tabs + listOf("Glasses", "Settings")).forEach { name ->
@@ -1261,6 +1317,12 @@ private fun WordReader(book: TvEdition, section: TvSection, gateway: Gateway, re
     var failed by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
     val focus=remember { FocusRequester() }
+    val backFocus = remember { FocusRequester() }
+    var wordSize by remember { mutableIntStateOf(prefs.getInt("displayWordSize", 58).coerceIn(34, 84)) }
+    fun resize(amount: Int) {
+        wordSize = (wordSize + amount).coerceIn(34, 84)
+        prefs.edit().putInt("displayWordSize", wordSize).apply()
+    }
     val openedAt = remember { System.currentTimeMillis() }
     var dirty by remember { mutableStateOf(false) }
     val next = book.sections.firstOrNull { it.start == section.end }
@@ -1339,49 +1401,73 @@ private fun WordReader(book: TvEdition, section: TvSection, gateway: Gateway, re
     val latestSave by rememberUpdatedState({save()})
     DisposableEffect(Unit){onDispose { latestSave() }}
     Dialog(onDismissRequest={save();close()},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)){
-        Box(Modifier.fillMaxSize().background(Color(0xff0a0c0f)).padding(32.dp)) {
+        Box(Modifier.fillMaxSize().background(Color(0xff0a0c0f)).padding(horizontal = 40.dp, vertical = 28.dp)) {
             if(words.isNotEmpty()){
                 val w=words[index]
                 androidx.compose.ui.layout.Layout(content={
-                    listOf(w.left,w.pivot,w.right).forEachIndexed { i,t -> Text(t,color=cream,fontSize=58.sp,
+                    listOf(w.left,w.pivot,w.right).forEachIndexed { i,t -> Text(t,color=cream,fontSize=wordSize.sp,
                         fontWeight=if(i==1) FontWeight.Bold else FontWeight.Normal,fontFamily=FontFamily.Serif,maxLines=1,softWrap=false) }
                 },modifier=Modifier.align(Alignment.Center).fillMaxWidth()){measurables,constraints->
-                    val pieces=measurables.map { it.measure(constraints.copy(minWidth=0)) }
-                    val mid=(constraints.maxWidth-pieces[1].width)/2
-                    layout(constraints.maxWidth,pieces.maxOf { it.height }) {
-                        pieces[0].place(mid-pieces[0].width,0);pieces[1].place(mid,0);pieces[2].place(mid+pieces[1].width,0)
+                    val pieces = measurables.map { it.measure(constraints.copy(minWidth = 0)) }
+                    val center = pieces[1].width
+                    val height = pieces.maxOf { it.height }
+                    val naturalWidth = (center + 2 * maxOf(pieces[0].width, pieces[2].width)).coerceAtLeast(1)
+                    val scale = (constraints.maxWidth.toFloat() / naturalWidth).coerceAtMost(1f)
+                    val mid = (constraints.maxWidth - center) / 2
+                    val origins = listOf(mid - pieces[0].width, mid, mid + center)
+                    layout(constraints.maxWidth, height) {
+                        pieces.forEachIndexed { i, piece ->
+                            val left = constraints.maxWidth / 2f + scale * (origins[i] - constraints.maxWidth / 2f)
+                            piece.placeWithLayer(left.toInt(), 0) {
+                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, .5f)
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                        }
                     }
                 }
             }
             if(!playing){
-                Column(Modifier.align(Alignment.TopStart)){Label(section.label,22,heavy=true)
+                Column(Modifier.align(Alignment.TopStart), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Label(book.title.uppercase(), 12, brass, tracked = true)
+                    Label(section.label, 25, heavy = true)
                     if(words.isNotEmpty()) {
                         val minutes = (section.end - block.start - index - 1 + speed - 1) / speed
                         val bookMinutes = (book.count - block.start - index - 1 + speed - 1) / speed
                         Label("${(block.start+index+1)*100/book.count}% read   ·   $minutes min left in chapter   ·   $bookMinutes min left in book",15,pale)
                     }}
             }
-            Column(Modifier.align(Alignment.BottomStart)){
-                if(failed) { Label("Couldn’t open this chapter.",18);Action("Retry"){retry++} }
-                if(words.isEmpty() && !failed)Label("Opening chapter…",18)
-                if(!playing) Label(if(block.start + index + 1 == section.end && words.isNotEmpty()) "Chapter complete" else "$speed WPM",16,pale)
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    if(playing){
-                        Box(Modifier.size(1.dp).focusRequester(focus).clickable { playing=false;save() })
-                    }else{
-                        val finished = words.isNotEmpty() && block.start + index + 1 == section.end
-                        Action(if (!finished) "Read" else if (next != null) "Next chapter" else "Read again", Modifier.focusRequester(focus)) {
+            if (playing) {
+                Box(Modifier.align(Alignment.BottomStart).size(1.dp).focusRequester(focus)
+                    .clickable { playing = false; save() }
+                    .semantics { contentDescription = "Pause reading" })
+            } else Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                val finished = words.isNotEmpty() && block.start + index + 1 == section.end
+                val progress = (block.start + index + 1).toFloat() / book.count.coerceAtLeast(1)
+                if (words.isNotEmpty()) Box(Modifier.fillMaxWidth().height(3.dp).clip(round).background(panel)) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0f, 1f)).background(brass))
+                }
+                Label(when { failed -> "Couldn’t open this chapter."; words.isEmpty() -> "Opening chapter…"; finished -> "Chapter complete"; else -> "$speed WPM" }, 16, pale)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (failed) Action("Retry", Modifier.focusRequester(focus), selected = true) { retry++ }
+                    else if (words.isNotEmpty()) {
+                        Action(if (!finished) "Read" else if (next != null) "Next chapter" else "Read again", Modifier.focusRequester(focus), selected = true) {
                             if (finished && next != null) { save(); nextChapter(next) }
                             else if (finished) { restarting = true; index = 0; blockIndex = 0; retry++ }
-                            else if (words.isNotEmpty()) { playing = true; dirty = true }
+                            else { playing = true; dirty = true }
                         }
-                        Action("Slower"){speed=(speed-25).coerceAtLeast(100);dirty=true;save()}
-                        Action("Faster"){speed=(speed+25).coerceAtMost(2400);dirty=true;save()}
-                        Action("Back"){save();close()}
+                        Action("Slower") { speed=(speed-25).coerceAtLeast(100); dirty=true; save() }
+                        Action("Faster") { speed=(speed+25).coerceAtMost(2400); dirty=true; save() }
+                        Action("Smaller text") { resize(-4) }
+                        Action("Larger text") { resize(4) }
                     }
+                    Action("Back", Modifier.focusRequester(backFocus)) { save(); close() }
                 }
             }
         }
-        LaunchedEffect(playing){focus.requestFocus()}
+        LaunchedEffect(playing, failed, words.isNotEmpty()) {
+            if (playing || failed || words.isNotEmpty()) focus.requestFocus() else backFocus.requestFocus()
+        }
     }
 }

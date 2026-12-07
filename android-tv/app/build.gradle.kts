@@ -27,8 +27,8 @@ android {
         applicationId = "com.wordperch.tv"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.2.0"
+        versionCode = 5
+        versionName = "0.2.1"
     }
     sourceSets["main"].assets.srcDir(sharedTvUi.map { it.destinationDir })
     buildFeatures {

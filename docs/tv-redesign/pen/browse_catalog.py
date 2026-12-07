@@ -39,7 +39,7 @@ def browse_catalog(library, notes, boards, resume, assets, readers, asset_dir):
                 bookmark=matched,
                 current=resume.get("chapter", "") if matched else "",
                 parts=(reader.get("guide") or {}).get("parts", []),
-                sections=[{"title": s["title"], "start": s["start"]} for s in reader["sections"]],
+                sections=[{"title": s["title"], "start": s["start"], "frontMatter": s["frontMatter"]} for s in reader["sections"]],
                 feature=feature or hero.get("asset") or "",
                 backdrop=hero.get("asset") or "",
                 people=[

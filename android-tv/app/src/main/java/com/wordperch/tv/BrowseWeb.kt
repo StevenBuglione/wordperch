@@ -48,6 +48,7 @@ internal fun BrowseWeb(gateway: Gateway, state: String, backEnabled: Boolean,
             layoutParams = android.view.ViewGroup.LayoutParams(-1, -1)
             setBackgroundColor(android.graphics.Color.rgb(11, 12, 14))
             settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
             isVerticalScrollBarEnabled = false
             settings.allowContentAccess = false
             settings.allowFileAccess = false
@@ -81,7 +82,14 @@ internal fun BrowseWeb(gateway: Gateway, state: String, backEnabled: Boolean,
             }
             setOnKeyListener { _, key, event ->
                 if (key == KeyEvent.KEYCODE_DPAD_CENTER) {
-                    if (event.action == KeyEvent.ACTION_UP) evaluateJavascript("document.activeElement?.click()", null)
+                    if (event.action == KeyEvent.ACTION_UP) evaluateJavascript(
+                        "document.activeElement?.matches('button') ? (document.activeElement.click(), true) : false"
+                    ) { handled ->
+                        if (handled == "false") {
+                            dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+                            dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+                        }
+                    }
                     true
                 } else false
             }
@@ -94,7 +102,12 @@ internal fun BrowseWeb(gateway: Gateway, state: String, backEnabled: Boolean,
     LaunchedEffect(browser, pageLoad, state) {
         if (pageLoad > 0) browser.evaluateJavascript("window.wordperchRender($state)") { rendered() }
     }
-    LaunchedEffect(browser, backEnabled) { if (backEnabled) browser.requestFocus() }
+    LaunchedEffect(browser, backEnabled) {
+        if (backEnabled) {
+            browser.requestFocus()
+            browser.postDelayed({ browser.evaluateJavascript("window.wordperchRestoreFocus?.()", null) }, 160)
+        }
+    }
     BackHandler(backEnabled) { browser.evaluateJavascript("window.wordperchBack()", null) }
     DisposableEffect(browser) {
         onDispose { browser.removeJavascriptInterface("Wordperch"); browser.destroy() }
@@ -119,7 +132,7 @@ internal fun browseState(route: String, query: String?, books: List<Entry>, curr
                 row.put("edition", edition.edition).put("bookmark", savedIndex != null || edition.position.has("index")).put("index", savedIndex ?: estimate).put("wordCount", edition.count)
                     .put("wpm", speed ?: 300).put("current", active.label).put("feature", art(data.optString("hero")))
                     .put("backdrop", art(data.optString("backdrop")))
-                    .put("sections", JSONArray(sections.map { JSONObject().put("title", it.label).put("start", it.start) }))
+                    .put("sections", JSONArray(sections.map { JSONObject().put("title", it.label).put("start", it.start).put("end", it.end).put("frontMatter", it.frontMatter) }))
                     .put("parts", JSONArray(sections.filter { it.part.isNotEmpty() }.groupBy { it.part }.map { (part, ss) ->
                         JSONObject().put("name", part).put("chapters", JSONArray(ss.map { s -> JSONObject().put("title", s.title)
                             .put("section", s.label).put("start", s.start).put("end", s.end).put("asset", if (s.image.isBlank()) "" else "/media${s.image}").put("teaser", s.teaser) }))
