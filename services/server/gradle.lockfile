@@ -53,6 +53,7 @@ io.ktor:ktor-server-core:3.6.2=compileClasspath,runtimeClasspath,testCompileClas
 io.ktor:ktor-server-csrf-jvm:3.6.2=runtimeClasspath,testRuntimeClasspath
 io.ktor:ktor-server-csrf:3.6.2=runtimeClasspath,testRuntimeClasspath
 io.ktor:ktor-server-netty-jvm:3.6.2=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
+io.ktor:ktor-server-rate-limit-jvm:3.6.2=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 io.ktor:ktor-server-routing-openapi-jvm:3.6.2=runtimeClasspath,testRuntimeClasspath
 io.ktor:ktor-server-routing-openapi:3.6.2=runtimeClasspath,testRuntimeClasspath
 io.ktor:ktor-server-sessions-jvm:3.6.2=runtimeClasspath,testRuntimeClasspath

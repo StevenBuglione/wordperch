@@ -22,6 +22,7 @@ dependencies {
     implementation(libs.ktor.content)
     implementation(libs.ktor.json)
     implementation(libs.ktor.errors)
+    implementation(libs.ktor.rate.limit)
     implementation(libs.kotlinx.json)
     implementation(libs.sqlite)
     implementation(libs.flyway)

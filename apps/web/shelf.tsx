@@ -149,6 +149,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       if (!response.ok) {
         setError(response.status === 401 ? 'Kavita rejected that Auth Key.' :
           response.status === 403 ? 'Reader admission is closed. Contact the instance owner.' :
+          response.status === 429 ? 'Too many sign-in attempts. Wait a minute and try again.' :
           'Cannot sign in. Check the Auth Key and confirm that Kavita is reachable.')
         return
       }

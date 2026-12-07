@@ -14,6 +14,9 @@ import io.ktor.server.http.content.staticFiles
 import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.plugins.ratelimit.RateLimit
+import io.ktor.server.plugins.ratelimit.RateLimitName
+import io.ktor.server.plugins.ratelimit.rateLimit
 import io.ktor.server.request.contentType
 import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.header
@@ -37,10 +40,12 @@ import java.nio.file.Path
 import java.sql.SQLException
 import kotlin.io.path.Path
 import kotlin.system.exitProcess
+import kotlin.time.Duration.Companion.seconds
 
 private val claimFormat = Regex("[A-Za-z0-9_-]{43}")
 private const val cookieName = "wordperch-owner"
 private const val readerCookie = "wordperch-reader"
+private val readerSignInLimit = RateLimitName("reader-sign-in")
 
 internal data class WebConfig(val origins: Set<String>, val base: String, val web: Path) {
     init {
@@ -105,7 +110,17 @@ private fun run(args: Array<String>) {
 
 internal fun Application.wordperch(store: Store, config: WebConfig, setup: LibrarySetup? = null) {
     install(ContentNegotiation) { json() }
+    install(RateLimit) {
+        register(readerSignInLimit) {
+            // The initial install is single-instance and sits behind private ingress.
+            // Share a bounded installation bucket and ignore caller-controlled proxy headers.
+            rateLimiter(limit = 15, refillPeriod = 60.seconds)
+        }
+    }
     install(StatusPages) {
+        status(HttpStatusCode.TooManyRequests) { call, status ->
+            call.error(status, "request_rate_limited")
+        }
         exception<KavitaFailure> { call, error ->
             val status = when (error.reason) {
                 "upstream_key_rejected" -> HttpStatusCode.Unauthorized
@@ -236,40 +251,42 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
                 call.privateResponse()
                 call.respond(Features(2, setup?.active != null))
             }
-            post("/api/v2/auth/kavita") {
-                val library = setup?.active
-                val origin = call.request.headers[HttpHeaders.Origin]
-                if (origin == null || origin !in config.origins) {
-                    call.error(HttpStatusCode.Forbidden, "untrusted_origin")
-                    return@post
+            rateLimit(readerSignInLimit) {
+                post("/api/v2/auth/kavita") {
+                    val library = setup?.active
+                    val origin = call.request.headers[HttpHeaders.Origin]
+                    if (origin == null || origin !in config.origins) {
+                        call.error(HttpStatusCode.Forbidden, "untrusted_origin")
+                        return@post
+                    }
+                    if (library == null || !withContext(Dispatchers.IO) { store.claimed() }) {
+                        call.error(HttpStatusCode.ServiceUnavailable, "reader_unavailable")
+                        return@post
+                    }
+                    if (!call.request.contentType().match(ContentType.Application.Json)) {
+                        call.error(HttpStatusCode.UnsupportedMediaType, "expected_json")
+                        return@post
+                    }
+                    val body = call.request.receiveChannel().readBuffer(513L).readByteArray()
+                    if (body.size > 512) {
+                        call.error(HttpStatusCode.PayloadTooLarge, "request_too_large")
+                        return@post
+                    }
+                    val key = try {
+                        Json.decodeFromString<SignInRequest>(body.decodeToString(throwOnInvalidSequence = true)).key.trim()
+                    } catch (_: IllegalArgumentException) {
+                        ""
+                    }
+                    if (!key.matches(Regex("[A-Za-z0-9._~-]{8,128}"))) {
+                        call.error(HttpStatusCode.UnprocessableEntity, "invalid_key_format")
+                        return@post
+                    }
+                    val token = library.signIn(key)
+                    call.response.cookies.append(Cookie(readerCookie, token, httpOnly = true, secure = origin.startsWith("https:"),
+                        maxAge = Store.SESSION_SECONDS, path = config.base.ifEmpty { "/" }, extensions = mapOf("SameSite" to "Strict")))
+                    call.privateResponse()
+                    call.respond(library.profile(token))
                 }
-                if (library == null || !withContext(Dispatchers.IO) { store.claimed() }) {
-                    call.error(HttpStatusCode.ServiceUnavailable, "reader_unavailable")
-                    return@post
-                }
-                if (!call.request.contentType().match(ContentType.Application.Json)) {
-                    call.error(HttpStatusCode.UnsupportedMediaType, "expected_json")
-                    return@post
-                }
-                val body = call.request.receiveChannel().readBuffer(513L).readByteArray()
-                if (body.size > 512) {
-                    call.error(HttpStatusCode.PayloadTooLarge, "request_too_large")
-                    return@post
-                }
-                val key = try {
-                    Json.decodeFromString<SignInRequest>(body.decodeToString(throwOnInvalidSequence = true)).key.trim()
-                } catch (_: IllegalArgumentException) {
-                    ""
-                }
-                if (!key.matches(Regex("[A-Za-z0-9._~-]{8,128}"))) {
-                    call.error(HttpStatusCode.UnprocessableEntity, "invalid_key_format")
-                    return@post
-                }
-                val token = library.signIn(key)
-                call.response.cookies.append(Cookie(readerCookie, token, httpOnly = true, secure = origin.startsWith("https:"),
-                    maxAge = Store.SESSION_SECONDS, path = config.base.ifEmpty { "/" }, extensions = mapOf("SameSite" to "Strict")))
-                call.privateResponse()
-                call.respond(library.profile(token))
             }
             post("/api/v2/auth/logout") {
                 val library = setup?.active
