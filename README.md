@@ -1,5 +1,7 @@
 # Wordperch
 
+The [WordPerch 2.0 implementation plan](docs/v2.0/README.md) on this branch covers the proposed self-hosted architecture, migration from the current reader, and verification through release. The product and setup instructions below describe the existing implementation.
+
 Wordperch is an EPUB reader for iPhone, Even G2 glasses, and the R1 ring. Read a page on your phone or see one word at a time on your glasses. Import EPUBs or browse and download books from your own Kavita or calibre Content server. Wordperch saves downloaded books and your reading position for offline use.
 
 The [contributor handbook](docs/contributing/README.md) covers the web and iPhone readers, both glasses transports, the Android TV companion, and the library gateway. Start there for architecture, local reproduction, debugging, and release verification.

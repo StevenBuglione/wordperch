@@ -2,6 +2,8 @@
 
 Project-specific guidance for AI coding agents.
 
+For 2.0 work on this branch, start with the [WordPerch 2.0 implementation plan](docs/v2.0/README.md). It maps the agreed design to ordered work packets, migration responsibilities and release gates.
+
 Read the [contributor handbook](docs/contributing/README.md) to find the active runtime, authoritative state, debug commands, and relevant acceptance checks. Treat older audits and approved plans as design history unless the current code and verification ledger confirm the behavior. State the tested transport, build and hardware when handing off a user-facing change.
 
 <!-- ASTRYX:START -->
