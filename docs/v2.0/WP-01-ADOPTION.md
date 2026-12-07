@@ -22,10 +22,14 @@ Run `./ops/verify fixture-parity` after `npm ci`. The December 7 run passed JVM 
 | db-scheduler 16.12.0 | SQLite fetch-mode persistence, restart during a lease, guarded retry and contention under the server's WAL policy. | Keep scheduling disabled. Test JobRunr's maintained SQLite support if the first candidate fails. |
 | Even | Install a real package with one exact HTTPS origin, then verify the shared-origin pilot on two isolated tailnets and widget authorizations separately. | Keep the verified v1 package available. Qualify arbitrary private HTTPS on native and web before advertising it. |
 | T3 Code, ACP and direct harness | Bounded requests, latest reviewed credential rules, denial of tools/egress, cancellation, two-user contexts and cleanup. | Provider unavailable capability, core reader unaffected. Evaluate a narrow direct official adapter when a shared harness fails. |
-| SQLite backup and rollback | Kill/failure boundary tests with snapshot, SQLite integrity checks, referenced assets, restore and retained source. | Keep v1 data intact and avoid cutover or automated updates. |
+| SQLite backup and rollback | Database-only snapshot and integrity checks passed. Asset manifest, key restore, rollback under induced failures and retained v1 source remain open. | Keep v1 data intact and avoid cutover or automated updates. |
 
 The follow-up stock probe also created an expired Auth Key and rotated a live key using the stock APIs. Both the expired and superseded keys returned 401. A new key continued to report the same account ID. The WordPerch integration verification is documented in [WP-03](WP-03-LIBRARY.md).
 
 ## Durable scheduler
 
 The db-scheduler 16.12.0 test uses the upstream SQLite schema and polling in Fetch mode. A child JVM claims a pending task, then the test kills it. A second JVM recovers the stale lease from the same SQLite WAL database and records the task once. The database passes integrity check. Run `./gradlew :services:server:test --tests '*SchedulerRecoveryTest'`. The test uses local state and sends no provider requests. The library supplies durable wakeups. WordPerch still needs to own authorization, external attempt receipts, fencing and publication before enabling scheduled jobs. Upgrade with the crash test, a migration rehearsal and the production contention benchmark. [Upstream release and license](https://github.com/kagkarlsson/db-scheduler/releases/tag/v16.12.0) · [SQLite schema](https://github.com/kagkarlsson/db-scheduler/blob/v16.12.0/db-scheduler/src/test/resources/sqlite_tables.sql)
+
+## SQLite online snapshot
+
+`./gradlew :services:server:test --tests '*BackupRecoveryTest'` exercised the Xerial binding of SQLite’s online backup API against the active WAL database. It restored into a fresh path, verified the exact pre-change owner session and checked both SQLite integrity and foreign keys. A subsequent credential recovery remained visible only to the live source. This proves the database snapshot boundary on amd64. Full data, asset/key reconciliation and operator rollback require the later operations packet. [SQLite backup API](https://www.sqlite.org/backup.html)
