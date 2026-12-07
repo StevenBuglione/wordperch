@@ -260,19 +260,12 @@ export interface components {
             books: components["schemas"]["ShelfBook"][];
             nextPage: number | null;
         };
-        ReadingResource: {
-            href: string;
-            text: string;
-            utf16Length: number;
-            textSha256: string;
-        };
         ReadingCopy: {
             /** Format: uuid */
             editionId: string;
             title: string;
             sourceSha256: string;
             textVersion: string;
-            resources: components["schemas"]["ReadingResource"][];
         };
         CheckpointRequest: {
             href: string;
@@ -561,7 +554,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Verified text for a single readable edition */
+            /** @description Prepared edition identity */
             200: {
                 headers: {
                     [name: string]: unknown;

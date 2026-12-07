@@ -205,7 +205,7 @@ internal class Library(
                     }
                     insert.executeBatch()
                 }
-                ReadingCopy(edition, staged.second, staged.first, textVersion, staged.third)
+                ReadingCopy(edition, staged.second, staged.first, textVersion)
             }
         }
     }

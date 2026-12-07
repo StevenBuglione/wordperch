@@ -153,6 +153,9 @@ def generate(output):
             "urn:wordperch:crossing", "Night Crossing", "Fixture Author", "COPPER-MARKER"),
         "revisions/Harbor.epub": epub("urn:wordperch:harbor", READING["title"], "Fixture Author", "ORCHID-ECHO"),
     }
+    books["revisions/Night Crossing.epub"] = epub(
+        "urn:wordperch:crossing", "Night Crossing", "Fixture Author", "MINT-REVEAL"
+    )
     manifest = {}
     for name, data in books.items():
         path = output / name

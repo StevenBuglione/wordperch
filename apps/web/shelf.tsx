@@ -4,6 +4,7 @@ import { HStack, Section, VStack } from '@astryxdesign/core/Layout'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { List, ListItem } from '@astryxdesign/core/List'
+import { readSection, sectionIndex, type OpenSection } from './reading-blocks'
 import type { components } from './setup.generated'
 
 type Reader = components['schemas']['Reader']
@@ -21,7 +22,10 @@ export function ReaderShelf({ api }: { api: URL }) {
   const [shelf, setShelf] = useState<Page>()
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
-  const [copy, setCopy] = useState<Copy>()
+  const [copy, setCopy] = useState<(Copy & {sections: OpenSection[]})>()
+  const [sectionText, setSectionText] = useState('')
+  const [sectionPending, setSectionPending] = useState(false)
+  const fetchingSection = useRef<AbortController | null>(null)
   const [spine, setSpine] = useState(0)
   const [offset, setOffset] = useState(0)
   const [checkpoint, setCheckpoint] = useState<Checkpoint>()
@@ -31,7 +35,7 @@ export function ReaderShelf({ api }: { api: URL }) {
   const [opening, setOpening] = useState<string>()
   const preparation = useRef<AbortController | null>(null)
 
-  useEffect(() => () => preparation.current?.abort(), [])
+  useEffect(() => () => { preparation.current?.abort(); fetchingSection.current?.abort() }, [])
 
   useEffect(() => {
     const abort = new AbortController()
@@ -110,6 +114,8 @@ export function ReaderShelf({ api }: { api: URL }) {
       const response = await fetch(new URL('auth/logout', api), {method: 'POST'})
       if (!response.ok) throw new Error()
       preparation.current?.abort()
+      fetchingSection.current?.abort()
+      setSectionText('')
       setCopy(undefined)
       setOpening(undefined)
       setShelf(undefined)
@@ -142,27 +148,26 @@ export function ReaderShelf({ api }: { api: URL }) {
       }
       const result: Copy = await response.json()
       if (abort.signal.aborted) return
-      for (const resource of result.resources) {
-        const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(resource.text)))
-        const digest = [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('')
-        if (digest !== resource.textSha256 || resource.text.length !== resource.utf16Length) {
-          setError('The download did not match the book manifest. Try again.')
-          return
-        }
-      }
-      if (abort.signal.aborted) return
-      const progress = await fetch(new URL(`editions/${encodeURIComponent(result.editionId)}/progress`, api),
-        {signal: abort.signal})
+      const editionPath = `editions/${encodeURIComponent(result.editionId)}`
+      const [manifest, progress] = await Promise.all([
+        fetch(new URL(`${editionPath}/manifest`, api), {signal: abort.signal}),
+        fetch(new URL(`${editionPath}/progress`, api), {signal: abort.signal}),
+      ])
+      if (!manifest.ok || !progress.ok) throw new Error('Edition manifest unavailable')
+      const sections = sectionIndex(result, await manifest.json())
       const saved: Checkpoint | undefined = progress.status === 200 ? await progress.json() : undefined
+      const savedIndex = saved ? sections.findIndex(resource => resource.href === saved.href) : -1
+      const first = savedIndex >= 0 ? savedIndex : sections.findIndex(resource => resource.length > 0)
+      if (first < 0) throw new Error('No readable section')
+      const text = await readSection(api, result.editionId, sections[first], abort.signal)
       if (abort.signal.aborted) return
-      if (!progress.ok) throw new Error('Checkpoint unavailable')
-      const index = saved ? result.resources.findIndex(resource => resource.href === saved.href) : -1
-      setSpine(index >= 0 ? index : result.resources.findIndex(resource => resource.text))
-      setOffset(index >= 0 ? saved!.offset : 0)
+      setSpine(first)
+      setSectionText(text)
+      setOffset(savedIndex >= 0 ? saved!.offset : 0)
       setCheckpoint(saved)
       setSaveStatus('')
       saveRequest.current = null
-      setCopy(result)
+      setCopy({...result, sections})
     } catch {
       if (!abort.signal.aborted) setError('Could not read the downloaded text. Check the connection and try again.')
     } finally {
@@ -192,7 +197,7 @@ export function ReaderShelf({ api }: { api: URL }) {
     prefix.selectNodeContents(container)
     prefix.setEnd(range.startContainer, range.startOffset)
     const selected = Number(container.dataset.readerOffset) + prefix.toString().length
-    const source = copy.resources[spine].text
+    const source = sectionText
     if (!Number.isSafeInteger(selected) || selected < offset || selected >= source.length) return
     setOffset(selected)
     setSaveStatus('Selected position. Save it to resume here.')
@@ -201,7 +206,7 @@ export function ReaderShelf({ api }: { api: URL }) {
 
   async function savePosition() {
     if (!copy || saving) return
-    const resource = copy.resources[spine]
+    const resource = copy.sections[spine]
     let request = saveRequest.current
     if (!request || request.href !== resource.href || request.offset !== offset || request.base !== checkpoint?.revision) {
       request = {id: crypto.randomUUID(), href: resource.href, offset, base: checkpoint?.revision}
@@ -234,51 +239,69 @@ export function ReaderShelf({ api }: { api: URL }) {
     }
   }
 
+  async function showSection(index: number, at: number) {
+    if (!copy || sectionPending || saving) return
+    fetchingSection.current?.abort()
+    const abort = new AbortController()
+    fetchingSection.current = abort
+    setSectionPending(true)
+    try {
+      const text = await readSection(api, copy.editionId, copy.sections[index], abort.signal)
+      if (abort.signal.aborted) return
+      setSectionText(text)
+      setSpine(index)
+      setOffset(at)
+      setSaveStatus('')
+    } catch {
+      if (!abort.signal.aborted) setSaveStatus('Could not load that section. Try again.')
+    } finally {
+      if (fetchingSection.current === abort) {
+        fetchingSection.current = null
+        setSectionPending(false)
+      }
+    }
+  }
+
   if (copy && reader) {
-    const resource = copy.resources[spine]
     const nav = (step: number) => {
-      for (let index = spine + step; index >= 0 && index < copy.resources.length; index += step) {
-        if (copy.resources[index].text) {
-          setSpine(index)
-          setOffset(0)
+      for (let index = spine + step; index >= 0 && index < copy.sections.length; index += step) {
+        if (copy.sections[index].length > 0) {
+          void showSection(index, 0)
           return
         }
       }
     }
     let paragraphOffset = offset
-    const paragraphs = resource.text.slice(offset).split('\n\n').map(text => {
+    const paragraphs = sectionText.slice(offset).split('\n\n').map(text => {
       const start = paragraphOffset
       paragraphOffset += text.length + 2
       return {start, text}
     })
     return <Section><VStack gap={4}>
       <HStack gap={2} wrap="wrap">
-        <Button label="Back to library" variant="ghost" isDisabled={saving} onClick={() => setCopy(undefined)} />
-        <Button label="Sign out" variant="ghost" isDisabled={saving} onClick={() => void signOut()} />
+        <Button label="Back to library" variant="ghost" isDisabled={saving || sectionPending} onClick={() => setCopy(undefined)} />
+        <Button label="Sign out" variant="ghost" isDisabled={saving || sectionPending} onClick={() => void signOut()} />
       </HStack>
       <Heading level={2}>{copy.title}</Heading>
-      <Text type="supporting">Section {spine + 1} of {copy.resources.length}</Text>
+      <Text type="supporting">Section {spine + 1} of {copy.sections.length}</Text>
       <HStack gap={2} wrap="wrap">
-        <Button label="Mark selected word" variant="ghost" onClick={chooseSelectedWord} isDisabled={saving} />
-        <Button label="Save reading position" onClick={() => void savePosition()} isDisabled={saving} />
-        {checkpoint && <Button label="Resume saved position" variant="secondary" isDisabled={saving} onClick={() => {
-          const index = copy.resources.findIndex(item => item.href === checkpoint.href)
-          if (index >= 0) {
-            setSpine(index)
-            setOffset(checkpoint.offset)
-            setSaveStatus('')
-          }
+        <Button label="Mark selected word" variant="ghost" onClick={chooseSelectedWord} isDisabled={saving || sectionPending} />
+        <Button label="Save reading position" onClick={() => void savePosition()} isDisabled={saving || sectionPending} />
+        {checkpoint && <Button label="Resume saved position" variant="secondary" isDisabled={saving || sectionPending} onClick={() => {
+          const index = copy.sections.findIndex(item => item.href === checkpoint.href)
+          if (index >= 0) void showSection(index, checkpoint.offset)
         }} />}
       </HStack>
+      {sectionPending && <Text role="status">Loading section…</Text>}
       {saveStatus && <Text role="status">{saveStatus}</Text>}
       <article data-reading-text><VStack gap={2}>{paragraphs.map(paragraph =>
         <Text key={paragraph.start} as="p" data-reader-offset={paragraph.start}>{paragraph.text}</Text>
       )}</VStack></article>
       <HStack gap={2} wrap="wrap">
         <Button label="Previous section" variant="secondary" onClick={() => nav(-1)}
-          isDisabled={!copy.resources.slice(0, spine).some(item => item.text)} />
+          isDisabled={sectionPending || saving || !copy.sections.slice(0, spine).some(item => item.length > 0)} />
         <Button label="Next section" variant="secondary" onClick={() => nav(1)}
-          isDisabled={!copy.resources.slice(spine + 1).some(item => item.text)} />
+          isDisabled={sectionPending || saving || !copy.sections.slice(spine + 1).some(item => item.length > 0)} />
       </HStack>
     </VStack></Section>
   }

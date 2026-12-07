@@ -142,5 +142,4 @@ private typealias ElementNode = org.jsoup.nodes.Element
     val title: String,
     val sourceSha256: String,
     val textVersion: String,
-    val resources: List<ReadingResource>,
 )

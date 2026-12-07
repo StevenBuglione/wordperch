@@ -6,7 +6,7 @@ For the server parser, use the JDK ZIP and namespace-aware JAXP components with 
 
 The December 7 live test passed two identical prepare operations, source SHA-256, UTF-16/blank-spine vectors, unauthorized direct prepare, browse-only denial, and opening and turning a section in Chromium. The JVM parser tests also verified refusal for unsafe ZIP paths, an external XML declaration and encrypted EPUB. Run the commands in [WP-03](WP-03-LIBRARY.md) and `./gradlew :services:server:test --tests '*EpubTest'`.
 
-This increment prepares the whole bounded text response on request and preserves edition identity. It still needs the incremental persisted manifest/block and transfer contract, source change/rescan, stable chapter acquisition selection, page and word-at-a-time parity, offline storage, offline checkpoint synchronization and confirmed-reading ranges. No physical-device or performance conclusion follows from this browser run.
+This increment prepares bounded text on request and preserves edition identity. It still needs asynchronous preparation, original-file range transfer, stable chapter acquisition selection, word-at-a-time parity, offline storage, offline checkpoint synchronization and confirmed-reading ranges. No physical-device or performance conclusion follows from this browser run.
 
 ## Exact online checkpoint
 
@@ -16,4 +16,4 @@ The browser supports a manual checkpoint and reopens at that point. The live HTT
 
 ## Addressable reading blocks
 
-Prepared editions now store stable ordered block descriptors once per source fingerprint and text version. Blocks keep resource-local UTF-16 coordinates, avoid splitting surrogate pairs, and include a SHA-256 of UTF-8 text. Manifest and individual block routes each revalidate the caller's live grant before returning data. A release using the earlier whole-text development endpoint can reprepare to populate block descriptors. The legacy whole-text response remains in use by the current web reader while it awaits the block-consumer and offline storage work.
+Prepared editions now store stable ordered block descriptors once per source fingerprint and text version. Blocks keep resource-local UTF-16 coordinates, avoid splitting surrogate pairs, and include a SHA-256 of UTF-8 text. Manifest and individual block routes each revalidate the caller's live grant before returning data. A release using the earlier whole-text development endpoint can reprepare to populate block descriptors. Preparing returns an edition identity. The web reader then obtains the manifest and verifies the requested section’s blocks before rendering. A failed section transfer leaves the previous section visible. The live fixture replaced the EPUB under its existing stock catalog item and rescanned Kavita. WordPerch created a fresh edition with no inherited checkpoint and retained the old edition’s checkpoint.

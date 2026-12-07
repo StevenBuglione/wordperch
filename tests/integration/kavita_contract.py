@@ -196,7 +196,7 @@ def exercise(api, directory, *, wordperch=False):
     assert markers == [1, 2, 1]
     assert api.call("Reader/get-progress", key=bob_key, query=progress_query)["pageNum"] == 0
     if wordperch:
-        verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token)
+        verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token, admin, libraries["Bob Private"])
     return {
         "wordperchShelfVerified": wordperch,
         "kavita": PIN["serverVersion"], "sourceRevision": PIN["sourceRevision"],
@@ -229,7 +229,7 @@ class WordPerch(Kavita):
             return (json.loads(data) if data else None), (response.headers.get("Set-Cookie") or "").split(";", 1)[0]
 
 
-def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token):
+def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token, admin, bob_library):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -291,9 +291,7 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
             hashes = json.loads((content_root / "sha256.json").read_text())
             assert prepared["sourceSha256"] == hashes["library/Alice Private/Harbor Other/Harbor Other.epub"]
             assert prepared["editionId"] == same["editionId"]
-            assert prepared["resources"][0]["text"] == "A📖 red bird\n\nThe bell rang. Don’t turn."
-            assert prepared["resources"][0]["utf16Length"] == 40
-            assert prepared["resources"][1]["text"] == ""
+            assert "resources" not in prepared
             wp.request("books/" + private_id + "/prepare", body={}, session=cookies["bob"], status=404)
             progress_path = "editions/" + prepared["editionId"] + "/progress"
             manifest_path = "editions/" + prepared["editionId"] + "/manifest"
@@ -304,7 +302,9 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
             block_id = manifest["blocks"][0]["id"]
             block_path = "editions/" + prepared["editionId"] + "/blocks/" + block_id
             block, _ = wp.request(block_path, session=cookies["alice"])
-            assert block["text"] == prepared["resources"][0]["text"]
+            assert block["text"] == "A📖 red bird\n\nThe bell rang. Don’t turn."
+            assert block["descriptor"]["end"] == 40
+            assert manifest["blocks"][1]["end"] == 0
             assert sha256(block["text"].encode()).hexdigest() == block["descriptor"]["sha256"]
             wp.request(manifest_path, session=cookies["bob"], status=404)
             wp.request(block_path, session=cookies["bob"], status=404)
@@ -356,6 +356,31 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
             subprocess.run(["node", str(ROOT / "tests/integration/shelf_browser.mjs")], text=True,
                            input=json.dumps([wp.origin + "/reader/", bob_key]),
                            env={**os.environ, "CHROME_BIN": chrome}, check=True, timeout=45)
+            # The host owns the fixture bytes. Kavita receives its normal forced scan.
+            bob_private = next(book["id"] for book in bob_shelf["books"] if book["library"] == "Bob Private")
+            bob_book_path = "books/" + bob_private + "/prepare"
+            old_edition, _ = wp.request(bob_book_path, body={}, session=cookies["bob"])
+            old_progress, _ = wp.request("editions/" + old_edition["editionId"] + "/progress", session=cookies["bob"])
+            assert old_progress["offset"] > 0
+            replacement = (directory / "revisions/Night Crossing.epub").read_bytes()
+            original_file = directory / "library/Bob Private/Night Crossing/Night Crossing.epub"
+            replacement_file = original_file.with_suffix(".pending")
+            replacement_file.write_bytes(replacement)
+            replacement_file.replace(original_file)
+            api.call("Library/scan", auth=admin, method="POST", query={"libraryId": bob_library, "force": "true"})
+            expected = sha256(replacement).hexdigest()
+            until = monotonic() + 40
+            while monotonic() < until:
+                updated, _ = wp.request(bob_book_path, body={}, session=cookies["bob"])
+                if updated["sourceSha256"] == expected:
+                    break
+                sleep(0.5)
+            else:
+                raise RuntimeError("Stock rescan did not expose the replaced EPUB")
+            assert updated["editionId"] != old_edition["editionId"]
+            wp.request("editions/" + updated["editionId"] + "/progress", session=cookies["bob"], status=204)
+            retained, _ = wp.request("editions/" + old_edition["editionId"] + "/progress", session=cookies["bob"])
+            assert retained == old_progress
             for secret in (alice_key, rotated, bob_key, viewer_key):
                 db_file = directory / "wp-state" / "wordperch.sqlite3"
                 for file in db_file.parent.glob("wordperch.sqlite3*"):
