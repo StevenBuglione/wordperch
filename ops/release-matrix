@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Evaluate a supplied release evidence record. This command never publishes."""
+import json
+import re
+import sys
+from pathlib import Path
+
+GATES = tuple(f"G{number}" for number in range(1, 9))
+STATES = {"passed", "failed", "blocked", "outside_supported_matrix"}
+DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+COMMIT = re.compile(r"[0-9a-f]{40}")
+
+
+def qualify(record):
+    commit = record.get("commit")
+    if not isinstance(commit, str) or not COMMIT.fullmatch(commit):
+        raise ValueError("Supply a full Git commit SHA.")
+    artifact = record.get("artifact")
+    if artifact is not None and (not isinstance(artifact, str) or not DIGEST.fullmatch(artifact)):
+        raise ValueError("Supply an image digest in sha256 format.")
+    checks = record.get("checks", [])
+    if not isinstance(checks, list):
+        raise ValueError("Supply a list of gate checks.")
+    records = {}
+    for check in checks:
+        if not isinstance(check, dict):
+            raise ValueError("Each gate check must be an object.")
+        gate, state, evidence = (check.get(key) for key in ("gate", "state", "evidence"))
+        if gate not in GATES or state not in STATES or gate in records:
+            raise ValueError("Each gate needs a unique ID and a recognized result.")
+        if not isinstance(evidence, str) or not evidence.strip():
+            raise ValueError(f"Supply named evidence for {gate}.")
+        records[gate] = check
+    output = [{
+        "gate": gate,
+        "state": records.get(gate, {}).get("state", "blocked"),
+        "evidence": records.get(gate, {}).get("evidence", "Required evidence is missing."),
+    } for gate in GATES]
+    missing_artifact = artifact is None
+    return {
+        "commit": commit,
+        "artifact": artifact,
+        "ready": not missing_artifact and all(check["state"] == "passed" for check in output),
+        "gates": output,
+    }
+
+
+def main():
+    if len(sys.argv) != 2:
+        raise ValueError("Usage: ops/verify release-matrix <evidence.json>")
+    path = Path(sys.argv[1])
+    if not path.is_file() or path.stat().st_size > 1_000_000:
+        raise ValueError("Supply a release evidence file of at most one megabyte.")
+    result = qualify(json.loads(path.read_text()))
+    print(json.dumps(result, indent=2))
+    return 0 if result["ready"] else 1
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, TypeError, ValueError, AttributeError) as error:
+        print(f"Release evidence invalid. {error}", file=sys.stderr)
+        sys.exit(2)

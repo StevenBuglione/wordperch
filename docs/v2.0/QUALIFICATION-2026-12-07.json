@@ -1,0 +1,14 @@
+{
+  "commit": "01197c3888ec0f3e4267402e681db2a5902a6c5f",
+  "artifact": null,
+  "checks": [
+    {"gate":"G1","state":"blocked","evidence":"Disposable amd64 development Compose passed with external and managed library modes. Published artifacts, arm64 and private ingress combinations remain."},
+    {"gate":"G2","state":"blocked","evidence":"Stock Kavita library denial, invite, key rotation, source replacement and edition isolation passed. Full native auth and release deployment coverage remain."},
+    {"gate":"G3","state":"blocked","evidence":"JVM and Chromium confirmed reading evidence, persisted exact bookmarks and ordered display updates passed. Writer handoff and sustained performance budgets remain."},
+    {"gate":"G4","state":"blocked","evidence":"Pinned host-local Ollama produced a grounded study question via a durable job. Official harness, scheduled metadata, protected edits and exchange remain."},
+    {"gate":"G5","state":"blocked","evidence":"Chromium and the Android TV 36 emulator paired and displayed a selected word. Release HTTPS and physical G2, iPhone and Sony qualification remain."},
+    {"gate":"G6","state":"blocked","evidence":"V1 inventory and bookmark dry run passed using early and populated NAS ZIP formats. Applied migration and client cutover remain."},
+    {"gate":"G7","state":"blocked","evidence":"Application role, provider consent, spoiler, source ACL and display revocation checks passed using synthetic data. Isolated egress observation and full provider grants remain."},
+    {"gate":"G8","state":"blocked","evidence":"Installed SQLite backup, checksum verification and isolated restore passed. Signed release, matched asset recovery, upgrade and rollback remain."}
+  ]
+}

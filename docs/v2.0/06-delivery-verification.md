@@ -69,7 +69,7 @@ npm run test:contracts
 ./ops/verify migration
 ./ops/verify upgrade-restore
 # Real deployment/device evidence (WP-05, 08, 11)
-./ops/verify release-matrix
+./ops/verify release-matrix docs/v2.0/QUALIFICATION-2026-12-07.json
 ```
 
 `fixture-parity` compares golden outputs from the KMP and UI consumers. `kavita-contract` runs the uncached stock image with actual auth and a real EPUB. Also exercise a different supported pin or an incompatible candidate. `household` runs the production web build, session transport, user isolation and spoiler tests. `enrichment` uses the deterministic harness by default with an explicit real-provider option. `release-matrix` consumes signed artifact identities and named manual/device records and reports **passed**, **failed**, **blocked** or **outside supported matrix** per combination. Missing required evidence must make the corresponding acceptance check fail. Direct release pushes and untrusted PRs do not get access to live private tailnets, vendor logins or signing secrets. Use disposable synthetic fixtures on trusted release runs.
@@ -103,3 +103,6 @@ The proposed latency and onboarding numbers are engineering targets to measure o
 Use one machine-readable record per run plus a human-readable support matrix in the release. Include test/gate ID, commit, artifact/checksum, dependency lock, CPU/OS, data format/fixture digest, deployment/ingress, client/firmware/transport, configuration switches, elapsed time and result. For failure record what remained readable and the reproducible recovery. For physical gates include an observer, lock state, visible and audible result and one redacted artifact. Store private credentials and personal media outside the repository. Run documents must link exact commands and actual evidence instead of inferring success from a sibling platform.
 
 **Baseline verification.** On the unchanged `da09aca` application, `npm ci`, `npm run check`, the built Astryx check and Python discovery succeeded (138 TypeScript tests, 44 Python tests). The existing Vite build reported a chunk-size warning. The built-output Astryx run did not inspect original JSX source. Earlier Android/iOS/device evidence is in the [baseline release ledger](../contributing/release.md). New Compose, live Kavita integration, provider isolation, hardware and rollback results must come from the v2 implementation and its release candidates.
+
+
+The development matrix evaluator accepts a reviewed evidence JSON file, checks that all eight mandatory gates are represented and requires an image digest for readiness. It exits with status 1 when qualification is incomplete. The current record is a preflight over branch evidence. Signature attestation and artifact verification still need to run independently before submitting passing release evidence. [December 7 preflight](QUALIFICATION-2026-12-07.json)

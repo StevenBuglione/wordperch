@@ -17,7 +17,7 @@ Updated December 7, 2026. Work is isolated on `v2.0`. Application baseline `da09
 | WP-08 Notes, voice and native | 04–06 and 07 for generated features | Not started | Note revisions/vault import and native journeys with real audio and display verification. |
 | WP-09 Migration | Inventory at 00. Complete after 04, 07, 08 | In progress | Read-only ZIP inventory and per-bookmark dry run passed on both stock synthetic V1 snapshot shapes and rejected corrupt inputs. Owner mapping, remaining record types, verified anchor conversion, exports and applied import remain. |
 | WP-10 Operations | Packaging at 02. Complete after 06 and 09 | In progress | Installed SQLite backup, checksum verification and isolated restore passed, including snapshot boundaries, refusal of corrupt backups and restored-session revocation. Matched asset backups, signed artifacts, upgrade and rollback remain. [Operations evidence](WP-10-OPERATIONS.md) |
-| WP-11 Qualification | 00–10 | Not started | Clean-host, independent operator and all applicable release gates. |
+| WP-11 Qualification | 00–10 | In progress | The evidence matrix reports all eight release gates blocked against the current development build. The evaluator rejects absent artifact identity and missing or incomplete gates. Signed release artifacts and independent clean-host qualification remain. [Evidence record](QUALIFICATION-2026-12-07.json) |
 
 **Release completion is 0 of 8 verified gates.** G1 install, G2 permissions, G3 reading, G4 metadata, G5 clients, G6 migration, G7 privacy and G8 maintenance each still require an end-to-end v2 implementation and evidence. Baseline compile success grants no v2 device capability.
 
