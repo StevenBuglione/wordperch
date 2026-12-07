@@ -41,6 +41,7 @@ import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.SQLException
+import java.time.Instant
 import kotlin.io.path.Path
 import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.seconds
@@ -50,6 +51,9 @@ private val kavitaKeyFormat = Regex("[A-Za-z0-9._~-]{8,128}")
 private val uuidFormat = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 private const val cookieName = "wordperch-owner"
 private const val readerCookie = "wordperch-reader"
+private const val displayCookie = "wordperch-display"
+private val pairingLimit = RateLimitName("display-pairing")
+private val displayCodeFormat = Regex("[23456789BCDFGHJKMNPQRSTVWXYZ]{8}")
 private val readerSignInLimit = RateLimitName("reader-sign-in")
 
 internal data class WebConfig(val origins: Set<String>, val base: String, val web: Path) {
@@ -121,6 +125,9 @@ private fun run(args: Array<String>) {
 internal fun Application.wordperch(store: Store, config: WebConfig, setup: LibrarySetup? = null) {
     install(ContentNegotiation) { json() }
     install(RateLimit) {
+        register(pairingLimit) {
+            rateLimiter(limit = 180, refillPeriod = 60.seconds)
+        }
         register(readerSignInLimit) {
             // The initial install is single-instance and sits behind private ingress.
             // Share a bounded installation bucket and ignore caller-controlled proxy headers.
@@ -143,15 +150,16 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
             val status = when (error.reason) {
                 "reader_admission_closed", "invitation_invalid_or_expired", "owner_required",
                 "checkpoint_reader_changed", "kavita_admin_required" -> HttpStatusCode.Forbidden
-                "invitation_limit" -> HttpStatusCode.Conflict
-                "book_not_found" -> HttpStatusCode.NotFound
+                "invitation_limit", "display_pairing_pending" -> HttpStatusCode.Conflict
+                "display_pairing_limit" -> HttpStatusCode.TooManyRequests
+                "book_not_found", "display_pairing_invalid", "display_not_found" -> HttpStatusCode.NotFound
                 "download_denied" -> HttpStatusCode.Forbidden
                 "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound",
                 "upstream_identity_changed", "source_changed", "source_review_expired",
                 "source_review_target_changed", "source_not_configured", "reading_writer_busy", "reading_writer_expired",
                 "reading_revision_changed", "reading_batch_conflict", "reading_batch_too_early" -> HttpStatusCode.Conflict
                 "installation_key_required", "invalid_kavita_ca", "reader_unavailable" -> HttpStatusCode.ServiceUnavailable
-                "invalid_kavita_origin" -> HttpStatusCode.UnprocessableEntity
+                "invalid_kavita_origin", "invalid_display_request" -> HttpStatusCode.UnprocessableEntity
                 "invalid_catalog_cursor", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
                 "epub_text_limit", "epub_size_limit", "incomplete_epub", "invalid_reading_batch" -> HttpStatusCode.UnprocessableEntity
                 else -> HttpStatusCode.Unauthorized
@@ -319,6 +327,93 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
             get("/api/v2/capabilities") {
                 call.privateResponse()
                 call.respond(Features(2, setup?.active != null))
+            }
+            rateLimit(pairingLimit) {
+                route("/api/v2/pairings") {
+                    post {
+                        if (!call.trustedMutation(config)) return@post
+                        if (setup?.active == null) throw ReaderFailure("reader_unavailable")
+                        val input = call.sourceRequest<DisplayRequest>("invalid_display_request") ?: return@post
+                        val name = input.name.trim().takeIf { it.length in 1..64 && it.none(Char::isISOControl) }
+                            ?: throw ReaderFailure("invalid_display_request")
+                        val code = withContext(Dispatchers.IO) {
+                            store.transaction { db -> newDisplay(db, name, Instant.now().epochSecond) }
+                        }
+                        call.privateResponse()
+                        call.respond(HttpStatusCode.Created, code)
+                    }
+                    post("/review") {
+                        if (!call.trustedMutation(config)) return@post
+                        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                        val code = call.displayCode() ?: return@post
+                        val display = library.manageDisplays(call.request.cookies[readerCookie]) { db, _, now ->
+                            inspectDisplay(db, code, now)
+                        }
+                        call.privateResponse()
+                        call.respond(display)
+                    }
+                    post("/{id}/approve") {
+                        if (!call.trustedMutation(config)) return@post
+                        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                        val code = call.displayCode() ?: return@post
+                        val id = call.displayId()
+                        library.manageDisplays(call.request.cookies[readerCookie]) { db, user, now ->
+                            approveDisplay(db, user, id, code, now)
+                        }
+                        call.privateResponse()
+                        call.respond(HttpStatusCode.NoContent)
+                    }
+                    post("/{id}/exchange") {
+                        if (!call.trustedMutation(config)) return@post
+                        val proof = call.sourceRequest<DisplayExchange>("invalid_display_request")?.proof ?: return@post
+                        if (!claimFormat.matches(proof)) throw ReaderFailure("invalid_display_request")
+                        val id = call.displayId()
+                        val credential = withContext(Dispatchers.IO) {
+                            store.transaction { db -> redeemDisplay(db, id, proof, Instant.now().epochSecond) }
+                        }
+                        call.privateResponse()
+                        val secure = call.request.headers[HttpHeaders.Origin]?.startsWith("https:") == true
+                        call.response.cookies.append(Cookie(displayCookie, credential.token, httpOnly = true, secure = secure,
+                            maxAge = DISPLAY_SESSION_SECONDS, path = config.base.ifEmpty { "/" },
+                            extensions = mapOf("SameSite" to "Strict")))
+                        call.respond(credential.device)
+                    }
+                }
+            }
+            get("/api/v2/display") {
+                val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches)
+                    ?: throw ReaderFailure("sign_in_required")
+                val display = withContext(Dispatchers.IO) {
+                    store.dataSource.connection.use { db -> displaySelf(db, token, Instant.now().epochSecond) }
+                }
+                call.privateResponse()
+                call.respond(display)
+            }
+            delete("/api/v2/display") {
+                if (!call.trustedMutation(config)) return@delete
+                val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches)
+                if (token != null) withContext(Dispatchers.IO) {
+                    store.transaction { db -> signOutDisplay(db, token) }
+                }
+                val secure = call.request.headers[HttpHeaders.Origin]?.startsWith("https:") == true
+                call.response.cookies.append(Cookie(displayCookie, "", httpOnly = true, secure = secure,
+                    maxAge = 0, path = config.base.ifEmpty { "/" }, extensions = mapOf("SameSite" to "Strict")))
+                call.privateResponse()
+                call.respond(HttpStatusCode.NoContent)
+            }
+            get("/api/v2/devices") {
+                val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                val devices = library.manageDisplays(call.request.cookies[readerCookie], ::displays)
+                call.privateResponse()
+                call.respond(devices)
+            }
+            delete("/api/v2/devices/{id}") {
+                if (!call.trustedMutation(config)) return@delete
+                val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                val id = call.displayId()
+                library.manageDisplays(call.request.cookies[readerCookie]) { db, user, _ -> revokeDisplay(db, user, id) }
+                call.privateResponse()
+                call.respond(HttpStatusCode.NoContent)
             }
             get("/api/v2/reader/capabilities") {
                 val library = setup?.active
@@ -631,6 +726,14 @@ private suspend fun ApplicationCall.sourceOwner(store: Store, config: WebConfig)
         return null
     }
     return token
+}
+
+private fun ApplicationCall.displayId(): String = parameters["id"]?.takeIf(uuidFormat::matches)
+    ?: throw ReaderFailure("invalid_display_request")
+
+private suspend fun ApplicationCall.displayCode(): String? {
+    val code = sourceRequest<DisplayApproval>("invalid_display_request")?.code ?: return null
+    return code.takeIf(displayCodeFormat::matches) ?: throw ReaderFailure("invalid_display_request")
 }
 
 private suspend fun ApplicationCall.trustedMutation(config: WebConfig): Boolean {

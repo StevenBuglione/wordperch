@@ -367,6 +367,16 @@ internal class Library(
         }
     }
 
+    suspend fun <T> manageDisplays(token: String?, action: (Connection, String, Long) -> T): T {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                action(db, grant.id, clock.instant().epochSecond)
+            }
+        }
+    }
+
     suspend fun startReading(token: String?, edition: String, input: ReadingWriterInput): ReadingWriter {
         val grant = grant(token)
         return withEdition(grant, edition) { db, user ->

@@ -436,6 +436,23 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
                 assert cookies[reader].startswith("wordperch-reader=")
             wp.request("reader/capabilities", status=401)
             wp.request("reader/capabilities", session=owner_cookie, status=401)
+            subprocess.run(["node", str(ROOT / "tests/integration/display_browser.mjs")], text=True,
+                           input=json.dumps([wp.origin + "/reader/", cookies["alice"], cookies["bob"]]),
+                           env={**os.environ, "CHROME_BIN": chrome}, check=True, timeout=35)
+            state = wp.request("pairings", body={"name": "Fixture TV"}, status=201)[0]
+            review_path = "pairings/review"
+            exchange = "pairings/" + state["id"] + "/exchange"
+            approve = "pairings/" + state["id"] + "/approve"
+            wp.request(review_path, body={"code": state["code"]}, session=owner_cookie, status=401)
+            wp.request(exchange, body={"proof": state["proof"]}, status=409)
+            wp.request(exchange, body={"proof": token_urlsafe(32)}, status=404)
+            wp.request(approve, body={"code": state["code"]}, session=cookies["alice"], status=204)
+            _, display_cookie = wp.request(exchange, body={"proof": state["proof"]})
+            assert display_cookie.startswith("wordperch-display=")
+            wp.request(exchange, body={"proof": state["proof"]}, status=404)
+            wp.request("display", session=display_cookie)
+            wp.request("display", session=display_cookie, method="DELETE", status=204)
+            wp.request("display", session=display_cookie, status=401)
             assert wp.request("reader/capabilities", session=cookies["alice"])[0] == {
                 "canBrowse": True, "canRead": True, "reason": None,
             }

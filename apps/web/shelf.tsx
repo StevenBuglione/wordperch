@@ -8,6 +8,7 @@ import { readSection, sectionIndex, type OpenSection } from './reading-blocks'
 import { publishCheckpoint } from './checkpoint-client'
 import { SpeedReader } from './speed-reader'
 import { trackReading } from './reading-evidence'
+import { ManageDisplays } from './display-pairing'
 import { DEFAULT_WPM } from '../../src/reader'
 import { applyCheckpointResult, cachedReaderLease, rememberReader, removeOfflineReader, renewOfflineLease, revokeOfflineEdition, savedBooks, savedReadingSpeed, saveOfflineBook, saveReadingSpeed, type OfflineBook, type PendingCheckpoint } from './offline'
 import type { components } from './setup.generated'
@@ -572,6 +573,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
         <Text>Signed in as {reader.name}</Text>
         <Button variant="ghost" label="Sign out" onClick={() => void signOut()} />
       </HStack>
+      {!offline && <ManageDisplays api={api} />}
       {offline && (downloads.length ? <List aria-label="Downloaded books">{downloads.map(book =>
         <ListItem label={book.copy.title} key={book.copy.editionId} onClick={() => openDownload(book)} />
       )}</List> : <Text role="status">No downloaded books.</Text>)}

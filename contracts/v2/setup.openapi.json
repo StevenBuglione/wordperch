@@ -93,6 +93,155 @@
         "responses": {"204": {"description": "Session removed"}, "403": {"$ref": "#/components/responses/Error"}}
       }
     },
+    "/api/v2/pairings": {
+      "post": {
+        "operationId": "requestDisplayPairing",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayRequest"}}}},
+        "responses": {
+          "201": {"description": "Private display pairing", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayCode"}}}},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/pairings/review": {
+      "post": {
+        "operationId": "reviewDisplayPairing",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayApproval"}}}},
+        "responses": {
+          "200": {"description": "Private display pairing", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayCandidate"}}}},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/pairings/{id}/approve": {
+      "post": {
+        "operationId": "approveDisplayPairing",
+        "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayApproval"}}}},
+        "responses": {
+          "204": {"description": "Private display pairing"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/pairings/{id}/exchange": {
+      "post": {
+        "operationId": "exchangeDisplayPairing",
+        "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayExchange"}}}},
+        "responses": {
+          "200": {"description": "Private display pairing", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayDevice"}}}},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display": {
+      "get": {
+        "operationId": "currentDisplay",
+        "responses": {
+          "200": {"description": "Private display pairing", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayDevice"}}}},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "disconnectDisplay",
+        "responses": {
+          "204": {"description": "Private display pairing"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/devices": {
+      "get": {
+        "operationId": "listDisplays",
+        "responses": {
+          "200": {"description": "Private display pairing", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayDevices"}}}},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/devices/{id}": {
+      "delete": {
+        "operationId": "revokeDisplay",
+        "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "responses": {
+          "204": {"description": "Private display pairing"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/reader/capabilities": {
       "get": {
         "operationId": "readerCapabilities",
@@ -621,6 +770,28 @@
         "required": ["descriptor", "text"],
         "properties": {"descriptor": {"$ref": "#/components/schemas/BlockDescriptor"}, "text": {"type": "string"}}
       },
+      "DisplayRequest": {
+        "type": "object", "required": ["name"], "properties": {"name": {"type": "string", "maxLength": 64}}
+      },
+      "DisplayApproval": {
+        "type": "object", "required": ["code"], "properties": {"code": {"type": "string", "pattern": "^[23456789BCDFGHJKMNPQRSTVWXYZ]{8}$"}}
+      },
+      "DisplayExchange": {
+        "type": "object", "required": ["proof"], "properties": {"proof": {"type": "string", "minLength": 43, "maxLength": 43}}
+      },
+      "DisplayCode": {
+        "type": "object", "required": ["id", "code", "proof", "expiresAt"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"}, "code": {"type": "string"}, "proof": {"type": "string"},
+          "expiresAt": {"type": "integer"}
+        }
+      },
+      "DisplayCandidate": {"$ref": "#/components/schemas/DisplayDevice"},
+      "DisplayDevice": {
+        "type": "object", "required": ["id", "name", "expiresAt"],
+        "properties": {"id": {"type": "string", "format": "uuid"}, "name": {"type": "string"}, "expiresAt": {"type": "integer"}}
+      },
+      "DisplayDevices": {"type": "array", "items": {"$ref": "#/components/schemas/DisplayDevice"}},
       "ReadingWriterInput": {
         "type": "object", "required": ["href", "offset", "baseRevision"],
         "properties": {"href": {"type": "string"}, "offset": {"type": "integer"}, "baseRevision": {"type": "integer"}}

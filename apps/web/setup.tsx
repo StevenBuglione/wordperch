@@ -12,6 +12,7 @@ import { ReaderShelf } from './shelf'
 import { ConfigureLibrary } from './configure-library'
 import { InviteReader } from './invite-reader'
 import { ReplaceLibrary } from './replace-library'
+import { DisplayPairing } from './display-pairing'
 import { cachedReaderLease } from './offline'
 import type { components } from './setup.generated'
 
@@ -135,8 +136,10 @@ function SetupPage() {
     </VStack></LayoutContent>} />
 }
 
+const displayMode = new URL(location.href).searchParams.get('display') === '1'
+
 createRoot(document.getElementById('server-app')!).render(
-  <Theme theme={themes.wordperch} mode="dark"><SetupPage /></Theme>,
+  <Theme theme={themes.wordperch} mode="dark">{displayMode ? <DisplayPairing api={api} /> : <SetupPage />}</Theme>,
 )
 
 if ('serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => {})

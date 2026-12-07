@@ -65,6 +65,12 @@ internal fun retireSourceCredentials(db: Connection, source: String) {
         it.setString(1, source)
         it.executeUpdate()
     }
+    for (table in listOf("display_device", "display_pairing")) {
+        db.prepareStatement("DELETE FROM $table WHERE principal_id IN (SELECT id FROM library_reader WHERE connection_id=?)").use {
+            it.setString(1, source)
+            it.executeUpdate()
+        }
+    }
     db.prepareStatement("UPDATE library_reader SET active=0 WHERE connection_id=?").use {
         it.setString(1, source)
         it.executeUpdate()
