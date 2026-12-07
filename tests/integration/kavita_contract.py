@@ -215,7 +215,7 @@ def exercise(api, directory, *, wordperch=False, same_origin_replacement=False, 
         with routed_kavita(api, same_origin_replacement or private_ca, tls) as (origin, replace):
             verify_wordperch(api, origin, replace if same_origin_replacement else None, directory,
                              alice_key, bob_key, viewer_key, alice_token, admin,
-                             libraries["Bob Private"], private_cover, ca_file)
+                             libraries["Bob Private"], libraries["Shared"], private_cover, ca_file)
     return {
         "wordperchShelfVerified": wordperch,
         "kavita": PIN["serverVersion"], "sourceRevision": PIN["sourceRevision"],
@@ -330,7 +330,8 @@ def routed_kavita(original, enabled, tls=None):
             worker.join()
 
 
-def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer_key, alice_token, admin, bob_library, private_cover, ca_file):
+def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer_key, alice_token, admin,
+                     bob_library, shared_library, private_cover, ca_file):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -612,6 +613,24 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             wp.request("editions/" + updated["editionId"] + "/progress", session=cookies["bob"], status=204)
             retained, _ = wp.request("editions/" + old_edition["editionId"] + "/progress", session=cookies["bob"])
             assert retained == old_progress
+            bob_account = api.call("Account", key=bob_key)
+            grants = {
+                "userId": bob_account["id"], "username": bob_account["username"], "roles": bob_account["roles"],
+                "identityProvider": bob_account["identityProvider"], "ageRestriction": bob_account["ageRestriction"],
+                "libraries": [shared_library],
+            }
+            api.call("Account/update", auth=admin, body=grants)
+            assert [item["id"] for item in api.call("Library/libraries", key=bob_key)] == [shared_library]
+            visible = wp.request("books?query=Crossing", session=cookies["bob"])[0]
+            assert visible["books"] == []
+            for route in ("books/" + bob_private, "books/" + bob_private + "/cover"):
+                wp.request(route, session=cookies["bob"], status=404)
+            wp.request(bob_book_path, body={}, session=cookies["bob"], status=404)
+            old_path = "editions/" + old_edition["editionId"]
+            wp.request(old_path + "/manifest", session=cookies["bob"], status=404)
+            wp.request(old_path + "/progress", session=cookies["bob"], status=404)
+            api.call("Account/update", auth=admin, body={**grants, "libraries": [shared_library, bob_library]})
+            assert wp.request(old_path + "/progress", session=cookies["bob"])[0] == retained
             for secret in (alice_key, rotated, bob_key, viewer_key, bob_invite, viewer_invite):
                 db_file = directory / "wp-state" / "wordperch.sqlite3"
                 for file in db_file.parent.glob("wordperch.sqlite3*"):
