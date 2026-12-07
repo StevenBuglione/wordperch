@@ -20,8 +20,8 @@ class CheckpointTest {
         first.transaction { db ->
             db.createStatement().use {
                 it.execute("INSERT INTO library_connection VALUES(1,'connection','https://fixture.test')")
-                it.execute("INSERT INTO library_reader VALUES('first','connection',1,'First',X'00',1)")
-                it.execute("INSERT INTO library_reader VALUES('second','connection',2,'Second',X'00',1)")
+                it.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('first','connection',1,'First',X'00',1)")
+                it.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('second','connection',2,'Second',X'00',1)")
                 it.execute("INSERT INTO library_series VALUES('item','connection',1)")
                 it.execute("INSERT INTO reading_edition VALUES('edition','item','fingerprint','text-v1')")
                 it.execute("INSERT INTO reading_resource VALUES('edition','chapter.xhtml','A📖 red bird','text-hash')")

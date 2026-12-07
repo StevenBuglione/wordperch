@@ -19,6 +19,7 @@ import java.nio.file.StandardOpenOption.WRITE
 import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
 import java.security.GeneralSecurityException
+import java.security.MessageDigest
 import java.sql.Connection
 import java.time.Clock
 import java.util.Base64
@@ -81,12 +82,23 @@ internal class Library(
 
     suspend fun signIn(key: String, invitation: String?): String {
         val account = kavita.account(key)
+        val created = account.creation()
         return withContext(Dispatchers.IO) {
             store.transaction { db ->
-                val previous = db.prepareStatement("SELECT id FROM library_reader WHERE connection_id=? AND upstream_id=?").use {
+                val previous = db.prepareStatement("""
+                    SELECT id,upstream_created_utc,key_ciphertext FROM library_reader WHERE connection_id=? AND upstream_id=?
+                """).use {
                     it.setString(1, connection)
                     it.setInt(2, account.id)
-                    it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+                    it.executeQuery().use { rows ->
+                        if (rows.next()) ExistingReader(rows.getString(1), rows.getString(2), rows.getBytes(3)) else null
+                    }
+                }
+                if (previous != null) {
+                    val sameAccount = if (previous.created != null) previous.created == created else MessageDigest.isEqual(
+                        key.encodeToByteArray(), cipher.decrypt(previous.encryptedKey, scope(previous.id, account.id)),
+                    )
+                    if (!sameAccount) throw ReaderFailure("upstream_identity_changed")
                 }
                 if (invitation != null) {
                     if (!consumeReaderInvitation(db, invitation, connection, account.username, clock.instant().epochSecond)) {
@@ -95,22 +107,24 @@ internal class Library(
                 } else if (previous == null && !allowNew) {
                     throw ReaderFailure("reader_admission_closed")
                 }
-                val principal = previous ?: UUID.randomUUID().toString()
+                val principal = previous?.id ?: UUID.randomUUID().toString()
                 val payload = cipher.encrypt(key.encodeToByteArray(), scope(principal, account.id))
                 db.prepareStatement("DELETE FROM reader_session WHERE expiry<=?").use {
                     it.setLong(1, clock.instant().epochSecond)
                     it.executeUpdate()
                 }
                 db.prepareStatement("""
-                    INSERT INTO library_reader VALUES(?,?,?,?,?,1)
+                    INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active,upstream_created_utc)
+                    VALUES(?,?,?,?,?,1,?)
                     ON CONFLICT(connection_id,upstream_id) DO UPDATE SET
-                        name=excluded.name,key_ciphertext=excluded.key_ciphertext,active=1
+                        name=excluded.name,key_ciphertext=excluded.key_ciphertext,active=1,upstream_created_utc=excluded.upstream_created_utc
                 """).use {
                     it.setString(1, principal)
                     it.setString(2, connection)
                     it.setInt(3, account.id)
                     it.setString(4, account.username)
                     it.setBytes(5, payload)
+                    it.setString(6, created)
                     it.executeUpdate()
                 }
                 val token = secretToken()
@@ -363,6 +377,22 @@ internal class Library(
         try {
             val account = kavita.account(key)
             if (account.id != grant.upstreamId) throw KavitaFailure("upstream_key_rejected")
+            val created = account.creation()
+            if (grant.created != null && grant.created != created) throw ReaderFailure("upstream_identity_changed")
+            if (grant.created == null) withContext(Dispatchers.IO) {
+                store.transaction { db ->
+                    if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                    db.prepareStatement("""
+                        UPDATE library_reader SET upstream_created_utc=?
+                        WHERE id=? AND (upstream_created_utc IS NULL OR upstream_created_utc=?)
+                    """).use {
+                        it.setString(1, created)
+                        it.setString(2, grant.id)
+                        it.setString(3, created)
+                        if (it.executeUpdate() != 1) throw ReaderFailure("upstream_identity_changed")
+                    }
+                }
+            }
             val libraries = kavita.libraries(key).associate { it.id to it.name }
             return action(key, libraries, account)
         } catch (reason: KavitaFailure) {
@@ -426,7 +456,7 @@ internal class Library(
         return withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db ->
                 db.prepareStatement("""
-                    SELECT r.id,r.upstream_id,r.name,r.key_ciphertext
+                    SELECT r.id,r.upstream_id,r.name,r.key_ciphertext,r.upstream_created_utc
                     FROM library_reader r JOIN reader_session s ON s.reader_id=r.id
                     WHERE s.verifier=? AND s.expiry>? AND r.active=1
                 """).use {
@@ -434,7 +464,7 @@ internal class Library(
                     it.setLong(2, clock.instant().epochSecond)
                     it.executeQuery().use { rows ->
                         if (!rows.next()) throw ReaderFailure("sign_in_required")
-                        Grant(rows.getString(1), rows.getInt(2), rows.getString(3), rows.getBytes(4), digest)
+                        Grant(rows.getString(1), rows.getInt(2), rows.getString(3), rows.getBytes(4), digest, rows.getString(5))
                     }
                 }
             }
@@ -443,7 +473,10 @@ internal class Library(
 
     private fun scope(id: String, upstreamId: Int) = "$connection/$id/$upstreamId".encodeToByteArray()
 
-    private data class Grant(val id: String, val upstreamId: Int, val name: String, val encryptedKey: ByteArray, val session: ByteArray)
+    private data class ExistingReader(val id: String, val created: String?, val encryptedKey: ByteArray)
+    private data class Grant(
+        val id: String, val upstreamId: Int, val name: String, val encryptedKey: ByteArray, val session: ByteArray, val created: String?,
+    )
 
     override fun close() = kavita.close()
 }

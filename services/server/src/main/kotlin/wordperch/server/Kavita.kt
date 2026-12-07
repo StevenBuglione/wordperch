@@ -26,6 +26,11 @@ import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 
 internal class Kavita(private val base: URI) : AutoCloseable {
     private val json = Json { ignoreUnknownKeys = true }
@@ -41,6 +46,7 @@ internal class Kavita(private val base: URI) : AutoCloseable {
         http.get(endpoint("Account")) { header("x-api-key", key) }
     }.also {
         if (it.id <= 0 || it.username.isBlank()) throw KavitaFailure("upstream_contract")
+        it.creation()
         if (it.kavitaVersion.removePrefix("v") != "0.9.1.4") throw KavitaFailure("upstream_version")
     }
 
@@ -199,7 +205,26 @@ internal class Kavita(private val base: URI) : AutoCloseable {
     }
 }
 
-@Serializable internal data class KavitaAccount(val id: Int, val username: String, val kavitaVersion: String, val roles: List<String> = emptyList())
+@Serializable internal data class KavitaAccount(
+    val id: Int, val username: String, val kavitaVersion: String, val createdUtc: String, val roles: List<String> = emptyList(),
+) {
+    fun creation(): String {
+        val instant = try {
+            // The stock serializer may omit the zone on a SQLite value whose DTO field is UTC.
+            DateTimeFormatter.ISO_DATE_TIME.parseBest(createdUtc, Instant::from, LocalDateTime::from).let {
+                when (it) {
+                    is Instant -> it
+                    is LocalDateTime -> it.toInstant(ZoneOffset.UTC)
+                    else -> throw KavitaFailure("upstream_contract")
+                }
+            }
+        } catch (_: DateTimeParseException) {
+            throw KavitaFailure("upstream_contract")
+        }
+        if (instant < Instant.EPOCH) throw KavitaFailure("upstream_contract")
+        return instant.toString()
+    }
+}
 @Serializable internal data class KavitaLibrary(val id: Int, val name: String)
 @Serializable internal data class KavitaSeries(val id: Int, val libraryId: Int, val name: String)
 @Serializable private data class KavitaSearch(val series: List<KavitaSearchItem>)

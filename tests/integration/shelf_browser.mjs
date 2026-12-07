@@ -13,7 +13,10 @@ async function exercise() {
     await page.getByRole('button', {name: 'Claim server'}).click()
     await page.getByLabel('Kavita server URL').fill(setup.origin)
     await page.getByLabel('Verification Auth Key').fill(setup.key)
+    const connecting = page.waitForResponse(response => response.url().endsWith('/admin/library') && response.request().method() === 'POST')
     await page.getByRole('button', {name: 'Verify and connect'}).click()
+    const connected = await connecting
+    assert.equal(connected.status(), 200, await connected.text())
     await page.getByText('Connected to Kavita', {exact: false}).waitFor()
     await page.getByLabel('Exact Kavita username').fill('alice')
     await page.getByRole('button', {name: 'Create invitation'}).click()

@@ -125,6 +125,8 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
             if (!abort.signal.aborted) setSyncing(false)
           }
           if (!abort.signal.aborted) setShelf(result)
+        } else if (response.status === 409) {
+          setError('The saved account no longer matches Kavita. Contact the instance owner to review the connection.')
         } else if (response.status === 422 && cursor) {
           setHistory([])
         } else {
@@ -153,6 +155,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       if (!response.ok) {
         setError(response.status === 401 ? 'Kavita rejected that Auth Key.' :
           response.status === 403 ? 'Use a current invitation for your exact Kavita username. Ask the instance owner for a new code.' :
+          response.status === 409 ? 'WordPerch could not match this key to your saved account. Contact the instance owner to review the Kavita connection.' :
           response.status === 429 ? 'Too many sign-in attempts. Wait a minute and try again.' :
           'Cannot sign in. Check the Auth Key and confirm that Kavita is reachable.')
         return

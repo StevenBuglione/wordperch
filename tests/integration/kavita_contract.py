@@ -2,6 +2,9 @@
 from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
+from contextlib import contextmanager
+from http.client import HTTPConnection
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 import shutil
@@ -132,11 +135,15 @@ def acquire(api, rows, key):
     return items
 
 
-def exercise(api, directory, *, wordperch=False):
+def exercise(api, directory, *, wordperch=False, same_origin_replacement=False):
     api.wait()
     admin = api.call("Account/register", body={
         "username": "fixtureadmin", "email": "admin@wordperch.test", "password": "Wp!Admin-9-" + token_urlsafe(24),
     })["token"]
+    admin_key = api.call("Account/create-auth-key", auth=admin, body={"name": "Installation identity probe", "keyLength": 32})["key"]
+    install = api.call("Server/server-info-slim", key=admin_key)
+    assert isinstance(install["installId"], str) and install["installId"].strip()
+    assert api.call("Server/server-info-slim", auth=admin)["installId"] == install["installId"]
     library_specs = json.loads((FIXTURES / "library.json").read_text())
     libraries = {}
     for entry in library_specs["libraries"]:
@@ -162,6 +169,7 @@ def exercise(api, directory, *, wordperch=False):
     for name, user_id, key, allowed in accounts:
         account = api.call("Account", key=key)
         assert account["id"] == user_id
+        assert isinstance(account["createdUtc"], str) and not account["createdUtc"].startswith("0001-")
         assert account["kavitaVersion"].lstrip("v") == PIN["serverVersion"]
         grant = api.call("Library/libraries", key=key)
         assert {entry["name"] for entry in grant} == allowed
@@ -171,6 +179,7 @@ def exercise(api, directory, *, wordperch=False):
             assert series(api, key=key, size=1)[0]["id"] != series(api, key=key, page=2, size=1)[0]["id"]
         by_name[name] = rows
     api.call("Account", key="invalid-" + token_urlsafe(24), status=401)
+    api.call("Server/server-info-slim", key=alice_key, status=403)
 
     expected = json.loads((directory / "sha256.json").read_text())
     original = expected["library/Shared/Harbor/Harbor.epub"]
@@ -199,10 +208,14 @@ def exercise(api, directory, *, wordperch=False):
     assert markers == [1, 2, 1]
     assert api.call("Reader/get-progress", key=bob_key, query=progress_query)["pageNum"] == 0
     if wordperch:
-        verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token, admin, libraries["Bob Private"])
+        with routed_kavita(api, same_origin_replacement) as (origin, replace):
+            verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer_key, alice_token, admin,
+                             libraries["Bob Private"])
     return {
         "wordperchShelfVerified": wordperch,
         "kavita": PIN["serverVersion"], "sourceRevision": PIN["sourceRevision"],
+        "durableInstallationIdVisibleToAdministrator": True, "readerCreatedUtcPresent": True,
+        "sameOriginReplacementVerified": same_origin_replacement,
         "image": IMAGE, "scopedAccounts": [item[0] for item in accounts],
         "separateIdentityAndLibraryGrants": True, "invalidKeyRejected": True,
         "acquisitionDigests": {"alice": sorted(set(d for _, d in alice_items)), "bob": sorted(set(d for _, d in bob_items))},
@@ -232,7 +245,54 @@ class WordPerch(Kavita):
             return (json.loads(data) if data else None), (response.headers.get("Set-Cookie") or "").split(";", 1)[0]
 
 
-def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token, admin, bob_library):
+@contextmanager
+def routed_kavita(original, enabled):
+    if not enabled:
+        yield original.origin, None
+        return
+    original_url = urlsplit(original.origin)
+    target_port = original_url.port
+
+    class Relay(BaseHTTPRequestHandler):
+        def log_message(self, *_args):
+            pass
+
+        def forward(self):
+            body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+            forwarded = {name: value for name, value in self.headers.items()
+                         if name.lower() in ("x-api-key", "content-type", "accept")}
+            upstream = HTTPConnection("127.0.0.1", target_port, timeout=10)
+            try:
+                upstream.request(self.command, self.path, body=body or None, headers=forwarded)
+                reply = upstream.getresponse()
+                data = reply.read()
+                self.send_response(reply.status)
+                for name, value in reply.getheaders():
+                    if name.lower() in ("content-type", "pagination"):
+                        self.send_header(name, value)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+            finally:
+                upstream.close()
+
+        do_GET = do_POST = forward
+
+    def replace(port):
+        nonlocal target_port
+        target_port = int(port)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Relay) as server:
+        worker = Thread(target=server.serve_forever)
+        worker.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}{original_url.path}", replace
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer_key, alice_token, admin, bob_library):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -269,14 +329,14 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
                     sleep(0.2)
             else:
                 raise RuntimeError("The WordPerch test service did not start")
-            config = {"origin": api.origin, "authKey": alice_key}
+            config = {"origin": origin, "authKey": alice_key}
             wp.request("admin/library", body=config, status=403)
             chrome = os.environ.get("CHROME_BIN") or shutil.which("chromium") or shutil.which("google-chrome")
             if chrome is None:
                 raise RuntimeError("Install Chromium or set CHROME_BIN for WordPerch browser verification.")
             subprocess.run(["node", str(ROOT / "tests/integration/shelf_browser.mjs")], text=True,
                            input=json.dumps([wp.origin + "/reader/", alice_key, None, {
-                               "code": code, "origin": api.origin, "key": alice_key,
+                               "code": code, "origin": origin, "key": alice_key,
                            }]), env={**os.environ, "CHROME_BIN": chrome}, check=True, timeout=45)
             recovery = subprocess.check_output([str(executable), "admin", "recover"], text=True, env=env).strip()
             _, owner_cookie = wp.request("setup/claim", body={"code": recovery, "name": "Independent owner"}, status=201)
@@ -284,7 +344,7 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
             settings, _ = wp.request("admin/library", body=config, session=owner_cookie)
             assert settings["configured"] and settings["version"].lstrip("v") == PIN["serverVersion"]
             assert wp.request("capabilities")[0]["libraryConfigured"]
-            wp.request("admin/library", body={**config, "origin": api.origin + "/other"}, session=owner_cookie, status=409)
+            wp.request("admin/library", body={**config, "origin": origin + "/other"}, session=owner_cookie, status=409)
             wp.request("books", status=401)
             profiles, cookies = {}, {}
             profiles["alice"], cookies["alice"] = wp.request("auth/kavita", body={"key": alice_key})
@@ -463,11 +523,42 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
                 db_file = directory / "wp-state" / "wordperch.sqlite3"
                 for file in db_file.parent.glob("wordperch.sqlite3*"):
                     assert secret.encode() not in file.read_bytes()
+            if replace is not None:
+                verify_same_origin_replacement(wp, api, replace, alice_key=rotated, alice_session=cookie)
         finally:
             process.terminate()
 
 
-def run(wordperch, subpath):
+def verify_same_origin_replacement(wp, original, replace, *, alice_key, alice_session):
+    label = "org.wordperch.fixture=" + token_urlsafe(12)
+    second = docker("run", "--rm", "-d", "--label", label, "-p", "127.0.0.1::5000",
+                    "--tmpfs", "/kavita/config:rw", "-e", "TZ=UTC", IMAGE)
+    try:
+        port = docker("port", second, "5000/tcp").removeprefix("127.0.0.1:")
+        assert port.isdecimal()
+        incoming = Kavita(port)
+        incoming.wait()
+        admin = incoming.call("Account/register", body={
+            "username": "otheradmin", "email": "otheradmin@wordperch.test",
+            "password": "Wp!Admin-9-" + token_urlsafe(24),
+        })["token"]
+        incoming_id, incoming_key, _ = create_reader(incoming, admin, "alice", [], True)
+        existing = original.call("Account", key=alice_key)
+        successor = incoming.call("Account", key=incoming_key)
+        assert existing["id"] == incoming_id == successor["id"]
+        assert existing["username"] == successor["username"]
+        assert existing["createdUtc"] != successor["createdUtc"]
+        replace(port)
+        error, _ = wp.request("auth/kavita", body={"key": incoming_key}, status=409)
+        assert error["code"] == "upstream_identity_changed"
+        wp.request("books", session=alice_session, status=401)
+        replace(urlsplit(original.origin).port)
+        wp.request("auth/kavita", body={"key": alice_key})
+    finally:
+        docker("stop", "-t", "5", second)
+
+
+def run(wordperch, subpath, same_origin_replacement):
     with TemporaryDirectory(prefix="wordperch-kavita-contract-") as directory:
         data = Path(directory) / "fixture"
         subprocess.run(["python3", str(FIXTURES / "generate.py"), str(data)], check=True)
@@ -489,7 +580,8 @@ def run(wordperch, subpath):
             port = docker("port", container, "5000/tcp").removeprefix("127.0.0.1:")
             if not port.isdecimal():
                 raise RuntimeError("The fixture port must be published on loopback")
-            result = exercise(Kavita(port, base_path), data, wordperch=wordperch)
+            result = exercise(Kavita(port, base_path), data, wordperch=wordperch,
+                              same_origin_replacement=same_origin_replacement)
             result["upstreamBasePath"] = base_path or "/"
             result["platform"] = docker("image", "inspect", IMAGE, "--format", "{{.Os}}/{{.Architecture}}")
             print(json.dumps(result, indent=2))
@@ -501,5 +593,8 @@ if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--wordperch", action="store_true", help="also verify the built Kotlin service")
     parser.add_argument("--subpath", action="store_true", help="verify stock Kavita's native BaseUrl setting")
+    parser.add_argument("--same-origin-replacement", action="store_true", help="repoint a stable URL to a separate stock server")
     arguments = parser.parse_args()
-    run(arguments.wordperch, arguments.subpath)
+    if arguments.same_origin_replacement and (not arguments.wordperch or arguments.subpath):
+        parser.error("--same-origin-replacement requires --wordperch with the default upstream root")
+    run(arguments.wordperch, arguments.subpath, arguments.same_origin_replacement)

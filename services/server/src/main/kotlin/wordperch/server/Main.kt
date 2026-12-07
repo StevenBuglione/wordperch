@@ -136,7 +136,8 @@ internal fun Application.wordperch(store: Store, config: WebConfig, setup: Libra
                 "invitation_limit" -> HttpStatusCode.Conflict
                 "book_not_found" -> HttpStatusCode.NotFound
                 "download_denied" -> HttpStatusCode.Forbidden
-                "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound" -> HttpStatusCode.Conflict
+                "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound",
+                "upstream_identity_changed" -> HttpStatusCode.Conflict
                 "installation_key_required" -> HttpStatusCode.ServiceUnavailable
                 "invalid_kavita_origin" -> HttpStatusCode.UnprocessableEntity
                 "invalid_catalog_cursor", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
