@@ -222,3 +222,33 @@ dialog button {
     transform: none;
   }
 }
+
+.library-review #search-results {
+  top: 379px;
+  height: 278px;
+  overflow-y: auto;
+  background: #101115;
+  padding: 4px 12px 12px;
+}
+.library-review #search-results .found {
+  align-items: center;
+  vertical-align: top;
+  gap: 12px;
+  width: 31%;
+  height: 75px;
+  padding: 7px 14px;
+  margin: 5px 10px 7px 0;
+  background-color: #232329;
+  font-size: 17px;
+  overflow: hidden;
+}
+.library-review #search-results .found img {
+  width: 40px;
+  height: 59px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.library-review .target.focused::before {
+  transform: scale(1.012);
+  outline-offset: 2px;
+}

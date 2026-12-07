@@ -1,10 +1,37 @@
 # Wordperch TV design review
 
+The [Notebooks](http://127.0.0.1:8246/#Notebook), [Boards](http://127.0.0.1:8246/#Boards) and [Library](http://127.0.0.1:8246/#Library) views use the private local snapshot when it is present. The redesign is a read-only desktop review at TV resolution. It preserves the saved words and chapter quotes, shows the source attached to a board, and keeps standalone artwork separate from book-linked material. Notes use unique title matches for book grouping. The note keeps its original edition, chapter and passage.
+
+Use the arrow keys and Enter to browse, Esc or Backspace to return. Try opening a book notebook, reading its attached passage, filtering Boards by type, stepping through a recap and selecting a person in a relationship map. Every book can be opened, including those without saved notes or visuals.
+
+### Refresh the private design
+
+From this directory, run the following with the HTTPS address and trusted CA of your gateway. The script uses the same read endpoints as Android TV. It prepares all editable Pen frames and exports covers and illustrations with ImageMagick. The generated document, media, search index and rendered screen images live under the ignored `local-library/` directory.
+
+```sh
+python snapshot.py "$WORDPERCH_GATEWAY" --ca "$WORDPERCH_CA"
+cd local-library
+mkdir -p frames
+pen interactive --in Wordperch-Kavita.pen
+```
+
+From the Pen prompt export the frames, substituting the absolute output directory. Open `local-library/Wordperch-Kavita.pen` in Pen to edit the private layouts.
+
+```js
+execute({ input: "const pages = Get(Pages()[0].id, {depth:1}).children; Export(pages.map(p=>p.id), 'webp', '/absolute/path/to/local-library/frames', {scale:1,quality:88})" })
+```
+
+### Original design document
+
 Open [Wordperch-TV.pen](Wordperch-TV.pen) with the Pen editor. It contains 48 editable 16:9 boards and the five original artwork files in [assets](assets). The target is the Sony Android TV. The layout uses the Apple TV conventions of edge-to-edge artwork and directional focus. Selecting a book or character on the TV preserves the word where the reader paused on G2. Voice input stays on the glasses. [Apple’s tvOS design guidance](https://developer.apple.com/design/human-interface-guidelines/designing-for-tvos) · [Focus and selection](https://developer.apple.com/design/human-interface-guidelines/focus-and-selection/)
 
 ![Wordperch home with a bookmark on Chapter 4 and the preceding chapter’s recap, cast, quiz and notebook](frames/c38LJR.webp)
 
-## Try the remote
+## Previous sample review
+
+To open the original fictional flow, use [sample mode](http://127.0.0.1:8246/?sample=1).
+
+### Try the remote
 
 Serve this directory with `python3 -m http.server 8246 --bind 127.0.0.1` and open [the local review](http://127.0.0.1:8246/). Use the arrow keys to focus, Enter to select and Esc or Backspace to go back. Pointer input also works. Review controls in the lower corner opens specific failure scenarios and resets the fixture.
 

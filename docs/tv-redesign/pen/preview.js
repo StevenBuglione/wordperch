@@ -1,4 +1,15 @@
-const doc = await fetch("Wordperch-TV.pen").then((response) => {
+const localFolder = "local-library/";
+const useSample = new URLSearchParams(location.search).get("sample") === "1";
+const local =
+  !useSample &&
+  (await fetch(localFolder + "search.json", { cache: "no-store" })
+    .then((response) => (response.ok ? response.json() : null))
+    .catch(() => null));
+const prefix = local ? localFolder : "";
+const doc = await fetch(
+  prefix + (local ? "Wordperch-Kavita.pen" : "Wordperch-TV.pen"),
+  { cache: "no-store" },
+).then((response) => {
   if (!response.ok) throw Error("Could not open the Pen design");
   return response.json();
 });
@@ -15,7 +26,7 @@ const stage = $("#stage"),
   toast = $("#toast"),
   results = $("#search-results"),
   searchBox = $("#search-box");
-const books = [
+const books = local || [
   ["The Night Atlas", "Eleanor Byrne", "Book", "night-atlas"],
   ["Red Meridian", "Julian Ashe", "Red Meridian", "red-orbit"],
   ["The Shape of Waterways", "Lina Morrow", "Waterways", "river"],
@@ -33,6 +44,23 @@ let captionTimer,
   guideRunning = false;
 let savedNote = sessionStorage.getItem("wp-review-note") === "yes",
   savedBoard = sessionStorage.getItem("wp-review-board") === "yes";
+if (local) {
+  $("#search-box small").textContent =
+    "Search the " + books.length + " titles in your Kavita library.";
+  $("#review p").textContent =
+    "This read-only snapshot shows your Kavita catalog and saved Wordperch notes and boards. Use arrows, Enter and Back to explore.";
+  const links = [
+    "Home",
+    "Library",
+    "Notebook",
+    "All notes",
+    "Needs review",
+    "Boards",
+    "Search",
+  ];
+  $("#scenario").replaceChildren(...links.map((name) => new Option(name)));
+  document.body.classList.add("library-review");
+}
 function fit() {
   const scale = Math.min(innerWidth / 1280, innerHeight / 720);
   stage.style.position = "absolute";
@@ -67,6 +95,7 @@ function select(target, preventScroll = true) {
   target.el.focus({ preventScroll });
 }
 function resolved(r) {
+  if (local) return r === "Shelf 1" ? "Library" : r;
   if (r === "Library") return "Shelf 1";
   if (r === "Notebook" && savedNote) return "Notebook saved";
   if (r === "Boards" && savedBoard) return "Boards saved";
@@ -87,10 +116,12 @@ function go(next, restore = "", push = true) {
   if (!match) guideRunning = false;
   const changed = route !== next;
   route = next;
+  if (local)
+    window.history.replaceState(null, "", "#" + encodeURIComponent(route));
   toast.hidden = true;
   results.hidden = true;
   if (next !== "Search") query = "";
-  const src = "frames/" + board.id + ".webp";
+  const src = prefix + "frames/" + board.id + ".webp";
   photo.src = src;
   photo.alt = board.name;
   photo.classList.remove("enter");
@@ -143,7 +174,7 @@ function go(next, restore = "", push = true) {
   select(choice);
   $("#announce").textContent = board.name;
   document.title = board.name + " · Wordperch review";
-  if (next === "Search" && query) showResults();
+  if (next === "Search" && query) showResults(restore);
   if (match && (guideRunning || fromPause) && !restore) {
     guideRunning = true;
     const n = Number(match[1]);
@@ -180,7 +211,7 @@ function back() {
     go(prior.route, prior.id, false);
     if (route === "Search" && prior.query) {
       query = prior.query;
-      showResults();
+      showResults(prior.id);
     }
   } else go("Home", "", false);
 }
@@ -245,7 +276,7 @@ function move(dx, dy) {
     .sort((a, b) => a.score - b.score);
   if (candidates.length) select(candidates[0].t);
 }
-function showResults() {
+function showResults(restore = "") {
   results.replaceChildren();
   results.hidden = false;
   const matches = books.filter((b) =>
@@ -253,7 +284,11 @@ function showResults() {
       .toLowerCase()
       .trim()
       .split(/\s+/)
-      .every((q) => (b[0] + " " + b[1]).toLowerCase().includes(q)),
+      .every((q) =>
+        (b[0] + " " + b[1] + " " + (b[4] || "") + " " + (b[5] || ""))
+          .toLowerCase()
+          .includes(q),
+      ),
   );
   const heading = document.createElement("h2");
   heading.textContent =
@@ -267,9 +302,20 @@ function showResults() {
   for (const [title, author, dest, asset] of matches) {
     const b = document.createElement("button");
     b.className = "found";
-    b.style.backgroundImage =
-      "linear-gradient(transparent,#05080ccc),url(assets/" + asset + ".webp)";
-    b.textContent = title + " · " + author;
+    if (local && asset) {
+      const cover = document.createElement("img");
+      cover.src = prefix + "assets/" + asset + ".webp";
+      cover.alt = "";
+      b.append(cover);
+    } else if (asset) {
+      b.style.backgroundImage =
+        "linear-gradient(transparent,#05080ccc),url(assets/" + asset + ".webp)";
+    }
+    b.append(document.createTextNode(title + (author ? " · " + author : "")));
+    b.dataset.route = dest;
+    b.onfocus = () => {
+      currentId = "result:" + dest;
+    };
     b.onclick = () => go(dest);
     results.append(b);
   }
@@ -285,7 +331,10 @@ function showResults() {
   edit.textContent = "Edit search";
   edit.onclick = () => act("Input");
   results.append(edit);
-  results.querySelector("button")?.focus();
+  const buttons = [...results.querySelectorAll("button")];
+  (
+    buttons.find((b) => "result:" + b.dataset.route === restore) || buttons[0]
+  )?.focus();
 }
 searchBox.querySelector("form").onsubmit = (e) => {
   e.preventDefault();
@@ -346,8 +395,8 @@ $("#restart").onclick = () => {
   go("Home", "", false);
 };
 const initial = decodeURIComponent(location.hash.slice(1));
-go(boards.has(initial) ? initial : "Home");
+go(boards.has(resolved(initial)) ? initial : "Home");
 addEventListener("hashchange", () => {
   const destination = decodeURIComponent(location.hash.slice(1));
-  if (boards.has(destination)) go(destination);
+  if (boards.has(resolved(destination))) go(destination);
 });

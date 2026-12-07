@@ -26,3 +26,6 @@ __pycache__/
 *.sqlite3
 *.sqlite3-*
 *.mobileprovision
+
+# Local TV design review contains the reader's real covers, vault notes and boards.
+docs/tv-redesign/pen/local-library/
