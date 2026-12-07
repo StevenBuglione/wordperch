@@ -6,7 +6,7 @@ Updated December 7, 2026. Work is isolated on `v2.0`. Application baseline `da09
 
 | Packet | Depends on | State | Verified work and remaining acceptance |
 | --- | --- | --- | --- |
-| WP-00 Capture baseline | — | Verified locally | Fixture generator, fixed fingerprints/UTF-16 goldens, V1 compatibility test, [export inventory](V1_EXPORT_INVENTORY.md), checksummed wrapper and branch CI. Fresh Linux, Android and both iOS simulator builds recorded below. First hosted workflow result pending. |
+| WP-00 Capture baseline | — | Verified locally | Fixture generator, fixed fingerprints/UTF-16 goldens, V1 compatibility test, [export inventory](V1_EXPORT_INVENTORY.md), checksummed wrapper and branch CI. Fresh Linux, Android and both iOS simulator builds recorded below. Hosted Linux and iOS passed. The first Android CI job rejected the JDK version syntax before build. The workflow now uses the upstream SemVer form and awaits a rerun. |
 | WP-01 Adoption | 00 | In progress | Official stock Kavita image fetched on Linux amd64. Complete independent account/catalog/download/coarse-progress probes and stock schema verification, KMP/JVM and browser comparison, scheduler restart, provider isolation, backup/rollback and Even provisionability. |
 | WP-02 Server and install | 00 and 01 image evidence | Not started | Bootstrap race, migrations, standalone recovery, real Compose and second client on a private ingress. |
 | WP-03 Per-reader catalog | 01 and 02 | Not started | Source identity, auth/session, permission-filtered shelf and live denial across modes. |
@@ -30,7 +30,9 @@ Updated December 7, 2026. Work is isolated on `v2.0`. Application baseline `da09
 | Python and synthetic inputs | `python3 -m unittest discover -s server` and `python3 -m unittest discover -s tests/integration` | 44 baseline tests and three fixture tests on Python 3.14.8. Baseline gateway tests use a synthetic upstream. |
 | Gradle and Android TV | `./gradlew check` and `./gradlew -p android-tv :app:assembleDebug` | Checksummed Gradle 8.14.4 and OpenJDK 17.0.20.1+1. Fresh baseline built 38 tasks. The wrapper reproduced the same build on the same SDK with the host-provided `aapt2` override. Root `check` acquires JVM tests as modules land. |
 | Standalone iOS and direct Gateway | `npm run build:ios`, `sh ios/Gateway/SDK/prepare-mentra.sh` and both [unsigned Xcode simulator commands](04-clients-devices.md#test-inventory-and-exit-criteria) | Both passed from a clean Git archive on macOS 26.4, Xcode 26.6 (17F113), iOS simulator runtime 26.5, Node 24.14.1 and npm 11.11.0. No physical actions or pairing exercised. |
-| GitHub CI | [Workflow](../../.github/workflows/ci.yml) | Runs for pushes to `main` and `v2.0`, and pull requests. Ubuntu 24.04, macOS 26, Node 24.21.0 with its bundled npm, Python 3.14.8, Temurin 17.0.20.1+1, Xcode 26.6 and pinned action revisions. |
+| GitHub CI | [Workflow](../../.github/workflows/ci.yml) | Runs for pushes to `main` and `v2.0`, and pull requests. Ubuntu 24.04, macOS 26, Node 24.21.0 with its bundled npm, Python 3.14.8, Temurin 17.0.20+101 (the upstream SemVer for 17.0.20.1+1), Xcode 26.6 and pinned action revisions. |
+
+The [first hosted run](https://github.com/StevenBuglione/wordperch/actions/runs/47921603973) passed Linux and iOS. It failed Android during JDK version selection.
 
 The wrapper distribution and the checked-in wrapper JAR were verified against Gradle's published SHA-256 values. V2 JVM modules follow the approved layout under `shared/core` and `services/server`. The existing Android build retains its Android Kotlin 2.1.21 and SDK 36 pins. The first Kotlin modules will introduce the version catalog. [Gradle wrapper verification](https://docs.gradle.org/current/userguide/gradle_wrapper.html) · [GitHub macOS runner image](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md)
 
