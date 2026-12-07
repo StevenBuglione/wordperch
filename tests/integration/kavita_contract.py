@@ -35,8 +35,8 @@ def docker(*args):
 
 
 class Kavita:
-    def __init__(self, port):
-        self.origin = f"http://127.0.0.1:{port}"
+    def __init__(self, port, base_path=""):
+        self.origin = f"http://127.0.0.1:{port}{base_path}"
 
     def call(self, path, *, method=None, body=None, auth=None, key=None, status=200, query=None, binary=False):
         headers = {"Accept": "application/json"}
@@ -448,19 +448,30 @@ def verify_wordperch(api, directory, alice_key, bob_key, viewer_key, alice_token
             process.terminate()
 
 
-def run(wordperch):
+def run(wordperch, subpath):
     with TemporaryDirectory(prefix="wordperch-kavita-contract-") as directory:
         data = Path(directory) / "fixture"
         subprocess.run(["python3", str(FIXTURES / "generate.py"), str(data)], check=True)
         label = "org.wordperch.fixture=" + token_urlsafe(12)
+        base_path = "/household/books" if subpath else ""
+        if subpath:
+            config_dir = Path(directory) / "kavita-config"
+            config_dir.mkdir()
+            config = json.loads(docker("run", "--rm", "--entrypoint", "cat", IMAGE, "/tmp/config/appsettings.json"))
+            config.update(BaseUrl=base_path + "/", TokenKey=token_urlsafe(64))
+            (config_dir / "appsettings.json").write_text(json.dumps(config))
+            config_mount = ("--mount", f"type=bind,source={config_dir},target=/kavita/config")
+        else:
+            config_mount = ("--tmpfs", "/kavita/config:rw")
         container = docker("run", "--rm", "-d", "--label", label, "-p", "127.0.0.1::5000",
                            "--mount", f"type=bind,source={data / 'library'},target=/books,readonly",
-                           "--tmpfs", "/kavita/config:rw", "-e", "TZ=UTC", IMAGE)
+                           *config_mount, "-e", "TZ=UTC", IMAGE)
         try:
             port = docker("port", container, "5000/tcp").removeprefix("127.0.0.1:")
             if not port.isdecimal():
                 raise RuntimeError("The fixture port must be published on loopback")
-            result = exercise(Kavita(port), data, wordperch=wordperch)
+            result = exercise(Kavita(port, base_path), data, wordperch=wordperch)
+            result["upstreamBasePath"] = base_path or "/"
             result["platform"] = docker("image", "inspect", IMAGE, "--format", "{{.Os}}/{{.Architecture}}")
             print(json.dumps(result, indent=2))
         finally:
@@ -470,4 +481,6 @@ def run(wordperch):
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--wordperch", action="store_true", help="also verify the built Kotlin service")
-    run(parser.parse_args().wordperch)
+    parser.add_argument("--subpath", action="store_true", help="verify stock Kavita's native BaseUrl setting")
+    arguments = parser.parse_args()
+    run(arguments.wordperch, arguments.subpath)
