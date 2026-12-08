@@ -1037,6 +1037,7 @@ private fun Route.sharedPlaybackRoutes(config: WebConfig, web: Boolean, active: 
         if (!uuidFormat.matches(command.epoch) || !uuidFormat.matches(command.operationId) || command.revision < 1 ||
             (command.action !in setOf("play", "accept", "reclaim", "next") && !positioned) ||
             (command.offset != null && !positioned) ||
+            (command.observedEnd != null && (!positioned || command.action == "cancel_offer" || command.observedEnd <= 0)) ||
             ((command.action == "speed") != (command.wpm != null)) || (command.wpm != null && command.wpm !in 60..2400))
             throw ReaderFailure("invalid_shared_command")
         val response = library.sharedPlaybackCommand(call.request.cookies[cookie], call.parameters["edition"], command)

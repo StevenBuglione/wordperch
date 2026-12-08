@@ -27,9 +27,9 @@ internal class EvidenceWriter(private val serverEpoch: String = UUID.randomUUID(
         val text = evidenceText(db, edition, input.href)
         if (!validOffsets(text, input.offset, input.offset) || input.offset == text.length) throw ReaderFailure("invalid_anchor")
         if ((checkpoint(db, principal, edition)?.revision ?: 0) != input.baseRevision) throw ReaderFailure("reading_revision_changed")
+        if (sharedWriterActive(db, principal, serverEpoch, now)) throw ReaderFailure("reading_writer_busy")
         val previous = writer(db, principal)
-        if (previous != null && previous.serverEpoch == serverEpoch && previous.expires > now &&
-            sessionIsCurrent(db, principal, previous.session, now)) throw ReaderFailure("reading_writer_busy")
+        if (previous != null && isCurrent(db, principal, previous, now)) throw ReaderFailure("reading_writer_busy")
         val start = if (text.substring(0, input.offset).isBlank()) 0 else input.offset
         val epoch = UUID.randomUUID().toString()
         val expires = now + leaseMillis
@@ -65,12 +65,7 @@ internal class EvidenceWriter(private val serverEpoch: String = UUID.randomUUID(
         if (input.sequence != writer.sequence + 1 || input.operationId == writer.lastBatch) throw ReaderFailure("reading_batch_conflict")
         if ((checkpoint(db, principal, edition)?.revision ?: 0) != writer.revision) throw ReaderFailure("reading_revision_changed")
         val text = evidenceText(db, edition, writer.href)
-        val length = input.end - writer.next
-        if (length !in 1..maxUnitsPerBatch || !validOffsets(text, writer.next, input.end)) throw ReaderFailure("invalid_anchor")
-        val span = text.substring(writer.next, input.end)
-        val words = visibleRuns.findAll(span).count()
-        if (words == 0) throw ReaderFailure("invalid_anchor")
-        val minimumDuration = maxOf(words, (length + 31) / 32) * fastestDwellMillis
+        val minimumDuration = readingDwell(text, writer.next, input.end, fastestDwellMillis)
         if (now - writer.recorded < minimumDuration) throw ReaderFailure("reading_batch_too_early")
         saveRange(db, principal, edition, writer.href, text, ReadRange(writer.next, input.end))
         val expires = now + leaseMillis
@@ -102,13 +97,8 @@ internal class EvidenceWriter(private val serverEpoch: String = UUID.randomUUID(
         }
     }
 
-    private fun sessionIsCurrent(db: Connection, principal: String, session: ByteArray, now: Long): Boolean =
-        db.prepareStatement("SELECT 1 FROM reader_session WHERE reader_id=? AND verifier=? AND expiry>?").use {
-            it.setString(1, principal)
-            it.setBytes(2, session)
-            it.setLong(3, now / 1000)
-            it.executeQuery().use { rows -> rows.next() }
-        }
+    private fun isCurrent(db: Connection, principal: String, row: WriterRow, now: Long) =
+        row.serverEpoch == serverEpoch && row.expires > now && readingSessionIsCurrent(db, principal, row.session, now)
 
     private fun current(db: Connection, principal: String, session: ByteArray, edition: String, epoch: String, now: Long): WriterRow {
         val row = writer(db, principal) ?: throw ReaderFailure("reading_writer_expired")
@@ -116,6 +106,27 @@ internal class EvidenceWriter(private val serverEpoch: String = UUID.randomUUID(
             !MessageDigest.isEqual(row.session, session)) throw ReaderFailure("reading_writer_expired")
         return row
     }
+}
+
+internal fun soloWriterActive(db: Connection, principal: String, boot: String, now: Long): Boolean {
+    val row = writer(db, principal) ?: return false
+    return row.serverEpoch == boot && row.expires > now && readingSessionIsCurrent(db, principal, row.session, now)
+}
+
+private fun readingSessionIsCurrent(db: Connection, principal: String, session: ByteArray, now: Long): Boolean =
+    db.prepareStatement("SELECT 1 FROM reader_session WHERE reader_id=? AND verifier=? AND expiry>?").use {
+        it.setString(1, principal)
+        it.setBytes(2, session)
+        it.setLong(3, now / 1000)
+        it.executeQuery().use { rows -> rows.next() }
+    }
+
+internal fun readingDwell(text: String, start: Int, end: Int, millisPerWord: Int, millisPer32Units: Int = millisPerWord): Long {
+    val length = end - start
+    if (length !in 1..maxUnitsPerBatch || !validOffsets(text, start, end)) throw ReaderFailure("invalid_anchor")
+    val words = visibleRuns.findAll(text.substring(start, end)).count()
+    if (words == 0) throw ReaderFailure("invalid_anchor")
+    return maxOf(words * millisPerWord.toLong(), ((length + 31) / 32) * millisPer32Units.toLong())
 }
 
 private data class WriterRow(
@@ -180,7 +191,7 @@ internal fun confirmedEvidence(db: Connection, user: String, edition: String, hr
     return ReadingEvidence(ranges)
 }
 
-private fun saveRange(db: Connection, user: String, edition: String, href: String, text: String, incoming: ReadRange) {
+internal fun saveRange(db: Connection, user: String, edition: String, href: String, text: String, incoming: ReadRange) {
     fun bind(statement: java.sql.PreparedStatement) {
         statement.setString(1, user)
         statement.setString(2, edition)

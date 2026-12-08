@@ -45,18 +45,28 @@ class SharedReadingTest {
             assertNull(webSharedAccess(db, edition, verifier("other-session"), 4000))
             assertEquals("A📖 red bird flew home", loadSharedText(db, access, href).text)
             assertFailsWith<ReaderFailure> { loadSharedText(db, access, "secret.xhtml") }
-            fun command(state: SharedSnapshot, action: String, operation: String, offset: Int? = null) =
-                SharedCommand(state.epoch, state.revision, operation, action, offset)
+            fun command(state: SharedSnapshot, action: String, operation: String, offset: Int? = null, observedEnd: Int? = null) =
+                SharedCommand(state.epoch, state.revision, operation, action, offset, observedEnd = observedEnd)
             fun apply(actor: String, input: SharedCommand, now: Long) = changeShared(db, reader, access, actor, input, now, "boot")
             val play = command(start, "play", "play")
             assertEquals("shared_writer_conflict", assertFailsWith<ReaderFailure> { apply("tv", play, 4500) }.reason)
+            val evidence = EvidenceWriter("boot")
+            val solo = evidence.start(db, reader, web, edition, ReadingWriterInput(href, 0, 0), 4200)
+            assertEquals("reading_writer_busy", assertFailsWith<ReaderFailure> { apply("web", play, 4500) }.reason)
+            evidence.stop(db, reader, web, edition, solo.epoch)
             val playing = apply("web", play, 4500).snapshot
             assertTrue(playing.playing)
-            assertEquals(playing.revision, apply("web", play, 4999).acceptedRevision)
-            val heartbeat = apply("web", command(playing, "heartbeat", "heart", 4), 7000).snapshot
+            assertEquals(playing.revision, apply("web", play, 4501).acceptedRevision)
+            assertEquals("reading_writer_busy", assertFailsWith<ReaderFailure> {
+                evidence.start(db, reader, web, edition, ReadingWriterInput(href, 0, 0), 5000)
+            }.reason)
+            val rushed = apply("web", command(playing, "heartbeat", "too-fast", 13, 13), 4502).snapshot
+            assertTrue(confirmedEvidence(db, reader, edition, href).ranges.isEmpty())
+            val heartbeat = apply("web", command(rushed, "heartbeat", "heart", 4, 4), 7000).snapshot
             assertEquals(4500, heartbeat.startedAt)
             assertEquals(0, heartbeat.offset)
             assertEquals(4, checkpoint(db, reader, edition)?.offset)
+            assertEquals(listOf(ConfirmedResource(href, 0, 4)), confirmedEvidence(db, reader, edition, href).ranges)
             val offered = apply("web", command(heartbeat, "offer", "offer", 8), 8000).snapshot
             assertFalse(offered.playing)
             assertEquals("tv", offered.pending)
@@ -71,7 +81,10 @@ class SharedReadingTest {
                 startShared(db, edition, reader, web, "Book", SharedStart(device, href, 0, 400), 8600, "boot")
             }
             val tvPlay = apply("tv", command(accepted, "play", "tv-play"), 9000).snapshot
-            apply("tv", command(tvPlay, "heartbeat", "last-observed", 13), 10_000)
+            apply("tv", command(tvPlay, "heartbeat", "last-observed", 13, 13), 10_000)
+            assertEquals(listOf(ConfirmedResource(href, 0, 4), ConfirmedResource(href, 8, 13)),
+                confirmedEvidence(db, reader, edition, href).ranges)
+            assertTrue(confirmedEvidence(db, "other", edition, href).ranges.isEmpty())
         }
         Store(root.resolve("state"), root.resolve("assets")).transaction { db ->
             val access = requireNotNull(displaySharedAccess(db, token, 40_001))

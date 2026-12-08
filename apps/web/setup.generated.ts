@@ -1004,6 +1004,7 @@ export interface components {
             /** @enum {string} */
             action: "play" | "heartbeat" | "pause" | "offer" | "cancel_offer" | "accept" | "reclaim" | "finish" | "next" | "speed";
             offset?: number;
+            observedEnd?: number;
             wpm?: number;
         };
         SharedSnapshot: {

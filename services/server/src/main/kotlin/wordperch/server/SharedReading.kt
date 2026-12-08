@@ -4,12 +4,13 @@ import java.sql.Connection
 import java.util.UUID
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import wordperch.reader.ReadRange
 import wordperch.reader.validOffsets
 
 @Serializable internal data class SharedStart(val deviceId: String, val href: String, val offset: Int, val wpm: Int)
 @Serializable internal data class SharedCommand(
     val epoch: String, val revision: Int, val operationId: String, val action: String,
-    val offset: Int? = null, val wpm: Int? = null,
+    val offset: Int? = null, val wpm: Int? = null, val observedEnd: Int? = null,
 )
 @Serializable internal data class SharedSnapshot(
     val deviceId: String, val sessionId: String, val title: String, val href: String, val offset: Int, val wpm: Int,
@@ -21,9 +22,23 @@ import wordperch.reader.validOffsets
 
 internal data class SharedAccess(val device: String, val edition: String, val webSession: ByteArray)
 private data class SharedRow(val snapshot: SharedSnapshot, val boot: String, val checkpointRevision: Int,
-                             val pendingUntil: Long, val resumeOffset: Int)
+                             val pendingUntil: Long, val resumeOffset: Int, val evidenceOffset: Int?, val evidenceAt: Long?)
 private data class Resource(val href: String, val text: String, val digest: String)
 private const val lease = 30_000L
+
+internal fun sharedWriterActive(db: Connection, user: String, boot: String, now: Long): Boolean =
+    db.prepareStatement("""
+        SELECT 1 FROM shared_reading r JOIN reader_session s ON r.owner_session=s.verifier
+        JOIN display_device d ON r.display_id=d.id
+        WHERE s.reader_id=? AND r.boot=? AND r.lease_ms>? AND s.expiry>? AND d.expires_at>? AND r.playing=1
+    """).use {
+        it.setString(1, user)
+        it.setString(2, boot)
+        it.setLong(3, now)
+        it.setLong(4, now / 1000)
+        it.setLong(5, now / 1000)
+        it.executeQuery().use { rows -> rows.next() }
+    }
 
 internal fun displaySharedAccess(db: Connection, token: String, now: Long): SharedAccess? {
     val device = displaySelf(db, token, now / 1000)
@@ -58,8 +73,8 @@ internal fun startShared(
     val device = displays(db, user, now / 1000).firstOrNull { it.id == request.deviceId }
         ?: throw ReaderFailure("display_not_found")
     requirePoint(resource(db, edition, request.href), request.offset)
-    val tvHasControl = db.prepareStatement("""
-        SELECT 1 FROM shared_reading WHERE (display_id=? OR owner_session=?) AND boot=? AND lease_ms>? AND writer='tv'
+    val inUse = db.prepareStatement("""
+        SELECT 1 FROM shared_reading WHERE (display_id=? OR owner_session=?) AND boot=? AND lease_ms>? AND (playing=1 OR writer='tv')
     """).use {
         it.setString(1, device.id)
         it.setBytes(2, web)
@@ -67,7 +82,7 @@ internal fun startShared(
         it.setLong(4, now)
         it.executeQuery().use { rows -> rows.next() }
     }
-    if (tvHasControl) throw ReaderFailure("shared_writer_busy")
+    if (inUse) throw ReaderFailure("shared_writer_busy")
     db.prepareStatement("DELETE FROM shared_reading WHERE owner_session=? OR display_id=?").use {
         it.setBytes(1, web)
         it.setString(2, device.id)
@@ -78,7 +93,9 @@ internal fun startShared(
         it.executeUpdate()
     }
     db.prepareStatement("""
-        INSERT INTO shared_reading VALUES(?,?,?,?,?,?,?,0,?,'web',?,1,?,?,NULL,NULL,?,?,?)
+        INSERT INTO shared_reading(display_id,edition_id,owner_session,title,href,offset,wpm,playing,started_ms,
+            writer,epoch,revision,lease_ms,boot,pending,pending_ms,checkpoint_revision,resume_offset,session_id)
+        VALUES(?,?,?,?,?,?,?,0,?,'web',?,1,?,?,NULL,NULL,?,?,?)
     """).use {
         it.setString(1, device.id)
         it.setString(2, edition)
@@ -105,7 +122,7 @@ internal fun sharedSnapshot(db: Connection, access: SharedAccess, now: Long, boo
     if (row.boot == boot && (state.leaseUntil > now || !state.playing)) return state
     db.prepareStatement("""
         UPDATE shared_reading SET playing=0,pending=NULL,pending_ms=NULL,offset=resume_offset,started_ms=?,boot=?,
-            epoch=?,revision=revision+1,lease_ms=0 WHERE display_id=?
+            epoch=?,revision=revision+1,lease_ms=0,evidence_offset=NULL,evidence_ms=NULL WHERE display_id=?
     """).use {
         it.setLong(1, now)
         it.setString(2, boot)
@@ -151,6 +168,8 @@ internal fun changeShared(
         else -> isWriter && state.pending == null
     }
     if (!permitted) throw ReaderFailure("shared_writer_conflict")
+    if (action.action == "play" && (state.playing || sharedWriterActive(db, user, boot, now) ||
+            soloWriterActive(db, user, boot, now))) throw ReaderFailure("reading_writer_busy")
 
     val heartbeat = action.action == "heartbeat"
     val row = requireNotNull(sharedRow(db, access.device, now))
@@ -181,9 +200,41 @@ internal fun changeShared(
             else -> throw ReaderFailure("shared_checkpoint_conflict")
         }
     } else base
+    var evidenceOffset: Int? = null
+    var evidenceAt: Long? = null
+    if (action.action == "play" || (action.action == "speed" && played)) {
+        evidenceOffset = newOffset
+        evidenceAt = now
+    } else if (heartbeat && played) {
+        evidenceOffset = row.evidenceOffset
+        evidenceAt = row.evidenceAt
+    }
+    val observed = action.observedEnd
+    val previouslyObserved = row.evidenceOffset
+    val previousObservationAt = row.evidenceAt
+    if (state.playing && action.action in setOf("heartbeat", "pause", "offer", "speed", "finish") &&
+        observed != null && previouslyObserved != null && previousObservationAt != null &&
+        (checkpoint(db, user, access.edition)?.revision ?: 0) == nextBase) {
+        val maximumEnd = if (action.action == "finish") source.text.length else newOffset
+        val end = observed.takeIf { it > previouslyObserved && it <= maximumEnd }
+        if (end != null) {
+            val dwell = try {
+                readingDwell(source.text, previouslyObserved, end, 60_000 / state.wpm, 25)
+            } catch (_: ReaderFailure) {
+                null
+            }
+            if (dwell != null && now - previousObservationAt >= dwell) {
+                saveRange(db, user, access.edition, state.href, source.text, ReadRange(previouslyObserved, end))
+                if (heartbeat) {
+                    evidenceOffset = end
+                    evidenceAt = now
+                }
+            }
+        }
+    }
     db.prepareStatement("""
         UPDATE shared_reading SET href=?,offset=?,wpm=?,playing=?,started_ms=?,writer=?,epoch=?,revision=?,lease_ms=?,
-            pending=?,pending_ms=?,checkpoint_revision=?,resume_offset=? WHERE display_id=?
+            pending=?,pending_ms=?,checkpoint_revision=?,resume_offset=?,evidence_offset=?,evidence_ms=? WHERE display_id=?
     """).use {
         it.setString(1, nextHref)
         it.setInt(2, if (heartbeat) state.offset else newOffset)
@@ -199,7 +250,9 @@ internal fun changeShared(
         else it.setLong(11, if (action.action == "offer") now + lease else row.pendingUntil)
         it.setInt(12, nextBase)
         it.setInt(13, if (heartbeat && !state.playing) row.resumeOffset else newOffset)
-        it.setString(14, access.device)
+        if (evidenceOffset == null) it.setNull(14, java.sql.Types.INTEGER) else it.setInt(14, evidenceOffset)
+        if (evidenceAt == null) it.setNull(15, java.sql.Types.BIGINT) else it.setLong(15, evidenceAt)
+        it.setString(16, access.device)
         it.executeUpdate()
     }
     db.prepareStatement("INSERT INTO shared_reading_receipt VALUES(?,?,?,?,?)").use {
@@ -220,7 +273,7 @@ internal fun changeShared(
 
 private fun sharedRow(db: Connection, device: String, now: Long): SharedRow? = db.prepareStatement("""
     SELECT edition_id,title,href,offset,wpm,playing,started_ms,writer,epoch,revision,pending,pending_ms,lease_ms,boot,
-        checkpoint_revision,resume_offset,session_id
+        checkpoint_revision,resume_offset,session_id,evidence_offset,evidence_ms
     FROM shared_reading WHERE display_id=?
 """).use {
     it.setString(1, device)
@@ -231,7 +284,8 @@ private fun sharedRow(db: Connection, device: String, now: Long): SharedRow? = d
             rows.getLong(7), rows.getString(8), rows.getString(9), rows.getInt(10),
             rows.getString(11)?.takeIf { rows.getLong(12) > now }, rows.getLong(13), now,
             nextResource(db, rows.getString(1), href) != null)
-        SharedRow(state, rows.getString(14), rows.getInt(15), rows.getLong(12), rows.getInt(16))
+        SharedRow(state, rows.getString(14), rows.getInt(15), rows.getLong(12), rows.getInt(16),
+            rows.getInt(18).takeUnless { rows.wasNull() }, rows.getLong(19).takeUnless { rows.wasNull() })
     }
 }
 

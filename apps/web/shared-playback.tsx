@@ -12,6 +12,7 @@ type Command = components['schemas']['SharedCommand']
 type Actor = Snapshot['writer']
 type Sample = {state: Snapshot; observed: number; serverTime: number}
 type Section = components['schemas']['SharedText']
+type Observation = {run: string; index: number; end?: number; interrupted: boolean}
 const pollPeriod = 850
 const heartbeatPeriod = 6000
 
@@ -38,7 +39,7 @@ export function sharedWord(words: ReadingWords, offset: number, elapsed: number,
     else high = middle
   }
   const index = low + Math.floor(Math.max(0, elapsed) * wpm / 60_000)
-  return {token: words.tokens[Math.min(words.tokens.length - 1, index)], complete: index >= words.tokens.length}
+  return {index, token: words.tokens[Math.min(words.tokens.length - 1, index)], complete: index >= words.tokens.length}
 }
 
 export function useSharedPlayback(endpoint: string, actor: Actor, enabled = true, watching = true) {
@@ -54,6 +55,7 @@ export function useSharedPlayback(endpoint: string, actor: Actor, enabled = true
   const running = useRef(false)
   const alive = useRef(false)
   const finishAttempt = useRef('')
+  const observation = useRef<Observation | undefined>(undefined)
   const snapshot = sample?.state
   const matchingText = snapshot && section?.sessionId === snapshot.sessionId && section.href === snapshot.href ? section.text : ''
   const tokens = useMemo(() => readingWords(matchingText), [matchingText])
@@ -145,6 +147,31 @@ export function useSharedPlayback(endpoint: string, actor: Actor, enabled = true
   const current = position(tick)
   const leaseValid = sample && sample.serverTime + Math.max(0, tick - sample.observed) < sample.state.leaseUntil
   const writer = Boolean(leaseValid && snapshot?.writer === actor)
+  const observedRun = snapshot?.playing && writer && watching
+    ? `${snapshot.sessionId}/${snapshot.epoch}/${snapshot.href}/${snapshot.startedAt}` : ''
+
+  useEffect(() => {
+    if (!observedRun || !current?.token || !snapshot) return
+    let item = observation.current
+    if (item?.run !== observedRun) {
+      item = {run: observedRun, index: current.index,
+        interrupted: document.hidden || current.token.start !== snapshot.offset || current.complete}
+      observation.current = item
+      return
+    }
+    if (document.hidden || current.index > item.index + 1) item.interrupted = true
+    if (item.interrupted || current.index <= item.index) return
+    item.index = current.index
+    item.end = current.complete ? matchingText.length : current.token.start
+  }, [observedRun, current?.index, current?.token, current?.complete, matchingText, snapshot])
+
+  useEffect(() => {
+    const interrupt = () => {
+      if (document.hidden && observation.current) observation.current.interrupted = true
+    }
+    document.addEventListener('visibilitychange', interrupt)
+    return () => document.removeEventListener('visibilitychange', interrupt)
+  }, [])
 
   async function mutate(url: string, input?: unknown, isCommand = false) {
     if (running.current) return false
@@ -164,7 +191,8 @@ export function useSharedPlayback(endpoint: string, actor: Actor, enabled = true
         if (error.code === 'shared_checkpoint_conflict') {
           setCheckpointConflict(true)
           setMessage('Your bookmark changed elsewhere. Close the TV session and reopen the saved position.')
-        } else if (error.code === 'shared_writer_busy') setMessage('Pause on TV or hand off to web before closing.')
+        } else if (error.code === 'shared_writer_busy') setMessage('Pause playback or hand off to web before changing the TV session.')
+        else if (error.code === 'reading_writer_busy') setMessage('Pause the other reader before playing here.')
         else if (result.status === 409) setMessage('Control or position changed. Try again when the screen updates.')
         else setMessage('Could not update shared reading. Check the connection and try again.')
         return false
@@ -192,6 +220,8 @@ export function useSharedPlayback(endpoint: string, actor: Actor, enabled = true
     const useCursor = ['heartbeat', 'pause', 'offer', 'finish', 'speed'].includes(action)
     const input: Command = {epoch: snapshot.epoch, revision: snapshot.revision, operationId: crypto.randomUUID(), action}
     if (useCursor) input.offset = current?.token?.start ?? snapshot.offset
+    if (useCursor && observedRun && observation.current?.run === observedRun && !document.hidden)
+      input.observedEnd = observation.current.end
     if (speed !== undefined) input.wpm = speed
     return mutate(route(endpoint, '/commands').href, input, true)
   }

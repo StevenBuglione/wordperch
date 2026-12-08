@@ -64,8 +64,8 @@ internal class Library(
 ) : AutoCloseable {
     private val connection = source.id
     private val kavita = Kavita(base, trust)
-    private val evidenceWriter = EvidenceWriter()
     private val sharedBoot = UUID.randomUUID().toString()
+    private val evidenceWriter = EvidenceWriter(sharedBoot)
 
     suspend fun invite(ownerSession: String?, upstreamName: String): ReaderInvitation = withContext(Dispatchers.IO) {
         store.transaction { db ->

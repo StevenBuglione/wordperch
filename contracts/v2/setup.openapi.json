@@ -1687,6 +1687,10 @@
           "offset": {
             "type": "integer"
           },
+          "observedEnd": {
+            "type": "integer",
+            "minimum": 1
+          },
           "wpm": {
             "type": "integer",
             "minimum": 60,
