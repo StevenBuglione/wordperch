@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Report an eligible stable WordPerch release without changing the installation."""
+from argparse import ArgumentParser
+import json
+from pathlib import Path
+import platform
+import re
+from urllib.request import Request, urlopen
+
+REPOSITORY = "StevenBuglione/wordperch"
+MAX_MANIFEST_BYTES = 1_000_000
+VERSION = re.compile(r"v?(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})")
+DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+
+
+def version(value):
+    match = VERSION.fullmatch(value) if isinstance(value, str) else None
+    if match is None:
+        raise ValueError("Use a stable semantic version such as 2.0.0.")
+    return tuple(int(part) for part in match.groups())
+
+
+def select(installed, architecture, releases):
+    candidates = []
+    filename = f"wordperch-v2-linux-{architecture}.tar.gz"
+    for release in releases:
+        if release.get("draft") is not False or release.get("prerelease") is not False:
+            continue
+        tag = release.get("tag_name")
+        if not isinstance(tag, str) or not VERSION.fullmatch(tag):
+            continue
+        candidate = version(tag)
+        if candidate[0] != installed[0] or candidate <= installed:
+            continue
+        required = {filename, filename + ".sigstore.json"}
+        assets = [asset for asset in release.get("assets", []) if asset.get("name") in required]
+        origin = f"https://github.com/{REPOSITORY}/releases/download/{tag}/"
+        if len(assets) != 2 or {asset["name"] for asset in assets} != required:
+            continue
+        if not all(asset.get("state") == "uploaded" and asset.get("browser_download_url") == origin + asset["name"] and
+                   DIGEST.fullmatch(asset.get("digest") or "") for asset in assets):
+            continue
+        candidates.append((candidate, tag, assets))
+    if not candidates:
+        return {"state": "up_to_date"}
+    _, tag, assets = max(candidates, key=lambda candidate: candidate[0])
+    return {"state": "update_available", "version": tag, "assets": [
+        {key: asset[key] for key in ("name", "digest", "browser_download_url")}
+        for asset in sorted(assets, key=lambda asset: asset["name"])
+    ]}
+
+
+def load_releases(fixture):
+    if fixture is not None:
+        with fixture.open("rb") as handle:
+            data = handle.read(MAX_MANIFEST_BYTES + 1)
+    else:
+        request = Request(f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=30",
+                          headers={"Accept": "application/vnd.github+json", "User-Agent": "WordPerch-update-check"})
+        with urlopen(request, timeout=10) as response:
+            data = response.read(MAX_MANIFEST_BYTES + 1)
+    if len(data) > MAX_MANIFEST_BYTES:
+        raise ValueError("The release listing exceeds the response limit.")
+    releases = json.loads(data)
+    if not isinstance(releases, list) or not all(isinstance(item, dict) for item in releases):
+        raise ValueError("Expected the GitHub release listing.")
+    return releases
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("installed", type=version)
+    parser.add_argument("--notify", action="store_true", help="Opt in to looking for a stable release.")
+    parser.add_argument("--arch", choices=["amd64", "arm64"],
+                        default={"x86_64": "amd64", "aarch64": "arm64"}.get(platform.machine()))
+    parser.add_argument("--from-json", type=Path, help="Read a local test fixture instead of contacting GitHub.")
+    args = parser.parse_args()
+    if not args.notify:
+        print(json.dumps({"state": "pinned"}))
+        return
+    if args.arch is None:
+        parser.error("Specify a supported Linux architecture.")
+    try:
+        result = select(args.installed, args.arch, load_releases(args.from_json))
+    except (OSError, ValueError, TypeError, AttributeError) as error:
+        raise SystemExit(f"Could not read release metadata: {error}") from error
+    print(json.dumps(result))
+
+
+if __name__ == "__main__":
+    main()
