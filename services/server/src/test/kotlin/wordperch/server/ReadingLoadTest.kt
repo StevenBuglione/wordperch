@@ -82,8 +82,8 @@ class ReadingLoadTest {
                     steps
                 } }
                 val snapshot = pool.schedule({ backupDatabase(store, backup) }, duration / 2L, TimeUnit.SECONDS)
-                writers.plus(study).forEach { assertEquals(steps, it.get(duration + 20L, TimeUnit.SECONDS)) }
-                snapshot.get(10, TimeUnit.SECONDS)
+                snapshot.get(duration / 2L + 20L, TimeUnit.SECONDS)
+                writers.plus(study).forEach { assertEquals(steps, it.get(duration / 2L + 20L, TimeUnit.SECONDS)) }
                 val walBefore = if (Files.exists(wal)) Files.size(wal) else 0L
                 keeper.createStatement().use { sql ->
                     sql.executeQuery("PRAGMA wal_checkpoint(TRUNCATE)").use { rows ->
