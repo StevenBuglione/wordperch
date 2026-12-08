@@ -624,6 +624,72 @@ internal class Library(
     suspend fun changeStudyNote(token: String?, edition: String, id: String, change: StudyNoteChange): StudyNote =
         withEdition(token, edition) { db, user -> changeStudyNote(db, user, edition, id, change, clock.instant().epochSecond) }
 
+    suspend fun searchNotesForReader(token: String?, query: String): List<NoteSearchHit> {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                searchNotesFts(db, grant.id, query)
+            }
+        }
+    }
+
+    suspend fun runAssistantTurnForReader(token: String?, request: AssistantTurnRequest): AssistantTurnResponse {
+        val grant = grant(token)
+        return if (request.editionId != null) {
+            withEdition(grant, request.editionId) { db, user ->
+                executeAssistantTurn(db, user, request, clock.instant().epochSecond)
+            }
+        } else {
+            withContext(Dispatchers.IO) {
+                store.transaction { db ->
+                    if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                    executeAssistantTurn(db, grant.id, request, clock.instant().epochSecond)
+                }
+            }
+        }
+    }
+
+    suspend fun presentOnDisplayForReader(token: String?, request: PresentOnDisplayRequest): DisplayPresentationView {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                presentOnSelectedDisplay(db, grant.id, request, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun saveDisplayDraftForReader(token: String?, displayId: String, request: SaveDisplayDraftRequest): StudyNote {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                saveDisplayDraftAsNote(db, grant.id, displayId, request, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun undoDisplayNoteForReader(token: String?, displayId: String, request: UndoDisplayNoteRequest): StudyNote {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                undoDisplaySavedNote(db, grant.id, displayId, request, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun dismissDisplayForReader(token: String?, displayId: String) {
+        val grant = grant(token)
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                dismissDisplayPresentation(db, grant.id, displayId)
+            }
+        }
+    }
+
     suspend fun runStudyWork(work: StudyWork, provider: LocalReadingProvider): StudyPrompt {
         if (work.profile != provider.profile) throw ReaderFailure("study_profile_changed")
         val grant = if (work.scheduledAt == null) grantForDigest(work.session) else grantForSchedule(work.reader)

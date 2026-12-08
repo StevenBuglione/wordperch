@@ -39,7 +39,9 @@ internal fun saveStudyNote(db: Connection, reader: String, edition: String, jobI
         it.setLong(7, now)
         it.executeUpdate()
     }
-    return studyNote(id, content, now)
+    val created = studyNote(id, content, now)
+    indexNoteInFts(db, reader, edition, created)
+    return created
 }
 
 private val projection = """
@@ -132,7 +134,9 @@ internal fun changeStudyNote(db: Connection, reader: String, edition: String, id
         if (change.restoreRevision == null) it.setNull(7, java.sql.Types.INTEGER) else it.setInt(7, change.restoreRevision)
         it.executeUpdate()
     }
-    return current.copy(revision = next, reflection = value)
+    val updated = current.copy(revision = next, reflection = value)
+    indexNoteInFts(db, reader, edition, updated)
+    return updated
 }
 
 internal fun studyNoteMarkdown(note: StudyNote): String = buildString {

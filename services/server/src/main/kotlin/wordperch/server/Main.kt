@@ -256,23 +256,26 @@ internal fun Application.wordperch(
                 "reader_admission_closed", "invitation_invalid_or_expired", "owner_required",
                 "checkpoint_reader_changed", "kavita_admin_required", "study_prompt_consent_required", "provider_grant_required",
                 "study_schedule_grant_required", "remote_provider_consent_required", "curator_grant_required",
-                "spoiler_consent_required" -> HttpStatusCode.Forbidden
+                "spoiler_consent_required", "audio_ticket_denied" -> HttpStatusCode.Forbidden
                 "invitation_limit", "display_pairing_pending", "operation_reused",
-                "enrichment_conflict", "schedule_changed", "metadata_job_not_retryable", "metadata_job_fenced" -> HttpStatusCode.Conflict
+                "enrichment_conflict", "schedule_changed", "metadata_job_not_retryable", "metadata_job_fenced",
+                "screen_revision_changed", "clarification_expired" -> HttpStatusCode.Conflict
                 "display_pairing_limit", "local_provider_busy" -> HttpStatusCode.TooManyRequests
                 "book_not_found", "display_pairing_invalid", "display_not_found", "checkpoint_recovery_missing", "checkpoint_recovery_invalid", "study_job_not_found",
                 "shared_session_missing", "study_note_not_found", "study_note_revision_not_found", "provider_reader_not_found", "provider_not_found",
-                "enrichment_not_found", "metadata_batch_not_found", "metadata_job_not_found", "metadata_schedule_not_found" -> HttpStatusCode.NotFound
+                "enrichment_not_found", "metadata_batch_not_found", "metadata_job_not_found", "metadata_schedule_not_found",
+                "assistant_turn_not_found", "audio_ticket_invalid" -> HttpStatusCode.NotFound
                 "download_denied" -> HttpStatusCode.Forbidden
                 "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound",
                 "upstream_identity_changed", "source_changed", "source_review_expired",
                 "source_review_target_changed", "source_not_configured", "reading_writer_busy", "reading_writer_expired",
                 "reading_revision_changed", "reading_batch_conflict", "reading_batch_too_early", "checkpoint_recovery_conflict", "study_prompt_needs_reading", "study_note_needs_result", "display_command_conflict", "display_command_expired",
                 "shared_writer_conflict", "shared_writer_busy", "shared_checkpoint_conflict", "study_note_changed" -> HttpStatusCode.Conflict
-                "installation_key_required", "invalid_kavita_ca", "reader_unavailable", "local_provider_unavailable" -> HttpStatusCode.ServiceUnavailable
+                "installation_key_required", "invalid_kavita_ca", "reader_unavailable", "local_provider_unavailable", "transcription_unavailable" -> HttpStatusCode.ServiceUnavailable
                 "invalid_kavita_origin", "invalid_display_request", "invalid_checkpoint_recovery", "ungrounded_study_prompt", "ungrounded_enrichment", "invalid_shared_command", "invalid_study_note_change",
                 "invalid_enrichment_edit", "invalid_enrichment_export", "invalid_enrichment_import", "unsupported_metadata_bundle",
-                "invalid_metadata_batch", "invalid_metadata_schedule" -> HttpStatusCode.UnprocessableEntity
+                "invalid_metadata_batch", "invalid_metadata_schedule", "invalid_assistant_turn", "invalid_clarification_choice",
+                "invalid_dictation_audio", "empty_dictation_transcript" -> HttpStatusCode.UnprocessableEntity
                 "invalid_catalog_cursor", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
                 "epub_text_limit", "epub_size_limit", "incomplete_epub", "invalid_reading_batch", "invalid_study_schedule" -> HttpStatusCode.UnprocessableEntity
                 "display_client_incompatible" -> HttpStatusCode.UpgradeRequired
@@ -550,6 +553,55 @@ internal fun Application.wordperch(
                 val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
                 call.privateResponse()
                 call.respond(library.providerDescriptors(call.request.cookies[readerCookie], registry))
+            }
+            get("/api/v2/notes/search") {
+                val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                val query = call.request.queryParameters["q"].orEmpty().trim()
+                if (query.length > 200) throw ReaderFailure("invalid_assistant_turn")
+                call.privateResponse()
+                call.respond(library.searchNotesForReader(call.request.cookies[readerCookie], query))
+            }
+            post("/api/v2/assistant/turns") {
+                if (!call.trustedMutation(config)) return@post
+                val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                val input = call.sourceRequest<AssistantTurnRequest>("invalid_assistant_turn", 16_384) ?: return@post
+                call.privateResponse()
+                call.respond(library.runAssistantTurnForReader(call.request.cookies[readerCookie], input))
+            }
+            route("/api/v2/displays/{id}/presentation") {
+                post {
+                    if (!call.trustedMutation(config)) return@post
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val id = call.displayId()
+                    val input = call.sourceRequest<PresentOnDisplayRequest>("invalid_display_request", 16_384) ?: return@post
+                    call.privateResponse()
+                    call.respond(library.presentOnDisplayForReader(call.request.cookies[readerCookie], input.copy(displayId = id)))
+                }
+                post("/save-draft") {
+                    if (!call.trustedMutation(config)) return@post
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val id = call.displayId()
+                    val input = call.sourceRequest<SaveDisplayDraftRequest>("invalid_display_request") ?: return@post
+                    if (!uuidFormat.matches(input.operationId)) throw ReaderFailure("invalid_display_request")
+                    call.privateResponse()
+                    call.respond(library.saveDisplayDraftForReader(call.request.cookies[readerCookie], id, input))
+                }
+                post("/undo") {
+                    if (!call.trustedMutation(config)) return@post
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val id = call.displayId()
+                    val input = call.sourceRequest<UndoDisplayNoteRequest>("invalid_display_request") ?: return@post
+                    if (!uuidFormat.matches(input.operationId)) throw ReaderFailure("invalid_display_request")
+                    call.privateResponse()
+                    call.respond(library.undoDisplayNoteForReader(call.request.cookies[readerCookie], id, input))
+                }
+                delete {
+                    if (!call.trustedMutation(config)) return@delete
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    library.dismissDisplayForReader(call.request.cookies[readerCookie], call.displayId())
+                    call.privateResponse()
+                    call.respond(HttpStatusCode.NoContent)
+                }
             }
             route("/api/v2/admin/local-provider/grants") {
                 get {
