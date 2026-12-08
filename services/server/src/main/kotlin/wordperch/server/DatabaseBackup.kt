@@ -69,6 +69,7 @@ internal fun restoreDatabaseBackup(source: Path, destination: Path): DatabaseBac
             db.createStatement().use { sql ->
                 sql.execute("PRAGMA defer_foreign_keys=ON")
                 for (table in listOf("admin_session", "bootstrap_challenge", "library_replacement_review",
+                    "shared_reading_receipt", "shared_reading",
                     "display_command_receipt", "display_reader_session", "display_device", "display_pairing",
                     "reading_evidence_writer", "reader_session")) {
                     if (sql.executeQuery("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='$table'").use { it.next() })

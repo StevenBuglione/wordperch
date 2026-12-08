@@ -65,6 +65,7 @@ internal class Library(
     private val connection = source.id
     private val kavita = Kavita(base, trust)
     private val evidenceWriter = EvidenceWriter()
+    private val sharedBoot = UUID.randomUUID().toString()
 
     suspend fun invite(ownerSession: String?, upstreamName: String): ReaderInvitation = withContext(Dispatchers.IO) {
         store.transaction { db ->
@@ -407,6 +408,58 @@ internal class Library(
             if (current.edition != attachment.edition || !current.readerSession.contentEquals(attachment.readerSession))
                 return@withEdition null
             DisplayReading(current.title, displayWord(db, current.edition, current.href, current.offset), current.revision)
+        }
+    }
+
+    suspend fun startSharedPlayback(token: String?, edition: String, input: SharedStart): SharedSnapshot {
+        val grant = grant(token)
+        return withNamedEdition(grant, edition) { db, user, title ->
+            startShared(db, edition, user, grant.session, title, input, clock.millis(), sharedBoot)
+        }
+    }
+
+    suspend fun sharedPlayback(token: String?, edition: String?): SharedSnapshot? =
+        withShared(token, edition) { db, _, access, now -> sharedSnapshot(db, access, now, sharedBoot) }
+
+    suspend fun sharedPlaybackText(token: String?, edition: String?, href: String): SharedText =
+        withShared(token, edition) { db, _, access, _ -> loadSharedText(db, access, href) }
+            ?: throw ReaderFailure("shared_session_missing")
+
+    suspend fun sharedPlaybackCommand(token: String?, edition: String?, command: SharedCommand): SharedReply =
+        withShared(token, edition) { db, user, access, now ->
+            changeShared(db, user, access, if (edition == null) "tv" else "web", command, now, sharedBoot)
+        } ?: throw ReaderFailure("shared_session_missing")
+
+    suspend fun stopSharedPlayback(token: String?, edition: String) {
+        val grant = grant(token)
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                db.prepareStatement("DELETE FROM shared_reading WHERE owner_session=? AND edition_id=?").use {
+                    it.setBytes(1, grant.session)
+                    it.setString(2, edition)
+                    it.executeUpdate()
+                }
+            }
+        }
+    }
+
+    private suspend fun <T> withShared(token: String?, edition: String?, action: (Connection, String, SharedAccess, Long) -> T): T? {
+        val access = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (edition == null) displaySharedAccess(db, token ?: throw ReaderFailure("sign_in_required"), clock.millis())
+                else webSharedAccess(db, edition, verifier(token ?: throw ReaderFailure("sign_in_required")), clock.millis())
+            }
+        }
+        val grant = if (edition == null) access?.let { grantForDigest(it.webSession) } else grant(token)
+        if (access == null || grant == null) return null
+        return withEdition(grant, access.edition) { db, user ->
+            val now = clock.millis()
+            val current = if (edition == null) displaySharedAccess(db, requireNotNull(token), now)
+                else webSharedAccess(db, edition, grant.session, now)
+            if (current == null || current.device != access.device || current.edition != access.edition ||
+                !current.webSession.contentEquals(access.webSession)) return@withEdition null
+            action(db, user, current, now)
         }
     }
 

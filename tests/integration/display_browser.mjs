@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 
-const [url, readerCookie, otherCookie] = JSON.parse(readFileSync(0, 'utf8'))
+const [url, readerCookie, otherCookie, playbackEdition] = JSON.parse(readFileSync(0, 'utf8'))
 const readerUrl = new URL(url)
 const displayUrl = new URL('?display=1', readerUrl)
 const api = new URL('../api/v2/', readerUrl)
@@ -64,6 +64,64 @@ try {
   await matching.click({timeout: 8000})
   await phonePage.getByRole('heading', {name: 'The Glass Harbor', exact: true}).waitFor()
   await phonePage.getByText('Other Fixture Author', {exact: true}).waitFor()
+  if (playbackEdition) {
+    const tvSession = new URL('display/session', api).href
+    const webSession = new URL(`editions/${playbackEdition}/shared-reading`, api).href
+    const headers = {Origin: readerUrl.origin}
+    const stranger = await browser.newContext()
+    assert.equal((await stranger.request.get(tvSession)).status(), 401)
+    const poster = phonePage.getByRole('button', {name: 'Show current word on TV'})
+    await poster.click()
+    await phonePage.getByRole('button', {name: 'Read together on WordPerch TV'}).click()
+    const phoneWord = phonePage.locator('[data-shared-word]')
+    const tvWord = tvPage.locator('[data-shared-word]')
+    await Promise.all([phoneWord.waitFor(), tvWord.waitFor()])
+    const first = await phoneWord.getAttribute('data-offset')
+    assert.equal(await tvWord.getAttribute('data-offset'), first)
+    assert.equal((await other.request.get(webSession)).status(), 204)
+    assert.equal((await tv.request.get(tvSession + '/text?href=chapter-3.xhtml')).status(), 404)
+    const initial = await (await tv.request.get(tvSession)).json()
+    const invalidWriter = await tv.request.post(tvSession + '/commands', {headers, data: {
+      epoch: initial.epoch, revision: initial.revision, operationId: crypto.randomUUID(), action: 'play',
+    }})
+    assert.equal(invalidWriter.status(), 409)
+    await phonePage.getByLabel('Shared words per minute').fill('90')
+    await phonePage.getByRole('button', {name: 'Set shared speed'}).click()
+    await phonePage.getByText('90 WPM · Web has control', {exact: true}).waitFor()
+    await phonePage.getByRole('button', {name: 'Play shared reading'}).click()
+    await tvPage.waitForFunction(offset => document.querySelector('[data-shared-word]')?.getAttribute('data-offset') !== offset, first)
+    await phonePage.getByRole('button', {name: 'Hand off to TV'}).click()
+    await tvPage.getByRole('button', {name: 'Take control on TV'}).waitFor()
+    assert.equal(await tvWord.getAttribute('data-offset'), await phoneWord.getAttribute('data-offset'))
+    await tvPage.getByRole('button', {name: 'Take control on TV'}).press('Enter')
+    await phonePage.getByText('90 WPM · TV has control', {exact: true}).waitFor()
+    const tvStart = await tvWord.getAttribute('data-offset')
+    await tvPage.reload()
+    await tvPage.getByRole('button', {name: 'Play shared reading'}).waitFor()
+    assert.equal(await tvWord.getAttribute('data-offset'), tvStart)
+    await tvPage.getByRole('button', {name: 'Play shared reading'}).press('Enter')
+    await phonePage.waitForFunction(offset => document.querySelector('[data-shared-word]')?.getAttribute('data-offset') !== offset, tvStart)
+    await tvPage.getByRole('button', {name: 'Hand off to web'}).press('Enter')
+    await phonePage.getByRole('button', {name: 'Take control on web'}).click()
+    await phonePage.getByText('90 WPM · Web has control', {exact: true}).waitFor()
+    const exact = await phoneWord.getAttribute('data-offset')
+    assert.equal(await tvWord.getAttribute('data-offset'), exact)
+    const progress = new URL(`editions/${playbackEdition}/progress`, api).href
+    assert.equal((await (await phone.request.get(progress)).json()).offset, Number(exact))
+    const ranges = new URL(`editions/${playbackEdition}/read-ranges?href=chapter-1.xhtml`, api).href
+    assert.deepEqual((await (await phone.request.get(ranges)).json()).ranges, [])
+    await phonePage.getByRole('button', {name: 'Next shared section'}).click()
+    await phonePage.waitForFunction(() => document.querySelector('[data-shared-word]')?.getAttribute('data-offset') === '0')
+    assert.equal((await (await tv.request.get(tvSession)).json()).href, 'chapter-3.xhtml')
+    await phonePage.getByRole('button', {name: 'Close shared reading'}).click()
+    await phonePage.getByText('Section 3 of 3', {exact: true}).waitFor()
+    assert.equal((await tv.request.get(tvSession)).status(), 204)
+    assert.equal((await phone.request.delete(new URL(`devices/${device.id}`, api).href, {headers})).status(), 204)
+    await tvPage.getByText('This display was disconnected. Pair again to continue.', {exact: true}).waitFor()
+    assert.equal((await tv.request.get(tvSession)).status(), 401)
+    await stranger.close()
+    console.log('Browser shared playback, alternating writer handoffs, reconnect, exact bookmark and scope checks passed.')
+  } else {
   await phonePage.getByRole('button', {name: 'Show current word on TV'}).click()
   await phonePage.getByRole('button', {name: 'Show on WordPerch TV'}).click()
   await tvPage.locator('[data-display-word]').waitFor()
@@ -92,6 +150,7 @@ try {
   assert.equal((await tv.request.get(reading)).status(), 401)
   assert.equal(await tvPage.locator('[data-display-word]').count(), 0)
   console.log('Browser display pairing, private scope, persistence and cross-reader revocation denial passed.')
+  }
 } finally {
   await browser.close()
 }

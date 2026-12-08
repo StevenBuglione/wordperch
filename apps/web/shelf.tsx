@@ -9,6 +9,7 @@ import { publishCheckpoint } from './checkpoint-client'
 import { SpeedReader } from './speed-reader'
 import { trackReading } from './reading-evidence'
 import { ManageDisplays, ShowOnDisplay } from './display-pairing'
+import { SharedPlaybackPanel, sharedWpm, useSharedPlayback } from './shared-playback'
 import { CheckpointRecovery } from './checkpoint-recovery'
 import { StudyNotes, StudyPrompt } from './study-prompt'
 import { DEFAULT_WPM } from '../../src/reader'
@@ -56,6 +57,10 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
   const preparation = useRef<AbortController | null>(null)
 
   const displayPosition = useRef<{href: string; offset: number}>(undefined)
+  const [startingShared, setStartingShared] = useState(false)
+  const shared = useSharedPlayback(new URL(`editions/${encodeURIComponent(copy?.editionId ?? '')}/shared-reading`, api).href,
+    'web', Boolean(copy && reader && !offline), startingShared)
+  useEffect(() => { setStartingShared(false) }, [copy?.editionId])
   useLayoutEffect(() => {
     const section = copy?.sections[spine]
     displayPosition.current = sectionPending || !section ? undefined : {href: section.href, offset}
@@ -500,6 +505,31 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
   }
 
   if (copy && reader) {
+    if (!offline && startingShared && !sectionPending && !speedReading) {
+      return <Section><VStack gap={4}>
+        <Button label="Back to the book" variant="ghost" isDisabled={shared.busy} onClick={() => {
+          if (shared.writer && shared.snapshot?.playing) {
+            void shared.command('pause')?.then(paused => { if (paused) setStartingShared(false) })
+          } else setStartingShared(false)
+        }} />
+        <SharedPlaybackPanel playback={shared} actor="web" onClose={() => {
+          void shared.stop().then(async stopped => {
+            if (!stopped) return
+            setStartingShared(false)
+            try {
+              const saved = await fetch(new URL(`editions/${encodeURIComponent(copy.editionId)}/progress`, api))
+              if (saved.status !== 200) return
+              const position = await saved.json() as Checkpoint
+              const next = copy.sections.findIndex(section => section.href === position.href)
+              if (next < 0) return
+              setCheckpoint(position)
+              await showSection(next, position.offset)
+            } catch { setSaveStatus('Could not reload your saved position.') }
+          })
+        }} />
+        {!shared.snapshot && <Text role="status">{shared.message || (shared.busy ? 'Connecting to TV…' : 'Shared reading has ended or is unavailable.')}</Text>}
+      </VStack></Section>
+    }
     if (speedReading) return <Section>
       <SpeedReader text={sectionText} offset={offset} initialWpm={startSpeed} saving={saving} status={saveStatus}
         startEvidence={offline ? undefined : start => trackReading(api, copy.editionId, copy.sections[spine].href,
@@ -555,7 +585,18 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       {sectionPending && <Text role="status">Loading section…</Text>}
       {downloading && <Button label="Cancel download" variant="ghost" onClick={() => fetchingSection.current?.abort()} />}
       {saveStatus && <Text role="status">{saveStatus}</Text>}
-      {!offline && sectionText && <ShowOnDisplay key={`display/${copy.editionId}`} api={api} edition={copy.editionId} currentPosition={() => displayPosition.current} />}
+      {!offline && sectionText && <>
+        {shared.snapshot && <Button label="Return to shared reading" variant="secondary" onClick={() => setStartingShared(true)} />}
+        {!shared.snapshot && <ShowOnDisplay key={`display/${copy.editionId}`} api={api} edition={copy.editionId}
+          currentPosition={() => displayPosition.current} onShared={deviceId => {
+            const position = displayPosition.current
+            if (!position) return
+            setStartingShared(true)
+            void savedReadingSpeed(api, reader).catch(() => undefined).then(wpm => shared.start({
+              deviceId, ...position, wpm: sharedWpm(wpm ?? DEFAULT_WPM),
+            }))
+          }} />}
+      </>}
       {!offline && sectionText && <StudyPrompt key={`${copy.editionId}/${spine}`} api={api} edition={copy.editionId} href={copy.sections[spine].href} />}
       {!offline && <StudyNotes key={`notes/${copy.editionId}`} api={api} edition={copy.editionId} />}
       {!offline && <CheckpointRecovery key={`recovery/${copy.editionId}`} api={api} edition={copy.editionId} checkpoint={checkpoint}

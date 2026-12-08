@@ -25,6 +25,10 @@ internal fun shareReading(
         it.executeQuery().use { results -> results.next() }
     }
     if (!owned) throw ReaderFailure("display_not_found")
+    if (db.prepareStatement("SELECT 1 FROM shared_reading WHERE display_id=?").use {
+        it.setString(1, position.deviceId)
+        it.executeQuery().use { rows -> rows.next() }
+    }) throw ReaderFailure("shared_writer_busy")
     displayWord(db, edition, position.href, position.offset)
     val epoch = UUID.randomUUID().toString()
     db.prepareStatement("""

@@ -30,6 +30,7 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
+import io.ktor.server.routing.Route
 import io.ktor.server.routing.routing
 import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.CancellationException
@@ -209,14 +210,16 @@ internal fun Application.wordperch(
                 "checkpoint_reader_changed", "kavita_admin_required", "study_prompt_consent_required" -> HttpStatusCode.Forbidden
                 "invitation_limit", "display_pairing_pending", "operation_reused" -> HttpStatusCode.Conflict
                 "display_pairing_limit", "local_provider_busy" -> HttpStatusCode.TooManyRequests
-                "book_not_found", "display_pairing_invalid", "display_not_found", "checkpoint_recovery_missing", "checkpoint_recovery_invalid", "study_job_not_found" -> HttpStatusCode.NotFound
+                "book_not_found", "display_pairing_invalid", "display_not_found", "checkpoint_recovery_missing", "checkpoint_recovery_invalid", "study_job_not_found",
+                "shared_session_missing" -> HttpStatusCode.NotFound
                 "download_denied" -> HttpStatusCode.Forbidden
                 "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound",
                 "upstream_identity_changed", "source_changed", "source_review_expired",
                 "source_review_target_changed", "source_not_configured", "reading_writer_busy", "reading_writer_expired",
-                "reading_revision_changed", "reading_batch_conflict", "reading_batch_too_early", "checkpoint_recovery_conflict", "study_prompt_needs_reading", "study_note_needs_result", "display_command_conflict", "display_command_expired" -> HttpStatusCode.Conflict
+                "reading_revision_changed", "reading_batch_conflict", "reading_batch_too_early", "checkpoint_recovery_conflict", "study_prompt_needs_reading", "study_note_needs_result", "display_command_conflict", "display_command_expired",
+                "shared_writer_conflict", "shared_writer_busy", "shared_checkpoint_conflict" -> HttpStatusCode.Conflict
                 "installation_key_required", "invalid_kavita_ca", "reader_unavailable", "local_provider_unavailable" -> HttpStatusCode.ServiceUnavailable
-                "invalid_kavita_origin", "invalid_display_request", "invalid_checkpoint_recovery", "ungrounded_study_prompt" -> HttpStatusCode.UnprocessableEntity
+                "invalid_kavita_origin", "invalid_display_request", "invalid_checkpoint_recovery", "ungrounded_study_prompt", "invalid_shared_command" -> HttpStatusCode.UnprocessableEntity
                 "invalid_catalog_cursor", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
                 "epub_text_limit", "epub_size_limit", "incomplete_epub", "invalid_reading_batch" -> HttpStatusCode.UnprocessableEntity
                 else -> HttpStatusCode.Unauthorized
@@ -454,6 +457,7 @@ internal fun Application.wordperch(
                 call.privateResponse()
                 if (reading == null) call.respond(HttpStatusCode.NoContent) else call.respond(reading)
             }
+            route("/api/v2/display/session") { sharedPlaybackRoutes(config, false) { setup?.active } }
             delete("/api/v2/display") {
                 if (!call.trustedMutation(config)) return@delete
                 val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches)
@@ -718,6 +722,26 @@ internal fun Application.wordperch(
                 call.privateResponse()
                 call.respond(update)
             }
+            route("/api/v2/editions/{edition}/shared-reading") {
+                sharedPlaybackRoutes(config, true) { setup?.active }
+                post {
+                    if (!call.trustedMutation(config)) return@post
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val input = call.sourceRequest<SharedStart>("invalid_shared_command") ?: return@post
+                    if (!uuidFormat.matches(input.deviceId) || input.href.length !in 1..1024 || input.wpm !in 60..2400)
+                        throw ReaderFailure("invalid_shared_command")
+                    val state = library.startSharedPlayback(call.request.cookies[readerCookie], checkNotNull(call.parameters["edition"]), input)
+                    call.privateResponse()
+                    call.respond(state)
+                }
+                delete {
+                    if (!call.trustedMutation(config)) return@delete
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    library.stopSharedPlayback(call.request.cookies[readerCookie], checkNotNull(call.parameters["edition"]))
+                    call.privateResponse()
+                    call.respond(HttpStatusCode.NoContent)
+                }
+            }
             put("/api/v2/editions/{edition}/display") {
                 if (!call.trustedMutation(config)) return@put
                 val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
@@ -928,6 +952,38 @@ private suspend fun ApplicationCall.trustedMutation(config: WebConfig): Boolean 
 }
 
 private suspend inline fun <reified T> ApplicationCall.sourceRequest(errorCode: String = "invalid_library_configuration"): T? {
+private fun Route.sharedPlaybackRoutes(config: WebConfig, web: Boolean, active: () -> Library?) {
+    val cookie = if (web) readerCookie else displayCookie
+    get {
+        val library = active() ?: throw ReaderFailure("reader_unavailable")
+        val session = library.sharedPlayback(call.request.cookies[cookie], call.parameters["edition"])
+        call.privateResponse()
+        if (session == null) call.respond(HttpStatusCode.NoContent) else call.respond(session)
+    }
+    get("/text") {
+        val library = active() ?: throw ReaderFailure("reader_unavailable")
+        val href = call.request.queryParameters["href"]?.takeIf { it.length in 1..1024 }
+            ?: throw ReaderFailure("invalid_shared_command")
+        val result = library.sharedPlaybackText(call.request.cookies[cookie], call.parameters["edition"], href)
+        call.privateResponse()
+        call.respond(result)
+    }
+    post("/commands") {
+        if (!call.trustedMutation(config)) return@post
+        val library = active() ?: throw ReaderFailure("reader_unavailable")
+        val command = call.sourceRequest<SharedCommand>("invalid_shared_command") ?: return@post
+        val positioned = command.action in setOf("heartbeat", "pause", "offer", "finish", "speed", "cancel_offer")
+        if (!uuidFormat.matches(command.epoch) || !uuidFormat.matches(command.operationId) || command.revision < 1 ||
+            (command.action !in setOf("play", "accept", "reclaim", "next") && !positioned) ||
+            (command.offset != null && !positioned) ||
+            ((command.action == "speed") != (command.wpm != null)) || (command.wpm != null && command.wpm !in 60..2400))
+            throw ReaderFailure("invalid_shared_command")
+        val response = library.sharedPlaybackCommand(call.request.cookies[cookie], call.parameters["edition"], command)
+        call.privateResponse()
+        call.respond(response)
+    }
+}
+
     if (!request.contentType().match(ContentType.Application.Json)) {
         error(HttpStatusCode.UnsupportedMediaType, "expected_json")
         return null

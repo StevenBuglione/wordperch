@@ -237,6 +237,7 @@ def exercise(api, directory, *, wordperch=False, same_origin_replacement=False, 
 
 
 study_prompt_probe = None
+display_probe = None
 
 
 class WordPerch(Kavita):
@@ -744,6 +745,13 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
                 wait_for_server(process)
                 verify_same_origin_replacement(wp, api, replace, directory, origin, admin, owner_cookie,
                                                alice_key=rotated, alice_session=cookie)
+            # The shared reader writes real bookmarks. Perform this check after the independent checkpoint and migration probes.
+            if replace is None:
+                subprocess.run(["node", str(ROOT / "tests/integration/display_browser.mjs")], text=True,
+                               input=json.dumps([wp.origin + "/reader/", cookie, cookies["bob"], prepared["editionId"]]),
+                               env={**os.environ, "CHROME_BIN": chrome}, check=True, timeout=65)
+                if display_probe is not None:
+                    display_probe(wp, prepared["editionId"], cookie)
         finally:
             if process.poll() is None:
                 process.terminate()

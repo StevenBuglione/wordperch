@@ -4,6 +4,7 @@ import { Layout, LayoutContent, LayoutHeader, Section, VStack } from '@astryxdes
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { focusParts } from '../../src/focus'
+import { SharedPlaybackPanel, useSharedPlayback } from './shared-playback'
 import type { components } from './setup.generated'
 
 type Pairing = components['schemas']['DisplayCode']
@@ -25,6 +26,7 @@ export function DisplayPairing({ api }: { api: URL }) {
   const [checking, setChecking] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const shared = useSharedPlayback(new URL('display/session', api).href, 'tv', Boolean(device))
   const startButton = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!checking && !device && !pairing) startButton.current?.focus()
@@ -125,12 +127,13 @@ export function DisplayPairing({ api }: { api: URL }) {
     content={<LayoutContent><Section><VStack gap={4}>
       {error && <Text role="alert">{error}</Text>}
       {checking ? <Text role="status">Connecting…</Text> : device ? <>
-        {reading ? <>
+        {shared.snapshot ? <SharedPlaybackPanel playback={shared} actor="tv" /> : reading ? <>
           <Heading level={2}>{reading.title}</Heading>
           <Text as="p" type="display-2" display="block" justify="center" data-display-word>{before}<strong>{focus}</strong>{after}</Text>
         </> : <>
           <Heading level={2}>Display connected</Heading>
           <Text>{device.name}</Text>
+          {shared.message && <Text role="status">{shared.message}</Text>}
         </>}
         <Button label="Disconnect display" variant="secondary" onClick={() => void disconnect()} />
       </> : pairing ? <>
@@ -219,10 +222,11 @@ export function ManageDisplays({ api }: { api: URL }) {
 }
 
 
-export function ShowOnDisplay({ api, edition, currentPosition }: {
+export function ShowOnDisplay({ api, edition, currentPosition, onShared }: {
   api: URL
   edition: string
   currentPosition: () => {href: string; offset: number} | undefined
+  onShared: (deviceId: string) => void
 }) {
   const [devices, setDevices] = useState<Device[]>()
   const [message, setMessage] = useState('')
@@ -297,8 +301,10 @@ export function ShowOnDisplay({ api, edition, currentPosition }: {
       <Button label="Update TV position" variant="secondary" type="submit" isDisabled={working} />
     </form>}
     {devices?.length === 0 && <Text>Pair a display from Library first.</Text>}
-    {devices?.map(device => <Button key={device.id} label={`Show on ${device.name}`} variant="secondary" isDisabled={working}
-      onClick={() => void show(device)} />)}
+    {devices?.map(device => <VStack gap={1} key={device.id}>
+      <Button label={`Read together on ${device.name}`} isDisabled={working} onClick={() => onShared(device.id)} />
+      <Button label={`Show on ${device.name}`} variant="secondary" isDisabled={working} onClick={() => void show(device)} />
+    </VStack>)}
     {message && <Text role="status">{message}</Text>}
   </VStack>
 }

@@ -171,6 +171,361 @@
         }
       }
     },
+    "/api/v2/editions/{edition}/shared-reading": {
+      "parameters": [
+        {
+          "name": "edition",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "readWebSharedPlayback",
+        "responses": {
+          "200": {
+            "description": "Shared playback state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedSnapshot"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No active attachment"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "startSharedPlayback",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharedStart"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "New shared session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedSnapshot"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "stopSharedPlayback",
+        "responses": {
+          "204": {
+            "description": "Attachment closed"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/editions/{edition}/shared-reading/text": {
+      "parameters": [
+        {
+          "name": "edition",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "readWebSharedText",
+        "parameters": [
+          {
+            "name": "href",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized current section",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedText"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/editions/{edition}/shared-reading/commands": {
+      "parameters": [
+        {
+          "name": "edition",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "commandWebSharedPlayback",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharedCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ordered command receipt and current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/session": {
+      "get": {
+        "operationId": "readTvSharedPlayback",
+        "responses": {
+          "200": {
+            "description": "Shared playback state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedSnapshot"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No active attachment"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/session/text": {
+      "get": {
+        "operationId": "readTvSharedText",
+        "parameters": [
+          {
+            "name": "href",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized current section",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedText"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/session/commands": {
+      "post": {
+        "operationId": "commandTvSharedPlayback",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharedCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ordered command receipt and current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v2/display/reading": {
       "get": {
         "operationId": "displayReading",
@@ -997,6 +1352,203 @@
       "DisplayRevision": {
         "type": "object", "required": ["epoch","revision"],
         "properties": {"epoch": {"type": "string", "format": "uuid"}, "revision": {"type": "integer"}}
+      },
+      "SharedStart": {
+        "type": "object",
+        "required": [
+          "deviceId",
+          "href",
+          "offset",
+          "wpm"
+        ],
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "href": {
+            "type": "string"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "wpm": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 2400
+          }
+        }
+      },
+      "SharedCommand": {
+        "type": "object",
+        "required": [
+          "epoch",
+          "revision",
+          "operationId",
+          "action"
+        ],
+        "properties": {
+          "epoch": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "operationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "play",
+              "heartbeat",
+              "pause",
+              "offer",
+              "cancel_offer",
+              "accept",
+              "reclaim",
+              "finish",
+              "next",
+              "speed"
+            ]
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "wpm": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 2400
+          }
+        }
+      },
+      "SharedSnapshot": {
+        "type": "object",
+        "required": [
+          "deviceId",
+          "sessionId",
+          "title",
+          "href",
+          "offset",
+          "wpm",
+          "playing",
+          "startedAt",
+          "writer",
+          "epoch",
+          "revision",
+          "leaseUntil",
+          "serverTime",
+          "hasNext"
+        ],
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "wpm": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 2400
+          },
+          "playing": {
+            "type": "boolean"
+          },
+          "startedAt": {
+            "type": "integer"
+          },
+          "writer": {
+            "type": "string",
+            "enum": [
+              "web",
+              "tv"
+            ]
+          },
+          "epoch": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "web",
+                  "tv"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "leaseUntil": {
+            "type": "integer"
+          },
+          "serverTime": {
+            "type": "integer"
+          },
+          "hasNext": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SharedReply": {
+        "type": "object",
+        "required": [
+          "acceptedRevision",
+          "snapshot"
+        ],
+        "properties": {
+          "acceptedRevision": {
+            "type": "integer"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/SharedSnapshot"
+          }
+        }
+      },
+      "SharedText": {
+        "type": "object",
+        "required": [
+          "href",
+          "sessionId",
+          "text",
+          "sha256"
+        ],
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "href": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
       },
       "DisplayCommand": {
         "type": "object", "required": ["deviceId","epoch","revision","operationId","href","offset"],
