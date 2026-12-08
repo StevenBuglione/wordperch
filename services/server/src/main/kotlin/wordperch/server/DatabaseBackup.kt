@@ -20,7 +20,10 @@ import java.time.Instant
     val sha256: String,
     val bytes: Long,
     val capturedAt: String,
+    val originals: List<OriginalBackup> = emptyList(),
 )
+
+@Serializable internal data class OriginalBackup(val sha256: String, val bytes: Long)
 
 private const val databaseName = "wordperch.sqlite3"
 private const val manifestName = "manifest.json"
@@ -28,7 +31,7 @@ private val permissions = PosixFilePermissions.asFileAttribute(PosixFilePermissi
 private val ownerOnly = PosixFilePermissions.fromString("rw-------")
 private val json = Json { prettyPrint = true }
 
-internal fun backupDatabase(store: Store, destination: Path): DatabaseBackupManifest =
+internal fun backupDatabase(store: Store, destination: Path, assets: Path? = null): DatabaseBackupManifest =
     publishDirectory(destination) { staging ->
         val file = staging.resolve(databaseName)
         store.dataSource.connection.use { live ->
@@ -36,7 +39,9 @@ internal fun backupDatabase(store: Store, destination: Path): DatabaseBackupMani
             if (result != 0) throw SQLException("SQLite backup failed with code $result.")
         }
         Files.setPosixFilePermissions(file, ownerOnly)
-        val info = DatabaseBackupManifest(1, inspectDatabase(file), fileDigest(file), Files.size(file), Instant.now().toString())
+        val originals = assets?.let { copyOriginals(file, it, staging) }.orEmpty()
+        val info = DatabaseBackupManifest(if (assets == null) 1 else 2, inspectDatabase(file), fileDigest(file), Files.size(file),
+            Instant.now().toString(), originals)
         Files.writeString(staging.resolve(manifestName), json.encodeToString(info) + "\n")
         Files.setPosixFilePermissions(staging.resolve(manifestName), ownerOnly)
         info
@@ -48,12 +53,18 @@ internal fun verifyDatabaseBackup(source: Path): DatabaseBackupManifest {
     require(Files.isRegularFile(file, NOFOLLOW_LINKS) && Files.isRegularFile(manifest, NOFOLLOW_LINKS)) {
         "The snapshot must contain a regular database and manifest."
     }
-    require(Files.size(manifest) in 1..4096) { "Invalid database backup manifest size." }
+    require(Files.size(manifest) in 1..4_000_000) { "Invalid database backup manifest size." }
     val info = json.decodeFromString<DatabaseBackupManifest>(Files.readString(manifest))
-    require(info.format == 1 && info.bytes > 0 && info.bytes == Files.size(file) && info.sha256 == fileDigest(file)) {
+    require(info.format in 1..2 && info.bytes > 0 && info.bytes == Files.size(file) && info.sha256 == fileDigest(file)) {
         "The database snapshot does not match its checksum manifest."
     }
     require(info.schema == inspectDatabase(file)) { "The database snapshot has a different migration history." }
+    if (info.format == 2) {
+        require(info.originals.map { it.sha256 } == originalDigests(file)) { "The copied originals do not match the captured editions." }
+        for (asset in info.originals) require(checkOriginal(originalPath(source, asset.sha256), asset.sha256) == asset.bytes) {
+            "An original EPUB does not match its snapshot length."
+        }
+    } else require(info.originals.isEmpty()) { "Invalid SQLite-only snapshot." }
     return info
 }
 
@@ -64,6 +75,7 @@ internal fun restoreDatabaseBackup(source: Path, destination: Path): DatabaseBac
         Files.copy(source.resolve(databaseName), file)
         Files.setPosixFilePermissions(file, ownerOnly)
         require(fileDigest(file) == info.sha256) { "The database snapshot changed during restore." }
+        if (info.format == 2) require(copyOriginals(file, source, staging) == info.originals) { "An EPUB changed during restore." }
         DriverManager.getConnection("jdbc:sqlite:${file.toAbsolutePath()}").use { db ->
             db.autoCommit = false
             db.createStatement().use { sql ->
@@ -109,6 +121,56 @@ private fun inspectDatabase(path: Path): Int = DriverManager.getConnection(
 }
 
 private fun fileDigest(path: Path): String = Files.newInputStream(path, NOFOLLOW_LINKS).use(::digest)
+
+private fun originalDigests(database: Path): List<String> = DriverManager.getConnection(
+    "jdbc:sqlite:${database.toAbsolutePath().toUri()}?mode=ro&immutable=1",
+).use { db ->
+    db.createStatement().use { query ->
+        val hasEditions = query.executeQuery("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='reading_edition'").use { it.next() }
+        if (!hasEditions) return@use emptyList()
+        query.executeQuery("SELECT DISTINCT source_sha256 FROM reading_edition ORDER BY source_sha256").use { rows ->
+            buildList { while (rows.next()) add(rows.getString(1)) }
+        }
+    }
+}
+
+private fun originalPath(root: Path, sha: String): Path {
+    require(sha.matches(Regex("[a-f0-9]{64}"))) { "Invalid edition digest in snapshot." }
+    val folder = root.resolve("originals")
+    require(Files.isDirectory(folder, NOFOLLOW_LINKS)) { "The originals directory is missing or is a symlink." }
+    return folder.resolve("$sha.epub")
+}
+
+private fun checkOriginal(path: Path, sha: String): Long {
+    require(Files.isRegularFile(path, NOFOLLOW_LINKS)) { "A referenced original EPUB is missing." }
+    val size = Files.size(path)
+    require(size in 1..MAX_EPUB_BYTES && fileDigest(path) == sha) { "A referenced original EPUB does not match its edition digest." }
+    return size
+}
+
+private fun copyOriginals(database: Path, source: Path, staging: Path): List<OriginalBackup> {
+    val folder = Files.createDirectory(staging.resolve("originals"), permissions)
+    return originalDigests(database).map { sha ->
+        val from = originalPath(source, sha)
+        val target = folder.resolve(from.fileName)
+        require(Files.isRegularFile(from, NOFOLLOW_LINKS) && Files.size(from) in 1..MAX_EPUB_BYTES) { "A referenced original EPUB is missing or too large." }
+        Files.newInputStream(from, NOFOLLOW_LINKS).use { input ->
+            Files.newOutputStream(target).use { output ->
+                val buffer = ByteArray(32 * 1024)
+                var copied = 0L
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    copied += count
+                    require(copied <= MAX_EPUB_BYTES) { "A referenced original EPUB grew during the snapshot." }
+                    output.write(buffer, 0, count)
+                }
+            }
+        }
+        Files.setPosixFilePermissions(target, ownerOnly)
+        OriginalBackup(sha, checkOriginal(target, sha))
+    }
+}
 
 private fun digest(source: InputStream): String {
     val sha = MessageDigest.getInstance("SHA-256")

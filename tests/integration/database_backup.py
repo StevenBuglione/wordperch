@@ -1,5 +1,6 @@
 """Exercise installed backup commands against isolated WordPerch state."""
 import json
+from hashlib import sha256
 import os
 from pathlib import Path
 import sqlite3
@@ -43,6 +44,33 @@ def run():
         command("backup", "restore", snapshot, rejected, expected=1)
         assert not rejected.exists()
         print("Installed SQLite backup, checksum verification, isolated restore and corruption refusal passed.")
+        originals = directory / "assets" / "originals"
+        originals.mkdir()
+        original = b"Synthetic original for snapshot membership and checksum coverage."
+        fingerprint = sha256(original).hexdigest()
+        name = fingerprint + ".epub"
+        (originals / name).write_bytes(original)
+        (originals / ("f" * 64 + ".epub")).write_bytes(b"Unreferenced fixture bytes")
+        with sqlite3.connect(active / "wordperch.sqlite3") as db:
+            db.execute("PRAGMA foreign_keys=ON")
+            db.execute("INSERT INTO library_connection(id, generation, base_url) VALUES('synthetic',1,'https://fixture.example')")
+            db.execute("INSERT INTO library_series VALUES('series','synthetic',1)")
+            db.execute("INSERT INTO reading_edition VALUES('edition','series',?,'text-v1')", (fingerprint,))
+        paired = directory / "paired"
+        bundle = json.loads(command("backup", "create-with-originals", paired))
+        assert bundle["format"] == 2 and bundle["originals"] == [{"sha256": fingerprint, "bytes": len(original)}]
+        assert sorted(item.name for item in (paired / "originals").iterdir()) == [name]
+        restored = directory / "paired-state"
+        assert bundle == json.loads(command("backup", "restore", paired, restored))
+        assert (restored / "originals" / name).read_bytes() == original
+        (paired / "originals" / name).write_bytes(b"tampered")
+        command("backup", "verify", paired, expected=1)
+        command("backup", "restore", paired, directory / "tampered", expected=1)
+        assert not (directory / "tampered").exists()
+        (originals / name).unlink()
+        command("backup", "create-with-originals", directory / "missing", expected=1)
+        assert not (directory / "missing").exists()
+        print("Matched database/original restore passed with exact membership and corrupt or absent originals refused.")
 
 
 if __name__ == "__main__":
