@@ -14,6 +14,10 @@ case "${1:-}" in
         shift
         exec python3 tests/integration/kavita_contract.py "$@"
         ;;
+    enrichment)
+        ./gradlew --console=plain :services:server:test --tests wordperch.server.EnrichmentWorkflowTest --tests wordperch.server.ProviderBoundaryTest --tests wordperch.server.LocalReadingProviderTest --tests wordperch.server.StudyJobTest
+        exec node tests/integration/study_schedule_time.mjs
+        ;;
     legacy-inventory)
         exec python3 tests/integration/legacy_inventory.py
         ;;
@@ -26,7 +30,7 @@ case "${1:-}" in
         exec python3 ops/release-matrix "$@"
         ;;
     *)
-        printf 'Usage: %s {fixture-parity|kavita-contract|install|legacy-inventory|upgrade-restore|release-matrix}\n' "$0" >&2
+        printf 'Usage: %s {fixture-parity|kavita-contract|enrichment|install|legacy-inventory|upgrade-restore|release-matrix}\n' "$0" >&2
         exit 2
         ;;
 esac

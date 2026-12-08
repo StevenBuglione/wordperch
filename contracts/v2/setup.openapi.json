@@ -79,6 +79,159 @@
         }
       }
     },
+    "/api/v2/editions/{edition}/enrichments": {
+      "parameters": [{"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}}],
+      "get": {
+        "operationId": "readEditionEnrichments",
+        "responses": {
+          "200": {
+            "description": "Spoiler-filtered enrichment fields for the authenticated reader",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnrichmentProjection"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/editions/{edition}/enrichments/{field}": {
+      "parameters": [
+        {"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}},
+        {"name": "field", "in": "path", "required": true, "schema": {"type": "string"}}
+      ],
+      "patch": {
+        "operationId": "editEditionEnrichment",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnrichmentEditRequest"}}}},
+        "responses": {
+          "200": {"description": "Updated enrichment revision", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnrichmentField"}}}},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/metadata/batches": {
+      "post": {
+        "operationId": "createMetadataBatch",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CreateMetadataBatchRequest"}}}},
+        "responses": {
+          "202": {"description": "Accepted metadata batch", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MetadataBatchStatus"}}}},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/metadata/batches/{id}": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+      "get": {
+        "operationId": "getMetadataBatch",
+        "responses": {
+          "200": {"description": "Metadata batch status", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MetadataBatchStatus"}}}},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/metadata/jobs/{id}": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+      "get": {
+        "operationId": "getMetadataJob",
+        "responses": {
+          "200": {"description": "Metadata job status", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MetadataJobSummary"}}}},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/metadata/jobs/{id}/cancel": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+      "post": {
+        "operationId": "cancelMetadataJob",
+        "responses": {
+          "200": {"description": "Cancelled metadata job", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MetadataJobSummary"}}}},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/metadata/jobs/{id}/retry": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+      "post": {
+        "operationId": "retryMetadataJob",
+        "responses": {
+          "200": {"description": "Retried metadata job", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MetadataJobSummary"}}}},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/metadata/schedules": {
+      "get": {
+        "operationId": "listMetadataSchedules",
+        "responses": {
+          "200": {"description": "Reader metadata schedules", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/MetadataScheduleView"}}}}}
+        }
+      },
+      "post": {
+        "operationId": "createMetadataSchedule",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CreateMetadataScheduleRequest"}}}},
+        "responses": {
+          "201": {"description": "Created metadata schedule", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MetadataScheduleView"}}}},
+          "403": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/metadata/schedules/{id}": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+      "get": {
+        "operationId": "getMetadataSchedule",
+        "responses": {
+          "200": {"description": "Metadata schedule", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MetadataScheduleView"}}}},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "patch": {
+        "operationId": "updateMetadataSchedule",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UpdateMetadataScheduleRequest"}}}},
+        "responses": {
+          "200": {"description": "Updated metadata schedule", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MetadataScheduleView"}}}},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "deleteMetadataSchedule",
+        "responses": {
+          "200": {"description": "Deleted schedule and remaining active jobs", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DeletedScheduleView"}}}},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/metadata/exports": {
+      "post": {
+        "operationId": "exportMetadataBundle",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MetadataExportRequest"}}}},
+        "responses": {
+          "200": {"description": "Portable .wordperch.zip metadata bundle", "content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}}},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/metadata/imports": {
+      "post": {
+        "operationId": "importMetadataBundle",
+        "parameters": [
+          {"name": "audience", "in": "query", "schema": {"enum": ["private", "shared"]}},
+          {"name": "dryRun", "in": "query", "schema": {"type": "boolean"}}
+        ],
+        "responses": {
+          "200": {"description": "Dry-run or committed import counts", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MetadataImportSummary"}}}},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/auth/kavita": {
       "post": {
         "operationId": "signInKavita",
@@ -2091,6 +2244,202 @@
           "granted": {"type": "boolean"},
           "canSchedule": {"type": "boolean"},
           "reason": {"type": "string"}
+        }
+      },
+      "EnrichmentField": {
+        "type": "object",
+        "required": ["fieldKey", "audience", "revision", "origin", "valueText", "quote", "quoteHref", "quoteStart", "quoteEnd", "maxInputSpineIndex", "maxInputHref", "maxInputEndUtf16", "language", "recipe", "providerProfile", "protected", "reviewState", "createdAt"],
+        "properties": {
+          "fieldKey": {"type": "string"},
+          "audience": {"enum": ["private", "shared"]},
+          "revision": {"type": "integer"},
+          "origin": {"enum": ["source", "generated", "imported", "human"]},
+          "valueText": {"type": "string"},
+          "quote": {"type": "string"},
+          "quoteHref": {"type": "string"},
+          "quoteStart": {"type": "integer"},
+          "quoteEnd": {"type": "integer"},
+          "maxInputSpineIndex": {"type": "integer"},
+          "maxInputHref": {"type": "string"},
+          "maxInputEndUtf16": {"type": "integer"},
+          "language": {"type": "string"},
+          "recipe": {"type": "string"},
+          "providerProfile": {"type": "string"},
+          "protected": {"type": "boolean"},
+          "reviewState": {"enum": ["published", "candidate", "review"]},
+          "pendingCandidateRevision": {"type": "integer"},
+          "createdAt": {"type": "integer"}
+        }
+      },
+      "EnrichmentProjection": {
+        "type": "object",
+        "required": ["editionId", "fields"],
+        "properties": {
+          "editionId": {"type": "string"},
+          "fields": {"type": "array", "items": {"$ref": "#/components/schemas/EnrichmentField"}}
+        }
+      },
+      "EnrichmentEditRequest": {
+        "type": "object",
+        "required": ["expectedRevision", "operationId"],
+        "properties": {
+          "audience": {"enum": ["private", "shared"]},
+          "expectedRevision": {"type": "integer"},
+          "operationId": {"type": "string", "format": "uuid"},
+          "valueText": {"type": "string"},
+          "protected": {"type": "boolean"},
+          "acceptCandidateRevision": {"type": "integer"}
+        }
+      },
+      "MetadataSelectionItem": {
+        "type": "object",
+        "required": ["seriesId"],
+        "properties": {
+          "seriesId": {"type": "string"},
+          "editionId": {"type": "string"},
+          "pinnedSourceSha256": {"type": "string"}
+        }
+      },
+      "CreateMetadataBatchRequest": {
+        "type": "object",
+        "required": ["operationId", "items"],
+        "properties": {
+          "operationId": {"type": "string", "format": "uuid"},
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/MetadataSelectionItem"}},
+          "recipe": {"type": "string"},
+          "language": {"type": "string"},
+          "visibility": {"enum": ["private", "shared"]},
+          "providerId": {"type": "string"},
+          "consent": {"type": "boolean"},
+          "remoteConsent": {"type": "boolean"}
+        }
+      },
+      "MetadataJobSummary": {
+        "type": "object",
+        "required": ["id", "batchId", "seriesId", "recipe", "language", "visibility", "providerProfile", "state", "attempt", "completedStages", "totalStages", "createdAt", "updatedAt"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "batchId": {"type": "string", "format": "uuid"},
+          "seriesId": {"type": "string"},
+          "editionId": {"type": "string"},
+          "pinnedSourceSha256": {"type": "string"},
+          "recipe": {"type": "string"},
+          "language": {"type": "string"},
+          "visibility": {"enum": ["private", "shared"]},
+          "providerProfile": {"type": "string"},
+          "state": {"enum": ["queued", "running", "succeeded", "partial", "blocked", "failed", "cancelled"]},
+          "attempt": {"type": "integer"},
+          "completedStages": {"type": "integer"},
+          "totalStages": {"type": "integer"},
+          "reason": {"type": "string"},
+          "createdAt": {"type": "integer"},
+          "updatedAt": {"type": "integer"}
+        }
+      },
+      "MetadataBatchStatus": {
+        "type": "object",
+        "required": ["id", "recipe", "language", "visibility", "providerProfile", "completed", "partial", "blocked", "pending", "failed", "cancelled", "jobs", "createdAt"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "recipe": {"type": "string"},
+          "language": {"type": "string"},
+          "visibility": {"enum": ["private", "shared"]},
+          "providerProfile": {"type": "string"},
+          "scheduleId": {"type": "string"},
+          "completed": {"type": "integer"},
+          "partial": {"type": "integer"},
+          "blocked": {"type": "integer"},
+          "pending": {"type": "integer"},
+          "failed": {"type": "integer"},
+          "cancelled": {"type": "integer"},
+          "jobs": {"type": "array", "items": {"$ref": "#/components/schemas/MetadataJobSummary"}},
+          "createdAt": {"type": "integer"}
+        }
+      },
+      "CreateMetadataScheduleRequest": {
+        "type": "object",
+        "required": ["items", "rule", "localTime", "zoneId"],
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/MetadataSelectionItem"}},
+          "rule": {"enum": ["once", "daily", "weekly"]},
+          "localTime": {"type": "string"},
+          "dayOfWeek": {"type": "integer"},
+          "runAtUtc": {"type": "integer"},
+          "zoneId": {"type": "string"},
+          "recipe": {"type": "string"},
+          "language": {"type": "string"},
+          "visibility": {"enum": ["private", "shared"]},
+          "providerId": {"type": "string"},
+          "consent": {"type": "boolean"},
+          "remoteConsent": {"type": "boolean"}
+        }
+      },
+      "UpdateMetadataScheduleRequest": {
+        "type": "object",
+        "required": ["etag"],
+        "properties": {
+          "etag": {"type": "string"},
+          "paused": {"type": "boolean"},
+          "localTime": {"type": "string"},
+          "dayOfWeek": {"type": "integer"},
+          "zoneId": {"type": "string"}
+        }
+      },
+      "MetadataScheduleView": {
+        "type": "object",
+        "required": ["id", "etag", "rule", "localTime", "zoneId", "recipe", "language", "visibility", "providerProfile", "paused", "skippedMissedCount", "items", "createdAt", "updatedAt"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "etag": {"type": "string"},
+          "rule": {"enum": ["once", "daily", "weekly"]},
+          "localTime": {"type": "string"},
+          "dayOfWeek": {"type": "integer"},
+          "zoneId": {"type": "string"},
+          "recipe": {"type": "string"},
+          "language": {"type": "string"},
+          "visibility": {"enum": ["private", "shared"]},
+          "providerProfile": {"type": "string"},
+          "paused": {"type": "boolean"},
+          "nextRunUtc": {"type": "integer"},
+          "nextRunLocal": {"type": "string"},
+          "skippedMissedCount": {"type": "integer"},
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/MetadataSelectionItem"}},
+          "createdAt": {"type": "integer"},
+          "updatedAt": {"type": "integer"}
+        }
+      },
+      "DeletedScheduleView": {
+        "type": "object",
+        "required": ["id", "deleted", "activeJobs"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "deleted": {"type": "boolean"},
+          "activeJobs": {"type": "array", "items": {"$ref": "#/components/schemas/MetadataJobSummary"}}
+        }
+      },
+      "MetadataExportRequest": {
+        "type": "object",
+        "required": ["editionId"],
+        "properties": {
+          "editionId": {"type": "string"},
+          "mode": {"enum": ["filtered", "curated-full"]},
+          "audience": {"enum": ["private", "shared"]},
+          "revealSpoilers": {"type": "boolean"}
+        }
+      },
+      "MetadataImportSummary": {
+        "type": "object",
+        "required": ["dryRun", "bundleSha256", "create", "merge", "conflict", "protected", "skipped", "unbound"],
+        "properties": {
+          "dryRun": {"type": "boolean"},
+          "bundleSha256": {"type": "string"},
+          "create": {"type": "integer"},
+          "merge": {"type": "integer"},
+          "conflict": {"type": "integer"},
+          "protected": {"type": "integer"},
+          "skipped": {"type": "integer"},
+          "unbound": {"type": "integer"},
+          "unboundId": {"type": "string"}
         }
       }
     },

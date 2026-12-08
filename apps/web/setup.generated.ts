@@ -84,6 +84,197 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/editions/{edition}/enrichments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+            };
+            cookie?: never;
+        };
+        get: operations["readEditionEnrichments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/editions/{edition}/enrichments/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["editEditionEnrichment"];
+        trace?: never;
+    };
+    "/api/v2/metadata/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createMetadataBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/metadata/batches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getMetadataBatch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/metadata/jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getMetadataJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/metadata/jobs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelMetadataJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/metadata/jobs/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retryMetadataJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/metadata/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMetadataSchedules"];
+        put?: never;
+        post: operations["createMetadataSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/metadata/schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getMetadataSchedule"];
+        put?: never;
+        post?: never;
+        delete: operations["deleteMetadataSchedule"];
+        options?: never;
+        head?: never;
+        patch: operations["updateMetadataSchedule"];
+        trace?: never;
+    };
+    "/api/v2/metadata/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["exportMetadataBundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/metadata/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["importMetadataBundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/auth/kavita": {
         parameters: {
             query?: never;
@@ -1278,6 +1469,171 @@ export interface components {
             canSchedule: boolean;
             reason?: string;
         };
+        EnrichmentField: {
+            fieldKey: string;
+            /** @enum {unknown} */
+            audience: "private" | "shared";
+            revision: number;
+            /** @enum {unknown} */
+            origin: "source" | "generated" | "imported" | "human";
+            valueText: string;
+            quote: string;
+            quoteHref: string;
+            quoteStart: number;
+            quoteEnd: number;
+            maxInputSpineIndex: number;
+            maxInputHref: string;
+            maxInputEndUtf16: number;
+            language: string;
+            recipe: string;
+            providerProfile: string;
+            protected: boolean;
+            /** @enum {unknown} */
+            reviewState: "published" | "candidate" | "review";
+            pendingCandidateRevision?: number;
+            createdAt: number;
+        };
+        EnrichmentProjection: {
+            editionId: string;
+            fields: components["schemas"]["EnrichmentField"][];
+        };
+        EnrichmentEditRequest: {
+            /** @enum {unknown} */
+            audience?: "private" | "shared";
+            expectedRevision: number;
+            /** Format: uuid */
+            operationId: string;
+            valueText?: string;
+            protected?: boolean;
+            acceptCandidateRevision?: number;
+        };
+        MetadataSelectionItem: {
+            seriesId: string;
+            editionId?: string;
+            pinnedSourceSha256?: string;
+        };
+        CreateMetadataBatchRequest: {
+            /** Format: uuid */
+            operationId: string;
+            items: components["schemas"]["MetadataSelectionItem"][];
+            recipe?: string;
+            language?: string;
+            /** @enum {unknown} */
+            visibility?: "private" | "shared";
+            providerId?: string;
+            consent?: boolean;
+            remoteConsent?: boolean;
+        };
+        MetadataJobSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            batchId: string;
+            seriesId: string;
+            editionId?: string;
+            pinnedSourceSha256?: string;
+            recipe: string;
+            language: string;
+            /** @enum {unknown} */
+            visibility: "private" | "shared";
+            providerProfile: string;
+            /** @enum {unknown} */
+            state: "queued" | "running" | "succeeded" | "partial" | "blocked" | "failed" | "cancelled";
+            attempt: number;
+            completedStages: number;
+            totalStages: number;
+            reason?: string;
+            createdAt: number;
+            updatedAt: number;
+        };
+        MetadataBatchStatus: {
+            /** Format: uuid */
+            id: string;
+            recipe: string;
+            language: string;
+            /** @enum {unknown} */
+            visibility: "private" | "shared";
+            providerProfile: string;
+            scheduleId?: string;
+            completed: number;
+            partial: number;
+            blocked: number;
+            pending: number;
+            failed: number;
+            cancelled: number;
+            jobs: components["schemas"]["MetadataJobSummary"][];
+            createdAt: number;
+        };
+        CreateMetadataScheduleRequest: {
+            items: components["schemas"]["MetadataSelectionItem"][];
+            /** @enum {unknown} */
+            rule: "once" | "daily" | "weekly";
+            localTime: string;
+            dayOfWeek?: number;
+            runAtUtc?: number;
+            zoneId: string;
+            recipe?: string;
+            language?: string;
+            /** @enum {unknown} */
+            visibility?: "private" | "shared";
+            providerId?: string;
+            consent?: boolean;
+            remoteConsent?: boolean;
+        };
+        UpdateMetadataScheduleRequest: {
+            etag: string;
+            paused?: boolean;
+            localTime?: string;
+            dayOfWeek?: number;
+            zoneId?: string;
+        };
+        MetadataScheduleView: {
+            /** Format: uuid */
+            id: string;
+            etag: string;
+            /** @enum {unknown} */
+            rule: "once" | "daily" | "weekly";
+            localTime: string;
+            dayOfWeek?: number;
+            zoneId: string;
+            recipe: string;
+            language: string;
+            /** @enum {unknown} */
+            visibility: "private" | "shared";
+            providerProfile: string;
+            paused: boolean;
+            nextRunUtc?: number;
+            nextRunLocal?: string;
+            skippedMissedCount: number;
+            items: components["schemas"]["MetadataSelectionItem"][];
+            createdAt: number;
+            updatedAt: number;
+        };
+        DeletedScheduleView: {
+            /** Format: uuid */
+            id: string;
+            deleted: boolean;
+            activeJobs: components["schemas"]["MetadataJobSummary"][];
+        };
+        MetadataExportRequest: {
+            editionId: string;
+            /** @enum {unknown} */
+            mode?: "filtered" | "curated-full";
+            /** @enum {unknown} */
+            audience?: "private" | "shared";
+            revealSpoilers?: boolean;
+        };
+        MetadataImportSummary: {
+            dryRun: boolean;
+            bundleSha256: string;
+            create: number;
+            merge: number;
+            conflict: number;
+            protected: number;
+            skipped: number;
+            unbound: number;
+            unboundId?: string;
+        };
     };
     responses: {
         /** @description Safe failure code */
@@ -1414,6 +1770,353 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    readEditionEnrichments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Spoiler-filtered enrichment fields for the authenticated reader */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentProjection"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    editEditionEnrichment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrichmentEditRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated enrichment revision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentField"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    createMetadataBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMetadataBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted metadata batch */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataBatchStatus"];
+                };
+            };
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    getMetadataBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Metadata batch status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataBatchStatus"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    getMetadataJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Metadata job status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataJobSummary"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    cancelMetadataJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled metadata job */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataJobSummary"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    retryMetadataJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Retried metadata job */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataJobSummary"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listMetadataSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reader metadata schedules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataScheduleView"][];
+                };
+            };
+        };
+    };
+    createMetadataSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMetadataScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description Created metadata schedule */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataScheduleView"];
+                };
+            };
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    getMetadataSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Metadata schedule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataScheduleView"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    deleteMetadataSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted schedule and remaining active jobs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedScheduleView"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    updateMetadataSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMetadataScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated metadata schedule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataScheduleView"];
+                };
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    exportMetadataBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetadataExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Portable .wordperch.zip metadata bundle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    importMetadataBundle: {
+        parameters: {
+            query?: {
+                audience?: "private" | "shared";
+                dryRun?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dry-run or committed import counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataImportSummary"];
+                };
+            };
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     signInKavita: {

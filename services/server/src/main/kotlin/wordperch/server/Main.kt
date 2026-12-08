@@ -27,6 +27,7 @@ import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
+import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
@@ -201,6 +202,24 @@ internal fun Application.wordperch(
             delay(1500)
         }
     }
+    if (registry.providers.isNotEmpty() && setup != null) launch(Dispatchers.IO) {
+        while (isActive) {
+            try {
+                if (setup.active != null) {
+                    store.transaction { dispatchDueMetadataSchedules(it, Instant.now().epochSecond) }
+                    val job = store.transaction { claimMetadataJob(it, Instant.now().epochSecond) }
+                    if (job != null) {
+                        setup.active?.runMetadataJobWork(job, registry)
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Storage or upstream outage leaves pending work durable for retry.
+            }
+            delay(1500)
+        }
+    }
     install(ContentNegotiation) { json() }
     install(RateLimit) {
         register(pairingLimit) {
@@ -228,11 +247,14 @@ internal fun Application.wordperch(
             val status = when (error.reason) {
                 "reader_admission_closed", "invitation_invalid_or_expired", "owner_required",
                 "checkpoint_reader_changed", "kavita_admin_required", "study_prompt_consent_required", "provider_grant_required",
-                "study_schedule_grant_required", "remote_provider_consent_required" -> HttpStatusCode.Forbidden
-                "invitation_limit", "display_pairing_pending", "operation_reused" -> HttpStatusCode.Conflict
+                "study_schedule_grant_required", "remote_provider_consent_required", "curator_grant_required",
+                "spoiler_consent_required" -> HttpStatusCode.Forbidden
+                "invitation_limit", "display_pairing_pending", "operation_reused",
+                "enrichment_conflict", "schedule_changed", "metadata_job_not_retryable", "metadata_job_fenced" -> HttpStatusCode.Conflict
                 "display_pairing_limit", "local_provider_busy" -> HttpStatusCode.TooManyRequests
                 "book_not_found", "display_pairing_invalid", "display_not_found", "checkpoint_recovery_missing", "checkpoint_recovery_invalid", "study_job_not_found",
-                "shared_session_missing", "study_note_not_found", "study_note_revision_not_found", "provider_reader_not_found", "provider_not_found" -> HttpStatusCode.NotFound
+                "shared_session_missing", "study_note_not_found", "study_note_revision_not_found", "provider_reader_not_found", "provider_not_found",
+                "enrichment_not_found", "metadata_batch_not_found", "metadata_job_not_found", "metadata_schedule_not_found" -> HttpStatusCode.NotFound
                 "download_denied" -> HttpStatusCode.Forbidden
                 "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound",
                 "upstream_identity_changed", "source_changed", "source_review_expired",
@@ -240,7 +262,9 @@ internal fun Application.wordperch(
                 "reading_revision_changed", "reading_batch_conflict", "reading_batch_too_early", "checkpoint_recovery_conflict", "study_prompt_needs_reading", "study_note_needs_result", "display_command_conflict", "display_command_expired",
                 "shared_writer_conflict", "shared_writer_busy", "shared_checkpoint_conflict", "study_note_changed" -> HttpStatusCode.Conflict
                 "installation_key_required", "invalid_kavita_ca", "reader_unavailable", "local_provider_unavailable" -> HttpStatusCode.ServiceUnavailable
-                "invalid_kavita_origin", "invalid_display_request", "invalid_checkpoint_recovery", "ungrounded_study_prompt", "ungrounded_enrichment", "invalid_shared_command", "invalid_study_note_change" -> HttpStatusCode.UnprocessableEntity
+                "invalid_kavita_origin", "invalid_display_request", "invalid_checkpoint_recovery", "ungrounded_study_prompt", "ungrounded_enrichment", "invalid_shared_command", "invalid_study_note_change",
+                "invalid_enrichment_edit", "invalid_enrichment_export", "invalid_enrichment_import", "unsupported_metadata_bundle",
+                "invalid_metadata_batch", "invalid_metadata_schedule" -> HttpStatusCode.UnprocessableEntity
                 "invalid_catalog_cursor", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
                 "epub_text_limit", "epub_size_limit", "incomplete_epub", "invalid_reading_batch", "invalid_study_schedule" -> HttpStatusCode.UnprocessableEntity
                 "display_client_incompatible" -> HttpStatusCode.UpgradeRequired
@@ -765,6 +789,133 @@ internal fun Application.wordperch(
                 else {
                     call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=wordperch-publication.json")
                     call.respond(data)
+                }
+            }
+            route("/api/v2/admin/curator-grants") {
+                get {
+                    val owner = call.request.cookies[cookieName]
+                    if (withContext(Dispatchers.IO) { store.ownerForSession(owner) } == null) throw ReaderFailure("owner_required")
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    call.privateResponse()
+                    call.respond(library.manageCuratorGrants(owner))
+                }
+                put("/{id}") {
+                    val owner = call.sourceOwner(store, config) ?: return@put
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val id = call.parameters["id"]?.takeIf(uuidFormat::matches) ?: throw ReaderFailure("provider_reader_not_found")
+                    val input = call.sourceRequest<CuratorGrantUpdate>("invalid_enrichment_edit") ?: return@put
+                    call.privateResponse()
+                    call.respond(library.manageCuratorGrants(owner, id to input).single())
+                }
+            }
+            route("/api/v2/editions/{edition}/enrichments") {
+                get {
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val edition = requireNotNull(call.parameters["edition"])
+                    call.privateResponse()
+                    call.respond(library.readEditionEnrichments(call.request.cookies[readerCookie], edition))
+                }
+                patch("/{field...}") {
+                    if (!call.trustedMutation(config)) return@patch
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val edition = requireNotNull(call.parameters["edition"])
+                    val fieldKey = call.parameters.getAll("field")?.joinToString("/").orEmpty()
+                    val input = call.sourceRequest<EnrichmentEditRequest>("invalid_enrichment_edit", 16_384) ?: return@patch
+                    if (!uuidFormat.matches(input.operationId)) throw ReaderFailure("invalid_enrichment_edit")
+                    call.privateResponse()
+                    call.respond(library.editEditionEnrichment(call.request.cookies[readerCookie], edition, fieldKey, input))
+                }
+            }
+            route("/api/v2/metadata") {
+                post("/batches") {
+                    if (!call.trustedMutation(config)) return@post
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val input = call.sourceRequest<CreateMetadataBatchRequest>("invalid_metadata_batch", 32_768) ?: return@post
+                    if (!uuidFormat.matches(input.operationId)) throw ReaderFailure("invalid_metadata_batch")
+                    val batch = library.createMetadataBatchForReader(call.request.cookies[readerCookie], input, registry)
+                    call.privateResponse()
+                    call.respond(HttpStatusCode.Accepted, batch)
+                }
+                get("/batches/{id}") {
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val id = call.parameters["id"]?.takeIf(uuidFormat::matches) ?: throw ReaderFailure("metadata_batch_not_found")
+                    call.privateResponse()
+                    call.respond(library.readMetadataBatchForReader(call.request.cookies[readerCookie], id))
+                }
+                get("/jobs/{id}") {
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val id = call.parameters["id"]?.takeIf(uuidFormat::matches) ?: throw ReaderFailure("metadata_job_not_found")
+                    call.privateResponse()
+                    call.respond(library.readMetadataJobForReader(call.request.cookies[readerCookie], id))
+                }
+                post("/jobs/{id}/cancel") {
+                    if (!call.trustedMutation(config)) return@post
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val id = call.parameters["id"]?.takeIf(uuidFormat::matches) ?: throw ReaderFailure("metadata_job_not_found")
+                    call.privateResponse()
+                    call.respond(library.cancelMetadataJobForReader(call.request.cookies[readerCookie], id))
+                }
+                post("/jobs/{id}/retry") {
+                    if (!call.trustedMutation(config)) return@post
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val id = call.parameters["id"]?.takeIf(uuidFormat::matches) ?: throw ReaderFailure("metadata_job_not_found")
+                    call.privateResponse()
+                    call.respond(library.retryMetadataJobForReader(call.request.cookies[readerCookie], id))
+                }
+                route("/schedules") {
+                    get {
+                        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                        call.privateResponse()
+                        call.respond(library.listMetadataSchedulesForReader(call.request.cookies[readerCookie]))
+                    }
+                    post {
+                        if (!call.trustedMutation(config)) return@post
+                        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                        val input = call.sourceRequest<CreateMetadataScheduleRequest>("invalid_metadata_schedule", 32_768) ?: return@post
+                        call.privateResponse()
+                        call.respond(HttpStatusCode.Created, library.createMetadataScheduleForReader(call.request.cookies[readerCookie], input, registry))
+                    }
+                    get("/{id}") {
+                        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                        val id = call.parameters["id"]?.takeIf(uuidFormat::matches) ?: throw ReaderFailure("metadata_schedule_not_found")
+                        call.privateResponse()
+                        call.respond(library.readMetadataScheduleForReader(call.request.cookies[readerCookie], id))
+                    }
+                    patch("/{id}") {
+                        if (!call.trustedMutation(config)) return@patch
+                        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                        val id = call.parameters["id"]?.takeIf(uuidFormat::matches) ?: throw ReaderFailure("metadata_schedule_not_found")
+                        val input = call.sourceRequest<UpdateMetadataScheduleRequest>("invalid_metadata_schedule") ?: return@patch
+                        call.privateResponse()
+                        call.respond(library.updateMetadataScheduleForReader(call.request.cookies[readerCookie], id, input))
+                    }
+                    delete("/{id}") {
+                        if (!call.trustedMutation(config)) return@delete
+                        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                        val id = call.parameters["id"]?.takeIf(uuidFormat::matches) ?: throw ReaderFailure("metadata_schedule_not_found")
+                        call.privateResponse()
+                        call.respond(library.deleteMetadataScheduleForReader(call.request.cookies[readerCookie], id))
+                    }
+                }
+                post("/exports") {
+                    if (!call.trustedMutation(config)) return@post
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val input = call.sourceRequest<MetadataExportRequest>("invalid_enrichment_export") ?: return@post
+                    val zipBytes = library.exportEditionEnrichments(call.request.cookies[readerCookie], input)
+                    call.privateResponse()
+                    call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=wordperch-metadata.wordperch.zip")
+                    call.respondBytes(zipBytes, ContentType.parse("application/zip"))
+                }
+                post("/imports") {
+                    if (!call.trustedMutation(config)) return@post
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val audience = call.request.queryParameters["audience"] ?: "private"
+                    val dryRun = call.request.queryParameters["dryRun"] != "false"
+                    val operationId = call.request.headers["Idempotency-Key"]?.takeIf(uuidFormat::matches)
+                    val payload = call.request.receiveChannel().readBuffer(4 * 1024 * 1024L + 1).readByteArray()
+                    if (payload.isEmpty() || payload.size > 4 * 1024 * 1024) throw ReaderFailure("invalid_enrichment_import")
+                    call.privateResponse()
+                    call.respond(library.importEditionEnrichments(call.request.cookies[readerCookie], payload, audience, dryRun, operationId))
                 }
             }
             get("/api/v2/editions/{edition}/manifest") {

@@ -12,6 +12,7 @@ import { ManageDisplays, ShowOnDisplay } from './display-pairing'
 import { SharedPlaybackPanel, sharedWpm, useSharedPlayback } from './shared-playback'
 import { CheckpointRecovery } from './checkpoint-recovery'
 import { StudyNotes, StudyPrompt } from './study-prompt'
+import { EditionEnrichmentsPanel, ShelfMetadataPanel } from './metadata-workflow'
 import { DEFAULT_WPM } from '../../src/reader'
 import { applyCheckpointResult, cachedReaderLease, rememberReader, removeOfflineReader, renewOfflineLease, revokeOfflineEdition, savedBooks, savedReadingSpeed, saveOfflineBook, saveReadingSpeed, type OfflineBook, type PendingCheckpoint } from './offline'
 import type { components } from './setup.generated'
@@ -54,6 +55,8 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
   const [saving, setSaving] = useState(false)
   const saveRequest = useRef<PendingCheckpoint | null>(null)
   const [opening, setOpening] = useState<string>()
+  const [selecting, setSelecting] = useState(false)
+  const [selectedBooks, setSelectedBooks] = useState<Map<string, string>>(() => new Map())
   const preparation = useRef<AbortController | null>(null)
 
   const displayPosition = useRef<{href: string; offset: number}>(undefined)
@@ -267,6 +270,8 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       setQuery('')
       setSearch('')
       setHistory([])
+      setSelecting(false)
+      setSelectedBooks(new Map())
       setReader(undefined)
     } catch {
       setError('Could not sign out. Try again.')
@@ -601,6 +606,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
           }} />}
       </>}
       {!offline && sectionText && <StudyPrompt key={`${copy.editionId}/${spine}`} api={api} edition={copy.editionId} href={copy.sections[spine].href} />}
+      {!offline && <EditionEnrichmentsPanel key={`enrich/${copy.editionId}`} api={api} edition={copy.editionId} />}
       {!offline && <StudyNotes key={`notes/${copy.editionId}`} api={api} edition={copy.editionId} />}
       {!offline && <CheckpointRecovery key={`recovery/${copy.editionId}`} api={api} edition={copy.editionId} checkpoint={checkpoint}
         onRestored={setCheckpoint} />}
@@ -644,6 +650,12 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
         <Button variant="ghost" label="Sign out" onClick={() => void signOut()} />
       </HStack>
       {!offline && <ManageDisplays api={api} />}
+      {!offline && readerCapabilities?.canRead !== false && <ShelfMetadataPanel
+        api={api}
+        selecting={selecting}
+        selected={selectedBooks}
+        onToggleSelect={() => setSelecting(previous => !previous)}
+        onClearSelection={() => setSelectedBooks(new Map())} />}
       {offline && (downloads.length ? <List aria-label="Downloaded books">{downloads.map(book =>
         <ListItem label={book.copy.title} key={book.copy.editionId} onClick={() => openDownload(book)} />
       )}</List> : <Text role="status">No downloaded books.</Text>)}
@@ -659,10 +671,23 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
           This Kavita account can browse. Ask the library owner for download access to open books.
         </Text>}
         {shelf.books.length === 0 ? <Text role="status">No books found.</Text> :
-          <List aria-label="Books">{shelf.books.map(book =>
-            <ListItem key={book.id} label={book.title} description={book.library}
-              onClick={readerCapabilities?.canRead === false ? undefined : () => void openBook(book)} />
-          )}</List>}
+          <List aria-label="Books">{shelf.books.map(book => {
+            const isSelected = selectedBooks.has(book.id)
+            return <ListItem key={book.id} label={selecting ? `${isSelected ? '✓ ' : ''}${book.title}` : book.title}
+              description={selecting ? `${book.library}${isSelected ? ' · Selected' : ''}` : book.library}
+              onClick={readerCapabilities?.canRead === false ? undefined : () => {
+                if (selecting) {
+                  setSelectedBooks(previous => {
+                    const next = new Map(previous)
+                    if (next.has(book.id)) next.delete(book.id)
+                    else next.set(book.id, book.title)
+                    return next
+                  })
+                } else {
+                  void openBook(book)
+                }
+              }} />
+          })}</List>}
         {(history.length > 0 || shelf.nextCursor) && <HStack gap={2}>
           {history.length > 0 && <Button label="Previous page" variant="secondary" onClick={() => setHistory(history.slice(0, -1))} />}
           {shelf.nextCursor && <Button label="Next page" variant="secondary" onClick={() => setHistory([...history, shelf.nextCursor!])} />}

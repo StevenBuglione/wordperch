@@ -223,8 +223,10 @@ internal class Library(
         kavita.cover(key, row.id)
     }
 
-    suspend fun prepare(token: String?, id: String): ReadingCopy {
-        val staged = withBook(token, id) { key, row, _, account ->
+    suspend fun prepare(token: String?, id: String): ReadingCopy = prepareForGrant(grant(token), id)
+
+    private suspend fun prepareForGrant(grant: Grant, id: String): ReadingCopy {
+        val staged = withBook(grant, id) { key, row, _, account ->
             if (!account.canDownload()) throw ReaderFailure("download_denied")
             val chapters = kavita.chapters(key, row.id)
             if (chapters.size != 1) throw ReaderFailure("edition_selection_required")
@@ -244,7 +246,6 @@ internal class Library(
                 }
             }
         }
-        val grant = grant(token)
         val blockDescriptors = withContext(Dispatchers.Default) { readingBlocks(staged.third.resources) }
         return withContext(Dispatchers.IO) {
             store.transaction { db ->
@@ -649,6 +650,282 @@ internal class Library(
 
     suspend fun getReadingEvidence(token: String?, edition: String, href: String): ReadingEvidence =
         withEdition(token, edition) { db, user -> confirmedEvidence(db, user, edition, href) }
+
+    suspend fun manageCuratorGrants(owner: String?, update: Pair<String, CuratorGrantUpdate>? = null): List<CuratorGrant> =
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (store.ownerForSession(db, owner) == null) throw ReaderFailure("owner_required")
+                requireActiveSource(db)
+                if (update == null) listCuratorGrants(db, connection)
+                else listOf(setCuratorGrant(db, connection, update.first, update.second.curator, clock.instant().epochSecond))
+            }
+        }
+
+    suspend fun readEditionEnrichments(token: String?, edition: String): EnrichmentProjection =
+        withEdition(token, edition) { db, user -> readEnrichments(db, user, edition) }
+
+    suspend fun editEditionEnrichment(
+        token: String?, edition: String, fieldKey: String, request: EnrichmentEditRequest,
+    ): EnrichmentField = withEdition(token, edition) { db, user ->
+        editEnrichmentField(db, user, edition, fieldKey, request, clock.instant().epochSecond)
+    }
+
+    suspend fun exportEditionEnrichments(token: String?, request: MetadataExportRequest): ByteArray =
+        withEdition(token, request.editionId) { db, user -> exportEnrichmentBundle(db, user, request) }
+
+    suspend fun importEditionEnrichments(
+        token: String?, zipBytes: ByteArray, audience: String, dryRun: Boolean, operationId: String?,
+    ): MetadataImportSummary {
+        val grant = grant(token)
+        // Check reader session is current and verify access if the bundle matches a prepared edition.
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                importEnrichmentBundle(db, grant.id, zipBytes, audience, dryRun, operationId, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun createMetadataBatchForReader(
+        token: String?, request: CreateMetadataBatchRequest, registry: ProviderRegistry,
+    ): MetadataBatchStatus {
+        val grant = grant(token)
+        val chosen = registry.resolve(request.providerId, request.remoteConsent)
+        for (item in request.items.distinctBy { it.seriesId }) {
+            withBook(grant, item.seriesId) { _, _, _, account ->
+                if (!account.canDownload()) throw ReaderFailure("download_denied")
+            }
+        }
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                if (!canUseProvider(db, grant.id, chosen.profile)) throw ReaderFailure("provider_grant_required")
+                createMetadataBatch(db, grant.id, request, chosen.profile, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun readMetadataBatchForReader(token: String?, batchId: String): MetadataBatchStatus {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                getMetadataBatch(db, grant.id, batchId)
+            }
+        }
+    }
+
+    suspend fun readMetadataJobForReader(token: String?, jobId: String): MetadataJobSummary {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                getMetadataJob(db, grant.id, jobId)
+            }
+        }
+    }
+
+    suspend fun cancelMetadataJobForReader(token: String?, jobId: String): MetadataJobSummary {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                cancelMetadataJob(db, grant.id, jobId, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun retryMetadataJobForReader(token: String?, jobId: String): MetadataJobSummary {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                retryMetadataJob(db, grant.id, jobId, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun createMetadataScheduleForReader(
+        token: String?, request: CreateMetadataScheduleRequest, registry: ProviderRegistry,
+    ): MetadataScheduleView {
+        val grant = grant(token)
+        val chosen = registry.resolve(request.providerId, request.remoteConsent)
+        for (item in request.items.distinctBy { it.seriesId }) {
+            withBook(grant, item.seriesId) { _, _, _, account ->
+                if (!account.canDownload()) throw ReaderFailure("download_denied")
+            }
+        }
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                if (!canUseProvider(db, grant.id, chosen.profile, scheduled = true)) {
+                    throw ReaderFailure("study_schedule_grant_required")
+                }
+                createMetadataSchedule(db, grant.id, request, chosen.profile, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun listMetadataSchedulesForReader(token: String?): List<MetadataScheduleView> {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                listMetadataSchedules(db, grant.id)
+            }
+        }
+    }
+
+    suspend fun readMetadataScheduleForReader(token: String?, scheduleId: String): MetadataScheduleView {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                getMetadataSchedule(db, grant.id, scheduleId)
+            }
+        }
+    }
+
+    suspend fun updateMetadataScheduleForReader(
+        token: String?, scheduleId: String, update: UpdateMetadataScheduleRequest,
+    ): MetadataScheduleView {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                updateMetadataSchedule(db, grant.id, scheduleId, update, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun deleteMetadataScheduleForReader(token: String?, scheduleId: String): DeletedScheduleView {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                deleteMetadataSchedule(db, grant.id, scheduleId)
+            }
+        }
+    }
+
+    suspend fun runMetadataJobWork(job: ClaimedMetadataJob, registry: ProviderRegistry) {
+        val now = clock.instant().epochSecond
+        val chosen = registry.byProfile(job.providerProfile)
+        if (chosen == null) {
+            withContext(Dispatchers.IO) {
+                store.transaction { db -> finishMetadataJob(db, job, "blocked", 0, 1, "provider_not_found", now) }
+            }
+            return
+        }
+        val grant = try {
+            grantForSchedule(job.principalId)
+        } catch (failure: ReaderFailure) {
+            withContext(Dispatchers.IO) {
+                store.transaction { db -> finishMetadataJob(db, job, "blocked", 0, 1, failure.reason, now) }
+            }
+            return
+        }
+        try {
+            val copy = prepareForGrant(grant, job.seriesId)
+            val bound = withContext(Dispatchers.IO) {
+                store.transaction { db ->
+                    if (!canUseProvider(db, grant.id, chosen.profile)) throw ReaderFailure("provider_grant_required")
+                    if (job.visibility == "shared" && !isCurator(db, grant.id)) throw ReaderFailure("curator_grant_required")
+                    bindMetadataJobEdition(db, job, copy.editionId, copy.sourceSha256, clock.instant().epochSecond)
+                }
+            }
+            if (!bound) return
+
+            val resources = withContext(Dispatchers.IO) {
+                store.dataSource.connection.use { db ->
+                    db.prepareStatement("""
+                        SELECT b.href, min(b.spine_index), r.text
+                        FROM reading_block b
+                        JOIN reading_resource r ON r.edition_id=b.edition_id AND r.href=b.href
+                        WHERE b.edition_id=?
+                        GROUP BY b.href
+                        ORDER BY min(b.spine_index)
+                        LIMIT 24
+                    """).use {
+                        it.setString(1, copy.editionId)
+                        it.executeQuery().use { rs ->
+                            buildList {
+                                while (rs.next()) {
+                                    val text = rs.getString(3)
+                                    if (text.isNotBlank()) add(Triple(rs.getString(1), rs.getInt(2), text))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (resources.isEmpty()) {
+                withContext(Dispatchers.IO) {
+                    store.transaction { db -> finishMetadataJob(db, job, "failed", 0, 1, "empty_edition", clock.instant().epochSecond) }
+                }
+                return
+            }
+
+            var completed = 0
+            for ((href, spineIndex, text) in resources) {
+                val sliceEnd = text.length.coerceAtMost(800)
+                val safeEnd = if (wordperch.reader.validOffsets(text, 0, sliceEnd)) sliceEnd else sliceEnd - 1
+                if (safeEnd < 12) continue
+                val slice = text.substring(0, safeEnd)
+                val generated = chosen.chapterSummary(href, slice, job.language)
+                // Revalidate live upstream access and provider grant before publishing each stage.
+                withEdition(grant, copy.editionId) { db, user ->
+                    if (!canUseProvider(db, user, chosen.profile)) throw ReaderFailure("provider_grant_required")
+                    if (job.visibility == "shared" && !isCurator(db, user)) throw ReaderFailure("curator_grant_required")
+                    val stillFenced = db.prepareStatement(
+                        "SELECT 1 FROM metadata_job WHERE id=? AND state='running' AND fence=?"
+                    ).use {
+                        it.setString(1, job.id)
+                        it.setString(2, job.fence)
+                        it.executeQuery().use { rs -> rs.next() }
+                    }
+                    if (!stillFenced) throw ReaderFailure("metadata_job_fenced")
+                    publishEnrichmentRevision(
+                        db = db,
+                        edition = copy.editionId,
+                        audience = job.visibility,
+                        ownerPrincipal = user,
+                        fieldKey = "chapter/${href.lowercase().replace(Regex("[^a-z0-9_./-]"), "_")}/summary",
+                        origin = "generated",
+                        valueText = generated.summary,
+                        quote = generated.quote,
+                        quoteHref = generated.href,
+                        quoteStart = generated.start,
+                        quoteEnd = generated.end,
+                        maxInputSpineIndex = spineIndex,
+                        maxInputHref = href,
+                        maxInputEndUtf16 = safeEnd,
+                        language = job.language,
+                        recipe = job.recipe,
+                        providerProfile = chosen.profile,
+                        protected = false,
+                        editorPrincipal = user,
+                        now = clock.instant().epochSecond,
+                    )
+                }
+                completed++
+            }
+            withContext(Dispatchers.IO) {
+                store.transaction { db ->
+                    finishMetadataJob(db, job, "succeeded", completed, resources.size, null, clock.instant().epochSecond)
+                }
+            }
+        } catch (failure: ReaderFailure) {
+            val state = if (failure.reason in setOf("provider_grant_required", "curator_grant_required", "download_denied", "source_changed_reselect")) "blocked" else "failed"
+            withContext(Dispatchers.IO) {
+                store.transaction { db -> finishMetadataJob(db, job, state, 0, 1, failure.reason, clock.instant().epochSecond) }
+            }
+        } catch (_: KavitaFailure) {
+            withContext(Dispatchers.IO) {
+                store.transaction { db -> finishMetadataJob(db, job, "failed", 0, 1, "library_unavailable", clock.instant().epochSecond) }
+            }
+        }
+    }
 
     private suspend fun <T> withEdition(token: String?, edition: String, action: (Connection, String) -> T): T =
         withEdition(grant(token), edition, action)
