@@ -239,6 +239,9 @@ def check(wp, edition, reader):
         android("shell", "am", "force-stop", package)
         open_tv()
         visible("Play shared reading")
+        reading_shot = os.environ.get("WORDPERCH_TEST_READING_SCREENSHOT")
+        if reading_shot:
+            Path(reading_shot).write_bytes(subprocess.check_output([*adb, "exec-out", "screencap", "-p"], timeout=15))
         key("KEYCODE_DPAD_CENTER")
         await_state(writer="tv", playing=True)
         blocked, _ = wp.request(session, session=reader, method="DELETE", status=409)

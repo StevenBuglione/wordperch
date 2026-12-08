@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@astryxdesign/core/Button'
-import { HStack, VStack } from '@astryxdesign/core/Layout'
+import { Divider } from '@astryxdesign/core/Divider'
+import { Card, HStack, VStack } from '@astryxdesign/core/Layout'
+import { ProgressBar } from '@astryxdesign/core/ProgressBar'
+import { Spinner } from '@astryxdesign/core/Spinner'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { focusParts } from '../../src/focus'
@@ -244,7 +248,10 @@ export function useSharedPlayback(endpoint: string, actor: Actor, enabled = true
     void command('finish')
   }, [watching, current?.complete, snapshot?.playing, writer, snapshot?.revision, busy, checkpointConflict])
 
-  return {snapshot, current, writer, leaseValid, message: message || connectionStatus, busy, command, checkpointConflict,
+  const progress = matchingText && current?.token
+    ? Math.min(100, Math.round((current.token.end / Math.max(1, matchingText.length)) * 100))
+    : 0
+  return {snapshot, current, progress, writer, leaseValid, message: message || connectionStatus, busy, command, checkpointConflict,
     start: (input: components['schemas']['SharedStart']) => mutate(endpoint, input),
     stop: () => mutate(endpoint)}
 }
@@ -252,7 +259,7 @@ export function useSharedPlayback(endpoint: string, actor: Actor, enabled = true
 type Playback = ReturnType<typeof useSharedPlayback>
 
 export function SharedPlaybackPanel({playback, actor, onClose}: {playback: Playback; actor: Actor; onClose?: () => void}) {
-  const {snapshot, current, writer, leaseValid, command, busy, message} = playback
+  const {snapshot, current, progress, writer, leaseValid, command, busy, message} = playback
   const [speed, setSpeed] = useState(String(snapshot?.wpm ?? ''))
   const action = useRef<HTMLButtonElement>(null)
   const canPlay = Boolean(current?.token && writer && !snapshot?.pending && !playback.checkpointConflict)
@@ -261,39 +268,89 @@ export function SharedPlaybackPanel({playback, actor, onClose}: {playback: Playb
   useEffect(() => { if (actor === 'tv') action.current?.focus() }, [actor, takeControl, canPlay, snapshot?.playing])
   if (!snapshot) return null
   const [before, focus, after] = focusParts(current?.token?.text ?? '')
-  return <VStack gap={3}>
-    <Heading level={2}>{actor === 'web' ? 'Read together on TV' : snapshot.title}</Heading>
-    {current?.token ? <Text as="p" type="display-2" display="block" justify="center" data-shared-word data-offset={current.token.start}>
-      {before}<strong>{focus}</strong>{after}
-    </Text> : <Text role="status">Loading reading text…</Text>}
-    <Text>{snapshot.wpm} WPM · {snapshot.writer === 'web' ? 'Web has control' : 'TV has control'}</Text>
-    {message && <Text role="status">{message}</Text>}
-    <HStack gap={2} wrap="wrap">
-      {takeControl && <Button ref={action} label={actor === 'tv' ? 'Take control on TV' : 'Take control on web'}
-        isDisabled={busy || !current?.token} onClick={() => void command(leaseValid ? 'accept' : 'reclaim')} />}
-      {canPlay && <>
-        <Button ref={action} label={snapshot.playing ? 'Pause shared reading' : 'Play shared reading'} isDisabled={busy}
-          onClick={() => void command(snapshot.playing ? 'pause' : 'play')} />
-        <Button label={actor === 'web' ? 'Hand off to TV' : 'Hand off to web'} variant="secondary" isDisabled={busy}
-          onClick={() => void command('offer')} />
-        {snapshot.hasNext && !snapshot.playing && <Button label="Next shared section" variant="secondary" isDisabled={busy}
-          onClick={() => void command('next')} />}
-      </>}
-      {writer && snapshot.pending && <Button label="Cancel handoff" variant="secondary" isDisabled={busy}
-        onClick={() => void command('cancel_offer')} />}
-      {onClose && (writer || !snapshot.playing || playback.checkpointConflict) &&
-        <Button label="Close shared reading" variant="ghost" isDisabled={busy} onClick={onClose} />}
+  const statusLine = `${snapshot.wpm} WPM · ${snapshot.writer === 'web' ? 'Web has control' : 'TV has control'}`
+  const wordStage = current?.token
+    ? <VStack gap={4} paddingBlock={actor === 'tv' ? 4 : 3}>
+        <Divider variant="subtle" />
+        <Text as="p" type="display-2" display="block" justify="center" data-shared-word data-offset={current.token.start}>
+          {before}<Text as="span" type="inherit" color="accent"><strong>{focus}</strong></Text>{after}
+        </Text>
+        <Divider variant="subtle" />
+      </VStack>
+    : <HStack gap={3} hAlign="center" vAlign="center" paddingBlock={6}>
+        <Spinner size="md" />
+        <Text role="status" type="large" color="secondary">Loading reading text…</Text>
+      </HStack>
+
+  const controls = <HStack gap={3} hAlign={actor === 'tv' ? 'center' : 'start'} wrap="wrap">
+    {takeControl && <Button ref={action} label={actor === 'tv' ? 'Take control on TV' : 'Take control on web'}
+      isDisabled={busy || !current?.token} onClick={() => void command(leaseValid ? 'accept' : 'reclaim')} />}
+    {canPlay && <>
+      <Button ref={action} label={snapshot.playing ? 'Pause shared reading' : 'Play shared reading'} isDisabled={busy}
+        onClick={() => void command(snapshot.playing ? 'pause' : 'play')} />
+      <Button label={actor === 'web' ? 'Hand off to TV' : 'Hand off to web'} variant="secondary" isDisabled={busy}
+        onClick={() => void command('offer')} />
+      {snapshot.hasNext && !snapshot.playing && <Button label="Next shared section" variant="secondary" isDisabled={busy}
+        onClick={() => void command('next')} />}
+    </>}
+    {writer && snapshot.pending && <Button label="Cancel handoff" variant="secondary" isDisabled={busy}
+      onClick={() => void command('cancel_offer')} />}
+    {onClose && (writer || !snapshot.playing || playback.checkpointConflict) &&
+      <Button label="Close shared reading" variant="ghost" isDisabled={busy} onClick={onClose} />}
+  </HStack>
+
+  if (actor === 'tv') {
+    return <VStack gap={4} minHeight="62vh" vAlign="between">
+      <VStack gap={3}>
+        <HStack hAlign="between" vAlign="end" wrap="wrap" gap={4}>
+          <VStack gap={0.5}>
+            <Text type="label" color="accent">Shared cinema reading</Text>
+            <Heading level={2} type="display-1">{snapshot.title}</Heading>
+          </VStack>
+          <HStack gap={2} vAlign="center">
+            <StatusDot variant={snapshot.playing ? 'success' : 'accent'} isPulsing={snapshot.playing}
+              label={snapshot.playing ? 'Playing' : 'Paused'} />
+            <Text type="large" color="secondary">{statusLine}</Text>
+          </HStack>
+        </HStack>
+        {current?.token && <ProgressBar label="Section progress" isLabelHidden variant="accent" value={progress} max={100} />}
+      </VStack>
+      {wordStage}
+      <VStack gap={3} hAlign="center">
+        {message && <Text role="status" color="secondary">{message}</Text>}
+        {writer && snapshot.pending && <Text role="status" color="accent">Paused at this word. Waiting for the other screen to take control.</Text>}
+        {controls}
+        {canPlay && !snapshot.playing && <HStack gap={2} hAlign="center">
+          <Button label="Slower" variant="ghost" isDisabled={busy || snapshot.wpm <= 60} onClick={() => void command('speed', sharedWpm(snapshot.wpm - 25))} />
+          <Button label="Faster" variant="ghost" isDisabled={busy || snapshot.wpm >= 2400} onClick={() => void command('speed', sharedWpm(snapshot.wpm + 25))} />
+        </HStack>}
+      </VStack>
+    </VStack>
+  }
+
+  return <Card variant="default" elevation="high" padding={5}><VStack gap={4}>
+    <HStack hAlign="between" vAlign="center" wrap="wrap" gap={2}>
+      <VStack gap={0.5}>
+        <Text type="label" color="accent">Synced with TV</Text>
+        <Heading level={2}>{actor === 'web' ? 'Read together on TV' : snapshot.title}</Heading>
+      </VStack>
+      <HStack gap={2} vAlign="center">
+        <StatusDot variant={snapshot.playing ? 'success' : 'accent'} isPulsing={snapshot.playing}
+          label={snapshot.playing ? 'Playing' : 'Paused'} />
+        <Text color="secondary">{statusLine}</Text>
+      </HStack>
     </HStack>
-    {writer && snapshot.pending && <Text role="status">Paused at this word. Waiting for the other screen to take control.</Text>}
-    {canPlay && !snapshot.playing && (actor === 'tv' ? <HStack gap={2}>
-      <Button label="Slower" variant="ghost" isDisabled={busy || snapshot.wpm <= 60} onClick={() => void command('speed', sharedWpm(snapshot.wpm - 25))} />
-      <Button label="Faster" variant="ghost" isDisabled={busy || snapshot.wpm >= 2400} onClick={() => void command('speed', sharedWpm(snapshot.wpm + 25))} />
-    </HStack> : <form onSubmit={event => {
+    {current?.token && <ProgressBar label="Section progress" isLabelHidden variant="accent" value={progress} max={100} />}
+    {wordStage}
+    {message && <Text role="status" color="secondary">{message}</Text>}
+    {controls}
+    {writer && snapshot.pending && <Text role="status" color="accent">Paused at this word. Waiting for the other screen to take control.</Text>}
+    {canPlay && !snapshot.playing && <form onSubmit={event => {
       event.preventDefault()
       if (speed.trim() && Number.isFinite(Number(speed))) void command('speed', sharedWpm(Number(speed)))
-    }}><HStack gap={2} vAlign="end">
+    }}><HStack gap={2} vAlign="end" wrap="wrap">
       <TextInput label="Shared words per minute" inputMode="numeric" value={speed} onChange={setSpeed} />
       <Button label="Set shared speed" variant="secondary" type="submit" isDisabled={busy} />
-    </HStack></form>)}
-  </VStack>
+    </HStack></form>}
+  </VStack></Card>
 }

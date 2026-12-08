@@ -8,6 +8,7 @@ import "@astryxdesign/theme-neutral/theme.css";
 import "@astryxdesign/theme-neutral/fonts.css";
 import {wordperchTheme as _astryxTheme1} from "./themes/wordperch/wordperch.js";
 import "./themes/wordperch/wordperch.css";
+import "./themes/wordperch/wordperch.fonts.css";
 
 export const themes = {
   "neutral": _astryxTheme0,

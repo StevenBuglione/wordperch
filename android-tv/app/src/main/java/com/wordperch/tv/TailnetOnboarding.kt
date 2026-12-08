@@ -3,12 +3,17 @@ package com.wordperch.tv
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -20,15 +25,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Button
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
+
+private val CinemaBgTop = Color(0xff0b0c0e)
+private val CinemaBgBottom = Color(0xff14161b)
+private val CinemaCardBg = Color(0xff191b20)
+private val CinemaBorder = Color(0xff2d2f36)
+private val CinemaInk = Color(0xfff5f5f7)
+private val CinemaMuted = Color(0xffa1a1a8)
+private val CinemaAccent = Color(0xffdfcaab)
 
 @Composable
 internal fun TailnetOnboarding(
@@ -60,31 +76,84 @@ internal fun TailnetOnboarding(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xff0b0c0e))
+            .background(Brush.verticalGradient(listOf(CinemaBgTop, CinemaBgBottom)))
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 64.dp, vertical = 48.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+            .padding(horizontal = 72.dp, vertical = 52.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        Text("WordPerch TV", fontSize = 36.sp, color = Color(0xfff4f4f5))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .border(1.dp, CinemaInk.copy(alpha = 0.85f), RoundedCornerShape(9.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "W",
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 22.sp,
+                    color = CinemaInk,
+                )
+            }
+            Text(
+                "Wordperch",
+                fontSize = 26.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.5).sp,
+                color = CinemaInk,
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Text(
+            "TAILSCALE AUTO-DISCOVERY",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 2.2.sp,
+            color = CinemaAccent,
+        )
 
         if (scanning) {
             Text(
-                "Scanning your Tailscale tailnet for WordPerch…",
+                "Finding your library",
+                fontFamily = FontFamily.Serif,
+                fontSize = 54.sp,
+                lineHeight = 58.sp,
+                color = CinemaInk,
+            )
+            Text(
+                "Scanning your private Tailscale tailnet for WordPerch…",
                 fontSize = 20.sp,
-                color = Color(0xffa1a1aa),
+                color = CinemaMuted,
             )
         } else {
             val scan = result
-            val subtitle = when {
-                scan == null -> "Unable to check network state."
-                scan.tailnetDomain == null && scan.peersScanned == 0 ->
-                    "Tailscale is not active on this TV. Connect Tailscale or enter your private WordPerch HTTPS address."
-                scan.servers.isEmpty() ->
-                    "No WordPerch 2.0 server found on ${scan.tailnetDomain ?: "your tailnet"} (${scan.peersScanned} peers checked)."
-                else ->
-                    "Select a WordPerch server on ${scan.tailnetDomain ?: "your tailnet"} to show its pairing QR code:"
+            val headline = when {
+                scan != null && scan.servers.isNotEmpty() -> "Choose your server"
+                scan?.tailnetDomain == null && (scan?.peersScanned ?: 0) == 0 -> "Connect to Tailscale"
+                else -> "No server found yet"
             }
-            Text(subtitle, fontSize = 20.sp, color = Color(0xffd4d4d8))
+            val subtitle = when {
+                scan == null -> "Unable to check network state on this TV."
+                scan.tailnetDomain == null && scan.peersScanned == 0 ->
+                    "Connect Tailscale on this TV for automatic discovery, or enter your private WordPerch HTTPS address below."
+                scan.servers.isEmpty() ->
+                    "Checked ${scan.peersScanned} peers on ${scan.tailnetDomain ?: "your tailnet"}. Make sure your WordPerch 2.0 server is advertised with Tailscale Serve."
+                else ->
+                    "Found on ${scan.tailnetDomain ?: "your tailnet"}. Select a server to display its pairing QR code."
+            }
+            Text(
+                headline,
+                fontFamily = FontFamily.Serif,
+                fontSize = 54.sp,
+                lineHeight = 58.sp,
+                color = CinemaInk,
+            )
+            Text(subtitle, fontSize = 20.sp, lineHeight = 28.sp, color = CinemaMuted)
 
             if (error.isNotEmpty()) {
                 Text(error, fontSize = 18.sp, color = Color(0xfffca5a5))
@@ -97,9 +166,16 @@ internal fun TailnetOnboarding(
                     else -> "Setup incomplete"
                 }
                 Button(onClick = { onSelect(server.baseUrl) }) {
-                    Text("${server.baseUrl}  ·  $status")
+                    Text("${server.host}  ·  $status")
                 }
             }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(CinemaBorder),
+            )
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -117,21 +193,30 @@ internal fun TailnetOnboarding(
             }
 
             if (showManual) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth(0.75f)
+                        .background(CinemaCardBg, RoundedCornerShape(20.dp))
+                        .border(1.dp, CinemaBorder, RoundedCornerShape(20.dp))
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
                     Text(
-                        "Private WordPerch HTTPS address (for example https://wordperch.tailnet.ts.net):",
-                        fontSize = 16.sp,
-                        color = Color(0xffa1a1aa),
+                        "PRIVATE HTTPS ADDRESS",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.8.sp,
+                        color = CinemaAccent,
                     )
                     BasicTextField(
                         value = manualAddress,
                         onValueChange = { manualAddress = it },
                         singleLine = true,
-                        textStyle = TextStyle(color = Color(0xfff4f4f5), fontSize = 20.sp),
-                        cursorBrush = SolidColor(Color(0xfff4f4f5)),
+                        textStyle = TextStyle(color = CinemaInk, fontSize = 20.sp),
+                        cursorBrush = SolidColor(CinemaInk),
                         modifier = Modifier
-                            .fillMaxWidth(0.75f)
-                            .border(1.dp, Color(0xff52525b))
+                            .fillMaxWidth()
+                            .border(1.dp, CinemaBorder, RoundedCornerShape(12.dp))
                             .padding(14.dp),
                     )
                     Button(onClick = {

@@ -3,6 +3,6 @@ export default {
   type: 'theme',
   name: 'wordperch',
   displayName: 'Wordperch',
-  description: 'Ink blue and cornflower for the Wordperch reader.',
+  description: 'Apple TV–style obsidian cinema canvas with warm-white pills and editorial serif titles.',
   maintained: false,
 }

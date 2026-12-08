@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@astryxdesign/core/Button'
+import { Divider } from '@astryxdesign/core/Divider'
 import { HStack, Section, VStack } from '@astryxdesign/core/Layout'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
+import { Thumbnail } from '@astryxdesign/core/Thumbnail'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { readSection, sectionIndex, type OpenSection } from './reading-blocks'
 import { publishCheckpoint } from './checkpoint-client'
@@ -561,13 +563,17 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
       return {start, text}
     })
     return <Section><VStack gap={4}>
-      <HStack gap={2} wrap="wrap">
+      <HStack gap={2} hAlign="between" vAlign="center" wrap="wrap">
         <Button label="Back to library" variant="ghost" isDisabled={saving || sectionPending || downloading} onClick={() => setCopy(undefined)} />
         <Button label="Sign out" variant="ghost" isDisabled={saving || sectionPending || downloading} onClick={() => void signOut()} />
       </HStack>
-      <Heading level={2}>{copy.title}</Heading>
-      {publication?.creators.length ? <Text type="supporting">{publication.creators.join(', ')}</Text> : null}
-      <Text type="supporting">Section {spine + 1} of {copy.sections.length}</Text>
+      <VStack gap={1}>
+        <Text type="label" color="accent">Now reading · Section {spine + 1} of {copy.sections.length}</Text>
+        <Heading level={2} type="display-1">{copy.title}</Heading>
+        {publication?.creators.length ? <Text type="large" color="secondary">{publication.creators.join(', ')}</Text> : null}
+      </VStack>
+      <Text type="supporting" color="secondary">Section {spine + 1} of {copy.sections.length}</Text>
+      <Divider variant="subtle" />
       <HStack gap={2} wrap="wrap">
         <Button label="Mark selected word" variant="ghost" onClick={chooseSelectedWord} isDisabled={saving || sectionPending || downloading} />
         <Button label="Speed reader" variant="secondary" onClick={() => {
@@ -623,8 +629,11 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
   }
 
   const pendingPairCode = readPairingQuery()
-  return <Section><VStack gap={2}>
-    <Heading level={2}>{reader ? 'Library' : 'Reader sign-in'}</Heading>
+  return <Section><VStack gap={4}>
+    <VStack gap={1}>
+      <Text type="label" color="accent">{reader ? 'Your private collection' : 'Private reader access'}</Text>
+      <Heading level={2} type="display-1">{reader ? 'Library' : 'Reader sign-in'}</Heading>
+    </VStack>
     {error && <Text role="alert">{error}</Text>}
     {opening && <HStack gap={2} wrap="wrap">
       <Text role="status">Opening {opening}…</Text>
@@ -675,7 +684,9 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
         {shelf.books.length === 0 ? <Text role="status">No books found.</Text> :
           <List aria-label="Books">{shelf.books.map(book => {
             const isSelected = selectedBooks.has(book.id)
-            return <ListItem key={book.id} label={selecting ? `${isSelected ? '✓ ' : ''}${book.title}` : book.title}
+            return <ListItem key={book.id}
+              startContent={<Thumbnail src={new URL(`books/${encodeURIComponent(book.id)}/cover`, api).href} alt={book.title} />}
+              label={selecting ? `${isSelected ? '✓ ' : ''}${book.title}` : book.title}
               description={selecting ? `${book.library}${isSelected ? ' · Selected' : ''}` : book.library}
               onClick={readerCapabilities?.canRead === false ? undefined : () => {
                 if (selecting) {

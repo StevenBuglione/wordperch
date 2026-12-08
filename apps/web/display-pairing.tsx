@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@astryxdesign/core/Button'
-import { HStack, Layout, LayoutContent, LayoutHeader, Section, VStack } from '@astryxdesign/core/Layout'
+import { Divider } from '@astryxdesign/core/Divider'
+import { Card, HStack, Layout, LayoutContent, LayoutHeader, VStack } from '@astryxdesign/core/Layout'
+import { Spinner } from '@astryxdesign/core/Spinner'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
+import { TopNav } from '@astryxdesign/core/TopNav'
 import { focusParts } from '../../src/focus'
 import { qrSvgDataUri } from './qr-svg'
 import { SharedPlaybackPanel, useSharedPlayback } from './shared-playback'
@@ -206,38 +210,122 @@ export function DisplayPairing({ api }: { api: URL }) {
   }
 
   const [before, focus, after] = focusParts(reading?.word ?? '')
-  return <Layout height="auto" contentWidth={720} header={<LayoutHeader><Heading level={1}>WordPerch TV</Heading></LayoutHeader>}
-    content={<LayoutContent><Section><VStack gap={4}>
-      {error && <Text role="alert">{error}</Text>}
-      {checking ? <Text role="status">Connecting…</Text> : device ? <>
-        {shared.snapshot ? <SharedPlaybackPanel playback={shared} actor="tv" /> : reading ? <>
-          <Heading level={2}>{reading.title}</Heading>
-          <Text as="p" type="display-2" display="block" justify="center" data-display-word>{before}<strong>{focus}</strong>{after}</Text>
-        </> : <>
-          <Heading level={2}>Display connected</Heading>
-          <Text>{device.name}</Text>
-          {shared.message && <Text role="status">{shared.message}</Text>}
-        </>}
-        <Button label="Disconnect display" variant="secondary" onClick={() => void disconnect()} />
-      </> : pairing ? <>
-        <Heading level={2}>Scan to pair this TV</Heading>
-        <HStack gap={4} vAlign="center" wrap="wrap">
-          {qrUri && <img src={qrUri} alt="Scan with your phone camera to pair WordPerch TV"
-            width={240} height={240} data-pair-url={pairUrlHref} />}
-          <VStack gap={2}>
-            <Text>Scan the QR code with your phone camera to connect this TV in one tap.</Text>
-            <Text type="supporting">Or open {approvalUrl.href} and enter code:</Text>
-            <Text type="display-2" data-pairing-code>{pairing.code}</Text>
-            <HStack gap={2} wrap="wrap">
-              <Button label="Get new code" variant="secondary" isDisabled={busy} onClick={() => void start()} />
-              <Button label="Cancel" variant="ghost" onClick={() => { setAutoStart(false); setPairing(undefined) }} />
+  const navStatus = checking
+    ? <HStack gap={2} vAlign="center"><Spinner size="sm" /><Text type="supporting" color="secondary">Connecting…</Text></HStack>
+    : device && shared.snapshot
+      ? <HStack gap={2} vAlign="center">
+          <StatusDot variant={shared.snapshot.playing ? 'success' : 'accent'} isPulsing={shared.snapshot.playing} label="Live session" />
+          <Text type="supporting" color="secondary">{device.name}</Text>
+        </HStack>
+      : device
+        ? <HStack gap={2} vAlign="center">
+            <StatusDot variant="success" isPulsing label="Connected" />
+            <Text type="supporting" color="secondary">{device.name}</Text>
+          </HStack>
+        : pairing
+          ? <HStack gap={2} vAlign="center">
+              <StatusDot variant="accent" isPulsing label="Ready to pair" />
+              <Text type="supporting" color="secondary">Waiting for phone</Text>
             </HStack>
+          : null
+
+  return <Layout height="fill" contentWidth={1280}
+    header={<LayoutHeader>
+      <TopNav label="WordPerch TV" heading={<Heading level={1}>WordPerch TV</Heading>} endContent={navStatus} />
+    </LayoutHeader>}
+    content={<LayoutContent><VStack gap={4} padding={4} minHeight="78vh" vAlign="center">
+      {error && <Card variant="muted" padding={3}><Text role="alert">{error}</Text></Card>}
+      {checking ? <VStack gap={3} hAlign="center" vAlign="center" padding={6}>
+        <Spinner size="lg" />
+        <Text role="status" type="large" color="secondary">Connecting…</Text>
+      </VStack> : device ? (shared.snapshot ? <VStack gap={3}>
+        <SharedPlaybackPanel playback={shared} actor="tv" />
+        <HStack hAlign="end">
+          <Button label="Disconnect display" variant="ghost" onClick={() => void disconnect()} />
+        </HStack>
+      </VStack> : reading ? <VStack gap={4} minHeight="68vh" vAlign="between">
+        <VStack gap={0.5}>
+          <Text type="label" color="accent">Now reading</Text>
+          <Heading level={2} type="display-1">{reading.title}</Heading>
+        </VStack>
+        <VStack gap={4} paddingBlock={4}>
+          <Divider variant="subtle" />
+          <Text as="p" type="display-2" display="block" justify="center" data-display-word>
+            {before}<Text as="span" type="inherit" color="accent"><strong>{focus}</strong></Text>{after}
+          </Text>
+          <Divider variant="subtle" />
+        </VStack>
+        <HStack hAlign="between" vAlign="center" wrap="wrap" gap={3}>
+          <Text type="supporting" color="secondary">{device.name}</Text>
+          <Button label="Disconnect display" variant="secondary" onClick={() => void disconnect()} />
+        </HStack>
+      </VStack> : <VStack gap={4} maxWidth={780}>
+        <HStack gap={2} vAlign="center">
+          <StatusDot variant="success" isPulsing label="Connected" />
+          <Text type="label" color="accent">Connected to your library</Text>
+        </HStack>
+        <Heading level={2} type="display-1">Display connected</Heading>
+        <Text type="large" color="secondary">
+          Open any book on your phone or browser and choose Read together on WordPerch TV to begin a cinema reading session.
+        </Text>
+        <Divider variant="subtle" />
+        <HStack gap={6} wrap="wrap">
+          <VStack gap={0.5}>
+            <Text type="label" color="secondary">Display</Text>
+            <Text type="large">{device.name}</Text>
+          </VStack>
+          <VStack gap={0.5}>
+            <Text type="label" color="secondary">Controls</Text>
+            <Text type="large">Remote D-pad &amp; Phone</Text>
+          </VStack>
+          <VStack gap={0.5}>
+            <Text type="label" color="secondary">Connection</Text>
+            <Text type="large">Private Tailnet</Text>
           </VStack>
         </HStack>
-      </> : blocked ? <Button label="Check again" onClick={() => window.location.reload()} /> :
-        busy && autoStart ? <Text role="status">Preparing pairing code…</Text> :
-        <Button label="Start pairing" onClick={() => void start()} isDisabled={busy} ref={startButton} />}
-    </VStack></Section></LayoutContent>} />
+        {shared.message && <Text role="status" color="secondary">{shared.message}</Text>}
+        <HStack gap={3}>
+          <Button label="Disconnect display" variant="secondary" onClick={() => void disconnect()} />
+        </HStack>
+      </VStack>) : pairing ? <HStack gap={6} vAlign="center" hAlign="between" wrap="nowrap">
+        <VStack gap={3} maxWidth={480}>
+          <Text type="label" color="accent">Private display setup</Text>
+          <Heading level={2} type="display-1">Scan to pair this TV</Heading>
+          <Text type="large" color="secondary">
+            Point your phone camera at the QR code to connect this TV to your WordPerch library in one tap.
+          </Text>
+          <Divider variant="subtle" />
+          <VStack gap={0.5}>
+            <Text type="label" color="secondary">Or open {approvalUrl.href} and enter code</Text>
+            <Text type="display-3" data-pairing-code>{pairing.code}</Text>
+          </VStack>
+          <HStack gap={3} wrap="wrap">
+            <Button label="Get new code" variant="secondary" isDisabled={busy} onClick={() => void start()} />
+            <Button label="Cancel" variant="ghost" onClick={() => { setAutoStart(false); setPairing(undefined) }} />
+          </HStack>
+        </VStack>
+        <Card variant="default" elevation="high" padding={4}>
+          <VStack gap={2} hAlign="center">
+            {qrUri && <img src={qrUri} alt="Scan with your phone camera to pair WordPerch TV"
+              width={260} height={260} data-pair-url={pairUrlHref} />}
+            <Text type="label" color="secondary">Scan with phone camera</Text>
+          </VStack>
+        </Card>
+      </HStack> : blocked ? <VStack gap={4} maxWidth={680}>
+        <Text type="label" color="accent">Display setup</Text>
+        <HStack gap={3}><Button label="Check again" onClick={() => window.location.reload()} /></HStack>
+      </VStack> : busy && autoStart ? <VStack gap={3} hAlign="center" vAlign="center" padding={6}>
+        <Spinner size="lg" />
+        <Text role="status" type="large" color="secondary">Preparing pairing code…</Text>
+      </VStack> : <VStack gap={4} maxWidth={680}>
+        <Text type="label" color="accent">Private display setup</Text>
+        <Heading level={2} type="display-1">Pair this TV</Heading>
+        <Text type="large" color="secondary">Start pairing to display a private QR code for your phone.</Text>
+        <HStack gap={3}>
+          <Button label="Start pairing" onClick={() => void start()} isDisabled={busy} ref={startButton} />
+        </HStack>
+      </VStack>}
+    </VStack></LayoutContent>} />
 }
 
 export function ManageDisplays({ api }: { api: URL }) {

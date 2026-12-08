@@ -6,6 +6,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { Layout, LayoutContent, LayoutHeader, Section, VStack } from '@astryxdesign/core/Layout'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
+import { TopNav } from '@astryxdesign/core/TopNav'
 import { Theme } from '@astryxdesign/core/theme'
 import { themes } from '../../src/astryx-themes'
 import { ReaderShelf } from './shelf'
@@ -92,25 +93,31 @@ function SetupPage() {
   }
 
   const recovering = state === 'owner_exists'
-  return <Layout height="auto" contentWidth={640} defaultHasDividers
-    header={<LayoutHeader><Heading level={1}>WordPerch</Heading></LayoutHeader>}
-    content={<LayoutContent><VStack gap={4}>
-      <Section><VStack gap={2}>
-        <Heading level={2}>{owner ? 'Server claimed' : 'Set up your server'}</Heading>
-        {state === 'checking' && <Text role="status">Checking setup status…</Text>}
+  const showSetupCard = Boolean(owner) || state !== 'owner_exists' || !library || showRecovery
+  return <Layout height="auto" contentWidth={1080} defaultHasDividers
+    header={<LayoutHeader>
+      <TopNav label="WordPerch"
+        heading={<Heading level={1}>WordPerch</Heading>}
+        endContent={!owner && recovering && library
+          ? <Button variant="ghost" label="Owner recovery" onClick={() => setShowRecovery(value => !value)} />
+          : owner ? <Text type="supporting" color="secondary">Owner · {owner.name}</Text> : null} />
+    </LayoutHeader>}
+    content={<LayoutContent><VStack gap={5} paddingBlock={4}>
+      {showSetupCard && <Section><VStack gap={3}>
+        <Text type="label" color="accent">{owner ? 'Instance administration' : 'Private server setup'}</Text>
+        <Heading level={2} type="display-1">{owner ? 'Server claimed' : 'Set up your server'}</Heading>
+        {state === 'checking' && <Text role="status" color="secondary">Checking setup status…</Text>}
         {state === 'unreachable' && !offline && <VStack gap={2}>
           <Text role="status">Cannot reach this server. Check its address and try again.</Text>
           <Button label="Try again" onClick={() => void refresh()} />
         </VStack>}
-        {owner && <Text role="status">Signed in as {owner.name}, the instance owner.</Text>}
-        {!owner && recovering && library && <Button variant="ghost" label="Owner recovery"
-          onClick={() => setShowRecovery(value => !value)} />}
+        {owner && <Text role="status" color="secondary">Signed in as {owner.name}, the instance owner.</Text>}
         {!owner && (state === 'claim_required' || recovering && (!library || showRecovery)) && <>
-          <Text>{recovering ? 'Issue a recovery code from the server host to restore owner access.' :
+          <Text color="secondary">{recovering ? 'Issue a recovery code from the server host to restore owner access.' :
             'Issue a one-time code from the server host to establish the instance owner.'}</Text>
           <Text as="p"><code>{recovering ? recoveryCommand : setupCommand}</code></Text>
           <form onSubmit={event => void claim(event)}>
-            <VStack gap={2}>
+            <VStack gap={3}>
               <TextInput label={recovering ? 'Owner name' : 'Your name'} value={name}
                 onChange={setName} autoComplete="name" isRequired />
               <TextInput label={recovering ? 'Recovery code' : 'Claim code'} type="password" value={code}
@@ -121,7 +128,7 @@ function SetupPage() {
             </VStack>
           </form>
         </>}
-      </VStack></Section>
+      </VStack></Section>}
       {owner && !library && <ConfigureLibrary api={api} onConnected={version => {
         setLibrary(true)
         setConnectedVersion(version)

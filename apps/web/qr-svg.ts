@@ -402,7 +402,7 @@ export function renderQrSvg(text: string): string {
       parts.push(`M${start + quiet} ${row + quiet}h${width}v1h-${width}z`)
     }
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges"><rect width="${total}" height="${total}" fill="#fff"/><path d="${parts.join('')}" fill="#000"/></svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges"><rect width="${total}" height="${total}" rx="2.5" fill="#f7f6f3"/><path d="${parts.join('')}" fill="#0b0c0e"/></svg>`
 }
 
 export function qrSvgDataUri(text: string): string {
