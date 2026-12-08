@@ -44,6 +44,12 @@ def check(wp, edition, reader):
         result = android("shell", "am", "start", "-W", "-n", package + "/.MainActivity", "--es", "testDisplay", origin)
         if "Status: ok" not in result:
             raise AssertionError(result)
+        focus = android("shell", "dumpsys", "window")
+        if not any(package in line for line in focus.splitlines() if "mCurrentFocus=" in line):
+            # The emulator launcher sometimes retains focus after the first cold start.
+            result = android("shell", "am", "start", "-W", "-n", package + "/.MainActivity", "--es", "testDisplay", origin)
+            if "Status: ok" not in result:
+                raise AssertionError(result)
 
     # Use the same APK and pairing state for the reconnect. This isolated emulator uses a new fixture origin.
     android("reverse", port, port)
