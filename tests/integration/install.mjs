@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import http from 'node:http'
 import https from 'node:https'
-import { accessSync, constants, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { accessSync, constants, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -24,6 +24,8 @@ const composeFile = bundle ? resolve(bundle, 'compose.yaml') : 'compose.yaml'
 const bundledImage = bundle ? JSON.parse(readFileSync(resolve(bundle, 'manifest.json'), 'utf8')).image : undefined
 const externalStock = library === 'external' && process.env.WORDPERCH_TEST_EXTERNAL_STOCK === '1'
 const testReading = library === 'managed' || externalStock
+const restoreManaged = process.env.WORDPERCH_TEST_MANAGED_RESTORE === '1'
+assert.ok(!restoreManaged || library === 'managed')
 const executablePath = [process.env.CHROME_BIN, '/run/current-system/sw/bin/chromium', '/usr/bin/chromium', '/usr/bin/google-chrome']
   .filter(Boolean).find(path => {
     try {
@@ -65,9 +67,12 @@ const composeEnv = {
   KAVITA_BOOKS: join(directory, 'books/library'),
 }
 
+let restoreVolume
+let restoreOverlay
 function compose(...args) {
   const profile = library === 'managed' ? ['--profile', 'kavita'] : []
-  const result = spawnSync('docker', ['compose', '-f', composeFile, '-p', project, ...profile, ...args],
+  const overlay = restoreOverlay ? ['-f', restoreOverlay] : []
+  const result = spawnSync('docker', ['compose', '-f', composeFile, ...overlay, '-p', project, ...profile, ...args],
     {env: composeEnv, encoding: 'utf8', timeout: 180_000})
   if (result.status !== 0) throw new Error(`Compose ${args[0]} failed: ${result.error ?? result.stderr}`)
   return result.stdout.trim()
@@ -77,6 +82,48 @@ function docker(...args) {
   const result = spawnSync('docker', args, {encoding: 'utf8', timeout: 90_000})
   if (result.status !== 0) throw new Error(`Docker ${args[0]} failed: ${result.error ?? result.stderr}`)
   return result.stdout.trim()
+}
+
+async function restoreManagedLibrary() {
+  const startedAt = performance.now()
+  const running = compose('ps', '-q', 'kavita')
+  const [original] = JSON.parse(docker('inspect', running))
+  const originalVolume = original.Mounts.find(mount => mount.Destination === '/kavita/config').Name
+  assert.equal(originalVolume, project + '_kavita-config')
+  compose('stop', 'kavita')
+  const snapshot = '--mount=type=bind,src=' + directory + ',dst=/backup'
+  const image = original.Image
+  function archive(volume, mode, action) {
+    docker('run', '--rm', '--pull', 'never', '--user', '0', '--entrypoint', '/bin/sh',
+      '--mount=type=volume,src=' + volume + ',dst=/saved' + mode,
+      snapshot, image, '-eu', '-c', action)
+  }
+  archive(originalVolume, ',readonly', 'tar -C /saved -cpf /backup/kavita-config.tar .')
+  const file = join(directory, 'kavita-config.tar')
+  const sha256 = createHash('sha256').update(readFileSync(file)).digest('hex')
+  restoreVolume = docker('volume', 'create', project + '-restored-kavita')
+  archive(restoreVolume, '', 'tar -C /saved -xpf /backup/kavita-config.tar')
+  restoreOverlay = join(directory, 'restore.json')
+  writeFileSync(restoreOverlay, JSON.stringify({
+    services: {kavita: {volumes: ['restored-kavita:/kavita/config']}},
+    volumes: {'restored-kavita': {name: restoreVolume, external: true}},
+  }))
+  compose('up', '--no-build', '--pull', 'never', '-d', 'kavita')
+  const [restored] = JSON.parse(docker('inspect', compose('ps', '-q', 'kavita')))
+  assert.equal(restored.Mounts.find(mount => mount.Destination === '/kavita/config').Name, restoreVolume)
+  assert.equal(restored.Image, image)
+  await waitForKavita()
+  return {sha256, restoreMillis: Math.round(performance.now() - startedAt)}
+}
+
+async function waitForKavita() {
+  const deadline = Date.now() + 30_000
+  while (true) {
+    const response = await fetch(`http://127.0.0.1:${kavitaPort}/`).catch(() => null)
+    if (response?.ok) return
+    assert.ok(Date.now() < deadline, 'Stock Kavita did not start')
+    await new Promise(resolve => setTimeout(resolve, 250))
+  }
 }
 
 let browser
@@ -140,15 +187,7 @@ try {
       '--network', `${project}_default`, '-p', `127.0.0.1:${kavitaPort}:5000`, '--tmpfs', '/kavita/config:rw',
       '--mount', `type=bind,source=${join(directory, 'books/library')},target=/books,readonly`, image)
   }
-  if (testReading) {
-    const deadline = Date.now() + 30_000
-    while (true) {
-      const kavita = await fetch(`http://127.0.0.1:${kavitaPort}/`).catch(() => null)
-      if (kavita?.ok) break
-      assert.ok(Date.now() < deadline, 'Managed Kavita did not start')
-      await new Promise(resolve => setTimeout(resolve, 250))
-    }
-  }
+  if (testReading) await waitForKavita()
 
   const code = compose('exec', '-T', 'wordperch', 'wordperch', 'admin', 'claim')
   assert.match(code, /^[A-Za-z0-9_-]{43}$/)
@@ -192,6 +231,22 @@ try {
     await page.getByLabel('Verification Auth Key').fill(readers.alice)
     await page.getByRole('button', {name: 'Verify and connect'}).click()
     await page.getByText('Connected to Kavita', {exact: false}).waitFor()
+    async function openBook(reader, invitation) {
+      const client = await browser.newPage({ignoreHTTPSErrors: privateHttps})
+      await client.goto(origin + base + '/reader/')
+      await client.getByLabel('Kavita Auth Key').fill(readers[reader])
+      if (invitation) {
+        await client.getByRole('button', {name: 'Use an invitation'}).click()
+        await client.getByLabel('Reader invitation code').fill(invitation)
+      }
+      await client.getByRole('button', {name: 'Sign in', exact: true}).click()
+      await client.getByText(`Signed in as ${reader}`, {exact: true}).waitFor()
+      await client.getByText(reader === 'alice' ? 'Alice Private' : 'Bob Private', {exact: true}).waitFor()
+      assert.equal(await client.getByText(reader === 'alice' ? 'Bob Private' : 'Alice Private', {exact: true}).count(), 0)
+      await client.getByText(reader === 'alice' ? 'Alice Private' : 'Bob Private', {exact: true}).click()
+      await client.getByText('A📖 red bird', {exact: false}).waitFor()
+      return client
+    }
     for (const reader of ['alice', 'bob']) {
       await page.getByLabel('Exact Kavita username').fill(reader)
       const issuing = page.waitForResponse(response => response.url().endsWith('/admin/reader-invitations'))
@@ -200,17 +255,7 @@ try {
       assert.equal(result.status(), 201)
       const invitation = (await result.json()).code
       await page.getByLabel('New invitation code').waitFor()
-      const client = await browser.newPage({ignoreHTTPSErrors: privateHttps})
-      await client.goto(origin + base + '/reader/')
-      await client.getByLabel('Kavita Auth Key').fill(readers[reader])
-      await client.getByRole('button', {name: 'Use an invitation'}).click()
-      await client.getByLabel('Reader invitation code').fill(invitation)
-      await client.getByRole('button', {name: 'Sign in', exact: true}).click()
-      await client.getByText(`Signed in as ${reader}`, {exact: true}).waitFor()
-      await client.getByText(reader === 'alice' ? 'Alice Private' : 'Bob Private', {exact: true}).waitFor()
-      assert.equal(await client.getByText(reader === 'alice' ? 'Bob Private' : 'Alice Private', {exact: true}).count(), 0)
-      await client.getByText(reader === 'alice' ? 'Alice Private' : 'Bob Private', {exact: true}).click()
-      await client.getByText('A📖 red bird', {exact: false}).waitFor()
+      const client = await openBook(reader, invitation)
       const download = client.waitForEvent('download')
       await client.getByRole('link', {name: 'Download EPUB file'}).click()
       assert.equal((await download).suggestedFilename(), 'book.epub')
@@ -219,6 +264,15 @@ try {
       await client.close()
     }
     console.log(`Compose ${library}: two stock Kavita readers with disjoint libraries opened their own EPUBs and saved a position.`)
+    if (restoreManaged) {
+      const receipt = await restoreManagedLibrary()
+      for (const reader of ['alice', 'bob']) {
+        const fresh = await openBook(reader)
+        await fresh.getByRole('button', {name: 'Resume saved position'}).waitFor()
+        await fresh.close()
+      }
+      console.log('Managed Kavita restored to a fresh configuration volume. Fresh browser clients retained separate libraries and bookmarks.', receipt)
+    }
   }
 } finally {
   await browser?.close()
@@ -227,7 +281,16 @@ try {
     try {
       if (externalContainer) docker('container', 'rm', '-f', externalContainer)
     } finally {
-      if (started) compose('down', '--volumes', '--remove-orphans')
+      if (started) {
+        const overlay = restoreOverlay
+        try {
+          compose('down', '--volumes', '--remove-orphans')
+        } finally {
+          restoreOverlay = undefined
+          if (overlay) compose('down', '--volumes', '--remove-orphans')
+          if (restoreVolume) docker('volume', 'rm', restoreVolume)
+        }
+      }
     }
   } finally {
     rmSync(directory, {recursive: true, force: true})
