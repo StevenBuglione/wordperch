@@ -42,6 +42,8 @@ jobs:
         run: npm run build:server-web
       - name: Check the built setup UI
         run: npx --no-install astryx doctor --built dist-server
+      - name: Verify study schedule DST handling
+        run: node tests/integration/study_schedule_time.mjs
       - name: Verify the synthetic fixture inputs
         run: python3 -m unittest discover -s tests/integration
 

@@ -4,6 +4,8 @@ import { VStack } from '@astryxdesign/core/Layout'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { DateTimeInput, type ISODateTimeString } from '@astryxdesign/core/DateTimeInput'
+import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList'
+import { studyScheduleInstants } from './study-schedule-time'
 import type { components } from './setup.generated'
 
 type Status = components['schemas']['LocalProviderStatus']
@@ -22,6 +24,8 @@ export function StudyPrompt({ api, edition, href }: { api: URL; edition: string;
   const [scheduledAt, setScheduledAt] = useState<number>()
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const [scheduleTime, setScheduleTime] = useState<ISODateTimeString>()
+  const [selectedInstant, selectInstant] = useState('')
+  const instants = scheduleTime ? studyScheduleInstants(scheduleTime) : []
   const busy = checking || submitting || Boolean(jobId)
   const [error, setError] = useState('')
   const [question, setQuestion] = useState<Question>()
@@ -181,18 +185,24 @@ export function StudyPrompt({ api, edition, href }: { api: URL; edition: string;
         isDisabled={busy || !status.ready} onClick={() => setScheduleOpen(!scheduleOpen)} />}
       {status.canSchedule && scheduleOpen && <form onSubmit={event => {
         event.preventDefault()
-        const date = new Date(scheduleTime ?? '')
-        if (!Number.isFinite(date.getTime())) { setError('Enter a date and time.'); return }
-        const [year, month, day, hour, minute] = scheduleTime!.split(/[-T:]/).map(Number)
-        if (date.getFullYear() !== year || date.getMonth() + 1 !== month || date.getDate() !== day ||
-            date.getHours() !== hour || date.getMinutes() !== minute) {
+        if (!scheduleTime) { setError('Enter a date and time.'); return }
+        if (!instants.length) {
           setError('That time does not occur in your device’s time zone. Choose another time.')
           return
         }
-        void generate(Math.floor(date.getTime() / 1000))
+        const at = instants.length === 1 ? instants[0] : instants.find(instant => String(instant) === selectedInstant)
+        if (at === undefined) { setError('Choose which occurrence of this time to use.'); return }
+        void generate(at)
       }}><VStack gap={2}>
         <Text>Use the time on this device. The server will check your reading and model access again before it runs.</Text>
-        <DateTimeInput label="Study question time" value={scheduleTime} onChange={setScheduleTime} isRequired />
+        <DateTimeInput label="Study question time" value={scheduleTime} onChange={value => {
+          setScheduleTime(value)
+          selectInstant('')
+        }} isRequired />
+        {instants.length > 1 && <RadioList label="This time occurs twice. Choose one." value={selectedInstant} onChange={selectInstant}>
+          {instants.map(instant => <RadioListItem key={instant} value={String(instant)}
+            label={new Date(instant * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset'})} />)}
+        </RadioList>}
         <Button label="Schedule with local model" type="submit" isDisabled={busy || !scheduleTime} />
       </VStack></form>}
     </>}
