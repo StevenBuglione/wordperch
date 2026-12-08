@@ -123,6 +123,7 @@ export function StudyPrompt({ api, edition, href }: { api: URL; edition: string;
       else if (response.status === 422) setError('Choose a time at least five seconds ahead and within 30 days.')
       else if (response.status === 409) setError('Read from the start of this section in the speed reader, then try again.')
       else if (response.status === 429) setError('The local model has a pending request. Try again shortly.')
+      else if (response.status === 403 && runAt) setError('Ask the owner for scheduling access.')
       else setError('The local model is unavailable.')
     } catch {
       setError('Could not reach the local model.')
@@ -176,9 +177,9 @@ export function StudyPrompt({ api, edition, href }: { api: URL; edition: string;
         {noteSaved && <Text role="status">Saved to this book’s study notes.</Text>}
       </>}
       <Button label="Generate with local model" isDisabled={busy || !status.ready} onClick={() => void generate()} />
-      <Button label={scheduleOpen ? 'Hide scheduling' : 'Schedule a study question'} variant="secondary"
-        isDisabled={busy || !status.ready} onClick={() => setScheduleOpen(!scheduleOpen)} />
-      {scheduleOpen && <form onSubmit={event => {
+      {status.canSchedule && <Button label={scheduleOpen ? 'Hide scheduling' : 'Schedule a study question'} variant="secondary"
+        isDisabled={busy || !status.ready} onClick={() => setScheduleOpen(!scheduleOpen)} />}
+      {status.canSchedule && scheduleOpen && <form onSubmit={event => {
         event.preventDefault()
         const date = new Date(scheduleTime ?? '')
         if (!Number.isFinite(date.getTime())) { setError('Enter a date and time.'); return }

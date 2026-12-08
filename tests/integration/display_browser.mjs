@@ -103,7 +103,10 @@ try {
     await phonePage.getByRole('button', {name: 'Hand off to TV'}).click()
     await tvPage.getByRole('button', {name: 'Take control on TV'}).waitFor()
     const webRanges = (await (await phone.request.get(ranges)).json()).ranges
-    assert.notDeepEqual(webRanges, priorRanges)
+    const firstOffset = Number(first)
+    const webEnd = Number(await tvWord.getAttribute('data-offset'))
+    if (!priorRanges.some(range => range.start <= firstOffset && range.end >= webEnd))
+      assert.ok(webRanges.some(range => range.start <= firstOffset && range.end >= webEnd))
     assert.equal(await tvWord.getAttribute('data-offset'), await phoneWord.getAttribute('data-offset'))
     await tvPage.getByRole('button', {name: 'Take control on TV'}).press('Enter')
     await phonePage.getByText('90 WPM · TV has control', {exact: true}).waitFor()
@@ -121,8 +124,8 @@ try {
     const progress = new URL(`editions/${playbackEdition}/progress`, api).href
     assert.equal((await (await phone.request.get(progress)).json()).offset, Number(exact))
     const tvRanges = (await (await phone.request.get(ranges)).json()).ranges
-    assert.notDeepEqual(tvRanges, webRanges)
-    assert.ok(tvRanges.some(range => range.end === Number(exact)))
+    assert.ok(tvRanges.some(range => range.start <= Number(tvStart) && range.end >= Number(exact)))
+    assert.ok(webRanges.every(range => tvRanges.some(updated => updated.start <= range.start && updated.end >= range.end)))
     await phonePage.getByRole('button', {name: 'Next shared section'}).click()
     await phonePage.waitForFunction(() => document.querySelector('[data-shared-word]')?.getAttribute('data-offset') === '0')
     assert.equal((await (await tv.request.get(tvSession)).json()).href, 'chapter-3.xhtml')

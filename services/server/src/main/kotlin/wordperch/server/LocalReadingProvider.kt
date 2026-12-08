@@ -27,7 +27,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 @Serializable internal data class LocalProviderStatus(val enabled: Boolean, val ready: Boolean, val model: String? = null,
-                                                     val reason: String? = null)
+                                                     val reason: String? = null, val canSchedule: Boolean = false)
 @Serializable internal data class StudyPromptRequest(val href: String, val consent: Boolean)
 @Serializable internal data class StudyPrompt(val question: String, val quote: String, val href: String, val start: Int, val end: Int)
 

@@ -219,7 +219,8 @@ internal fun Application.wordperch(
         exception<ReaderFailure> { call, error ->
             val status = when (error.reason) {
                 "reader_admission_closed", "invitation_invalid_or_expired", "owner_required",
-                "checkpoint_reader_changed", "kavita_admin_required", "study_prompt_consent_required", "provider_grant_required" -> HttpStatusCode.Forbidden
+                "checkpoint_reader_changed", "kavita_admin_required", "study_prompt_consent_required", "provider_grant_required",
+                "study_schedule_grant_required" -> HttpStatusCode.Forbidden
                 "invitation_limit", "display_pairing_pending", "operation_reused" -> HttpStatusCode.Conflict
                 "display_pairing_limit", "local_provider_busy" -> HttpStatusCode.TooManyRequests
                 "book_not_found", "display_pairing_invalid", "display_not_found", "checkpoint_recovery_missing", "checkpoint_recovery_invalid", "study_job_not_found",
@@ -516,7 +517,7 @@ internal fun Application.wordperch(
                     val id = call.parameters["id"]?.takeIf(uuidFormat::matches) ?: throw ReaderFailure("provider_reader_not_found")
                     val input = call.sourceRequest<LocalProviderGrantUpdate>("invalid_reading_batch") ?: return@put
                     call.privateResponse()
-                    call.respond(library.manageProviderGrants(owner, local, id to input.allowed).single())
+                    call.respond(library.manageProviderGrants(owner, local, id to input).single())
                 }
             }
             post("/api/v2/editions/{edition}/study-prompt") {

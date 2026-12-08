@@ -541,13 +541,17 @@ internal class Library(
     suspend fun localProviderStatus(token: String?, provider: LocalReadingProvider?): LocalProviderStatus {
         val grant = grant(token)
         if (provider == null) return LocalProviderStatus(false, false)
-        val allowed = withContext(Dispatchers.IO) {
-            store.dataSource.connection.use { db -> stillCurrent(db, grant) && canUseProvider(db, grant.id, provider.profile) }
+        val (allowed, scheduled) = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                canUseProvider(db, grant.id, provider.profile) to canUseProvider(db, grant.id, provider.profile, scheduled = true)
+            }
         }
-        return if (allowed) provider.status() else LocalProviderStatus(false, false, reason = "provider_grant_required")
+        return if (allowed) provider.status().copy(canSchedule = scheduled) else LocalProviderStatus(false, false, reason = "provider_grant_required")
     }
 
-    suspend fun manageProviderGrants(owner: String?, provider: LocalReadingProvider, update: Pair<String, Boolean>? = null): List<LocalProviderGrant> =
+    suspend fun manageProviderGrants(owner: String?, provider: LocalReadingProvider,
+                                     update: Pair<String, LocalProviderGrantUpdate>? = null): List<LocalProviderGrant> =
         withContext(Dispatchers.IO) {
             store.transaction { db ->
                 if (store.ownerForSession(db, owner) == null) throw ReaderFailure("owner_required")
@@ -561,6 +565,8 @@ internal class Library(
         val grant = grant(token)
         return withEdition(grant, edition) { db, user ->
             if (!canUseProvider(db, user, provider.profile)) throw ReaderFailure("provider_grant_required")
+            if (request.runAt != null && !canUseProvider(db, user, provider.profile, scheduled = true))
+                throw ReaderFailure("study_schedule_grant_required")
             studySource(db, user, edition, request.href)
             queueStudyJob(db, user, grant.session, edition, request, provider.profile, studyJobTime())
         }
@@ -593,19 +599,25 @@ internal class Library(
     suspend fun runStudyWork(work: StudyWork, provider: LocalReadingProvider): StudyPrompt {
         if (work.profile != provider.profile) throw ReaderFailure("study_profile_changed")
         val grant = if (work.scheduledAt == null) grantForDigest(work.session) else grantForSchedule(work.reader)
-        return generateStudyPrompt(grant, work.edition, work.href, provider)
+        return generateStudyPrompt(grant, work.edition, work.href, provider, scheduled = work.scheduledAt != null)
     }
 
-    private suspend fun generateStudyPrompt(grant: Grant, edition: String, href: String, provider: LocalReadingProvider): StudyPrompt {
+    private suspend fun generateStudyPrompt(grant: Grant, edition: String, href: String, provider: LocalReadingProvider,
+                                            scheduled: Boolean = false): StudyPrompt {
         val source = withEdition(grant, edition) { db, user ->
-            if (!canUseProvider(db, user, provider.profile)) throw ReaderFailure("provider_grant_required")
+            requireStudyGrant(db, user, provider.profile, scheduled)
             studySource(db, user, edition, href)
         }
         val prompt = provider.studyPrompt(href, source)
         withEdition(grant, edition) { db, user ->
-            if (!canUseProvider(db, user, provider.profile)) throw ReaderFailure("provider_grant_required")
+            requireStudyGrant(db, user, provider.profile, scheduled)
         }
         return prompt
+    }
+
+    private fun requireStudyGrant(db: Connection, reader: String, profile: String, scheduled: Boolean) {
+        if (!canUseProvider(db, reader, profile, scheduled))
+            throw ReaderFailure(if (scheduled) "study_schedule_grant_required" else "provider_grant_required")
     }
 
     suspend fun getReadingEvidence(token: String?, edition: String, href: String): ReadingEvidence =

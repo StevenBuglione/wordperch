@@ -21,11 +21,10 @@ export function ProviderGrants({api}: {api: URL}) {
     return () => abort.abort()
   }, [endpoint, refreshCount])
 
-  async function setGrant(reader: Grant) {
+  async function setGrant(reader: Grant, data: components['schemas']['LocalProviderGrantUpdate']) {
     setBusy(reader.id)
     setMessage('')
     try {
-      const data: components['schemas']['LocalProviderGrantUpdate'] = {allowed: !reader.allowed}
       const response = await fetch(`${endpoint}/${reader.id}`, {
         method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data), signal: AbortSignal.timeout(5000),
       })
@@ -39,10 +38,12 @@ export function ProviderGrants({api}: {api: URL}) {
   return <Section><VStack gap={2}>
     <Heading level={2}>Local model access</Heading>
     {readers.length === 0 && !message && <Text>Available after the local model is configured and a reader signs in.</Text>}
-    {readers.map(reader => <HStack key={reader.id} gap={2} vAlign="center">
+    {readers.map(reader => <HStack key={reader.id} gap={2} vAlign="center" wrap="wrap">
       <Text>{reader.name}</Text>
       <Button label={reader.allowed ? `Revoke access for ${reader.name}` : `Allow access for ${reader.name}`}
-        variant="secondary" isDisabled={Boolean(busy)} onClick={() => void setGrant(reader)} />
+        variant="secondary" isDisabled={Boolean(busy)} onClick={() => void setGrant(reader, {allowed: !reader.allowed})} />
+      {reader.allowed && <Button label={reader.canSchedule ? `Revoke scheduling for ${reader.name}` : `Allow scheduling for ${reader.name}`}
+        variant="ghost" isDisabled={Boolean(busy)} onClick={() => void setGrant(reader, {allowed: true, canSchedule: !reader.canSchedule})} />}
     </HStack>)}
     {message && <Text role="status">{message}</Text>}
     <Button label="Refresh model access" variant="ghost" onClick={() => { setMessage(''); setRefreshCount(value => value + 1) }} />

@@ -1102,15 +1102,18 @@ export interface components {
             id: string;
             name: string;
             allowed: boolean;
+            canSchedule?: boolean;
         };
         LocalProviderGrantUpdate: {
             allowed: boolean;
+            canSchedule?: boolean;
         };
         LocalProviderStatus: {
             reason?: string;
             enabled: boolean;
             ready: boolean;
             model?: string | null;
+            canSchedule?: boolean;
         };
         PublicationMetadata: {
             title: string | null;

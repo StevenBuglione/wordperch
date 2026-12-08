@@ -94,6 +94,14 @@ def check(wp, edition_id, reader, other, owner, reader_key):
     assert [item["revision"] for item in history] == [3, 2, 1]
     assert history[0]["restoredFrom"] == 1 and history[1]["reflection"] == edit["reflection"]
     assert wp.request(notes, session=reader)[0] == [restored]
+    pending_schedule = {**arguments, "operationId": str(uuid4()), "runAt": int(time()) + 60}
+    assert wp.request(queued, session=reader, body=pending_schedule, status=403)[0]["code"] == "study_schedule_grant_required"
+    assert wp.request(decision, session=owner, method="PUT", body={"allowed": True, "canSchedule": True})[0]["canSchedule"]
+    assert wp.request("reader/local-provider", session=reader)[0]["canSchedule"]
+    scheduled_cancellation = wp.request(queued, session=reader, body=pending_schedule, status=202)[0]
+    assert wp.request(decision, session=owner, method="PUT", body={"allowed": True, "canSchedule": False})[0]["allowed"]
+    assert wp.request(queued + "/" + scheduled_cancellation["id"], session=reader)[0]["state"] == "cancelled"
+    assert wp.request(decision, session=owner, method="PUT", body={"allowed": True, "canSchedule": True})[0]["canSchedule"]
     wp.request(queued, session=reader, body={**arguments, "operationId": str(uuid4()), "runAt": int(time()) - 1}, status=422)
     wp.request(queued, session=reader, body={**arguments, "operationId": str(uuid4()), "runAt": int(time()) + 31 * 86400}, status=422)
     _, scheduler = wp.request("auth/kavita", body={"key": reader_key})

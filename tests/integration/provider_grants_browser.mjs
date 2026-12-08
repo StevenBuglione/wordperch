@@ -18,7 +18,13 @@ try {
   assert.equal(await page.getByRole('button', {name: 'Allow access for bob', exact: true}).count(), 1)
   await page.reload()
   await page.getByRole('button', {name: 'Revoke access for alice', exact: true}).waitFor()
-  console.log('Owner granted local model access to one reader through the browser. The grant survived reload.')
+  const scheduling = page.getByRole('button', {name: 'Allow scheduling for alice', exact: true})
+  await scheduling.click()
+  await page.getByRole('button', {name: 'Revoke scheduling for alice', exact: true}).waitFor()
+  await page.reload()
+  await page.getByRole('button', {name: 'Revoke scheduling for alice', exact: true}).click()
+  await scheduling.waitFor()
+  console.log('Owner granted local model access and controlled its separate scheduling grant through browser reload.')
 } finally {
   await browser.close()
 }
