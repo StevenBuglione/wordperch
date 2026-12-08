@@ -632,7 +632,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        get: operations["latestStudyJob"];
         put?: never;
         post: operations["queueStudyJob"];
         delete?: never;
@@ -1128,6 +1128,8 @@ export interface components {
             consent: boolean;
             /** Format: uuid */
             operationId: string;
+            /** @description UTC Unix seconds for one future generation */
+            runAt?: number;
         };
         StudyJobStatus: {
             /** Format: uuid */
@@ -1136,6 +1138,7 @@ export interface components {
             state: "queued" | "running" | "succeeded" | "failed" | "cancelled";
             result?: components["schemas"]["StudyPrompt"];
             reason?: string;
+            runAt?: number;
         };
         StudyPromptRequest: {
             href: string;
@@ -2471,6 +2474,42 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    latestStudyJob: {
+        parameters: {
+            query: {
+                href: string;
+            };
+            header?: never;
+            path: {
+                edition: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reader's most recent study job for this section */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyJobStatus"];
+                };
+            };
+            /** @description No recent question for this section */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

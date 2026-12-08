@@ -3,6 +3,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { VStack } from '@astryxdesign/core/Layout'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
+import { DateTimeInput, type ISODateTimeString } from '@astryxdesign/core/DateTimeInput'
 import type { components } from './setup.generated'
 
 type Status = components['schemas']['LocalProviderStatus']
@@ -16,9 +17,12 @@ export function StudyPrompt({ api, edition, href }: { api: URL; edition: string;
   const [open, setOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [collection] = useState(() => new URL(`editions/${encodeURIComponent(edition)}/study-jobs/`, api))
-  const storageKey = `wordperch.study-job:${collection.pathname}:${href}`
-  const [jobId, setJobId] = useState(() => sessionStorage.getItem(storageKey) ?? '')
-  const busy = submitting || Boolean(jobId)
+  const [jobId, setJobId] = useState('')
+  const [checking, setChecking] = useState(true)
+  const [scheduledAt, setScheduledAt] = useState<number>()
+  const [scheduleOpen, setScheduleOpen] = useState(false)
+  const [scheduleTime, setScheduleTime] = useState<ISODateTimeString>()
+  const busy = checking || submitting || Boolean(jobId)
   const [error, setError] = useState('')
   const [question, setQuestion] = useState<Question>()
   const [completedJob, setCompletedJob] = useState('')
@@ -34,17 +38,37 @@ export function StudyPrompt({ api, edition, href }: { api: URL; edition: string;
   }, [api])
 
   useEffect(() => {
-    if (jobId) {
-      sessionStorage.setItem(storageKey, jobId)
-      setOpen(true)
-    } else sessionStorage.removeItem(storageKey)
-  }, [jobId, storageKey])
+    if (!status?.enabled) return
+    const abort = new AbortController()
+    const latest = new URL(collection.href.replace(/\/$/, ''))
+    latest.searchParams.set('href', href)
+    void fetch(latest, {signal: AbortSignal.any([abort.signal, AbortSignal.timeout(7000)])}).then(async response => {
+      if (response.status === 204) return
+      if (!response.ok) throw new Error()
+      const job: Job = await response.json()
+      if (abort.signal.aborted) return
+      if (job.state === 'queued' || job.state === 'running') {
+        setScheduledAt(job.runAt)
+        setJobId(job.id)
+        setOpen(true)
+      } else if (job.state === 'succeeded') {
+        setCompletedJob(job.id)
+        setQuestion(job.result)
+      }
+    }).catch(() => {
+      if (!abort.signal.aborted) setError('Could not check for an existing question.')
+    }).finally(() => {
+      if (!abort.signal.aborted) setChecking(false)
+    })
+    return () => abort.abort()
+  }, [collection, href, status?.enabled])
 
   useEffect(() => {
     if (!jobId) return
     const abort = new AbortController()
     let timer: number
     async function poll() {
+      let delay = 1500
       try {
         const response = await fetch(new URL(jobId, collection), {signal: abort.signal})
         if ([401, 403, 404].includes(response.status)) {
@@ -54,6 +78,9 @@ export function StudyPrompt({ api, edition, href }: { api: URL; edition: string;
         }
         if (!response.ok) throw new Error()
         const job: Job = await response.json()
+        setScheduledAt(job.runAt)
+        setError('')
+        if (job.state === 'queued' && job.runAt) delay = Math.min(30_000, Math.max(delay, job.runAt * 1000 - Date.now()))
         if (job.state === 'succeeded') {
           setError('')
           setQuestion(job.result)
@@ -72,26 +99,28 @@ export function StudyPrompt({ api, edition, href }: { api: URL; edition: string;
         if (abort.signal.aborted) return
         setError('Waiting to reconnect to your study question…')
       }
-      if (!abort.signal.aborted) timer = window.setTimeout(() => void poll(), 1500)
+      if (!abort.signal.aborted) timer = window.setTimeout(() => void poll(), delay)
     }
     void poll()
     return () => { abort.abort(); window.clearTimeout(timer) }
   }, [collection, jobId])
 
-  async function generate() {
+  async function generate(runAt?: number) {
     setSubmitting(true)
+    setScheduledAt(runAt)
     setError('')
     setQuestion(undefined)
     setCompletedJob('')
     setNoteSaved(false)
     setExplain(false)
     try {
-      const body: components['schemas']['QueueStudyPrompt'] = {href, consent: true, operationId: crypto.randomUUID()}
+      const body: components['schemas']['QueueStudyPrompt'] = {href, consent: true, operationId: crypto.randomUUID(), runAt}
       const response = await fetch(collection.href.replace(/\/$/, ''), {
         method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
         signal: AbortSignal.timeout(7000),
       })
-      if (response.ok) setJobId((await response.json() as Job).id)
+      if (response.ok) { setJobId((await response.json() as Job).id); setScheduleOpen(false) }
+      else if (response.status === 422) setError('Choose a time at least five seconds ahead and within 30 days.')
       else if (response.status === 409) setError('Read from the start of this section in the speed reader, then try again.')
       else if (response.status === 429) setError('The local model has a pending request. Try again shortly.')
       else setError('The local model is unavailable.')
@@ -135,7 +164,8 @@ export function StudyPrompt({ api, edition, href }: { api: URL; edition: string;
       <Heading level={3}>Review what you read</Heading>
       <Text>{status.ready ? `Generate a question from your confirmed reading with ${status.model} on this server.` :
         'The configured local model is unavailable.'}</Text>
-      {busy && <Text role="status">Generating a question…</Text>}
+      {busy && <Text role="status">{checking ? 'Checking for study questions…' : scheduledAt && scheduledAt > Date.now() / 1000
+        ? `Scheduled for ${new Date(scheduledAt * 1000).toLocaleString()}.` : 'Generating a question…'}</Text>}
       {jobId && <Button label="Cancel question" variant="secondary" onClick={() => void cancel()} />}
       {error && <Text role="alert">{error}</Text>}
       {question && <>
@@ -146,6 +176,24 @@ export function StudyPrompt({ api, edition, href }: { api: URL; edition: string;
         {noteSaved && <Text role="status">Saved to this book’s study notes.</Text>}
       </>}
       <Button label="Generate with local model" isDisabled={busy || !status.ready} onClick={() => void generate()} />
+      <Button label={scheduleOpen ? 'Hide scheduling' : 'Schedule a study question'} variant="secondary"
+        isDisabled={busy || !status.ready} onClick={() => setScheduleOpen(!scheduleOpen)} />
+      {scheduleOpen && <form onSubmit={event => {
+        event.preventDefault()
+        const date = new Date(scheduleTime ?? '')
+        if (!Number.isFinite(date.getTime())) { setError('Enter a date and time.'); return }
+        const [year, month, day, hour, minute] = scheduleTime!.split(/[-T:]/).map(Number)
+        if (date.getFullYear() !== year || date.getMonth() + 1 !== month || date.getDate() !== day ||
+            date.getHours() !== hour || date.getMinutes() !== minute) {
+          setError('That time does not occur in your device’s time zone. Choose another time.')
+          return
+        }
+        void generate(Math.floor(date.getTime() / 1000))
+      }}><VStack gap={2}>
+        <Text>Use the time on this device. The server will check your reading and model access again before it runs.</Text>
+        <DateTimeInput label="Study question time" value={scheduleTime} onChange={setScheduleTime} isRequired />
+        <Button label="Schedule with local model" type="submit" isDisabled={busy || !scheduleTime} />
+      </VStack></form>}
     </>}
   </VStack>
 }

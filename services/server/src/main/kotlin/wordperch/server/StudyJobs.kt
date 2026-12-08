@@ -6,10 +6,13 @@ import java.util.UUID
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-@Serializable internal data class QueueStudyPrompt(val href: String, val consent: Boolean, val operationId: String)
-@Serializable internal data class StudyJobStatus(val id: String, val state: String, val result: StudyPrompt? = null, val reason: String? = null)
+@Serializable internal data class QueueStudyPrompt(val href: String, val consent: Boolean, val operationId: String,
+                                                  val runAt: Long? = null)
+@Serializable internal data class StudyJobStatus(val id: String, val state: String, val result: StudyPrompt? = null,
+                                                 val reason: String? = null, val runAt: Long? = null)
 internal data class StudyWork(
     val id: String, val edition: String, val href: String, val profile: String, val session: ByteArray, val fence: String,
+    val reader: String, val scheduledAt: Long?,
 )
 
 internal fun queueStudyJob(
@@ -17,18 +20,21 @@ internal fun queueStudyJob(
 ): StudyJobStatus {
     pruneStudyJobs(db, now)
     db.prepareStatement("""
-        SELECT id,edition_id,href,profile FROM study_prompt_job WHERE principal_id=? AND operation=?
+        SELECT id,edition_id,href,profile,scheduled_at FROM study_prompt_job WHERE principal_id=? AND operation=?
     """).use {
         it.setString(1, user)
         it.setString(2, request.operationId)
         it.executeQuery().use { rows ->
             if (rows.next()) {
-                if (rows.getString(2) != edition || rows.getString(3) != request.href || rows.getString(4) != profile)
+                val scheduled = rows.getLong(5).takeUnless { rows.wasNull() }
+                if (rows.getString(2) != edition || rows.getString(3) != request.href || rows.getString(4) != profile || scheduled != request.runAt)
                     throw ReaderFailure("operation_reused")
                 return studyJob(db, user, edition, rows.getString(1), now)
             }
         }
     }
+    if (request.runAt != null && request.runAt !in (now + 5)..(now + 30 * 86400))
+        throw ReaderFailure("invalid_study_schedule")
     val active = db.prepareStatement("""
         SELECT count(*),sum(CASE WHEN principal_id=? THEN 1 ELSE 0 END)
         FROM study_prompt_job WHERE state IN ('queued','running')
@@ -40,8 +46,8 @@ internal fun queueStudyJob(
     val id = UUID.randomUUID().toString()
     db.prepareStatement("""
         INSERT INTO study_prompt_job
-            (id,principal_id,owner_session,edition_id,href,profile,operation,state,expires_at,created_at)
-        VALUES(?,?,?,?,?,?,?,'queued',?,?)
+            (id,principal_id,owner_session,edition_id,href,profile,operation,state,expires_at,created_at,scheduled_at)
+        VALUES(?,?,?,?,?,?,?,'queued',?,?,?)
     """).use {
         it.setString(1, id)
         it.setString(2, user)
@@ -50,16 +56,17 @@ internal fun queueStudyJob(
         it.setString(5, request.href)
         it.setString(6, profile)
         it.setString(7, request.operationId)
-        it.setLong(8, now + 3600)
+        it.setLong(8, (request.runAt ?: now) + 3600)
         it.setLong(9, now)
+        if (request.runAt == null) it.setNull(10, java.sql.Types.BIGINT) else it.setLong(10, request.runAt)
         it.executeUpdate()
     }
-    return StudyJobStatus(id, "queued")
+    return StudyJobStatus(id, "queued", runAt = request.runAt)
 }
 
 internal fun studyJob(db: Connection, user: String, edition: String, id: String, now: Long): StudyJobStatus =
     db.prepareStatement("""
-        SELECT state,result,reason FROM study_prompt_job WHERE id=? AND principal_id=? AND edition_id=? AND expires_at>?
+        SELECT state,result,reason,scheduled_at FROM study_prompt_job WHERE id=? AND principal_id=? AND edition_id=? AND expires_at>?
     """).use {
         it.setString(1, id)
         it.setString(2, user)
@@ -67,9 +74,25 @@ internal fun studyJob(db: Connection, user: String, edition: String, id: String,
         it.setLong(4, now)
         it.executeQuery().use { rows ->
             if (!rows.next()) throw ReaderFailure("study_job_not_found")
-            StudyJobStatus(id, rows.getString(1), rows.getString(2)?.let { Json.decodeFromString<StudyPrompt>(it) }, rows.getString(3))
+            val scheduled = rows.getLong(4).takeUnless { rows.wasNull() }
+            StudyJobStatus(id, rows.getString(1), rows.getString(2)?.let { Json.decodeFromString<StudyPrompt>(it) }, rows.getString(3), scheduled)
         }
     }
+
+internal fun latestStudyJob(db: Connection, user: String, edition: String, href: String, now: Long): StudyJobStatus? {
+    val id = db.prepareStatement("""
+        SELECT id FROM study_prompt_job
+        WHERE principal_id=? AND edition_id=? AND href=? AND expires_at>?
+        ORDER BY created_at DESC,rowid DESC LIMIT 1
+    """).use {
+        it.setString(1, user)
+        it.setString(2, edition)
+        it.setString(3, href)
+        it.setLong(4, now)
+        it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+    }
+    return id?.let { studyJob(db, user, edition, it, now) }
+}
 
 internal fun cancelStudyJob(db: Connection, user: String, edition: String, id: String, now: Long): StudyJobStatus {
     val previous = studyJob(db, user, edition, id, now)
@@ -78,7 +101,7 @@ internal fun cancelStudyJob(db: Connection, user: String, edition: String, id: S
         it.setString(1, id)
         it.executeUpdate()
     }
-    return StudyJobStatus(id, "cancelled")
+    return previous.copy(state = "cancelled")
 }
 
 internal fun claimStudyJob(db: Connection, now: Long): StudyWork? {
@@ -92,12 +115,15 @@ internal fun claimStudyJob(db: Connection, now: Long): StudyWork? {
     }
     val fence = UUID.randomUUID().toString()
     val pending = db.prepareStatement("""
-        SELECT id,edition_id,href,profile,owner_session FROM study_prompt_job
-        WHERE state='queued' AND expires_at>? ORDER BY created_at,id LIMIT 1
+        SELECT id,edition_id,href,profile,owner_session,principal_id,scheduled_at FROM study_prompt_job
+        WHERE state='queued' AND expires_at>? AND (scheduled_at IS NULL OR scheduled_at<=?)
+        ORDER BY coalesce(scheduled_at,created_at),id LIMIT 1
     """).use {
         it.setLong(1, now)
+        it.setLong(2, now)
         it.executeQuery().use { rows ->
-            if (rows.next()) StudyWork(rows.getString(1), rows.getString(2), rows.getString(3), rows.getString(4), rows.getBytes(5), fence)
+            if (rows.next()) StudyWork(rows.getString(1), rows.getString(2), rows.getString(3), rows.getString(4), rows.getBytes(5), fence,
+                rows.getString(6), rows.getLong(7).takeUnless { rows.wasNull() })
             else null
         }
     } ?: return null

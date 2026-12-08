@@ -229,7 +229,7 @@ internal fun Application.wordperch(
                 "installation_key_required", "invalid_kavita_ca", "reader_unavailable", "local_provider_unavailable" -> HttpStatusCode.ServiceUnavailable
                 "invalid_kavita_origin", "invalid_display_request", "invalid_checkpoint_recovery", "ungrounded_study_prompt", "invalid_shared_command", "invalid_study_note_change" -> HttpStatusCode.UnprocessableEntity
                 "invalid_catalog_cursor", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
-                "epub_text_limit", "epub_size_limit", "incomplete_epub", "invalid_reading_batch" -> HttpStatusCode.UnprocessableEntity
+                "epub_text_limit", "epub_size_limit", "incomplete_epub", "invalid_reading_batch", "invalid_study_schedule" -> HttpStatusCode.UnprocessableEntity
                 else -> HttpStatusCode.Unauthorized
             }
             call.error(status, error.reason)
@@ -571,6 +571,14 @@ internal fun Application.wordperch(
                 }
             }
             route("/api/v2/editions/{edition}/study-jobs") {
+                get {
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val href = call.request.queryParameters["href"]?.takeIf { it.length in 1..1024 }
+                        ?: throw ReaderFailure("invalid_anchor")
+                    val result = library.latestStudyJob(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]), href)
+                    call.privateResponse()
+                    if (result == null) call.respond(HttpStatusCode.NoContent) else call.respond(result)
+                }
                 post {
                     if (!call.trustedMutation(config)) return@post
                     val library = setup?.active ?: throw ReaderFailure("reader_unavailable")

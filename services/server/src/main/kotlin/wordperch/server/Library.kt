@@ -555,6 +555,9 @@ internal class Library(
             else studyJob(db, user, edition, id, studyJobTime())
         }
 
+    suspend fun latestStudyJob(token: String?, edition: String, href: String): StudyJobStatus? =
+        withEdition(token, edition) { db, user -> latestStudyJob(db, user, edition, href, studyJobTime()) }
+
     suspend fun saveStudyNote(token: String?, edition: String, job: String): StudyNote =
         withEdition(token, edition) { db, user -> saveStudyNote(db, user, edition, job, studyJobTime()) }
 
@@ -572,7 +575,7 @@ internal class Library(
 
     suspend fun runStudyWork(work: StudyWork, provider: LocalReadingProvider): StudyPrompt {
         if (work.profile != provider.profile) throw ReaderFailure("study_profile_changed")
-        val grant = grantForDigest(work.session)
+        val grant = if (work.scheduledAt == null) grantForDigest(work.session) else grantForSchedule(work.reader)
         return generateStudyPrompt(grant, work.edition, work.href, provider)
     }
 
@@ -696,15 +699,16 @@ internal class Library(
     }
 
     private fun stillCurrent(db: Connection, grant: Grant): Boolean = db.prepareStatement("""
-        SELECT 1 FROM library_reader r JOIN reader_session s ON s.reader_id=r.id
-        JOIN library_active_source a ON a.connection_id=r.connection_id
-        WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND s.verifier=? AND s.expiry>? AND a.connection_id=?
+        SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
+        WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND a.connection_id=? AND
+        (? IS NULL OR EXISTS(SELECT 1 FROM reader_session s WHERE s.reader_id=r.id AND s.verifier=? AND s.expiry>?))
     """).use {
         it.setString(1, grant.id)
         it.setBytes(2, grant.encryptedKey)
-        it.setBytes(3, grant.session)
-        it.setLong(4, clock.instant().epochSecond)
-        it.setString(5, connection)
+        it.setString(3, connection)
+        it.setBytes(4, grant.sessionVerifier)
+        it.setBytes(5, grant.sessionVerifier)
+        it.setLong(6, clock.instant().epochSecond)
         it.executeQuery().use { rows -> rows.next() }
     }
 
@@ -761,14 +765,33 @@ internal class Library(
 
     private fun scope(id: String, upstreamId: Int) = "$connection/$id/$upstreamId".encodeToByteArray()
 
+    private suspend fun grantForSchedule(reader: String): Grant = withContext(Dispatchers.IO) {
+        store.dataSource.connection.use { db ->
+            db.prepareStatement("""
+                SELECT r.id,r.upstream_id,r.name,r.key_ciphertext,r.upstream_created_utc FROM library_reader r
+                JOIN library_active_source a ON a.connection_id=r.connection_id
+                WHERE r.id=? AND r.active=1 AND a.connection_id=?
+            """).use {
+                it.setString(1, reader)
+                it.setString(2, connection)
+                it.executeQuery().use { rows ->
+                    if (!rows.next()) throw ReaderFailure("sign_in_required")
+                    Grant(rows.getString(1), rows.getInt(2), rows.getString(3), rows.getBytes(4), null, rows.getString(5))
+                }
+            }
+        }
+    }
+
     private fun requireActiveSource(db: Connection) {
         if (!sourceIsActive(db, connection)) throw ReaderFailure("source_changed")
     }
 
     private data class ExistingReader(val id: String, val created: String?, val encryptedKey: ByteArray)
     private data class Grant(
-        val id: String, val upstreamId: Int, val name: String, val encryptedKey: ByteArray, val session: ByteArray, val created: String?,
-    )
+        val id: String, val upstreamId: Int, val name: String, val encryptedKey: ByteArray, val sessionVerifier: ByteArray?, val created: String?,
+    ) {
+        val session: ByteArray get() = checkNotNull(sessionVerifier)
+    }
 
     override fun close() = kavita.close()
 }

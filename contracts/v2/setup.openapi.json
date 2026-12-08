@@ -1106,6 +1106,19 @@
     },
     "/api/v2/editions/{edition}/study-jobs": {
       "parameters": [{"in": "path", "name": "edition", "required": true, "schema": {"type": "string"}}],
+      "get": {
+        "operationId": "latestStudyJob",
+        "parameters": [{"in": "query", "name": "href", "required": true, "schema": {"type": "string", "maxLength": 1024}}],
+        "responses": {
+          "200": {"description": "The reader's most recent study job for this section", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StudyJobStatus"}}}},
+          "204": {"description": "No recent question for this section"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
       "post": {
         "operationId": "queueStudyJob",
         "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/QueueStudyPrompt"}}}},
@@ -1942,12 +1955,13 @@
       },
       "QueueStudyPrompt": {
         "type": "object", "required": ["href","consent","operationId"],
-        "properties": {"href": {"type": "string"}, "consent": {"type": "boolean"}, "operationId": {"type": "string", "format": "uuid"}}
+        "properties": {"href": {"type": "string"}, "consent": {"type": "boolean"}, "operationId": {"type": "string", "format": "uuid"},
+          "runAt": {"type": "integer", "description": "UTC Unix seconds for one future generation"}}
       },
       "StudyJobStatus": {
         "type": "object", "required": ["id","state"],
         "properties": {"id": {"type": "string", "format": "uuid"}, "state": {"enum": ["queued","running","succeeded","failed","cancelled"]},
-          "result": {"$ref": "#/components/schemas/StudyPrompt"}, "reason": {"type": "string"}}
+          "result": {"$ref": "#/components/schemas/StudyPrompt"}, "reason": {"type": "string"}, "runAt": {"type": "integer"}}
       },
       "StudyPromptRequest": {
         "type": "object", "required": ["href","consent"], "properties": {"href": {"type": "string"}, "consent": {"type": "boolean"}}

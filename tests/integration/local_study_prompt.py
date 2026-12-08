@@ -2,13 +2,14 @@
 import os
 import json
 import subprocess
-from time import monotonic, sleep
+from time import monotonic, sleep, time
+from urllib.parse import urlencode
 from uuid import uuid4
 
 import kavita_contract as fixture
 
 
-def check(wp, edition_id, reader, other, owner):
+def check(wp, edition_id, reader, other, owner, reader_key):
     api = "editions/" + edition_id
     href = "chapter-1.xhtml"
     question = api + "/study-prompt"
@@ -93,6 +94,31 @@ def check(wp, edition_id, reader, other, owner):
     assert [item["revision"] for item in history] == [3, 2, 1]
     assert history[0]["restoredFrom"] == 1 and history[1]["reflection"] == edit["reflection"]
     assert wp.request(notes, session=reader)[0] == [restored]
+    wp.request(queued, session=reader, body={**arguments, "operationId": str(uuid4()), "runAt": int(time()) - 1}, status=422)
+    wp.request(queued, session=reader, body={**arguments, "operationId": str(uuid4()), "runAt": int(time()) + 31 * 86400}, status=422)
+    _, scheduler = wp.request("auth/kavita", body={"key": reader_key})
+    scheduled_input = {**arguments, "operationId": str(uuid4()), "runAt": int(time()) + 7}
+    scheduled, _ = wp.request(queued, session=scheduler, body=scheduled_input, status=202)
+    scheduled_job = queued + "/" + scheduled["id"]
+    latest = queued + "?" + urlencode({"href": href})
+    assert scheduled["runAt"] == scheduled_input["runAt"] and scheduled["state"] == "queued"
+    assert wp.request(queued, session=reader, body=scheduled_input, status=202)[0]["id"] == scheduled["id"]
+    assert wp.request(scheduled_job, session=reader)[0]["state"] == "queued"
+    wp.request(scheduled_job, session=other, status=404)
+    wp.request(api + "/read-ranges/writer/" + lease["epoch"], session=reader, method="DELETE", status=204)
+    wp.request("auth/logout", session=scheduler, body={}, status=204)
+    wp.request(scheduled_job, session=scheduler, status=401)
+    assert wp.request(latest, session=reader)[0]["id"] == scheduled["id"]
+    wp.request(latest, session=other, status=404)
+    deadline = monotonic() + 40
+    while True:
+        scheduled_result, _ = wp.request(scheduled_job, session=reader)
+        if scheduled_result["state"] == "succeeded":
+            assert scheduled_result["result"]["quote"] in chapter
+            assert wp.request(latest, session=reader)[0] == scheduled_result
+            break
+        assert scheduled_result["state"] in ("queued", "running") and monotonic() < deadline, scheduled_result
+        sleep(.5)
     next_job, _ = wp.request(queued, session=reader, status=202, body={**arguments, "operationId": str(uuid4())})
     cancelled, _ = wp.request(queued + "/" + next_job["id"], session=reader, method="DELETE")
     assert cancelled["state"] == "cancelled"
@@ -101,7 +127,6 @@ def check(wp, edition_id, reader, other, owner):
     assert wp.request(queued + "/" + pending["id"], session=reader)[0]["state"] == "cancelled"
     assert wp.request(question, session=reader, body={"href": href, "consent": True}, status=403)[0]["code"] == "provider_grant_required"
     assert wp.request(notes, session=reader)[0] == [restored]
-    wp.request(api + "/read-ranges/writer/" + lease["epoch"], session=reader, method="DELETE", status=204)
     print("Grounded local study question passed with isolated reader, explicit consent and verified UTF-16 citation.")
 
 
