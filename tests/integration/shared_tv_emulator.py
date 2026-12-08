@@ -1,19 +1,65 @@
 """Run the production display page in a debug Android TV WebView against disposable Kavita."""
+import json
 import os
 import re
+import socket
 import subprocess
 from time import monotonic, sleep
 from urllib.parse import urlsplit
+from urllib.request import urlopen
 from uuid import uuid4
 from xml.etree import ElementTree
 
 import kavita_contract as fixture
 
 
+def _webview_texts(adb, package):
+    """Fallback for Android 12 Compose AndroidView WebViews omitted from uiautomator dumps."""
+    pid_out = subprocess.run([*adb, "shell", "pidof", package], capture_output=True, text=True, timeout=5)
+    pid = pid_out.stdout.strip().split()[0] if pid_out.returncode == 0 and pid_out.stdout.strip() else ""
+    if not pid:
+        return []
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        local_port = probe.getsockname()[1]
+    try:
+        subprocess.run([*adb, "forward", f"tcp:{local_port}", f"localabstract:webview_devtools_remote_{pid}"],
+                       check=True, capture_output=True, timeout=5)
+        with urlopen(f"http://127.0.0.1:{local_port}/json", timeout=3) as resp:
+            targets = json.loads(resp.read().decode("utf-8"))
+        ws_url = next((t.get("webSocketDebuggerUrl") for t in targets if t.get("type") == "page"), None)
+        if not ws_url:
+            return []
+        # Minimal single-frame CDP Runtime.evaluate over Node (already installed for Playwright).
+        script = (
+            "const ws = new WebSocket(process.argv[1]);"
+            "ws.onopen = () => ws.send(JSON.stringify({id:1,method:'Runtime.evaluate',params:{expression:'document.body?document.body.innerText:\"\"',returnByValue:true}}));"
+            "ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id===1) { console.log(m.result?.result?.value||''); ws.close(); process.exit(0); } };"
+            "ws.onerror = () => process.exit(1);"
+            "setTimeout(() => process.exit(1), 4000);"
+        )
+        res = subprocess.run(["node", "-e", script, ws_url], capture_output=True, text=True, timeout=6)
+        if res.returncode != 0:
+            return []
+        parts = []
+        for line in res.stdout.splitlines():
+            trimmed = line.strip()
+            if trimmed:
+                parts.append(trimmed)
+                if "·" in trimmed:
+                    parts.extend(piece.strip() for piece in trimmed.split("·") if piece.strip())
+        return parts
+    except Exception:
+        return []
+    finally:
+        subprocess.run([*adb, "forward", "--remove", f"tcp:{local_port}"], capture_output=True, timeout=5)
+
+
 def check(wp, edition, reader):
     serial = os.environ["WORDPERCH_TEST_EMULATOR"]
-    if not re.fullmatch(r"emulator-[0-9]+", serial):
-        raise ValueError("Use an Android emulator serial (emulator-<port>).")
+    allow_physical = os.environ.get("WORDPERCH_TEST_PHYSICAL_TV") == "1"
+    if not allow_physical and not re.fullmatch(r"emulator-[0-9]+", serial):
+        raise ValueError("Use an Android emulator serial (emulator-<port>) or set WORDPERCH_TEST_PHYSICAL_TV=1.")
     adb = [os.environ.get("WORDPERCH_TEST_ADB", "adb"), "-s", serial]
     origin = wp.origin
     port = "tcp:" + str(urlsplit(origin).port)
@@ -25,16 +71,20 @@ def check(wp, edition, reader):
     def visible(pattern):
         deadline = monotonic() + 24
         while monotonic() < deadline:
-            filename = "/sdcard/wordperch-display-test.xml"
-            dumped = android("shell", "uiautomator", "dump", filename)
-            if "dumped to" in dumped:
-                root = ElementTree.fromstring(android("exec-out", "cat", filename))
-                for node in root.iter("node"):
-                    for key in ("text", "content-desc"):
-                        label = node.get(key, "")
-                        if re.fullmatch(pattern, label):
-                            return label
-            sleep(.1)
+            for label in _webview_texts(adb, package):
+                if re.fullmatch(pattern, label):
+                    return label
+            if not allow_physical:
+                filename = "/sdcard/wordperch-display-test.xml"
+                dumped = android("shell", "uiautomator", "dump", filename)
+                if "dumped to" in dumped:
+                    root = ElementTree.fromstring(android("exec-out", "cat", filename))
+                    for node in root.iter("node"):
+                        for key in ("text", "content-desc"):
+                            label = node.get(key, "")
+                            if re.fullmatch(pattern, label):
+                                return label
+            sleep(.15)
         raise AssertionError(f"TV WebView did not show {pattern}")
 
     def key(value):
