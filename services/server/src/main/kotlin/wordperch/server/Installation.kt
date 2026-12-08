@@ -15,6 +15,8 @@ import java.time.Clock
 import java.time.Duration
 import java.util.Base64
 import java.util.UUID
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 private val random = SecureRandom()
 private val migrationLock = Any()
@@ -27,6 +29,7 @@ internal fun verifier(token: String): ByteArray = MessageDigest.getInstance("SHA
 
 internal class Store(state: Path, assets: Path, private val clock: Clock = Clock.systemUTC()) {
     internal val dataSource: SQLiteDataSource
+    private val writer = ReentrantLock(true)
 
     init {
         requireWritableDirectory(state)
@@ -160,15 +163,23 @@ internal class Store(state: Path, assets: Path, private val clock: Clock = Clock
         }
     }
 
-    internal fun <T> transaction(action: (Connection) -> T): T = dataSource.connection.use { db ->
-        db.autoCommit = false
-        try {
-            val result = action(db)
-            db.commit()
-            result
-        } catch (problem: Exception) {
-            db.rollback()
-            throw problem
+    internal fun <T> transaction(action: (Connection) -> T): T = writer.withLock {
+        dataSource.connection.use { db ->
+            db.autoCommit = false
+            try {
+                val result = action(db)
+                // Xerial commit() starts another IMMEDIATE transaction. Ending this one directly
+                // avoids competing for a lock after the original write has already committed.
+                db.autoCommit = true
+                result
+            } catch (problem: Exception) {
+                try {
+                    db.createStatement().use { it.execute("ROLLBACK") }
+                } catch (rollback: java.sql.SQLException) {
+                    problem.addSuppressed(rollback)
+                }
+                throw problem
+            }
         }
     }
 

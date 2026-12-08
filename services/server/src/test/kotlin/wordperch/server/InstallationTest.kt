@@ -18,6 +18,9 @@ import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import java.nio.file.Files
 import java.sql.DriverManager
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -25,6 +28,7 @@ import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -101,6 +105,41 @@ class InstallationTest {
         clock.now = clock.now.plusSeconds(900)
         assertEquals(Claim.Invalid, store.claim(fresh, "Fixture Owner"))
         assertFalse(store.claimed())
+    }
+
+    @Test
+    fun contendingRuntimeWritersCommitOnceAndFailedActionsRollBack() {
+        val store = Store(directory.newFolder("state").toPath(), directory.newFolder("assets").toPath())
+        val workers = Executors.newFixedThreadPool(12)
+        val ready = CountDownLatch(1)
+        try {
+            val writes = List(120) {
+                workers.submit {
+                    assertTrue(ready.await(5, TimeUnit.SECONDS))
+                    store.transaction { db ->
+                        db.createStatement().use { it.executeUpdate("INSERT INTO installation_audit(action,occurred_at) VALUES('fixture',0)") }
+                    }
+                }
+            }
+            ready.countDown()
+            writes.forEach { it.get(10, TimeUnit.SECONDS) }
+            assertFailsWith<IllegalStateException> {
+                store.transaction { db ->
+                    db.createStatement().use { it.executeUpdate("INSERT INTO installation_audit(action,occurred_at) VALUES('fixture',0)") }
+                    error("Force a rollback")
+                }
+            }
+            store.dataSource.connection.use { db ->
+                db.createStatement().use { sql ->
+                    sql.executeQuery("SELECT count(*) FROM installation_audit").use { rows ->
+                        assertTrue(rows.next())
+                        assertEquals(writes.size, rows.getInt(1))
+                    }
+                }
+            }
+        } finally {
+            workers.shutdownNow()
+        }
     }
 
     private class TestClock(var now: Instant = Instant.EPOCH) : Clock() {
