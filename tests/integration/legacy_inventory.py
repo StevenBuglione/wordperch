@@ -106,6 +106,50 @@ def main():
         snapshot(database, data / "legacy/early/vault", unknown)
         inspect(unknown, "Unrecognized V1 database schema")
         assert not forbidden_state.exists() and not (root / "unexpected-assets").exists()
+        state = root / "isolated-v2-state"
+        apply_environment = {**environment, "WORDPERCH_STATE_DIR": str(state), "WORDPERCH_ASSETS_DIR": str(root / "isolated-assets")}
+        subprocess.run([str(EXEC), "admin", "claim"], env=apply_environment, check=True, capture_output=True, timeout=15)
+        review = inspect(root / "populated.zip", mode="dry-run")
+        fingerprint = review["bookmarks"][0]["sourceSha256"]
+        with sqlite3.connect(state / "wordperch.sqlite3") as db:
+            db.execute("PRAGMA foreign_keys=ON")
+            db.execute("INSERT INTO library_connection(id,generation,base_url) VALUES('fixture',1,'https://fixture.example')")
+            db.execute("INSERT INTO library_active_source VALUES(1,'fixture')")
+            db.execute("INSERT INTO library_series VALUES('book','fixture',1)")
+            db.execute("INSERT INTO reading_edition VALUES('edition','book',?,'wp-epub-text-1')", (fingerprint,))
+            db.execute("INSERT INTO reading_resource VALUES('edition','chapter-1.xhtml','A📖 red bird','hash')")
+            for number, reader in enumerate(("reader", "other"), 1):
+                db.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES(?,'fixture',?,'Fixture',X'01',1)",
+                           (reader, number))
+        approval = {"archiveSha256": review["inventory"]["archiveSha256"], "record": 1, "reader": "reader",
+                    "edition": "edition", "href": "chapter-1.xhtml", "offset": 4, "quote": "red bird", "expectedRevision": 0}
+        selection = root / "selection.json"
+        original_archive = digest(root / "populated.zip")
+
+        def apply(expected=None, **changes):
+            selection.write_text(json.dumps({**approval, **changes}))
+            result = subprocess.run([str(EXEC), "legacy", "apply-bookmark", str(root / "populated.zip"), str(selection)],
+                                    env=apply_environment, text=True, capture_output=True, timeout=15)
+            if expected:
+                assert result.returncode != 0 and expected in result.stderr, result.stderr
+                return None
+            assert result.returncode == 0, result.stderr
+            return json.loads(result.stdout.strip().splitlines()[-1])
+
+        apply("reviewed V1 archive", archiveSha256="f" * 64)
+        apply("verified EPUB", record=2)
+        apply("UTF-16", offset=2)
+        apply("revision or earlier import", expectedRevision=5)
+        imported = apply()
+        assert imported["checkpoint"] == {"href": "chapter-1.xhtml", "offset": 4, "revision": 1}
+        assert imported == apply()
+        apply("different reviewed import", reader="other")
+        with sqlite3.connect(state / "wordperch.sqlite3") as db:
+            assert db.execute("SELECT principal_id,utf16_offset,revision FROM reading_checkpoint").fetchall() == [("reader", 4, 1)]
+            assert db.execute("SELECT count(*) FROM installation_audit WHERE action='legacy-bookmark-applied'").fetchone() == (1,)
+            assert db.execute("SELECT count(*) FROM legacy_bookmark_receipt").fetchone() == (1,)
+        assert digest(root / "populated.zip") == original_archive
+        print("Reviewed exact bookmark import passed with duplicate, substituted principal, stale and invalid anchor cases.")
     print("V1 snapshot inventory and bookmark dry run verified on early and populated data. Traversal, symlink, CRC and unrelated database refused.")
 
 
