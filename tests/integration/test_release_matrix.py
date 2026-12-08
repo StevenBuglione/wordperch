@@ -29,14 +29,18 @@ class ReleaseEvidenceTest(unittest.TestCase):
 
     def test_requires_artifact_and_every_mandatory_gate_without_exception(self):
         evaluate = MODULE["qualify"]
-        record = {"commit": "1" * 40, "artifact": "sha256:" + "a" * 64, "checks": []}
+        primary = "sha256:" + "a" * 64
+        record = {"commit": "1" * 40, "artifact": primary, "checks": [],
+                  "artifacts": {"linux/amd64": primary, "linux/arm64": "sha256:" + "b" * 64}}
         self.assertFalse(evaluate(record)["ready"])
         record["checks"] = [
             {"gate": gate, "state": "passed", "evidence": "Synthetic evidence used by this test only"}
             for gate in MODULE["GATES"]
         ]
         self.assertTrue(evaluate(record)["ready"])
-        self.assertFalse(evaluate({**record, "artifact": None})["ready"])
+        self.assertFalse(evaluate({**record, "artifacts": {"linux/amd64": primary}})["ready"])
+        with self.assertRaises(ValueError):
+            evaluate({**record, "artifacts": {"linux/amd64": primary, "linux/arm64": primary}})
         for state in ("failed", "blocked", "outside_supported_matrix"):
             record["checks"][0]["state"] = state
             self.assertFalse(evaluate(record)["ready"])

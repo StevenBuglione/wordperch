@@ -5,9 +5,11 @@ from hashlib import file_digest
 import re
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 GATES = tuple(f"G{number}" for number in range(1, 9))
+PLATFORMS = {"linux/amd64", "linux/arm64"}
 STATES = {"passed", "failed", "blocked", "outside_supported_matrix"}
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 COMMIT = re.compile(r"[0-9a-f]{40}")
@@ -20,6 +22,14 @@ def qualify(record):
     artifact = record.get("artifact")
     if artifact is not None and (not isinstance(artifact, str) or not DIGEST.fullmatch(artifact)):
         raise ValueError("Supply an image digest in sha256 format.")
+    artifacts = record.get("artifacts", {})
+    if not isinstance(artifacts, dict) or any(platform not in PLATFORMS or not isinstance(digest, str) or
+            not DIGEST.fullmatch(digest) for platform, digest in artifacts.items()):
+        raise ValueError("Supply downloadable bundle digests by Linux architecture.")
+    if len(set(artifacts.values())) != len(artifacts):
+        raise ValueError("Each architecture requires its own distinct bundle digest.")
+    if artifact and "linux/amd64" in artifacts and artifact != artifacts["linux/amd64"]:
+        raise ValueError("The primary artifact must match the recorded amd64 bundle.")
     checks = record.get("checks", [])
     if not isinstance(checks, list):
         raise ValueError("Supply a list of gate checks.")
@@ -38,36 +48,58 @@ def qualify(record):
         "state": records.get(gate, {}).get("state", "blocked"),
         "evidence": records.get(gate, {}).get("evidence", "Required evidence is missing."),
     } for gate in GATES]
-    missing_artifact = artifact is None
     return {
         "commit": commit,
         "artifact": artifact,
-        "ready": not missing_artifact and all(check["state"] == "passed" for check in output),
+        "artifacts": artifacts,
+        "ready": PLATFORMS <= artifacts.keys() and all(check["state"] == "passed" for check in output),
         "gates": output,
     }
 
+def architecture(bundle, commit):
+    with tarfile.open(bundle, "r:gz") as archive:
+        entry = archive.getmember("manifest.json")
+        if not entry.isfile() or entry.size not in range(1, 16_385):
+            raise ValueError("The signed bundle lacks a valid manifest.")
+        with archive.extractfile(entry) as handle:
+            manifest = json.load(handle)
+    if manifest.get("commit") != commit or manifest.get("platform") not in PLATFORMS:
+        raise ValueError("The signed bundle manifest does not match the selected source and platform.")
+    return manifest["platform"]
+
 
 def main():
-    if len(sys.argv) not in (2, 4):
-        raise ValueError("Usage: ops/verify release-matrix <evidence.json> [<bundle.tar.gz> <attestation.json>]")
+    if len(sys.argv) not in (2, 4, 6):
+        raise ValueError("Usage: ops/verify release-matrix <evidence.json> [<bundle.tar.gz> <attestation.json>] ...")
     path = Path(sys.argv[1])
     if not path.is_file() or path.stat().st_size > 1_000_000:
         raise ValueError("Supply a release evidence file of at most one megabyte.")
     result = qualify(json.loads(path.read_text()))
-    result["attestationVerified"] = False
-    if len(sys.argv) == 4:
-        bundle, attestation = (Path(value) for value in sys.argv[2:])
+    verified_platforms = set()
+    verified_legacy_artifact = False
+    for filename, signature in zip(sys.argv[2::2], sys.argv[3::2]):
+        bundle, attestation = Path(filename), Path(signature)
         if not bundle.is_file() or not attestation.is_file():
             raise ValueError("Supply the downloadable artifact and its attestation.")
         with bundle.open("rb") as file:
             digest = "sha256:" + file_digest(file, "sha256").hexdigest()
-        if result["artifact"] != digest:
+        if digest not in {*result["artifacts"].values(), result["artifact"]}:
             raise ValueError("The evidence refers to a different artifact digest.")
         verifier = Path(__file__).resolve().with_name("verify-v2-artifact")
         verified = subprocess.run([str(verifier), str(bundle), result["commit"], str(attestation)],
                                   stdout=subprocess.DEVNULL, check=False, timeout=60)
-        result["attestationVerified"] = verified.returncode == 0
-    result["ready"] = result["ready"] and result["attestationVerified"]
+        if verified.returncode != 0:
+            continue
+        if not result["artifacts"]:
+            verified_legacy_artifact = True
+            continue
+        platform = architecture(bundle, result["commit"])
+        if platform in verified_platforms or result["artifacts"].get(platform) != digest:
+            raise ValueError("The signed bundle architecture does not match its distinct evidence record.")
+        verified_platforms.add(platform)
+    result["verifiedPlatforms"] = sorted(verified_platforms)
+    result["attestationVerified"] = bool(verified_platforms) or verified_legacy_artifact
+    result["ready"] = result["ready"] and PLATFORMS <= verified_platforms
     print(json.dumps(result, indent=2))
     return 0 if result["ready"] else 1
 
@@ -75,6 +107,6 @@ def main():
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (OSError, TypeError, ValueError, AttributeError, subprocess.TimeoutExpired) as error:
+    except (OSError, TypeError, ValueError, AttributeError, KeyError, tarfile.TarError, subprocess.TimeoutExpired) as error:
         print(f"Release evidence invalid. {error}", file=sys.stderr)
         sys.exit(2)
