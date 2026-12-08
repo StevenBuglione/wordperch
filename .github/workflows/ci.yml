@@ -63,7 +63,7 @@ jobs:
       - name: Verify the V1 inventory command
         run: |
           ./gradlew --console=plain :services:server:installDist
-          ./ops/verify legacy-inventory
+          ./ops/verify migration
       - name: Build the TV without pilot credentials
         run: ./gradlew -p android-tv :app:assembleDebug
 
