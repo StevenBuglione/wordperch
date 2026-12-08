@@ -24,6 +24,7 @@ export function DisplayPairing({ api }: { api: URL }) {
   const [device, setDevice] = useState<Device>()
   const [reading, setReading] = useState<Reading>()
   const [checking, setChecking] = useState(true)
+  const [blocked, setBlocked] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const shared = useSharedPlayback(new URL('display/session', api).href, 'tv', Boolean(device))
@@ -36,6 +37,24 @@ export function DisplayPairing({ api }: { api: URL }) {
   useEffect(() => {
     const abort = new AbortController()
     async function restore() {
+      const result = await fetch(new URL('capabilities?displayMajor=2', api), {signal: abort.signal})
+      if (result.status === 426) {
+        setBlocked(true)
+        setError('This TV display requires a compatible WordPerch server. Update WordPerch and reconnect.')
+        return
+      }
+      if (!result.ok) throw new Error()
+      const capability: components['schemas']['Features'] = await result.json()
+      if (capability.apiMajor !== 2 || (capability.displayMajor !== undefined && capability.displayMajor !== 2)) {
+        setBlocked(true)
+        setError('This TV display requires a compatible WordPerch server. Update WordPerch and reconnect.')
+        return
+      }
+      if (!capability.libraryConfigured) {
+        setBlocked(true)
+        setError('Connect a library in WordPerch setup before pairing this display.')
+        return
+      }
       const response = await fetch(new URL('display', api), {signal: abort.signal})
       if (response.ok) setDevice(await response.json() as Device)
       else if (response.status !== 401) throw new Error()
@@ -103,7 +122,7 @@ export function DisplayPairing({ api }: { api: URL }) {
     setBusy(true)
     setError('')
     try {
-      const response = await send(api, 'pairings', {name: 'WordPerch TV'}, AbortSignal.timeout(5000))
+      const response = await send(api, 'pairings', {name: 'WordPerch TV', apiMajor: 2}, AbortSignal.timeout(5000))
       if (!response.ok) throw new Error()
       setPairing(await response.json() as Pairing)
     } catch {
@@ -143,7 +162,8 @@ export function DisplayPairing({ api }: { api: URL }) {
         <Text>On your phone, open {approvalUrl.href} and choose Pair a display.</Text>
         <Text type="display-2" data-pairing-code>{pairing.code}</Text>
         <Button label="Cancel" variant="secondary" onClick={() => setPairing(undefined)} />
-      </> : <Button label="Start pairing" onClick={() => void start()} isDisabled={busy} ref={startButton} />}
+      </> : blocked ? <Button label="Check again" onClick={() => window.location.reload()} /> :
+        <Button label="Start pairing" onClick={() => void start()} isDisabled={busy} ref={startButton} />}
     </VStack></Section></LayoutContent>} />
 }
 

@@ -932,6 +932,7 @@ export interface components {
             /** @constant */
             apiMajor: 2;
             libraryConfigured: boolean;
+            displayMajor?: number;
         };
         ShelfBook: {
             /** Format: uuid */
@@ -1075,6 +1076,7 @@ export interface components {
         };
         DisplayRequest: {
             name: string;
+            apiMajor?: number;
         };
         DisplayApproval: {
             code: string;
@@ -1340,7 +1342,9 @@ export interface operations {
     };
     capabilities: {
         parameters: {
-            query?: never;
+            query?: {
+                displayMajor?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1356,6 +1360,7 @@ export interface operations {
                     "application/json": components["schemas"]["Features"];
                 };
             };
+            426: components["responses"]["Error"];
         };
     };
     signInKavita: {
@@ -1439,6 +1444,7 @@ export interface operations {
             413: components["responses"]["Error"];
             415: components["responses"]["Error"];
             422: components["responses"]["Error"];
+            426: components["responses"]["Error"];
             429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };

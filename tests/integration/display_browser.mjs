@@ -18,6 +18,15 @@ try {
   const other = await browser.newContext()
   await phone.addCookies([cookies(readerCookie)])
   await other.addCookies([cookies(otherCookie)])
+  if (!playbackEdition) {
+    const unsupported = await browser.newPage()
+    const handshake = new URL('capabilities?displayMajor=2', api)
+    await unsupported.route(handshake.href, route => route.fulfill({status: 426, json: {code: 'display_client_incompatible'}}))
+    await unsupported.goto(displayUrl.href)
+    await unsupported.getByText('This TV display requires a compatible WordPerch server.', {exact: false}).waitFor()
+    assert.equal(await unsupported.getByRole('button', {name: 'Start pairing'}).count(), 0)
+    await unsupported.close()
+  }
   const phonePage = await phone.newPage()
   const tvPage = await tv.newPage()
   phonePage.setDefaultTimeout(8000)

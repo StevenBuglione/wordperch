@@ -421,6 +421,9 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             settings, _ = wp.request("admin/library", body=config, session=owner_cookie)
             assert settings["configured"] and settings["version"].lstrip("v") == PIN["serverVersion"]
             assert wp.request("capabilities")[0]["libraryConfigured"]
+            assert wp.request("capabilities?displayMajor=2")[0]["displayMajor"] == 2
+            assert wp.request("capabilities?displayMajor=3", status=426)[0]["code"] == "display_client_incompatible"
+            assert wp.request("pairings", body={"name": "Unsupported fixture", "apiMajor": 3}, status=426)[0]["code"] == "display_client_incompatible"
             wp.request("admin/library", body={**config, "origin": origin + "/other"}, session=owner_cookie, status=409)
             wp.request("books", status=401)
             profiles, cookies = {}, {}

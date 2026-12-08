@@ -56,11 +56,13 @@
     "/api/v2/capabilities": {
       "get": {
         "operationId": "capabilities",
+        "parameters": [{"in": "query", "name": "displayMajor", "schema": {"type": "integer"}}],
         "responses": {
           "200": {
             "description": "Installation features",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Features"}}}
-          }
+          },
+          "426": {"$ref": "#/components/responses/Error"}
         }
       }
     },
@@ -107,6 +109,7 @@
           "413": {"$ref": "#/components/responses/Error"},
           "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
+          "426": {"$ref": "#/components/responses/Error"},
           "429": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
@@ -1539,7 +1542,7 @@
       "Features": {
         "type": "object",
         "required": ["apiMajor", "libraryConfigured"],
-        "properties": {"apiMajor": {"type": "integer", "const": 2}, "libraryConfigured": {"type": "boolean"}}
+        "properties": {"apiMajor": {"type": "integer", "const": 2}, "libraryConfigured": {"type": "boolean"}, "displayMajor": {"type": "integer"}}
       },
       "ShelfBook": {
         "type": "object",
@@ -1851,7 +1854,7 @@
         "properties": {"title": {"type": "string"}, "word": {"type": "string"}, "revision": {"type": "integer"}}
       },
       "DisplayRequest": {
-        "type": "object", "required": ["name"], "properties": {"name": {"type": "string", "maxLength": 64}}
+        "type": "object", "required": ["name"], "properties": {"name": {"type": "string", "maxLength": 64}, "apiMajor": {"type": "integer"}}
       },
       "DisplayApproval": {
         "type": "object", "required": ["code"], "properties": {"code": {"type": "string", "pattern": "^[23456789BCDFGHJKMNPQRSTVWXYZ]{8}$"}}

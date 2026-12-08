@@ -235,6 +235,7 @@ internal fun Application.wordperch(
                 "invalid_kavita_origin", "invalid_display_request", "invalid_checkpoint_recovery", "ungrounded_study_prompt", "invalid_shared_command", "invalid_study_note_change" -> HttpStatusCode.UnprocessableEntity
                 "invalid_catalog_cursor", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
                 "epub_text_limit", "epub_size_limit", "incomplete_epub", "invalid_reading_batch", "invalid_study_schedule" -> HttpStatusCode.UnprocessableEntity
+                "display_client_incompatible" -> HttpStatusCode.UpgradeRequired
                 else -> HttpStatusCode.Unauthorized
             }
             call.error(status, error.reason)
@@ -399,7 +400,9 @@ internal fun Application.wordperch(
             }
             get("/api/v2/capabilities") {
                 call.privateResponse()
-                call.respond(Features(2, setup?.active != null))
+                val displayMajor = call.request.queryParameters["displayMajor"]
+                if (displayMajor != null && displayMajor != "2") throw ReaderFailure("display_client_incompatible")
+                call.respond(Features(2, setup?.active != null, 2))
             }
             rateLimit(pairingLimit) {
                 route("/api/v2/pairings") {
@@ -407,6 +410,7 @@ internal fun Application.wordperch(
                         if (!call.trustedMutation(config)) return@post
                         if (setup?.active == null) throw ReaderFailure("reader_unavailable")
                         val input = call.sourceRequest<DisplayRequest>("invalid_display_request") ?: return@post
+                        if (input.apiMajor != null && input.apiMajor != 2) throw ReaderFailure("display_client_incompatible")
                         val name = input.name.trim().takeIf { it.length in 1..64 && it.none(Char::isISOControl) }
                             ?: throw ReaderFailure("invalid_display_request")
                         val code = withContext(Dispatchers.IO) {
@@ -1088,7 +1092,7 @@ private suspend inline fun <reified T> ApplicationCall.sourceRequest(errorCode: 
 
 @Serializable private data class SignInRequest(val key: String, val invitation: String? = null)
 @Serializable private data class InviteReaderRequest(val upstreamName: String)
-@Serializable private data class Features(val apiMajor: Int, val libraryConfigured: Boolean)
+@Serializable private data class Features(val apiMajor: Int, val libraryConfigured: Boolean, val displayMajor: Int)
 
 private fun etag(revision: Int): String = "\"$revision\""
 @Serializable private data class StaleCheckpoint(val code: String, val current: Checkpoint?)

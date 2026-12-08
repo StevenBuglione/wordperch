@@ -5,7 +5,7 @@ import java.sql.Connection
 import java.util.UUID
 import kotlinx.serialization.Serializable
 
-@Serializable internal data class DisplayRequest(val name: String)
+@Serializable internal data class DisplayRequest(val name: String, val apiMajor: Int? = null)
 @Serializable internal data class DisplayCode(val id: String, val code: String, val proof: String, val expiresAt: Long)
 @Serializable internal data class DisplayApproval(val code: String)
 @Serializable internal data class DisplayCandidate(val id: String, val name: String, val expiresAt: Long)
