@@ -1,0 +1,101 @@
+name: V2 qualification bundles
+
+on:
+  push:
+    branches: [v2.0]
+    paths:
+      - .github/workflows/v2-qualification.yml
+      - ops/package-v2
+      - ops/verify-v2-artifact
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    if: github.ref == 'refs/heads/v2.0'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: amd64
+            runner: ubuntu-24.04
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Build and test the native image
+        env:
+          WP_ARCH: ${{ matrix.architecture }}
+        run: |
+          image="wordperch:qualification-${GITHUB_SHA:0:12}"
+          docker build --platform "linux/$WP_ARCH" -f deploy/Dockerfile -t "$image" .
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = "linux/$WP_ARCH"
+          container=$(docker run --rm -d -p 127.0.0.1::8785 "$image")
+          trap 'docker stop "$container"' EXIT
+          address=$(docker port "$container" 8785/tcp)
+          curl --silent --show-error --fail --retry 20 --retry-connrefused --retry-delay 1 "http://$address/health/ready"
+      - name: Package the distributable
+        env:
+          WP_ARCH: ${{ matrix.architecture }}
+        run: |
+          image="wordperch:qualification-${GITHUB_SHA:0:12}"
+          ./ops/package-v2 "$image" "$GITHUB_SHA" "wordperch-v2-linux-$WP_ARCH.tar.gz"
+      - name: Attest the exact install bundle
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: wordperch-v2-linux-${{ matrix.architecture }}.tar.gz
+      - name: Verify and test negative cases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WP_ARCH: ${{ matrix.architecture }}
+          WP_ATTESTATION: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          bundle="wordperch-v2-linux-$WP_ARCH.tar.gz"
+          ./ops/verify-v2-artifact "$bundle" "$GITHUB_SHA" "$WP_ATTESTATION"
+          cp "$WP_ATTESTATION" "$bundle.sigstore.json"
+      - name: Reject an altered bundle and unexpected source commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WP_ARCH: ${{ matrix.architecture }}
+        run: |
+          bundle="wordperch-v2-linux-$WP_ARCH.tar.gz"
+          cp "$bundle" "tampered-$bundle"
+          printf 'damaged fixture bytes' >> "tampered-$bundle"
+          if ./ops/verify-v2-artifact "tampered-$bundle" "$GITHUB_SHA" "$bundle.sigstore.json"; then exit 1; fi
+          if ./ops/verify-v2-artifact "$bundle" 0000000000000000000000000000000000000000 "$bundle.sigstore.json"; then exit 1; fi
+      - name: Reinstall from the verified bundle without a build context
+        env:
+          WP_ARCH: ${{ matrix.architecture }}
+        run: |
+          fixture=$(mktemp -d)
+          bundle="wordperch-v2-linux-$WP_ARCH.tar.gz"
+          image="wordperch:qualification-${GITHUB_SHA:0:12}"
+          docker image rm "$image"
+          tar -xzf "$bundle" -C "$fixture"
+          docker load --input "$fixture/wordperch-image.tar"
+          test "$(docker image inspect --format '{{.Id}}' "$image")" = "$(jq -r .imageId "$fixture/manifest.json")"
+          cd "$fixture"
+          export WORDPERCH_HOST_PORT=18875
+          trap 'docker compose -p wp-qualification down --volumes' EXIT
+          docker compose -p wp-qualification up --no-build --pull never -d --wait --wait-timeout 90
+          curl -fsS "http://127.0.0.1:$WORDPERCH_HOST_PORT/health/ready"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: wordperch-v2-linux-${{ matrix.architecture }}
+          path: |
+            wordperch-v2-linux-${{ matrix.architecture }}.tar.gz
+            wordperch-v2-linux-${{ matrix.architecture }}.tar.gz.sigstore.json
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14

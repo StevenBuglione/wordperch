@@ -15,3 +15,17 @@ Run `python3 tests/integration/database_backup.py` after building `:services:ser
 For a snapshot with the original EPUBs already imported by WordPerch, use `wordperch backup create-with-originals /backups/wordperch-with-books`. Verification and restore use the same commands shown above. The snapshot lists the exact original digests referenced by the captured database. It rejects missing or damaged EPUBs and skips unreferenced cache files. For this format, point both `WORDPERCH_STATE_DIR` and `WORDPERCH_ASSETS_DIR` at the restored directory, or copy its verified `originals/` folder into the restored assets volume before startup. Restore the encryption key from separate operator-managed storage.
 
 The installed CLI test verified matched database and EPUB bytes, ignored an unreferenced file, and refused an altered or missing original without publishing a destination. Use the SQLite-only format if original books can be recovered from Kavita separately. Managed Kavita backup hooks, other durable assets, signing, retention, update automation and image rollback drills remain open. [SQLite online backup](https://sqlite.org/backup.html)
+
+## Verify and install a qualification bundle
+
+The **V2 qualification bundles** workflow produces one archived image and Compose bundle per Linux architecture. Download the matching `.tar.gz` and `.sigstore.json` from the GitHub Actions run. Use the full source commit listed on the run. Before extracting, verify the bundle with the repository’s signer policy.
+
+```sh
+gh attestation verify wordperch-v2-linux-amd64.tar.gz \
+  --bundle wordperch-v2-linux-amd64.tar.gz.sigstore.json \
+  --repo StevenBuglione/wordperch \
+  --signer-workflow StevenBuglione/wordperch/.github/workflows/v2-qualification.yml \
+  --source-ref refs/heads/v2.0 --source-digest <full-source-commit> --deny-self-hosted-runners
+```
+
+Extract the verified bundle into a new directory, run `docker load --input wordperch-image.tar`, then `docker compose up --no-build -d --wait`. Match the loaded image ID to `manifest.json`. External Kavita uses the URL and Auth Key entered during owner setup. For managed Kavita, point `KAVITA_BOOKS` at your EPUBs and start the `kavita` profile before setup. The accompanying tailnet override still requires independent enrollment. The qualification bundles expire from GitHub Actions and are separate from the stable release channel. [GitHub CLI attestation verification](https://cli.github.com/manual/gh_attestation_verify)

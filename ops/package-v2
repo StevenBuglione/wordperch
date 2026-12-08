@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Create a self-contained test install archive from a locally built image."""
+import gzip
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def package(image, commit, destination):
+    if not re.fullmatch(r'[0-9a-f]{40}', commit):
+        raise ValueError('Supply the full image source commit SHA.')
+    if image != f'wordperch:qualification-{commit[:12]}':
+        raise ValueError('Build the image with the qualification tag for this commit.')
+    if destination.exists():
+        raise ValueError('Choose a new bundle destination.')
+    platform, image_id = subprocess.check_output([
+        'docker', 'image', 'inspect', '--format', '{{.Os}}/{{.Architecture}} {{.Id}}', image,
+    ], text=True).strip().split()
+    if platform not in {'linux/amd64', 'linux/arm64'} or not re.fullmatch(r'sha256:[0-9a-f]{64}', image_id):
+        raise ValueError('The image must be a Linux amd64 or arm64 build with a valid image ID.')
+    with TemporaryDirectory(prefix='.wordperch-v2-bundle-', dir=destination.absolute().parent) as folder:
+        root = Path(folder)
+        subprocess.run(['docker', 'save', '--output', str(root / 'wordperch-image.tar'), image], check=True)
+        for name in ('compose.yaml', 'compose.tailnet.yaml', 'deploy/tailscale/serve.json', 'deploy/local.env.example'):
+            target = root / name
+            target.parent.mkdir(exist_ok=True, parents=True)
+            shutil.copyfile(ROOT / name, target)
+        compose = root / 'compose.yaml'
+        source = compose.read_text()
+        source, count = re.subn(r'(?m)^    build:\n(?:^      [^\n]*\n)+', '', source, count=1)
+        tag = '${WORDPERCH_IMAGE:-wordperch:v2-development}'
+        if count != 1 or source.count(tag) != 1:
+            raise ValueError('The repository Compose build entry has changed.')
+        compose.write_text(source.replace(tag, image, 1))
+        names = sorted(file.relative_to(root).as_posix() for file in root.rglob('*') if file.is_file())
+        files = {}
+        for name in names:
+            with (root / name).open('rb') as source_file:
+                files[name] = sha256_stream(source_file)
+        (root / 'manifest.json').write_text(json.dumps({
+            'format': 1, 'channel': 'qualification', 'commit': commit, 'platform': platform,
+            'image': image, 'imageId': image_id, 'sha256': files,
+        }, indent=2) + '\n')
+        archive = root / 'bundle.tmp'
+        with archive.open('wb') as file, gzip.GzipFile(filename='', fileobj=file, mode='wb', mtime=0) as compressed:
+            with tarfile.open(mode='w|', fileobj=compressed) as tar:
+                for name in [*names, 'manifest.json']:
+                    tar.add(root / name, arcname=name, filter=normalize)
+        destination.hardlink_to(archive)
+
+
+def normalize(info):
+    info.uid = info.gid = info.mtime = 0
+    info.uname = info.gname = ''
+    info.mode = 0o644
+    return info
+
+
+def sha256_stream(file):
+    digest = sha256()
+    while chunk := file.read(1024 * 1024):
+        digest.update(chunk)
+    return digest.hexdigest()
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 4:
+        raise SystemExit('Usage: ops/package-v2 <image-tag> <commit> <new-bundle.tar.gz>')
+    try:
+        package(sys.argv[1], sys.argv[2], Path(sys.argv[3]))
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        raise SystemExit(str(error))

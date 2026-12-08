@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+if [ "$#" -ne 3 ]; then
+    echo 'Usage: ops/verify-v2-artifact <bundle.tar.gz> <full-source-commit> <sigstore-bundle>' >&2
+    exit 2
+fi
+case "$2" in
+    *[!0-9a-f]*|'') echo 'Supply a full commit SHA.' >&2; exit 2 ;;
+esac
+if [ "${#2}" -ne 40 ]; then
+    echo 'Supply a full commit SHA.' >&2
+    exit 2
+fi
+exec gh attestation verify "$1" --bundle "$3" --repo StevenBuglione/wordperch \
+    --signer-workflow StevenBuglione/wordperch/.github/workflows/v2-qualification.yml \
+    --source-ref refs/heads/v2.0 --source-digest "$2" --deny-self-hosted-runners
