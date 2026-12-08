@@ -178,9 +178,68 @@ def main():
             history = json.loads(db.execute("SELECT history_json FROM legacy_note_receipt").fetchone()[0])
             assert [item["revision"][-1] for item in history] == ["2", "3"]
             assert history[1]["blocks"][0]["text"] == "The bird marks the arrival."
+
+        # Import Markdown-only vault notes, TV boards, and dictation recordings with conflict quarantine.
+        assets_dir = root / "isolated-assets"
+        def apply_assets(expected=None, **changes):
+            selection.write_text(json.dumps({"archiveSha256": review["inventory"]["archiveSha256"], "reader": "reader", **changes}))
+            result = subprocess.run([str(EXEC), "legacy", "apply-assets", str(root / "populated.zip"), str(selection)],
+                                    env=apply_environment, text=True, capture_output=True, timeout=15)
+            if expected:
+                assert result.returncode != 0 and expected in result.stderr, result.stderr
+                return None
+            assert result.returncode == 0, result.stderr
+            return json.loads(result.stdout.strip().splitlines()[-1])
+
+        apply_assets("reviewed V1 archive", archiveSha256="f" * 64)
+        migrated_assets = apply_assets()
+        assert migrated_assets["markdownImported"] == 1
+        assert migrated_assets["markdownConflictQuarantined"] == 1
+        assert migrated_assets["boardsImported"] == 1
+        assert migrated_assets["recordingsImported"] == 1
+        # Replay is strictly idempotent with zero duplicates.
+        assert migrated_assets == apply_assets()
+        # Substituted reader for the same archive is rejected.
+        apply_assets("different reader", reader="other")
+
+        with sqlite3.connect(state / "wordperch.sqlite3") as db:
+            md_rows = db.execute("SELECT vault_path, status FROM legacy_markdown_note ORDER BY vault_path").fetchall()
+            assert len(md_rows) == 2 and {status for _, status in md_rows} == {"imported", "conflict_quarantined"}
+            board_sha = db.execute("SELECT asset_sha256 FROM legacy_board WHERE source_board_id='test-board'").fetchone()[0]
+            assert (assets_dir / "legacy-boards" / f"{board_sha}.bin").is_file()
+            rec_sha, rec_bytes = db.execute("SELECT pcm_sha256, pcm_bytes FROM legacy_recording").fetchone()
+            assert rec_bytes == 16000 and (assets_dir / "legacy-recordings" / f"{rec_sha}.pcm").stat().st_size == 16000
+
+        # Full count reconciliation accounts for 100% of inputs across all categories.
+        rec_out = subprocess.run([str(EXEC), "legacy", "reconcile", str(root / "populated.zip")],
+                                 env=apply_environment, text=True, capture_output=True, timeout=15)
+        assert rec_out.returncode == 0, rec_out.stderr
+        reconciled = json.loads(rec_out.stdout.strip().splitlines()[-1])
+        assert reconciled["totalUnaccounted"] == 0
+        by_cat = {item["category"]: item for item in reconciled["categories"]}
+        assert by_cat["bookmarks"] == {"category": "bookmarks", "total": 2, "imported": 1, "quarantined": 1, "pendingReview": 0, "expired": 0, "unaccounted": 0}
+        assert by_cat["structured_notes"]["imported"] == 1 and by_cat["structured_notes"]["pendingReview"] == 0
+        assert by_cat["markdown_notes"]["imported"] == 1 and by_cat["markdown_notes"]["quarantined"] == 1
+        assert by_cat["boards"]["imported"] == 1
+        assert by_cat["recordings"]["imported"] == 1
+        assert by_cat["display_drafts"]["expired"] == 1
+
+        # Verify restored backup retains migrated bookmark, structured note, Markdown notes, board, and recording.
+        backup_dir = root / "migrated-backup"
+        restored_dir = root / "migrated-restored"
+        subprocess.run([str(EXEC), "backup", "create", str(backup_dir)], env=apply_environment, check=True, capture_output=True, timeout=15)
+        subprocess.run([str(EXEC), "backup", "restore", str(backup_dir), str(restored_dir)], env=apply_environment, check=True, capture_output=True, timeout=15)
+        with sqlite3.connect(restored_dir / "wordperch.sqlite3") as db:
+            assert db.execute("SELECT count(*) FROM reading_checkpoint").fetchone() == (1,)
+            assert db.execute("SELECT count(*) FROM saved_study_note").fetchone() == (1,)
+            assert db.execute("SELECT count(*) FROM legacy_markdown_note").fetchone() == (2,)
+            assert db.execute("SELECT count(*) FROM legacy_board").fetchone() == (1,)
+            assert db.execute("SELECT count(*) FROM legacy_recording").fetchone() == (1,)
+
         assert digest(root / "populated.zip") == original_archive
         print("Reviewed exact bookmark import passed with duplicate, substituted principal, stale and invalid anchor cases.")
         print("Reviewed structured note import preserved the exact quote, revision chain and full original payload without duplicates.")
+        print("Legacy Markdown notes (with conflict quarantine), boards, recordings, backup/restore and zero-unaccounted reconciliation passed.")
     print("V1 snapshot inventory and bookmark dry run verified on early and populated data. Traversal, symlink, CRC and unrelated database refused.")
 
 
