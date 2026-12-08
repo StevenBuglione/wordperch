@@ -142,6 +142,47 @@ class InstallationTest {
         }
     }
 
+    @Test
+    fun fullDatabasePreservesAcceptedWritesAndCanResume() {
+        val store = Store(directory.newFolder("state").toPath(), directory.newFolder("assets").toPath())
+        store.dataSource.connection.use { db ->
+            db.createStatement().use { sql ->
+                sql.execute("CREATE TABLE disk_fixture(value BLOB)")
+                sql.execute("INSERT INTO disk_fixture VALUES (X'01')")
+            }
+        }
+        val failure = assertFailsWith<org.sqlite.SQLiteException> {
+            store.transaction { db ->
+                db.createStatement().use { sql ->
+                    val pages = sql.executeQuery("PRAGMA page_count").use { rows -> check(rows.next()); rows.getInt(1) }
+                    sql.execute("PRAGMA max_page_count=$pages")
+                    sql.execute("INSERT INTO disk_fixture VALUES (X'02')")
+                    sql.execute("INSERT INTO disk_fixture VALUES (zeroblob(1048576))")
+                }
+            }
+        }
+        assertEquals(org.sqlite.SQLiteErrorCode.SQLITE_FULL, failure.resultCode)
+        store.transaction { db ->
+            db.createStatement().use { sql ->
+                sql.executeQuery("SELECT hex(value) FROM disk_fixture").use { rows ->
+                    assertTrue(rows.next())
+                    assertEquals("01", rows.getString(1))
+                    assertFalse(rows.next())
+                }
+                sql.execute("PRAGMA max_page_count=1073741823")
+                sql.execute("INSERT INTO disk_fixture VALUES (X'03')")
+            }
+        }
+        store.dataSource.connection.use { db ->
+            db.createStatement().use { sql ->
+                sql.executeQuery("SELECT count(*) FROM disk_fixture").use { rows ->
+                    assertTrue(rows.next())
+                    assertEquals(2, rows.getInt(1))
+                }
+            }
+        }
+    }
+
     private class TestClock(var now: Instant = Instant.EPOCH) : Clock() {
         override fun getZone(): ZoneId = ZoneOffset.UTC
         override fun withZone(zone: ZoneId): Clock = Clock.fixed(now, zone)
