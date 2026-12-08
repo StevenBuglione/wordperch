@@ -54,6 +54,8 @@ export function DisplayPairing({ api }: { api: URL }) {
       try {
         const response = await send(api, `pairings/${pairing.id}/exchange`, {proof: pairing.proof}, abort.signal)
         if (response.ok) {
+          const nativeDisplay = (window as Window & {WordPerchDisplay?: {storePairing: () => void}}).WordPerchDisplay
+          nativeDisplay?.storePairing()
           setDevice(await response.json() as Device)
           setPairing(undefined)
           return

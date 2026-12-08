@@ -67,6 +67,8 @@ try {
   if (playbackEdition) {
     const tvSession = new URL('display/session', api).href
     const webSession = new URL(`editions/${playbackEdition}/shared-reading`, api).href
+    const ranges = new URL(`editions/${playbackEdition}/read-ranges?href=chapter-1.xhtml`, api).href
+    const priorRanges = (await (await phone.request.get(ranges)).json()).ranges
     const headers = {Origin: readerUrl.origin}
     const stranger = await browser.newContext()
     assert.equal((await stranger.request.get(tvSession)).status(), 401)
@@ -108,8 +110,7 @@ try {
     assert.equal(await tvWord.getAttribute('data-offset'), exact)
     const progress = new URL(`editions/${playbackEdition}/progress`, api).href
     assert.equal((await (await phone.request.get(progress)).json()).offset, Number(exact))
-    const ranges = new URL(`editions/${playbackEdition}/read-ranges?href=chapter-1.xhtml`, api).href
-    assert.deepEqual((await (await phone.request.get(ranges)).json()).ranges, [])
+    assert.deepEqual((await (await phone.request.get(ranges)).json()).ranges, priorRanges)
     await phonePage.getByRole('button', {name: 'Next shared section'}).click()
     await phonePage.waitForFunction(() => document.querySelector('[data-shared-word]')?.getAttribute('data-offset') === '0')
     assert.equal((await (await tv.request.get(tvSession)).json()).href, 'chapter-3.xhtml')

@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.net.Uri
 import android.net.http.SslError
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.SslErrorHandler
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -41,7 +42,7 @@ internal fun displayUrl(value: String): String? {
     return "${candidate.scheme}://${candidate.rawAuthority}$path/reader/?display=1"
 }
 
-@SuppressLint("SetJavaScriptEnabled")
+@SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
 @Composable
 internal fun DisplayWeb(address: String, close: () -> Unit) {
     val context = LocalContext.current
@@ -57,6 +58,10 @@ internal fun DisplayWeb(address: String, close: () -> Unit) {
             settings.allowContentAccess = false
             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+            // A same-origin fetch completes pairing after onPageFinished has fired.
+            addJavascriptInterface(object {
+                @JavascriptInterface fun storePairing() { CookieManager.getInstance().flush() }
+            }, "WordPerchDisplay")
             isFocusableInTouchMode = true
             webViewClient = object : WebViewClient() {
                 private fun allowed(request: WebResourceRequest): Boolean {
