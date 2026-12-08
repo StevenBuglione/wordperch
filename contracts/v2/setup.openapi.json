@@ -907,6 +907,20 @@
         }
       }
     },
+    "/api/v2/editions/{edition}/publication/export": {
+      "parameters": [{"in": "path", "name": "edition", "required": true, "schema": {"type": "string"}}],
+      "get": {
+        "operationId": "exportPublicationMetadata",
+        "responses": {
+          "200": {"description": "Download metadata and the exact verified EPUB identity", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PublicationMetadataExport"}}}},
+          "204": {"description": "Prepare this edition to record package metadata"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/editions/{edition}/study-notes/{note}/history": {
       "parameters": [
         {
@@ -1898,6 +1912,15 @@
         "properties": {
           "title": {"type": ["string","null"]}, "creators": {"type": "array", "items": {"type": "string"}},
           "languages": {"type": "array", "items": {"type": "string"}}, "publisher": {"type": ["string","null"]}
+        }
+      },
+      "PublicationMetadataExport": {
+        "type": "object", "required": ["format", "sourceSha256", "textVersion", "publication"],
+        "properties": {
+          "format": {"const": "wordperch-publication-v1"},
+          "sourceSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "textVersion": {"type": "string"},
+          "publication": {"$ref": "#/components/schemas/PublicationMetadata"}
         }
       },
       "StudyNoteInput": {

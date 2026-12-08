@@ -64,6 +64,11 @@ try {
   await matching.click({timeout: 8000})
   await phonePage.getByRole('heading', {name: 'The Glass Harbor', exact: true}).waitFor()
   await phonePage.getByText('Other Fixture Author', {exact: true}).waitFor()
+  const exportDownload = phonePage.waitForEvent('download')
+  await phonePage.getByRole('link', {name: 'Export publication details'}).click()
+  const publicationExport = await exportDownload
+  assert.equal(publicationExport.suggestedFilename(), 'wordperch-publication.json')
+  assert.deepEqual(JSON.parse(readFileSync(await publicationExport.path(), 'utf8')).publication.creators, ['Other Fixture Author'])
   if (playbackEdition) {
     const tvSession = new URL('display/session', api).href
     const webSession = new URL(`editions/${playbackEdition}/shared-reading`, api).href

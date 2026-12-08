@@ -4,4 +4,6 @@ The existing EPUB preparation path now records the package title, creators, lang
 
 The stock Kavita fixture contains two books with the same title and different creators. The private edition returned its own creator and language. The other reader and an anonymous caller were denied. Chromium verified the creator in the reader before sharing a reading position to TV.
 
-Generated metadata schedules, multi-book selection, editable overrides and import/export remain part of WP-07. The stored fields are an edition-specific source for those workflows.
+The reader can export the verified publication fields as JSON with the original EPUB SHA-256 and text normalization version. The export has the same edition access requirements as the reader, omits installation identifiers and reader data, and contains only the EPUB package fields. Chromium and the stock integration test verified the download filename, exact creator and fingerprint, and denied both anonymous and unauthorized readers.
+
+Generated metadata schedules, multi-book selection, editable overrides and generated metadata exchange remain part of WP-07.

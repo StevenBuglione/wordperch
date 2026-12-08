@@ -548,6 +548,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/editions/{edition}/publication/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+            };
+            cookie?: never;
+        };
+        get: operations["exportPublicationMetadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/editions/{edition}/study-notes/{note}/history": {
         parameters: {
             query?: never;
@@ -1099,6 +1117,13 @@ export interface components {
             creators: string[];
             languages: string[];
             publisher: string | null;
+        };
+        PublicationMetadataExport: {
+            /** @constant */
+            format: "wordperch-publication-v1";
+            sourceSha256: string;
+            textVersion: string;
+            publication: components["schemas"]["PublicationMetadata"];
         };
         StudyNoteInput: {
             /** Format: uuid */
@@ -2319,6 +2344,39 @@ export interface operations {
                 };
             };
             /** @description Prepare this edition to record the package metadata */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    exportPublicationMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Download metadata and the exact verified EPUB identity */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationMetadataExport"];
+                };
+            };
+            /** @description Prepare this edition to record package metadata */
             204: {
                 headers: {
                     [name: string]: unknown;

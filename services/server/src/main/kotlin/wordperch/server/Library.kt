@@ -364,11 +364,21 @@ internal class Library(
 
     suspend fun editionMetadata(token: String?, edition: String): PublicationMetadata? =
         withEdition(token, edition) { db, _ ->
-            db.prepareStatement("SELECT fields FROM edition_metadata WHERE edition_id=?").use {
-                it.setString(1, edition)
-                it.executeQuery().use { rows ->
-                    if (rows.next()) Json.decodeFromString<PublicationMetadata>(rows.getString(1)) else null
-                }
+            publicationPackage(db, edition)?.publication
+        }
+
+    suspend fun exportPublicationMetadata(token: String?, edition: String): PublicationMetadataExport? =
+        withEdition(token, edition) { db, _ -> publicationPackage(db, edition) }
+
+    private fun publicationPackage(db: Connection, edition: String): PublicationMetadataExport? =
+        db.prepareStatement("""
+            SELECT e.source_sha256,e.text_version,m.fields FROM reading_edition e
+            JOIN edition_metadata m ON m.edition_id=e.id WHERE e.id=?
+        """).use {
+            it.setString(1, edition)
+            it.executeQuery().use { rows ->
+                if (rows.next()) PublicationMetadataExport("wordperch-publication-v1", rows.getString(1), rows.getString(2),
+                    Json.decodeFromString<PublicationMetadata>(rows.getString(3))) else null
             }
         }
 

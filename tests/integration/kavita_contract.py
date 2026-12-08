@@ -518,6 +518,14 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             assert publication["languages"] == ["en"]
             wp.request(publication_path, session=cookies["bob"], status=404)
             wp.request(publication_path, status=401)
+            exported, export_headers = wp.request(publication_path + "/export", session=cookies["alice"], binary=True)
+            assert json.loads(exported) == {
+                "format": "wordperch-publication-v1", "sourceSha256": prepared["sourceSha256"],
+                "textVersion": prepared["textVersion"], "publication": publication,
+            }
+            assert export_headers["Content-Disposition"] == "attachment; filename=wordperch-publication.json"
+            wp.request(publication_path + "/export", session=cookies["bob"], status=404)
+            wp.request(publication_path + "/export", status=401)
             assert prepared["editionId"] == same["editionId"]
             assert "resources" not in prepared
             wp.request("books/" + private_id + "/prepare", body={}, session=cookies["bob"], status=404)

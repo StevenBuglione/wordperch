@@ -734,6 +734,17 @@ internal fun Application.wordperch(
                 call.privateResponse()
                 if (data == null) call.respond(HttpStatusCode.NoContent) else call.respond(data)
             }
+            get("/api/v2/editions/{edition}/publication/export") {
+                val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                val edition = requireNotNull(call.parameters["edition"])
+                val data = library.exportPublicationMetadata(call.request.cookies[readerCookie], edition)
+                call.privateResponse()
+                if (data == null) call.respond(HttpStatusCode.NoContent)
+                else {
+                    call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=wordperch-publication.json")
+                    call.respond(data)
+                }
+            }
             get("/api/v2/editions/{edition}/manifest") {
                 val library = setup?.active
                 if (library == null) {

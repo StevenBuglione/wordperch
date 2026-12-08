@@ -156,6 +156,9 @@ internal data class EpubPublication(val resources: List<ReadingResource>, val me
 @Serializable internal data class PublicationMetadata(
     val title: String?, val creators: List<String>, val languages: List<String>, val publisher: String?,
 )
+@Serializable internal data class PublicationMetadataExport(
+    val format: String, val sourceSha256: String, val textVersion: String, val publication: PublicationMetadata,
+)
 
 @Serializable internal data class ReadingResource(val href: String, val text: String, val utf16Length: Int, val textSha256: String)
 @Serializable internal data class ReadingCopy(
