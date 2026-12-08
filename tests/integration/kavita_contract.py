@@ -605,6 +605,14 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             assert len(searched["books"]) == 1 and searched["books"][0]["title"] == "Night Crossing", searched
             filtered, _ = wp.request("books?query=Crossing", session=cookies["alice"])
             assert not filtered["books"], filtered
+            def stored_key():
+                with sqlite3.connect(directory / "wp-state" / "wordperch.sqlite3") as local:
+                    return local.execute("SELECT key_ciphertext FROM library_reader WHERE id=?",
+                                         (profiles["alice"]["id"],)).fetchone()[0]
+            before_sign_in = stored_key()
+            _, another_alice = wp.request("auth/kavita", body={"key": alice_key})
+            assert stored_key() == before_sign_in
+            wp.request("me", session=another_alice)
             key_record = next(item for item in api.call("Account/auth-keys", auth=alice_token) if item["key"] == alice_key)
             expired = api.call("Account/create-auth-key", auth=alice_token, body={
                 "name": "Expired fixture", "keyLength": 32, "expiresUtc": "2000-01-01T00:00:00Z",
@@ -617,6 +625,7 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             wp.request("me", session=cookies["alice"], status=401)
             updated, cookie = wp.request("auth/kavita", body={"key": rotated})
             assert updated["id"] == profiles["alice"]["id"]
+            assert stored_key() != before_sign_in
             wp.request("books", session=cookie)
             wp.request("books", session=cookies["bob"])
             marker = directory / "server-cycle"

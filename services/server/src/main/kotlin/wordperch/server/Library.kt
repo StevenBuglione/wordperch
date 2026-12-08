@@ -90,10 +90,17 @@ internal class Library(
                         if (rows.next()) ExistingReader(rows.getString(1), rows.getString(2), rows.getBytes(3)) else null
                     }
                 }
+                val keyBytes = key.encodeToByteArray()
+                val previousKey = previous?.let { stored ->
+                    try {
+                        cipher.decrypt(stored.encryptedKey, scope(stored.id, account.id))
+                    } catch (_: java.security.GeneralSecurityException) {
+                        null
+                    }
+                }
+                val sameKey = previousKey != null && MessageDigest.isEqual(keyBytes, previousKey)
                 if (previous != null) {
-                    val sameAccount = if (previous.created != null) previous.created == created else MessageDigest.isEqual(
-                        key.encodeToByteArray(), cipher.decrypt(previous.encryptedKey, scope(previous.id, account.id)),
-                    )
+                    val sameAccount = if (previous.created != null) previous.created == created else sameKey
                     if (!sameAccount) throw ReaderFailure("upstream_identity_changed")
                 }
                 if (invitation != null) {
@@ -104,7 +111,7 @@ internal class Library(
                     throw ReaderFailure("reader_admission_closed")
                 }
                 val principal = previous?.id ?: UUID.randomUUID().toString()
-                val payload = cipher.encrypt(key.encodeToByteArray(), scope(principal, account.id))
+                val payload = if (sameKey) checkNotNull(previous).encryptedKey else cipher.encrypt(keyBytes, scope(principal, account.id))
                 db.prepareStatement("DELETE FROM reader_session WHERE expiry<=?").use {
                     it.setLong(1, clock.instant().epochSecond)
                     it.executeUpdate()
