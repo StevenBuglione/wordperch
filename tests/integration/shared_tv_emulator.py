@@ -88,6 +88,8 @@ def check(wp, edition, reader):
         visible("Play shared reading")
         key("KEYCODE_DPAD_CENTER")
         await_state(writer="tv", playing=True)
+        blocked, _ = wp.request(session, session=reader, method="DELETE", status=409)
+        assert blocked["code"] == "shared_writer_busy"
         sleep(2)
         key("KEYCODE_DPAD_CENTER")
         paused = await_state(writer="tv", playing=False)

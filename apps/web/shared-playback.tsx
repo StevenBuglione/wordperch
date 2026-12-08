@@ -46,6 +46,7 @@ export function useSharedPlayback(endpoint: string, actor: Actor, enabled = true
   const [section, setSection] = useState<Section>()
   const [tick, setTick] = useState(() => performance.now())
   const [message, setMessage] = useState('')
+  const [checkpointConflict, setCheckpointConflict] = useState(false)
   const [connectionStatus, setConnectionStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const latest = useRef<Sample | undefined>(undefined)
@@ -67,7 +68,10 @@ export function useSharedPlayback(endpoint: string, actor: Actor, enabled = true
     latest.current = next
     setSample(next)
     setTick(observed)
-    if (!state) setSection(undefined)
+    if (!state) {
+      setSection(undefined)
+      setCheckpointConflict(false)
+    }
   }
 
   useEffect(() => {
@@ -158,8 +162,10 @@ export function useSharedPlayback(endpoint: string, actor: Actor, enabled = true
       if (!result.ok) {
         const error = await result.json().catch(() => ({})) as {code?: string}
         if (error.code === 'shared_checkpoint_conflict') {
+          setCheckpointConflict(true)
           setMessage('Your bookmark changed elsewhere. Close the TV session and reopen the saved position.')
-        } else if (result.status === 409) setMessage('Control or position changed. Try again when the screen updates.')
+        } else if (error.code === 'shared_writer_busy') setMessage('Pause on TV or hand off to web before closing.')
+        else if (result.status === 409) setMessage('Control or position changed. Try again when the screen updates.')
         else setMessage('Could not update shared reading. Check the connection and try again.')
         return false
       }
@@ -170,6 +176,7 @@ export function useSharedPlayback(endpoint: string, actor: Actor, enabled = true
         version.current++
         receive('snapshot' in body ? body.snapshot : body, began)
       }
+      setCheckpointConflict(false)
       return true
     } catch {
       if (alive.current) setMessage('Could not reach WordPerch. Try again.')
@@ -184,7 +191,7 @@ export function useSharedPlayback(endpoint: string, actor: Actor, enabled = true
     if (!snapshot) return
     const useCursor = ['heartbeat', 'pause', 'offer', 'finish', 'speed'].includes(action)
     const input: Command = {epoch: snapshot.epoch, revision: snapshot.revision, operationId: crypto.randomUUID(), action}
-    if (useCursor) input.offset = position(performance.now())?.token?.start ?? snapshot.offset
+    if (useCursor) input.offset = current?.token?.start ?? snapshot.offset
     if (speed !== undefined) input.wpm = speed
     return mutate(route(endpoint, '/commands').href, input, true)
   }
@@ -194,20 +201,20 @@ export function useSharedPlayback(endpoint: string, actor: Actor, enabled = true
   useEffect(() => {
     if (!watching || !writer || !sectionId) return
     const timer = window.setInterval(() => {
-      if (!document.hidden) void latestCommand.current('heartbeat')
+      if (!document.hidden && !checkpointConflict) void latestCommand.current('heartbeat')
     }, heartbeatPeriod)
     return () => window.clearInterval(timer)
-  }, [watching, writer, sectionId, snapshot?.epoch])
+  }, [watching, writer, sectionId, snapshot?.epoch, checkpointConflict])
 
   useEffect(() => {
-    if (!watching || !current?.complete || !snapshot?.playing || !writer || busy) return
+    if (!watching || !current?.complete || !snapshot?.playing || !writer || busy || checkpointConflict) return
     const attempt = `${snapshot.epoch}/${snapshot.revision}`
     if (finishAttempt.current === attempt) return
     finishAttempt.current = attempt
     void command('finish')
-  }, [watching, current?.complete, snapshot?.playing, writer, snapshot?.revision, busy])
+  }, [watching, current?.complete, snapshot?.playing, writer, snapshot?.revision, busy, checkpointConflict])
 
-  return {snapshot, current, writer, leaseValid, message: message || connectionStatus, busy, command,
+  return {snapshot, current, writer, leaseValid, message: message || connectionStatus, busy, command, checkpointConflict,
     start: (input: components['schemas']['SharedStart']) => mutate(endpoint, input),
     stop: () => mutate(endpoint)}
 }
@@ -218,7 +225,7 @@ export function SharedPlaybackPanel({playback, actor, onClose}: {playback: Playb
   const {snapshot, current, writer, leaseValid, command, busy, message} = playback
   const [speed, setSpeed] = useState(String(snapshot?.wpm ?? ''))
   const action = useRef<HTMLButtonElement>(null)
-  const canPlay = Boolean(current?.token && writer && !snapshot?.pending)
+  const canPlay = Boolean(current?.token && writer && !snapshot?.pending && !playback.checkpointConflict)
   const takeControl = snapshot?.pending === actor || actor === 'web' && !leaseValid
   useEffect(() => { setSpeed(String(snapshot?.wpm ?? '')) }, [snapshot?.wpm])
   useEffect(() => { if (actor === 'tv') action.current?.focus() }, [actor, takeControl, canPlay, snapshot?.playing])
@@ -244,7 +251,8 @@ export function SharedPlaybackPanel({playback, actor, onClose}: {playback: Playb
       </>}
       {writer && snapshot.pending && <Button label="Cancel handoff" variant="secondary" isDisabled={busy}
         onClick={() => void command('cancel_offer')} />}
-      {onClose && <Button label="Close shared reading" variant="ghost" isDisabled={busy} onClick={onClose} />}
+      {onClose && (writer || !snapshot.playing || playback.checkpointConflict) &&
+        <Button label="Close shared reading" variant="ghost" isDisabled={busy} onClick={onClose} />}
     </HStack>
     {writer && snapshot.pending && <Text role="status">Paused at this word. Waiting for the other screen to take control.</Text>}
     {canPlay && !snapshot.playing && (actor === 'tv' ? <HStack gap={2}>

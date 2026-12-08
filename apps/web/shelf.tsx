@@ -506,27 +506,28 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
 
   if (copy && reader) {
     if (!offline && startingShared && !sectionPending && !speedReading) {
+      async function closeSharedReading(activeCopy: Copy & {sections: OpenSection[]}) {
+        if (shared.writer && shared.snapshot?.playing && !shared.checkpointConflict && !await shared.command('pause')) return
+        if (!await shared.stop()) return
+        setStartingShared(false)
+        try {
+          const saved = await fetch(new URL(`editions/${encodeURIComponent(activeCopy.editionId)}/progress`, api),
+            {signal: AbortSignal.timeout(5000)})
+          if (saved.status !== 200) return
+          const position = await saved.json() as Checkpoint
+          const next = activeCopy.sections.findIndex(section => section.href === position.href)
+          if (next < 0) return
+          setCheckpoint(position)
+          await showSection(next, position.offset)
+        } catch { setSaveStatus('Could not reload your saved position.') }
+      }
       return <Section><VStack gap={4}>
         <Button label="Back to the book" variant="ghost" isDisabled={shared.busy} onClick={() => {
           if (shared.writer && shared.snapshot?.playing) {
             void shared.command('pause')?.then(paused => { if (paused) setStartingShared(false) })
           } else setStartingShared(false)
         }} />
-        <SharedPlaybackPanel playback={shared} actor="web" onClose={() => {
-          void shared.stop().then(async stopped => {
-            if (!stopped) return
-            setStartingShared(false)
-            try {
-              const saved = await fetch(new URL(`editions/${encodeURIComponent(copy.editionId)}/progress`, api))
-              if (saved.status !== 200) return
-              const position = await saved.json() as Checkpoint
-              const next = copy.sections.findIndex(section => section.href === position.href)
-              if (next < 0) return
-              setCheckpoint(position)
-              await showSection(next, position.offset)
-            } catch { setSaveStatus('Could not reload your saved position.') }
-          })
-        }} />
+        <SharedPlaybackPanel playback={shared} actor="web" onClose={() => void closeSharedReading(copy)} />
         {!shared.snapshot && <Text role="status">{shared.message || (shared.busy ? 'Connecting to TV…' : 'Shared reading has ended or is unavailable.')}</Text>}
       </VStack></Section>
     }

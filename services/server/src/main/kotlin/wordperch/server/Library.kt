@@ -435,6 +435,11 @@ internal class Library(
         withContext(Dispatchers.IO) {
             store.transaction { db ->
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val access = webSharedAccess(db, edition, grant.session, clock.millis())
+                if (access != null) {
+                    val snapshot = sharedSnapshot(db, access, clock.millis(), sharedBoot)
+                    if (snapshot.writer == "tv" && snapshot.playing) throw ReaderFailure("shared_writer_busy")
+                }
                 db.prepareStatement("DELETE FROM shared_reading WHERE owner_session=? AND edition_id=?").use {
                     it.setBytes(1, grant.session)
                     it.setString(2, edition)
