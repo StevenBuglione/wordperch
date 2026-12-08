@@ -29,3 +29,7 @@ gh attestation verify wordperch-v2-linux-amd64.tar.gz \
 ```
 
 Extract the verified bundle into a new directory, run `docker load --input wordperch-image.tar`, then `docker compose up --no-build -d --wait`. Match the loaded image ID to `manifest.json`. External Kavita uses the URL and Auth Key entered during owner setup. For managed Kavita, point `KAVITA_BOOKS` at your EPUBs and start the `kavita` profile before setup. The accompanying tailnet override still requires independent enrollment. The qualification bundles expire from GitHub Actions and are separate from the stable release channel. [GitHub CLI attestation verification](https://cli.github.com/manual/gh_attestation_verify)
+
+## Upgrade and isolated rollback drill
+
+`./ops/verify upgrade-restore <previous-image> <candidate-image>` runs a disposable old-image install, takes an online snapshot, migrates the live volume, and verifies the owner session and a new recovery. It restores the earlier snapshot into a separate volume, starts the old image, verifies that newer sessions cannot access it and reopens the newer installation to check that its accepted changes remain intact. The first drill passed from SQLite schema 16 to 20. It used two local amd64 images and distinct fixture volumes. Automatic rollback, post-write reconciliation, disk failures and a second operator host still need separate drills.

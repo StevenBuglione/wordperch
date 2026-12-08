@@ -43,7 +43,10 @@ jobs:
           container=$(docker run --rm -d -p 127.0.0.1::8785 "$image")
           trap 'docker stop "$container"' EXIT
           address=$(docker port "$container" 8785/tcp)
-          curl --silent --show-error --fail --retry 20 --retry-connrefused --retry-delay 1 "http://$address/health/ready"
+          if ! curl --silent --show-error --fail --retry 20 --retry-all-errors --retry-delay 1 --max-time 3 "http://$address/health/ready"; then
+            docker logs "$container"
+            exit 1
+          fi
       - name: Package the distributable
         env:
           WP_ARCH: ${{ matrix.architecture }}

@@ -17,12 +17,16 @@ case "${1:-}" in
     legacy-inventory)
         exec python3 tests/integration/legacy_inventory.py
         ;;
+    upgrade-restore)
+        shift
+        exec python3 tests/integration/upgrade_restore.py "$@"
+        ;;
     release-matrix)
         shift
         exec python3 ops/release-matrix "$@"
         ;;
     *)
-        printf 'Usage: %s {fixture-parity|kavita-contract|install|legacy-inventory|release-matrix}\n' "$0" >&2
+        printf 'Usage: %s {fixture-parity|kavita-contract|install|legacy-inventory|upgrade-restore|release-matrix}\n' "$0" >&2
         exit 2
         ;;
 esac
