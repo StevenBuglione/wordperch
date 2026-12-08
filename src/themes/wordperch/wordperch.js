@@ -31,10 +31,10 @@ export const wordperchTheme = {
     "--font-size-3xl": "1.8125rem",
     "--font-size-4xl": "2.1875rem",
     "--font-size-5xl": "2.625rem",
-    "--text-heading-1-size": "clamp(1.25rem, 1.8vw, 1.85rem)",
+    "--text-heading-1-size": "clamp(1.25rem, 1.75vw, 1.75rem)",
     "--text-heading-1-weight": "var(--font-weight-semibold)",
     "--text-heading-1-leading": "1.3333",
-    "--text-heading-2-size": "clamp(1.125rem, 1.5vw, 1.625rem)",
+    "--text-heading-2-size": "clamp(1.125rem, 1.5vw, 1.5rem)",
     "--text-heading-2-weight": "var(--font-weight-semibold)",
     "--text-heading-2-leading": "1.4",
     "--text-heading-3-size": "var(--font-size-lg)",
@@ -52,9 +52,9 @@ export const wordperchTheme = {
     "--text-body-size": "var(--font-size-base)",
     "--text-body-weight": "var(--font-weight-normal)",
     "--text-body-leading": "1.4286",
-    "--text-large-size": "clamp(1.0625rem, 1.45vw, 1.5rem)",
+    "--text-large-size": "clamp(1.0625rem, 1.45vw, 1.45rem)",
     "--text-large-weight": "var(--font-weight-semibold)",
-    "--text-large-leading": "1.45",
+    "--text-large-leading": "1.42",
     "--text-label-size": "var(--font-size-base)",
     "--text-label-weight": "var(--font-weight-medium)",
     "--text-label-leading": "1.4286",
@@ -64,14 +64,14 @@ export const wordperchTheme = {
     "--text-supporting-size": "var(--font-size-sm)",
     "--text-supporting-weight": "var(--font-weight-normal)",
     "--text-supporting-leading": "1.6667",
-    "--text-display-1-size": "clamp(2.75rem, 5.5vw, 5.5rem)",
+    "--text-display-1-size": "clamp(2.75rem, 5.4vw, 5.25rem)",
     "--text-display-1-weight": "400",
-    "--text-display-1-leading": "1.02",
-    "--text-display-2-size": "clamp(3.25rem, 8.5vw, 9.5rem)",
-    "--text-display-2-weight": "600",
+    "--text-display-1-leading": "1.0",
+    "--text-display-2-size": "clamp(3.25rem, 8.2vw, 9rem)",
+    "--text-display-2-weight": "700",
     "--text-display-2-leading": "1.05",
-    "--text-display-3-size": "clamp(1.75rem, 3.2vw, 3.25rem)",
-    "--text-display-3-weight": "600",
+    "--text-display-3-size": "clamp(1.75rem, 3.2vw, 3.1rem)",
+    "--text-display-3-weight": "700",
     "--text-display-3-leading": "1.1",
     "--duration-fast-min": "95ms",
     "--duration-fast": "125ms",
@@ -114,24 +114,24 @@ export const wordperchTheme = {
     "--color-syntax-diff-header": "transparent",
     "--color-syntax-added-marker": "var(--color-syntax-punctuation)",
     "--color-syntax-removed-marker": "var(--color-syntax-punctuation)",
-    "--color-background-surface": "light-dark(#ffffff, #121317)",
-    "--color-background-body": "light-dark(#f5f5f7, #0b0c0e)",
-    "--color-background-card": "light-dark(#ffffff, #1a1b20)",
-    "--color-background-popover": "light-dark(#ffffff, #1f2025)",
-    "--color-background-muted": "light-dark(#ececf0, #17181c)",
-    "--color-accent": "light-dark(#1d1d1f, #f5f5f7)",
-    "--color-accent-muted": "light-dark(#e8e8ed, #2a2b31)",
+    "--color-background-surface": "light-dark(#ffffff, #121B20)",
+    "--color-background-body": "light-dark(#f5f5f7, #0C1015)",
+    "--color-background-card": "light-dark(#ffffff, #192129)",
+    "--color-background-popover": "light-dark(#ffffff, #192129)",
+    "--color-background-muted": "light-dark(#ececf0, #151E26)",
+    "--color-accent": "light-dark(#152023, #F0F6F7)",
+    "--color-accent-muted": "light-dark(#e2f3ef, #1F3139)",
     "--color-neutral": "light-dark(#0000000F, #ffffff1A)",
     "--color-overlay": "light-dark(#00000080, #000000CC)",
     "--color-overlay-hover": "light-dark(#0000000D, #ffffff0D)",
     "--color-overlay-pressed": "light-dark(#0000001A, #ffffff1A)",
-    "--color-text-primary": "light-dark(#1d1d1f, #f5f5f7)",
-    "--color-text-secondary": "light-dark(#5f5f66, #a1a1a8)",
+    "--color-text-primary": "light-dark(#152023, #F7F9FA)",
+    "--color-text-secondary": "light-dark(#4d5d66, #C0CCD1)",
     "--color-text-disabled": "light-dark(#919191, #525252)",
-    "--color-text-accent": "light-dark(#8a6a3b, #dfcaab)",
+    "--color-text-accent": "light-dark(#196b5e, #A2E0D2)",
     "--color-on-dark": "#ffffff",
     "--color-on-light": "#111111",
-    "--color-on-accent": "light-dark(#ffffff, #111214)",
+    "--color-on-accent": "light-dark(#ffffff, #102026)",
     "--color-on-success": "light-dark(#ffffff, #111111)",
     "--color-on-error": "light-dark(#ffffff, #111111)",
     "--color-on-warning": "#111111",
@@ -146,7 +146,7 @@ export const wordperchTheme = {
     "--color-on-success-muted": "light-dark(#00490b, #90ca90)",
     "--color-on-warning-muted": "light-dark(#4b3900, #eec448)",
     "--color-on-error-muted": "light-dark(#76000c, #ffaea7)",
-    "--color-icon-accent": "light-dark(#8a6a3b, #dfcaab)",
+    "--color-icon-accent": "light-dark(#196b5e, #A2E0D2)",
     "--color-icon-primary": "light-dark(#000000, #ffffff)",
     "--color-icon-secondary": "light-dark(#6a6a6a, #9e9e9e)",
     "--color-icon-disabled": "light-dark(#919191, #525252)",
@@ -156,9 +156,9 @@ export const wordperchTheme = {
     "--color-success-muted": "light-dark(#bce0bb, #90ca903D)",
     "--color-error-muted": "light-dark(#ffc4be, #ff98903D)",
     "--color-warning-muted": "light-dark(#fae19e, #e2b6233D)",
-    "--color-border": "light-dark(#e2e2e7, #25262b)",
-    "--color-border-emphasized": "light-dark(#d2d2d8, #34353b)",
-    "--color-border-control": "light-dark(#c7c7cd, #3d3e44)",
+    "--color-border": "light-dark(#dce3e6, #26313B)",
+    "--color-border-emphasized": "light-dark(#c5d0d6, #38424B)",
+    "--color-border-control": "light-dark(#b6c4cc, #38424B)",
     "--color-skeleton": "light-dark(#d4d4d4, #525252)",
     "--color-shadow": "light-dark(#0000001A, #0000004D)",
     "--color-tint-hover": "light-dark(#000000, #ffffff)",
@@ -324,7 +324,7 @@ export const wordperchTheme = {
         "lineHeight": "var(--text-label-leading)",
         "letterSpacing": "0.16em",
         "textTransform": "uppercase",
-        "fontWeight": "650"
+        "fontWeight": "700"
       },
       "type:code": {
         "fontFamily": "var(--font-family-code)",
@@ -346,7 +346,7 @@ export const wordperchTheme = {
         "fontFamily": "var(--font-family-heading)",
         "fontSize": "var(--text-display-2-size)",
         "lineHeight": "var(--text-display-2-leading)",
-        "letterSpacing": "-0.035em"
+        "letterSpacing": "-0.03em"
       },
       "type:display-3": {
         "fontFamily": "var(--font-family-heading)",
@@ -387,35 +387,35 @@ export const wordperchTheme = {
       },
       "base": {
         "borderRadius": "9999px",
-        "fontWeight": "600",
+        "fontWeight": "650",
         "transitionProperty": "transform, background-color, color, box-shadow",
         "transitionDuration": "160ms",
         "--button-focus-offset": "4px",
         ":focus-visible": {
-          "backgroundColor": "light-dark(#1d1d1f, #f5f5f7)",
-          "color": "light-dark(#ffffff, #111214)",
+          "backgroundColor": "light-dark(#152023, #F0F6F7)",
+          "color": "light-dark(#ffffff, #102026)",
           "transform": "scale(1.06)",
-          "boxShadow": "0 18px 40px rgba(0,0,0,0.45)"
+          "boxShadow": "0 18px 40px rgba(0,0,0,0.55)"
         }
       },
       "variant:primary": {
-        "backgroundColor": "light-dark(#1d1d1f, #f5f5f7)",
-        "color": "light-dark(#ffffff, #111214)"
+        "backgroundColor": "light-dark(#152023, #F0F6F7)",
+        "color": "light-dark(#ffffff, #102026)"
       },
       "variant:secondary": {
-        "backgroundColor": "light-dark(rgba(0,0,0,0.06), rgba(255,255,255,0.12))",
+        "backgroundColor": "light-dark(rgba(21,32,35,0.08), rgba(25,33,41,0.9))",
         "color": "var(--color-text-primary)",
         "borderColor": "transparent",
         ":focus-visible": {
-          "backgroundColor": "light-dark(#1d1d1f, #f5f5f7)",
-          "color": "light-dark(#ffffff, #111214)"
+          "backgroundColor": "light-dark(#152023, #F0F6F7)",
+          "color": "light-dark(#ffffff, #102026)"
         }
       },
       "variant:ghost": {
         "color": "var(--color-text-secondary)",
         ":focus-visible": {
-          "backgroundColor": "light-dark(#1d1d1f, #f5f5f7)",
-          "color": "light-dark(#ffffff, #111214)"
+          "backgroundColor": "light-dark(#152023, #F0F6F7)",
+          "color": "light-dark(#ffffff, #102026)"
         }
       }
     },
@@ -511,7 +511,7 @@ export const wordperchTheme = {
     "card": {
       "base": {
         "padding": "var(--spacing-3)",
-        "borderRadius": "24px"
+        "borderRadius": "20px"
       },
       "variant:blue": {
         "--color-text-secondary": "light-dark(#474747, #b9b9b9)"
@@ -544,13 +544,25 @@ export const wordperchTheme = {
     "section": {
       "base": {
         "padding": "var(--spacing-3)",
-        "borderRadius": "24px"
+        "borderRadius": "20px"
       }
     },
     "top-nav": {
       "base": {
-        "backgroundColor": "light-dark(rgba(245,245,247,0.9), rgba(11,12,14,0.92))",
+        "backgroundColor": "light-dark(rgba(245,245,247,0.9), rgba(12,16,21,0.92))",
         "borderColor": "var(--color-border)"
+      }
+    },
+    "clickable-card": {
+      "base": {
+        "borderRadius": "14px",
+        "overflow": "hidden",
+        "transitionProperty": "transform, box-shadow",
+        "transitionDuration": "180ms",
+        ":focus-visible": {
+          "transform": "scale(1.05)",
+          "boxShadow": "0 22px 48px rgba(0,0,0,0.65)"
+        }
       }
     }
   },

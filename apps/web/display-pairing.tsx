@@ -10,6 +10,7 @@ import { TopNav } from '@astryxdesign/core/TopNav'
 import { focusParts } from '../../src/focus'
 import { qrSvgDataUri } from './qr-svg'
 import { SharedPlaybackPanel, useSharedPlayback } from './shared-playback'
+import { TvCinema } from './tv-cinema'
 import type { components } from './setup.generated'
 
 type Pairing = components['schemas']['DisplayCode']
@@ -210,6 +211,9 @@ export function DisplayPairing({ api }: { api: URL }) {
   }
 
   const [before, focus, after] = focusParts(reading?.word ?? '')
+  if (!checking && device && !shared.snapshot && !reading) {
+    return <TvCinema api={api} deviceName={device.name} statusMessage={shared.message} onDisconnect={() => void disconnect()} />
+  }
   const navStatus = checking
     ? <HStack gap={2} vAlign="center"><Spinner size="sm" /><Text type="supporting" color="secondary">Connecting…</Text></HStack>
     : device && shared.snapshot

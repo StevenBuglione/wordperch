@@ -202,6 +202,11 @@ def check(wp, edition, reader):
         # Open the scanned QR URL in a real phone browser context and complete one-tap approval.
         _approve_qr_via_browser(scanned_url, reader)
         visible("Display connected")
+        home_shot = os.environ.get("WORDPERCH_TEST_HOME_SCREENSHOT")
+        if home_shot:
+            visible("Your library")
+            sleep(1.0)
+            Path(home_shot).write_bytes(subprocess.check_output([*adb, "exec-out", "screencap", "-p"], timeout=15))
         devices, _ = wp.request("devices", session=reader)
         assert devices, "No paired display registered after QR approval"
         device_id = devices[-1]["id"]

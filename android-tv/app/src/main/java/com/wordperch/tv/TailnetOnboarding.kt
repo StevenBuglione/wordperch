@@ -38,13 +38,13 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 
-private val CinemaBgTop = Color(0xff0b0c0e)
-private val CinemaBgBottom = Color(0xff14161b)
-private val CinemaCardBg = Color(0xff191b20)
-private val CinemaBorder = Color(0xff2d2f36)
-private val CinemaInk = Color(0xfff5f5f7)
-private val CinemaMuted = Color(0xffa1a1a8)
-private val CinemaAccent = Color(0xffdfcaab)
+private val CinemaBgTop = Color(0xff0c1015)
+private val CinemaBgBottom = Color(0xff121b20)
+private val CinemaCardBg = Color(0xff192129)
+private val CinemaBorder = Color(0xff38424b)
+private val CinemaInk = Color(0xfff7f9fa)
+private val CinemaMuted = Color(0xffc0ccd1)
+private val CinemaAccent = Color(0xffa2e0d2)
 
 @Composable
 internal fun TailnetOnboarding(

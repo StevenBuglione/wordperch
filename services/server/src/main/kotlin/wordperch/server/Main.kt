@@ -521,6 +521,53 @@ internal fun Application.wordperch(
                 call.privateResponse()
                 if (reading == null) call.respond(HttpStatusCode.NoContent) else call.respond(reading)
             }
+            get("/api/v2/display/home") {
+                val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches)
+                    ?: throw ReaderFailure("sign_in_required")
+                val query = call.request.queryParameters["query"].orEmpty()
+                call.privateResponse()
+                call.respond(library.displayHome(token, query))
+            }
+            get("/api/v2/display/covers/{id}") {
+                val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches)
+                    ?: throw ReaderFailure("sign_in_required")
+                val id = call.parameters["id"] ?: throw ReaderFailure("book_not_found")
+                val cover = library.displayCover(token, id)
+                call.privateResponse()
+                call.respondBytes(cover.bytes, ContentType.parse(cover.type))
+            }
+            post("/api/v2/display/books/{id}/open") {
+                if (!call.trustedMutation(config)) return@post
+                val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches)
+                    ?: throw ReaderFailure("sign_in_required")
+                val id = call.parameters["id"] ?: throw ReaderFailure("book_not_found")
+                call.privateResponse()
+                call.respond(library.openDisplayBook(token, id))
+            }
+            get("/api/v2/display/editions/{edition}/section") {
+                val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches)
+                    ?: throw ReaderFailure("sign_in_required")
+                val edition = call.parameters["edition"] ?: throw ReaderFailure("book_not_found")
+                val href = call.request.queryParameters["href"]?.takeIf { it.isNotBlank() }
+                    ?: throw ReaderFailure("invalid_display_request")
+                call.privateResponse()
+                call.respond(library.displaySection(token, edition, href))
+            }
+            put("/api/v2/display/editions/{edition}/progress") {
+                if (!call.trustedMutation(config)) return@put
+                val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches)
+                    ?: throw ReaderFailure("sign_in_required")
+                val edition = call.parameters["edition"] ?: throw ReaderFailure("book_not_found")
+                val input = call.sourceRequest<DisplayProgressSave>("invalid_display_request") ?: return@put
+                library.saveDisplayProgress(token, edition, input)
+                call.privateResponse()
+                call.respond(HttpStatusCode.NoContent)
+            }
             route("/api/v2/display/session") { sharedPlaybackRoutes(config, false) { setup?.active } }
             delete("/api/v2/display") {
                 if (!call.trustedMutation(config)) return@delete

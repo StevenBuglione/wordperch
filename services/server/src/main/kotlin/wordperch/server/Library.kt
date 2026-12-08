@@ -429,6 +429,184 @@ internal class Library(
         }
     }
 
+    private suspend fun displayGrant(token: String?): Pair<DisplayDevice, Grant> {
+        if (token == null || !Regex("[A-Za-z0-9_-]{43}").matches(token)) throw ReaderFailure("sign_in_required")
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                val now = clock.instant().epochSecond
+                db.prepareStatement("""
+                    SELECT d.id, d.name, d.expires_at, r.id, r.upstream_id, r.name, r.key_ciphertext, r.upstream_created_utc
+                    FROM display_device d
+                    JOIN library_reader r ON r.id = d.principal_id
+                    JOIN library_active_source a ON a.connection_id = r.connection_id
+                    WHERE d.verifier = ? AND d.expires_at > ? AND r.active = 1 AND a.connection_id = ?
+                """).use {
+                    it.setBytes(1, verifier(token))
+                    it.setLong(2, now)
+                    it.setString(3, connection)
+                    it.executeQuery().use { rows ->
+                        if (!rows.next()) throw ReaderFailure("sign_in_required")
+                        val device = DisplayDevice(rows.getString(1), rows.getString(2), rows.getLong(3))
+                        val grant = Grant(rows.getString(4), rows.getInt(5), rows.getString(6), rows.getBytes(7), null, rows.getString(8))
+                        device to grant
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun displayHome(token: String?, query: String): DisplayCinemaHome {
+        val (device, grant) = displayGrant(token)
+        val trimmed = query.trim()
+        val upstream = withUpstream(grant) { key, libraries, account ->
+            val rows = when {
+                libraries.isEmpty() -> emptyList()
+                trimmed.isEmpty() -> kavita.series(key, 1, 48).rows.filter { it.libraryId in libraries }
+                else -> kavita.search(key, trimmed).filter { it.libraryId in libraries }.take(48)
+            }
+            Triple(libraries, rows, account.canDownload())
+        }
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val paired = upstream.second.map { row ->
+                    val sid = seriesId(db, row.id)
+                    Triple(sid, row.name, upstream.first.getValue(row.libraryId))
+                }
+                val summaries = loadEditionSummaries(db, grant.id, paired.map { it.first })
+                val books = paired.map { (sid, title, libName) ->
+                    val summary = summaries[sid]
+                    DisplayCinemaBook(
+                        id = sid,
+                        title = title,
+                        library = libName,
+                        author = summary?.author,
+                        editionId = summary?.editionId,
+                        sectionHref = summary?.sectionHref,
+                        progressPercent = summary?.progressPercent ?: 0,
+                        coverPath = "display/covers/$sid",
+                    )
+                }
+                val featured = books.firstOrNull { summaries[it.id]?.hasCheckpoint == true } ?: books.firstOrNull()
+                val notes = loadDisplayNotes(db, grant.id)
+                val boards = loadDisplayBoards(db, grant.id)
+                DisplayCinemaHome(
+                    deviceName = device.name,
+                    readerName = grant.name,
+                    canRead = upstream.third,
+                    featured = featured,
+                    books = books,
+                    notes = notes,
+                    boards = boards,
+                )
+            }
+        }
+    }
+
+    suspend fun displayCover(token: String?, id: String): Cover {
+        val (_, grant) = displayGrant(token)
+        return withBook(grant, id) { key, row, _, _ -> kavita.cover(key, row.id) }
+    }
+
+    suspend fun openDisplayBook(token: String?, id: String): DisplayBookOpen {
+        val (_, grant) = displayGrant(token)
+        val copy = prepareForGrant(grant, id)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val sections = ArrayList<DisplaySectionInfo>()
+                var idx = 0
+                db.prepareStatement("SELECT href, LENGTH(text) FROM reading_resource WHERE edition_id=? ORDER BY rowid").use { stmt ->
+                    stmt.setString(1, copy.editionId)
+                    stmt.executeQuery().use { rows ->
+                        while (rows.next()) {
+                            sections.add(DisplaySectionInfo(rows.getString(1), idx++, rows.getInt(2)))
+                        }
+                    }
+                }
+                val checkpoint = db.prepareStatement("SELECT href, utf16_offset FROM reading_checkpoint WHERE principal_id=? AND edition_id=?").use { stmt ->
+                    stmt.setString(1, grant.id)
+                    stmt.setString(2, copy.editionId)
+                    stmt.executeQuery().use { rows -> if (rows.next()) rows.getString(1) to rows.getInt(2) else null }
+                }
+                val firstNonEmpty = sections.firstOrNull { it.length > 0 } ?: sections.firstOrNull()
+                    ?: throw ReaderFailure("book_not_found")
+                val targetHref = checkpoint?.first?.takeIf { h -> sections.any { it.href == h } } ?: firstNonEmpty.href
+                val targetOffset = if (checkpoint?.first == targetHref) checkpoint.second else 0
+                val content = db.prepareStatement("SELECT text, sha256 FROM reading_resource WHERE edition_id=? AND href=?").use { stmt ->
+                    stmt.setString(1, copy.editionId)
+                    stmt.setString(2, targetHref)
+                    stmt.executeQuery().use { rows ->
+                        if (!rows.next()) throw ReaderFailure("book_not_found")
+                        rows.getString(1) to rows.getString(2)
+                    }
+                }
+                val author = db.prepareStatement("SELECT fields FROM edition_metadata WHERE edition_id=?").use { stmt ->
+                    stmt.setString(1, copy.editionId)
+                    stmt.executeQuery().use { rows ->
+                        if (!rows.next()) null else runCatching {
+                            Json.parseToJsonElement(rows.getString(1)).let { el ->
+                                (el as? kotlinx.serialization.json.JsonObject)?.get("creators")
+                                    ?.let { it as? kotlinx.serialization.json.JsonArray }
+                                    ?.firstOrNull()?.let { it as? kotlinx.serialization.json.JsonPrimitive }?.content
+                            }
+                        }.getOrNull()
+                    }
+                }
+                DisplayBookOpen(
+                    editionId = copy.editionId,
+                    title = copy.title,
+                    author = author,
+                    href = targetHref,
+                    offset = targetOffset.coerceIn(0, content.first.length),
+                    sections = sections,
+                    text = content.first,
+                    sha256 = content.second,
+                )
+            }
+        }
+    }
+
+    suspend fun displaySection(token: String?, edition: String, href: String): DisplaySectionContent {
+        val (_, grant) = displayGrant(token)
+        return withEdition(grant, edition) { db, _ ->
+            db.prepareStatement("SELECT text, sha256 FROM reading_resource WHERE edition_id=? AND href=?").use { stmt ->
+                stmt.setString(1, edition)
+                stmt.setString(2, href)
+                stmt.executeQuery().use { rows ->
+                    if (!rows.next()) throw ReaderFailure("book_not_found")
+                    DisplaySectionContent(href, rows.getString(1), rows.getString(2))
+                }
+            }
+        }
+    }
+
+    suspend fun saveDisplayProgress(token: String?, edition: String, input: DisplayProgressSave) {
+        val (_, grant) = displayGrant(token)
+        withEdition(grant, edition) { db, user ->
+            val maxLen = db.prepareStatement("SELECT LENGTH(text) FROM reading_resource WHERE edition_id=? AND href=?").use { stmt ->
+                stmt.setString(1, edition)
+                stmt.setString(2, input.href)
+                stmt.executeQuery().use { rows -> if (rows.next()) rows.getInt(1) else throw ReaderFailure("book_not_found") }
+            }
+            val safeOffset = input.offset.coerceIn(0, maxLen)
+            db.prepareStatement("""
+                INSERT INTO reading_checkpoint(principal_id, edition_id, href, utf16_offset, revision)
+                VALUES(?, ?, ?, ?, 1)
+                ON CONFLICT(principal_id, edition_id) DO UPDATE SET
+                    href = excluded.href,
+                    utf16_offset = excluded.utf16_offset,
+                    revision = reading_checkpoint.revision + 1
+            """).use { stmt ->
+                stmt.setString(1, user)
+                stmt.setString(2, edition)
+                stmt.setString(3, input.href)
+                stmt.setInt(4, safeOffset)
+                stmt.executeUpdate()
+            }
+        }
+    }
+
     suspend fun startSharedPlayback(token: String?, edition: String, input: SharedStart): SharedSnapshot {
         val grant = grant(token)
         return withNamedEdition(grant, edition) { db, user, title ->
