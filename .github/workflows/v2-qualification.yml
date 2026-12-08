@@ -21,8 +21,10 @@ jobs:
         include:
           - architecture: amd64
             runner: ubuntu-24.04
+            syft_sha256: ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b
           - architecture: arm64
             runner: ubuntu-24.04-arm
+            syft_sha256: 8efe605309c98798e1ee0cffdcf8c05ca26819b4cd44c0b03650f1e963e9bdb6
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     permissions:
@@ -50,9 +52,18 @@ jobs:
       - name: Package the distributable
         env:
           WP_ARCH: ${{ matrix.architecture }}
+          SYFT_VERSION: 1.57.2
+          SYFT_SHA256: ${{ matrix.syft_sha256 }}
+          SYFT_CHECK_FOR_APP_UPDATE: 'false'
         run: |
+          scanner_dir=$(mktemp -d)
+          scanner_archive="$scanner_dir/syft.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --output "$scanner_archive" \
+            "https://github.com/anchore/syft/releases/download/v$SYFT_VERSION/syft_${SYFT_VERSION}_linux_$WP_ARCH.tar.gz"
+          printf '%s  %s\n' "$SYFT_SHA256" "$scanner_archive" | sha256sum -c -
+          tar -xzf "$scanner_archive" -C "$scanner_dir" syft
           image="wordperch:qualification-${GITHUB_SHA:0:12}"
-          ./ops/package-v2 "$image" "$GITHUB_SHA" "wordperch-v2-linux-$WP_ARCH.tar.gz"
+          ./ops/package-v2 "$image" "$GITHUB_SHA" "wordperch-v2-linux-$WP_ARCH.tar.gz" "$scanner_dir/syft"
       - name: Attest the exact install bundle
         id: provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -91,6 +102,9 @@ jobs:
           cd "$fixture"
           export WORDPERCH_HOST_PORT=18875
           trap 'docker compose -p wp-qualification down --volumes' EXIT
+          inventory_hash=$(jq -er '.sha256["wordperch.spdx.json"]' manifest.json)
+          printf '%s  wordperch.spdx.json\n' "$inventory_hash" | sha256sum -c -
+          jq -e '.spdxVersion == "SPDX-2.3" and (.packages | length > 0)' wordperch.spdx.json
           docker compose -p wp-qualification up --no-build --pull never -d --wait --wait-timeout 90
           curl -fsS "http://127.0.0.1:$WORDPERCH_HOST_PORT/health/ready"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

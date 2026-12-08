@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def package(image, commit, destination):
+def package(image, commit, destination, scanner=None):
     if not re.fullmatch(r'[0-9a-f]{40}', commit):
         raise ValueError('Supply the full image source commit SHA.')
     if image != f'wordperch:qualification-{commit[:12]}':
@@ -29,6 +29,17 @@ def package(image, commit, destination):
     with TemporaryDirectory(prefix='.wordperch-v2-bundle-', dir=destination.absolute().parent) as folder:
         root = Path(folder)
         subprocess.run(['docker', 'save', '--output', str(root / 'wordperch-image.tar'), image], check=True)
+        if scanner:
+            binary = shutil.which(scanner)
+            if binary is None:
+                raise ValueError('The requested Syft scanner is unavailable.')
+            subprocess.run([
+                str(Path(binary).resolve()), 'scan', 'docker-archive:wordperch-image.tar',
+                '-o', 'spdx-json=wordperch.spdx.json',
+            ], cwd=root, check=True)
+            sbom = json.loads((root / 'wordperch.spdx.json').read_text())
+            if sbom.get('spdxVersion') != 'SPDX-2.3' or not sbom.get('packages'):
+                raise ValueError('The packaged image must have a non-empty SPDX 2.3 inventory.')
         for name in ('compose.yaml', 'compose.tailnet.yaml', 'deploy/tailscale/serve.json', 'deploy/local.env.example'):
             target = root / name
             target.parent.mkdir(exist_ok=True, parents=True)
@@ -72,9 +83,9 @@ def sha256_stream(file):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 4:
-        raise SystemExit('Usage: ops/package-v2 <image-tag> <commit> <new-bundle.tar.gz>')
+    if len(sys.argv) not in (4, 5):
+        raise SystemExit('Usage: ops/package-v2 <image-tag> <commit> <new-bundle.tar.gz> [syft-binary]')
     try:
-        package(sys.argv[1], sys.argv[2], Path(sys.argv[3]))
+        package(sys.argv[1], sys.argv[2], Path(sys.argv[3]), *sys.argv[4:])
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         raise SystemExit(str(error))

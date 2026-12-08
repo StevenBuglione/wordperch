@@ -28,7 +28,7 @@ gh attestation verify wordperch-v2-linux-amd64.tar.gz \
   --source-ref refs/heads/v2.0 --source-digest <full-source-commit> --deny-self-hosted-runners
 ```
 
-Extract the verified bundle into a new directory, run `docker load --input wordperch-image.tar`, then `docker compose up --no-build -d --wait`. Match the loaded image ID to `manifest.json`. External Kavita uses the URL and Auth Key entered during owner setup. For managed Kavita, point `KAVITA_BOOKS` at your EPUBs and start the `kavita` profile before setup. The accompanying tailnet override still requires independent enrollment. The qualification bundles expire from GitHub Actions and are separate from the stable release channel. [GitHub CLI attestation verification](https://cli.github.com/manual/gh_attestation_verify)
+Extract the verified bundle into a new directory, run `docker load --input wordperch-image.tar`, then `docker compose up --no-build -d --wait`. Match the loaded image ID to `manifest.json`. Current bundles include `wordperch.spdx.json`, an SPDX 2.3 inventory from the archived container image. Its SHA-256 is listed in the signed archive's manifest, and the native CI reinstall checks the inventory hash and format. External Kavita uses the URL and Auth Key entered during owner setup. For managed Kavita, point `KAVITA_BOOKS` at your EPUBs and start the `kavita` profile before setup. The accompanying tailnet override still requires independent enrollment. The qualification bundles expire from GitHub Actions and are separate from the stable release channel. [GitHub CLI attestation verification](https://cli.github.com/manual/gh_attestation_verify) · [Syft archive scanning](https://github.com/anchore/syft)
 
 ## Upgrade and isolated rollback drill
 
