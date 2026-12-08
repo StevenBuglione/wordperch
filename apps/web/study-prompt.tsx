@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react'
 import { Button } from '@astryxdesign/core/Button'
 import { VStack } from '@astryxdesign/core/Layout'
 import { Heading, Text } from '@astryxdesign/core/Text'
+import { TextArea } from '@astryxdesign/core/TextArea'
 import type { components } from './setup.generated'
 
 type Status = components['schemas']['LocalProviderStatus']
 type Question = components['schemas']['StudyPrompt']
 type Job = components['schemas']['StudyJobStatus']
+type Note = components['schemas']['StudyNote']
+type Revision = components['schemas']['StudyNoteRevision']
 
 export function StudyPrompt({ api, edition, href }: { api: URL; edition: string; href: string }) {
   const [status, setStatus] = useState<Status>()
@@ -149,13 +152,14 @@ export function StudyPrompt({ api, edition, href }: { api: URL; edition: string;
 
 
 export function StudyNotes({ api, edition }: {api: URL; edition: string}) {
-  const [notes, setNotes] = useState<components['schemas']['StudyNote'][]>()
+  const [notes, setNotes] = useState<Note[]>()
   const [error, setError] = useState(false)
+  const endpoint = new URL(`editions/${encodeURIComponent(edition)}/study-notes`, api).href
 
   async function open() {
     setError(false)
     try {
-      const response = await fetch(new URL(`editions/${encodeURIComponent(edition)}/study-notes`, api), {signal: AbortSignal.timeout(5000)})
+      const response = await fetch(endpoint, {signal: AbortSignal.timeout(5000)})
       if (!response.ok) throw new Error()
       setNotes(await response.json())
     } catch {
@@ -167,9 +171,81 @@ export function StudyNotes({ api, edition }: {api: URL; edition: string}) {
     <Button label={notes ? 'Close study notes' : 'Study notes'} variant="ghost" onClick={() => notes ? setNotes(undefined) : void open()} />
     {error && <Text role="alert">Could not load the study notes.</Text>}
     {notes?.length === 0 && <Text>No saved study notes for this edition.</Text>}
-    {notes?.map(note => <VStack key={note.id} gap={1}>
-      <Heading level={3}>{note.question}</Heading>
-      <Text>“{note.quote}”</Text>
+    {notes?.map(note => <StudyNoteCard key={note.id} note={note} endpoint={`${endpoint}/${note.id}`}
+      onUpdate={updated => setNotes(previous => previous?.map(item => item.id === updated.id ? updated : item))} />)}
+  </VStack>
+}
+
+function StudyNoteCard({note, endpoint, onUpdate}: {note: Note; endpoint: string; onUpdate: (note: Note) => void}) {
+  const [draft, setDraft] = useState<string>()
+  const [history, setHistory] = useState<Revision[]>()
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [conflicted, setConflicted] = useState(false)
+  const revision = note.revision ?? 1
+
+  async function refreshHistory(reload = false) {
+    if (history && !reload) { setHistory(undefined); return }
+    try {
+      const result = await fetch(`${endpoint}/history`, {signal: AbortSignal.timeout(5000)})
+      if (!result.ok) throw new Error()
+      const entries: Revision[] = await result.json()
+      setHistory(entries)
+      if (reload && entries[0]) {
+        const latest = entries[0]
+        onUpdate({...note, revision: latest.revision, reflection: latest.reflection})
+        setMessage('The latest revision is shown. Your draft is still in the editor.')
+        setConflicted(false)
+      }
+    } catch { setMessage('Could not load revision history.') }
+  }
+
+  async function change(update: {reflection: string} | {restoreRevision: number}) {
+    setBusy(true)
+    setMessage('')
+    const input: components['schemas']['StudyNoteChange'] = {revision, operationId: crypto.randomUUID(), ...update}
+    const send = () => fetch(`${endpoint}/revisions`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(input),
+      signal: AbortSignal.timeout(5000),
+    })
+    try {
+      const result = await send().catch(() => send())
+      if (result.status === 409) {
+        setMessage('This note changed elsewhere. Load the latest revision before saving your draft.')
+        setConflicted(true)
+        return
+      }
+      if (!result.ok) throw new Error()
+      onUpdate(await result.json())
+      setDraft(undefined)
+      setHistory(undefined)
+      setMessage('Revision saved.')
+    } catch { setMessage('Could not save the revision. Your draft is still in the editor.') }
+    finally { setBusy(false) }
+  }
+
+  return <VStack gap={2}>
+    <Heading level={3}>{note.question}</Heading>
+    <Text>“{note.quote}”</Text>
+    {note.reflection && note.reflection.split('\n').filter(Boolean).map((line, index) => <Text key={index}>{line}</Text>)}
+    {draft === undefined ? <Button label={note.reflection ? 'Edit reflection' : 'Add a reflection'} variant="secondary"
+      onClick={() => setDraft(note.reflection ?? '')} /> : <form onSubmit={event => {
+      event.preventDefault()
+      if (!busy && !conflicted) void change({reflection: draft})
+    }}><VStack gap={2}>
+      <TextArea label="Reflection" value={draft} onChange={setDraft} rows={4} maxLength={1800} />
+      <Button label="Save reflection" type="submit" isDisabled={busy || conflicted} />
+      <Button label="Discard draft" variant="ghost" isDisabled={busy} onClick={() => setDraft(undefined)} />
+    </VStack></form>}
+    {conflicted && <Button label="Load latest revision" variant="secondary" onClick={() => void refreshHistory(true)} />}
+    {message && <Text role="status">{message}</Text>}
+    <Button label={history ? 'Hide revision history' : 'Revision history'} variant="ghost" onClick={() => void refreshHistory()} />
+    {history?.map(item => <VStack key={item.revision} gap={1}>
+      <Text>Revision {item.revision}{item.restoredFrom ? ` · Restored from ${item.restoredFrom}` : ''}</Text>
+      {item.reflection && <Text>{item.reflection}</Text>}
+      {draft === undefined && item.revision < revision && <Button label={`Restore revision ${item.revision}`} variant="secondary"
+        isDisabled={busy || conflicted} onClick={() => void change({restoreRevision: item.revision})} />}
     </VStack>)}
+    <Button label="Download Markdown" variant="ghost" href={`${endpoint}/markdown`} />
   </VStack>
 }

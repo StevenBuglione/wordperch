@@ -57,6 +57,29 @@ def check(wp, edition_id, reader, other):
     assert saved["quote"] == completed["result"]["quote"] and saved["start"] == completed["result"]["start"]
     assert wp.request(notes, session=reader, body={"jobId": started["id"]})[0] == saved
     assert wp.request(notes, session=reader)[0] == [saved]
+    note = notes + "/" + saved["id"]
+    edit = {"operationId": str(uuid4()), "revision": 1, "reflection": "The bell changes the pace."}
+    wp.request(note + "/revisions", session=other, body=edit, status=404)
+    wp.request(note + "/history", session=other, status=404)
+    wp.request(note + "/markdown", session=other, status=404)
+    wp.request(note + "/revisions", session=reader, body=edit, extra_headers={"Origin": "https://untrusted.example"}, status=403)
+    edited, _ = wp.request(note + "/revisions", session=reader, body=edit)
+    assert edited["revision"] == 2 and edited["quote"] == saved["quote"] and edited["href"] == saved["href"]
+    assert wp.request(note + "/revisions", session=reader, body=edit)[0] == edited
+    assert wp.request(note + "/revisions", session=reader, body={**edit, "reflection": "Changed replay"}, status=409)[0]["code"] == "operation_reused"
+    stale = {**edit, "operationId": str(uuid4()), "reflection": "A competing reflection"}
+    assert wp.request(note + "/revisions", session=reader, body=stale, status=409)[0]["code"] == "study_note_changed"
+    markdown, headers = wp.request(note + "/markdown", session=reader, binary=True)
+    assert headers["Cache-Control"] == "no-store" and headers["Content-Type"].startswith("text/markdown")
+    assert "wordperch_revision: 2" in markdown.decode() and edit["reflection"] in markdown.decode()
+    restored, _ = wp.request(note + "/revisions", session=reader, body={
+        "revision": 2, "operationId": str(uuid4()), "restoreRevision": 1,
+    })
+    assert restored["revision"] == 3 and restored.get("reflection", "") == ""
+    history, _ = wp.request(note + "/history", session=reader)
+    assert [item["revision"] for item in history] == [3, 2, 1]
+    assert history[0]["restoredFrom"] == 1 and history[1]["reflection"] == edit["reflection"]
+    assert wp.request(notes, session=reader)[0] == [restored]
     next_job, _ = wp.request(queued, session=reader, status=202, body={**arguments, "operationId": str(uuid4())})
     cancelled, _ = wp.request(queued + "/" + next_job["id"], session=reader, method="DELETE")
     assert cancelled["state"] == "cancelled"

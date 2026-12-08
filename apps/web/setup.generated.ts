@@ -516,6 +516,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/editions/{edition}/study-notes/{note}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+                note: string;
+            };
+            cookie?: never;
+        };
+        get: operations["studyNoteHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/editions/{edition}/study-notes/{note}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+                note: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["changeStudyNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/editions/{edition}/study-notes/{note}/markdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+                note: string;
+            };
+            cookie?: never;
+        };
+        get: operations["downloadStudyNoteMarkdown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/editions/{edition}/study-notes": {
         parameters: {
             query?: never;
@@ -1004,10 +1061,25 @@ export interface components {
             /** Format: uuid */
             jobId: string;
         };
+        StudyNoteChange: {
+            revision: number;
+            /** Format: uuid */
+            operationId: string;
+            reflection?: string;
+            restoreRevision?: number;
+        };
+        StudyNoteRevision: {
+            revision: number;
+            reflection: string;
+            createdAt: number;
+            restoredFrom?: number;
+        };
         StudyNote: components["schemas"]["StudyPrompt"] & {
             /** Format: uuid */
             id: string;
             createdAt: number;
+            revision?: number;
+            reflection?: string;
         };
         QueueStudyPrompt: {
             href: string;
@@ -2151,6 +2223,96 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    studyNoteHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+                note: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized study note */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyNoteRevision"][];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeStudyNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+                note: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudyNoteChange"];
+            };
+        };
+        responses: {
+            /** @description Authorized study note */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyNote"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    downloadStudyNoteMarkdown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition: string;
+                note: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized study note */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown": string;
+                };
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];

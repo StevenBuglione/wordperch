@@ -219,15 +219,15 @@ internal fun Application.wordperch(
                 "invitation_limit", "display_pairing_pending", "operation_reused" -> HttpStatusCode.Conflict
                 "display_pairing_limit", "local_provider_busy" -> HttpStatusCode.TooManyRequests
                 "book_not_found", "display_pairing_invalid", "display_not_found", "checkpoint_recovery_missing", "checkpoint_recovery_invalid", "study_job_not_found",
-                "shared_session_missing" -> HttpStatusCode.NotFound
+                "shared_session_missing", "study_note_not_found", "study_note_revision_not_found" -> HttpStatusCode.NotFound
                 "download_denied" -> HttpStatusCode.Forbidden
                 "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound",
                 "upstream_identity_changed", "source_changed", "source_review_expired",
                 "source_review_target_changed", "source_not_configured", "reading_writer_busy", "reading_writer_expired",
                 "reading_revision_changed", "reading_batch_conflict", "reading_batch_too_early", "checkpoint_recovery_conflict", "study_prompt_needs_reading", "study_note_needs_result", "display_command_conflict", "display_command_expired",
-                "shared_writer_conflict", "shared_writer_busy", "shared_checkpoint_conflict" -> HttpStatusCode.Conflict
+                "shared_writer_conflict", "shared_writer_busy", "shared_checkpoint_conflict", "study_note_changed" -> HttpStatusCode.Conflict
                 "installation_key_required", "invalid_kavita_ca", "reader_unavailable", "local_provider_unavailable" -> HttpStatusCode.ServiceUnavailable
-                "invalid_kavita_origin", "invalid_display_request", "invalid_checkpoint_recovery", "ungrounded_study_prompt", "invalid_shared_command" -> HttpStatusCode.UnprocessableEntity
+                "invalid_kavita_origin", "invalid_display_request", "invalid_checkpoint_recovery", "ungrounded_study_prompt", "invalid_shared_command", "invalid_study_note_change" -> HttpStatusCode.UnprocessableEntity
                 "invalid_catalog_cursor", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
                 "epub_text_limit", "epub_size_limit", "incomplete_epub", "invalid_reading_batch" -> HttpStatusCode.UnprocessableEntity
                 else -> HttpStatusCode.Unauthorized
@@ -525,6 +525,32 @@ internal fun Application.wordperch(
                     val note = library.saveStudyNote(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]), input.jobId)
                     call.privateResponse()
                     call.respond(note)
+                }
+                route("/{note}") {
+                    get("/history") {
+                        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                        val history = library.studyNoteHistory(call.request.cookies[readerCookie], checkNotNull(call.parameters["edition"]), call.studyNoteId())
+                        call.privateResponse()
+                        call.respond(history)
+                    }
+                    post("/revisions") {
+                        if (!call.trustedMutation(config)) return@post
+                        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                        val input = call.sourceRequest<StudyNoteChange>("invalid_study_note_change", 12_000) ?: return@post
+                        if (!uuidFormat.matches(input.operationId) || input.revision < 1 || (input.reflection == null) == (input.restoreRevision == null) ||
+                            (input.reflection != null && (input.reflection.length > 1800 || '\u0000' in input.reflection)))
+                            throw ReaderFailure("invalid_study_note_change")
+                        val note = library.changeStudyNote(call.request.cookies[readerCookie], checkNotNull(call.parameters["edition"]), call.studyNoteId(), input)
+                        call.privateResponse()
+                        call.respond(note)
+                    }
+                    get("/markdown") {
+                        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                        val note = library.readStudyNote(call.request.cookies[readerCookie], checkNotNull(call.parameters["edition"]), call.studyNoteId())
+                        call.privateResponse()
+                        call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=wordperch-${note.id}.md")
+                        call.respondBytes(studyNoteMarkdown(note).encodeToByteArray(), ContentType.parse("text/markdown; charset=utf-8"))
+                    }
                 }
             }
             route("/api/v2/editions/{edition}/study-jobs") {
@@ -948,6 +974,9 @@ private suspend fun ApplicationCall.checkpointRecoveryCode(): String? {
 private fun ApplicationCall.displayId(): String = parameters["id"]?.takeIf(uuidFormat::matches)
     ?: throw ReaderFailure("invalid_display_request")
 
+private fun ApplicationCall.studyNoteId(): String = parameters["note"]?.takeIf(uuidFormat::matches)
+    ?: throw ReaderFailure("study_note_not_found")
+
 private suspend fun ApplicationCall.displayCode(): String? {
     val code = sourceRequest<DisplayApproval>("invalid_display_request")?.code ?: return null
     return code.takeIf(displayCodeFormat::matches) ?: throw ReaderFailure("invalid_display_request")
@@ -959,7 +988,6 @@ private suspend fun ApplicationCall.trustedMutation(config: WebConfig): Boolean 
     return false
 }
 
-private suspend inline fun <reified T> ApplicationCall.sourceRequest(errorCode: String = "invalid_library_configuration"): T? {
 private fun Route.sharedPlaybackRoutes(config: WebConfig, web: Boolean, active: () -> Library?) {
     val cookie = if (web) readerCookie else displayCookie
     get {
@@ -992,12 +1020,13 @@ private fun Route.sharedPlaybackRoutes(config: WebConfig, web: Boolean, active: 
     }
 }
 
+private suspend inline fun <reified T> ApplicationCall.sourceRequest(errorCode: String = "invalid_library_configuration", maximum: Long = 2048): T? {
     if (!request.contentType().match(ContentType.Application.Json)) {
         error(HttpStatusCode.UnsupportedMediaType, "expected_json")
         return null
     }
-    val body = request.receiveChannel().readBuffer(2049L).readByteArray()
-    if (body.size > 2048) {
+    val body = request.receiveChannel().readBuffer(maximum + 1).readByteArray()
+    if (body.size > maximum) {
         error(HttpStatusCode.PayloadTooLarge, "request_too_large")
         return null
     }

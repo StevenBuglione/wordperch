@@ -536,6 +536,15 @@ internal class Library(
     suspend fun listStudyNotes(token: String?, edition: String): List<StudyNote> =
         withEdition(token, edition) { db, user -> listStudyNotes(db, user, edition) }
 
+    suspend fun readStudyNote(token: String?, edition: String, id: String): StudyNote =
+        withEdition(token, edition) { db, user -> readStudyNote(db, user, edition, id) }
+
+    suspend fun studyNoteHistory(token: String?, edition: String, id: String): List<StudyNoteRevision> =
+        withEdition(token, edition) { db, user -> studyNoteHistory(db, user, edition, id) }
+
+    suspend fun changeStudyNote(token: String?, edition: String, id: String, change: StudyNoteChange): StudyNote =
+        withEdition(token, edition) { db, user -> changeStudyNote(db, user, edition, id, change, clock.instant().epochSecond) }
+
     suspend fun runStudyWork(work: StudyWork, provider: LocalReadingProvider): StudyPrompt {
         if (work.profile != provider.profile) throw ReaderFailure("study_profile_changed")
         val grant = grantForDigest(work.session)

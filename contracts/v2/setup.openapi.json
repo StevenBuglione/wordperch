@@ -822,6 +822,178 @@
         }
       }
     },
+    "/api/v2/editions/{edition}/study-notes/{note}/history": {
+      "parameters": [
+        {
+          "name": "edition",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "note",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "studyNoteHistory",
+        "responses": {
+          "200": {
+            "description": "Authorized study note",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StudyNoteRevision"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/editions/{edition}/study-notes/{note}/revisions": {
+      "parameters": [
+        {
+          "name": "edition",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "note",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "changeStudyNote",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudyNoteChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authorized study note",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyNote"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/editions/{edition}/study-notes/{note}/markdown": {
+      "parameters": [
+        {
+          "name": "edition",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "note",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "downloadStudyNoteMarkdown",
+        "responses": {
+          "200": {
+            "description": "Authorized study note",
+            "content": {
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v2/editions/{edition}/study-notes": {
       "parameters": [{"in": "path", "name": "edition", "required": true, "schema": {"type": "string"}}],
       "get": {
@@ -1598,11 +1770,57 @@
       "StudyNoteInput": {
         "type": "object", "required": ["jobId"], "properties": {"jobId": {"type": "string", "format": "uuid"}}
       },
+      "StudyNoteChange": {
+        "type": "object",
+        "required": [
+          "revision",
+          "operationId"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer"
+          },
+          "operationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reflection": {
+            "type": "string",
+            "maxLength": 1800
+          },
+          "restoreRevision": {
+            "type": "integer"
+          }
+        }
+      },
+      "StudyNoteRevision": {
+        "type": "object",
+        "required": [
+          "revision",
+          "reflection",
+          "createdAt"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer"
+          },
+          "reflection": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "integer"
+          },
+          "restoredFrom": {
+            "type": "integer"
+          }
+        }
+      },
       "StudyNote": {
         "allOf": [
           {"$ref": "#/components/schemas/StudyPrompt"},
           {"type": "object", "required": ["id","createdAt"], "properties": {
-            "id": {"type": "string", "format": "uuid"}, "createdAt": {"type": "integer"}
+            "id": {"type": "string", "format": "uuid"}, "createdAt": {"type": "integer"},
+            "revision": {"type": "integer"}, "reflection": {"type": "string"}
           }}
         ]
       },
