@@ -41,4 +41,7 @@ dependencyLocking {
 tasks.test {
     systemProperty("wordperch.projectRoot", rootProject.projectDir.absolutePath)
     systemProperty("wordperch.testClassPath", sourceSets.test.get().runtimeClasspath.asPath)
+    inputs.property("readingLoadSeconds", providers.environmentVariable("WORDPERCH_READING_LOAD_SECONDS").orElse(""))
+    val readingLoadReport = providers.environmentVariable("WORDPERCH_READING_LOAD_REPORT")
+    outputs.upToDateWhen { !readingLoadReport.isPresent }
 }
