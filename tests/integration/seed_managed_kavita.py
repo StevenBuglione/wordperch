@@ -3,7 +3,7 @@ import json
 from secrets import token_urlsafe
 import sys
 
-from kavita_contract import Kavita, create_libraries, create_reader
+from kavita_contract import Kavita, create_libraries, create_reader, opt_out_statistics
 
 
 def main(port):
@@ -13,6 +13,7 @@ def main(port):
         "username": "fixtureadmin", "email": "fixtureadmin@wordperch.test",
         "password": "Wp!Admin-9-" + token_urlsafe(24),
     })["token"]
+    opt_out_statistics(api, admin)
     libraries = create_libraries(api, admin)
     _, alice_key, _ = create_reader(api, admin, "alice", [libraries["Shared"], libraries["Alice Private"]], True)
     _, bob_key, _ = create_reader(api, admin, "bob", [libraries["Shared"], libraries["Bob Private"]], True)

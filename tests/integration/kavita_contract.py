@@ -154,6 +154,14 @@ def acquire(api, rows, key):
     return items
 
 
+def opt_out_statistics(api, owner):
+    settings = api.call("Settings", auth=owner)
+    assert isinstance(settings["allowStatCollection"], bool)
+    updated = api.call("Settings", auth=owner, body={**settings, "allowStatCollection": False})
+    assert updated["allowStatCollection"] is False
+    assert api.call("Settings", auth=owner)["allowStatCollection"] is False
+
+
 def exercise(api, directory, *, wordperch=False, same_origin_replacement=False, private_ca=False):
     api.wait()
     admin = api.call("Account/register", body={
