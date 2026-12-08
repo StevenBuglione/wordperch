@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/auth/kavita": {
         parameters: {
             query?: never;
@@ -1247,6 +1263,21 @@ export interface components {
             version: string;
             configured: boolean;
         };
+        ProviderDescriptor: {
+            id: string;
+            /** @enum {unknown} */
+            kind: "local_ollama" | "official_codex_cli" | "synthetic_fake";
+            /** @enum {unknown} */
+            destination: "local" | "remote";
+            model: string;
+            profile: string;
+            ready: boolean;
+            tasks: string[];
+            version?: string;
+            granted: boolean;
+            canSchedule: boolean;
+            reason?: string;
+        };
     };
     responses: {
         /** @description Safe failure code */
@@ -1361,6 +1392,28 @@ export interface operations {
                 };
             };
             426: components["responses"]["Error"];
+        };
+    };
+    listProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configured inference providers visible to the authenticated reader */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderDescriptor"][];
+                };
+            };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     signInKavita: {

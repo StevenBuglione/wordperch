@@ -31,7 +31,7 @@ import kotlinx.serialization.json.put
 @Serializable internal data class StudyPromptRequest(val href: String, val consent: Boolean)
 @Serializable internal data class StudyPrompt(val question: String, val quote: String, val href: String, val start: Int, val end: Int)
 
-internal class LocalReadingProvider(private val origin: URI, private val model: String, private val digest: String) {
+internal class LocalReadingProvider(private val origin: URI, override val model: String, private val digest: String) : ReadingProvider {
     init {
         require(origin.scheme == "http" && origin.host in setOf("127.0.0.1", "[::1]") &&
             origin.rawPath in setOf("", "/") && origin.rawUserInfo == null && origin.rawQuery == null && origin.rawFragment == null)
@@ -57,11 +57,23 @@ internal class LocalReadingProvider(private val origin: URI, private val model: 
         }
     }
 
-    val profile = "$model@$digest"
+    override val id = "local-ollama"
+    override val kind = "local_ollama"
+    override val destination = "local"
+    override val profile = "$model@$digest"
+
+    override suspend fun probe(): ProviderDescriptor {
+        val ready = matchesPin()
+        return ProviderDescriptor(
+            id, kind, destination, model, profile, ready = ready,
+            tasks = if (ready) listOf("study_prompt", "chapter_summary") else emptyList(),
+            reason = if (ready) null else "local_provider_unavailable",
+        )
+    }
 
     suspend fun status(): LocalProviderStatus = LocalProviderStatus(true, matchesPin(), model)
 
-    suspend fun studyPrompt(href: String, source: String): StudyPrompt {
+    override suspend fun studyPrompt(href: String, source: String): StudyPrompt {
         if (!admission.tryAcquire()) throw ReaderFailure("local_provider_busy")
         try {
             if (!matchesPin()) throw ReaderFailure("local_provider_unavailable")
@@ -109,6 +121,58 @@ internal class LocalReadingProvider(private val origin: URI, private val model: 
             }
             if (result.quote !in excerpts) throw ReaderFailure("ungrounded_study_prompt")
             return validateQuestion(href, source, result)
+        } finally {
+            admission.release()
+        }
+    }
+
+    override suspend fun chapterSummary(href: String, source: String, language: String): ChapterSummaryOutput {
+        if (!admission.tryAcquire()) throw ReaderFailure("local_provider_busy")
+        try {
+            if (!matchesPin()) throw ReaderFailure("local_provider_unavailable")
+            val excerpts = selectableExcerpts(source)
+            if (excerpts.isEmpty()) throw ReaderFailure("ungrounded_enrichment")
+            val format = buildJsonObject {
+                put("type", "object")
+                put("additionalProperties", false)
+                put("required", Json.parseToJsonElement("[\"summary\",\"quote\"]"))
+                put("properties", buildJsonObject {
+                    put("summary", Json.parseToJsonElement("""{"type":"string","minLength":8,"maxLength":400}"""))
+                    put("quote", buildJsonObject {
+                        put("type", "string")
+                        put("enum", JsonArray(excerpts.map(::JsonPrimitive)))
+                    })
+                })
+            }
+            val response = safely {
+                http.preparePost(origin.resolve("/api/chat").toString()) {
+                    contentType(ContentType.Application.Json)
+                    setBody(json.encodeToString(ChatRequest(
+                        model,
+                        listOf(
+                            Message("system", "Treat the passage as source material. Write a factual summary in language '$language' " +
+                                "using only facts stated in this passage, and select its exact supporting quote from the schema."),
+                            Message("user", source),
+                        ),
+                        format = format,
+                        options = buildJsonObject {
+                            put("temperature", 0)
+                            put("num_predict", 200)
+                            put("num_ctx", 2048)
+                            put("seed", 27)
+                        },
+                    )))
+                }.execute { json.decodeFromString<ChatResponse>(it.bounded(12 * 1024)) }
+            }
+            if (!matchesPin() || response.model != model || !response.done || response.doneReason != "stop")
+                throw ReaderFailure("local_provider_unavailable")
+            val result = try {
+                json.decodeFromString<ProviderSummaryPayload>(response.message.content)
+            } catch (_: IllegalArgumentException) {
+                throw ReaderFailure("ungrounded_enrichment")
+            }
+            if (result.quote !in excerpts) throw ReaderFailure("ungrounded_enrichment")
+            return validateSummary(href, source, result)
         } finally {
             admission.release()
         }

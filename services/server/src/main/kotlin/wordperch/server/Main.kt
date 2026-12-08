@@ -150,19 +150,27 @@ private fun run(args: Array<String>) {
         System.err.println("WordPerch library is unavailable. Check the configured Kavita URL and owner-only key.")
     }
     val port = (env["WORDPERCH_PORT"] ?: "8785").toInt()
-    val provider = env["WORDPERCH_LOCAL_OLLAMA_MODEL"]?.takeIf(String::isNotBlank)?.let {
+    val localProvider = env["WORDPERCH_LOCAL_OLLAMA_MODEL"]?.takeIf(String::isNotBlank)?.let {
         LocalReadingProvider(
             URI(env["WORDPERCH_LOCAL_OLLAMA_ORIGIN"] ?: "http://127.0.0.1:11434"), it,
             requireNotNull(env["WORDPERCH_LOCAL_OLLAMA_DIGEST"]) { "Set the installed Ollama model digest." },
         )
     }
+    val codexProvider = env["WORDPERCH_CODEX_CLI_BIN"]?.takeIf(String::isNotBlank)?.let { bin ->
+        CodexCliProvider(
+            Path(bin).toAbsolutePath().normalize(),
+            requireNotNull(env["WORDPERCH_CODEX_MODEL"]?.takeIf(String::isNotBlank)) { "Set WORDPERCH_CODEX_MODEL when enabling the official Codex CLI adapter." },
+        )
+    }
+    val registry = ProviderRegistry(listOfNotNull(localProvider, codexProvider))
     embeddedServer(Netty, host = env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1", port = port) {
-        wordperch(store, config, setup, provider)
+        wordperch(store, config, setup, localProvider, registry)
     }.start(wait = true)
 }
 
 internal fun Application.wordperch(
     store: Store, config: WebConfig, setup: LibrarySetup? = null, provider: LocalReadingProvider? = null,
+    registry: ProviderRegistry = ProviderRegistry(listOfNotNull(provider)),
 ) {
     if (provider != null && setup != null) launch(Dispatchers.IO) {
         while (isActive) {
@@ -220,11 +228,11 @@ internal fun Application.wordperch(
             val status = when (error.reason) {
                 "reader_admission_closed", "invitation_invalid_or_expired", "owner_required",
                 "checkpoint_reader_changed", "kavita_admin_required", "study_prompt_consent_required", "provider_grant_required",
-                "study_schedule_grant_required" -> HttpStatusCode.Forbidden
+                "study_schedule_grant_required", "remote_provider_consent_required" -> HttpStatusCode.Forbidden
                 "invitation_limit", "display_pairing_pending", "operation_reused" -> HttpStatusCode.Conflict
                 "display_pairing_limit", "local_provider_busy" -> HttpStatusCode.TooManyRequests
                 "book_not_found", "display_pairing_invalid", "display_not_found", "checkpoint_recovery_missing", "checkpoint_recovery_invalid", "study_job_not_found",
-                "shared_session_missing", "study_note_not_found", "study_note_revision_not_found", "provider_reader_not_found" -> HttpStatusCode.NotFound
+                "shared_session_missing", "study_note_not_found", "study_note_revision_not_found", "provider_reader_not_found", "provider_not_found" -> HttpStatusCode.NotFound
                 "download_denied" -> HttpStatusCode.Forbidden
                 "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound",
                 "upstream_identity_changed", "source_changed", "source_review_expired",
@@ -232,7 +240,7 @@ internal fun Application.wordperch(
                 "reading_revision_changed", "reading_batch_conflict", "reading_batch_too_early", "checkpoint_recovery_conflict", "study_prompt_needs_reading", "study_note_needs_result", "display_command_conflict", "display_command_expired",
                 "shared_writer_conflict", "shared_writer_busy", "shared_checkpoint_conflict", "study_note_changed" -> HttpStatusCode.Conflict
                 "installation_key_required", "invalid_kavita_ca", "reader_unavailable", "local_provider_unavailable" -> HttpStatusCode.ServiceUnavailable
-                "invalid_kavita_origin", "invalid_display_request", "invalid_checkpoint_recovery", "ungrounded_study_prompt", "invalid_shared_command", "invalid_study_note_change" -> HttpStatusCode.UnprocessableEntity
+                "invalid_kavita_origin", "invalid_display_request", "invalid_checkpoint_recovery", "ungrounded_study_prompt", "ungrounded_enrichment", "invalid_shared_command", "invalid_study_note_change" -> HttpStatusCode.UnprocessableEntity
                 "invalid_catalog_cursor", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
                 "epub_text_limit", "epub_size_limit", "incomplete_epub", "invalid_reading_batch", "invalid_study_schedule" -> HttpStatusCode.UnprocessableEntity
                 "display_client_incompatible" -> HttpStatusCode.UpgradeRequired
@@ -505,6 +513,11 @@ internal fun Application.wordperch(
                 val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
                 call.privateResponse()
                 call.respond(library.localProviderStatus(call.request.cookies[readerCookie], provider))
+            }
+            get("/api/v2/providers") {
+                val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                call.privateResponse()
+                call.respond(library.providerDescriptors(call.request.cookies[readerCookie], registry))
             }
             route("/api/v2/admin/local-provider/grants") {
                 get {

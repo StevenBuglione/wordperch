@@ -538,6 +538,33 @@ internal class Library(
     suspend fun createStudyPrompt(token: String?, edition: String, href: String, provider: LocalReadingProvider): StudyPrompt =
         generateStudyPrompt(grant(token), edition, href, provider)
 
+    suspend fun providerDescriptors(token: String?, registry: ProviderRegistry): List<ProviderDescriptor> {
+        val grant = grant(token)
+        val grants = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                registry.providers.associate { provider ->
+                    provider.profile to (
+                        canUseProvider(db, grant.id, provider.profile) to
+                            canUseProvider(db, grant.id, provider.profile, scheduled = true)
+                    )
+                }
+            }
+        }
+        return registry.providers.map { provider ->
+            val (allowed, scheduled) = grants[provider.profile] ?: (false to false)
+            if (allowed) {
+                provider.probe().copy(granted = true, canSchedule = scheduled)
+            } else {
+                ProviderDescriptor(
+                    provider.id, provider.kind, provider.destination, provider.model, provider.profile,
+                    ready = false, tasks = emptyList(), granted = false, canSchedule = false,
+                    reason = "provider_grant_required",
+                )
+            }
+        }
+    }
+
     suspend fun localProviderStatus(token: String?, provider: LocalReadingProvider?): LocalProviderStatus {
         val grant = grant(token)
         if (provider == null) return LocalProviderStatus(false, false)

@@ -66,6 +66,19 @@
         }
       }
     },
+    "/api/v2/providers": {
+      "get": {
+        "operationId": "listProviders",
+        "responses": {
+          "200": {
+            "description": "Configured inference providers visible to the authenticated reader",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/ProviderDescriptor"}}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/auth/kavita": {
       "post": {
         "operationId": "signInKavita",
@@ -2062,6 +2075,23 @@
         "type": "object",
         "required": ["version", "configured"],
         "properties": {"version": {"type": "string"}, "configured": {"type": "boolean"}}
+      },
+      "ProviderDescriptor": {
+        "type": "object",
+        "required": ["id", "kind", "destination", "model", "profile", "ready", "tasks", "granted", "canSchedule"],
+        "properties": {
+          "id": {"type": "string"},
+          "kind": {"enum": ["local_ollama", "official_codex_cli", "synthetic_fake"]},
+          "destination": {"enum": ["local", "remote"]},
+          "model": {"type": "string"},
+          "profile": {"type": "string"},
+          "ready": {"type": "boolean"},
+          "tasks": {"type": "array", "items": {"type": "string"}},
+          "version": {"type": "string"},
+          "granted": {"type": "boolean"},
+          "canSchedule": {"type": "boolean"},
+          "reason": {"type": "string"}
+        }
       }
     },
     "responses": {
