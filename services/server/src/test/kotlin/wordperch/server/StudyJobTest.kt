@@ -54,6 +54,17 @@ class StudyJobTest {
             assertEquals(emptyList(), listStudyNotes(db, "other", edition))
             assertEquals(saved, saveStudyNote(db, "reader", edition, third.id, 4_000))
 
+            db.prepareStatement("UPDATE saved_study_note SET original_reflection=? WHERE id=?").use {
+                it.setString(1, "A private imported reflection.")
+                it.setString(2, saved.id)
+                it.executeUpdate()
+            }
+            val revised = changeStudyNote(db, "reader", edition, saved.id, StudyNoteChange(1, "change", reflection = "Another thought."), 4010)
+            assertEquals("Another thought.", revised.reflection)
+            val history = studyNoteHistory(db, "reader", edition, saved.id)
+            assertEquals(listOf("Another thought.", "A private imported reflection."), history.map(StudyNoteRevision::reflection))
+            val restored = changeStudyNote(db, "reader", edition, saved.id, StudyNoteChange(2, "restore", restoreRevision = 1), 4020)
+            assertEquals("A private imported reflection.", restored.reflection)
         }
     }
 }

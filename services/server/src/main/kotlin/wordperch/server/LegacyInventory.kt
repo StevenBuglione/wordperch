@@ -32,7 +32,15 @@ internal fun inspectLegacySnapshot(source: Path): LegacyInventory = inspectLegac
 
 internal fun reviewLegacySnapshot(source: Path): LegacyReview = inspectLegacyArchive(source, true)
 
-private fun inspectLegacyArchive(source: Path, review: Boolean): LegacyReview {
+internal fun <T> readLegacyVerifiedDatabase(source: Path, read: (String, java.sql.Connection) -> T): T {
+    var result: T? = null
+    inspectLegacyArchive(source, false) { digest, db -> result = read(digest, db) }
+    return checkNotNull(result)
+}
+
+private fun inspectLegacyArchive(
+    source: Path, review: Boolean, read: ((String, java.sql.Connection) -> Unit)? = null,
+): LegacyReview {
     val maxArchive = 512L * 1024 * 1024
     require(Files.isRegularFile(source, NOFOLLOW_LINKS) && Files.size(source) in 1..maxArchive) {
         "Supply a regular V1 snapshot ZIP of at most 512 MiB."
@@ -79,7 +87,7 @@ private fun inspectLegacyArchive(source: Path, review: Boolean): LegacyReview {
             }
             val finalDigest = Files.newInputStream(source).use { fingerprints(it, maxArchive, null).sha256 }
             require(finalDigest == archiveDigest) { "The input changed while it was being inspected." }
-            val (tables, bookmarks) = legacyDatabaseTables(database, review)
+            val (tables, bookmarks) = legacyDatabaseTables(database, review, { db -> read?.invoke(archiveDigest, db) })
             return LegacyReview(LegacyInventory(1, archiveDigest, tables, files), bookmarks)
         }
     } finally {
@@ -114,7 +122,9 @@ private fun verifyEntry(entry: ZipArchiveEntry, actual: Fingerprint) {
     require(actual.bytes == entry.size && actual.crc == entry.crc) { "An archive member failed its size or CRC check." }
 }
 
-private fun legacyDatabaseTables(database: Path, review: Boolean): Pair<List<LegacyTable>, List<LegacyBookmarkReview>> {
+private fun legacyDatabaseTables(
+    database: Path, review: Boolean, read: (java.sql.Connection) -> Unit,
+): Pair<List<LegacyTable>, List<LegacyBookmarkReview>> {
     val config = SQLiteConfig().apply { setReadOnly(true) }
     return DriverManager.getConnection("jdbc:sqlite:${database.toUri()}?immutable=1", config.toProperties()).use { db ->
         val tables = db.createStatement().use { query ->
@@ -143,6 +153,7 @@ private fun legacyDatabaseTables(database: Path, review: Boolean): Pair<List<Leg
             }
             LegacyTable(name, count, legacyTables[name] ?: "unclassified")
         }
+        read(db)
         counts to if (review) reviewLegacyBookmarks(db) else emptyList()
     }
 }

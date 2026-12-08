@@ -118,12 +118,16 @@ private fun run(args: Array<String>) {
         println(Json.encodeToString(applyLegacyBookmark(store, Path(args[2]), Path(args[3]))))
         return
     }
+    if (args.size == 4 && args[0] == "legacy" && args[1] == "apply-note") {
+        println(Json.encodeToString(applyLegacyNote(store, Path(args[2]), Path(args[3]))))
+        return
+    }
     if (args.isNotEmpty()) {
         when (args.toList()) {
             listOf("admin", "claim") -> println(store.issue(recovery = false))
             listOf("admin", "recover") -> println(store.issue(recovery = true))
             listOf("admin", "init-key") -> initializeKey(Path(requireNotNull(env["WORDPERCH_KEY_FILE"])))
-            else -> error("Usage: wordperch [admin claim|admin recover|admin init-key|legacy inventory <snapshot.zip>|legacy dry-run <snapshot.zip>|legacy apply-bookmark <snapshot.zip> <review.json>|backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|backup restore <snapshot> <new-state-directory>]")
+            else -> error("Usage: wordperch [admin claim|admin recover|admin init-key|legacy inventory <snapshot.zip>|legacy dry-run <snapshot.zip>|legacy apply-bookmark <snapshot.zip> <review.json>|legacy apply-note <snapshot.zip> <review.json>|backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|backup restore <snapshot> <new-state-directory>]")
         }
         return
     }

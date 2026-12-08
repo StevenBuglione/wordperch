@@ -148,8 +148,39 @@ def main():
             assert db.execute("SELECT principal_id,utf16_offset,revision FROM reading_checkpoint").fetchall() == [("reader", 4, 1)]
             assert db.execute("SELECT count(*) FROM installation_audit WHERE action='legacy-bookmark-applied'").fetchone() == (1,)
             assert db.execute("SELECT count(*) FROM legacy_bookmark_receipt").fetchone() == (1,)
+        approved_note = {key: approval[key] for key in ("archiveSha256", "reader", "edition", "href")}
+        approved_note.update(note="10000000-0000-4000-8000-000000000001", offset=0)
+
+        def apply_note(expected=None, **changes):
+            selection.write_text(json.dumps({**approved_note, **changes}))
+            result = subprocess.run([str(EXEC), "legacy", "apply-note", str(root / "populated.zip"), str(selection)],
+                                    env=apply_environment, text=True, capture_output=True, timeout=15)
+            if expected:
+                assert result.returncode != 0 and expected in result.stderr, result.stderr
+                return None
+            assert result.returncode == 0, result.stderr
+            return json.loads(result.stdout.strip().splitlines()[-1])
+
+        apply_note("reviewed V1 archive", archiveSha256="f" * 64)
+        apply_note("reviewed UTF-16 position", offset=2)
+        apply_note("Missing or invalid V1 structured note", note="unknown")
+        note = apply_note()
+        assert note["revisions"] == 2 and note == apply_note()
+        apply_note("different reviewed import", reader="other")
+        with sqlite3.connect(state / "wordperch.sqlite3") as db:
+            owner, original, content = db.execute(
+                "SELECT principal_id,original_reflection,content FROM saved_study_note WHERE id=?", (note["noteId"],)
+            ).fetchone()
+            assert owner == "reader" and original == "Red stands out."
+            assert json.loads(content) == {"question": "The red bird", "quote": "A📖 red bird", "href": "chapter-1.xhtml",
+                                           "start": 0, "end": 12}
+            assert db.execute("SELECT revision,reflection FROM study_note_revision").fetchall() == [(2, "The bird marks the arrival.")]
+            history = json.loads(db.execute("SELECT history_json FROM legacy_note_receipt").fetchone()[0])
+            assert [item["revision"][-1] for item in history] == ["2", "3"]
+            assert history[1]["blocks"][0]["text"] == "The bird marks the arrival."
         assert digest(root / "populated.zip") == original_archive
         print("Reviewed exact bookmark import passed with duplicate, substituted principal, stale and invalid anchor cases.")
+        print("Reviewed structured note import preserved the exact quote, revision chain and full original payload without duplicates.")
     print("V1 snapshot inventory and bookmark dry run verified on early and populated data. Traversal, symlink, CRC and unrelated database refused.")
 
 

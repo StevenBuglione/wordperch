@@ -27,7 +27,9 @@ internal fun saveStudyNote(db: Connection, reader: String, edition: String, jobI
     val prompt = studyJob(db, reader, edition, jobId, now).result ?: throw ReaderFailure("study_note_needs_result")
     val id = UUID.randomUUID().toString()
     val content = Json.encodeToString(prompt)
-    db.prepareStatement("INSERT INTO saved_study_note VALUES(?,?,?,?,?,?,?)").use {
+    db.prepareStatement("""
+        INSERT INTO saved_study_note(id,principal_id,edition_id,href,source_job,content,created_at) VALUES(?,?,?,?,?,?,?)
+    """).use {
         it.setString(1, id)
         it.setString(2, reader)
         it.setString(3, edition)
@@ -41,7 +43,7 @@ internal fun saveStudyNote(db: Connection, reader: String, edition: String, jobI
 }
 
 private val projection = """
-    SELECT n.id,n.content,n.created_at,r.revision,r.reflection
+    SELECT n.id,n.content,n.created_at,r.revision,coalesce(r.reflection,n.original_reflection)
     FROM saved_study_note n LEFT JOIN study_note_revision r ON r.note_id=n.id AND r.revision=(
         SELECT MAX(revision) FROM study_note_revision WHERE note_id=n.id
     ) WHERE n.principal_id=? AND n.edition_id=?
@@ -70,6 +72,7 @@ internal fun readStudyNote(db: Connection, reader: String, edition: String, id: 
 
 internal fun studyNoteHistory(db: Connection, reader: String, edition: String, id: String): List<StudyNoteRevision> {
     val base = readStudyNote(db, reader, edition, id)
+    val original = originalReflection(db, id)
     return db.prepareStatement("""
         SELECT revision,reflection,created_at,undone_from FROM study_note_revision
         WHERE note_id=? ORDER BY revision DESC LIMIT 100
@@ -81,11 +84,17 @@ internal fun studyNoteHistory(db: Connection, reader: String, edition: String, i
                     val from = rows.getInt(4).takeIf { !rows.wasNull() }
                     add(StudyNoteRevision(rows.getInt(1), rows.getString(2), rows.getLong(3), from))
                 }
-                add(StudyNoteRevision(1, "", base.createdAt))
+                add(StudyNoteRevision(1, original, base.createdAt))
             }
         }
     }
 }
+
+private fun originalReflection(db: Connection, id: String): String =
+    db.prepareStatement("SELECT original_reflection FROM saved_study_note WHERE id=?").use {
+        it.setString(1, id)
+        it.executeQuery().use { row -> check(row.next()); row.getString(1) }
+    }
 
 internal fun changeStudyNote(db: Connection, reader: String, edition: String, id: String, change: StudyNoteChange,
                              now: Long): StudyNote {
@@ -103,7 +112,7 @@ internal fun changeStudyNote(db: Connection, reader: String, edition: String, id
     }
     if (change.revision != current.revision || change.revision == Int.MAX_VALUE) throw ReaderFailure("study_note_changed")
     val value = if (change.restoreRevision == null) requireNotNull(change.reflection).trim() else when (change.restoreRevision) {
-        1 -> ""
+        1 -> originalReflection(db, id)
         in 2 until current.revision -> db.prepareStatement("SELECT reflection FROM study_note_revision WHERE note_id=? AND revision=?").use {
             it.setString(1, id)
             it.setInt(2, change.restoreRevision)
