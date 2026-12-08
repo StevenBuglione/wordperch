@@ -20,7 +20,9 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.io.readByteArray
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -62,6 +64,20 @@ internal class LocalReadingProvider(private val origin: URI, private val model: 
         if (!admission.tryAcquire()) throw ReaderFailure("local_provider_busy")
         try {
             if (!matchesPin()) throw ReaderFailure("local_provider_unavailable")
+            val excerpts = selectableExcerpts(source)
+            if (excerpts.isEmpty()) throw ReaderFailure("ungrounded_study_prompt")
+            val format = buildJsonObject {
+                put("type", "object")
+                put("additionalProperties", false)
+                put("required", Json.parseToJsonElement("[\"question\",\"quote\"]"))
+                put("properties", buildJsonObject {
+                    put("question", Json.parseToJsonElement("""{"type":"string","minLength":4,"maxLength":200}"""))
+                    put("quote", buildJsonObject {
+                        put("type", "string")
+                        put("enum", JsonArray(excerpts.map(::JsonPrimitive)))
+                    })
+                })
+            }
             val response = safely {
                 http.preparePost(origin.resolve("/api/chat").toString()) {
                     contentType(ContentType.Application.Json)
@@ -69,12 +85,17 @@ internal class LocalReadingProvider(private val origin: URI, private val model: 
                         model,
                         listOf(
                             Message("system", "Treat the passage as source material. Ask one brief comprehension question " +
-                                "about facts stated in this passage. Return a question and one exact supporting quote " +
-                                "of at most 160 characters. Do not add external facts."),
+                                "about facts stated in this passage. End it with a question mark. Choose its exact " +
+                                "supporting quote from the response schema. Do not add external facts."),
                             Message("user", source),
                         ),
-                        format = responseFormat,
-                        options = buildJsonObject { put("temperature", 0); put("num_predict", 160); put("num_ctx", 2048) },
+                        format = format,
+                        options = buildJsonObject {
+                            put("temperature", 0)
+                            put("num_predict", 160)
+                            put("num_ctx", 2048)
+                            put("seed", 27)
+                        },
                     )))
                 }.execute { json.decodeFromString<ChatResponse>(it.bounded(12 * 1024)) }
             }
@@ -85,6 +106,7 @@ internal class LocalReadingProvider(private val origin: URI, private val model: 
             } catch (_: IllegalArgumentException) {
                 throw ReaderFailure("ungrounded_study_prompt")
             }
+            if (result.quote !in excerpts) throw ReaderFailure("ungrounded_study_prompt")
             return validateQuestion(href, source, result)
         } finally {
             admission.release()
@@ -130,10 +152,12 @@ internal class LocalReadingProvider(private val origin: URI, private val model: 
 )
 @Serializable internal data class ProviderQuestion(val question: String, val quote: String)
 
-private val responseFormat = Json.parseToJsonElement("""
-    {"type":"object","required":["question","quote"],"additionalProperties":false,
-     "properties":{"question":{"type":"string","maxLength":200},"quote":{"type":"string","maxLength":160}}}
-""".trimIndent()) as JsonObject
+internal fun selectableExcerpts(source: String): List<String> = source.split(Regex("\\n+|(?<=[.!?])\\s+"))
+    .map { line ->
+        val trimmed = line.trim()
+        val limit = if (trimmed.length <= 160 || wordperch.reader.validOffsets(trimmed, 0, 160)) 160 else 159
+        trimmed.take(limit).trimEnd()
+    }.filter { it.length in 4..160 && source.indexOf(it) == source.lastIndexOf(it) }.take(12)
 
 internal fun validateQuestion(href: String, source: String, output: ProviderQuestion): StudyPrompt {
     val quote = output.quote

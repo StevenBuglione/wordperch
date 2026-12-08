@@ -7,6 +7,13 @@ import kotlin.test.assertFailsWith
 
 class LocalReadingProviderTest {
     @Test
+    fun selectableQuotesAreExactUniqueAndSafeAtSurrogateBoundaries() {
+        val long = "x".repeat(159) + "📖after"
+        val source = "The bell rang. The bell rang.\nA red bird flew home.\n$long"
+        assertEquals(listOf("A red bird flew home.", "x".repeat(159)), selectableExcerpts(source))
+    }
+
+    @Test
     fun onlyAnUnambiguousExactQuoteProducesAnOffset() {
         val passage = "A📖 red bird. The bell rang."
         val result = validateQuestion("chapter.xhtml", passage, ProviderQuestion("What rang?", "The bell rang."))
