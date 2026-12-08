@@ -224,7 +224,27 @@ def main():
         assert by_cat["recordings"]["imported"] == 1
         assert by_cat["display_drafts"]["expired"] == 1
 
-        # Verify restored backup retains migrated bookmark, structured note, Markdown notes, board, and recording.
+        # Import per-origin device-local outboxes (web + iphone) with idempotency and cross-reader refusal.
+        for origin_name, expected_recs in (("web", 0), ("iphone", 1)):
+            outbox_file = data / "legacy" / "populated" / "device-inputs" / f"{origin_name}.json"
+            outbox_sha = digest(outbox_file)
+            selection.write_text(json.dumps({"origin": origin_name, "reader": "reader", "payloadSha256": outbox_sha}))
+            out = subprocess.run([str(EXEC), "legacy", "apply-outbox", str(outbox_file), str(selection)],
+                                 env=apply_environment, text=True, capture_output=True, timeout=15)
+            assert out.returncode == 0, out.stderr
+            receipt = json.loads(out.stdout.strip().splitlines()[-1])
+            assert receipt["origin"] == origin_name and receipt["pendingNotes"] == 1 and receipt["pendingRecordings"] == expected_recs and receipt["hasProgress"]
+            # Replay returns exact receipt without duplicates.
+            out2 = subprocess.run([str(EXEC), "legacy", "apply-outbox", str(outbox_file), str(selection)],
+                                  env=apply_environment, text=True, capture_output=True, timeout=15)
+            assert out2.returncode == 0 and json.loads(out2.stdout.strip().splitlines()[-1]) == receipt
+            # Different reader rejected.
+            selection.write_text(json.dumps({"origin": origin_name, "reader": "other", "payloadSha256": outbox_sha}))
+            bad = subprocess.run([str(EXEC), "legacy", "apply-outbox", str(outbox_file), str(selection)],
+                                 env=apply_environment, text=True, capture_output=True, timeout=15)
+            assert bad.returncode != 0 and "different reader" in bad.stderr
+
+        # Verify restored backup retains migrated bookmark, structured note, Markdown notes, board, recording, and device outboxes.
         backup_dir = root / "migrated-backup"
         restored_dir = root / "migrated-restored"
         subprocess.run([str(EXEC), "backup", "create", str(backup_dir)], env=apply_environment, check=True, capture_output=True, timeout=15)
@@ -235,6 +255,7 @@ def main():
             assert db.execute("SELECT count(*) FROM legacy_markdown_note").fetchone() == (2,)
             assert db.execute("SELECT count(*) FROM legacy_board").fetchone() == (1,)
             assert db.execute("SELECT count(*) FROM legacy_recording").fetchone() == (1,)
+            assert db.execute("SELECT count(*) FROM legacy_client_outbox").fetchone() == (2,)
 
         assert digest(root / "populated.zip") == original_archive
         print("Reviewed exact bookmark import passed with duplicate, substituted principal, stale and invalid anchor cases.")

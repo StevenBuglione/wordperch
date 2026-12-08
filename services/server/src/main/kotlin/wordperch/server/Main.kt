@@ -127,6 +127,10 @@ private fun run(args: Array<String>) {
         println(Json.encodeToString(applyLegacyAssets(store, assets, Path(args[2]), Path(args[3]))))
         return
     }
+    if (args.size == 4 && args[0] == "legacy" && args[1] == "apply-outbox") {
+        println(Json.encodeToString(applyLegacyClientOutbox(store, Path(args[2]), Path(args[3]))))
+        return
+    }
     if (args.size == 3 && args[0] == "legacy" && args[1] == "reconcile") {
         println(Json.encodeToString(reconcileLegacySnapshot(store, Path(args[2]))))
         return
