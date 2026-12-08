@@ -1,0 +1,19 @@
+{
+  "commit": "9d0f69e15db02ca371195f8ab3f756a87a91136b",
+  "artifact": "sha256:c23bf8498607f9d0c5385fa081602a03cd7457e1768bfa01c6db95897339bc98",
+  "artifacts": {
+    "linux/amd64": "sha256:c23bf8498607f9d0c5385fa081602a03cd7457e1768bfa01c6db95897339bc98",
+    "linux/arm64": "sha256:a6827040e7d1abc4075513c7131a09189e2cb02c2357a6ba6fe2da9089bfc20b"
+  },
+  "qualificationRun": "https://github.com/StevenBuglione/wordperch/actions/runs/47970077351",
+  "checks": [
+    {"gate":"G1","state":"blocked","evidence":"Both attested architectures installed from the archive without a build context on native Linux runners. A separate amd64 host used the verified bundle with stock Kavita in managed and BYO modes and checked managed private HTTPS. Real host and sidecar tailnet enrollment combinations, second-client reachability and independent operator timing remain."},
+    {"gate":"G2","state":"blocked","evidence":"Verified bundle and real Kavita scoped two separate accounts and preserved their exact bookmarks. Earlier stock fixtures checked source replacement, key rotation, download denial, private CA and archive recovery. Native authentication and release ingress combinations remain."},
+    {"gate":"G3","state":"blocked","evidence":"JVM and Chromium verified exact checkpoints and two-way writer handoff. Android TV 36 debug APK verified D-pad playback, application restart, same-word handoff and revocation. The server snapshot recovers after more than 1,024 commands. Shared reading evidence and release-client verification remain."},
+    {"gate":"G4","state":"blocked","evidence":"Pinned Ollama generated a private cited study question and supported note revision and Markdown export. Official Codex CLI returned a structured response for one bounded synthetic passage in a local probe. Profile grants, scheduling, protected metadata edits and import/export remain."},
+    {"gate":"G5","state":"blocked","evidence":"Browser and Android TV emulator passed paired reading playback and handoff. Hosted builds passed for web, Android and iOS compatibility. Physical Sony, G2 and iPhone workflows, release HTTPS and accessibility qualification remain."},
+    {"gate":"G6","state":"blocked","evidence":"Verified early and populated V1 snapshots, reviewed EPUB fingerprint and exact bookmark import, replay and stale or wrong-mapping refusal. Legacy notes, boards, dictation, client-only exports and rehearsed cutover remain."},
+    {"gate":"G7","state":"blocked","evidence":"Pinned local inference completed inside a loopback-only Linux network namespace. Public connection attempts by the Chromium fixture runtime were blocked. Managed Kavita opt-out was written and read back. Delayed managed upstream observation, optional profile grants and release egress remain."},
+    {"gate":"G8","state":"blocked","evidence":"Both bundle attestations verified with altered artifact bytes and incorrect source commits rejected. Matched SQLite plus EPUB restore and schema 16-to-20 image and state rollback passed with two local images. Scheduled updates, managed Kavita restore, independent recovery and release publication remain."}
+  ]
+}

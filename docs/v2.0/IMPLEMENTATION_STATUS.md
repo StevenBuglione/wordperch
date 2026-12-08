@@ -1,6 +1,6 @@
 # WordPerch 2.0 implementation status
 
-Updated December 7, 2026. Work is isolated on `v2.0`. Application baseline `da09aca`, reviewed plan `37bcd50`. Production and the `main` branch have their own release history.
+Updated December 8, 2026 (UTC). Work is isolated on `v2.0`. Application baseline `da09aca`, reviewed plan `37bcd50`. Production and the `main` branch have their own release history.
 
 ## Packets and release gates
 
@@ -16,8 +16,8 @@ Updated December 7, 2026. Work is isolated on `v2.0`. Application baseline `da09
 | WP-07 Metadata workflow | 04 and 06 | In progress | Edition-scoped EPUB package metadata verified against stock Kavita with a same-title, different-author fixture. The web reader shows the verified creator. Multi-book selection, scheduled recipes, protected edits and metadata exchange remain. [Metadata evidence](WP-07-METADATA.md) |
 | WP-08 Notes, voice and native | 04–06 and 07 for generated features | In progress | Private AI study notes preserve verified edition anchors and survive job expiry. Duplicate saves and cross-reader denial passed. Private reflections support competing-edit checks, revision restoration and Markdown export. Vault sync, conversation tooling and native audio/display qualification remain. [Notebook evidence](WP-08-NOTEBOOK.md) |
 | WP-09 Migration | Inventory at 00. Complete after 04, 07, 08 | In progress | Read-only ZIP inventory and per-bookmark dry run passed on both stock synthetic V1 snapshot shapes and rejected corrupt inputs. An operator-reviewed exact bookmark applied once and survived CLI restart. The fixture rejected stale, mismatched, substituted and coarse records. Other record types and client cutover remain. [Migration evidence](WP-09-MIGRATION.md) |
-| WP-10 Operations | Packaging at 02. Complete after 06 and 09 | In progress | Installed SQLite backup, checksum verification and isolated restore passed, including snapshot boundaries, refusal of corrupt backups and restored-session revocation. Matched asset backups, signed artifacts, upgrade and rollback remain. [Operations evidence](WP-10-OPERATIONS.md) |
-| WP-11 Qualification | 00–10 | In progress | The evidence matrix reports all eight release gates blocked against the current development build. The evaluator rejects absent artifact identity and missing or incomplete gates. Signed release artifacts and independent clean-host qualification remain. [Evidence record](QUALIFICATION-2026-12-07.json) |
+| WP-10 Operations | Packaging at 02. Complete after 06 and 09 | In progress | Installed SQLite backup, checksum verification and isolated restore passed, including snapshot boundaries, refusal of corrupt backups and restored-session revocation. Matched SQLite and original EPUB backups passed. The local image drill upgraded schema 16 to 20 and rolled back to a separate restored volume. Native amd64 and arm64 qualification bundles were attested and reloaded by hosted runners. Release signing workflow, updater and independent restore remain. [Operations evidence](WP-10-OPERATIONS.md) |
+| WP-11 Qualification | 00–10 | In progress | Qualification bundles from build `9d0f69e` passed native amd64 and arm64 startup, exact-byte attestation, rejection of tampered bytes or a mismatched source commit and checkout-free reinstall. The broader eight-gate qualification remains incomplete. [Evidence record](QUALIFICATION-2026-12-08.json) |
 
 **Release completion is 0 of 8 verified gates.** G1 install, G2 permissions, G3 reading, G4 metadata, G5 clients, G6 migration, G7 privacy and G8 maintenance each still require an end-to-end v2 implementation and evidence. Baseline compile success grants no v2 device capability.
 
