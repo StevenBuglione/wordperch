@@ -1,19 +1,19 @@
 {
-  "commit": "f8b5d6e98bbace37c193a3462ddd3cc8a2a1e444",
-  "artifact": "sha256:cd778ed554f9bd85912771cb999cd35090d10548f7ccfc60b3afa6688a5ebe06",
+  "commit": "77eedc926deaa4b682d7cda1d3d3fd883cb7dbc3",
+  "artifact": "sha256:117b0d5fba6f7b478ecb7406c24de9edc7140ad66826ad5e557c23e30af7f32a",
   "artifacts": {
-    "linux/amd64": "sha256:cd778ed554f9bd85912771cb999cd35090d10548f7ccfc60b3afa6688a5ebe06",
-    "linux/arm64": "sha256:9c82a2dd10833a83d78da54ce3c12807ccc8542a574a6913489a3f38243eac82"
+    "linux/amd64": "sha256:117b0d5fba6f7b478ecb7406c24de9edc7140ad66826ad5e557c23e30af7f32a",
+    "linux/arm64": "sha256:076303c4356ad6601c386cfe8ada6ffb2d01797f1efd1b829f8a44328deba2c2"
   },
-  "qualificationRun": "https://github.com/StevenBuglione/wordperch/actions/runs/47974268116",
+  "qualificationRun": "https://github.com/StevenBuglione/wordperch/actions/runs/47975737988",
   "checks": [
     {"gate":"G1","state":"blocked","evidence":"Both attested architectures installed from the archive without a build context on native Linux runners. A separate amd64 host used the verified bundle with stock Kavita in managed and BYO modes and checked managed private HTTPS. Real host and sidecar tailnet enrollment combinations, second-client reachability and independent operator timing remain."},
     {"gate":"G2","state":"blocked","evidence":"Verified bundle and real Kavita scoped two separate accounts and preserved their exact bookmarks. Earlier stock fixtures checked source replacement, key rotation, download denial, private CA and archive recovery. Native authentication and release ingress combinations remain."},
     {"gate":"G3","state":"blocked","evidence":"JVM and Chromium verified exact checkpoints, two-way writer handoff and ranged evidence. Android TV 36 debug APK verified D-pad playback, application restart, same-word handoff, evidence advancement and revocation. The server snapshot recovers after more than 1,024 commands. A full local load run encountered SQLITE_BUSY. A writer serialization fix passed concurrent JVM tests in a newer commit. The 30-minute rerun and release-client verification remain."},
     {"gate":"G4","state":"blocked","evidence":"Pinned Ollama generated a private cited study question, with a per-reader grant and a one-time scheduled run after sign-out. Official Codex CLI returned structured output for one bounded synthetic passage. The branch also supports scoped publication export. Shared metadata, official harness adoption, recurring bulk schedules, protected edits and generated metadata exchange remain."},
     {"gate":"G5","state":"blocked","evidence":"Browser and Android TV emulator passed paired reading playback and handoff. Hosted builds passed for web, Android and iOS compatibility. Physical Sony, G2 and iPhone workflows, release HTTPS and accessibility qualification remain."},
-    {"gate":"G6","state":"blocked","evidence":"Verified early and populated V1 snapshots, reviewed EPUB fingerprint and exact bookmark import, replay and stale or wrong-mapping refusal. Legacy notes, boards, dictation, client-only exports and rehearsed cutover remain."},
+    {"gate":"G6","state":"blocked","evidence":"Verified early and populated V1 snapshots and reviewed exact bookmark import. The reviewed structured-note import retained the original quote, heading, editable revisions and full source payload with a durable replay receipt. Markdown-only notes, boards, dictation, client-only exports and rehearsed cutover remain."},
     {"gate":"G7","state":"blocked","evidence":"Pinned local inference completed inside a loopback-only Linux network namespace. Public connection attempts by the Chromium fixture runtime were blocked. The per-reader grant denied generation and revocation cancelled queued work. Managed Kavita opt-out was written and read back. Delayed managed upstream observation and release egress remain."},
-    {"gate":"G8","state":"blocked","evidence":"Both bundle attestations verified with altered artifact bytes and incorrect source commits rejected. Both include a verified SPDX 2.3 inventory with 234 packages. Matched SQLite plus EPUB restore and schema 16-to-20 rollback passed with two local images. The new signed amd64 bundle passed a private HTTPS drill using stock Kavita restored to a separate volume and a fresh client per reader. Scheduled updates, independent recovery and release publication remain."}
+    {"gate":"G8","state":"blocked","evidence":"Both bundle attestations and software inventories passed, with tampered bytes and incorrect source commits rejected. The amd64 fixture snapshot restored on a separate arm64 hosted runner. Matched SQLite plus EPUB restore, schema 16-to-20 rollback and stock Kavita recovery via private HTTPS passed in earlier builds. Automatic updates, independent operator rehearsal and stable release publication remain."}
   ]
 }
