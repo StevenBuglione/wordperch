@@ -215,11 +215,11 @@ internal fun Application.wordperch(
         exception<ReaderFailure> { call, error ->
             val status = when (error.reason) {
                 "reader_admission_closed", "invitation_invalid_or_expired", "owner_required",
-                "checkpoint_reader_changed", "kavita_admin_required", "study_prompt_consent_required" -> HttpStatusCode.Forbidden
+                "checkpoint_reader_changed", "kavita_admin_required", "study_prompt_consent_required", "provider_grant_required" -> HttpStatusCode.Forbidden
                 "invitation_limit", "display_pairing_pending", "operation_reused" -> HttpStatusCode.Conflict
                 "display_pairing_limit", "local_provider_busy" -> HttpStatusCode.TooManyRequests
                 "book_not_found", "display_pairing_invalid", "display_not_found", "checkpoint_recovery_missing", "checkpoint_recovery_invalid", "study_job_not_found",
-                "shared_session_missing", "study_note_not_found", "study_note_revision_not_found" -> HttpStatusCode.NotFound
+                "shared_session_missing", "study_note_not_found", "study_note_revision_not_found", "provider_reader_not_found" -> HttpStatusCode.NotFound
                 "download_denied" -> HttpStatusCode.Forbidden
                 "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound",
                 "upstream_identity_changed", "source_changed", "source_review_expired",
@@ -494,9 +494,26 @@ internal fun Application.wordperch(
             }
             get("/api/v2/reader/local-provider") {
                 val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
-                library.profile(call.request.cookies[readerCookie])
                 call.privateResponse()
-                call.respond(provider?.status() ?: LocalProviderStatus(false, false))
+                call.respond(library.localProviderStatus(call.request.cookies[readerCookie], provider))
+            }
+            route("/api/v2/admin/local-provider/grants") {
+                get {
+                    val owner = call.request.cookies[cookieName]
+                    if (withContext(Dispatchers.IO) { store.ownerForSession(owner) } == null) throw ReaderFailure("owner_required")
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    call.privateResponse()
+                    call.respond(provider?.let { library.manageProviderGrants(owner, it) }.orEmpty())
+                }
+                put("/{id}") {
+                    val owner = call.sourceOwner(store, config) ?: return@put
+                    val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                    val local = provider ?: throw ReaderFailure("local_provider_unavailable")
+                    val id = call.parameters["id"]?.takeIf(uuidFormat::matches) ?: throw ReaderFailure("provider_reader_not_found")
+                    val input = call.sourceRequest<LocalProviderGrantUpdate>("invalid_reading_batch") ?: return@put
+                    call.privateResponse()
+                    call.respond(library.manageProviderGrants(owner, local, id to input.allowed).single())
+                }
             }
             post("/api/v2/editions/{edition}/study-prompt") {
                 if (!call.trustedMutation(config)) return@post

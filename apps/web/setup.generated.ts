@@ -482,6 +482,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/admin/local-provider/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listProviderGrants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/admin/local-provider/grants/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["changeProviderGrant"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/reader/local-provider": {
         parameters: {
             query?: never;
@@ -1046,7 +1078,17 @@ export interface components {
             expiresAt: number;
         };
         DisplayDevices: components["schemas"]["DisplayDevice"][];
+        LocalProviderGrant: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            allowed: boolean;
+        };
+        LocalProviderGrantUpdate: {
+            allowed: boolean;
+        };
         LocalProviderStatus: {
+            reason?: string;
             enabled: boolean;
             ready: boolean;
             model?: string | null;
@@ -2173,6 +2215,60 @@ export interface operations {
             413: components["responses"]["Error"];
             415: components["responses"]["Error"];
             422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listProviderGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reader grants for the active local model */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalProviderGrant"][];
+                };
+            };
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeProviderGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalProviderGrantUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated reader grant */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalProviderGrant"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

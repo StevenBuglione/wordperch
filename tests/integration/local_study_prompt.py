@@ -1,16 +1,29 @@
 """Disposable WordPerch/Kavita and a pinned local-only Ollama smoke."""
 import os
+import json
+import subprocess
 from time import monotonic, sleep
 from uuid import uuid4
 
 import kavita_contract as fixture
 
 
-def check(wp, edition_id, reader, other):
+def check(wp, edition_id, reader, other, owner):
     api = "editions/" + edition_id
     href = "chapter-1.xhtml"
     question = api + "/study-prompt"
     assert wp.request("reader/local-provider", status=401)[0]["code"] == "sign_in_required"
+    grants = "admin/local-provider/grants"
+    reader_id = wp.request("me", session=reader)[0]["id"]
+    decision = f"{grants}/{reader_id}"
+    assert wp.request("reader/local-provider", session=reader)[0]["reason"] == "provider_grant_required"
+    assert wp.request(grants, session=reader, status=403)[0]["code"] == "owner_required"
+    assert wp.request(decision, session=reader, method="PUT", body={"allowed": True}, status=403)[0]["code"] == "owner_required"
+    assert wp.request(question, session=reader, body={"href": href, "consent": True}, status=403)[0]["code"] == "provider_grant_required"
+    subprocess.run(["node", str(fixture.ROOT / "tests/integration/provider_grants_browser.mjs")], text=True,
+                   input=json.dumps([wp.origin + "/reader/", owner]), check=True, timeout=20)
+    assert wp.request(decision, session=owner, method="PUT", body={"allowed": True})[0]["allowed"]
+    assert next(item for item in wp.request(grants, session=owner)[0] if item["id"] == reader_id)["allowed"]
     assert wp.request("reader/local-provider", session=reader)[0]["ready"]
     assert wp.request(question, session=reader, body={"href": href, "consent": False}, status=403)[0]["code"] == "study_prompt_consent_required"
     assert wp.request(question, session=reader, body={"href": href, "consent": True}, status=409)[0]["code"] == "study_prompt_needs_reading"
@@ -83,6 +96,11 @@ def check(wp, edition_id, reader, other):
     next_job, _ = wp.request(queued, session=reader, status=202, body={**arguments, "operationId": str(uuid4())})
     cancelled, _ = wp.request(queued + "/" + next_job["id"], session=reader, method="DELETE")
     assert cancelled["state"] == "cancelled"
+    pending, _ = wp.request(queued, session=reader, status=202, body={**arguments, "operationId": str(uuid4())})
+    assert not wp.request(decision, session=owner, method="PUT", body={"allowed": False})[0]["allowed"]
+    assert wp.request(queued + "/" + pending["id"], session=reader)[0]["state"] == "cancelled"
+    assert wp.request(question, session=reader, body={"href": href, "consent": True}, status=403)[0]["code"] == "provider_grant_required"
+    assert wp.request(notes, session=reader)[0] == [restored]
     wp.request(api + "/read-ranges/writer/" + lease["epoch"], session=reader, method="DELETE", status=204)
     print("Grounded local study question passed with isolated reader, explicit consent and verified UTF-16 citation.")
 

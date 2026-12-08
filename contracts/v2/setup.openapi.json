@@ -801,6 +801,88 @@
         }
       }
     },
+    "/api/v2/admin/local-provider/grants": {
+      "get": {
+        "operationId": "listProviderGrants",
+        "responses": {
+          "200": {
+            "description": "Reader grants for the active local model",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LocalProviderGrant"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/admin/local-provider/grants/{id}": {
+      "put": {
+        "operationId": "changeProviderGrant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocalProviderGrantUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated reader grant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalProviderGrant"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v2/reader/local-provider": {
       "get": {
         "operationId": "localProviderStatus",
@@ -1759,9 +1841,40 @@
         "properties": {"id": {"type": "string", "format": "uuid"}, "name": {"type": "string"}, "expiresAt": {"type": "integer"}}
       },
       "DisplayDevices": {"type": "array", "items": {"$ref": "#/components/schemas/DisplayDevice"}},
+      "LocalProviderGrant": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "allowed"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "allowed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LocalProviderGrantUpdate": {
+        "type": "object",
+        "required": [
+          "allowed"
+        ],
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          }
+        }
+      },
       "LocalProviderStatus": {
         "type": "object", "required": ["enabled","ready"],
-        "properties": {"enabled": {"type": "boolean"}, "ready": {"type": "boolean"}, "model": {"type": ["string","null"]}}
+        "properties": {"reason": {"type": "string"}, "enabled": {"type": "boolean"}, "ready": {"type": "boolean"}, "model": {"type": ["string","null"]}}
       },
       "PublicationMetadata": {
         "type": "object", "required": ["title","creators","languages","publisher"],

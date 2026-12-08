@@ -13,6 +13,7 @@ import { ConfigureLibrary } from './configure-library'
 import { InviteReader } from './invite-reader'
 import { ReplaceLibrary } from './replace-library'
 import { DisplayPairing } from './display-pairing'
+import { ProviderGrants } from './provider-grants'
 import { cachedReaderLease } from './offline'
 import type { components } from './setup.generated'
 
@@ -127,6 +128,7 @@ function SetupPage() {
       }} />}
       {connectedVersion && <Text role="status">Connected to Kavita {connectedVersion}.</Text>}
       {owner && library && <InviteReader api={api} />}
+      {owner && library && <ProviderGrants key={generation} api={api} />}
       {owner && library && <ReplaceLibrary api={api} onReplaced={value => {
         setConnectedVersion('')
         setGeneration(value)

@@ -521,9 +521,29 @@ internal class Library(
     suspend fun createStudyPrompt(token: String?, edition: String, href: String, provider: LocalReadingProvider): StudyPrompt =
         generateStudyPrompt(grant(token), edition, href, provider)
 
+    suspend fun localProviderStatus(token: String?, provider: LocalReadingProvider?): LocalProviderStatus {
+        val grant = grant(token)
+        if (provider == null) return LocalProviderStatus(false, false)
+        val allowed = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db -> stillCurrent(db, grant) && canUseProvider(db, grant.id, provider.profile) }
+        }
+        return if (allowed) provider.status() else LocalProviderStatus(false, false, reason = "provider_grant_required")
+    }
+
+    suspend fun manageProviderGrants(owner: String?, provider: LocalReadingProvider, update: Pair<String, Boolean>? = null): List<LocalProviderGrant> =
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (store.ownerForSession(db, owner) == null) throw ReaderFailure("owner_required")
+                requireActiveSource(db)
+                if (update == null) providerGrants(db, connection, provider.profile)
+                else listOf(changeProviderGrant(db, connection, update.first, provider.profile, update.second, clock.instant().epochSecond))
+            }
+        }
+
     suspend fun enqueueStudy(token: String?, edition: String, request: QueueStudyPrompt, provider: LocalReadingProvider): StudyJobStatus {
         val grant = grant(token)
         return withEdition(grant, edition) { db, user ->
+            if (!canUseProvider(db, user, provider.profile)) throw ReaderFailure("provider_grant_required")
             studySource(db, user, edition, request.href)
             queueStudyJob(db, user, grant.session, edition, request, provider.profile, studyJobTime())
         }
@@ -557,9 +577,14 @@ internal class Library(
     }
 
     private suspend fun generateStudyPrompt(grant: Grant, edition: String, href: String, provider: LocalReadingProvider): StudyPrompt {
-        val source = withEdition(grant, edition) { db, user -> studySource(db, user, edition, href) }
+        val source = withEdition(grant, edition) { db, user ->
+            if (!canUseProvider(db, user, provider.profile)) throw ReaderFailure("provider_grant_required")
+            studySource(db, user, edition, href)
+        }
         val prompt = provider.studyPrompt(href, source)
-        withEdition(grant, edition) { _, _ -> Unit }
+        withEdition(grant, edition) { db, user ->
+            if (!canUseProvider(db, user, provider.profile)) throw ReaderFailure("provider_grant_required")
+        }
         return prompt
     }
 

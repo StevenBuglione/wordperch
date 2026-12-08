@@ -556,7 +556,7 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             block_path = "editions/" + prepared["editionId"] + "/blocks/" + block_id
             block, _ = wp.request(block_path, session=cookies["alice"])
             if study_prompt_probe is not None:
-                study_prompt_probe(wp, prepared["editionId"], cookies["alice"], cookies["bob"])
+                study_prompt_probe(wp, prepared["editionId"], cookies["alice"], cookies["bob"], owner_cookie)
             assert block["text"] == "A📖 red bird\n\nThe bell rang. Don’t turn."
             assert block["descriptor"]["end"] == 40
             assert manifest["blocks"][1]["end"] == 0
