@@ -41,7 +41,9 @@ def check(wp, edition, reader):
         android("shell", "input", "keyevent", value)
 
     def open_tv():
-        android("shell", "am", "start", "-n", package + "/.MainActivity", "--es", "testDisplay", origin)
+        result = android("shell", "am", "start", "-W", "-n", package + "/.MainActivity", "--es", "testDisplay", origin)
+        if "Status: ok" not in result:
+            raise AssertionError(result)
 
     # Use the same APK and pairing state for the reconnect. This isolated emulator uses a new fixture origin.
     android("reverse", port, port)
@@ -56,6 +58,8 @@ def check(wp, edition, reader):
         visible("Display connected")
         session = f"editions/{edition}/shared-reading"
         bookmark = f"editions/{edition}/progress"
+        evidence = f"editions/{edition}/read-ranges?href=chapter-1.xhtml"
+        before = wp.request(evidence, session=reader)[0]["ranges"]
         state, _ = wp.request(session, session=reader, body={
             "deviceId": review["id"], "href": "chapter-1.xhtml", "offset": 4, "wpm": 60,
         })
@@ -90,11 +94,13 @@ def check(wp, edition, reader):
         await_state(writer="tv", playing=True)
         blocked, _ = wp.request(session, session=reader, method="DELETE", status=409)
         assert blocked["code"] == "shared_writer_busy"
-        sleep(2)
+        sleep(3.5)
         key("KEYCODE_DPAD_CENTER")
         paused = await_state(writer="tv", playing=False)
         assert paused["offset"] > 4, paused
         assert wp.request(bookmark, session=reader)[0]["offset"] == paused["offset"]
+        after = wp.request(evidence, session=reader)[0]["ranges"]
+        assert after != before and any(item["end"] >= paused["offset"] for item in after), (before, after, paused)
         visible("Hand off to web")
         key("KEYCODE_DPAD_RIGHT")
         key("KEYCODE_DPAD_CENTER")
@@ -105,7 +111,7 @@ def check(wp, edition, reader):
         wp.request(f"devices/{review['id']}", session=reader, method="DELETE", status=204)
         visible("This display was disconnected. Pair again to continue.")
         key("KEYCODE_BACK")
-        print("Android TV paired, received the exact web word, reconnected and used D-pad to play, pause and hand back control.")
+        print("Android TV paired, reconnected and used D-pad to play, pause, confirm reading and hand back the exact word.")
     finally:
         android("reverse", "--remove", port)
 
