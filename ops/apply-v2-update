@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Opt-in verified WordPerch 2.0 updater with pre-upgrade backup and automatic rollback."""
+from argparse import ArgumentParser
+import hashlib
+import json
+from pathlib import Path
+import platform
+import re
+import subprocess
+import sys
+import tarfile
+import time
+
+VERSION = re.compile(r"v?(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})")
+DIGEST = re.compile(r"sha256:([0-9a-f]{64})")
+COMMIT = re.compile(r"[0-9a-f]{40}")
+
+
+def parse_version(value):
+    match = VERSION.fullmatch(value) if isinstance(value, str) else None
+    if match is None:
+        raise ValueError(f"Invalid semantic version: {value!r}")
+    return tuple(int(part) for part in match.groups())
+
+
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        while chunk := handle.read(65536):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def inspect_bundle_manifest(bundle_path):
+    with tarfile.open(bundle_path, "r:gz") as archive:
+        members = archive.getmembers()
+        for member in members:
+            if member.name.startswith("/") or ".." in Path(member.name).parts:
+                raise ValueError(f"Unsafe archive path: {member.name}")
+        manifest_member = next((m for m in members if Path(m.name).name == "manifest.json"), None)
+        if manifest_member is None:
+            raise ValueError("Bundle is missing manifest.json.")
+        data = archive.extractfile(manifest_member).read(262_144)
+        return json.loads(data.decode("utf-8"))
+
+
+def run_hook(command, env_extra=None):
+    import os
+    env = {**os.environ, **(env_extra or {})}
+    return subprocess.run(command, shell=True, capture_output=True, text=True, env=env, timeout=120)
+
+
+def apply_update(args):
+    if not args.apply:
+        return 0, {"state": "pinned", "installed": args.installed}
+
+    installed_v = parse_version(args.installed)
+    candidate_v = parse_version(args.candidate_version)
+
+    # Enforce strictly monotonic same-major upgrades.
+    if candidate_v[0] != installed_v[0]:
+        return 2, {"state": "rejected", "reason": "major_version_mismatch"}
+    if candidate_v <= installed_v:
+        return 2, {"state": "rejected", "reason": "non_monotonic_version"}
+
+    if not args.bundle.is_file() or not args.attestation.is_file():
+        return 2, {"state": "rejected", "reason": "missing_release_files"}
+    if not COMMIT.fullmatch(args.source_commit):
+        return 2, {"state": "rejected", "reason": "invalid_source_commit"}
+
+    actual_sha = sha256_file(args.bundle)
+    if args.expected_digest:
+        m = DIGEST.fullmatch(args.expected_digest)
+        if m is None or m.group(1) != actual_sha:
+            return 2, {"state": "rejected", "reason": "digest_mismatch"}
+
+    # Inspect manifest inside archive and enforce architecture & commit match.
+    try:
+        manifest = inspect_bundle_manifest(args.bundle)
+    except Exception as exc:
+        return 2, {"state": "rejected", "reason": "invalid_bundle", "detail": str(exc)}
+
+    bundle_arch = manifest.get("architecture") or manifest.get("arch")
+    if bundle_arch != args.arch:
+        return 2, {"state": "rejected", "reason": "architecture_mismatch", "expected": args.arch, "actual": bundle_arch}
+
+    bundle_commit = manifest.get("sourceCommit") or manifest.get("commit")
+    if bundle_commit and bundle_commit != args.source_commit:
+        return 2, {"state": "rejected", "reason": "commit_mismatch"}
+
+    # Verify cryptographic attestation before taking any state action.
+    verifier = args.verifier or str(Path(__file__).resolve().parent / "verify-v2-artifact")
+    verify_proc = subprocess.run(
+        [verifier, str(args.bundle), args.source_commit, str(args.attestation)],
+        capture_output=True, text=True, timeout=60,
+    )
+    if verify_proc.returncode != 0:
+        return 2, {"state": "rejected", "reason": "attestation_failed", "detail": verify_proc.stderr.strip()}
+
+    # Capture verified pre-upgrade backup snapshot.
+    snapshot_dir = args.backup_root / f"pre-upgrade-{args.installed}-to-{args.candidate_version}-{int(time.time())}"
+    snapshot_dir.parent.mkdir(parents=True, exist_ok=True)
+    hook_env = {
+        "WORDPERCH_UPDATE_FROM": args.installed,
+        "WORDPERCH_UPDATE_TO": args.candidate_version,
+        "WORDPERCH_UPDATE_BUNDLE": str(args.bundle),
+        "WORDPERCH_UPDATE_SNAPSHOT": str(snapshot_dir),
+        "WORDPERCH_UPDATE_SHA256": actual_sha,
+    }
+    backup_proc = run_hook(args.backup_cmd, hook_env)
+    if backup_proc.returncode != 0:
+        return 1, {"state": "aborted", "reason": "backup_failed", "detail": backup_proc.stderr.strip()}
+
+    # Activate candidate and verify post-upgrade health.
+    activate_proc = run_hook(args.activate_cmd, hook_env)
+    health_ok = False
+    health_detail = ""
+    if activate_proc.returncode == 0:
+        health_proc = run_hook(args.health_cmd, hook_env)
+        health_ok = health_proc.returncode == 0
+        health_detail = health_proc.stderr.strip() or health_proc.stdout.strip()
+    else:
+        health_detail = activate_proc.stderr.strip() or activate_proc.stdout.strip()
+
+    if health_ok:
+        return 0, {
+            "state": "applied",
+            "from": args.installed,
+            "to": args.candidate_version,
+            "bundleSha256": f"sha256:{actual_sha}",
+            "snapshot": str(snapshot_dir),
+            "upstreamOnly": bool(manifest.get("upstreamOnly", False)),
+        }
+
+    # Health or activation failed — automatically restore snapshot and roll back.
+    restore_proc = run_hook(args.restore_cmd, hook_env)
+    rollback_proc = run_hook(args.rollback_cmd, hook_env) if restore_proc.returncode == 0 else None
+    post_rollback_health = run_hook(args.health_cmd, hook_env) if (rollback_proc and rollback_proc.returncode == 0) else None
+    recovered = bool(post_rollback_health and post_rollback_health.returncode == 0)
+    return 1, {
+        "state": "rolled_back" if recovered else "rollback_failed",
+        "from": args.installed,
+        "attempted": args.candidate_version,
+        "failure": health_detail,
+        "snapshot": str(snapshot_dir),
+        "recovered": recovered,
+    }
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--installed", required=True)
+    parser.add_argument("--candidate-version", required=True)
+    parser.add_argument("--bundle", type=Path, required=True)
+    parser.add_argument("--attestation", type=Path, required=True)
+    parser.add_argument("--source-commit", required=True)
+    parser.add_argument("--expected-digest")
+    parser.add_argument("--arch", choices=["amd64", "arm64"],
+                        default={"x86_64": "amd64", "aarch64": "arm64"}.get(platform.machine()))
+    parser.add_argument("--apply", action="store_true", help="Explicitly opt in to applying the verified update.")
+    parser.add_argument("--verifier", help="Optional verifier executable (defaults to ops/verify-v2-artifact).")
+    parser.add_argument("--backup-root", type=Path, default=Path("/tmp/wordperch-update-backups"))
+    parser.add_argument("--backup-cmd", default="true")
+    parser.add_argument("--activate-cmd", default="true")
+    parser.add_argument("--health-cmd", default="true")
+    parser.add_argument("--restore-cmd", default="true")
+    parser.add_argument("--rollback-cmd", default="true")
+    args = parser.parse_args()
+    code, report = apply_update(args)
+    print(json.dumps(report))
+    sys.exit(code)
+
+
+if __name__ == "__main__":
+    main()
