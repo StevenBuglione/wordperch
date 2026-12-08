@@ -41,20 +41,37 @@ class MainActivity : ComponentActivity() {
                 (if (BuildConfig.DEBUG) intent.getStringExtra("testDisplay") else null)
                     ?: prefs.getString("v2-display-address", null)
             ) }
+            var autoConnect by remember { mutableStateOf(true) }
+            var useLegacyWorkspace by remember { mutableStateOf(reviewAddress != null) }
             val activeDisplay = displayAddress?.takeIf { displayUrl(it) != null }
-            if (activeDisplay != null) DisplayWeb(activeDisplay) {
-                displayAddress = null
-                prefs.edit().remove("v2-display-address").apply()
-            } else Workspace(reviewAddress ?: prefs.getString("gateway", BuildConfig.PILOT_GATEWAY).orEmpty(), access.orEmpty(), displayId,
-                rememberAddress = {
-                    review?.edit()?.remove("address")?.apply()
-                    prefs.edit().putString("gateway", it).apply()
-                },
-                openDisplay = {
-                    prefs.edit().putString("v2-display-address", it).apply()
-                    displayAddress = it
-                },
-            )
+            when {
+                activeDisplay != null -> DisplayWeb(activeDisplay) {
+                    autoConnect = false
+                    displayAddress = null
+                    prefs.edit().remove("v2-display-address").apply()
+                }
+                useLegacyWorkspace -> Workspace(
+                    reviewAddress ?: prefs.getString("gateway", BuildConfig.PILOT_GATEWAY).orEmpty(),
+                    access.orEmpty(),
+                    displayId,
+                    rememberAddress = {
+                        review?.edit()?.remove("address")?.apply()
+                        prefs.edit().putString("gateway", it).apply()
+                    },
+                    openDisplay = {
+                        prefs.edit().putString("v2-display-address", it).apply()
+                        displayAddress = it
+                    },
+                )
+                else -> TailnetOnboarding(
+                    autoConnect = autoConnect,
+                    onSelect = { selected ->
+                        prefs.edit().putString("v2-display-address", selected).apply()
+                        displayAddress = selected
+                    },
+                    onOpenLegacy = { useLegacyWorkspace = true },
+                )
+            }
         }
     }
 }

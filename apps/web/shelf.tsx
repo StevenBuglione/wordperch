@@ -8,7 +8,7 @@ import { readSection, sectionIndex, type OpenSection } from './reading-blocks'
 import { publishCheckpoint } from './checkpoint-client'
 import { SpeedReader } from './speed-reader'
 import { trackReading } from './reading-evidence'
-import { ManageDisplays, ShowOnDisplay } from './display-pairing'
+import { ManageDisplays, readPairingQuery, ShowOnDisplay } from './display-pairing'
 import { SharedPlaybackPanel, sharedWpm, useSharedPlayback } from './shared-playback'
 import { CheckpointRecovery } from './checkpoint-recovery'
 import { StudyNotes, StudyPrompt } from './study-prompt'
@@ -622,6 +622,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
     </VStack></Section>
   }
 
+  const pendingPairCode = readPairingQuery()
   return <Section><VStack gap={2}>
     <Heading level={2}>{reader ? 'Library' : 'Reader sign-in'}</Heading>
     {error && <Text role="alert">{error}</Text>}
@@ -632,6 +633,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
     {!checked && <Text role="status">Checking reader session…</Text>}
     {checked && !reader && !offline && <form onSubmit={event => void signIn(event)}>
       <VStack gap={2}>
+        {pendingPairCode && <Text role="status">Sign in to finish pairing your TV ({pendingPairCode}).</Text>}
         <Text>Use an Auth Key from your own Kavita account.</Text>
         <TextInput label="Kavita Auth Key" type="password" value={key} onChange={setKey} isRequired autoComplete="off" />
         {showInvitation

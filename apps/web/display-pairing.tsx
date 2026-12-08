@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@astryxdesign/core/Button'
-import { Layout, LayoutContent, LayoutHeader, Section, VStack } from '@astryxdesign/core/Layout'
+import { HStack, Layout, LayoutContent, LayoutHeader, Section, VStack } from '@astryxdesign/core/Layout'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { focusParts } from '../../src/focus'
+import { qrSvgDataUri } from './qr-svg'
 import { SharedPlaybackPanel, useSharedPlayback } from './shared-playback'
 import type { components } from './setup.generated'
 
@@ -12,6 +13,22 @@ type Candidate = components['schemas']['DisplayCandidate']
 type Device = components['schemas']['DisplayDevice']
 type Reading = components['schemas']['DisplayReading']
 type Revision = components['schemas']['DisplayRevision']
+
+const PAIRING_CODE_PATTERN = /^[23456789BCDFGHJKMNPQRSTVWXYZ]{8}$/
+
+export function readPairingQuery(search = window.location.search): string {
+  const raw = new URLSearchParams(search).get('pair')
+  if (!raw) return ''
+  const normalized = raw.trim().toUpperCase().replace(/\s/g, '')
+  return PAIRING_CODE_PATTERN.test(normalized) ? normalized : ''
+}
+
+function clearPairingQuery() {
+  const url = new URL(window.location.href)
+  if (!url.searchParams.has('pair')) return
+  url.searchParams.delete('pair')
+  window.history.replaceState(null, '', url.pathname + url.search + url.hash)
+}
 
 function send(api: URL, route: string, body: unknown, signal?: AbortSignal) {
   return fetch(new URL(route, api), {
@@ -25,14 +42,29 @@ export function DisplayPairing({ api }: { api: URL }) {
   const [reading, setReading] = useState<Reading>()
   const [checking, setChecking] = useState(true)
   const [blocked, setBlocked] = useState(false)
+  const [autoStart, setAutoStart] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const shared = useSharedPlayback(new URL('display/session', api).href, 'tv', Boolean(device))
   const startButton = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    if (!checking && !device && !pairing) startButton.current?.focus()
-  }, [checking, device, pairing])
+    if (!checking && !device && !pairing && !autoStart) startButton.current?.focus()
+  }, [autoStart, checking, device, pairing])
   const approvalUrl = new URL('../../reader/', api)
+  const pairUrlHref = useMemo(() => {
+    if (!pairing) return ''
+    const url = new URL('../../reader/', api)
+    url.searchParams.set('pair', pairing.code)
+    return url.href
+  }, [api, pairing])
+  const qrUri = useMemo(() => {
+    if (!pairUrlHref) return ''
+    try {
+      return qrSvgDataUri(pairUrlHref)
+    } catch {
+      return ''
+    }
+  }, [pairUrlHref])
 
   useEffect(() => {
     const abort = new AbortController()
@@ -60,10 +92,35 @@ export function DisplayPairing({ api }: { api: URL }) {
       else if (response.status !== 401) throw new Error()
     }
     void restore().catch(() => {
-      if (!abort.signal.aborted) setError('Could not reach WordPerch. Try again.')
+      if (!abort.signal.aborted) {
+        setAutoStart(false)
+        setError('Could not reach WordPerch. Try again.')
+      }
     }).finally(() => { if (!abort.signal.aborted) setChecking(false) })
     return () => abort.abort()
   }, [api])
+
+  useEffect(() => {
+    if (checking || device || pairing || blocked || error || !autoStart) return
+    const abort = new AbortController()
+    setBusy(true)
+    void send(api, 'pairings', {name: 'WordPerch TV', apiMajor: 2}, abort.signal)
+      .then(async response => {
+        if (!response.ok) throw new Error()
+        const created = await response.json() as Pairing
+        if (!abort.signal.aborted) setPairing(created)
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) {
+          setAutoStart(false)
+          setError('Could not start pairing. Check your connection and try again.')
+        }
+      })
+      .finally(() => {
+        if (!abort.signal.aborted) setBusy(false)
+      })
+    return () => abort.abort()
+  }, [api, autoStart, blocked, checking, device, error, pairing])
 
   useEffect(() => {
     if (!pairing) return
@@ -77,9 +134,11 @@ export function DisplayPairing({ api }: { api: URL }) {
           nativeDisplay?.storePairing()
           setDevice(await response.json() as Device)
           setPairing(undefined)
+          setAutoStart(false)
           return
         }
         if (response.status === 404) {
+          setAutoStart(false)
           setPairing(undefined)
           setError('The pairing code has expired. Start again for a new code.')
           return
@@ -87,9 +146,9 @@ export function DisplayPairing({ api }: { api: URL }) {
       } catch {
         if (abort.signal.aborted) return
       }
-      if (!abort.signal.aborted) interval = window.setTimeout(() => void poll(), 5000)
+      if (!abort.signal.aborted) interval = window.setTimeout(() => void poll(), 2000)
     }
-    interval = window.setTimeout(() => void poll(), 3000)
+    interval = window.setTimeout(() => void poll(), 1500)
     return () => { window.clearTimeout(interval); abort.abort() }
   }, [api, pairing])
 
@@ -101,6 +160,7 @@ export function DisplayPairing({ api }: { api: URL }) {
       try {
         const status = await fetch(new URL('display', api), {signal: abort.signal})
         if (status.status === 401) {
+          setAutoStart(false)
           setDevice(undefined)
           setReading(undefined)
           setError('This display was disconnected. Pair again to continue.')
@@ -126,6 +186,7 @@ export function DisplayPairing({ api }: { api: URL }) {
       if (!response.ok) throw new Error()
       setPairing(await response.json() as Pairing)
     } catch {
+      setAutoStart(false)
       setError('Could not start pairing. Check your connection and try again.')
     } finally {
       setBusy(false)
@@ -136,6 +197,7 @@ export function DisplayPairing({ api }: { api: URL }) {
     try {
       const response = await fetch(new URL('display', api), {method: 'DELETE', signal: AbortSignal.timeout(5000)})
       if (!response.ok) throw new Error()
+      setAutoStart(false)
       setDevice(undefined)
       setReading(undefined)
     } catch {
@@ -158,22 +220,35 @@ export function DisplayPairing({ api }: { api: URL }) {
         </>}
         <Button label="Disconnect display" variant="secondary" onClick={() => void disconnect()} />
       </> : pairing ? <>
-        <Heading level={2}>Pair this display</Heading>
-        <Text>On your phone, open {approvalUrl.href} and choose Pair a display.</Text>
-        <Text type="display-2" data-pairing-code>{pairing.code}</Text>
-        <Button label="Cancel" variant="secondary" onClick={() => setPairing(undefined)} />
+        <Heading level={2}>Scan to pair this TV</Heading>
+        <HStack gap={4} vAlign="center" wrap="wrap">
+          {qrUri && <img src={qrUri} alt="Scan with your phone camera to pair WordPerch TV"
+            width={240} height={240} data-pair-url={pairUrlHref} />}
+          <VStack gap={2}>
+            <Text>Scan the QR code with your phone camera to connect this TV in one tap.</Text>
+            <Text type="supporting">Or open {approvalUrl.href} and enter code:</Text>
+            <Text type="display-2" data-pairing-code>{pairing.code}</Text>
+            <HStack gap={2} wrap="wrap">
+              <Button label="Get new code" variant="secondary" isDisabled={busy} onClick={() => void start()} />
+              <Button label="Cancel" variant="ghost" onClick={() => { setAutoStart(false); setPairing(undefined) }} />
+            </HStack>
+          </VStack>
+        </HStack>
       </> : blocked ? <Button label="Check again" onClick={() => window.location.reload()} /> :
+        busy && autoStart ? <Text role="status">Preparing pairing code…</Text> :
         <Button label="Start pairing" onClick={() => void start()} isDisabled={busy} ref={startButton} />}
     </VStack></Section></LayoutContent>} />
 }
 
 export function ManageDisplays({ api }: { api: URL }) {
-  const [open, setOpen] = useState(false)
-  const [code, setCode] = useState('')
+  const initialQueryCode = useMemo(() => readPairingQuery(), [])
+  const [open, setOpen] = useState(Boolean(initialQueryCode))
+  const [code, setCode] = useState(initialQueryCode)
   const [candidate, setCandidate] = useState<Candidate>()
   const [devices, setDevices] = useState<Device[]>([])
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const approveButton = useRef<HTMLButtonElement>(null)
 
   async function refresh(signal?: AbortSignal) {
     const response = await fetch(new URL('devices', api), {signal})
@@ -190,6 +265,37 @@ export function ManageDisplays({ api }: { api: URL }) {
     return () => abort.abort()
   }, [open, api])
 
+  useEffect(() => {
+    if (!initialQueryCode) return
+    const abort = new AbortController()
+    setBusy(true)
+    setMessage('')
+    void send(api, 'pairings/review', {code: initialQueryCode}, abort.signal)
+      .then(async response => {
+        if (abort.signal.aborted) return
+        if (!response.ok) {
+          setCandidate(undefined)
+          clearPairingQuery()
+          setMessage(response.status === 404
+            ? 'That code is expired or already used. Get a new code from the TV.'
+            : 'Could not approve this display. Try again.')
+          return
+        }
+        setCandidate(await response.json() as Candidate)
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setMessage('Could not reach WordPerch.')
+      })
+      .finally(() => {
+        if (!abort.signal.aborted) setBusy(false)
+      })
+    return () => abort.abort()
+  }, [api, initialQueryCode])
+
+  useEffect(() => {
+    if (candidate) approveButton.current?.focus()
+  }, [candidate])
+
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (busy) return
@@ -199,12 +305,15 @@ export function ManageDisplays({ api }: { api: URL }) {
       const response = await send(api, candidate ? `pairings/${candidate.id}/approve` : 'pairings/review', {code})
       if (!response.ok) {
         setCandidate(undefined)
+        clearPairingQuery()
         setMessage(response.status === 404 ? 'That code is expired or already used. Get a new code from the TV.'
           : 'Could not approve this display. Try again.')
       } else if (candidate) {
+        clearPairingQuery()
         setMessage(`${candidate.name} approved. The TV will connect shortly.`)
         setCandidate(undefined)
         setCode('')
+        void refresh().catch(() => {})
       } else {
         setCandidate(await response.json() as Candidate)
       }
@@ -232,8 +341,13 @@ export function ManageDisplays({ api }: { api: URL }) {
         {candidate ? <Text>Allow {candidate.name} to connect as a display?</Text> :
           <TextInput label="Code from the TV" value={code} onChange={value => setCode(value.toUpperCase().replace(/\s/g, '').slice(0, 8))}
             autoComplete="off" isRequired />}
-        <Button type="submit" label={candidate ? 'Approve display' : 'Review code'} isDisabled={busy || code.length !== 8} />
-        {candidate && <Button type="button" label="Use a different code" variant="ghost" onClick={() => setCandidate(undefined)} />}
+        <Button type="submit" label={candidate ? 'Approve display' : 'Review code'} isDisabled={busy || code.length !== 8}
+          ref={candidate ? approveButton : undefined} />
+        {candidate && <Button type="button" label="Use a different code" variant="ghost" onClick={() => {
+          clearPairingQuery()
+          setCandidate(undefined)
+          setCode('')
+        }} />}
       </VStack></form>
       {message && <Text role="status">{message}</Text>}
       <Button label="Refresh paired displays" variant="ghost" onClick={() => void refresh().catch(() => setMessage('Could not load your displays.'))} />
