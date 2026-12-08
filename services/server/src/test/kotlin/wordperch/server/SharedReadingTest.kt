@@ -86,9 +86,30 @@ class SharedReadingTest {
             val restarted = sharedSnapshot(db, access, 41_001, "other-boot")
             assertNotEquals(recovered.epoch, restarted.epoch)
             assertEquals(13, restarted.offset)
+
+            val initial = changeShared(db, reader, access, "web",
+                SharedCommand(restarted.epoch, restarted.revision, "history-start", "reclaim"), 42_000, "other-boot")
+            var latest = initial.snapshot
+            repeat(1_030) { step ->
+                latest = changeShared(db, reader, access, "web",
+                    SharedCommand(latest.epoch, latest.revision, "renew-$step", "heartbeat"), 42_001L + step, "other-boot").snapshot
+            }
+            db.createStatement().use { query ->
+                query.executeQuery("SELECT count(*) FROM shared_reading_receipt").use { rows ->
+                    check(rows.next())
+                    assertEquals(1024, rows.getInt(1))
+                }
+            }
+            val reconnected = sharedSnapshot(db, access, 44_000, "other-boot")
+            assertEquals(latest.revision, reconnected.revision)
+            assertEquals(13, reconnected.offset)
+            assertFailsWith<ReaderFailure> {
+                changeShared(db, reader, access, "web",
+                    SharedCommand(restarted.epoch, restarted.revision, "history-start", "reclaim"), 44_001, "other-boot")
+            }
             revokeDisplay(db, reader, device)
-            assertNull(webSharedAccess(db, edition, web, 41_002))
-            assertFailsWith<ReaderFailure> { displaySharedAccess(db, token, 41_002) }
+            assertNull(webSharedAccess(db, edition, web, 44_002))
+            assertFailsWith<ReaderFailure> { displaySharedAccess(db, token, 44_002) }
         }
     }
 }
