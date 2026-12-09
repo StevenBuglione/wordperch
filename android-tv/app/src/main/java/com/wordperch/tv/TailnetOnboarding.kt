@@ -35,7 +35,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Button
+import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.OutlinedButton
+import androidx.tv.material3.OutlinedButtonDefaults
 import androidx.tv.material3.Text
 
 private val CinemaBgTop = Color(0xff0c1015)
@@ -159,13 +161,26 @@ internal fun TailnetOnboarding(
                 Text(error, fontSize = 18.sp, color = Color(0xfffca5a5))
             }
 
+            val primaryColors = ButtonDefaults.colors(
+                containerColor = CinemaInk,
+                contentColor = CinemaBgTop,
+                focusedContainerColor = Color.White,
+                focusedContentColor = CinemaBgTop,
+            )
+            val secondaryColors = OutlinedButtonDefaults.colors(
+                containerColor = CinemaCardBg,
+                contentColor = CinemaInk,
+                focusedContainerColor = CinemaInk,
+                focusedContentColor = CinemaBgTop,
+            )
+
             scan?.servers?.forEach { server ->
                 val status = when {
                     server.incompatible -> "Update required"
                     server.libraryConfigured -> "Ready to pair"
                     else -> "Setup incomplete"
                 }
-                Button(onClick = { onSelect(server.baseUrl) }) {
+                Button(onClick = { onSelect(server.baseUrl) }, colors = primaryColors) {
                     Text("${server.host}  ·  $status")
                 }
             }
@@ -181,13 +196,13 @@ internal fun TailnetOnboarding(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Button(onClick = { scanVersion++ }) {
+                Button(onClick = { scanVersion++ }, colors = primaryColors) {
                     Text("Scan tailnet again")
                 }
-                OutlinedButton(onClick = { showManual = !showManual }) {
+                OutlinedButton(onClick = { showManual = !showManual }, colors = secondaryColors) {
                     Text(if (showManual) "Hide address entry" else "Enter server address")
                 }
-                OutlinedButton(onClick = onOpenLegacy) {
+                OutlinedButton(onClick = onOpenLegacy, colors = secondaryColors) {
                     Text("Legacy workspace")
                 }
             }

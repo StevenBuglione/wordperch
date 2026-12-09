@@ -65,7 +65,7 @@ jobs:
           ./gradlew --console=plain :services:server:installDist
           ./ops/verify migration
       - name: Build and unit-test the TV without pilot credentials
-        run: ./gradlew -p android-tv :app:testDebugUnitTest :app:assembleDebug
+        run: ./gradlew -p android-tv :app:testDebugUnitTest :app:testReleaseUnitTest :app:assembleDebug :app:assembleRelease
 
   ios:
     runs-on: macos-26
