@@ -114,12 +114,12 @@ export function NotebookSearchPanel({ api }: { api: URL }) {
     </HStack>
   }
 
-  return <Card variant="elevated" padding={5}>
+  return <Card elevation="med" padding={5}>
     <VStack gap={3}>
       <HStack gap={2} hAlign="between" vAlign="center" wrap="wrap">
         <VStack gap={1}>
           <Text type="label" color="accent">Spoiler-safe FTS5 search</Text>
-          <Heading level={3} type="title-2">Notebook search</Heading>
+          <Heading level={3}>Notebook search</Heading>
         </VStack>
         <Button label="Hide" variant="ghost" onClick={() => setOpen(false)} />
       </HStack>
@@ -366,12 +366,12 @@ export function ReadingAssistantPanel({
     </HStack>
   }
 
-  return <Card variant="elevated" padding={5}>
+  return <Card elevation="med" padding={5}>
     <VStack gap={4}>
       <HStack gap={2} hAlign="between" vAlign="center" wrap="wrap">
         <VStack gap={1}>
           <Text type="label" color="accent">Grounded &amp; spoiler-safe</Text>
-          <Heading level={3} type="title-2">Reading assistant</Heading>
+          <Heading level={3}>Reading assistant</Heading>
         </VStack>
         <Button label="Hide" variant="ghost" onClick={() => setOpen(false)} />
       </HStack>
@@ -383,7 +383,7 @@ export function ReadingAssistantPanel({
           <TextInput label="Ask Jeff or enter a command" value={query} onChange={setQuery} />
           {sections.length > 1 && <VStack gap={1}>
             <Text type="supporting" color="secondary">Optional one-turn chapter scope (never moves your bookmark):</Text>
-            <RadioList aria-label="Temporary chapter scope" value={tempChapter} onChange={setTempChapter}>
+            <RadioList label="Temporary chapter scope" value={tempChapter} onChange={setTempChapter}>
               <RadioListItem value="" label="Confirmed reading scope only" />
               {sections.slice(0, 6).map((section, idx) => (
                 <RadioListItem key={section.href} value={section.href} label={`Section ${idx + 1} (${section.href})`} />
@@ -425,7 +425,7 @@ export function ReadingAssistantPanel({
         {turn.citations.length > 0 && <VStack gap={3}>
           {devices.length > 0 && <VStack gap={2}>
             <Text type="label" color="secondary">Present to paired TV</Text>
-            <RadioList aria-label="Target TV display" value={selectedDisplay} onChange={setSelectedDisplay}>
+            <RadioList label="Target TV display" value={selectedDisplay} onChange={setSelectedDisplay}>
               {devices.map(device => (
                 <RadioListItem key={device.id} value={device.id} label={device.name} />
               ))}
@@ -433,7 +433,7 @@ export function ReadingAssistantPanel({
             <TextArea label="Optional reflection draft for TV" value={draftText} onChange={setDraftText} />
           </VStack>}
           {turn.citations.map((citation, idx) => (
-            <Card key={`${citation.href}:${citation.start}:${idx}`} variant="subtle" padding={4}>
+            <Card key={`${citation.href}:${citation.start}:${idx}`} variant="muted" padding={4}>
               <VStack gap={2}>
                 <Text type="supporting" color="secondary">
                   {citation.href} · UTF-16 {citation.start}–{citation.end}
@@ -449,7 +449,7 @@ export function ReadingAssistantPanel({
         </VStack>}
       </VStack>}
 
-      {presentation && <Card variant="subtle" padding={4}>
+      {presentation && <Card variant="muted" padding={4}>
         <VStack gap={2}>
           <Text type="label" color="accent">Active on TV · rev {presentation.revision}</Text>
           <Text>{presentation.title}: “{presentation.quote}”</Text>

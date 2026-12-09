@@ -435,10 +435,10 @@ export function TvCinema({ api, deviceName, statusMessage, onDisconnect }: {
     content={<LayoutContent><VStack gap={3} padding={3}>
       {error && <Card variant="muted" padding={3}><Text role="alert">{error}</Text></Card>}
       {statusMessage && <Text role="status" color="secondary">{statusMessage}</Text>}
-      {home?.presentation && <Card variant="elevated" padding={4}>
+      {home?.presentation && <Card elevation="med" padding={4}>
         <VStack gap={2}>
           <Text type="label" color="accent">Presented from assistant · {home.presentation.href}</Text>
-          <Heading level={3} type="title-2">{home.presentation.title}</Heading>
+          <Heading level={3}>{home.presentation.title}</Heading>
           {home.presentation.quote && <Text type="large">“{home.presentation.quote}”</Text>}
           {home.presentation.draftText && <Text color="secondary">Draft note: {home.presentation.draftText}</Text>}
         </VStack>
