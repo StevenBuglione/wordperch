@@ -48,6 +48,15 @@ interface CinemaBoard {
   createdAt: number
 }
 
+interface CinemaEnrichment {
+  fieldKey: string
+  title: string
+  category: string
+  valueText: string
+  quote: string
+  quoteHref: string
+}
+
 interface CinemaHome {
   deviceName: string
   readerName: string
@@ -62,6 +71,15 @@ interface SectionInfo {
   href: string
   index: number
   length: number
+}
+
+interface BookDetailPayload {
+  book: CinemaBook
+  canRead: boolean
+  sections: SectionInfo[]
+  enrichments: CinemaEnrichment[]
+  notes: CinemaNote[]
+  boards: CinemaBoard[]
 }
 
 interface OpenTvBook {
@@ -171,7 +189,7 @@ function TvStandaloneReader({ api, book, onClose }: {
   const sectionPos = book.sections.findIndex(s => s.href === href)
   const progress = words.tokens.length > 0 ? Math.min(100, Math.round(((wordIndex + 1) / words.tokens.length) * 100)) : 0
 
-  async function saveCheckpoint(targetHref = href, targetOffset = token?.start ?? 0) {
+  const saveCheckpoint = useCallback(async (targetHref = href, targetOffset = token?.start ?? 0) => {
     try {
       await fetch(new URL(`display/editions/${encodeURIComponent(book.editionId)}/progress`, api), {
         method: 'PUT',
@@ -181,7 +199,38 @@ function TvStandaloneReader({ api, book, onClose }: {
     } catch {
       // Keep reading uninterrupted if checkpoint sync fails transiently.
     }
-  }
+  }, [api, book.editionId, href, token?.start])
+
+  const saveAndExit = useCallback(async () => {
+    setPlaying(false)
+    await saveCheckpoint()
+    onClose()
+  }, [onClose, saveCheckpoint])
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' || event.key === 'Backspace') {
+        event.preventDefault()
+        void saveAndExit()
+      } else if (event.key === ' ') {
+        event.preventDefault()
+        setPlaying(prev => {
+          if (prev) void saveCheckpoint()
+          return !prev
+        })
+      } else if (!playing && event.key === 'ArrowLeft') {
+        setWordIndex(prev => Math.max(0, prev - 1))
+      } else if (!playing && event.key === 'ArrowRight') {
+        setWordIndex(prev => Math.min(Math.max(0, words.tokens.length - 1), prev + 1))
+      } else if (event.key === 'ArrowUp') {
+        setWpm(v => Math.min(1200, v + 25))
+      } else if (event.key === 'ArrowDown') {
+        setWpm(v => Math.max(100, v - 25))
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [playing, saveAndExit, saveCheckpoint, words.tokens.length])
 
   async function switchSection(step: -1 | 1) {
     for (let i = sectionPos + step; i >= 0 && i < book.sections.length; i += step) {
@@ -205,12 +254,6 @@ function TvStandaloneReader({ api, book, onClose }: {
       }
       return
     }
-  }
-
-  async function saveAndExit() {
-    setPlaying(false)
-    await saveCheckpoint()
-    onClose()
   }
 
   const hasPrev = book.sections.slice(0, Math.max(0, sectionPos)).some(s => s.length > 0)
@@ -251,7 +294,7 @@ function TvStandaloneReader({ api, book, onClose }: {
       <VStack gap={3} hAlign="center">
         {status && <Text role="status" color="secondary">{status}</Text>}
         <HStack gap={3} hAlign="center" wrap="wrap">
-          <Button ref={playBtn} label={playing ? 'Pause' : 'Play'} onClick={() => {
+          <Button ref={playBtn} variant="primary" label={playing ? 'Pause' : 'Play'} onClick={() => {
             if (playing) {
               setPlaying(false)
               void saveCheckpoint()
@@ -283,6 +326,10 @@ export function TvCinema({ api, deviceName, statusMessage, onDisconnect }: {
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
   const [selectedBook, setSelectedBook] = useState<CinemaBook>()
+  const [bookDetail, setBookDetail] = useState<BookDetailPayload>()
+  const [activeEnrichment, setActiveEnrichment] = useState<CinemaEnrichment>()
+  const [activeNote, setActiveNote] = useState<CinemaNote>()
+  const [activeBoard, setActiveBoard] = useState<CinemaBoard>()
   const [openBookState, setOpenBookState] = useState<OpenTvBook>()
   const [opening, setOpening] = useState(false)
   const [error, setError] = useState('')
@@ -309,6 +356,19 @@ export function TvCinema({ api, deviceName, statusMessage, onDisconnect }: {
     void loadHome(query, abort.signal)
     return () => abort.abort()
   }, [loadHome, query])
+
+  useEffect(() => {
+    setBookDetail(undefined)
+    setActiveEnrichment(undefined)
+    if (!selectedBook) return
+    const abort = new AbortController()
+    void fetch(new URL(`display/books/${encodeURIComponent(selectedBook.id)}/detail`, api), {signal: abort.signal})
+      .then(async res => {
+        if (res.ok && !abort.signal.aborted) setBookDetail(await res.json() as BookDetailPayload)
+      })
+      .catch(() => {})
+    return () => abort.abort()
+  }, [api, selectedBook])
 
   async function openForReading(book: CinemaBook) {
     if (opening) return
@@ -343,7 +403,13 @@ export function TvCinema({ api, deviceName, statusMessage, onDisconnect }: {
 
   const featured = home?.featured ?? home?.books[0]
   const navCenter = <SegmentedControl label="WordPerch TV navigation" size="sm" value={tab}
-    onChange={value => { setSelectedBook(undefined); setTab(value as TvTab) }}>
+    onChange={value => {
+      setSelectedBook(undefined)
+      setActiveEnrichment(undefined)
+      setActiveNote(undefined)
+      setActiveBoard(undefined)
+      setTab(value as TvTab)
+    }}>
     <SegmentedControlItem value="Home" label="Home" />
     <SegmentedControlItem value="Library" label="Library" />
     <SegmentedControlItem value="Notebook" label="Notebook" />
@@ -358,6 +424,8 @@ export function TvCinema({ api, deviceName, statusMessage, onDisconnect }: {
     <Button label="Disconnect display" variant="ghost" onClick={onDisconnect} />
   </HStack>
 
+  const exploreCategories = ['Chapter recap', 'The cast', 'Chapter quiz', 'Your notebook'] as const
+
   return <Layout height="fill" contentWidth={1280}
     header={<LayoutHeader>
       <TopNav label="WordPerch TV" heading={<Heading level={1}>WordPerch TV</Heading>}
@@ -371,6 +439,35 @@ export function TvCinema({ api, deviceName, statusMessage, onDisconnect }: {
       {loading && !home ? <VStack gap={3} hAlign="center" vAlign="center" minHeight="65vh">
         <Spinner size="lg" />
         <Text role="status" type="large" color="secondary">Loading your library…</Text>
+      </VStack> : activeNote ? <VStack gap={4} maxWidth={860}>
+        <Text type="label" color="accent">{activeNote.bookTitle} · {activeNote.chapter}</Text>
+        <Heading level={2} type="display-1">{activeNote.title}</Heading>
+        <Divider variant="subtle" />
+        <Text type="large">{activeNote.body}</Text>
+        <HStack gap={3}>
+          <Button variant="primary" label="Back to notebook" onClick={() => setActiveNote(undefined)} />
+        </HStack>
+      </VStack> : activeBoard ? <VStack gap={4} maxWidth={860}>
+        <Text type="label" color="accent">{activeBoard.kind} · {activeBoard.bookTitle}</Text>
+        <Heading level={2} type="display-1">{activeBoard.title}</Heading>
+        {activeBoard.subtitle && <Text type="large" color="secondary">{activeBoard.subtitle}</Text>}
+        <Divider variant="subtle" />
+        <HStack gap={3}>
+          <Button variant="primary" label="Back to boards" onClick={() => setActiveBoard(undefined)} />
+        </HStack>
+      </VStack> : activeEnrichment && selectedBook ? <VStack gap={4} maxWidth={880}>
+        <Text type="label" color="accent">{activeEnrichment.category} · {selectedBook.title}</Text>
+        <Heading level={2} type="display-1">{activeEnrichment.title}</Heading>
+        <Text type="large">{activeEnrichment.valueText}</Text>
+        {activeEnrichment.quote && <Card variant="muted" padding={4}>
+          <VStack gap={1}>
+            <Text type="label" color="secondary">Source passage · {activeEnrichment.quoteHref}</Text>
+            <Text color="secondary">“{activeEnrichment.quote}”</Text>
+          </VStack>
+        </Card>}
+        <HStack gap={3}>
+          <Button variant="primary" label="Back to book" onClick={() => setActiveEnrichment(undefined)} />
+        </HStack>
       </VStack> : selectedBook ? <VStack gap={4}>
         <Card padding={0} elevation="high">
           <Overlay scrim="dark" position="fill" align="start" content={
@@ -383,22 +480,46 @@ export function TvCinema({ api, deviceName, statusMessage, onDisconnect }: {
               </Text>
               {selectedBook.progressPercent > 0 && <ProgressBar label="Book progress" isLabelHidden variant="accent" value={selectedBook.progressPercent} max={100} />}
               <HStack gap={3} wrap="wrap">
-                <Button label="Read on TV" isDisabled={!home?.canRead || opening} onClick={() => void openForReading(selectedBook)} />
+                <Button variant="primary" label="Read on TV" isDisabled={!home?.canRead || opening} onClick={() => void openForReading(selectedBook)} />
                 <Button label="Back to library" variant="secondary" onClick={() => setSelectedBook(undefined)} />
               </HStack>
             </VStack>
           }>
-            <AspectRatio ratio={16 / 5.2} fit="cover">
+            <AspectRatio ratio={16 / 4.8} fit="cover">
               <CoverImage src={new URL(selectedBook.coverPath, api).href} alt={selectedBook.title} />
             </AspectRatio>
           </Overlay>
         </Card>
-        {home && home.notes.length > 0 && <VStack gap={2}>
-          <Heading level={3}>Explore your notes</Heading>
-          <List aria-label="Book notes">
-            {home.notes.slice(0, 6).map(note => <ListItem key={note.id} label={note.title} description={`${note.bookTitle} · ${note.chapter}`} />)}
-          </List>
-        </VStack>}
+        <VStack gap={2}>
+          <Heading level={3}>Explore your book</Heading>
+          <Grid columns={{minWidth: 210}} gap={3}>
+            {exploreCategories.map(category => {
+              const items = category === 'Your notebook'
+                ? []
+                : (bookDetail?.enrichments ?? []).filter(item => item.category === category)
+              const count = category === 'Your notebook' ? (bookDetail?.notes.length ?? 0) : items.length
+              const subtitle = category === 'Your notebook'
+                ? (count === 1 ? '1 saved note' : `${count} saved notes`)
+                : (count > 0 ? `${count} spoiler-safe ${count === 1 ? 'entry' : 'entries'}` : 'Read more to unlock')
+              return <ClickableCard key={category} padding={4} elevation="med" label={category}
+                isDisabled={count === 0}
+                onClick={() => {
+                  if (category === 'Your notebook') {
+                    const firstNote = bookDetail?.notes[0]
+                    if (firstNote) setActiveNote(firstNote)
+                  } else if (items[0]) {
+                    setActiveEnrichment(items[0])
+                  }
+                }}>
+                <VStack gap={1}>
+                  <Text type="label" color="accent">{category}</Text>
+                  <Text weight="bold">{category}</Text>
+                  <Text type="supporting" color="secondary">{subtitle}</Text>
+                </VStack>
+              </ClickableCard>
+            })}
+          </Grid>
+        </VStack>
       </VStack> : tab === 'Home' ? (featured ? <VStack gap={3}>
         <Card padding={0} elevation="high">
           <Overlay scrim="dark" position="fill" align="start" content={
@@ -411,7 +532,7 @@ export function TvCinema({ api, deviceName, statusMessage, onDisconnect }: {
               </Text>
               {featured.progressPercent > 0 && <ProgressBar label="Reading progress" isLabelHidden variant="accent" value={featured.progressPercent} max={100} />}
               <HStack gap={3} wrap="wrap">
-                <Button label="Read on TV" isDisabled={!home?.canRead || opening} onClick={() => void openForReading(featured)} />
+                <Button variant="primary" label="Read on TV" isDisabled={!home?.canRead || opening} onClick={() => void openForReading(featured)} />
                 <Button label="Book details" variant="secondary" onClick={() => setSelectedBook(featured)} />
               </HStack>
             </VStack>
@@ -436,7 +557,7 @@ export function TvCinema({ api, deviceName, statusMessage, onDisconnect }: {
           Add EPUB books in Kavita or open any book on your phone and choose Read together on WordPerch TV.
         </Text>
         <HStack gap={3}>
-          <Button label="Refresh library" onClick={() => void loadHome(query)} />
+          <Button variant="primary" label="Refresh library" onClick={() => void loadHome(query)} />
           <Button label="Disconnect display" variant="secondary" onClick={onDisconnect} />
         </HStack>
       </VStack>) : tab === 'Library' ? <VStack gap={4}>
@@ -447,7 +568,7 @@ export function TvCinema({ api, deviceName, statusMessage, onDisconnect }: {
         <form onSubmit={submitSearch}>
           <HStack gap={2} vAlign="end" wrap="wrap">
             <TextInput label="Search titles and authors" type="search" value={search} onChange={setSearch} />
-            <Button label="Search" type="submit" />
+            <Button variant="primary" label="Search" type="submit" />
             {query && <Button label="Clear" variant="ghost" type="button" onClick={() => { setSearch(''); setQuery('') }} />}
           </HStack>
         </form>
@@ -460,11 +581,29 @@ export function TvCinema({ api, deviceName, statusMessage, onDisconnect }: {
           <Text type="label" color="accent">Your reading notes</Text>
           <Heading level={2} type="display-1">Notebook</Heading>
         </VStack>
-        <Divider variant="subtle" />
-        {home && home.notes.length > 0 ? <List aria-label="Filed thoughts">
-          {home.notes.map(note => <ListItem key={note.id} label={note.title}
-            description={`${note.bookTitle} · ${note.chapter}`} />)}
-        </List> : <Text color="secondary">No saved study notes yet. Notes you save while reading appear here automatically.</Text>}
+        <HStack gap={6} vAlign="start" wrap="wrap">
+          {featured && <Card padding={0} width={360} elevation="med">
+            <Overlay scrim="dark" position="bottom" align="start" content={
+              <VStack gap={0.5} padding={4}>
+                <Heading level={3} type="display-1">{featured.title}</Heading>
+                <Text type="supporting" color="secondary">{featured.author ?? featured.library}</Text>
+              </VStack>
+            }>
+              <AspectRatio ratio={16 / 10} fit="cover">
+                <CoverImage src={new URL(featured.coverPath, api).href} alt={featured.title} />
+              </AspectRatio>
+            </Overlay>
+          </Card>}
+          <VStack gap={2} maxWidth={720}>
+            <Heading level={3}>Filed thoughts</Heading>
+            <Divider variant="subtle" />
+            {home && home.notes.length > 0 ? <List aria-label="Filed thoughts">
+              {home.notes.map(note => <ListItem key={note.id} label={note.title}
+                description={`${note.bookTitle} · ${note.chapter}`}
+                onClick={() => setActiveNote(note)} />)}
+            </List> : <Text color="secondary">No saved study notes yet. Notes you save while reading appear here automatically.</Text>}
+          </VStack>
+        </HStack>
       </VStack> : <VStack gap={4}>
         <VStack gap={1}>
           <Text type="label" color="accent">Saved visuals</Text>
@@ -472,13 +611,14 @@ export function TvCinema({ api, deviceName, statusMessage, onDisconnect }: {
         </VStack>
         <Divider variant="subtle" />
         {home && home.boards.length > 0 ? <Grid columns={{minWidth: 260}} gap={4}>
-          {home.boards.map(board => <Card key={board.id} padding={4} elevation="med">
+          {home.boards.map(board => <ClickableCard key={board.id} padding={4} elevation="med" label={board.title}
+            onClick={() => setActiveBoard(board)}>
             <VStack gap={1}>
               <Text type="label" color="accent">{board.kind}</Text>
               <Heading level={3}>{board.title}</Heading>
               <Text type="supporting" color="secondary">{board.bookTitle}{board.subtitle ? ` · ${board.subtitle}` : ''}</Text>
             </VStack>
-          </Card>)}
+          </ClickableCard>)}
         </Grid> : <Text color="secondary">No saved visual boards yet.</Text>}
       </VStack>}
     </VStack></LayoutContent>} />

@@ -317,7 +317,7 @@ export function DisplayPairing({ api }: { api: URL }) {
         </Card>
       </HStack> : blocked ? <VStack gap={4} maxWidth={680}>
         <Text type="label" color="accent">Display setup</Text>
-        <HStack gap={3}><Button label="Check again" onClick={() => window.location.reload()} /></HStack>
+        <HStack gap={3}><Button variant="primary" label="Check again" onClick={() => window.location.reload()} /></HStack>
       </VStack> : busy && autoStart ? <VStack gap={3} hAlign="center" vAlign="center" padding={6}>
         <Spinner size="lg" />
         <Text role="status" type="large" color="secondary">Preparing pairing code…</Text>
@@ -326,7 +326,7 @@ export function DisplayPairing({ api }: { api: URL }) {
         <Heading level={2} type="display-1">Pair this TV</Heading>
         <Text type="large" color="secondary">Start pairing to display a private QR code for your phone.</Text>
         <HStack gap={3}>
-          <Button label="Start pairing" onClick={() => void start()} isDisabled={busy} ref={startButton} />
+          <Button variant="primary" label="Start pairing" onClick={() => void start()} isDisabled={busy} ref={startButton} />
         </HStack>
       </VStack>}
     </VStack></LayoutContent>} />
@@ -433,7 +433,7 @@ export function ManageDisplays({ api }: { api: URL }) {
         {candidate ? <Text>Allow {candidate.name} to connect as a display?</Text> :
           <TextInput label="Code from the TV" value={code} onChange={value => setCode(value.toUpperCase().replace(/\s/g, '').slice(0, 8))}
             autoComplete="off" isRequired />}
-        <Button type="submit" label={candidate ? 'Approve display' : 'Review code'} isDisabled={busy || code.length !== 8}
+        <Button type="submit" variant="primary" label={candidate ? 'Approve display' : 'Review code'} isDisabled={busy || code.length !== 8}
           ref={candidate ? approveButton : undefined} />
         {candidate && <Button type="button" label="Use a different code" variant="ghost" onClick={() => {
           clearPairingQuery()

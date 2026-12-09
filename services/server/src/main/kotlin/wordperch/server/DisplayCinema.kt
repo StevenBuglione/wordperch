@@ -71,6 +71,103 @@ internal data class DisplaySectionContent(val href: String, val text: String, va
 @Serializable
 internal data class DisplayProgressSave(val href: String, val offset: Int)
 
+@Serializable
+internal data class DisplayEnrichmentItem(
+    val fieldKey: String,
+    val title: String,
+    val category: String,
+    val valueText: String,
+    val quote: String,
+    val quoteHref: String,
+)
+
+@Serializable
+internal data class DisplayBookDetail(
+    val book: DisplayCinemaBook,
+    val canRead: Boolean,
+    val sections: List<DisplaySectionInfo>,
+    val enrichments: List<DisplayEnrichmentItem>,
+    val notes: List<DisplayCinemaNote>,
+    val boards: List<DisplayCinemaBoard>,
+)
+
+internal fun enrichmentCategory(fieldKey: String): String = when {
+    fieldKey.contains("recap", ignoreCase = true) || fieldKey.contains("summary", ignoreCase = true) -> "Chapter recap"
+    fieldKey.contains("cast", ignoreCase = true) || fieldKey.contains("character", ignoreCase = true) -> "The cast"
+    fieldKey.contains("quiz", ignoreCase = true) || fieldKey.contains("question", ignoreCase = true) -> "Chapter quiz"
+    else -> "Book guide"
+}
+
+internal fun loadBookDetail(
+    db: Connection,
+    principal: String,
+    book: DisplayCinemaBook,
+    canRead: Boolean,
+): DisplayBookDetail {
+    val editionId = book.editionId
+    val sections = if (editionId != null) {
+        val list = ArrayList<DisplaySectionInfo>()
+        var idx = 0
+        db.prepareStatement("SELECT href, LENGTH(text) FROM reading_resource WHERE edition_id=? ORDER BY rowid").use { stmt ->
+            stmt.setString(1, editionId)
+            stmt.executeQuery().use { rows ->
+                while (rows.next()) list.add(DisplaySectionInfo(rows.getString(1), idx++, rows.getInt(2)))
+            }
+        }
+        list
+    } else emptyList()
+
+    val enrichments = if (editionId != null) {
+        readEnrichments(db, principal, editionId, revealAllForCurator = false).fields.map { field ->
+            DisplayEnrichmentItem(
+                fieldKey = field.fieldKey,
+                title = field.fieldKey.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                category = enrichmentCategory(field.fieldKey),
+                valueText = field.valueText,
+                quote = field.quote,
+                quoteHref = field.quoteHref,
+            )
+        }
+    } else emptyList()
+
+    val notes = if (editionId != null) {
+        val list = ArrayList<DisplayCinemaNote>()
+        db.prepareStatement("""
+            SELECT id, href, content, created_at
+            FROM saved_study_note
+            WHERE principal_id = ? AND edition_id = ?
+            ORDER BY created_at DESC
+            LIMIT 24
+        """).use { stmt ->
+            stmt.setString(1, principal)
+            stmt.setString(2, editionId)
+            stmt.executeQuery().use { rows ->
+                while (rows.next()) {
+                    val rawBody = rows.getString(3).trim()
+                    val firstLine = rawBody.lineSequence().firstOrNull()?.trim()?.removePrefix("#")?.trim().orEmpty()
+                    list.add(
+                        DisplayCinemaNote(
+                            id = rows.getString(1),
+                            title = firstLine.ifEmpty { "Study note" }.take(80),
+                            bookTitle = book.title,
+                            chapter = rows.getString(2),
+                            body = rawBody.take(480),
+                            createdAt = rows.getLong(4),
+                        )
+                    )
+                }
+            }
+        }
+        list
+    } else emptyList()
+
+    val boards = loadDisplayBoards(db, principal, 24).filter {
+        it.bookTitle.equals(book.title, ignoreCase = true)
+    }
+
+    return DisplayBookDetail(book, canRead, sections, enrichments, notes, boards)
+}
+
 private val cinemaJson = Json { ignoreUnknownKeys = true }
 
 internal data class EditionSummary(

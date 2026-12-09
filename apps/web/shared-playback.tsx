@@ -283,10 +283,10 @@ export function SharedPlaybackPanel({playback, actor, onClose}: {playback: Playb
       </HStack>
 
   const controls = <HStack gap={3} hAlign={actor === 'tv' ? 'center' : 'start'} wrap="wrap">
-    {takeControl && <Button ref={action} label={actor === 'tv' ? 'Take control on TV' : 'Take control on web'}
+    {takeControl && <Button ref={action} variant="primary" label={actor === 'tv' ? 'Take control on TV' : 'Take control on web'}
       isDisabled={busy || !current?.token} onClick={() => void command(leaseValid ? 'accept' : 'reclaim')} />}
     {canPlay && <>
-      <Button ref={action} label={snapshot.playing ? 'Pause shared reading' : 'Play shared reading'} isDisabled={busy}
+      <Button ref={action} variant="primary" label={snapshot.playing ? 'Pause shared reading' : 'Play shared reading'} isDisabled={busy}
         onClick={() => void command(snapshot.playing ? 'pause' : 'play')} />
       <Button label={actor === 'web' ? 'Hand off to TV' : 'Hand off to web'} variant="secondary" isDisabled={busy}
         onClick={() => void command('offer')} />

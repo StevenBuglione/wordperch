@@ -508,6 +508,30 @@ internal class Library(
         return withBook(grant, id) { key, row, _, _ -> kavita.cover(key, row.id) }
     }
 
+    suspend fun displayBookDetail(token: String?, id: String): DisplayBookDetail {
+        val (_, grant) = displayGrant(token)
+        val (title, libraryLabel, canRead) = withBook(grant, id) { _, row, label, account ->
+            Triple(row.name, label, account.canDownload())
+        }
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val summary = loadEditionSummaries(db, grant.id, listOf(id))[id]
+                val book = DisplayCinemaBook(
+                    id = id,
+                    title = title,
+                    library = libraryLabel,
+                    author = summary?.author,
+                    editionId = summary?.editionId,
+                    sectionHref = summary?.sectionHref,
+                    progressPercent = summary?.progressPercent ?: 0,
+                    coverPath = "display/covers/$id",
+                )
+                loadBookDetail(db, grant.id, book, canRead)
+            }
+        }
+    }
+
     suspend fun openDisplayBook(token: String?, id: String): DisplayBookOpen {
         val (_, grant) = displayGrant(token)
         val copy = prepareForGrant(grant, id)

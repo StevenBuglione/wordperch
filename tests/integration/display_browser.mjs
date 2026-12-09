@@ -80,6 +80,16 @@ try {
   assert.equal(wrongOwner.status(), 404)
   await tvPage.reload()
   await tvPage.getByRole('heading', {name: 'Display connected'}).waitFor()
+  // Verify paired TV cinema home loads authorized library titles without leaking other readers' books.
+  const tvHomeResp = await tv.request.get(new URL('display/home', api).href)
+  assert.equal(tvHomeResp.status(), 200)
+  const tvHome = await tvHomeResp.json()
+  assert.ok(tvHome.books.length > 0, 'TV cinema home should include authorized library titles')
+  assert.ok(tvHome.books.every(b => b.library !== 'Bob Private'), 'TV cinema home must not leak Bob Private')
+  assert.equal((await other.request.get(new URL('display/home', api).href)).status(), 401)
+  const tvDetailResp = await tv.request.get(new URL(`display/books/${encodeURIComponent(tvHome.books[0].id)}/detail`, api).href)
+  assert.equal(tvDetailResp.status(), 200)
+  assert.equal((await tvDetailResp.json()).book.id, tvHome.books[0].id)
 
   const reading = new URL('display/reading', api).href
   assert.equal((await tv.request.get(reading)).status(), 204)

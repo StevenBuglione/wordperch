@@ -538,6 +538,14 @@ internal fun Application.wordperch(
                 call.privateResponse()
                 call.respondBytes(cover.bytes, ContentType.parse(cover.type))
             }
+            get("/api/v2/display/books/{id}/detail") {
+                val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+                val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches)
+                    ?: throw ReaderFailure("sign_in_required")
+                val id = call.parameters["id"] ?: throw ReaderFailure("book_not_found")
+                call.privateResponse()
+                call.respond(library.displayBookDetail(token, id))
+            }
             post("/api/v2/display/books/{id}/open") {
                 if (!call.trustedMutation(config)) return@post
                 val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
