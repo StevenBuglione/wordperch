@@ -15,6 +15,7 @@ import { SharedPlaybackPanel, sharedWpm, useSharedPlayback } from './shared-play
 import { CheckpointRecovery } from './checkpoint-recovery'
 import { StudyNotes, StudyPrompt } from './study-prompt'
 import { EditionEnrichmentsPanel, ShelfMetadataPanel } from './metadata-workflow'
+import { NotebookSearchPanel, ReadingAssistantPanel } from './assistant-notebook'
 import { DEFAULT_WPM } from '../../src/reader'
 import { applyCheckpointResult, cachedReaderLease, rememberReader, removeOfflineReader, renewOfflineLease, revokeOfflineEdition, savedBooks, savedReadingSpeed, saveOfflineBook, saveReadingSpeed, type OfflineBook, type PendingCheckpoint } from './offline'
 import type { components } from './setup.generated'
@@ -612,6 +613,18 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
           }} />}
       </>}
       {!offline && sectionText && <StudyPrompt key={`${copy.editionId}/${spine}`} api={api} edition={copy.editionId} href={copy.sections[spine].href} />}
+      {!offline && sectionText && <ReadingAssistantPanel
+        key={`assistant/${copy.editionId}`}
+        api={api}
+        editionId={copy.editionId}
+        href={copy.sections[spine].href}
+        offset={offset}
+        sections={copy.sections}
+        onPaceChange={wpm => {
+          setStartSpeed(wpm)
+          void saveReadingSpeed(api, reader, wpm).catch(() => {})
+        }}
+      />}
       {!offline && <EditionEnrichmentsPanel key={`enrich/${copy.editionId}`} api={api} edition={copy.editionId} />}
       {!offline && <StudyNotes key={`notes/${copy.editionId}`} api={api} edition={copy.editionId} />}
       {!offline && <CheckpointRecovery key={`recovery/${copy.editionId}`} api={api} edition={copy.editionId} checkpoint={checkpoint}
@@ -661,6 +674,7 @@ export function ReaderShelf({ api, offline, reconnect }: { api: URL; offline: bo
         <Button variant="ghost" label="Sign out" onClick={() => void signOut()} />
       </HStack>
       {!offline && <ManageDisplays api={api} />}
+      {!offline && <NotebookSearchPanel api={api} />}
       {!offline && readerCapabilities?.canRead !== false && <ShelfMetadataPanel
         api={api}
         selecting={selecting}

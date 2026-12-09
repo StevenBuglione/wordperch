@@ -490,6 +490,9 @@ internal class Library(
                 val featured = books.firstOrNull { summaries[it.id]?.hasCheckpoint == true } ?: books.firstOrNull()
                 val notes = loadDisplayNotes(db, grant.id)
                 val boards = loadDisplayBoards(db, grant.id)
+                val presentation = readDisplayPresentation(db, grant.id, device.id)?.let {
+                    acknowledgeDisplayPresentation(db, device.id, grant.id, it.revision)
+                }
                 DisplayCinemaHome(
                     deviceName = device.name,
                     readerName = grant.name,
@@ -498,6 +501,7 @@ internal class Library(
                     books = books,
                     notes = notes,
                     boards = boards,
+                    presentation = presentation,
                 )
             }
         }

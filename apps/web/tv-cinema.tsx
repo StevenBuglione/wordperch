@@ -18,6 +18,7 @@ import { TopNav } from '@astryxdesign/core/TopNav'
 import { focusParts } from '../../src/focus'
 import { DEFAULT_WPM } from '../../src/reader'
 import { readingWords } from '../../src/words'
+import { fallbackArtUri } from './cover-art'
 
 interface CinemaBook {
   id: string
@@ -57,6 +58,20 @@ interface CinemaEnrichment {
   quoteHref: string
 }
 
+interface CinemaPresentation {
+  displayId: string
+  editionId?: string | null
+  revision: number
+  componentKind: string
+  title: string
+  quote: string
+  href: string
+  start: number
+  end: number
+  draftText: string
+  ackRevision: number
+}
+
 interface CinemaHome {
   deviceName: string
   readerName: string
@@ -65,6 +80,7 @@ interface CinemaHome {
   books: CinemaBook[]
   notes: CinemaNote[]
   boards: CinemaBoard[]
+  presentation?: CinemaPresentation | null
 }
 
 interface SectionInfo {
@@ -94,21 +110,6 @@ interface OpenTvBook {
 }
 
 type TvTab = 'Home' | 'Library' | 'Notebook' | 'Boards'
-
-function fallbackArtUri(title: string): string {
-  let hash = 0
-  for (let i = 0; i < title.length; i++) hash = ((hash << 5) - hash + title.charCodeAt(i)) | 0
-  const palettes = [
-    ['#152836', '#0c161e', '#a2e0d2'],
-    ['#2a1e2e', '#110e16', '#e0bfa2'],
-    ['#1b2d2a', '#0c1514', '#a2d9c8'],
-    ['#232638', '#0e1018', '#b8c8e8'],
-  ]
-  const [c1, c2, glow] = palettes[Math.abs(hash) % palettes.length]
-  const initial = (title.trim()[0] || 'W').toUpperCase().replace(/[<>&"]/g, '')
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient><radialGradient id="r" cx="76%" cy="32%" r="58%"><stop offset="0%" stop-color="${glow}" stop-opacity="0.28"/><stop offset="100%" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs><rect width="640" height="400" fill="url(#g)"/><rect width="640" height="400" fill="url(#r)"/><text x="480" y="255" text-anchor="middle" font-family="Georgia,serif" font-size="220" fill="${glow}" fill-opacity="0.16">${initial}</text></svg>`
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
-}
 
 function CoverImage({ src, alt }: { src: string; alt: string }) {
   const [failed, setFailed] = useState(false)
@@ -434,6 +435,14 @@ export function TvCinema({ api, deviceName, statusMessage, onDisconnect }: {
     content={<LayoutContent><VStack gap={3} padding={3}>
       {error && <Card variant="muted" padding={3}><Text role="alert">{error}</Text></Card>}
       {statusMessage && <Text role="status" color="secondary">{statusMessage}</Text>}
+      {home?.presentation && <Card variant="elevated" padding={4}>
+        <VStack gap={2}>
+          <Text type="label" color="accent">Presented from assistant · {home.presentation.href}</Text>
+          <Heading level={3} type="title-2">{home.presentation.title}</Heading>
+          {home.presentation.quote && <Text type="large">“{home.presentation.quote}”</Text>}
+          {home.presentation.draftText && <Text color="secondary">Draft note: {home.presentation.draftText}</Text>}
+        </VStack>
+      </Card>}
       {opening && <HStack gap={2} vAlign="center"><Spinner size="sm" /><Text role="status" color="secondary">Preparing cinema reader…</Text></HStack>}
 
       {loading && !home ? <VStack gap={3} hAlign="center" vAlign="center" minHeight="65vh">

@@ -48,6 +48,7 @@ internal data class DisplayCinemaHome(
     val books: List<DisplayCinemaBook>,
     val notes: List<DisplayCinemaNote>,
     val boards: List<DisplayCinemaBoard>,
+    val presentation: DisplayPresentationView? = null,
 )
 
 @Serializable
