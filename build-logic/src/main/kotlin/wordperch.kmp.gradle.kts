@@ -19,7 +19,7 @@ kotlin {
     wasmJs { browser { testTask { enabled = false } } }
     android {
         namespace = "wordperch." + project.path.removePrefix(":").replace(':', '.').replace('-', '_')
-        compileSdk { version = release(37) { minorApiLevel = 1 } }
+        compileSdk { version = release(37) { minorApiLevel = 2 } }
         minSdk = 26
         // Compose resources (the kit's fonts) ship as Android assets.
         androidResources { enable = true }

@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -742,7 +743,7 @@ private fun TvXrayCard(title: String, kind: String, body: String, modifier: Modi
     }
 }
 
-/** Focus on TV: one word at a time at the reader's pace. Select pauses; left and right skip ten words; up and down set the pace. */
+/** Focus on TV: one word at a time at the reader's pace. Select pauses; left and right go a sentence; up and down set the pace. */
 @Composable
 private fun TvFocus(
     look: ReaderLook, sentences: Boolean, where: String, paras: List<Para>, from: Int, remote: kotlinx.coroutines.flow.Flow<String>, onPlaying: (Boolean) -> Unit,
@@ -779,14 +780,13 @@ private fun TvFocus(
     val n = word.coerceIn(0, (list.size - 1).coerceAtLeast(0))
     val shownWords = if (sentences) sentenceSpan(list, n) else look.focusWords
     val current = if (shownWords == 1) list.getOrNull(n).orEmpty() else list.subList(n, (n + shownWords).coerceAtMost(list.size)).joinToString(" ")
-    val sentence = remember(list, n) {
-        if (list.isEmpty()) "" else {
-            val ends = { w: String -> w.trimEnd('\'', '"', '’', '”', ')').let { it.endsWith('.') || it.endsWith('?') || it.endsWith('!') } }
-            var a = n; while (a > 0 && !ends(list[a - 1])) a--
-            var b = n; while (b < list.size - 1 && !ends(list[b])) b++
-            list.subList(a, b + 1).joinToString(" ").take(260)
-        }
-    }
+    val ends = { w: String -> w.trimEnd('\'', '"', '’', '”', ')').let { it.endsWith('.') || it.endsWith('?') || it.endsWith('!') } }
+    fun sentenceStart(i: Int): Int { var x = i.coerceIn(0, (list.size - 1).coerceAtLeast(0)); while (x > 0 && !ends(list[x - 1])) x--; return x }
+    fun sentenceEnd(i: Int): Int { var x = i.coerceIn(0, (list.size - 1).coerceAtLeast(0)); while (x < list.size - 1 && !ends(list[x])) x++; return x }
+    val sentence = remember(list, n) { if (list.isEmpty()) "" else list.subList(sentenceStart(n), sentenceEnd(n) + 1).joinToString(" ").take(260) }
+    // The pace shows for a moment when up or down changes it, then the screen is the word again.
+    var paceShown by remember { mutableStateOf(false) }
+    LaunchedEffect(wpm) { paceShown = true; delay(1500); paceShown = false }
     // How far through the chapter.
     val shown = if (paras.isEmpty()) 0f else ((at + (if (list.isEmpty()) 0f else n.toFloat() / list.size)) / paras.size).coerceIn(0f, 1f)
     Box(
@@ -794,45 +794,47 @@ private fun TvFocus(
             if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
             when (e.key) {
                 Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.MediaPlayPause, Key.Spacebar -> { playing = !playing; true }
-                Key.DirectionLeft, Key.MediaRewind -> { word = (word - 10).coerceAtLeast(0); true }
-                Key.DirectionRight, Key.MediaFastForward -> { word = (word + 10).coerceAtMost(list.size); true }
+                // A sentence back (or the one before, right at a sentence's start) and a sentence ahead.
+                Key.DirectionLeft, Key.MediaRewind -> { val s0 = sentenceStart(n); word = if (n - s0 < 3 && s0 > 0) sentenceStart(s0 - 1) else s0; true }
+                Key.DirectionRight, Key.MediaFastForward -> { word = (sentenceEnd(n) + 1).coerceAtMost(list.size); true }
                 Key.DirectionUp -> { look.pace(look.speeds.getOrElse(look.speeds.indexOf(wpm) + 1) { look.speeds.last() }); true }
                 Key.DirectionDown -> { look.pace(look.speeds.getOrElse(look.speeds.indexOf(wpm) - 1) { look.speeds.first() }); true }
                 else -> false
             }
         },
     ) {
+        val fade = { v: Boolean -> if (v) 1f else 0f }
+        val chrome by androidx.compose.animation.core.animateFloatAsState(fade(!playing), androidx.compose.animation.core.tween(if (playing) 160 else 240), label = "chrome")
+        val pace by androidx.compose.animation.core.animateFloatAsState(fade(!playing || paceShown), androidx.compose.animation.core.tween(200), label = "pace")
         Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = wp.sizes.spaceMarginX.dp, vertical = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-            WpText(where, wp.sizes.typeSmallSize, c.text3, Modifier.weight(1f), maxLines = 1)
-            Row(Modifier.clip(RoundedCornerShape(50)).background(c.fill2).padding(horizontal = 20.dp, vertical = 10.dp),
+            WpText(where, wp.sizes.typeSmallSize, c.text3, Modifier.weight(1f).graphicsLayer { alpha = chrome }, maxLines = 1)
+            Row(Modifier.graphicsLayer { alpha = pace }.clip(RoundedCornerShape(50)).background(c.fill2).padding(horizontal = 20.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                WpIconView(if (playing) WpIcons.scanText else WpIcons.pause, 20f, c.text2)
-                WpText(if (playing) "$wpm words a minute" else "Paused", 20f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                WpText(if (playing) "$wpm words a minute" else "Paused \u00b7 $wpm words a minute", 20f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
             }
         }
         if (sentences) WpText(current, 44f, c.text1, Modifier.align(Alignment.Center).padding(horizontal = 160.dp).fillMaxWidth()
             .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }, book = true, align = TextAlign.Center, lineHeight = 1.4f)
-        // One word sits on a fixed mark with its focus letter in gold; two or three are centred as a phrase.
-        val pivot = if (shownWords > 1) -1 else when (current.length) { 0, 1 -> 0; in 2..5 -> 1; in 6..9 -> 2; in 10..13 -> 3; else -> 4 }
-        if (!sentences) Column(Modifier.align(Alignment.Center).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
-            Box(Modifier.width(3.dp).height(40.dp).background(c.text4))
-            if (pivot < 0) WpText(current, if (shownWords == 3) 80f else 96f, c.text1, Modifier.fillMaxWidth(), weight = FontWeight.Medium, maxLines = 1, align = TextAlign.Center)
-            else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { WpText(current.take(pivot), 112f, c.text1, weight = FontWeight.Medium, maxLines = 1) }
-                WpText(current.drop(pivot).take(1), 112f, c.position, weight = FontWeight.Medium, maxLines = 1)
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { WpText(current.drop(pivot + 1), 112f, c.text1, weight = FontWeight.Medium, maxLines = 1) }
+        // The word on its fixed point: ticks, slot and ticks are fixed heights, so nothing that changes can move it.
+        if (!sentences) Column(Modifier.align(androidx.compose.ui.BiasAlignment(0f, -0.1f)).fillMaxWidth().padding(horizontal = 120.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.width(3.dp).height(36.dp).background(c.text4))
+            Box(Modifier.fillMaxWidth().height(168.dp), contentAlignment = Alignment.Center) {
+                if (shownWords > 1) WpText(current, if (shownWords == 3) 80f else 96f, c.text1, Modifier.fillMaxWidth(), weight = FontWeight.Medium, maxLines = 1, align = TextAlign.Center)
+                else PinnedWord(current, 112f)
             }
-            Box(Modifier.width(3.dp).height(40.dp).background(c.text4))
-            WpText(sentence, 30f, c.text3, Modifier.padding(top = 30.dp).widthIn(max = 1200.dp), book = true, italic = true,
-                align = TextAlign.Center, lineHeight = 1.45f, maxLines = 3)
+            Box(Modifier.width(3.dp).height(36.dp).background(c.text4))
         }
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = wp.sizes.spaceMarginX.dp, vertical = 50.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(c.fill2)) {
-                // Neutral: the focus letter is the only gold here.
-                Box(Modifier.fillMaxWidth(shown).height(6.dp).background(c.text2))
-            }
-            WpText("Select pauses. Left and right skip ten words. Up and down change the pace. Back returns to the page.",
+        // Paused: the sentence for context and what the remote does, under the word, which stays put.
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().graphicsLayer { alpha = chrome }.padding(horizontal = wp.sizes.spaceMarginX.dp, vertical = 64.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(36.dp)) {
+            if (!sentences) WpText(sentence, 30f, c.text3, Modifier.widthIn(max = 1200.dp), book = true, italic = true, align = TextAlign.Center, lineHeight = 1.45f, maxLines = 3)
+            WpText("Select plays. Left and right go a sentence. Up and down change the pace. Back returns to the page.",
                 wp.sizes.typeFootnoteSize, c.text4, maxLines = 1)
+        }
+        // One gold hairline along the bottom edge: the only thing besides the word while it plays.
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(c.fill2)) {
+            Box(Modifier.fillMaxWidth(shown).height(4.dp).background(c.position))
         }
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

@@ -37,5 +37,23 @@ let
         -e 's|Android SDK Platform 37.0|Android SDK Platform 37.1|' \
         ${base}/libexec/android-sdk/platforms/android-37.0/package.xml > android-37.1/package.xml
   '';
+  # The Liquid Glass library (io.github.kyant0:backdrop 2.0.2) compiles against API 37.2. Same source and check.
+  platform372 = pkgs.runCommand "android-platform-37.2" {
+    src = pkgs.fetchurl {
+      url = "https://dl.google.com/android/repository/platform-37.2_r02.zip";
+      sha1 = "d52b3062af96f7c4dfdca5a479cd1db33ae83762";
+    };
+    nativeBuildInputs = [ pkgs.unzip ];
+  } ''
+    mkdir -p $out/libexec/android-sdk/platforms
+    cd $out/libexec/android-sdk/platforms
+    unzip -q $src
+    [ -d android-37.2 ] || mv */ android-37.2
+    sed -e 's|platforms;android-37.0|platforms;android-37.2|' \
+        -e 's|<api-level>37.0</api-level>|<api-level>37.2</api-level>|' \
+        -e 's|<extension-level>22</extension-level>|<extension-level>24</extension-level>|' \
+        -e 's|Android SDK Platform 37.0|Android SDK Platform 37.2|' \
+        ${base}/libexec/android-sdk/platforms/android-37.0/package.xml > android-37.2/package.xml
+  '';
 in
-pkgs.symlinkJoin { name = "androidsdk"; paths = [ base platform371 ]; }
+pkgs.symlinkJoin { name = "androidsdk"; paths = [ base platform371 platform372 ]; }

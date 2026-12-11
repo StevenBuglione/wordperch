@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import wordperch.ui.kit.wpGlassSource
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -164,6 +165,7 @@ internal fun ListenPlayer(
         back = { if (s > 0) s -= 1 else if (p > 0) { p -= 1; s = 0 }; restart += 1 },
         ahead = { s += 1; restart += 1 },
         speed = { rate = listenRates.getOrElse(listenRates.indexOf(rate) + 1) { listenRates[0] }; store.put("listen.rate", rate.toString()) },
+        setRate = { r -> rate = r; store.put("listen.rate", r.toString()) },
         sleep = { sleeping = true },
         voices = { voices = true; playing = false },
         focus = onFocus,
@@ -194,7 +196,7 @@ private class ListenState(
 )
 
 private class ListenControls(
-    val toggle: () -> Unit, val back: () -> Unit, val ahead: () -> Unit, val speed: () -> Unit, val sleep: () -> Unit,
+    val toggle: () -> Unit, val back: () -> Unit, val ahead: () -> Unit, val speed: () -> Unit, val setRate: (Float) -> Unit, val sleep: () -> Unit,
     val voices: () -> Unit, val focus: (() -> Unit)?, val close: () -> Unit,
 )
 
@@ -225,27 +227,32 @@ private fun TouchListen(model: AppModel, bookId: String?, st: ListenState, ctl: 
     val phone = wp.isPhone
     val list = rememberLazyListState()
     LaunchedEffect(st.at, st.paras.size) { if (st.paras.isNotEmpty()) list.animateScrollToItem((st.at - 1).coerceAtLeast(0)) }
-    Column(Modifier.fillMaxSize()) {
-        // The top: close, the book and chapter, and the voice.
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (phone) 40.dp else 20.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            RoundIcon(WpIcons.chevronDown, "Close Listen", 40, onClick = ctl.close)
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                WpText(st.title, 15f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
-                st.chapter?.let { WpText(it, 12f, c.text3, maxLines = 1) }
-            }
-            RoundIcon(WpIcons.ellipsis, "Voice and speed", 40, onClick = ctl.voices)
-        }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            LazyColumn(Modifier.widthIn(max = if (phone) 620.dp else 720.dp).fillMaxSize(), state = list,
-                contentPadding = PaddingValues(start = if (phone) 28.dp else 48.dp, end = if (phone) 28.dp else 48.dp, top = 16.dp, bottom = 120.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    val glass = wordperch.ui.kit.rememberWpGlass()
+    Box(Modifier.fillMaxSize()) {
+        // The chapter, large like synced lyrics: the paragraph being read bright with its word in gold, the rest dim.
+        Box(Modifier.fillMaxSize().wpGlassSource(glass).background(c.canvas), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(Modifier.widthIn(max = if (phone) 620.dp else 760.dp).fillMaxSize(), state = list,
+                contentPadding = PaddingValues(start = if (phone) 28.dp else 48.dp, end = if (phone) 28.dp else 48.dp, top = 90.dp, bottom = 300.dp),
+                verticalArrangement = Arrangement.spacedBy(26.dp)) {
                 itemsIndexed(st.paras) { i, para ->
-                    ListenText(para, i == st.at, st.word, if (phone) 20f else 21f, 1.6f, Modifier.fillMaxWidth())
+                    ListenText(para, i == st.at, st.word, if (phone) 24f else 28f, 1.5f, Modifier.fillMaxWidth())
                 }
             }
         }
-        if (phone) PhoneBar(st, ctl) else TabletBar(model, bookId, st, ctl)
+        androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalGlass provides glass) {
+            ReaderControlLayer(ReadMode.LISTEN, st.title, st.chapter, onBack = ctl.close,
+                onMode = { m -> when (m) { ReadMode.FOCUS -> ctl.focus?.invoke(); ReadMode.PAGE -> ctl.close(); ReadMode.LISTEN -> Unit } },
+                fraction = st.fraction, ticks = emptyList(), leftLabel = st.elapsed, rightLabel = if (st.sleep != 0) sleepLabel(st.sleep) else st.left,
+                onScrub = null,
+                settings = listOf(
+                    MenuRow("Voice", st.voiceName, onClick = ctl.voices),
+                    MenuRow("Speed", rateLabel(st.rate), choices = { listenRates.map { r -> MenuChoice(rateLabel(r), r == st.rate) { ctl.setRate(r) } } }),
+                    MenuRow("Sleep timer", if (st.sleep == 0) "Off" else sleepLabel(st.sleep), onClick = ctl.sleep),
+                ),
+                transport = Transport(st.playing, ctl.toggle, ctl.back, ctl.ahead),
+                speed = rateLabel(st.rate), onSpeed = ctl.speed,
+                note = status(st).takeIf { !st.canSpeak || st.ended })
+        }
     }
 }
 

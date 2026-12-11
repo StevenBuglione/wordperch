@@ -107,6 +107,7 @@ import wordperch.ui.kit.WpText
 import wordperch.ui.kit.rememberInteraction
 import wordperch.ui.kit.wp
 import wordperch.ui.kit.wpTap
+import wordperch.ui.kit.wpGlassSource
 
 private class TouchBook(
     val edition: String,
@@ -685,7 +686,12 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         word = at?.let { pickWord(passage, it) }
         sheet = if (word != null) "word" else "note"
     }
+    val glass = wordperch.ui.kit.rememberWpGlass()
+    androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalGlass provides glass) {
     Box(Modifier.fillMaxSize()) {
+        // The page is recorded, with its own background and Night's faint artwork, for the glass controls over it.
+        Box(Modifier.fillMaxSize().wpGlassSource(glass).background(look.theme.page ?: c.canvas)) {
+            if (look.theme.page == null) Backdrop(model, bookId, quiet = true)
         if (paged) PagedView(client, book.edition, blocks, texts, markup, ::loadMarkup, look, size, side, measure, pageAt, { pageAt = it },
             marked = { h, a, b -> notes.filter { it.placement == null && it.href == h && it.start < b && it.end > a }.map { maxOf(it.start, a) until minOf(it.end, b) } },
             onTap = { controls = !controls; sheet = null },
@@ -726,46 +732,57 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                 }
             }
         }
+        }
 
-        // The top bar: quiet while reading, a solid panel with more tools while the controls are up.
-        Box(Modifier.align(Alignment.TopCenter)) {
+        // A bookmark marks the paragraph at the top of the screen; on a marked page it takes the mark away.
+        val top = blocks.getOrNull(current)
+        val here = top?.let { b -> marks.firstOrNull { it.href == b.href && it.offset >= b.start && it.offset < b.end } }
+        fun toggleMark() {
+            if (top == null) return
+            scope.launch {
+                if (here != null) runCatching { client.deleteBookmark(here.id) }
+                    .onSuccess { marks.removeAll { it.id == here.id }; model.notice = "Bookmark removed." }
+                    .onFailure { model.notice = "Couldn't remove the bookmark. ${failure(it).message}" }
+                else {
+                    val words = texts[top.id]?.replace(Regex("\\s+"), " ")?.trim()?.take(140)?.ifBlank { null } ?: chapterLabel ?: title
+                    runCatching { client.addBookmark(bookId, ReaderBookmarkInput(top.href, top.start, words)) }
+                        .onSuccess { saved -> marks.removeAll { it.id == saved.id }; marks.add(saved); model.notice = "Bookmarked. It's in Contents, under Bookmarks." }
+                        .onFailure { model.notice = "Couldn't add the bookmark. ${failure(it).message}" }
+                }
+            }
+        }
+        // The top bar while reading; with the controls up, the control layer has its own.
+        if (!controls) Box(Modifier.align(Alignment.TopCenter)) {
             TopBar(model, title, chapterLabel, panel = controls, onType = { sheet = if (sheet == "type") null else "type" },
                 onTitle = { model.open(Route.Book(bookId, title)) }) {
                 if (!phone || controls) Tool(WpIcons.search, "Search in book", { findWords = ""; sheet = if (sheet == "find") null else "find" }, on = sheet == "find")
                 if (!phone || controls) Tool(WpIcons.list, "Contents", { sheet = if (sheet == "contents") null else "contents" }, on = sheet == "contents")
-                // A bookmark marks the paragraph at the top of the screen; on a marked page it takes the mark away.
-                val top = blocks.getOrNull(current)
-                val here = top?.let { b -> marks.firstOrNull { it.href == b.href && it.offset >= b.start && it.offset < b.end } }
-                if (top != null && (!phone || controls)) Tool(WpIcons.bookmark, if (here != null) "Remove bookmark" else "Bookmark this page", {
-                    scope.launch {
-                        if (here != null) runCatching { client.deleteBookmark(here.id) }
-                            .onSuccess { marks.removeAll { it.id == here.id }; model.notice = "Bookmark removed." }
-                            .onFailure { model.notice = "Couldn't remove the bookmark. ${failure(it).message}" }
-                        else {
-                            val words = texts[top.id]?.replace(Regex("\\s+"), " ")?.trim()?.take(140)?.ifBlank { null } ?: chapterLabel ?: title
-                            runCatching { client.addBookmark(bookId, ReaderBookmarkInput(top.href, top.start, words)) }
-                                .onSuccess { saved -> marks.removeAll { it.id == saved.id }; marks.add(saved); model.notice = "Bookmarked. It's in Contents, under Bookmarks." }
-                                .onFailure { model.notice = "Couldn't add the bookmark. ${failure(it).message}" }
-                        }
-                    }
-                }, on = here != null)
+                if (top != null && (!phone || controls)) Tool(WpIcons.bookmark, if (here != null) "Remove bookmark" else "Bookmark this page", ::toggleMark, on = here != null)
             }
         }
 
         if (controls) {
-            ControlsPanel(map, place, chapterLabel, blocks, Modifier.align(Alignment.BottomCenter),
-                onContents = { sheet = "contents" },
-                onBook = { model.open(Route.Book(model.currentBookId(blocks) ?: return@ControlsPanel, title)) },
-                onNotebook = { model.tab("notebook") },
-                onAsk = { model.ask(bookId = model.currentBookId(blocks), title = title) },
-                onXray = { sheet = "xray" },
-                onFocus = { sheet = "focus"; controls = false },
-                onListen = { sheet = "listen"; controls = false },
+            ReaderControlLayer(ReadMode.PAGE, title, chapterLabel, onBack = { model.back() },
+                onMode = { m -> controls = false; sheet = when (m) { ReadMode.FOCUS -> "focus"; ReadMode.LISTEN -> "listen"; ReadMode.PAGE -> null } },
+                fraction = place.fraction, ticks = map.chapters.drop(1).map { map.startOf(it.href) },
+                leftLabel = "${(place.fraction * 100).toInt()}% of the book", rightLabel = timeLeft(place),
                 onScrub = { fraction ->
                     // Land on the chapter under the finger, at its start.
                     val target = map.chapters.lastOrNull { map.startOf(it.href) <= fraction } ?: map.chapters.firstOrNull()
                     target?.let { s -> blocks.indexOfFirst { it.href == s.href }.takeIf { it >= 0 }?.let { go(it, remember = true) } }
-                })
+                },
+                settings = pageMenu(look) { sheet = "type"; controls = false },
+                actions = listOf(
+                    PageAction(WpIcons.list, "Contents") { sheet = "contents" },
+                    PageAction(WpIcons.mic, "Ask") { model.ask(bookId = model.currentBookId(blocks), title = title) },
+                ),
+                more = listOfNotNull(
+                    MenuRow("Search in book", icon = WpIcons.search) { findWords = ""; sheet = "find"; controls = false },
+                    top?.let { MenuRow(if (here != null) "Remove bookmark" else "Bookmark this page", icon = WpIcons.bookmark, onClick = ::toggleMark) },
+                    MenuRow("X-Ray", icon = WpIcons.sparkles) { sheet = "xray" },
+                    MenuRow("Notebook", icon = WpIcons.notebookPen) { model.tab("notebook") },
+                    model.currentBookId(blocks)?.let { id -> MenuRow("About the book", icon = WpIcons.book) { model.open(Route.Book(id, title)) } },
+                ))
         } else {
             QuietFooter(place, Modifier.align(Alignment.BottomCenter))
         }
@@ -860,8 +877,13 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                 sheet = null
                 if (reached != at()) go(reached, remember = true)
             }
-            "focus" -> FocusReader(client, book.edition, blocks, at(), texts, look, model.platform.screenReaderOn,
-                listOfNotNull(title.ifBlank { null }, chapterLabel).joinToString(", ").ifBlank { "Focus" }) { reached ->
+            "focus" -> FocusReader(client, book.edition, blocks, at(), texts, look, model.platform.screenReaderOn, title.ifBlank { "Focus" }, chapterLabel,
+                onMode = { m, reached ->
+                    sheet = null
+                    if (reached != at()) go(reached, remember = true)
+                    sheet = if (m == ReadMode.LISTEN) "listen" else null
+                    controls = m == ReadMode.PAGE
+                }) { reached ->
                 sheet = null
                 if (reached != at()) go(reached, remember = true)
             }
@@ -945,6 +967,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                 }
             }
         }
+    }
     }
 }
 
@@ -1063,6 +1086,44 @@ private fun ControlButton(icon: WpIcon, label: String, onClick: () -> Unit, modi
         WpIconView(icon, 20f, c.text2)
         WpText(label, 12f, c.text2, weight = FontWeight.SemiBold, maxLines = 1)
     }
+}
+
+/** Focus's compact settings: its pace, how many words at once, lingering at punctuation, and the page's theme. */
+@Composable
+private fun focusMenu(look: ReaderLook): List<MenuRow> = listOf(
+    MenuRow("Speed", "${look.pace} wpm", choices = { look.speeds.map { v -> MenuChoice("$v words a minute", v == look.pace) { look.pace(v) } } }),
+    MenuRow("Words at once", look.focusWords.toString(), choices = { (1..3).map { v -> MenuChoice(if (v == 1) "One" else if (v == 2) "Two" else "Three", v == look.focusWords) { look.focusWords(v) } } }),
+    MenuRow("Pause at punctuation", if (look.focusPause) "On" else "Off", choices = {
+        listOf(MenuChoice("On", look.focusPause) { look.focusPause(true) }, MenuChoice("Off", !look.focusPause) { look.focusPause(false) })
+    }),
+    MenuRow("Theme", look.theme.label, choices = { pageThemes.map { t -> MenuChoice(t.label, t.id == look.theme.id) { look.theme(t) } } }),
+)
+
+/** Page mode's compact settings: the look of the page, each row showing its value; rarer ones are in the full Display sheet. */
+@Composable
+private fun pageMenu(look: ReaderLook, onMore: () -> Unit): List<MenuRow> {
+    fun pct(v: Float) = "${kotlin.math.round(v * 100).toInt()}%"
+    return listOf(
+        MenuRow("Theme", look.theme.label, choices = { pageThemes.map { t -> MenuChoice(t.label, t.id == look.theme.id) { look.theme(t) } } }),
+        MenuRow("Text size", pct(look.scale), choices = { scales.map { v -> MenuChoice(pct(v), kotlin.math.abs(v - look.scale) < 0.001f) { look.scale(v) } } }),
+        MenuRow("Typeface", if (look.serif) "Newsreader" else "Inter", choices = {
+            listOf(MenuChoice("Newsreader", look.serif) { look.serif(true) }, MenuChoice("Inter", !look.serif) { look.serif(false) })
+        }),
+        MenuRow("Layout", look.spacing.replaceFirstChar { it.uppercase() }, choices = {
+            listOf(MenuChoice("Line spacing", header = true)) +
+                listOf("compact" to "Compact", "normal" to "Normal", "relaxed" to "Relaxed").map { (k, l) -> MenuChoice(l, look.spacing == k) { look.spacing(k) } } +
+                MenuChoice("Margins", header = true) +
+                listOf("narrow" to "Narrow", "normal" to "Normal", "wide" to "Wide").map { (k, l) -> MenuChoice(l, look.margins == k) { look.margins(k) } } +
+                MenuChoice("Alignment", header = true) +
+                listOf(MenuChoice("Left", !look.justify) { look.justify(false) }, MenuChoice("Justified", look.justify) { look.justify(true) }) +
+                MenuChoice("First letter", header = true) +
+                listOf(MenuChoice("Large", look.dropCaps) { look.dropCaps(true) }, MenuChoice("Plain", !look.dropCaps) { look.dropCaps(false) })
+        }),
+        MenuRow("Pages or scroll", if (look.layout == "pages") "Pages" else "Scroll", choices = {
+            listOf(MenuChoice("Scroll", look.layout == "scroll") { look.layout("scroll") }, MenuChoice("Pages", look.layout == "pages") { look.layout("pages") })
+        }),
+        MenuRow("More display settings", onClick = onMore),
+    )
 }
 
 /** Display: the page's theme, typeface, size, spacing, margins and justification, as the prototype's sheet. */
@@ -1203,7 +1264,7 @@ private fun NoteSheet(
 @Composable
 private fun FocusReader(
     client: WordPerchClient, edition: String, blocks: List<BlockDescriptor>, from: Int, texts: MutableMap<String, String>, look: ReaderLook,
-    sentences: Boolean, where: String, onClose: (Int) -> Unit,
+    sentences: Boolean, book: String, chapter: String?, onMode: (ReadMode, Int) -> Unit, onClose: (Int) -> Unit,
 ) {
     val c = wp.colors
     var at by remember { mutableIntStateOf(from) }
@@ -1238,69 +1299,82 @@ private fun FocusReader(
     val n = word.coerceIn(0, (list.size - 1).coerceAtLeast(0))
     val shownWords = if (sentences) sentenceSpan(list, n) else look.focusWords
     val current = if (shownWords == 1) list.getOrNull(n).orEmpty() else list.subList(n, (n + shownWords).coerceAtMost(list.size)).joinToString(" ")
-    // The sentence the word is in, for context below it.
-    val sentence = remember(list, n) {
-        if (list.isEmpty()) "" else {
-            val ends = { w: String -> w.trimEnd('\'', '"', '’', '”', ')').let { it.endsWith('.') || it.endsWith('?') || it.endsWith('!') } }
-            var a = n; while (a > 0 && !ends(list[a - 1])) a--
-            var b = n; while (b < list.size - 1 && !ends(list[b])) b++
-            list.subList(a, b + 1).joinToString(" ").take(220)
+    // Sentence edges, for the paused context line and for swiping a sentence back or ahead.
+    val ends = { w: String -> w.trimEnd('\'', '"', '’', '”', ')').let { it.endsWith('.') || it.endsWith('?') || it.endsWith('!') } }
+    fun sentenceStart(i: Int): Int { var a = i.coerceIn(0, (list.size - 1).coerceAtLeast(0)); while (a > 0 && !ends(list[a - 1])) a--; return a }
+    fun sentenceEnd(i: Int): Int { var b = i.coerceIn(0, (list.size - 1).coerceAtLeast(0)); while (b < list.size - 1 && !ends(list[b])) b++; return b }
+    fun back() { val a = sentenceStart(n); word = if (n - a < 3 && a > 0) sentenceStart(a - 1) else a }
+    fun ahead() { word = (sentenceEnd(n) + 1).coerceAtMost(list.size) }
+    val sentence = remember(list, n) { if (list.isEmpty()) "" else list.subList(sentenceStart(n), sentenceEnd(n) + 1).joinToString(" ").take(220) }
+    val shown = if (blocks.isEmpty()) 0f else ((at + (if (list.isEmpty()) 0f else n.toFloat() / list.size)) / blocks.size).coerceIn(0f, 1f)
+    val glass = wordperch.ui.kit.rememberWpGlass()
+    BoxWithConstraints(Modifier.fillMaxSize().background(c.canvas)
+        .pointerInput(list) {
+            var dx = 0f
+            detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = { if (dx < -60f) ahead() else if (dx > 60f) back() }) { _, d -> dx += d }
         }
-    }
-    Box(Modifier.fillMaxSize().background(c.canvas).pointerInput(Unit) { detectTapGestures { playing = !playing } }) {
-        Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(start = 12.dp, end = 16.dp, top = if (wp.isPhone) 44.dp else 24.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            val back = rememberInteraction()
-            Row(Modifier.clip(RoundedCornerShape(20.dp)).wpTap(back, { onClose(at) }).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                WpIconView(WpIcons.chevronLeft, 18f, c.text2)
-                WpText(where, 15f, c.text2, weight = FontWeight.Medium, maxLines = 1)
-            }
-            Spacer(Modifier.weight(1f))
-            // The pace, changed in steps with a tap.
-            val pace = rememberInteraction()
-            Row(Modifier.clip(RoundedCornerShape(50)).background(c.fill2).wpTap(pace, { look.pace(speeds.getOrElse(speeds.indexOf(wpm) + 1) { speeds[0] }) })
-                .padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                WpIconView(WpIcons.scanText, 14f, c.text2)
-                WpText("$wpm words a minute", 13f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
-            }
-        }
-        // The word's optimal point sits on a fixed mark in the reading-position gold, so the eye stays still.
-        // Several words at once are centred as a phrase, without a fixed mark.
+        .pointerInput(Unit) { detectTapGestures { playing = !playing } }) {
+        // A short screen: a phone on its side, where the paused sentence would crowd the word.
+        val landscape = maxWidth > maxHeight && maxHeight < 560.dp
+        // The anchor: one fixed point the word's focus letter always sits on, a little above the middle in portrait.
+        val anchor = androidx.compose.ui.BiasAlignment(0f, if (landscape) -0.08f else -0.14f)
+        val base = when { wp.isPhone && !landscape -> 48f; wp.isPhone -> 52f; else -> 64f }
+        Box(Modifier.fillMaxSize().wpGlassSource(glass).background(c.canvas)) {
         if (sentences) {
             Column(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 24.dp)) {
                 WpText(current, 26f, c.text1, Modifier.fillMaxWidth().semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
                     book = true, align = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 1.45f)
             }
+        } else {
+            // Ticks, word slot and ticks are all fixed heights, so nothing that changes can move the word.
+            Column(Modifier.align(anchor).fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.width(2.dp).height(18.dp).background(c.text4))
+                Box(Modifier.fillMaxWidth().height((base * 1.5f).dp), contentAlignment = Alignment.Center) {
+                    if (look.focusWords > 1) WpText(current, base * 0.75f, c.text1, Modifier.fillMaxWidth(), weight = FontWeight.Medium, maxLines = 1,
+                        align = androidx.compose.ui.text.style.TextAlign.Center)
+                    else PinnedWord(current, base)
+                }
+                Box(Modifier.width(2.dp).height(18.dp).background(c.text4))
+            }
         }
-        val pivot = if (sentences) -2 else if (look.focusWords > 1) -1 else when (current.length) { 0, 1 -> 0; in 2..5 -> 1; in 6..9 -> 2; in 10..13 -> 3; else -> 4 }
-        if (pivot > -2) Column(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.width(2.dp).height(22.dp).background(c.text4))
-            if (pivot < 0) WpText(current, if (look.focusWords == 3) 34f else 40f, c.text1, Modifier.fillMaxWidth(), weight = FontWeight.Medium, maxLines = 1,
-                align = androidx.compose.ui.text.style.TextAlign.Center)
-            else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { WpText(current.take(pivot), 48f, c.text1, weight = FontWeight.Medium, maxLines = 1) }
-                WpText(current.drop(pivot).take(1), 48f, c.position, weight = FontWeight.Medium, maxLines = 1)
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { WpText(current.drop(pivot + 1), 48f, c.text1, weight = FontWeight.Medium, maxLines = 1) }
-            }
-            Box(Modifier.width(2.dp).height(22.dp).background(c.text4))
-            WpText(sentence, 17f, c.text3, Modifier.padding(top = 26.dp).widthIn(max = 520.dp), book = true, italic = true,
-                align = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 26f / 17f, maxLines = 4)
         }
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(28.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                FocusRound(WpIcons.rotateCcw, "Back ten words", 56) { word = (word - 10).coerceAtLeast(0) }
-                FocusRound(if (playing) WpIcons.pause else WpIcons.play, if (playing) "Pause" else "Play", 76, primary = true) { playing = !playing }
-                FocusRound(WpIcons.rotateCw, "Ahead ten words", 56) { word = (word + 10).coerceAtMost(list.size) }
+        // Paused: the shared control layer fades in around the word, which stays put, with the sentence for context.
+        androidx.compose.animation.AnimatedVisibility(!playing, Modifier.fillMaxSize(),
+            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
+            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160))) {
+            androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalGlass provides glass) {
+                ReaderControlLayer(ReadMode.FOCUS, book, chapter, onBack = { onClose(at) }, onMode = { m -> if (m != ReadMode.FOCUS) onMode(m, at) },
+                    fraction = shown, ticks = emptyList(), leftLabel = "${(shown * 100).toInt()}% of the book", rightLabel = null,
+                    onScrub = { f -> at = (f * blocks.size).toInt().coerceIn(0, (blocks.size - 1).coerceAtLeast(0)); word = 0 },
+                    settings = focusMenu(look),
+                    transport = Transport(playing, { playing = !playing }, ::back, ::ahead),
+                    speed = "$wpm wpm", onSpeed = { look.pace(speeds.getOrElse(speeds.indexOf(wpm) + 1) { speeds[0] }) },
+                    context = sentence.takeIf { !sentences }, dim = false)
             }
-            // How far through this part of the book.
-            val shown = if (blocks.isEmpty()) 0f else ((at + (if (list.isEmpty()) 0f else n.toFloat() / list.size)) / blocks.size).coerceIn(0f, 1f)
-            Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(c.fill2)) {
-                // Neutral: the focus letter is the only gold here.
-                Box(Modifier.fillMaxWidth(shown).height(3.dp).background(c.text2))
-            }
+        }
+        // How far through: one gold hairline at the bottom edge, the only thing besides the word while it plays.
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp).background(c.fill2)) {
+            Box(Modifier.fillMaxWidth(shown).height(2.dp).background(c.position))
+        }
+    }
+}
+
+/**
+ * One word with its focus letter on the centre line: the letters before it end there and the letters after start
+ * there, so the eye never moves. A word too long for its half shrinks to fit rather than overflowing.
+ */
+@Composable
+internal fun PinnedWord(word: String, base: Float) {
+    val c = wp.colors
+    val pivot = when (word.length) { 0, 1 -> 0; in 2..5 -> 1; in 6..9 -> 2; in 10..13 -> 3; else -> 4 }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Inter's average letter is about 0.6 of its size; size each half so its longer side fits.
+        val side = maxOf(pivot, word.length - pivot - 1) + 0.5f
+        val size = minOf(base, maxWidth.value / 2f / (side * 0.6f))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { WpText(word.take(pivot), size, c.text1, weight = FontWeight.Medium, maxLines = 1) }
+            WpText(word.drop(pivot).take(1), size, c.position, weight = FontWeight.Medium, maxLines = 1)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { WpText(word.drop(pivot + 1), size, c.text1, weight = FontWeight.Medium, maxLines = 1) }
         }
     }
 }

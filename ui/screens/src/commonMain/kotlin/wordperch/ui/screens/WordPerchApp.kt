@@ -121,6 +121,8 @@ private fun App(model: AppModel) {
         ) {
             val backdrop = model.backdrop
             if (backdrop != null) WpAmbientBackdrop(rememberAmbient(rememberCover(model, backdrop)), quiet = model.backdropQuiet)
+            // The reader is edge to edge in its own page colour, under the status bar and home indicator too.
+            if (model.route is Route.Reader && !model.isTv) Box(Modifier.fillMaxSize().background(wp.colors.canvas))
             // The screen is one focus group, so the remote can move from the navigation into it even
             // though the screen's scrolling column starts under the floating navigation.
             val content = remember { FocusRequester() }

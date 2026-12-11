@@ -7,6 +7,7 @@ kotlin {
     sourceSets.commonMain.dependencies {
         api(project(":ui:tokens"))
         api(libs.compose.components.resources)
+        api(libs.backdrop)
     }
 }
 

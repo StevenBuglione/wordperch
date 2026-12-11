@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
@@ -87,9 +88,19 @@ private val sizes = mapOf(
     Device.TV to Size(1920, 1080),
 )
 
+/** Every frame the live review renders (WP_LIVE): the parity sizes plus phone landscape and the web. */
+private val liveFrames = listOf(
+    "phone" to (Device.PHONE to Size(402, 874)),
+    "phone-landscape" to (Device.PHONE to Size(874, 402)),
+    "tablet" to (Device.TABLET to Size(1194, 834)),
+    "tv" to (Device.TV to Size(1920, 1080)),
+    "web" to (Device.WEB to Size(1440, 900)),
+)
+
 /** The prototype's status bar and home indicator: iPhone 17 Pro and iPad Pro 11-inch. */
 private fun safeArea(size: Size) = when (size.width) {
     402 -> androidx.compose.foundation.layout.WindowInsets(top = 54.dp, bottom = 34.dp)
+    874 -> androidx.compose.foundation.layout.WindowInsets(left = 54.dp, right = 54.dp, bottom = 21.dp)
     1194 -> androidx.compose.foundation.layout.WindowInsets(top = 32.dp, bottom = 20.dp)
     else -> androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
 }
@@ -101,6 +112,8 @@ private class Shot(
     val state: ServerState = ServerState.ANSWERS,
     /** A tap at this point of the screen, as a fraction of its size, once the screen has loaded. */
     val tap: Pair<Float, Float>? = null,
+    /** After the tap, controls clicked in turn by their label or text (opening a menu, then a row in it). */
+    val clicks: List<String> = emptyList(),
     /** Text typed into the screen's first text field once it has loaded, per device ("tv", "phone", "tablet"). */
     val type: Map<String, String> = emptyMap(),
     val steps: (AppModel) -> Unit = {},
@@ -118,9 +131,18 @@ private val shots = listOf(
     Shot("sign-in", signedIn = false),
     Shot("errors", state = ServerState.UNREACHABLE),
     Shot("loading", state = ServerState.SLOW),
+    // The reader's modes, for the live review.
+    Shot("focus") { it.tour = "reader:75:focus" },
+    Shot("focus-paused", tap = 0.5f to 0.5f) { it.tour = "reader:75:focus" },
+    Shot("listen") { it.tour = "reader:75:listen" },
+    Shot("page-menu", tap = 0.5f to 0.45f, clicks = listOf("Display")) { it.open(Route.Reader("75", "Dune")) },
+    Shot("page-menu-layout", tap = 0.5f to 0.45f, clicks = listOf("Display", "Layout")) { it.open(Route.Reader("75", "Dune")) },
+    Shot("page-more", tap = 0.5f to 0.45f, clicks = listOf("More")) { it.open(Route.Reader("75", "Dune")) },
+    Shot("focus-menu", tap = 0.5f to 0.5f, clicks = listOf("Settings")) { it.tour = "reader:75:focus" },
+    Shot("chapter-end") { it.tour = "debrief:75:4" },
 )
 
-private class FakePlatform(override val device: Device, private val server: FakeServer) : Platform {
+internal class FakePlatform(override val device: Device, private val server: FakeServer) : Platform {
     // A device that has been set up: past its first-run Welcome, as the prototype boards show it.
     override val store = MemoryStore().also { it.put("server", "https://books.example.com"); it.put("welcomed", "1") }
     override val deviceName = "Living room TV"
@@ -137,6 +159,18 @@ fun main(args: Array<String>) {
     val fixture = Fixture.load(File(args.getOrNull(1) ?: "design/fixtures/sample.json"))
     val covers = args.getOrNull(2)?.let(::File)?.takeIf { it.isDirectory }
     val only = System.getenv("WP_PARITY_ONLY")?.split(',')?.toSet()
+    // The live review: only the shots asked for, in every frame including phone landscape and the web.
+    if (System.getenv("WP_LIVE") != null) {
+        for ((frame, ds) in liveFrames) {
+            val (device, size) = ds
+            for (shot in shots) {
+                if (only != null && shot.key !in only) continue
+                val server = FakeServer(fixture, covers, shot.state, shot.signedIn)
+                renderScreen(out, "$frame-${shot.key}", size, server, shot) { scope -> AppModel(FakePlatform(device, server), scope) }
+            }
+        }
+        kotlin.system.exitProcess(0)
+    }
     if (only == null) renderKitSheets(out)
     for ((device, size) in sizes) {
         for (shot in shots) {
@@ -193,7 +227,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             mainClock.advanceTimeBy(250)
             waitForIdle()
         }
-        val device = when (size.width) { 402 -> "phone"; 1194 -> "tablet"; else -> "tv" }
+        val device = when (size.width) { 402, 874 -> "phone"; 1194 -> "tablet"; else -> "tv" }
         shot.type[device]?.let { text ->
             // Through the accessibility action, as voice input would: it works on fields that only
             // take text that way (the TV's letter-grid search) as well as on ordinary ones.
@@ -213,6 +247,11 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         }
         shot.tap?.let { (fx, fy) ->
             onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * fx, height * fy)) }
+            mainClock.advanceTimeBy(1000)
+            waitForIdle()
+        }
+        for (label in shot.clicks) {
+            onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or androidx.compose.ui.test.hasText(label)).onFirst().performClick()
             mainClock.advanceTimeBy(1000)
             waitForIdle()
         }

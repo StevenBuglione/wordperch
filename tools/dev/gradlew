@@ -15,7 +15,9 @@ extra=()
 # The desktop catalog's Skia renderer also needs a few system libraries NixOS keeps in the store.
 if [[ -e /etc/NIXOS ]]; then
   extra+=("-Pandroid.aapt2FromMavenOverride=$sdk/build-tools/36.0.0/aapt2")
-  libs=$(nix build --no-link --print-out-paths nixpkgs#libGL.out nixpkgs#libx11.out nixpkgs#fontconfig.lib nixpkgs#freetype.out nixpkgs#stdenv.cc.cc.lib 2>/dev/null | sed 's|$|/lib|' | paste -sd: -)
+  # The Playground's JetBrains Runtime (Compose Hot Reload) also needs the X extension libraries.
+  libs=$(nix build --no-link --print-out-paths nixpkgs#libGL.out nixpkgs#libx11.out nixpkgs#fontconfig.lib nixpkgs#freetype.out nixpkgs#stdenv.cc.cc.lib \
+    nixpkgs#libxrender.out nixpkgs#libxext.out nixpkgs#libxi.out nixpkgs#libxtst.out nixpkgs#libxkbcommon.out nixpkgs#wayland.out 2>/dev/null | sed 's|$|/lib|' | paste -sd: -)
   export LD_LIBRARY_PATH="$libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
 cd "$root"
