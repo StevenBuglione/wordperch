@@ -36,14 +36,6 @@ jobs:
         run: npx --no-install astryx doctor --built dist
       - name: Test the gateway, assistant, notes and TV
         run: python3 -m unittest discover -s server
-      - name: Verify generated API types
-        run: npm run test:contracts
-      - name: Build the Kotlin server's setup UI
-        run: npm run build:server-web
-      - name: Check the built setup UI
-        run: npx --no-install astryx doctor --built dist-server
-      - name: Verify study schedule DST handling
-        run: node tests/integration/study_schedule_time.mjs
       - name: Verify the synthetic fixture inputs
         run: python3 -m unittest discover -s tests/integration
 
@@ -66,6 +58,21 @@ jobs:
           ./ops/verify migration
       - name: Build and unit-test the TV without pilot credentials
         run: ./gradlew -p android-tv :app:testDebugUnitTest :app:testReleaseUnitTest :app:assembleDebug :app:assembleRelease
+      - name: Verify generated design tokens and icons
+        run: |
+          python3 -I design/pencil/scripts/compose_tokens.py --check
+          python3 -I design/pencil/scripts/compose_icons.py --check
+      - name: Build the web app (the Compose screens as WebAssembly)
+        run: ./gradlew --console=plain :apps:web-kmp:wasmJsBrowserDistribution
+      - name: Build the native Android app (phone, tablet and TV)
+        run: ./gradlew --console=plain :apps:android:assembleDebug :apps:android:assembleRelease
+      - name: Render the kit and screens catalog
+        run: ./gradlew --console=plain :ui:catalog:render
+      - name: Check the screens against the prototype (text, layout and type)
+        # The prototype's images are private and stay local, so CI checks what the committed board
+        # measurements allow: no screen may lose text, position or type accuracy against
+        # design/kit/parity.json. Pixel similarity is checked locally with tools/design/parity.nix.
+        run: python3 -I tools/design/parity.py compare --check --prototype /nonexistent
 
   ios:
     runs-on: macos-26
@@ -90,3 +97,12 @@ jobs:
         run: sh ios/Gateway/SDK/prepare-mentra.sh
       - name: Build the direct gateway for the simulator
         run: xcodebuild -quiet -project ios/Gateway/PerchGate.xcodeproj -scheme PerchGate -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17.0.20+101'
+      - name: Build the native iPhone and iPad app for the simulator
+        run: |
+          brew install xcodegen
+          (cd apps/ios && xcodegen)
+          xcodebuild -quiet -project apps/ios/WordPerch.xcodeproj -scheme WordPerch -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

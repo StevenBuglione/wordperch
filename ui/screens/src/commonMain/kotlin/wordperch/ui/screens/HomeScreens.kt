@@ -1,0 +1,493 @@
+package wordperch.ui.screens
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import wordperch.client.DisplayBook
+import wordperch.client.DisplayHome
+import wordperch.ui.kit.ButtonKind
+import wordperch.ui.kit.StateAction
+import wordperch.ui.kit.WpButton
+import wordperch.ui.kit.WpCatchUpCard
+import wordperch.ui.kit.WpCover
+import wordperch.ui.kit.WpField
+import wordperch.ui.kit.WpIcons
+import wordperch.ui.kit.WpProgressLine
+import wordperch.ui.kit.WpStateBlock
+import wordperch.ui.kit.WpListRow
+import wordperch.ui.kit.WpText
+import wordperch.ui.kit.wp
+import wordperch.ui.tokens.Device
+
+/** "Chapter 7, about 8 h 40 m left", or the share read when chapters are unknown. */
+internal fun positionCaption(book: DisplayBook): String? {
+    val time = book.minutesLeft?.let { left ->
+        when {
+            left < 60 -> "about $left min left"
+            left % 60 == 0 -> "about ${left / 60} h left"
+            else -> "about ${left / 60} h ${left % 60} m left"
+        }
+    }
+    val chapter = book.chapter
+    return when {
+        chapter != null && time != null -> "Chapter $chapter, $time"
+        chapter != null -> "Chapter $chapter"
+        book.progressPercent > 0 -> "${book.progressPercent}% read"
+        else -> null
+    }
+}
+
+/** The other books to show beside the featured one: those in progress first, then the rest. */
+private fun alsoReading(home: DisplayHome): List<DisplayBook> = home.reading.filter { it.id != home.featured?.id }
+
+/** Library books not already on Home, newest first, as the server sends them. */
+private fun fromLibrary(home: DisplayHome): List<DisplayBook> =
+    home.books.filter { b -> b.id != home.featured?.id && home.reading.none { it.id == b.id } && home.upNext.none { it.id == b.id } }
+
+/** What Ask is asked when a catch-up card is chosen; Ask answers only from what the reader has read. */
+internal object CatchUpAsk {
+    const val RECAP = "Give me a two-minute recap of what I've read so far."
+    const val CAST = "Who's who so far? Just the people I've met."
+    const val QUIZ = "Quiz me: five quick questions on what I've read so far."
+}
+
+/** One "Since you last read" card: a kind, its label, a line, and what choosing it does. */
+private class CatchUpCard(val kind: String, val title: String, val body: String, val open: () -> Unit)
+
+/**
+ * The cards for the book being read: the server's recap, cast and quiz where guides were built, else the same
+ * three asked of Ask about the reader's place; then their notes.
+ */
+private fun catchUpCards(model: AppModel, home: DisplayHome, book: DisplayBook): List<CatchUpCard> {
+    val built = home.catchUp.associateBy { it.kind }
+    val started = book.progressPercent > 0
+    val upTo = book.chapter?.let { if (it <= 1) "Chapter 1" else "Chapters 1 to $it" } ?: "What you've read"
+    fun ask(q: String) = { model.ask(q, book.id, book.title) }
+    return buildList {
+        built["recap"]?.let { add(CatchUpCard("recap", "2 minute recap", it.body, ask(CatchUpAsk.RECAP))) }
+            ?: if (started) add(CatchUpCard("recap", "2 minute recap", "$upTo in a few moments, without spoilers.", ask(CatchUpAsk.RECAP))) else Unit
+        built["cast"]?.let { add(CatchUpCard("cast", "Who's who", it.body, ask(CatchUpAsk.CAST))) }
+            ?: if (started) add(CatchUpCard("cast", "Who's who", "The people you've met so far.", ask(CatchUpAsk.CAST))) else Unit
+        built["quiz"]?.let { add(CatchUpCard("quiz", "Quick quiz", it.body, ask(CatchUpAsk.QUIZ))) }
+            ?: if (started) add(CatchUpCard("quiz", "Quick quiz", "Five questions on what you've read.", ask(CatchUpAsk.QUIZ))) else Unit
+        built["notes"]?.let { add(CatchUpCard("notes", it.title, it.body) { model.tab("notebook") }) }
+    }
+}
+
+/** The second hero button: a recap once the book is under way, otherwise the book's own page. */
+@Composable
+private fun SecondButton(model: AppModel, home: DisplayHome, book: DisplayBook, compact: Boolean) {
+    if (book.progressPercent > 0 || home.catchUp.isNotEmpty()) {
+        WpButton("Catch up", { model.ask(CatchUpAsk.RECAP, book.id, book.title) }, kind = ButtonKind.SECONDARY, icon = WpIcons.history, compact = compact)
+    } else {
+        WpButton(if (wp.isPhone) "Details" else "About the book", { model.open(Route.Book(book.id, book.title)) }, kind = ButtonKind.SECONDARY,
+            icon = WpIcons.info, compact = compact)
+    }
+}
+
+@Composable
+private fun RowLabel(text: String, modifier: Modifier = Modifier) {
+    WpText(text, if (wp.isTv) 30f else 18f, wp.colors.text1, modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+}
+
+/** Home on a phone or tablet: the book being read over its own artwork, then ways back into it. */
+@Composable
+fun ReaderHomeScreen(model: AppModel) {
+    val client = model.client ?: return
+    // Loaded again when the server comes back, so Home doesn't keep what failed while it was away.
+    val home = rememberLoad(client, model.offline) { client.home().also { model.readerName = it.readerName } }
+    val name = (model.session as? Session.Reader)?.profile?.name.orEmpty()
+    when (val st = home.state) {
+        Load.Loading -> HomeSkeleton()
+        is Load.Failed -> if (model.offline) Box(Modifier.fillMaxSize()) {
+            OfflineHome(model)
+            // A phone's Settings sits on Home's artwork, which isn't there offline; Settings still opens from here.
+            if (wp.isPhone) AccountButton(name, { model.tab("settings") }, Modifier.align(Alignment.TopEnd).padding(top = pageTop() + 8.dp, end = 20.dp))
+        } else Failed(model, st, home.retry, Modifier.fillMaxSize())
+        is Load.Ready -> {
+            val featured = st.value.featured
+            Backdrop(model, featured?.id)
+            if (featured == null) EmptyHome(model, name)
+            else if (wp.isPhone) PhoneHome(model, st.value, featured, name) else TabletHome(model, st.value, featured)
+        }
+    }
+}
+
+@Composable
+private fun OfflineHome(model: AppModel) {
+    val saved = model.saved.entries
+    if (saved.isEmpty() || wp.isTv) return Box(Modifier.fillMaxSize()) {
+        Failed(model, Load.Failed("Check this device's connection and try again.", unreachable = true), { model.retry() })
+    }
+    // Books saved on this device still open without the server.
+    val margin = wp.sizes.spaceMarginX.dp
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = pageTop() + 8.dp, bottom = 120.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val waiting = model.waitingNotes.waiting.size
+        WpStateBlock(WpIcons.cloudOff, "Can't reach your server", "You can still read the books saved on this device." +
+            (if (waiting > 0) " ${if (waiting == 1) "1 note" else "$waiting notes"} waiting to go to your server." else ""), Modifier.fillMaxWidth(),
+            primary = StateAction("Try again", { model.retry() }, WpIcons.rotateCcw))
+        SectionLabel("Saved on this device", margin)
+        for (e in saved.sortedByDescending { it.savedAt }) WpListRow(e.title, listOfNotNull(e.author, sizeLabel(e.bytes)).joinToString(", "),
+            { model.open(Route.Reader(e.bookId, e.title)) }, Modifier.padding(horizontal = margin))
+    }
+}
+
+@Composable
+private fun EmptyHome(model: AppModel, name: String) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        WpStateBlock(WpIcons.library, if (name.isNotBlank()) "Welcome, ${name.substringBefore(' ')}" else "No books yet",
+            "Books in your library appear here. If you expect some, ask the owner to check which libraries you can see.",
+            primary = StateAction("Open the library", { model.tab("library") }, WpIcons.library))
+    }
+}
+
+@Composable
+private fun PhoneHome(model: AppModel, home: DisplayHome, book: DisplayBook, name: String) {
+    val c = wp.colors
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 120.dp)) {
+        Box(Modifier.fillMaxWidth().height(271.dp)) {
+            Row(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                InboxButton(model)
+                AccountButton(name, { model.tab("settings") })
+            }
+            WpCover(book.title, Modifier.align(Alignment.TopCenter).padding(top = 46.dp), dimensions = DpSize(150.dp, 225.dp), radius = 8.dp,
+                lifted = true, onClick = { model.open(Route.Book(book.id, book.title)) }) { CoverArt(model, book.id) }
+        }
+        Column(
+            Modifier.fillMaxWidth().padding(top = 15.dp, start = 20.dp, end = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            WpText(book.title, 44f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Medium, book = true, maxLines = 2,
+                lineHeight = 1f, letterSpacing = -1f, align = androidx.compose.ui.text.style.TextAlign.Center)
+            book.author?.let { WpText(it, 16f, c.textOnArt, weight = FontWeight.Medium, maxLines = 1) }
+            positionCaption(book)?.let { WpProgressLine(book.progressPercent / 100f, it) }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 23.dp, start = 20.dp, end = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            WpButton(readLabel(model, book), { openYourWay(model, book) }, Modifier.weight(1f), icon = wayIcon(model), lifted = true)
+            SecondButton(model, home, book, compact = true)
+        }
+        TvReadingStrip(model, Modifier.padding(top = 20.dp, start = 20.dp, end = 20.dp))
+        HomeRows(model, home, book, first = 27.dp, gap = 26.dp)
+    }
+}
+
+@Composable
+private fun TabletHome(model: AppModel, home: DisplayHome, book: DisplayBook) {
+    val c = wp.colors
+    // A browser window (WEB) follows the prototype's 1440-wide web board: wider margins, a larger cover.
+    val web = wp.device == Device.WEB
+    val margin = if (web) wp.sizes.spaceMarginX.dp else 40.dp
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 48.dp)) {
+        Box(Modifier.fillMaxWidth().height(if (web) 560.dp else 463.dp)) {
+            val cover = if (web) DpSize(300.dp, 448.dp) else DpSize(250.dp, 375.dp)
+            WpCover(book.title, Modifier.align(Alignment.TopEnd).padding(top = if (web) 121.dp else 88.dp, end = margin),
+                dimensions = cover,
+                radius = 11.dp, lifted = true, onClick = { model.open(Route.Book(book.id, book.title)) }) { CoverArt(model, book.id) }
+            // The words keep clear of the cover, so a narrow tablet (an iPad upright) wraps the title instead of running under it.
+            Column(Modifier.padding(start = margin, end = margin + cover.width + 32.dp, top = if (web) 136.dp else 108.dp).widthIn(max = 800.dp)) {
+                WpText(book.title, if (web) wp.sizes.typeBookTitleSize else 68f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Medium, book = true, maxLines = 2,
+                    lineHeight = 1f, letterSpacing = -2f)
+                book.author?.let { WpText(it, 18f, c.text1, Modifier.padding(top = 14.dp), weight = FontWeight.Medium, maxLines = 1) }
+                positionCaption(book)?.let { WpProgressLine(book.progressPercent / 100f, it, Modifier.padding(top = 15.dp)) }
+                home.passage?.let { PassageQuote(it.text, passageSource(it.chapter), Modifier.padding(top = 18.dp).width(459.dp)) }
+                Row(Modifier.padding(top = if (home.passage != null) 42.dp else 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    WpButton(readLabel(model, book), { openYourWay(model, book) }, icon = wayIcon(model), lifted = true)
+                    SecondButton(model, home, book, compact = false)
+                }
+            }
+        }
+        TvReadingStrip(model, Modifier.padding(start = margin, end = margin).widthIn(max = 640.dp))
+        HomeRows(model, home, book, first = 53.dp, gap = 29.dp)
+    }
+}
+
+/** Home's rows on a phone, tablet or browser, in the order this device keeps; hidden rows are left out. */
+@Composable
+private fun HomeRows(model: AppModel, home: DisplayHome, book: DisplayBook, first: androidx.compose.ui.unit.Dp, gap: androidx.compose.ui.unit.Dp) {
+    model.homeRows.filter { it.shown }.forEachIndexed { i, row ->
+        val m = Modifier.padding(top = if (i == 0) first else gap)
+        when (row.id) {
+            "catchup" -> CatchUpRow(model, home, book, m)
+            "also" -> AlsoReadingRow(model, home, m)
+            "upnext" -> BookRail(model, "Up next", home.upNext, m, action = "Edit" to { model.open(Route.Shelf("upnext", 0, "Up next")) })
+            "recent" -> LibraryRow(model, home, m)
+        }
+    }
+}
+
+internal fun passageSource(chapter: Int?) = if (chapter != null) "Where you left off in Chapter $chapter" else "Where you left off"
+
+/** A passage set off by a rule, with where it comes from. */
+@Composable
+internal fun PassageQuote(text: String, source: String, modifier: Modifier = Modifier) {
+    val c = wp.colors
+    val tv = wp.isTv
+    Row(modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(if (tv) 22.dp else 16.dp)) {
+        Box(Modifier.width(if (tv) 3.dp else 2.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(c.text1.copy(alpha = if (tv) 0.25f else 0.35f)))
+        Column(verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 6.dp)) {
+            WpText(text, if (tv) 34f else 20f, if (tv) c.textOnArt else c.text1, Modifier.then(if (tv) Modifier.width(700.dp) else Modifier),
+                book = true, maxLines = 3, lineHeight = if (tv) 44f / 34f else 1f, italic = tv)
+            WpText(source, if (tv) 24f else 13f, if (tv) c.text3 else c.text3Soft, maxLines = 1)
+        }
+    }
+}
+
+/** "Start reading" until the reader has a place in the book. */
+private fun readLabel(book: DisplayBook) = if (book.progressPercent > 0) "Continue reading" else "Start reading"
+
+/** The Home button in the way chosen at Welcome: read, listen, or a few words at a time. */
+private fun readLabel(model: AppModel, book: DisplayBook) = when (ReadingWay.of(model)) {
+    "listen" -> if (book.progressPercent > 0) "Continue listening" else "Start listening"
+    "focus" -> if (book.progressPercent > 0) "Continue in Focus" else "Start in Focus"
+    else -> readLabel(book)
+}
+private fun wayIcon(model: AppModel) = when (ReadingWay.of(model)) { "listen" -> WpIcons.headphones; "focus" -> WpIcons.scanText; else -> WpIcons.play }
+private fun openYourWay(model: AppModel, book: DisplayBook) {
+    ReadingWay.of(model).takeIf { it != "read" }?.let { model.tourPanel = it }
+    model.open(Route.Reader(book.id, book.title))
+}
+
+@Composable
+private fun CatchUpRow(model: AppModel, home: DisplayHome, book: DisplayBook, modifier: Modifier = Modifier) {
+    val cards = catchUpCards(model, home, book)
+    if (cards.isEmpty()) return
+    val margin = wp.sizes.spaceMarginX.dp
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (wp.isTv) 22.dp else if (wp.isPhone) 10.dp else 13.dp)) {
+        RowLabel("Since you last read", Modifier.padding(horizontal = margin))
+        if (wp.isTv) {
+            Row(Modifier.padding(horizontal = margin).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(30.dp)) {
+                cards.take(4).forEach { card ->
+                    WpCatchUpCard(card.title, card.body, Modifier.weight(1f), quote = card.kind == "notes", onClick = card.open)
+                }
+                repeat(4 - cards.size.coerceAtMost(4)) { Spacer(Modifier.weight(1f)) }
+            }
+        } else {
+            LazyRow(contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                items(cards) { card -> WpCatchUpCard(card.title, card.body, quote = card.kind == "notes", onClick = card.open) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlsoReadingRow(model: AppModel, home: DisplayHome, modifier: Modifier = Modifier) =
+    BookRail(model, "Also reading", alsoReading(home), modifier, progress = true)
+
+/** A titled row of covers; with [progress], each shows where the reader is in it. */
+@Composable
+private fun BookRail(model: AppModel, label: String, others: List<DisplayBook>, modifier: Modifier = Modifier, progress: Boolean = false,
+                     action: Pair<String, () -> Unit>? = null) {
+    if (others.isEmpty()) return
+    val margin = wp.sizes.spaceMarginX.dp
+    val size = if (wp.isPhone) DpSize(100.dp, 150.dp) else DpSize(116.dp, 174.dp)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = margin), verticalAlignment = Alignment.CenterVertically) {
+            RowLabel(label, Modifier.weight(1f))
+            // Up next can be put in order once it holds more than one book.
+            action?.takeIf { others.size > 1 }?.let { (text, go) -> WpButton(text, go, kind = ButtonKind.DIMMED, compact = true) }
+        }
+        LazyRow(contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            items(others.take(20), key = { it.id }) { b ->
+                Column(Modifier.width(size.width), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WpCover(b.title, dimensions = size, radius = 6.dp, lifted = true, onClick = { model.open(Route.Book(b.id, b.title)) }) { CoverArt(model, b.id) }
+                    // Where the reader is in it: the one gold mark.
+                    if (progress) WpProgressLine(b.progressPercent / 100f, "${b.progressPercent}%", track = size.width.value - 44f, gap = 8f, size = 12f, color = wp.colors.text3)
+                    else WpText(b.author ?: b.title, 13f, wp.colors.text3, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryRow(model: AppModel, home: DisplayHome, modifier: Modifier = Modifier) {
+    val books = fromLibrary(home)
+    if (books.isEmpty()) return
+    val margin = wp.sizes.spaceMarginX.dp
+    val size = if (wp.isPhone) DpSize(100.dp, 150.dp) else DpSize(116.dp, 174.dp)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = margin), verticalAlignment = Alignment.CenterVertically) {
+            RowLabel("Recently added", Modifier.weight(1f))
+            WpButton("See all", { model.tab("library") }, kind = ButtonKind.DIMMED, compact = true)
+        }
+        LazyRow(contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            items(books.take(20), key = { it.id }) { b ->
+                WpCover(b.title, dimensions = size, radius = 6.dp, lifted = true, onClick = { model.open(Route.Book(b.id, b.title)) }) { CoverArt(model, b.id) }
+            }
+        }
+    }
+}
+
+// TV ---------------------------------------------------------------------------------------------
+
+/**
+ * Scrolls a focused control into view only as far as needed, keeping it clear of the floating
+ * navigation: the hero stays put while focus moves within it.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+internal class TvScrollSpec(private val top: Float, private val bottom: Float) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = when {
+        offset < top -> offset - top
+        offset + size > containerSize - bottom -> offset + size - (containerSize - bottom)
+        else -> 0f
+    }
+}
+
+/** Home on TV: the book being read over its artwork, then ways back into it, then the library. */
+@OptIn(FlowPreview::class, ExperimentalFoundationApi::class)
+@Composable
+fun TvHomeScreen(model: AppModel, search: Boolean = false) {
+    val client = model.client ?: return
+    val query = rememberTextFieldState()
+    var filter by remember { mutableStateOf("") }
+    if (search) LaunchedEffect(query) { snapshotFlow { query.text.toString() }.debounce(400).collect { filter = it.trim() } }
+    val home = rememberLoad(client, filter) { client.displayHome(filter).also { model.readerName = it.readerName } }
+    val s = wp.sizes
+    val density = LocalDensity.current
+    val spec = remember(density) { with(density) { TvScrollSpec(170.dp.toPx(), 60.dp.toPx()) } }
+    val ready = (home.state as? Load.Ready)?.value
+    if (!search) Backdrop(model, ready?.featured?.id)
+    CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = s.spaceMarginY.dp)) {
+            if (search) WpField(query, "Search your library", Modifier.padding(start = s.spaceMarginX.dp, top = 170.dp, bottom = 40.dp).width(880.dp))
+            when (val st = home.state) {
+                Load.Loading -> if (search) Box(Modifier.padding(horizontal = s.spaceMarginX.dp, vertical = 170.dp)) { Skeletons(4) } else HomeSkeleton()
+                is Load.Failed -> Failed(model, st, home.retry, Modifier.fillMaxWidth())
+                is Load.Ready -> TvHomeContent(model, st.value, search)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvHomeContent(model: AppModel, home: DisplayHome, search: Boolean) {
+    val s = wp.sizes
+    val featured = home.featured
+    val first = remember { FocusRequester() }
+    val hero = !search && featured != null
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    if (hero) TvHero(model, home, featured, first)
+    if (home.books.isEmpty()) {
+        WpStateBlock(WpIcons.library, if (search) "No matches" else "No books yet",
+            if (search) "Try another title or author." else "Books in ${home.readerName}'s library appear here.", Modifier.fillMaxWidth())
+        return
+    }
+    // Search shows only its results; Home shows this TV's rows, in the order chosen in Settings.
+    val rows = if (search) listOf(HomeRow("recent")) else model.homeRows.filter { it.shown }
+    var above = hero
+    for (row in rows) when (row.id) {
+        "catchup" -> if (featured != null && !search) { CatchUpRow(model, home, featured, Modifier.padding(top = 46.dp)); above = true }
+        "also" -> {
+            val reading = alsoReading(home)
+            if (reading.isNotEmpty()) TvRail(if (above) 60.dp else 0.dp, "Also reading") {
+                items(reading, key = { it.id }) { book ->
+                    Column(Modifier.width(220.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        WpCover(book.title, dimensions = DpSize(220.dp, 330.dp), radius = 10.dp, onClick = { model.open(Route.Book(book.id, book.title)) }) { CoverArt(model, book.id) }
+                        WpProgressLine(book.progressPercent / 100f, "${book.progressPercent}%", track = 150f, gap = 14f, size = 20f, color = wp.colors.text3)
+                    }
+                }
+            }
+            if (reading.isNotEmpty()) above = true
+        }
+        "upnext" -> {
+            if (home.upNext.isNotEmpty()) TvRail(if (above) 50.dp else 0.dp, "Up next") {
+                items(home.upNext, key = { it.id }) { book ->
+                    WpCover(book.title, dimensions = DpSize(220.dp, 330.dp), radius = 10.dp, onClick = { model.open(Route.Book(book.id, book.title)) }) { CoverArt(model, book.id) }
+                }
+            }
+            if (home.upNext.isNotEmpty()) above = true
+        }
+        "recent" -> {
+            val rest = if (search) home.books else fromLibrary(home)
+            if (rest.isNotEmpty()) TvRail(if (above) 50.dp else 0.dp, if (search) "Results" else "Recently added") {
+                itemsIndexed(rest, key = { _, it -> it.id }) { index, book ->
+                    WpCover(book.title, if (index == 0 && !hero) Modifier.focusRequester(first) else Modifier, dimensions = DpSize(220.dp, 330.dp),
+                        radius = 10.dp, onClick = { model.open(Route.Book(book.id, book.title)) }) { CoverArt(model, book.id) }
+                }
+            }
+            if (rest.isNotEmpty()) above = true
+        }
+    }
+    if (!search) PluginSlot(model, "home", modifier = Modifier.padding(horizontal = s.spaceMarginX.dp, vertical = 40.dp).width(880.dp))
+}
+
+/** A labelled row of covers on TV. */
+@Composable
+private fun TvRail(top: androidx.compose.ui.unit.Dp, label: String, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+    val s = wp.sizes
+    Column(Modifier.padding(top = top), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+        RowLabel(label, Modifier.padding(horizontal = s.spaceMarginX.dp))
+        LazyRow(contentPadding = PaddingValues(horizontal = s.spaceMarginX.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(30.dp), content = content)
+    }
+}
+
+@Composable
+private fun TvHero(model: AppModel, home: DisplayHome, book: DisplayBook, focus: FocusRequester) {
+    val c = wp.colors
+    Box(Modifier.fillMaxWidth().height(706.dp)) {
+        WpCover(book.title, Modifier.align(Alignment.TopEnd).padding(top = 170.dp, end = 210.dp), dimensions = DpSize(380.dp, 540.dp),
+            radius = 10.dp, lifted = true)
+        { CoverArt(model, book.id) }
+        // A long title steps down and wraps to two lines rather than losing its end; the block rises to keep the buttons in view.
+        val long = book.title.length > 16
+        val titleSize = when { !long -> 132f; book.title.length <= 28 -> 100f; else -> 84f }
+        Column(Modifier.padding(start = 90.dp, top = if (long) 150.dp else 190.dp).width(1100.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                WpText(book.title, titleSize, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold, book = true, maxLines = 2,
+                    lineHeight = 1.02f, letterSpacing = if (long) -1.5f else -2f)
+                book.author?.let { WpText(it, 34f, c.textOnArt, weight = FontWeight.Medium, maxLines = 1) }
+            }
+            positionCaption(book)?.let { WpProgressLine(book.progressPercent / 100f, it) }
+            home.passage?.let { PassageQuote(it.text, passageSource(it.chapter)) }
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                WpButton(readLabel(book), { model.open(Route.Reader(book.id, book.title)) }, Modifier.focusRequester(focus), icon = WpIcons.play, lifted = true)
+                SecondButton(model, home, book, compact = false)
+            }
+        }
+    }
+}

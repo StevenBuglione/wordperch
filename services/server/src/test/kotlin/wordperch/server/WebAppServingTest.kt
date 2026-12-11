@@ -1,0 +1,59 @@
+package wordperch.server
+
+import wordperch.server.install.*
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readRawBytes
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.testing.testApplication
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayOutputStream
+import java.nio.file.Files
+import java.util.zip.GZIPOutputStream
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** The web app, the Compose browser build, is served at /reader/; /app/ from the trial period leads there. */
+class WebAppServingTest {
+    @get:Rule
+    val directory = TemporaryFolder()
+
+    @Test
+    fun servesTheWasmAppWithItsTypesCachingAndPrecompressedFiles() = testApplication {
+        val root = directory.root.toPath()
+        val web = Files.createDirectories(root.resolve("web"))
+        Files.writeString(web.resolve("index.html"), "<!doctype html><title>WordPerch</title>")
+        val wasm = byteArrayOf(0, 97, 115, 109, 1, 0, 0, 0)
+        Files.write(web.resolve("6c56c39d16176f79727d.wasm"), wasm)
+        val gzipped = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(wasm) } }.toByteArray()
+        Files.write(web.resolve("6c56c39d16176f79727d.wasm.gz"), gzipped)
+        Files.writeString(web.resolve("wordperch.js"), "//")
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        application { wordperch(store, WebConfig(setOf("https://wordperch.example.test"), "", web)) }
+        val noRedirects = createClient { followRedirects = false }
+
+        assertEquals("/reader/", noRedirects.get("/reader").headers[HttpHeaders.Location])
+        assertEquals("/reader/", noRedirects.get("/app/").headers[HttpHeaders.Location])
+        assertEquals("/reader/", noRedirects.get("/").headers[HttpHeaders.Location])
+        val index = client.get("/reader/")
+        assertEquals(HttpStatusCode.OK, index.status)
+        assertTrue(index.bodyAsText().contains("WordPerch"))
+        assertEquals("no-cache", index.headers[HttpHeaders.CacheControl])
+
+        val plain = client.get("/reader/6c56c39d16176f79727d.wasm") { header(HttpHeaders.AcceptEncoding, "identity") }
+        assertEquals("application/wasm", plain.headers[HttpHeaders.ContentType])
+        assertContentEquals(wasm, plain.readRawBytes())
+        // Named by its content hash, it keeps for good; the loader that names it is checked every visit.
+        assertEquals("max-age=31536000, public, immutable", plain.headers[HttpHeaders.CacheControl])
+        assertEquals("no-cache", client.get("/reader/wordperch.js").headers[HttpHeaders.CacheControl])
+
+        val compressed = noRedirects.get("/reader/6c56c39d16176f79727d.wasm") { header(HttpHeaders.AcceptEncoding, "gzip") }
+        assertEquals("application/wasm", compressed.headers[HttpHeaders.ContentType])
+        assertEquals("gzip", compressed.headers[HttpHeaders.ContentEncoding])
+    }
+}

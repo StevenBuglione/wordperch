@@ -1,0 +1,1476 @@
+package wordperch.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import wordperch.client.AdminOverview
+import wordperch.client.AdminPlugin
+import wordperch.client.AdminReaders
+import wordperch.client.ApiException
+import wordperch.client.FeedbackItem
+import wordperch.client.LocalProviderGrant
+import wordperch.client.LocalProviderGrantUpdate
+import wordperch.client.PluginRefused
+import wordperch.client.ReaderInvitation
+import wordperch.client.ServerSettings
+import wordperch.client.WordPerchClient
+import wordperch.client.SourceReplacementPreview
+import wordperch.client.activateReplacement
+import wordperch.client.adminFeedback
+import wordperch.client.adminJobAction
+import wordperch.client.adminJobs
+import wordperch.client.deleteMetadataSchedule
+import wordperch.client.localProviderStatus
+import wordperch.client.metadataSchedules
+import wordperch.client.pauseMetadataSchedule
+import wordperch.client.scheduleMetadata
+import wordperch.client.startMetadataBatch
+import wordperch.client.adminOverview
+import wordperch.client.adminPlugins
+import wordperch.client.adminReaders
+import wordperch.client.approvePlugin
+import wordperch.client.changeProviderGrant
+import wordperch.client.changeServerSettings
+import wordperch.client.configurePlugin
+import wordperch.client.installPlugin
+import wordperch.client.inviteReader
+import wordperch.client.markFeedback
+import wordperch.client.replyFeedback
+import wordperch.client.previewReplacement
+import wordperch.client.providerGrants
+import wordperch.client.removePlugin
+import wordperch.client.serverSettings
+import wordperch.client.setPluginEnabled
+import wordperch.ui.kit.ButtonKind
+import wordperch.ui.kit.StateAction
+import wordperch.ui.kit.WpButton
+import wordperch.ui.kit.WpChip
+import wordperch.ui.kit.WpField
+import wordperch.ui.kit.WpIcon
+import wordperch.ui.kit.WpIconView
+import wordperch.ui.kit.WpIcons
+import wordperch.ui.kit.WpSwitch
+import wordperch.ui.kit.WpText
+import wordperch.ui.kit.grouped
+import wordperch.ui.kit.rememberInteraction
+import wordperch.ui.kit.wp
+import wordperch.ui.kit.wpTap
+
+/*
+ * The server's own pages, for its owner, as the prototype's admin boards lay them out: a side bar of
+ * places beside one page at a time. Only what the server really does is shown: its overview and
+ * health, the Kavita connection, readers and their TVs with invitations, who may use the local AI
+ * model, plugins, what readers sent, and the server's settings. A browser feature: phones, tablets
+ * and TVs read; they don't administer.
+ */
+
+private class AdminPlace(val id: String, val label: String, val icon: WpIcon)
+
+private val places = listOf(
+    AdminPlace("", "Overview", WpIcons.layoutGrid),
+    AdminPlace("libraries", "Libraries", WpIcons.libraryBig),
+    AdminPlace("readers", "Readers and devices", WpIcons.users),
+    AdminPlace("ai", "AI and X-Ray", WpIcons.sparkles),
+    AdminPlace("plugins", "Plugins", WpIcons.puzzle),
+    AdminPlace("feedback", "Feedback", WpIcons.messageCircle),
+    AdminPlace("settings", "Settings", WpIcons.settings),
+)
+
+/** The admin page's name, for the browser's title. */
+fun adminPageTitle(page: String): String = places.firstOrNull { it.id == page }?.label ?: "Overview"
+
+/** The admin pages' addresses, for the browser's address bar. */
+val adminPages: List<String> = places.map { it.id }
+
+/** A value from the server that keeps showing while it reloads. */
+private class Live<T>(val value: T?, val problem: String?, val reload: () -> Unit)
+
+@Composable
+private fun <T> rememberLive(vararg keys: Any?, block: suspend () -> T): Live<T> {
+    var round by remember(*keys) { mutableIntStateOf(0) }
+    var value by remember(*keys) { mutableStateOf<T?>(null) }
+    var problem by remember(*keys) { mutableStateOf<String?>(null) }
+    LaunchedEffect(*keys, round) {
+        try {
+            value = block()
+            problem = null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            problem = adminProblem(e)
+        }
+    }
+    return Live(value, problem) { round++ }
+}
+
+private fun adminProblem(e: Throwable): String = when {
+    e is PluginRefused -> e.detail
+    e is ApiException && (e.status == 401 || e.status == 403) -> "Your owner session ended. Sign in as the owner again."
+    else -> failure(e).message
+}
+
+/**
+ * The admin at [route]'s page. A browser without the owner's session gets the owner sign-in (or,
+ * on an unclaimed server, setup) in its place, and the admin once that succeeds.
+ */
+@Composable
+fun AdminScreen(model: AppModel, route: Route.Admin) {
+    val client = model.client ?: return
+    var round by remember { mutableIntStateOf(0) }
+    val gate = rememberLive(client, round) { loadServerState(client) }
+    val state = gate.value
+    when {
+        state == null && gate.problem != null -> Problem(WpIcons.serverOff, "Can't reach your server", gate.problem,
+            primary = StateAction("Try again", gate.reload))
+        state == null -> Unit
+        !state.claimed || !state.owner -> SetupScreen(model) { round++ }
+        else -> AdminShell(model, route.page.takeIf { it in adminPages } ?: "", state)
+    }
+}
+
+/** What the open page shares with the side bar: the overview and the invite panel. */
+private class AdminUi {
+    var inviting by mutableStateOf(false)
+}
+
+@Composable
+private fun AdminShell(model: AppModel, page: String, state: ServerState) {
+    val c = wp.colors
+    val client = model.client ?: return
+    val overview = rememberLive(client) { client.adminOverview() }
+    val ui = remember { AdminUi() }
+    val narrow = wp.isPhone
+    DisposableEffect(ui) {
+        model.backStep = { if (ui.inviting) { ui.inviting = false; true } else false }
+        onDispose { model.backStep = null }
+    }
+    val name = state.ownerName ?: (model.session as? Session.Reader)?.profile?.name ?: "Owner"
+    val go: (String) -> Unit = { model.reset(Route.Admin(it)) }
+    Box(Modifier.fillMaxSize()) {
+        // The prototype's warm light at the top left, behind the side bar.
+        Box(Modifier.size(1100.dp).offset((-380).dp, (-520).dp).background(Brush.radialGradient(listOf(Color(0x405F4939), Color.Transparent))))
+        if (narrow) {
+            Column(Modifier.fillMaxSize()) {
+                PhonePlaces(page, overview.value, model.serverName, go) { leaveSetup(model) }
+                Box(Modifier.weight(1f)) { PageBody(model, page, overview, ui, phone = true) }
+            }
+        } else {
+            Row(Modifier.fillMaxSize()) {
+                SideBar(page, overview.value, name, model.serverName, go) { leaveSetup(model) }
+                Box(Modifier.weight(1f).fillMaxHeight()) { PageBody(model, page, overview, ui, phone = false) }
+            }
+        }
+        if (ui.inviting) InvitePanel(model, ui) { ui.inviting = false }
+    }
+}
+
+@Composable
+private fun PageBody(model: AppModel, page: String, overview: Live<AdminOverview>, ui: AdminUi, phone: Boolean) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(start = if (phone) 20.dp else 44.dp, end = if (phone) 20.dp else 48.dp, top = if (phone) 12.dp else 38.dp, bottom = 64.dp),
+    ) {
+        Column(Modifier.widthIn(max = 1100.dp).fillMaxWidth()) {
+            when (page) {
+                "libraries" -> LibrariesPage(model, overview)
+                "readers" -> ReadersPage(model, ui)
+                "ai" -> AiPage(model)
+                "plugins" -> PluginsPage(model, overview)
+                "feedback" -> FeedbackPage(model)
+                "settings" -> SettingsPage(model, overview)
+                else -> OverviewPage(model, overview, ui)
+            }
+        }
+    }
+}
+
+/* The side bar. */
+
+@Composable
+private fun SideBar(page: String, overview: AdminOverview?, name: String, serverName: String, go: (String) -> Unit, back: () -> Unit) {
+    val c = wp.colors
+    val rule = c.hairline
+    Column(
+        Modifier.width(if (wp.device == wordperch.ui.tokens.Device.TABLET) 232.dp else 260.dp).fillMaxHeight()
+            .background(Color.White.copy(alpha = 0.03f))
+            .drawBehind { drawLine(rule, Offset(size.width - 0.5f, 0f), Offset(size.width - 0.5f, size.height), 1f) }
+            .padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 22.dp),
+    ) {
+        Column(Modifier.padding(start = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            WpText("WordPerch Server", 15f, c.text1, weight = FontWeight.SemiBold)
+            WpText(overview?.let { "$serverName, running ${uptime(it.uptimeSeconds)}" } ?: serverName, 12f, c.text3, maxLines = 1)
+        }
+        places.forEach { place ->
+            val waiting = if (place.id == "plugins") overview?.pluginsWaiting ?: 0 else 0
+            PlaceRow(place.label, place.icon, place.id == page, waiting.takeIf { it > 0 }) { go(place.id) }
+        }
+        Spacer(Modifier.weight(1f))
+        PlaceRow("Back to reading", WpIcons.bookOpen, false, null, back)
+        Row(Modifier.padding(start = 12.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Initials(name)
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                WpText(name, 14f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                WpText("Server admin", 12f, c.text3)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaceRow(label: String, icon: WpIcon, on: Boolean, count: Int?, open: () -> Unit) {
+    val c = wp.colors
+    val i = rememberInteraction()
+    Row(
+        Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(10.dp)).semantics { selected = on }
+            .wpTap(i, open).background(if (on) Color.White.copy(alpha = 0.12f) else if (i.focused) Color.White.copy(alpha = 0.06f) else Color.Transparent)
+            .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        WpIconView(icon, 18f, if (on) c.text1 else c.text2)
+        WpText(label, 15f, if (on) c.text1 else c.text2, Modifier.weight(1f), weight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+        count?.let {
+            Box(Modifier.heightIn(min = 20.dp).clip(CircleShape).background(c.control).padding(horizontal = 7.dp, vertical = 2.dp)
+                .semantics { contentDescription = "$it waiting for approval" }, contentAlignment = Alignment.Center) {
+                WpText("$it", 12f, c.text1, weight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Initials(name: String) {
+    val initials = name.split(' ', '-', '.').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }.ifEmpty { "?" }
+    Box(Modifier.size(30.dp).clip(CircleShape).background(wp.colors.avatar), contentAlignment = Alignment.Center) {
+        WpText(initials, 12f, wp.colors.text1, weight = FontWeight.SemiBold)
+    }
+}
+
+/** A narrow window: the places as a row of chips under the server's name. */
+@Composable
+private fun PhonePlaces(page: String, overview: AdminOverview?, serverName: String, go: (String) -> Unit, back: () -> Unit) {
+    val c = wp.colors
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                WpText("WordPerch Server", 15f, c.text1, weight = FontWeight.SemiBold)
+                WpText(overview?.let { "$serverName, running ${uptime(it.uptimeSeconds)}" } ?: serverName, 12f, c.text3, maxLines = 1)
+            }
+            WpButton("Back to reading", back, kind = ButtonKind.SECONDARY, compact = true)
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            places.forEach { place -> WpChip(place.label, place.id == page, { go(place.id) }) }
+        }
+    }
+}
+
+/* Pieces every page uses. */
+
+@Composable
+private fun PageHeader(title: String, subtitle: String?, action: (@Composable () -> Unit)? = null) {
+    val c = wp.colors
+    val words: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            WpText(title, if (wp.isPhone) 28f else 32f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold, letterSpacing = -0.5f)
+            subtitle?.let { WpText(it, 16f, c.text3, lineHeight = 23f / 16f) }
+        }
+    }
+    if (wp.isPhone) {
+        // A phone has no room beside the title, so the page's action sits under it.
+        Column(Modifier.fillMaxWidth().padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            words(Modifier.fillMaxWidth())
+            action?.invoke()
+        }
+        return
+    }
+    Row(Modifier.fillMaxWidth().padding(bottom = 36.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.Top) {
+        words(Modifier.weight(1f))
+        action?.let { Box(Modifier.padding(top = 18.dp)) { it() } }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String, modifier: Modifier = Modifier) =
+    WpText(text, 14f, wp.colors.text2, modifier.padding(bottom = 10.dp).semantics { heading() }, weight = FontWeight.SemiBold)
+
+/** A small round mark beside a status. */
+@Composable
+private fun Dot(tone: Color) = Box(Modifier.size(7.dp).clip(CircleShape).background(tone))
+
+/** A card the admin uses for one thing that stands alone, such as the Kavita connection. */
+@Composable
+private fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(wp.colors.fill2).padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+}
+
+@Composable
+private fun Note(text: String?) {
+    text ?: return
+    WpText(text, 14f, wp.colors.text2, Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 20f / 14f)
+}
+
+/** A loading or failed page's stand-in. */
+@Composable
+private fun Pending(problem: String?, retry: () -> Unit) {
+    if (problem == null) {
+        WpText("Loading…", 15f, wp.colors.text3)
+        return
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        WpText(problem, 15f, wp.colors.text2, Modifier.weight(1f, fill = false))
+        WpButton("Try again", retry, kind = ButtonKind.SECONDARY, compact = true)
+    }
+}
+
+/** A table's column heads; [columns] pairs each name with its share of the width. */
+@Composable
+private fun TableHead(vararg columns: Pair<String, Float>) {
+    val c = wp.colors
+    val rule = c.hairline
+    Row(Modifier.fillMaxWidth().height(36.dp).drawBehind { drawLine(rule, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }
+        .padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        columns.forEach { (name, share) -> WpText(name, 13f, c.text3, Modifier.weight(share), weight = FontWeight.Medium, maxLines = 1) }
+    }
+}
+
+@Composable
+private fun TableRow(content: @Composable RowScope.() -> Unit) {
+    val rule = wp.colors.hairline
+    Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).drawBehind { drawLine(rule, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }
+        .padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically, content = content)
+}
+
+/** A switch that is its own control, for a table's cell. */
+@Composable
+private fun Toggle(on: Boolean, label: String, enabled: Boolean = true, set: (Boolean) -> Unit) {
+    val i = rememberInteraction()
+    Box(Modifier.semantics { contentDescription = label; stateDescription = if (on) "On" else "Off" }
+        .wpTap(i, { set(!on) }, role = Role.Switch, enabled = enabled)) { WpSwitch(on) }
+}
+
+/** Runs one change at a time and reports how it went. */
+private class Actions(private val scope: kotlinx.coroutines.CoroutineScope) {
+    var busy by mutableStateOf<String?>(null)
+    var message by mutableStateOf<String?>(null)
+    fun run(key: String, done: String? = null, block: suspend () -> Unit) {
+        if (busy != null) return
+        busy = key
+        message = null
+        scope.launch {
+            try {
+                block()
+                message = done
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                message = adminProblem(e)
+            }
+            busy = null
+        }
+    }
+}
+
+@Composable
+private fun rememberActions(): Actions {
+    val scope = rememberCoroutineScope()
+    return remember { Actions(scope) }
+}
+
+/* Overview. */
+
+private class Attention(val title: String, val detail: String, val urgent: Boolean, val action: String?, val place: String?)
+
+@Composable
+private fun OverviewPage(model: AppModel, overview: Live<AdminOverview>, ui: AdminUi) {
+    val c = wp.colors
+    val value = overview.value
+    val looks = value?.let { v ->
+        buildList {
+            if (v.kavitaOrigin == null) add(Attention("No library connected", "Connect your Kavita server so readers can sign in.", true, "Connect", "libraries"))
+            if (v.pluginsWaiting > 0) add(Attention("${plural(v.pluginsWaiting, "plugin is", "plugins are")} waiting for approval",
+                "Review what each one asks to do before it runs.", false, "Review", "plugins"))
+            if ((v.health.diskPercent ?: 0) >= 90) add(Attention("The disk is almost full",
+                "${bytes(v.health.diskUsedBytes)} of ${bytes(v.health.diskTotalBytes)} used.", true, null, null))
+            if (v.readers == 0 && v.kavitaOrigin != null) add(Attention("No readers yet", "Invite someone, or sign in to read yourself.", false, "Invite", "invite"))
+        }
+    }
+    PageHeader("Overview", when {
+        looks == null -> null
+        looks.isEmpty() -> "Everything is running."
+        else -> "Everything is running. ${plural(looks.size, "thing could", "things could")} use a look."
+    }) { WpButton("Refresh", overview.reload, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw) }
+    if (value == null) { Pending(overview.problem, overview.reload); return }
+    Stats(listOf(
+        (value.books?.let(::grouped) ?: "—") to if (value.books == null) "Books (open the library once to count)" else "Books",
+        "${value.readers}" to if (value.readers == 1) "Reader" else "Readers",
+        "${value.devices}" to if (value.devices == 1) "Paired TV" else "Paired TVs",
+        "${value.plugins}" to if (value.plugins == 1) "Plugin" else "Plugins",
+        bytes(value.health.diskUsedBytes) to "of ${bytes(value.health.diskTotalBytes)} used",
+    ))
+    val wide = !wp.isPhone && wp.device != wordperch.ui.tokens.Device.TABLET
+    val needs: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SectionLabel("Needs a look", Modifier.padding(top = 4.dp))
+            if (looks.isNullOrEmpty()) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.fill2).padding(horizontal = 18.dp, vertical = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    WpIconView(WpIcons.circleCheck, 18f, c.text2)
+                    WpText("Nothing needs your attention.", 16f, c.text1, weight = FontWeight.Medium)
+                }
+            } else looks.forEach { look ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(14.dp)).background(c.fill2).padding(start = 18.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Dot(if (look.urgent) c.error else c.text2)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        WpText(look.title, 16f, c.text1, weight = FontWeight.SemiBold)
+                        WpText(look.detail, 14f, c.text3)
+                    }
+                    if (look.action != null && look.place != null) WpButton(look.action, {
+                        if (look.place == "invite") { model.reset(Route.Admin("readers")); ui.inviting = true } else model.reset(Route.Admin(look.place))
+                    }, kind = ButtonKind.SECONDARY, compact = true)
+                }
+            }
+        }
+    }
+    if (wide) {
+        Row(Modifier.fillMaxWidth().padding(top = 40.dp), horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.Top) {
+            needs(Modifier.weight(1f))
+            Health(value, model, Modifier.width(368.dp))
+        }
+    } else {
+        Column(Modifier.padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+            needs(Modifier.fillMaxWidth())
+            Health(value, model, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun Stats(stats: List<Pair<String, String>>) {
+    val c = wp.colors
+    val rule = c.hairline
+    if (wp.isPhone) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            stats.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth()) {
+                    pair.forEach { (value, label) ->
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            WpText(value, 28f, c.text1, weight = FontWeight.SemiBold)
+                            WpText(label, 13f, c.text3, maxLines = 2)
+                        }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+        return
+    }
+    Row(Modifier.fillMaxWidth().height(96.dp)) {
+        stats.forEachIndexed { n, (value, label) ->
+            Column(
+                Modifier.weight(1f).fillMaxHeight()
+                    .drawBehind { if (n > 0) drawLine(rule, Offset(0f, 0f), Offset(0f, size.height), 1f) }
+                    .padding(start = if (n > 0) 24.dp else 0.dp, top = 18.dp, end = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                WpText(value, 34f, c.text1, weight = FontWeight.SemiBold, letterSpacing = -0.5f, maxLines = 1)
+                WpText(label, 14f, c.text3, maxLines = 2)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Health(value: AdminOverview, model: AppModel, modifier: Modifier) {
+    val c = wp.colors
+    val rule = c.hairline
+    val host = model.server?.substringAfter("://")?.substringBefore('/').orEmpty()
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(c.fill2).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        WpText("Server health", 14f, c.text2, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+        Meter("CPU", value.health.cpuPercent)
+        Meter("Memory", value.health.memoryPercent)
+        Meter("Disk", value.health.diskPercent)
+        Column(Modifier.fillMaxWidth().drawBehind { drawLine(rule, Offset(0f, 0f), Offset(size.width, 0f), 1f) }.padding(top = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            listOf(
+                "Version" to "WordPerch ${value.version}",
+                "Kavita" to if (value.kavitaOrigin != null) "Connected" else "Not connected",
+                "Uptime" to uptime(value.uptimeSeconds),
+                "Address" to host,
+            ).forEach { (label, text) ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    WpText(label, 14f, c.text3, Modifier.weight(1f))
+                    WpText(text, 14f, c.text1, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Meter(label: String, percent: Int?) {
+    percent ?: return
+    val c = wp.colors
+    Column(Modifier.fillMaxWidth().semantics { contentDescription = "$label $percent percent" }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            WpText(label, 14f, c.text1, Modifier.weight(1f))
+            WpText("$percent%", 14f, c.text2)
+        }
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(c.control)) {
+            Box(Modifier.fillMaxWidth(percent.coerceIn(0, 100) / 100f).height(4.dp).clip(CircleShape).background(c.text1))
+        }
+    }
+}
+
+/* Libraries. */
+
+@Composable
+private fun LibrariesPage(model: AppModel, overview: Live<AdminOverview>) {
+    val c = wp.colors
+    var connected by remember { mutableStateOf<String?>(null) }
+    PageHeader("Libraries", "Your books come from your Kavita server. WordPerch reads them through each reader's own Kavita account.")
+    val value = overview.value
+    if (value == null) { Pending(overview.problem, overview.reload); return }
+    val origin = value.kavitaOrigin
+    if (origin != null) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.fill2).padding(horizontal = 22.dp, vertical = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            WpIconView(WpIcons.plug, 20f, c.text2)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                WpText("Kavita at $origin", 16f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Dot(c.text1)
+                    WpText(listOfNotNull("Connected", value.books?.let { "${grouped(it)} books" }).joinToString(". "), 14f, c.text3)
+                }
+            }
+        }
+    } else {
+        Panel {
+            WpText("Connect Kavita", 18f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+            ConnectKavitaForm(model, { version -> connected = version; overview.reload() })
+        }
+    }
+    Note(connected?.let { "Connected to Kavita $it." })
+    if (origin != null) {
+        SectionLabel("Replace Kavita", Modifier.padding(top = 40.dp))
+        ReplaceLibrary(model) { overview.reload() }
+    }
+}
+
+/** Moves WordPerch to a different Kavita: a review first, which leaves the current library active, then the switch. */
+@Composable
+private fun ReplaceLibrary(model: AppModel, replaced: () -> Unit) {
+    val c = wp.colors
+    var open by remember { mutableStateOf(false) }
+    val origin = rememberTextFieldState()
+    val key = rememberTextFieldState()
+    var review by remember { mutableStateOf<SourceReplacementPreview?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var done by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    fun reset() {
+        open = false; review = null; problem = null
+        key.edit { replace(0, length, "") }
+    }
+    if (!open) {
+        Panel {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                WpText("Use this when you rebuild Kavita or move to a different installation. The review leaves your current library active.",
+                    15f, c.text2, Modifier.weight(1f), lineHeight = 21f / 15f)
+                WpButton("Review a new library source", { open = true; done = null }, kind = ButtonKind.SECONDARY)
+            }
+        }
+        Note(done)
+        return
+    }
+    Panel {
+        val pending = review
+        if (pending == null) {
+            LabelledField("Replacement Kavita address", origin, "https://kavita.example.com")
+            LabelledField("Administrator Auth Key", key, "An Auth Key from a Kavita administrator", secret = true)
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                WpText("${pending.origin}, Kavita ${pending.version}, ${plural(pending.availableLibraries, "library", "libraries")}", 16f, c.text1, weight = FontWeight.SemiBold)
+                WpText(if (pending.matchesCurrentInstallation) "Kavita reports the current installation ID."
+                    else "Kavita reports a new or previously unverified installation ID.", 15f, c.text2)
+                WpText("Switch from generation ${pending.currentGeneration} to ${pending.nextGeneration}.", 15f, c.text2)
+                WpText("Archives ${pending.archived.readers} reader links, ${pending.archived.titles} titles and ${pending.archived.checkpoints} reading positions. " +
+                    "Readers will need to sign in again.", 15f, c.text2, lineHeight = 21f / 15f)
+            }
+        }
+        ProblemLine(problem)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+            WpButton("Cancel", { reset() }, kind = ButtonKind.SECONDARY, enabled = !busy)
+            WpButton(if (busy) "Checking…" else if (pending != null) "Activate replacement" else "Review replacement", {
+                val client = model.client
+                if (client != null && !busy) scope.launch {
+                    busy = true
+                    problem = null
+                    try {
+                        if (pending == null) review = client.previewReplacement(origin.text.toString(), key.text.toString())
+                        else {
+                            val result = client.activateReplacement(pending.reviewId, key.text.toString())
+                            origin.edit { replace(0, length, "") }
+                            reset()
+                            done = "Kavita replaced. This is library generation ${result.generation}; readers sign in again."
+                            replaced()
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        problem = when {
+                            e is ApiException && e.status == 409 -> { review = null; "The review or Kavita installation changed. Review the replacement again." }
+                            e is ApiException && (e.status == 401 || e.code == "kavita_admin_required") -> "Enter an Auth Key from a Kavita administrator."
+                            e is ApiException -> "Could not verify the replacement. Check the server address, certificate and verification key."
+                            else -> "Could not reach WordPerch. Try again."
+                        }
+                    }
+                    busy = false
+                }
+            }, enabled = !busy && origin.text.isNotBlank() && key.text.isNotBlank())
+        }
+    }
+}
+
+/* Readers and devices. */
+
+@Composable
+private fun ReadersPage(model: AppModel, ui: AdminUi) {
+    val c = wp.colors
+    val client = model.client ?: return
+    val readers = rememberLive(client, ui.inviting) { client.adminReaders() }
+    val list = readers.value?.readers
+    val devices = list.orEmpty().flatMap { r -> r.devices.map { it to r.name } }
+    PageHeader("Readers and devices", list?.let { "${plural(it.size, "reader", "readers")}, ${plural(devices.size, "paired TV", "paired TVs")}." }) {
+        WpButton("Invite a reader", { ui.inviting = true }, icon = WpIcons.plus)
+    }
+    if (list == null) { Pending(readers.problem, readers.reload); return }
+    SectionLabel("Readers")
+    TableHead("Reader" to 2f, "Status" to 1.4f, "TVs" to 1f)
+    if (list.isEmpty()) TableRow { WpText("No readers yet. Invite someone, or sign in to read yourself.", 15f, c.text3) }
+    list.forEach { reader ->
+        TableRow {
+            WpText(reader.name, 15f, c.text1, Modifier.weight(2f), weight = FontWeight.SemiBold, maxLines = 1)
+            Row(Modifier.weight(1.4f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Dot(if (!reader.active) c.text4 else if (reader.signedIn) c.text1 else c.text4)
+                WpText(if (!reader.active) "Removed" else if (reader.signedIn) "Signed in" else "Signed out", 15f, c.text2)
+            }
+            WpText("${reader.devices.size}", 15f, c.text2, Modifier.weight(1f))
+        }
+    }
+    SectionLabel("Paired TVs", Modifier.padding(top = 44.dp))
+    TableHead("Device" to 2f, "Reader" to 1.4f, "Session ends" to 1f)
+    if (devices.isEmpty()) TableRow { WpText("No TVs paired yet. Open WordPerch on a TV to pair it.", 15f, c.text3) }
+    devices.forEach { (device, reader) ->
+        TableRow {
+            Row(Modifier.weight(2f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                WpIconView(WpIcons.tv, 16f, c.text2)
+                WpText(device.name, 15f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+            }
+            WpText(reader, 15f, c.text2, Modifier.weight(1.4f), maxLines = 1)
+            WpText(dateOf(device.expiresAt), 15f, c.text2, Modifier.weight(1f))
+        }
+    }
+    WpText("Each reader can unpair their own TVs from Settings, under Devices.", 13f, c.text3, Modifier.padding(top = 14.dp))
+}
+
+/** The invite panel, at the right over the page as the prototype draws it. */
+@Composable
+private fun BoxScope.InvitePanel(model: AppModel, ui: AdminUi, close: () -> Unit) {
+    val c = wp.colors
+    val name = rememberTextFieldState()
+    var invitation by remember { mutableStateOf<ReaderInvitation?>(null) }
+    var invited by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val phone = wp.isPhone
+    val valid = name.text.isNotBlank() && name.text.trim().length <= 80
+    val create = {
+        val client = model.client
+        if (client != null && valid && !busy) scope.launch {
+            busy = true
+            problem = null
+            invitation = null
+            try {
+                invitation = client.inviteReader(name.text.toString())
+                invited = name.text.toString().trim()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                problem = when {
+                    e is ApiException && e.status == 409 -> "There are too many active invitations. Try again when one expires."
+                    e is ApiException && e.status == 403 -> "Sign in as the owner again to invite a reader."
+                    e is ApiException -> "Could not create an invitation. Try again."
+                    else -> "Can't reach your server."
+                }
+            }
+            busy = false
+        }
+    }
+    Box(Modifier.fillMaxSize().background(c.scrim).wpTap(rememberInteraction(), close))
+    Column(
+        Modifier.align(if (phone) Alignment.BottomCenter else Alignment.CenterEnd).then(if (phone) Modifier.fillMaxWidth() else Modifier.width(512.dp).fillMaxHeight())
+            .padding(if (phone) 0.dp else 16.dp).clip(RoundedCornerShape(24.dp)).background(c.raised).padding(28.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            WpText("Invite a reader", 22f, c.text1, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.SemiBold)
+            val i = rememberInteraction()
+            Box(Modifier.size(32.dp).clip(CircleShape).semantics { contentDescription = "Close" }.wpTap(i, close).background(c.control),
+                contentAlignment = Alignment.Center) { WpIconView(WpIcons.x, 16f, c.text1) }
+        }
+        WpText("Readers sign in with their own Kavita account. An invitation lets one Kavita user in, once, even while this server takes no new readers.",
+            15f, c.text3, lineHeight = 21f / 15f)
+        LabelledField("Kavita username", name, "Their exact username in Kavita", onDone = { create() },
+            help = "Use the name exactly as Kavita has it. Up to 80 characters.")
+        ProblemLine(problem)
+        invitation?.let { inv ->
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                WpText("Invitation for $invited", 13f, c.text2, weight = FontWeight.SemiBold)
+                Command(inv.code, prompt = false)
+                // The same code as a link: opening it fills the code into sign-in.
+                model.server?.let { server -> Command("$server/reader/?invite=${inv.code}", 12f, prompt = false) }
+                WpText("Share the code or the link with $invited. They sign in with their Kavita account; the code works once and expires in one hour.",
+                    13f, c.text3, lineHeight = 18f / 13f)
+            }
+        }
+        Spacer(Modifier.weight(1f, fill = !phone))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+            WpButton(if (invitation != null) "Done" else "Cancel", close, kind = ButtonKind.SECONDARY)
+            WpButton(if (busy) "Creating…" else if (invitation != null) "Create another" else "Create invite", { create() }, enabled = valid && !busy)
+        }
+    }
+}
+
+/* AI and X-Ray. */
+
+@Composable
+private fun AiPage(model: AppModel) {
+    val c = wp.colors
+    val client = model.client ?: return
+    val grants = rememberLive(client) { client.providerGrants() }
+    val jobs = rememberLive(client) { client.adminJobs() }
+    val actions = rememberActions()
+    var list by remember { mutableStateOf<List<LocalProviderGrant>?>(null) }
+    LaunchedEffect(grants.value) { grants.value?.let { list = it } }
+    // While anything runs, the table follows it.
+    val working = (jobs.value?.running ?: 0) + (jobs.value?.queued ?: 0) > 0
+    LaunchedEffect(working, jobs.value) { if (working) { kotlinx.coroutines.delay(4_000); jobs.reload() } }
+    val summary = jobs.value?.let { j ->
+        when {
+            j.running > 0 -> "${j.running} running, ${j.queued} waiting. Nothing it reads leaves your server."
+            j.queued > 0 -> "${j.queued} waiting to run. Nothing it reads leaves your server."
+            else -> "Recaps and X-Ray from your server's own AI model. Nothing it reads leaves your server."
+        }
+    } ?: "Recaps and X-Ray from your server's own AI model. Nothing it reads leaves your server."
+    PageHeader("AI and X-Ray", summary) {
+        WpButton("Refresh", { grants.reload(); jobs.reload() }, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw)
+    }
+    JobsTable(jobs, actions, client)
+    Spacer(Modifier.height(36.dp))
+    PrepareBooks(model, onStarted = jobs.reload)
+    Spacer(Modifier.height(36.dp))
+    val shown = list
+    if (shown == null) { Pending(grants.problem, grants.reload); return }
+    SectionLabel("Local model access")
+    TableHead("Reader" to 2f, "May use the model" to 1.3f, "May schedule work" to 1.3f)
+    if (shown.isEmpty()) TableRow { WpText("Available after the local model is configured and a reader signs in.", 15f, c.text3) }
+    shown.forEach { grant ->
+        fun change(update: LocalProviderGrantUpdate) = actions.run(grant.id) {
+            val updated = client.changeProviderGrant(grant.id, update)
+            list = list?.map { if (it.id == updated.id) updated else it }
+        }
+        TableRow {
+            WpText(grant.name, 15f, c.text1, Modifier.weight(2f), weight = FontWeight.SemiBold, maxLines = 1)
+            Box(Modifier.weight(1.3f)) {
+                Toggle(grant.allowed, "Model access for ${grant.name}", actions.busy == null) { change(LocalProviderGrantUpdate(allowed = it)) }
+            }
+            Box(Modifier.weight(1.3f)) {
+                if (grant.allowed) Toggle(grant.canSchedule, "Scheduling for ${grant.name}", actions.busy == null) {
+                    change(LocalProviderGrantUpdate(allowed = true, canSchedule = it))
+                } else WpText("Needs model access", 14f, c.text4)
+            }
+        }
+    }
+    Note(actions.message)
+    WpText("Scheduled work runs while the reader is away, such as preparing recaps for a whole book.", 13f, c.text3, Modifier.padding(top = 14.dp))
+}
+
+/** Why a job stopped, in words. */
+internal fun jobReason(reason: String?): String = when (reason) {
+    null -> "Stopped"
+    "source_changed_reselect" -> "The book's file changed. Choose it again."
+    "provider_not_found", "provider_unavailable" -> "The AI model isn't available"
+    "provider_grant_required" -> "This reader may no longer use the model"
+    "empty_edition" -> "The book has no text to read"
+    "library_unavailable", "reader_unavailable" -> "Couldn't reach Kavita"
+    "download_denied" -> "Kavita doesn't allow this reader to download it"
+    else -> "Stopped: ${reason.replace('_', ' ')}"
+}
+
+/** A job's progress, in words, for the table. */
+internal fun jobProgress(state: String, done: Int, total: Int, reason: String?): String = when (state) {
+    "queued" -> "Waiting"
+    "running" -> if (total > 0) "${(done * 100 / total).coerceIn(0, 99)}%" else "Starting"
+    "succeeded" -> "Done"
+    "partial" -> "Part done: $done of $total chapters"
+    "cancelled" -> "Cancelled"
+    else -> jobReason(reason)
+}
+
+private val recipes = mapOf("chapter_summary" to "Recaps")
+
+@OptIn(kotlin.time.ExperimentalTime::class)
+private fun nowSeconds(): Long = kotlin.time.Clock.System.now().epochSeconds
+
+private fun startedAgo(at: Long): String {
+    val s = (nowSeconds() - at).coerceAtLeast(0)
+    return when {
+        s < 60 -> "Just now"
+        s < 3600 -> "${s / 60} minutes ago"
+        s < 86_400 -> "${s / 3600} hours ago"
+        s < 2 * 86_400 -> "Yesterday"
+        else -> "${s / 86_400} days ago"
+    }
+}
+
+/** Every reader's jobs, newest work first, each with the one thing that can be done to it. */
+@Composable
+private fun JobsTable(jobs: Live<wordperch.client.AdminJobs>, actions: Actions, client: WordPerchClient) {
+    val c = wp.colors
+    SectionLabel("Jobs")
+    val value = jobs.value
+    if (value == null) { Pending(jobs.problem, jobs.reload); return }
+    TableHead("Job" to 2.4f, "For" to 1f, "Progress" to 1.6f, "Started" to 1f, "" to 0.8f)
+    if (value.jobs.isEmpty()) TableRow { WpText("No jobs yet. Choose books below to prepare their recaps.", 15f, c.text3) }
+    value.jobs.forEach { job ->
+        TableRow {
+            WpText("${recipes[job.recipe] ?: "Prepare"} for ${job.title}", 15f, c.text1, Modifier.weight(2.4f), weight = FontWeight.SemiBold, maxLines = 2)
+            WpText(if (job.visibility == "shared") "All readers" else job.reader, 14f, c.text2, Modifier.weight(1f), maxLines = 1)
+            WpText(jobProgress(job.state, job.completedStages, job.totalStages, job.reason), 14f,
+                if (job.state in setOf("failed", "blocked")) c.text1 else c.text2, Modifier.weight(1.6f), maxLines = 2)
+            WpText(if (job.state == "queued") "Queued" else startedAgo(job.createdAt), 14f, c.text3, Modifier.weight(1f), maxLines = 1)
+            Box(Modifier.weight(0.8f)) {
+                when (job.state) {
+                    "queued", "running" -> WpButton(if (actions.busy == job.id) "Cancelling…" else "Cancel", {
+                        actions.run(job.id) { try { client.adminJobAction(job.id, retry = false) } finally { jobs.reload() } }
+                    }, kind = ButtonKind.SECONDARY, compact = true, enabled = actions.busy == null)
+                    "failed", "blocked", "partial", "cancelled" -> WpButton(if (actions.busy == job.id) "Retrying…" else "Retry", {
+                        actions.run(job.id) { try { client.adminJobAction(job.id, retry = true) } finally { jobs.reload() } }
+                    }, kind = ButtonKind.SECONDARY, compact = true, enabled = actions.busy == null)
+                }
+            }
+        }
+    }
+    Note(actions.message)
+}
+
+private val runTimes = listOf("01:00", "03:00", "05:00")
+private val weekDays = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+/**
+ * Choose books, across as many pages as the library has, and prepare their recaps now or on a
+ * schedule. The server runs this as the signed-in reader, within what the owner allowed them.
+ */
+@Composable
+private fun PrepareBooks(model: AppModel, onStarted: () -> Unit) {
+    val c = wp.colors
+    val client = model.client ?: return
+    SectionLabel("Prepare books")
+    if (model.session !is Session.Reader) {
+        WpText("Sign in to read on this browser to choose books. Jobs run as the reader who asks, within what you allow below.", 15f, c.text3)
+        return
+    }
+    val status = rememberLive(client) { client.localProviderStatus() }
+    val allowed = status.value
+    if (allowed == null) { Pending(status.problem, status.reload); return }
+    if (!allowed.enabled || !allowed.ready) {
+        WpText("Your server's AI model isn't ready${allowed.reason?.let { ": ${jobReason(it).lowercase()}" } ?: "."}", 15f, c.text3)
+        return
+    }
+    val query = rememberTextFieldState()
+    var books by remember { mutableStateOf<List<wordperch.client.ShelfBook>>(emptyList()) }
+    var cursor by remember { mutableStateOf<String?>(null) }
+    var total by remember { mutableStateOf<Int?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val chosen = remember { mutableStateOf(mapOf<String, String>()) }
+    var mode by remember { mutableStateOf("now") }
+    var time by remember { mutableStateOf(runTimes[1]) }
+    var day by remember { mutableIntStateOf(7) }
+    val actions = rememberActions()
+    val scope = rememberCoroutineScope()
+    fun load(more: Boolean) {
+        if (loading) return
+        loading = true
+        scope.launch {
+            try {
+                val page = client.shelf(cursor = if (more) cursor else null, query = query.text.toString().trim(), sort = "title")
+                books = if (more) books + page.books else page.books
+                cursor = page.nextCursor
+                total = page.total
+                problem = null
+            } catch (e: CancellationException) { throw e } catch (e: Throwable) { problem = adminProblem(e) }
+            loading = false
+        }
+    }
+    LaunchedEffect(Unit) { load(false) }
+    Panel {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            WpField(query, "Find a book", Modifier.weight(1f), onDone = { load(false) }, height = 44.dp, radius = 10.dp, textSize = 15f)
+            WpButton("Search", { load(false) }, kind = ButtonKind.SECONDARY, compact = true)
+        }
+        problem?.let { WpText(it, 14f, c.text2) }
+        Column {
+            books.forEach { book ->
+                val on = book.id in chosen.value
+                val i = rememberInteraction()
+                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                    .semantics(mergeDescendants = true) { toggleableState = androidx.compose.ui.state.ToggleableState(on) }
+                    .wpTap(i, { chosen.value = if (on) chosen.value - book.id else chosen.value + (book.id to book.title) }, role = Role.Checkbox)
+                    .padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(20.dp).clip(RoundedCornerShape(5.dp)).background(if (on) c.primary else c.control), contentAlignment = Alignment.Center) {
+                        if (on) WpIconView(WpIcons.check, 14f, c.textOnPrimary)
+                    }
+                    WpText(book.title, 15f, c.text1, Modifier.weight(1f), maxLines = 1)
+                    book.author?.let { WpText(it, 14f, c.text3, maxLines = 1) }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            WpText(total?.let { "Showing ${books.size} of $it" } ?: if (loading) "Loading…" else "", 13f, c.text3, Modifier.weight(1f))
+            if (cursor != null) WpButton(if (loading) "Loading…" else "Show more", { load(true) }, kind = ButtonKind.SECONDARY, compact = true, enabled = !loading)
+        }
+    }
+    Spacer(Modifier.height(18.dp))
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        WpChip("Run now", mode == "now", { mode = "now" })
+        if (allowed.canSchedule) {
+            WpChip("Every night", mode == "daily", { mode = "daily" })
+            WpChip("Every week", mode == "weekly", { mode = "weekly" })
+        }
+    }
+    if (!allowed.canSchedule) WpText("To run on a schedule, allow scheduling for yourself under Local model access.", 13f, c.text3, Modifier.padding(top = 8.dp))
+    if (mode != "now") {
+        Row(Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            runTimes.forEach { t -> WpChip("At ${t.trimStart('0')}", time == t, { time = t }) }
+        }
+        if (mode == "weekly") Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            weekDays.forEachIndexed { n, d -> WpChip(d, day == n + 1, { day = n + 1 }) }
+        }
+    }
+    val count = chosen.value.size
+    val label = when {
+        count == 0 -> "Choose books to prepare"
+        mode == "now" -> "Prepare $count ${if (count == 1) "book" else "books"}"
+        else -> "Schedule $count ${if (count == 1) "book" else "books"}"
+    }
+    Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        WpButton(if (actions.busy == "prepare") "Starting…" else label, {
+            val items = chosen.value.keys.map { wordperch.client.MetadataSelection(it) }
+            actions.run("prepare", if (mode == "now") "Started. Each book's progress shows under Jobs." else "Scheduled. It runs at ${time.trimStart('0')}, your time.") {
+                if (mode == "now") client.startMetadataBatch(wordperch.client.MetadataBatchInput(operationUuid(), items, "chapter_summary", "en", "private", true))
+                else client.scheduleMetadata(wordperch.client.MetadataScheduleInput(items, mode, time, day.takeIf { mode == "weekly" },
+                    model.platform.zoneId(), "chapter_summary", "en", "private", true))
+                chosen.value = emptyMap()
+                onStarted()
+            }
+        }, enabled = count > 0 && actions.busy == null)
+        if (count > 0) WpButton("Clear", { chosen.value = emptyMap() }, kind = ButtonKind.SECONDARY, compact = true)
+    }
+    Note(actions.message)
+    WpText("Choosing books sends their text to your server's own model. Nothing leaves your server.", 13f, c.text3, Modifier.padding(top = 10.dp))
+    Schedules(client)
+}
+
+@Composable
+private fun Schedules(client: WordPerchClient) {
+    val c = wp.colors
+    val schedules = rememberLive(client) { client.metadataSchedules() }
+    val actions = rememberActions()
+    val list = schedules.value ?: return
+    if (list.isEmpty()) return
+    Spacer(Modifier.height(28.dp))
+    SectionLabel("Your schedules")
+    TableHead("When" to 1.6f, "Books" to 1f, "Next run" to 1.4f, "" to 1.4f)
+    list.forEach { s ->
+        TableRow {
+            val whenText = (if (s.rule == "weekly") "Every ${weekDays.getOrNull((s.dayOfWeek ?: 1) - 1) ?: ""}" else "Every night") + " at ${s.localTime.trimStart('0')}"
+            WpText(whenText, 15f, c.text1, Modifier.weight(1.6f), weight = FontWeight.SemiBold, maxLines = 1)
+            WpText("${s.items.size}", 14f, c.text2, Modifier.weight(1f))
+            WpText(if (s.paused) "Paused" else s.nextRunLocal?.replace('T', ' ')?.take(16) ?: "—", 14f, c.text2, Modifier.weight(1.4f), maxLines = 1)
+            Row(Modifier.weight(1.4f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WpButton(if (s.paused) "Resume" else "Pause", {
+                    actions.run(s.id) { try { client.pauseMetadataSchedule(s, !s.paused) } finally { schedules.reload() } }
+                }, kind = ButtonKind.SECONDARY, compact = true, enabled = actions.busy == null)
+                WpButton("Delete", {
+                    actions.run(s.id) { try { client.deleteMetadataSchedule(s.id) } finally { schedules.reload() } }
+                }, kind = ButtonKind.SECONDARY, compact = true, enabled = actions.busy == null)
+            }
+        }
+    }
+    Note(actions.message)
+}
+
+
+/* Plugins. */
+
+private val pluginStatus = mapOf(
+    "ACTIVE" to "Running", "AWAITING_APPROVAL" to "Waiting for your approval", "NEEDS_SETTINGS" to "Needs settings",
+    "DISABLED" to "Off", "FAILED" to "Could not start", "INVALID" to "Not a valid plugin",
+)
+
+/** What each permission lets a plugin do, in words an owner can judge. */
+private fun describe(permission: String): String = when {
+    permission == "library:read" -> "Read book titles, authors and details in your library"
+    permission == "storage" -> "Keep its own data on your server"
+    permission.startsWith("network:") -> "Send requests to ${permission.removePrefix("network:")}"
+    else -> permission
+}
+
+@Composable
+private fun PluginsPage(model: AppModel, overview: Live<AdminOverview>) {
+    val c = wp.colors
+    val client = model.client ?: return
+    val plugins = rememberLive(client) { client.adminPlugins() }
+    val actions = rememberActions()
+    var open by remember { mutableStateOf<String?>(null) }
+    var removing by remember { mutableStateOf<String?>(null) }
+    fun act(key: String, done: String? = null, block: suspend () -> Unit) = actions.run(key, done) {
+        try { block() } finally { plugins.reload(); overview.reload() }
+    }
+    val pick = AdminHooks.pickFile
+    PageHeader("Plugins", "Plugins add features to every reader's app. Each asks for what it needs and runs once you allow it.") {
+        if (pick != null) WpButton(if (actions.busy == "install") "Installing…" else "Install a plugin", {
+            act("install", "Installed. Review what it asks for, then allow it.") {
+                val jar = pick(".jar,application/java-archive") ?: return@act
+                client.installPlugin(jar)
+            }
+        }, kind = ButtonKind.SECONDARY, icon = WpIcons.plus, enabled = actions.busy == null)
+    }
+    val list = plugins.value
+    if (list == null) { Pending(plugins.problem, plugins.reload); return }
+    Note(actions.message)
+    Column(Modifier.fillMaxWidth().padding(top = if (actions.message != null) 14.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (list.isEmpty()) Panel { WpText("No plugins are installed.", 15f, c.text2) }
+        list.forEach { plugin ->
+            PluginCard(plugin, open == plugin.id, removing == plugin.id, actions.busy != null,
+                toggleOpen = { open = if (open == plugin.id) null else plugin.id },
+                approve = { act(plugin.id, "${plugin.name} is allowed and on.") { client.approvePlugin(plugin) } },
+                setOn = { on -> act(plugin.id) { client.setPluginEnabled(plugin.id, on) } },
+                save = { values -> act(plugin.id, "Settings saved.") { client.configurePlugin(plugin.id, values) } },
+                remove = { if (removing != plugin.id) removing = plugin.id else { removing = null; act(plugin.id, "${plugin.name} removed.") { client.removePlugin(plugin.id) } } },
+                keep = { removing = null },
+            )
+        }
+    }
+    WpText("Plugins start and stop while your server runs. Removing one also removes what it kept on your server.", 13f, c.text3, Modifier.padding(top = 16.dp))
+}
+
+@Composable
+private fun PluginCard(
+    plugin: AdminPlugin, open: Boolean, removing: Boolean, busy: Boolean,
+    toggleOpen: () -> Unit, approve: () -> Unit, setOn: (Boolean) -> Unit, save: (Map<String, String>) -> Unit, remove: () -> Unit, keep: () -> Unit,
+) {
+    val c = wp.colors
+    val waiting = plugin.status == "AWAITING_APPROVAL"
+    val on = plugin.status != "DISABLED"
+    val runnable = plugin.status != "INVALID" && !waiting
+    val broken = plugin.status == "FAILED" || plugin.status == "INVALID"
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.fill2).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).background(c.control), contentAlignment = Alignment.Center) {
+                WpIconView(WpIcons.puzzle, 20f, c.text1)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    WpText(plugin.name, 17f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                    WpText(listOf(plugin.version, plugin.author).filter { it.isNotBlank() }.joinToString(", "), 13f, c.text3, maxLines = 1)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Dot(when { broken -> c.error; plugin.status == "ACTIVE" -> c.text1; else -> c.text3 })
+                    WpText((pluginStatus[plugin.status] ?: plugin.status) + (plugin.problem?.let { ": $it" } ?: "") + ".", 14f, if (broken) c.error else c.text3, maxLines = 2)
+                }
+            }
+            if (waiting) {
+                WpButton("Deny", remove, kind = ButtonKind.SECONDARY, compact = true, enabled = !busy)
+                WpButton("Allow and turn on", approve, compact = true, enabled = !busy)
+            } else {
+                WpButton(if (open) "Close" else if (plugin.settings.isNotEmpty()) "Settings" else "Details", toggleOpen, kind = ButtonKind.SECONDARY, compact = true)
+                if (runnable) WpButton(if (on) "Turn off" else "Turn on", { setOn(!on) }, kind = ButtonKind.SECONDARY, compact = true, enabled = !busy)
+                val i = rememberInteraction()
+                Box(Modifier.size(36.dp).clip(CircleShape).semantics { contentDescription = "Remove ${plugin.name}" }.wpTap(i, remove, enabled = !busy)
+                    .background(c.control), contentAlignment = Alignment.Center) { WpIconView(WpIcons.trash2, 16f, c.text1) }
+            }
+        }
+        if (waiting || open) {
+            Column(Modifier.padding(start = 56.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (plugin.description.isNotBlank()) WpText(plugin.description, 14f, c.text2, lineHeight = 20f / 14f)
+                if (plugin.permissions.isNotEmpty()) {
+                    WpText(if (waiting) "It asks to" else "It may", 13f, c.text2, weight = FontWeight.SemiBold)
+                    plugin.permissions.forEach { p ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            WpIconView(if (waiting) WpIcons.circleAlert else WpIcons.check, 14f, c.text3)
+                            WpText(describe(p), 14f, c.text2)
+                        }
+                    }
+                } else WpText("It asks for no access to your library, network or storage.", 14f, c.text3)
+                if (open && plugin.settings.isNotEmpty()) PluginSettings(plugin, busy, save)
+            }
+        }
+        if (removing) {
+            Row(Modifier.fillMaxWidth().padding(start = 56.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                WpText(if (waiting) "Deny ${plugin.name}? It is removed from your server." else "Remove ${plugin.name} and everything it kept on your server?",
+                    14f, c.text1, Modifier.weight(1f))
+                WpButton("Keep it", keep, kind = ButtonKind.SECONDARY, compact = true)
+                WpButton(if (waiting) "Deny and remove" else "Remove", remove, compact = true, enabled = !busy)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PluginSettings(plugin: AdminPlugin, busy: Boolean, save: (Map<String, String>) -> Unit) {
+    val c = wp.colors
+    val texts = remember(plugin.id) {
+        plugin.settings.filter { it.spec.type != "BOOLEAN" }.associate { it.spec.key to TextFieldState(if (it.spec.type == "SECRET") "" else it.value.orEmpty()) }
+    }
+    val flags = remember(plugin.id) {
+        mutableStateOf(plugin.settings.filter { it.spec.type == "BOOLEAN" }.associate { it.spec.key to (it.value == "true") })
+    }
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        WpText("Settings", 13f, c.text2, weight = FontWeight.SemiBold)
+        plugin.settings.forEach { setting ->
+            val spec = setting.spec
+            if (spec.type == "BOOLEAN") {
+                val value = flags.value[spec.key] == true
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        WpText(spec.label, 15f, c.text1, weight = FontWeight.Medium)
+                        if (spec.help.isNotBlank()) WpText(spec.help, 13f, c.text3)
+                    }
+                    Toggle(value, spec.label) { flags.value = flags.value + (spec.key to it) }
+                }
+            } else {
+                val state = texts.getValue(spec.key)
+                LabelledField(spec.label + if (spec.required && !setting.isSet) " (required)" else "", state,
+                    if (spec.type == "SECRET" && setting.isSet) "Saved; enter a new value to replace it" else "", secret = spec.type == "SECRET",
+                    help = spec.help.ifBlank { null })
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            WpButton("Save settings", {
+                val values = texts.mapValues { it.value.text.toString() }.filterValues { it.isNotEmpty() } + flags.value.mapValues { it.value.toString() }
+                save(values)
+            }, kind = ButtonKind.SECONDARY, enabled = !busy)
+        }
+    }
+}
+
+/* Feedback. */
+
+private val feedbackKinds = mapOf("idea" to "Idea", "problem" to "Problem", "book" to "Book")
+
+/** What readers sent from Settings, newest unread first. Nothing leaves the server. */
+@Composable
+private fun FeedbackPage(model: AppModel) {
+    val c = wp.colors
+    val client = model.client ?: return
+    val feedback = rememberLive(client) { client.adminFeedback() }
+    val actions = rememberActions()
+    val items = feedback.value?.items
+    PageHeader("Feedback", items?.let { list ->
+        "${list.count { it.state == "new" }} new from your readers. Ideas, problems and reports about books, sent from Settings."
+    })
+    if (items == null) { Pending(feedback.problem, feedback.reload); return }
+    fun mark(item: FeedbackItem, state: String) = actions.run(item.id) {
+        try { client.markFeedback(item.id, state) } finally { feedback.reload() }
+    }
+    TableHead("Reader" to 1.2f, "Kind" to 1f, "Message" to 3f, "Status" to 1.8f)
+    if (items.isEmpty()) TableRow { WpText("Nothing yet. Readers write from Settings, under About.", 15f, c.text3) }
+    items.forEach { item ->
+        TableRow {
+            Column(Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                WpText(item.reader, 15f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                WpText(dateOf(item.createdAt), 13f, c.text3)
+            }
+            WpText((feedbackKinds[item.kind] ?: item.kind) + (item.bookTitle?.let { ": $it" } ?: ""), 14f, c.text2, Modifier.weight(1f), maxLines = 2)
+            Column(Modifier.weight(3f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                WpText(item.body, 15f, c.text1, lineHeight = 21f / 15f)
+                item.diagnostics?.let { WpText(it, 13f, c.text3) }
+                item.reply?.let { r ->
+                    WpText("You replied" + (item.replyUpTo?.let { ", held until Chapter $it" } ?: "") + ": " + r, 13f, c.text2, lineHeight = 18f / 13f)
+                }
+                FeedbackReplyBox(item, enabled = actions.busy == null) { body, upTo ->
+                    actions.run(item.id + "-reply") { try { client.replyFeedback(item.id, body, upTo) } finally { feedback.reload() } }
+                }
+            }
+            Row(Modifier.weight(1.8f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Dot(when (item.state) { "new" -> c.text1; else -> c.text4 })
+                WpText(when (item.state) { "new" -> "New"; "read" -> "Read"; else -> "Done" }, 14f, c.text2)
+                Spacer(Modifier.weight(1f))
+                val free = actions.busy == null
+                if (item.state == "new") WpButton("Mark read", { mark(item, "read") }, kind = ButtonKind.SECONDARY, compact = true, enabled = free)
+                if (item.state != "done") WpButton("Done", { mark(item, "done") }, kind = ButtonKind.SECONDARY, compact = true, enabled = free)
+                else WpButton("Reopen", { mark(item, "new") }, kind = ButtonKind.DIMMED, compact = true, enabled = free)
+            }
+        }
+    }
+    Note(actions.message)
+}
+
+/**
+ * The admin's answer to one reader. About a book, it can say how far into the book it talks about,
+ * so it waits in the reader's Inbox until they get there.
+ */
+@Composable
+private fun FeedbackReplyBox(item: FeedbackItem, enabled: Boolean, send: (String, Int?) -> Unit) {
+    val c = wp.colors
+    var open by remember(item.id) { mutableStateOf(false) }
+    if (!open) {
+        WpButton(if (item.reply == null) "Reply" else "Reply again", { open = true }, kind = ButtonKind.DIMMED, compact = true, enabled = enabled)
+        return
+    }
+    val words = androidx.compose.foundation.text.input.rememberTextFieldState()
+    val chapter = androidx.compose.foundation.text.input.rememberTextFieldState()
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        wordperch.ui.kit.WpField(words, "Your answer, sent to ${item.reader}'s Inbox", Modifier.fillMaxWidth(), icon = null, lines = 3, autoFocus = true)
+        if (item.bookId != null) {
+            wordperch.ui.kit.WpField(chapter, "Up to chapter (optional)", Modifier.width(260.dp), icon = null)
+            WpText("With a chapter, the reply waits in their Inbox until they've read that far.", 13f, c.text3)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val body = words.text.toString().trim()
+            val upTo = chapter.text.toString().trim().toIntOrNull()?.takeIf { it in 1..999 }
+            WpButton("Send reply", { send(body, upTo); open = false }, compact = true, enabled = enabled && body.isNotEmpty())
+            WpButton("Cancel", { open = false }, kind = ButtonKind.SECONDARY, compact = true)
+        }
+    }
+}
+
+/* Settings. */
+
+@Composable
+private fun SettingsPage(model: AppModel, overview: Live<AdminOverview>) {
+    val c = wp.colors
+    val client = model.client ?: return
+    val settings = rememberLive(client) { client.serverSettings() }
+    val actions = rememberActions()
+    var covers by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(settings.value) { settings.value?.let { covers = it.signInCovers ?: true } }
+    val host = model.server?.substringAfter("://")?.substringBefore('/').orEmpty()
+    val value = overview.value
+    PageHeader("Server settings", listOfNotNull(host, value?.let { "WordPerch ${it.version}" }).joinToString(", "))
+    val wide = !wp.isPhone && wp.device != wordperch.ui.tokens.Device.TABLET
+    val left: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(32.dp)) {
+            Column {
+                SectionLabel("Server")
+                ServerNameLine(model, client)
+                SettingLine("Address", model.server.orEmpty())
+                SettingLine("Version", value?.let { "WordPerch ${it.version}" } ?: "…")
+                SettingLine("Kavita", value?.let { it.kavitaOrigin ?: "Not connected" } ?: "…")
+            }
+            Column {
+                SectionLabel("Signing in")
+                val on = covers
+                if (on == null) Pending(settings.problem, settings.reload)
+                else {
+                    val i = rememberInteraction()
+                    val rule = c.hairline
+                    Row(
+                        Modifier.fillMaxWidth().semantics { stateDescription = if (on) "On" else "Off" }
+                            .wpTap(i, {
+                                val next = !on
+                                covers = next
+                                actions.run("covers") {
+                                    try {
+                                        covers = client.changeServerSettings(ServerSettings(signInCovers = next)).signInCovers ?: next
+                                        overview.reload()
+                                    } catch (e: Throwable) {
+                                        covers = on
+                                        throw e
+                                    }
+                                }
+                            }, role = Role.Switch, enabled = actions.busy == null)
+                            .drawBehind { drawLine(rule, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }
+                            .padding(horizontal = 4.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            WpText("Show covers behind sign-in", 15f, c.text1, weight = FontWeight.Medium)
+                            WpText("The sign-in page and TV pairing show a wall of covers from books your readers open" +
+                                (value?.let { ", ${it.signInCovers} so far" } ?: "") + ". Turn it off to show plain colours instead.",
+                                13f, c.text3, lineHeight = 18f / 13f)
+                        }
+                        WpSwitch(on)
+                    }
+                    Note(actions.message)
+                }
+            }
+        }
+    }
+    val right: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier) {
+            SectionLabel("Owner access")
+            WpText("If you lose this browser's owner session, run this on the server host and use the code on the setup page:", 14f, c.text3,
+                Modifier.padding(bottom = 12.dp), lineHeight = 20f / 14f)
+            Command(RECOVER_COMMAND, size = 13f)
+        }
+    }
+    if (wide) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+            left(Modifier.weight(1f))
+            right(Modifier.weight(1.12f))
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
+            left(Modifier.fillMaxWidth())
+            right(Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** The server's name, which every device shows: changed here by the owner. */
+@Composable
+private fun ServerNameLine(model: AppModel, client: WordPerchClient) {
+    val c = wp.colors
+    val scope = rememberCoroutineScope()
+    var editing by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    if (!editing) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f)) { SettingLine("Name", model.serverName) }
+            WpButton("Rename", { editing = true; problem = null }, kind = ButtonKind.DIMMED, compact = true)
+        }
+        return
+    }
+    val name = rememberTextFieldState(model.serverName)
+    fun save() {
+        val wanted = name.text.toString().trim()
+        scope.launch {
+            try {
+                val saved = client.changeServerSettings(ServerSettings(name = wanted)).name ?: wanted
+                model.nameServer(saved)
+                editing = false
+            } catch (e: Throwable) {
+                problem = if ((e as? ApiException)?.code == "invalid_settings") "Use 1 to 60 characters." else failure(e).message
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LabelledField("Name", name, "Home Library", onDone = { save() },
+            help = "Every reader's phone, tablet, TV and browser shows this name for your server. Up to 60 characters.")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            WpButton("Save", { save() }, compact = true, enabled = name.text.isNotBlank())
+            WpButton("Cancel", { editing = false }, kind = ButtonKind.DIMMED, compact = true)
+        }
+        problem?.let { WpText(it, 13f, c.text2) }
+    }
+}
+
+@Composable
+private fun SettingLine(label: String, value: String) {
+    val c = wp.colors
+    val rule = c.hairline
+    Row(Modifier.fillMaxWidth().height(48.dp).drawBehind { drawLine(rule, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }
+        .padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        WpText(label, 15f, c.text1, weight = FontWeight.Medium)
+        WpText(value, 15f, c.text3, Modifier.weight(1f), maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.End)
+    }
+}
+
+/* Words for numbers. */
+
+private fun plural(n: Int, one: String, many: String) = "${grouped(n)} ${if (n == 1) one else many}"
+
+internal fun uptime(seconds: Long): String {
+    val days = seconds / 86_400
+    if (days >= 1) return "$days ${if (days == 1L) "day" else "days"}"
+    val hours = seconds / 3_600
+    if (hours >= 1) return "$hours ${if (hours == 1L) "hour" else "hours"}"
+    return "${maxOf(1, seconds / 60)} min"
+}
+
+internal fun bytes(value: Long?): String {
+    value ?: return "—"
+    val units = listOf("B", "KB", "MB", "GB", "TB")
+    var n = value.toDouble()
+    var unit = 0
+    while (n >= 1000 && unit < units.lastIndex) { n /= 1000; unit++ }
+    val shown = if (n >= 10 || unit == 0) "${kotlin.math.round(n).toLong()}" else "${kotlin.math.round(n * 10) / 10}"
+    return "$shown ${units[unit]}"
+}
+
+private val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+/** A day from Unix seconds (or milliseconds), in UTC: "Dec 10, 2026". */
+internal fun dateOf(at: Long): String {
+    val seconds = if (at > 100_000_000_000L) at / 1000 else at
+    // Howard Hinnant's days-to-civil.
+    val z = seconds.floorDiv(86_400L) + 719_468
+    val era = z.floorDiv(146_097L)
+    val doe = z - era * 146_097
+    val yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365
+    val doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    val mp = (5 * doy + 2) / 153
+    val day = doy - (153 * mp + 2) / 5 + 1
+    val month = if (mp < 10) mp + 3 else mp - 9
+    val year = yoe + era * 400 + if (month <= 2) 1 else 0
+    return "${months[(month - 1).toInt()]} $day, $year"
+}

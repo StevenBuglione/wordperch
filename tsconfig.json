@@ -17,5 +17,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "simulator/glasses", "apps/web"]
+  "include": ["src", "simulator/glasses"]
 }

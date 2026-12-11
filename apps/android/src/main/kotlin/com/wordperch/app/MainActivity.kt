@@ -1,0 +1,93 @@
+package com.wordperch.app
+
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.os.Bundle
+import android.speech.RecognizerIntent
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.CompletableDeferred
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import wordperch.ui.screens.WordPerchApp
+
+class MainActivity : ComponentActivity() {
+    private var heard: CompletableDeferred<String?>? = null
+    // The system's own speech prompt: it asks for the microphone itself, so the app needs no permission.
+    private val recognize = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val words = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        heard?.complete(if (result.resultCode == RESULT_OK) words else null)
+        heard = null
+    }
+
+    private val speech: suspend () -> String? = {
+        val wait = CompletableDeferred<String?>()
+        heard?.complete(null)
+        heard = wait
+        val ask = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Search your library")
+        if (runCatching { recognize.launch(ask) }.isFailure) wait.complete(null)
+        wait.await()
+    }
+
+    private var allowed: CompletableDeferred<Boolean>? = null
+    private val alertPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        allowed?.complete(ok)
+        allowed = null
+    }
+    private val askAlerts: suspend () -> Boolean = {
+        val wait = CompletableDeferred<Boolean>()
+        allowed?.complete(false)
+        allowed = wait
+        if (android.os.Build.VERSION.SDK_INT < 33 || runCatching { alertPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }.isFailure) wait.complete(false)
+        wait.await()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val model = (application as WordPerchApplication).model
+        (model.platform as? AndroidPlatform)?.speech = speech
+        (model.platform as? AndroidPlatform)?.askAlerts = askAlerts
+        (model.platform as? AndroidPlatform)?.window = this
+        // System Back and the remote's Back key move back through the app before leaving it.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (!model.back()) finish()
+            }
+        })
+        // Development builds: `am start -S -n com.wordperch.app/.MainActivity --es wp.tour library`
+        // opens a screen directly, for screenshot tours. Release builds ignore it.
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            intent.getStringExtra("wp.tour")?.let { model.tour = it }
+            intent.getStringExtra("wp.heard")?.let { (model.platform as? AndroidPlatform)?.heard = it }
+        }
+        openFrom(intent)
+        setContent { WordPerchApp(model) }
+    }
+
+    // An alert opens the Inbox, whether WordPerch was closed or already showing.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openFrom(intent)
+    }
+
+    private fun openFrom(intent: Intent?) {
+        if (intent?.getStringExtra("wp.open") != "inbox") return
+        intent.removeExtra("wp.open")
+        val model = (application as WordPerchApplication).model
+        model.openInboxWhenReady()
+    }
+
+    override fun onDestroy() {
+        val platform = (application as WordPerchApplication).model.platform as? AndroidPlatform
+        if (platform?.speech === speech) platform.speech = null
+        if (platform?.askAlerts === askAlerts) platform.askAlerts = null
+        if (platform?.window === this) platform.window = null
+        allowed?.complete(false)
+        heard?.complete(null)
+        super.onDestroy()
+    }
+}

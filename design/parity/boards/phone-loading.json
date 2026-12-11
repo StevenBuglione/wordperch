@@ -1,0 +1,74 @@
+{
+ "board": "Sc72y",
+ "row": "Loading",
+ "device": "phone",
+ "width": 402,
+ "height": 874,
+ "texts": [
+  {
+   "text": "SB",
+   "x": 356.5,
+   "y": 71,
+   "w": 17,
+   "h": 16,
+   "size": 13,
+   "weight": 600,
+   "family": "Inter",
+   "italic": false,
+   "color": "rgb(255, 255, 255)",
+   "layer": "In"
+  },
+  {
+   "text": "Home",
+   "x": 37.2,
+   "y": 813,
+   "w": 38,
+   "h": 16,
+   "size": 13,
+   "weight": 600,
+   "family": "Inter",
+   "italic": false,
+   "color": "rgb(245, 245, 247)",
+   "layer": "L"
+  },
+  {
+   "text": "Library",
+   "x": 107.8,
+   "y": 813,
+   "w": 42,
+   "h": 16,
+   "size": 13,
+   "weight": 500,
+   "family": "Inter",
+   "italic": false,
+   "color": "rgb(199, 199, 204)",
+   "layer": "L"
+  },
+  {
+   "text": "Search",
+   "x": 179.2,
+   "y": 813,
+   "w": 44,
+   "h": 16,
+   "size": 13,
+   "weight": 500,
+   "family": "Inter",
+   "italic": false,
+   "color": "rgb(199, 199, 204)",
+   "layer": "L"
+  },
+  {
+   "text": "Notebook",
+   "x": 243.2,
+   "y": 813,
+   "w": 61,
+   "h": 16,
+   "size": 13,
+   "weight": 500,
+   "family": "Inter",
+   "italic": false,
+   "color": "rgb(199, 199, 204)",
+   "layer": "L"
+  }
+ ]
+}

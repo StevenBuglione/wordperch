@@ -1,5 +1,17 @@
 package wordperch.server
 
+import wordperch.server.assistant.*
+import wordperch.server.content.*
+import wordperch.server.display.*
+import wordperch.server.http.*
+import wordperch.server.install.*
+import wordperch.server.legacy.*
+import wordperch.server.library.*
+import wordperch.server.metadata.*
+import wordperch.server.ops.*
+import wordperch.server.providers.*
+import wordperch.server.reading.*
+import wordperch.server.study.*
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import kotlin.test.Test
@@ -24,7 +36,7 @@ class DisplayCinemaTest {
             db.createStatement().use { sql ->
                 sql.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('alice','${src.id}',1,'Alice',X'00',1)")
                 sql.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('bob','${src.id}',2,'Bob',X'00',1)")
-                sql.execute("INSERT INTO library_series VALUES('book-1','${src.id}',101)")
+                sql.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('book-1','${src.id}',101)")
                 sql.execute("INSERT INTO reading_edition VALUES('$editionId','book-1','${"d".repeat(64)}','wp-epub-text-1')")
                 sql.execute("INSERT INTO edition_metadata VALUES('$editionId','{\"title\":\"Harbor Dawn\",\"creators\":[\"Elena Voss\"]}')")
                 sql.execute("INSERT INTO reading_resource VALUES('$editionId','ch1.xhtml','$ch1','${sha256(ch1.encodeToByteArray())}')")
@@ -96,5 +108,60 @@ class DisplayCinemaTest {
         assertEquals(setOf("note-a1", "md-a1"), homeNotes.map { it.id }.toSet())
         val homeBoards = store.dataSource.connection.use { db -> loadDisplayBoards(db, "alice") }
         assertEquals(listOf("board-a1"), homeBoards.map { it.id })
+    }
+
+    @Test
+    fun readingPositionCountsChaptersAndTimeLeft() {
+        val root = folder.root.toPath().resolve("position")
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        val edition = "ed-position"
+        // A short title page, then three chapters of 3,000 characters: 9,000 characters is six minutes.
+        val sections = listOf("title.xhtml" to "Harbor Dawn", "c1.xhtml" to "a".repeat(3000), "c2.xhtml" to "b".repeat(3000), "c3.xhtml" to "c".repeat(3000))
+        store.transaction { db ->
+            val src = installSource(db, 1, "https://fixtures.example/position", null)
+            db.createStatement().use { sql ->
+                sql.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('alice','${src.id}',1,'Alice',X'00',1)")
+                sql.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('book-2','${src.id}',102)")
+                sql.execute("INSERT INTO reading_edition VALUES('$edition','book-2','${"e".repeat(64)}','wp-epub-text-1')")
+                for ((href, text) in sections) {
+                    sql.execute("INSERT INTO reading_resource VALUES('$edition','$href','$text','${sha256(text.encodeToByteArray())}')")
+                }
+                sql.execute("INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision) VALUES('alice','$edition','c2.xhtml',1500,1)")
+                sql.execute("INSERT INTO saved_study_note(id, principal_id, edition_id, href, source_job, content, created_at, original_reflection) VALUES('n1','alice','$edition','c2.xhtml','job','# Tide\nThe tide turns here.',1,'')")
+            }
+        }
+        val start = store.dataSource.connection.use { db -> readingPosition(db, edition, null, 0) }
+        assertEquals(ReadingPosition(0, null, 3, 7, 7), start)
+        val middle = store.dataSource.connection.use { db -> readingPosition(db, edition, "c2.xhtml", 1500) }
+        assertEquals(2, middle.chapter)
+        assertEquals(3, middle.chapters)
+        assertEquals(3, middle.minutesLeft, "4,500 characters left at 1,500 a minute")
+
+        val summary = assertNotNull(store.dataSource.connection.use { db -> loadEditionSummaries(db, "alice", listOf("book-2")) }["book-2"])
+        val book = cinemaBook("book-2", "Harbor Dawn", "Fiction", summary, "books/book-2/cover")
+        assertEquals(2, book.chapter)
+        val detail = store.dataSource.connection.use { db -> loadBookDetail(db, "alice", book, canRead = true) }
+        assertEquals(listOf(null, 1, 2, 3), detail.sections.map { it.chapter })
+        assertEquals(listOf(0, 0, 1, 0), detail.sections.map { it.notes })
+        assertEquals(listOf(DisplayCatchUp("notes", "1 note", "The tide turns here.")), catchUpFor(detail))
+    }
+
+    @Test
+    fun passageIsTheSentenceAtThePosition() {
+        val root = folder.root.toPath().resolve("passage")
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        val text = "The tide came in. Mara lit the brass lantern on the pier and waited for the boats. Night fell."
+        store.transaction { db ->
+            val src = installSource(db, 1, "https://fixtures.example/passage", null)
+            db.createStatement().use { sql ->
+                sql.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('book-3','${src.id}',103)")
+                sql.execute("INSERT INTO reading_edition VALUES('ed-p','book-3','${"f".repeat(64)}','wp-epub-text-1')")
+                sql.execute("INSERT INTO reading_resource VALUES('ed-p','c1.xhtml','$text','${sha256(text.encodeToByteArray())}')")
+            }
+        }
+        val at = text.indexOf("brass")
+        val passage = store.dataSource.connection.use { db -> passageAt(db, "ed-p", "c1.xhtml", at) }
+        assertEquals("Mara lit the brass lantern on the pier and waited for the boats.", passage)
+        assertEquals(null, store.dataSource.connection.use { db -> passageAt(db, "ed-p", "missing.xhtml", 0) })
     }
 }

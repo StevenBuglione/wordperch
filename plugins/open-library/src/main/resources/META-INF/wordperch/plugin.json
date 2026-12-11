@@ -1,0 +1,10 @@
+{
+  "id": "openlibrary",
+  "name": "Open Library",
+  "version": "1.0.0",
+  "api": 1,
+  "main": "wordperch.plugins.openlibrary.OpenLibraryPlugin",
+  "description": "Suggests first publication year, subjects and page counts from openlibrary.org, and shows them on book details. Sends book titles and authors to openlibrary.org.",
+  "author": "WordPerch",
+  "permissions": ["library:read", "network:openlibrary.org", "storage"]
+}

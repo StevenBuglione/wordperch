@@ -1,0 +1,228 @@
+{
+ "tolerance": 0.02,
+ "bar": {
+  "score": 0.85,
+  "coverage": 0.9
+ },
+ "screens": {
+  "phone-book": {
+   "score": 0.929,
+   "coverage": 0.87,
+   "position": 0.948,
+   "typography": 1.0
+  },
+  "phone-display": {
+   "score": 0.0,
+   "coverage": 0.0,
+   "position": 0.0,
+   "typography": 0.0
+  },
+  "phone-errors": {
+   "score": 0.782,
+   "coverage": 0.6,
+   "position": 0.837,
+   "typography": 1.0
+  },
+  "phone-home": {
+   "score": 0.988,
+   "coverage": 1.0,
+   "position": 0.957,
+   "typography": 1.0
+  },
+  "phone-library": {
+   "score": 0.926,
+   "coverage": 0.957,
+   "position": 0.944,
+   "typography": 1.0,
+   "pixels": 0.834
+  },
+  "phone-loading": {
+   "score": 0.884,
+   "coverage": 0.8,
+   "position": 0.894,
+   "typography": 1.0
+  },
+  "phone-notebook": {
+   "score": 0.627,
+   "coverage": 0.586,
+   "position": 0.346,
+   "typography": 0.971
+  },
+  "phone-reader": {
+   "score": 0.683,
+   "coverage": 0.453,
+   "position": 0.712,
+   "typography": 1.0
+  },
+  "phone-reader-controls": {
+   "score": 0.717,
+   "coverage": 0.817,
+   "position": 0.285,
+   "typography": 1.0
+  },
+  "phone-search": {
+   "score": 0.683,
+   "coverage": 0.522,
+   "position": 0.648,
+   "typography": 0.958
+  },
+  "phone-settings": {
+   "score": 0.738,
+   "coverage": 0.75,
+   "position": 0.468,
+   "typography": 0.988
+  },
+  "phone-sign-in": {
+   "score": 0.749,
+   "coverage": 0.636,
+   "position": 0.703,
+   "typography": 0.964
+  },
+  "tablet-book": {
+   "score": 0.904,
+   "coverage": 0.865,
+   "position": 0.894,
+   "typography": 0.972
+  },
+  "tablet-display": {
+   "score": 0.0,
+   "coverage": 0.0,
+   "position": 0.0,
+   "typography": 0.0
+  },
+  "tablet-errors": {
+   "score": 0.449,
+   "coverage": 0.267,
+   "position": 0.42,
+   "typography": 0.75
+  },
+  "tablet-home": {
+   "score": 0.944,
+   "coverage": 0.955,
+   "position": 0.882,
+   "typography": 0.988
+  },
+  "tablet-library": {
+   "score": 0.806,
+   "coverage": 0.778,
+   "position": 0.922,
+   "typography": 1.0,
+   "pixels": 0.629
+  },
+  "tablet-loading": {
+   "score": 0.752,
+   "coverage": 0.8,
+   "position": 0.432,
+   "typography": 1.0
+  },
+  "tablet-notebook": {
+   "score": 0.628,
+   "coverage": 0.549,
+   "position": 0.488,
+   "typography": 0.885
+  },
+  "tablet-reader": {
+   "score": 0.538,
+   "coverage": 0.378,
+   "position": 0.317,
+   "typography": 1.0
+  },
+  "tablet-reader-controls": {
+   "score": 0.411,
+   "coverage": 0.333,
+   "position": 0.126,
+   "typography": 0.812
+  },
+  "tablet-search": {
+   "score": 0.587,
+   "coverage": 0.56,
+   "position": 0.268,
+   "typography": 0.946
+  },
+  "tablet-settings": {
+   "score": 0.758,
+   "coverage": 0.65,
+   "position": 0.746,
+   "typography": 0.933
+  },
+  "tablet-sign-in": {
+   "score": 0.906,
+   "coverage": 0.8,
+   "position": 0.971,
+   "typography": 1.0
+  },
+  "tv-book": {
+   "score": 0.899,
+   "coverage": 0.877,
+   "position": 0.897,
+   "typography": 0.935
+  },
+  "tv-display": {
+   "score": 0.0,
+   "coverage": 0.0,
+   "position": 0.0,
+   "typography": 0.0
+  },
+  "tv-errors": {
+   "score": 0.196,
+   "coverage": 0.125,
+   "position": 0.0,
+   "typography": 0.5
+  },
+  "tv-home": {
+   "score": 0.944,
+   "coverage": 0.952,
+   "position": 0.874,
+   "typography": 1.0
+  },
+  "tv-library": {
+   "score": 0.612,
+   "coverage": 0.4,
+   "position": 0.754,
+   "typography": 1.0,
+   "pixels": 0.472
+  },
+  "tv-loading": {
+   "score": 0.745,
+   "coverage": 0.8,
+   "position": 0.408,
+   "typography": 1.0
+  },
+  "tv-notebook": {
+   "score": 0.601,
+   "coverage": 0.467,
+   "position": 0.479,
+   "typography": 0.923
+  },
+  "tv-reader": {
+   "score": 0.481,
+   "coverage": 0.143,
+   "position": 0.844,
+   "typography": 0.625
+  },
+  "tv-reader-controls": {
+   "score": 0.499,
+   "coverage": 0.158,
+   "position": 0.844,
+   "typography": 0.667
+  },
+  "tv-search": {
+   "score": 0.874,
+   "coverage": 0.833,
+   "position": 0.864,
+   "typography": 0.945
+  },
+  "tv-settings": {
+   "score": 0.716,
+   "coverage": 0.545,
+   "position": 0.786,
+   "typography": 0.903
+  },
+  "tv-sign-in": {
+   "score": 0.963,
+   "coverage": 0.917,
+   "position": 0.997,
+   "typography": 1.0
+  }
+ }
+}

@@ -1,5 +1,17 @@
 package wordperch.server
 
+import wordperch.server.assistant.*
+import wordperch.server.content.*
+import wordperch.server.display.*
+import wordperch.server.http.*
+import wordperch.server.install.*
+import wordperch.server.legacy.*
+import wordperch.server.library.*
+import wordperch.server.metadata.*
+import wordperch.server.ops.*
+import wordperch.server.providers.*
+import wordperch.server.reading.*
+import wordperch.server.study.*
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -42,7 +54,7 @@ class InstallationTest {
         val state = directory.newFolder("state").toPath()
         val assets = directory.newFolder("assets").toPath()
         val web = directory.newFolder("web").toPath()
-        Files.writeString(web.resolve("server.html"), "<title>Installation test</title>")
+        Files.writeString(web.resolve("index.html"), "<title>Installation test</title>")
         val store = Store(state, assets)
         val otherConnection = Store(state, assets)
         val code = otherConnection.issue(recovery = false)

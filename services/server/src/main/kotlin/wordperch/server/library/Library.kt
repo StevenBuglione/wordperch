@@ -1,0 +1,2915 @@
+package wordperch.server.library
+
+import wordperch.server.assistant.*
+import wordperch.server.content.*
+import wordperch.server.display.*
+import wordperch.server.http.*
+import wordperch.server.install.*
+import wordperch.server.metadata.*
+import wordperch.server.providers.*
+import wordperch.server.reading.*
+import wordperch.server.study.*
+
+import com.google.crypto.tink.Aead
+import com.google.crypto.tink.InsecureSecretKeyAccess
+import com.google.crypto.tink.TinkProtoKeysetFormat
+import com.google.crypto.tink.aead.AeadConfig2026
+import com.google.crypto.tink.aead.PredefinedAeadParameters
+import com.google.crypto.tink.KeysetHandle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.net.URI
+import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.Path
+import java.nio.file.StandardOpenOption.CREATE_NEW
+import java.nio.file.StandardOpenOption.WRITE
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.attribute.PosixFilePermission
+import java.nio.file.attribute.PosixFilePermissions
+import java.security.GeneralSecurityException
+import java.security.DigestInputStream
+import java.security.MessageDigest
+import java.sql.Connection
+import java.time.Clock
+import java.util.Base64
+import java.util.UUID
+import javax.net.ssl.SSLContext
+
+private val privateMode = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
+
+internal fun initializeKey(path: Path) {
+    val config = AeadConfig2026.get()
+    val contents = TinkProtoKeysetFormat.serializeKeyset(
+        KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, config), InsecureSecretKeyAccess.get(), config
+    )
+    Files.newByteChannel(path, setOf(CREATE_NEW, WRITE), PosixFilePermissions.asFileAttribute(privateMode)).use {
+        val buffer = java.nio.ByteBuffer.wrap(contents)
+        while (buffer.hasRemaining()) it.write(buffer)
+    }
+}
+
+internal fun readKey(path: Path): Aead {
+    require(Files.isRegularFile(path, NOFOLLOW_LINKS) && Files.getPosixFilePermissions(path, NOFOLLOW_LINKS) == privateMode &&
+        Files.size(path) in 1..4096) { "Mount an owner-only, mode 0600 WordPerch encryption key." }
+    val config = AeadConfig2026.get()
+    return TinkProtoKeysetFormat.parseKeyset(Files.readAllBytes(path), InsecureSecretKeyAccess.get(), config)
+        .getPrimitive(config, Aead::class.java)
+}
+
+internal class Library(
+    private val store: Store,
+    private val source: LibrarySource,
+    base: URI,
+    private val cipher: Aead,
+    private val allowNew: Boolean,
+    private val staging: Path,
+    private val pageSize: Int = 30,
+    private val clock: Clock = Clock.systemUTC(),
+    trust: SSLContext? = null,
+) : AutoCloseable {
+    private val connection = source.id
+    private val kavita = Kavita(base, trust)
+    /** The reader's libraries as Kavita lists them, kept here for lists, series, authors and search. */
+    private val catalog = Catalog(store, kavita, connection, clock)
+    /** Covers readers have opened, for the sign-in wall. */
+    val showcase = Showcase(staging.resolve("showcase").resolve(connection))
+    private val sharedBoot = UUID.randomUUID().toString()
+    /** The first writer of each Kavita series, with when it was read, so lists can name authors of unopened books. */
+    private val writers = java.util.concurrent.ConcurrentHashMap<Int, Pair<Long, String?>>()
+    private val evidenceWriter = EvidenceWriter(sharedBoot)
+
+    suspend fun invite(ownerSession: String?, upstreamName: String): ReaderInvitation = withContext(Dispatchers.IO) {
+        store.transaction { db ->
+            if (store.ownerForSession(db, ownerSession) == null) throw ReaderFailure("owner_required")
+            requireActiveSource(db)
+            issueReaderInvitation(db, connection, upstreamName, clock.instant().epochSecond)
+        }
+    }
+
+    /** The API key of the Kavita account these credentials belong to. */
+    suspend fun kavitaKey(username: String, password: String): String = kavita.login(username, password)
+
+    suspend fun signIn(key: String, invitation: String?): String {
+        val account = kavita.account(key)
+        val created = account.creation()
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                requireActiveSource(db)
+                val previous = db.prepareStatement("""
+                    SELECT id,upstream_created_utc,key_ciphertext FROM library_reader WHERE connection_id=? AND upstream_id=?
+                """).use {
+                    it.setString(1, connection)
+                    it.setInt(2, account.id)
+                    it.executeQuery().use { rows ->
+                        if (rows.next()) ExistingReader(rows.getString(1), rows.getString(2), rows.getBytes(3)) else null
+                    }
+                }
+                val keyBytes = key.encodeToByteArray()
+                val previousKey = previous?.let { stored ->
+                    try {
+                        cipher.decrypt(stored.encryptedKey, scope(stored.id, account.id))
+                    } catch (_: java.security.GeneralSecurityException) {
+                        null
+                    }
+                }
+                val sameKey = previousKey != null && MessageDigest.isEqual(keyBytes, previousKey)
+                if (previous != null) {
+                    val sameAccount = if (previous.created != null) previous.created == created else sameKey
+                    if (!sameAccount) throw ReaderFailure("upstream_identity_changed")
+                }
+                if (invitation != null) {
+                    if (!consumeReaderInvitation(db, invitation, connection, account.username, clock.instant().epochSecond)) {
+                        throw ReaderFailure("invitation_invalid_or_expired")
+                    }
+                } else if (previous == null && !allowNew) {
+                    throw ReaderFailure("reader_admission_closed")
+                }
+                val principal = previous?.id ?: UUID.randomUUID().toString()
+                val payload = if (sameKey) checkNotNull(previous).encryptedKey else cipher.encrypt(keyBytes, scope(principal, account.id))
+                db.prepareStatement("DELETE FROM reader_session WHERE expiry<=?").use {
+                    it.setLong(1, clock.instant().epochSecond)
+                    it.executeUpdate()
+                }
+                db.prepareStatement("""
+                    INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active,upstream_created_utc)
+                    VALUES(?,?,?,?,?,1,?)
+                    ON CONFLICT(connection_id,upstream_id) DO UPDATE SET
+                        name=excluded.name,key_ciphertext=excluded.key_ciphertext,active=1,upstream_created_utc=excluded.upstream_created_utc
+                """).use {
+                    it.setString(1, principal)
+                    it.setString(2, connection)
+                    it.setInt(3, account.id)
+                    it.setString(4, account.username)
+                    it.setBytes(5, payload)
+                    it.setString(6, created)
+                    it.executeUpdate()
+                }
+                val token = secretToken()
+                db.prepareStatement("INSERT INTO reader_session VALUES(?,?,?)").use {
+                    it.setBytes(1, verifier(token))
+                    it.setString(2, principal)
+                    it.setLong(3, clock.instant().epochSecond + Store.READER_SESSION_SECONDS)
+                    it.executeUpdate()
+                }
+                token
+            }
+        }
+    }
+
+    /** The writers in the reader's libraries, by name. */
+    suspend fun authors(token: String?): Authors = authorsFor(grant(token))
+    suspend fun displayAuthors(token: String?): Authors = authorsFor(displayGrant(token).second)
+
+    private suspend fun authorsFor(grant: Grant): Authors {
+        val view = readerView(grant)
+        if (view.ready) return Authors(withContext(Dispatchers.IO) {
+            // Where the reader is with each writer: books finished, and whether one is under way, for the reading-state chips.
+            val states = store.dataSource.connection.use { db -> readingStates(db, grant.id) }
+            val read = HashMap<Int, Int>(); val reading = HashSet<Int>()
+            catalog.writersOf(states.keys).forEach { (book, people) ->
+                val status = states[book]?.status ?: return@forEach
+                people.forEach { p -> if (status == "finished") read[p] = (read[p] ?: 0) + 1 else if (status == "reading") reading.add(p) }
+            }
+            catalog.authors(view.libraries.keys, view.age).map { a ->
+                val done = read[a.id] ?: 0
+                Author(a.id, a.name, a.books, a.series, a.cover, done,
+                    when { a.books in 1..done -> "finished"; a.id in reading || done > 0 -> "reading"; else -> "unread" })
+            }
+        })
+        val people = withUpstream(grant) { key, libraries, _ -> if (libraries.isEmpty()) emptyList() else kavita.writers(key) }
+        // A name with no letters is a tagging slip, such as an ISBN in the writer field.
+        return Authors(people.mapNotNull { p -> p.name?.trim()?.takeIf { n -> n.any { it.isLetter() } }?.let { Author(p.id, it) } }
+            .distinctBy { it.id }.sortedBy { it.name.lowercase() })
+    }
+
+    /** The reader's series: Kavita series with several books, or before the catalog is ready, the Kavita collections. */
+    suspend fun seriesGroups(token: String?): SeriesGroups = seriesFor(grant(token))
+    suspend fun displaySeries(token: String?): SeriesGroups = seriesFor(displayGrant(token).second)
+
+    private suspend fun seriesFor(grant: Grant): SeriesGroups {
+        catalogSeries(grant)?.let { return SeriesGroups(it) }
+        val collections = withUpstream(grant) { key, libraries, _ -> if (libraries.isEmpty()) emptyList() else kavita.collections(key) }
+        return SeriesGroups(collections.mapNotNull { c -> c.title?.trim()?.ifBlank { null }?.let { SeriesGroup(c.id, it, c.itemCount) } }
+            .sortedBy { it.name.lowercase() })
+    }
+
+    suspend fun profile(token: String?): ReaderProfile {
+        val grant = grant(token)
+        return ReaderProfile(grant.id, grant.name, "reader")
+    }
+
+    suspend fun readerCapabilities(token: String?): ReaderCapabilities {
+        val grant = grant(token)
+        return withUpstream(grant) { _, libraries, account ->
+            val available = libraries.isNotEmpty()
+            val reading = available && account.canDownload()
+            val current = withContext(Dispatchers.IO) { store.dataSource.connection.use { stillCurrent(it, grant) } }
+            if (!current) throw ReaderFailure("sign_in_required")
+            ReaderCapabilities(
+                canBrowse = true,
+                canRead = reading,
+                reason = if (reading) null else if (!available) "no_library_grants" else "download_denied",
+            )
+        }
+    }
+
+    /**
+     * A page of the reader's books: all of them, a search, or one writer's or one series' books.
+     * [filter] is Kavita's own writer or collection ID, as [authors] and [seriesGroups] list them.
+     */
+    suspend fun shelf(token: String?, ask: ShelfAsk, cursor: String?): Shelf {
+        val grant = grant(token)
+        return catalogShelf(grant, ask, cursor, "") ?: liveShelf(grant, ask, cursor, "")
+    }
+
+    /** The same shelf for a paired TV, which acts for the reader who paired it. */
+    suspend fun displayShelf(token: String?, cursor: String?, ask: ShelfAsk): Shelf {
+        val (device, grant) = displayGrant(token)
+        // A display has no reader session to bind its cursors to, so they are bound to the device.
+        val bound = "display/${device.id}/"
+        return catalogShelf(grant, ask, cursor, bound) ?: liveShelf(grant, ask, cursor, bound)
+    }
+
+    /** Before the reader's first catalog sync finishes: Kavita's own list, newest first, with what Kavita can filter. */
+    private suspend fun liveShelf(grant: Grant, ask: ShelfAsk, cursor: String?, bound: String): Shelf {
+        if (ask.series != null || ask.status != "all") {
+            val view = readerView(grant)
+            return Shelf(view.libraries.values.sorted(), emptyList(), null, 0, syncing = syncing(view))
+        }
+        val shelf = shelfFor(grant, ask.query, cursor, ask.author?.let { KavitaFilter.Writer(it) }, bound)
+        val sync = withContext(Dispatchers.IO) { catalog.syncState(grant.id) }
+        return shelf.copy(syncing = sync?.takeIf { it.running && it.seriesTotal > 0 && it.finishedAt == null }?.let { CatalogProgress(it.seriesDone, it.seriesTotal) })
+    }
+
+    private suspend fun shelfFor(grant: Grant, query: String, cursor: String?, filter: KavitaFilter?, bound: String = ""): Shelf {
+        // A cursor belongs to the list it came from: its search and its filter.
+        val scope = bound + (filter?.let { "$query|${it.field}:${it.id}" } ?: query)
+        val page = if (cursor == null) 1 else decodeCursor(cursor, grant, scope)
+        val upstream = withUpstream(grant) { key, libraries, _ ->
+            val offset = (page - 1) * pageSize
+            val result = when {
+                libraries.isEmpty() -> KavitaPage(emptyList(), false)
+                filter != null -> kavita.series(key, page, pageSize, filter)
+                query.isEmpty() -> kavita.series(key, page, pageSize)
+                else -> {
+                    val candidates = kavita.search(key, query).filter { it.libraryId in libraries }.drop(offset).take(pageSize + 1)
+                    KavitaPage(candidates.take(pageSize), candidates.size > pageSize)
+                }
+            }
+            val rows = result.rows.filter { it.libraryId in libraries }
+            Triple(libraries, rows, result.hasMore) to (result.total.takeIf { query.isEmpty() } to writersOf(key, rows.map { it.id }))
+        }
+        val authors = upstream.second.second
+        return withContext(Dispatchers.IO) {
+            val cards = store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val ids = upstream.first.second.map { row -> seriesId(db, row.id) }
+                // Progress is known only for books this server has prepared; the author also comes from Kavita.
+                val known = loadEditionSummaries(db, grant.id, ids)
+                upstream.first.second.mapIndexed { i, row ->
+                    val summary = known[ids[i]]
+                    ShelfBook(ids[i], row.name, upstream.first.first.getValue(row.libraryId), summary?.author ?: authors[row.id],
+                        summary?.progressPercent ?: 0)
+                }
+            }
+            val (libraries, _, more) = upstream.first
+            val total = upstream.second.first
+            if (total != null && filter == null && query.isEmpty() && cursor == null) {
+                try { wordperch.server.admin.ServerSettings.rememberCatalogTotal(store, total) } catch (_: java.sql.SQLException) {}
+            }
+            Shelf(libraries.values.sorted(), cards, if (more && page < 1000) encodeCursor(grant, scope, page + 1) else null, upstream.second.first)
+        }
+    }
+
+    // ---- The catalog: books, series and authors as Kavita has them ----
+
+    private data class ReaderView(val libraries: Map<Int, String>, val age: KavitaAgeRestriction?, val ready: Boolean, val sync: SyncState?)
+
+    private suspend fun readerView(grant: Grant): ReaderView = withUpstream(grant) { _, libraries, account ->
+        withContext(Dispatchers.IO) { ReaderView(libraries, account.ageRestriction, catalog.ready(grant.id), catalog.syncState(grant.id)) }
+    }
+
+    private fun syncing(view: ReaderView) = view.sync?.takeIf { it.running && it.seriesTotal > 0 && it.finishedAt == null }?.let { CatalogProgress(it.seriesDone, it.seriesTotal) }
+
+    private data class BookState(val status: String, val percent: Int, val recency: Long)
+
+    /**
+     * Where the reader is in every book they have started: WordPerch's own reading first, then their progress in
+     * Kavita's reader, so a book finished there is finished here too.
+     */
+    private fun readingStates(db: Connection, principal: String): Map<String, BookState> {
+        val started = db.prepareStatement("""
+            SELECT DISTINCT e.series_id FROM reading_checkpoint c JOIN reading_edition e ON e.id = c.edition_id WHERE c.principal_id = ?
+        """).use { it.setString(1, principal); it.executeQuery().use { r -> buildList { while (r.next()) add(r.getString(1)) } } }
+        val summaries = loadEditionSummaries(db, principal, started)
+        val states = HashMap<String, BookState>()
+        for ((id, p) in catalog.kavitaProgress(principal)) {
+            if (p.pages <= 0) continue
+            val percent = (p.pagesRead * 100 / p.pages).coerceIn(0, 100)
+            states[id] = BookState(if (p.pagesRead >= p.pages) "finished" else "reading", percent, 0)
+        }
+        for ((id, summary) in summaries) {
+            if (!summary.hasCheckpoint) continue
+            states[id] = BookState(if (summary.progressPercent >= 99) "finished" else "reading", summary.progressPercent, summary.recency)
+        }
+        // The reader's own word wins: a book they marked finished is finished.
+        for (id in ReaderAccountStore.marked(db, principal, "finished")) states[id] = BookState("finished", 100, states[id]?.recency ?: 0)
+        return states
+    }
+
+    private fun shelfBook(book: CatalogBook, libraries: Map<Int, String>, state: BookState?) = ShelfBook(
+        id = book.id, title = book.title, library = libraries[book.libraryId].orEmpty(), author = book.author,
+        progressPercent = state?.percent ?: 0, series = book.seriesName, seriesId = book.upstreamSeries.takeIf { book.seriesBooks > 1 },
+        number = book.number, year = book.year, status = state?.status ?: "unread",
+    )
+
+    /** A page of books from the catalog, or null while this reader has no catalog yet. */
+    private suspend fun catalogShelf(grant: Grant, ask: ShelfAsk, cursor: String?, bound: String): Shelf? {
+        val view = readerView(grant)
+        if (!view.ready) return null
+        val scope = bound + "catalog|" + listOf(ask.query, ask.author, ask.series, ask.status, ask.sort).joinToString("|")
+        val page = if (cursor == null) 1 else decodeCursor(cursor, grant, scope)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val states = readingStates(db, grant.id)
+                val reading = states.filterValues { it.status == "reading" }.keys
+                val finished = states.filterValues { it.status == "finished" }.keys
+                val base = BookQuery(text = ask.query, author = ask.author, series = ask.series, sort = ask.sort)
+                val libs = view.libraries.keys
+                val (rows, total) = when (ask.status) {
+                    // The books being read come most recent first, as Home has them.
+                    "reading" -> catalog.books(libs, view.age, base.copy(only = reading, limit = 1000)).let { (all, n) ->
+                        all.sortedByDescending { states[it.id]?.recency ?: 0 }.drop((page - 1) * pageSize).take(pageSize) to n
+                    }
+                    "finished" -> catalog.books(libs, view.age, base.copy(only = finished, offset = (page - 1) * pageSize, limit = pageSize))
+                    "unread" -> catalog.books(libs, view.age, base.copy(except = reading + finished, offset = (page - 1) * pageSize, limit = pageSize))
+                    else -> catalog.books(libs, view.age, base.copy(offset = (page - 1) * pageSize, limit = pageSize))
+                }
+                val counts = if (page == 1) {
+                    val all = if (ask.status == "all") total else catalog.books(libs, view.age, base.copy(limit = 0)).second
+                    val r = catalog.books(libs, view.age, base.copy(only = reading, limit = 0)).second
+                    val f = catalog.books(libs, view.age, base.copy(only = finished, limit = 0)).second
+                    ShelfCounts(all, r, (all - r - f).coerceAtLeast(0), f)
+                } else null
+                val more = page * pageSize < total && page < 1000
+                Shelf(view.libraries.values.sorted(), rows.map { shelfBook(it, view.libraries, states[it.id]) },
+                    if (more) encodeCursor(grant, scope, page + 1) else null, total, counts, syncing(view))
+            }
+        }
+    }
+
+    /** Kavita series with more than one book, with where the reader is in each. */
+    private suspend fun catalogSeries(grant: Grant): List<SeriesGroup>? {
+        val view = readerView(grant)
+        if (!view.ready) return null
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                val states = readingStates(db, grant.id)
+                val bySeries = catalog.seriesOf(states.keys)
+                catalog.series(view.libraries.keys, view.age).map { s ->
+                    val mine = bySeries.filterValues { it == s.id }.keys.mapNotNull { id -> states[id]?.let { id to it } }
+                    val read = mine.count { it.second.status == "finished" }
+                    val current = mine.filter { it.second.status == "reading" }.maxByOrNull { it.second.recency }
+                    SeriesGroup(s.id, s.name, s.books, s.author, current?.first ?: s.firstBook, s.firstYear, s.lastYear, read,
+                        when { read >= s.books -> "finished"; current != null || read > 0 -> "reading"; else -> "unread" })
+                }
+            }
+        }
+    }
+
+    suspend fun seriesDetail(token: String?, id: Int): SeriesDetail = seriesDetailFor(grant(token), id)
+    suspend fun displaySeriesDetail(token: String?, id: Int): SeriesDetail = seriesDetailFor(displayGrant(token).second, id)
+
+    private suspend fun seriesDetailFor(grant: Grant, id: Int): SeriesDetail {
+        val view = readerView(grant)
+        if (!view.ready) throw ReaderFailure("catalog_not_ready")
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                val states = readingStates(db, grant.id)
+                val (rows, _) = catalog.books(view.libraries.keys, view.age, BookQuery(series = id, sort = "series", limit = 500))
+                if (rows.isEmpty()) throw ReaderFailure("series_not_found")
+                val books = rows.map { shelfBook(it, view.libraries, states[it.id]) }
+                val author = rows.flatMap { it.writers }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+                val next = books.filter { it.status == "reading" }.maxByOrNull { states[it.id]?.recency ?: 0 }?.id
+                    ?: books.firstOrNull { it.status != "finished" }?.id
+                SeriesDetail(id, rows.first().seriesName ?: rows.first().title, author?.name, author?.id, books,
+                    rows.firstNotNullOfOrNull { it.summary }, rows.flatMap { it.genres }.distinct().take(5),
+                    rows.mapNotNull { it.year }.minOrNull(), rows.mapNotNull { it.year }.maxOrNull(), next, books.count { it.status == "finished" })
+            }
+        }
+    }
+
+    /*
+     * Reading lists (F-05). Kavita owns them: these read and change the reader's own lists in Kavita, with their
+     * own Kavita key, so they show in Kavita's reader too. A paired TV only reads them.
+     */
+    private fun upstreamOf(id: String): Pair<Int, Int> = store.dataSource.connection.use { db ->
+        db.prepareStatement("SELECT upstream_id, upstream_chapter FROM library_series WHERE id=? AND connection_id=?").use {
+            it.setString(1, id); it.setString(2, connection)
+            it.executeQuery().use { r -> if (r.next()) r.getInt(1) to r.getInt(2) else throw ReaderFailure("book_not_found") }
+        }
+    }
+
+    /** Whether a Kavita list item is this book: the same series and, for a book in a series of several, the same chapter. */
+    private fun KavitaReadingListItem.isBook(series: Int, chapter: Int) = seriesId == series && (chapter <= 0 || chapterId == chapter)
+
+    suspend fun readingLists(token: String?, bookId: String?, display: Boolean = false): ReadingLists {
+        val grant = if (display) displayGrant(token).second else grant(token)
+        val target = bookId?.let { withContext(Dispatchers.IO) { upstreamOf(it) } }
+        return withUpstream(grant) { key, _, _ ->
+            val lists = kavita.readingLists(key).sortedWith(compareBy({ it.promoted }, { it.title.lowercase() })).take(100)
+            ReadingLists(lists.map { l ->
+                val has = target != null && l.itemCount > 0 && kavita.readingListItems(key, l.id).any { it.isBook(target.first, target.second) }
+                ReadingListSummary(l.id, l.title, l.itemCount, l.promoted, has)
+            })
+        }
+    }
+
+    /** A reading list's books in Kavita's order, as WordPerch books the reader may open. */
+    suspend fun readingList(token: String?, id: Int, display: Boolean = false): ReadingListDetail {
+        val grant = if (display) displayGrant(token).second else grant(token)
+        val view = readerView(grant)
+        return withUpstream(grant) { key, libraries, account ->
+            val list = kavita.readingLists(key).firstOrNull { it.id == id } ?: throw ReaderFailure("list_not_found")
+            val items = kavita.readingListItems(key, id).sortedBy { it.order }
+            withContext(Dispatchers.IO) {
+                store.dataSource.connection.use { db ->
+                    val states = readingStates(db, grant.id)
+                    // Kavita lists books by series and chapter; WordPerch knows each book by either.
+                    val byPlace = HashMap<Pair<Int, Int>, String>()
+                    db.prepareStatement("SELECT id, upstream_id, upstream_chapter FROM library_series WHERE connection_id=?").use {
+                        it.setString(1, connection)
+                        it.executeQuery().use { r -> while (r.next()) byPlace[r.getInt(2) to r.getInt(3)] = r.getString(1) }
+                    }
+                    val books = items.mapNotNull { item -> byPlace[item.seriesId to item.chapterId] ?: byPlace[item.seriesId to 0] }.distinct()
+                        .mapNotNull { catalog.book(it) }.filter { catalog.allows(it, libraries.keys, account.ageRestriction) }
+                        .map { shelfBook(it, view.libraries, states[it.id]) }
+                    ReadingListDetail(list.id, list.title, books)
+                }
+            }
+        }
+    }
+
+    /** Adds a book to one of the reader's Kavita lists, or to a new list named [ReadingListAdd.title]. */
+    suspend fun addToReadingList(token: String?, bookId: String, input: ReadingListAdd): ReadingLists {
+        val grant = grant(token)
+        val title = input.title?.trim()?.takeIf { it.isNotEmpty() }
+        if ((input.listId == null) == (title == null) || (title != null && (title.length > 120 || title.any(Char::isISOControl)))) throw ReaderFailure("invalid_list")
+        withBook(grant, bookId) { _, _, _, _ -> Unit }
+        val (series, chapter) = withContext(Dispatchers.IO) { upstreamOf(bookId) }
+        withUpstream(grant) { key, _, _ ->
+            val list = input.listId ?: kavita.createReadingList(key, title!!).id
+            if (kavita.readingListItems(key, list).none { it.isBook(series, chapter) })
+                kavita.addToReadingList(key, list, series, chapter.takeIf { it > 0 })
+        }
+        return readingLists(token, bookId)
+    }
+
+    suspend fun removeFromReadingList(token: String?, bookId: String, listId: Int): ReadingLists {
+        val grant = grant(token)
+        val (series, chapter) = withContext(Dispatchers.IO) { upstreamOf(bookId) }
+        withUpstream(grant) { key, _, _ ->
+            kavita.readingListItems(key, listId).filter { it.isBook(series, chapter) }.forEach { kavita.removeFromReadingList(key, listId, it.id) }
+        }
+        return readingLists(token, bookId)
+    }
+
+    suspend fun authorDetail(token: String?, id: Int): AuthorDetail = authorDetailFor(grant(token), id)
+    suspend fun displayAuthorDetail(token: String?, id: Int): AuthorDetail = authorDetailFor(displayGrant(token).second, id)
+
+    private suspend fun authorDetailFor(grant: Grant, id: Int): AuthorDetail {
+        val view = readerView(grant)
+        if (!view.ready) throw ReaderFailure("catalog_not_ready")
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                val states = readingStates(db, grant.id)
+                val (rows, _) = catalog.books(view.libraries.keys, view.age, BookQuery(author = id, sort = "title", limit = 1000))
+                if (rows.isEmpty()) throw ReaderFailure("author_not_found")
+                // Series first, each in its own order, then single books by year.
+                val ordered = rows.sortedWith(compareBy<CatalogBook>({ it.seriesName == null }, { it.seriesName?.lowercase() }, { it.position },
+                    { it.year ?: Int.MAX_VALUE }, { it.title.lowercase() }))
+                val books = ordered.map { shelfBook(it, view.libraries, states[it.id]) }
+                val name = rows.first().writers.firstOrNull { it.id == id }?.name ?: rows.first().author.orEmpty()
+                AuthorDetail(id, name, books, books.count { it.status == "finished" }, books.count { it.status == "reading" },
+                    rows.mapNotNull { r -> r.upstreamSeries.takeIf { r.seriesBooks > 1 } }.distinct().size)
+            }
+        }
+    }
+
+    suspend fun search(token: String?, query: String): SearchResults = searchFor(grant(token), query)
+    suspend fun displaySearch(token: String?, query: String): SearchResults = searchFor(displayGrant(token).second, query)
+
+    /** Books, series and authors that match, the best book first. */
+    private suspend fun searchFor(grant: Grant, query: String): SearchResults {
+        val q = query.trim()
+        if (q.isEmpty()) return SearchResults(q)
+        val view = readerView(grant)
+        if (!view.ready) {
+            val shelf = shelfFor(grant, q, null, null)
+            return SearchResults(q, shelf.books.firstOrNull(), shelf.books)
+        }
+        val series = catalogSeries(grant).orEmpty().filter { it.name.contains(q, ignoreCase = true) || it.author?.contains(q, ignoreCase = true) == true }.take(8)
+        val (found, started) = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                val states = readingStates(db, grant.id)
+                val (rows, _) = catalog.books(view.libraries.keys, view.age, BookQuery(text = q, sort = "title", limit = 30))
+                val books = rows.map { shelfBook(it, view.libraries, states[it.id]) }
+                val authors = catalog.authors(view.libraries.keys, view.age).filter { it.name.contains(q, ignoreCase = true) }
+                    .sortedByDescending { it.books }.take(8).map { Author(it.id, it.name, it.books, it.series, it.cover) }
+                // Nothing matched: offer the nearest spelling among what this reader can see.
+                val suggestion = if (books.isEmpty() && series.isEmpty() && authors.isEmpty() && q.length >= 3) {
+                    val (all, _) = catalog.books(view.libraries.keys, view.age, BookQuery(sort = "title", limit = 5000))
+                    nearestSpelling(q, all.flatMap { listOfNotNull(it.title, it.author, it.seriesName) })
+                } else null
+                SearchResults(q, books.firstOrNull(), books, series, authors, suggestion) to
+                    states.filterValues { it.status != "unread" }.entries.sortedByDescending { it.value.recency }.map { it.key }
+            }
+        }
+        return found.copy(people = peopleNamed(grant, q, started))
+    }
+
+    /**
+     * People and places whose names match, from the books this reader has started, each counted only up to
+     * where they are in that book (F-04): someone met past their place is left out, and so is their count.
+     */
+    private suspend fun peopleNamed(grant: Grant, q: String, started: List<String>): List<PersonResult> {
+        if (q.length < 3) return emptyList()
+        val hits = mutableListOf<PersonResult>()
+        for (id in started.take(6)) {
+            val found = runCatching {
+                val title = withBook(grant, id) { _, row, _, _ -> row.name }
+                val scope = readScope(grant, id)
+                withContext(Dispatchers.Default) { peopleMatching(scope, q, id, title) }
+            }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else emptyList() }
+            hits += found
+        }
+        return hits.sortedByDescending { it.mentions }.take(8)
+    }
+
+    /** The catalog's facts about one book, for its detail page: its series and what Kavita read from its file. */
+    private suspend fun catalogFacts(grant: Grant, id: String): Pair<CatalogBook, List<ShelfBook>>? {
+        val book = withContext(Dispatchers.IO) { catalog.book(id) } ?: return null
+        if (book.seriesBooks <= 1) return book to emptyList()
+        val view = readerView(grant)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                val states = readingStates(db, grant.id)
+                val (rows, _) = catalog.books(view.libraries.keys, view.age, BookQuery(series = book.upstreamSeries, sort = "series", limit = 500))
+                book to rows.map { shelfBook(it, view.libraries, states[it.id]) }
+            }
+        }
+    }
+
+    private fun cursorContext(grant: Grant, query: String) =
+        "catalog/$connection/${grant.id}/${grant.sessionVerifier?.toHexString() ?: "display"}/$query".encodeToByteArray()
+
+    private fun encodeCursor(grant: Grant, query: String, page: Int): String {
+        val deadline = clock.instant().epochSecond + 15 * 60
+        return Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(cipher.encrypt("$page:$deadline".encodeToByteArray(), cursorContext(grant, query)))
+    }
+
+    private fun decodeCursor(value: String, grant: Grant, query: String): Int {
+        if (!value.matches(Regex("[A-Za-z0-9_-]{24,200}"))) throw ReaderFailure("invalid_catalog_cursor")
+        val bytes = try {
+            cipher.decrypt(Base64.getUrlDecoder().decode(value), cursorContext(grant, query))
+        } catch (_: GeneralSecurityException) {
+            throw ReaderFailure("invalid_catalog_cursor")
+        } catch (_: IllegalArgumentException) {
+            throw ReaderFailure("invalid_catalog_cursor")
+        }
+        val text = bytes.decodeToString()
+        val page = text.substringBefore(':').toIntOrNull()
+        val deadline = text.substringAfter(':').toLongOrNull()
+        if (page == null || page !in 2..1000 || deadline == null || deadline <= clock.instant().epochSecond) {
+            throw ReaderFailure("invalid_catalog_cursor")
+        }
+        return page
+    }
+
+    /** One book with the reader's place in it, from WordPerch or Kavita, so its page can offer "Resume". */
+    suspend fun detail(token: String?, id: String): ShelfBook {
+        val grant = grant(token)
+        val book = withBook(grant, id) { _, row, label, _ -> ShelfBook(id, row.name, label) }
+        val (facts, state) = withContext(Dispatchers.IO) {
+            catalog.book(id) to store.dataSource.connection.use { db -> readingStates(db, grant.id)[id] }
+        }
+        return book.copy(author = book.author ?: facts?.author, progressPercent = state?.percent ?: 0, status = state?.status ?: "unread")
+    }
+
+    suspend fun cover(token: String?, id: String): Cover = withBook(token, id) { key, row, _, _ ->
+        kavita.cover(key, row.id, row.chapter)
+    }.also { showOnWall(id, it) }
+
+    /** Keeps an opened cover for the sign-in wall, unless the owner turned the wall off. Never fails the cover. */
+    private suspend fun showOnWall(id: String, cover: Cover) = withContext(Dispatchers.IO) {
+        try {
+            if (wordperch.server.admin.ServerSettings.signInCovers(store)) showcase.remember(id, cover)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+        }
+    }
+
+    suspend fun prepare(token: String?, id: String): ReadingCopy = prepareForGrant(grant(token), id)
+
+    private suspend fun prepareForGrant(grant: Grant, id: String): ReadingCopy {
+        val staged = withBook(grant, id) { key, row, _, account ->
+            if (!account.canDownload()) throw ReaderFailure("download_denied")
+            val files = kavita.files(key, row.id)
+            // A book is one Kavita chapter. Chapter 0 is a series' only book; an ID from before the catalog that names
+            // a series with several books reads its first until the catalog gives each book its own ID.
+            val pick = when {
+                row.chapter > 0 -> files.firstOrNull { it.id == row.chapter } ?: throw ReaderFailure("book_not_found")
+                files.isEmpty() -> throw ReaderFailure("edition_selection_required")
+                else -> files.first()
+            }
+            val title = row.name
+            withContext(Dispatchers.IO) {
+                val path = Files.createTempFile(staging, "epub-", ".part")
+                try {
+                    val digest = kavita.acquire(key, pick.id, path)
+                    val publication = Epub.readPublication(path)
+                    val originals = Files.createDirectories(staging.resolve("originals"))
+                    FileChannel.open(path, WRITE).use { it.force(true) }
+                    // The same content digest always names the same verified bytes.
+                    Files.move(path, originals.resolve("$digest.epub"), ATOMIC_MOVE)
+                    Triple(digest, title, publication)
+                } finally {
+                    // A cancelled client still releases its private temporary bytes.
+                    withContext(NonCancellable + Dispatchers.IO) { Files.deleteIfExists(path) }
+                }
+            }
+        }
+        val blockDescriptors = withContext(Dispatchers.Default) { readingBlocks(staged.third.resources) }
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val textVersion = "wp-epub-text-1"
+                db.prepareStatement("INSERT OR IGNORE INTO reading_edition VALUES(?,?,?,?)").use {
+                    it.setString(1, UUID.randomUUID().toString())
+                    it.setString(2, id)
+                    it.setString(3, staged.first)
+                    it.setString(4, textVersion)
+                    it.executeUpdate()
+                }
+                val edition = db.prepareStatement("""
+                    SELECT id FROM reading_edition WHERE series_id=? AND source_sha256=? AND text_version=?
+                """).use {
+                    it.setString(1, id)
+                    it.setString(2, staged.first)
+                    it.setString(3, textVersion)
+                    it.executeQuery().use { rows -> check(rows.next()); rows.getString(1) }
+                }
+                db.prepareStatement("INSERT OR IGNORE INTO reading_resource VALUES(?,?,?,?)").use { insert ->
+                    for (resource in staged.third.resources) {
+                        insert.setString(1, edition)
+                        insert.setString(2, resource.href)
+                        insert.setString(3, resource.text)
+                        insert.setString(4, resource.textSha256)
+                        insert.addBatch()
+                    }
+                    insert.executeBatch()
+                }
+                db.prepareStatement("INSERT OR IGNORE INTO reading_block VALUES(?,?,?,?,?,?,?)").use { insert ->
+                    for (block in blockDescriptors) {
+                        insert.setString(1, edition)
+                        insert.setString(2, block.id)
+                        insert.setString(3, block.href)
+                        insert.setInt(4, block.spineIndex)
+                        insert.setInt(5, block.start)
+                        insert.setInt(6, block.end)
+                        insert.setString(7, block.sha256)
+                        insert.addBatch()
+                    }
+                    insert.executeBatch()
+                }
+                db.prepareStatement("INSERT OR IGNORE INTO edition_metadata VALUES(?,?)").use {
+                    it.setString(1, edition)
+                    it.setString(2, Json.encodeToString(staged.third.metadata))
+                    it.executeUpdate()
+                }
+                // A replaced file: the reader's notes follow their passages into it, or wait for them to review.
+                NoteCarryOver.carryOver(db, grant.id, id, edition, clock.instant().epochSecond)
+                NoteCarryOver.carryPlaces(db, grant.id, id, edition)
+                ReadingCopy(edition, staged.second, staged.first, textVersion)
+            }
+        }
+    }
+
+    /** Chapters' markup, kept for the books read lately: a book's chapters are asked for again and again. */
+    private val markups = object : LinkedHashMap<String, ChapterMarkup>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ChapterMarkup>) = size > 400
+    }
+
+    /** The prepared book's file, for a reader who may read [edition]; named by the digest it was checked against. */
+    private suspend fun preparedFile(token: String?, edition: String, display: Boolean = false): Pair<String, Path> {
+        // A paired TV reads its reader's books with the TV's own token.
+        val grant = if (display) displayGrant(token).second else grant(token)
+        val digest = withEdition(grant, edition) { db, _ ->
+            db.prepareStatement("SELECT source_sha256 FROM reading_edition WHERE id=?").use {
+                it.setString(1, edition)
+                it.executeQuery().use { rows -> check(rows.next()); rows.getString(1) }
+            }
+        }
+        check(digest.matches(Regex("[a-f0-9]{64}")))
+        val path = staging.resolve("originals").resolve("$digest.epub")
+        if (!withContext(Dispatchers.IO) { Files.isRegularFile(path, NOFOLLOW_LINKS) }) throw ReaderFailure("edition_requires_prepare")
+        return digest to path
+    }
+
+    /** Headings, emphasis, notes and pictures in one chapter (rich typography); the text itself is unchanged. */
+    suspend fun markup(token: String?, edition: String, href: String, display: Boolean = false): ChapterMarkup {
+        val (digest, path) = preparedFile(token, edition, display)
+        val key = "$digest\n$href"
+        synchronized(markups) { markups[key] }?.let { return it }
+        val found = withContext(Dispatchers.IO) { ChapterMarkup(href, Epub.markup(path, href)) }
+        synchronized(markups) { markups[key] = found }
+        return found
+    }
+
+    /** A picture from the book, when the book lists it as one. */
+    suspend fun image(token: String?, edition: String, entry: String, display: Boolean = false): Pair<ByteArray, String> {
+        val (_, path) = preparedFile(token, edition, display)
+        return withContext(Dispatchers.IO) { Epub.image(path, entry) } ?: throw ReaderFailure("image_not_found")
+    }
+
+    suspend fun original(token: String?, edition: String): OriginalEpub {
+        val digest = withEdition(token, edition) { db, _ ->
+            db.prepareStatement("SELECT source_sha256 FROM reading_edition WHERE id=?").use {
+                it.setString(1, edition)
+                it.executeQuery().use { rows -> check(rows.next()); rows.getString(1) }
+            }
+        }
+        check(digest.matches(Regex("[a-f0-9]{64}")))
+        return withContext(Dispatchers.IO) {
+            val path = staging.resolve("originals").resolve("$digest.epub")
+            if (!Files.isRegularFile(path, NOFOLLOW_LINKS)) throw ReaderFailure("edition_requires_prepare")
+            val size = Files.size(path)
+            if (size !in 1..MAX_EPUB_BYTES) throw ReaderFailure("edition_requires_prepare")
+            val checksum = MessageDigest.getInstance("SHA-256")
+            DigestInputStream(Files.newInputStream(path), checksum).use { bytes ->
+                var total = 0L
+                val buffer = ByteArray(32 * 1024)
+                while (total <= size) {
+                    val count = bytes.read(buffer)
+                    if (count < 0) break
+                    total += count
+                }
+                if (total != size) {
+                    throw ReaderFailure("edition_requires_prepare")
+                }
+            }
+            if (checksum.digest().toHexString() != digest) throw ReaderFailure("edition_requires_prepare")
+            OriginalEpub(path, digest)
+        }
+    }
+
+    suspend fun manifest(token: String?, edition: String): ReadingManifest = withEdition(token, edition) { db, _ ->
+        val identity = db.prepareStatement("SELECT source_sha256,text_version FROM reading_edition WHERE id=?").use {
+            it.setString(1, edition)
+            it.executeQuery().use { rows -> check(rows.next()); rows.getString(1) to rows.getString(2) }
+        }
+        val blocks = db.prepareStatement("""
+            SELECT id,href,spine_index,start_utf16,end_utf16,sha256 FROM reading_block
+            WHERE edition_id=? ORDER BY spine_index,start_utf16
+        """).use {
+            it.setString(1, edition)
+            it.executeQuery().use { rows ->
+                buildList {
+                    while (rows.next()) add(BlockDescriptor(rows.getString(1), rows.getString(2), rows.getInt(3),
+                        rows.getInt(4), rows.getInt(5), rows.getString(6)))
+                }
+            }
+        }
+        if (blocks.isEmpty()) throw ReaderFailure("edition_requires_prepare")
+        ReadingManifest(edition, identity.first, identity.second, blocks)
+    }
+
+    suspend fun block(token: String?, edition: String, id: String): TextBlock = withEdition(token, edition) { db, _ ->
+        db.prepareStatement("""
+            SELECT b.id,b.href,b.spine_index,b.start_utf16,b.end_utf16,b.sha256,r.text
+            FROM reading_block b JOIN reading_resource r ON r.edition_id=b.edition_id AND r.href=b.href
+            WHERE b.edition_id=? AND b.id=?
+        """).use {
+            it.setString(1, edition)
+            it.setString(2, id)
+            it.executeQuery().use { rows ->
+                if (!rows.next()) throw ReaderFailure("book_not_found")
+                val descriptor = BlockDescriptor(rows.getString(1), rows.getString(2), rows.getInt(3),
+                    rows.getInt(4), rows.getInt(5), rows.getString(6))
+                val text = rows.getString(7).substring(descriptor.start, descriptor.end)
+                check(sha256(text.encodeToByteArray()) == descriptor.sha256) { "Stored block digest mismatch." }
+                TextBlock(descriptor, text)
+            }
+        }
+    }
+
+    suspend fun editionMetadata(token: String?, edition: String): PublicationMetadata? =
+        withEdition(token, edition) { db, _ ->
+            publicationPackage(db, edition)?.publication
+        }
+
+    suspend fun exportPublicationMetadata(token: String?, edition: String): PublicationMetadataExport? =
+        withEdition(token, edition) { db, _ -> publicationPackage(db, edition) }
+
+    private fun publicationPackage(db: Connection, edition: String): PublicationMetadataExport? =
+        db.prepareStatement("""
+            SELECT e.source_sha256,e.text_version,m.fields FROM reading_edition e
+            JOIN edition_metadata m ON m.edition_id=e.id WHERE e.id=?
+        """).use {
+            it.setString(1, edition)
+            it.executeQuery().use { rows ->
+                if (rows.next()) PublicationMetadataExport("wordperch-publication-v1", rows.getString(1), rows.getString(2),
+                    Json.decodeFromString<PublicationMetadata>(rows.getString(3))) else null
+            }
+        }
+
+    suspend fun readCheckpoint(token: String?, edition: String): Checkpoint? {
+        val grant = grant(token)
+        val book = withContext(Dispatchers.IO) { store.dataSource.connection.use { db -> bookOfEdition(db, edition) } }
+        val live = book?.let { kavitaLive(grant, it) }
+        return withEdition(grant, edition) { db, user ->
+            val ours = checkpoint(db, user, edition)
+            val place = openingPlace(db, user, edition, live) ?: return@withEdition ours
+            // Kavita's place carries this device's revision, so the next save still checks it.
+            if (ours != null && ours.href == place.href && ours.offset == place.offset) ours
+            else Checkpoint(place.href, place.offset, ours?.revision ?: 0)
+        }
+    }
+
+    /** Kavita's live position in a book, read from Kavita now; null when it has none or can't be reached. */
+    private suspend fun kavitaLive(grant: Grant, book: String): KavitaReaderProgress? = try {
+        val chapter = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                db.prepareStatement("SELECT upstream_chapter FROM library_series WHERE id=? AND connection_id=?").use {
+                    it.setString(1, book)
+                    it.setString(2, connection)
+                    it.executeQuery().use { rows -> if (rows.next()) rows.getInt(1).takeIf { c -> c > 0 } else null }
+                }
+            }
+        }
+            // A book the catalog knows but the reader hasn't prepared has its Kavita chapter there.
+            ?: withContext(Dispatchers.IO) { catalog.book(book)?.upstreamChapter?.takeIf { it > 0 } }
+        chapter?.let { c -> withBook(grant, book) { key, _, _, _ -> kavita.readerProgress(key, c) } }
+    } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+
+    /** Kavita's place in an edition: the synced page, brought up to date and to the paragraph by [live]. */
+    private fun kavitaPlaceIn(db: Connection, principal: String, edition: String, hrefs: List<String>, live: KavitaReaderProgress?): ReadPlace? {
+        val book = bookOfEdition(db, edition) ?: return null
+        val stored = kavitaProgressFor(principal, book)
+        val progress = if (live != null && live.pageNum > 0) KavitaProgress(live.pageNum, stored?.pages ?: hrefs.size, live.lastModifiedUtc ?: stored?.lastReadAt)
+        else stored
+        val place = kavitaPlace(hrefs, progress) ?: return null
+        if (place.whole || live?.bookScrollId.isNullOrBlank() || live?.pageNum != progress?.pagesRead) return place
+        val text = db.prepareStatement("SELECT text FROM reading_resource WHERE edition_id=? AND href=?").use {
+            it.setString(1, edition)
+            it.setString(2, place.href)
+            it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+        } ?: return place
+        return place.copy(offset = anchorOffset(text, live?.bookScrollId))
+    }
+
+    /** Kavita's progress for this reader in a book, when the catalog has it. */
+    private fun kavitaProgressFor(principal: String, book: String): KavitaProgress? = try {
+        if (catalog.ready(principal)) catalog.kavitaProgress(principal)[book] else null
+    } catch (_: Exception) { null }
+
+    /** Where to open an edition: the place saved most recently, here or in Kavita's reader. */
+    private fun openingPlace(db: Connection, principal: String, edition: String, live: KavitaReaderProgress?): ReadPlace? {
+        val hrefs = sectionHrefs(db, edition)
+        return latestPlace(hrefs, ourPlace(db, principal, edition), kavitaPlaceIn(db, principal, edition, hrefs, live))
+    }
+
+    /** How far the reader has read an edition in either reader, so answers stop there. */
+    suspend fun writeCheckpoint(token: String?, edition: String, principal: String, operation: String, expected: Int,
+                                request: CheckpointRequest): CheckpointWrite {
+        val grant = grant(token)
+        if (grant.id != principal) throw ReaderFailure("checkpoint_reader_changed")
+        return withEdition(grant, edition) { db, user ->
+            saveCheckpoint(db, user, edition, operation, expected, request)
+        }
+    }
+
+    suspend fun sendDisplayReading(token: String?, edition: String, input: DisplayReadingInput): DisplayRevision {
+        val grant = grant(token)
+        return withNamedEdition(grant, edition) { db, user, title ->
+            shareReading(db, user, edition, title, grant.session, input, clock.instant().epochSecond)
+        }
+    }
+
+    suspend fun updateDisplayReading(token: String?, edition: String, input: DisplayCommand): DisplayRevision {
+        val grant = grant(token)
+        return withEdition(grant, edition) { db, user ->
+            applyDisplayCommand(db, user, edition, grant.session, input, clock.instant().epochSecond)
+        }
+    }
+
+    suspend fun readDisplay(token: String): DisplayReading? {
+        val attachment = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db -> displayAttachment(db, token, clock.instant().epochSecond) }
+        } ?: return null
+        val grant = grantForDigest(attachment.readerSession)
+        return withEdition(grant, attachment.edition) { db, _ ->
+            val current = displayAttachment(db, token, clock.instant().epochSecond) ?: return@withEdition null
+            if (current.edition != attachment.edition || !current.readerSession.contentEquals(attachment.readerSession))
+                return@withEdition null
+            DisplayReading(current.title, displayWord(db, current.edition, current.href, current.offset), current.revision)
+        }
+    }
+
+    private suspend fun displayGrant(token: String?): Pair<DisplayDevice, Grant> {
+        if (token == null || !Regex("[A-Za-z0-9_-]{43}").matches(token)) throw ReaderFailure("sign_in_required")
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                val now = clock.instant().epochSecond
+                db.prepareStatement("""
+                    SELECT d.id, d.name, d.expires_at, r.id, r.upstream_id, r.name, r.key_ciphertext, r.upstream_created_utc
+                    FROM display_device d
+                    JOIN library_reader r ON r.id = d.principal_id
+                    JOIN library_active_source a ON a.connection_id = r.connection_id
+                    WHERE d.verifier = ? AND d.expires_at > ? AND r.active = 1 AND a.connection_id = ?
+                """).use {
+                    it.setBytes(1, verifier(token))
+                    it.setLong(2, now)
+                    it.setString(3, connection)
+                    it.executeQuery().use { rows ->
+                        if (!rows.next()) throw ReaderFailure("sign_in_required")
+                        val device = DisplayDevice(rows.getString(1), rows.getString(2), rows.getLong(3))
+                        val grant = Grant(rows.getString(4), rows.getInt(5), rows.getString(6), rows.getBytes(7), null, rows.getString(8))
+                        device to grant
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun displayHome(token: String?, query: String): DisplayCinemaHome {
+        val (device, grant) = displayGrant(token)
+        return home(grant, query, device)
+    }
+
+    /** The same home a paired TV shows, for a signed-in reader on a phone, tablet or the web. */
+    suspend fun readerHome(token: String?, query: String): DisplayCinemaHome = home(grant(token), query, null)
+
+    private suspend fun home(grant: Grant, query: String, device: DisplayDevice?): DisplayCinemaHome {
+        val trimmed = query.trim()
+        // Books the reader has a place in, wherever they fall in the library's own order.
+        val inProgress = if (trimmed.isNotEmpty()) emptyList() else withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                db.prepareStatement("""
+                    SELECT s.upstream_id FROM reading_checkpoint c
+                    JOIN reading_edition e ON e.id = c.edition_id
+                    JOIN library_series s ON s.id = e.series_id
+                    WHERE c.principal_id = ? AND s.connection_id = ?
+                    GROUP BY s.upstream_id ORDER BY MAX(c.rowid) DESC LIMIT 12
+                """).use {
+                    it.setString(1, grant.id)
+                    it.setString(2, connection)
+                    it.executeQuery().use { rows -> buildList { while (rows.next()) add(rows.getInt(1)) } }
+                }
+            }
+        }
+        val (upstream, authors, ageOf) = withUpstream(grant) { key, libraries, account ->
+            val rows = when {
+                libraries.isEmpty() -> emptyList()
+                trimmed.isEmpty() -> {
+                    val recent = kavita.series(key, 1, 48).rows.filter { it.libraryId in libraries }
+                    val missing = inProgress.filter { id -> recent.none { it.id == id } }.mapNotNull { id ->
+                        try { kavita.detail(key, id) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+                    }.filter { it.libraryId in libraries }
+                    missing + recent
+                }
+                else -> kavita.search(key, trimmed).filter { it.libraryId in libraries }.take(48)
+            }
+            Triple(Triple(libraries, rows, account.canDownload()), writersOf(key, rows.map { it.id }), account.ageRestriction)
+        }
+        // Books being read in Kavita's own reader count as being read here too, latest first.
+        val elsewhere = if (trimmed.isNotEmpty()) emptyList() else withContext(Dispatchers.IO) {
+            if (!catalog.ready(grant.id)) return@withContext emptyList()
+            catalog.kavitaProgress(grant.id).entries
+                .filter { (_, p) -> p.pages > 0 && p.pagesRead < p.pages }
+                .sortedByDescending { it.value.lastReadAt.orEmpty() }
+                .mapNotNull { (id, p) -> catalog.book(id)?.takeIf { catalog.allows(it, upstream.first.keys, ageOf) }?.let { it to p.pagesRead * 100 / p.pages } }
+        }
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                // A Kavita series of several books stands for each of its books, in series order, once the catalog knows them.
+                val ready = catalog.ready(grant.id)
+                val paired = upstream.second.flatMap { row ->
+                    val first = seriesId(db, row.id)
+                    val all = if (!ready) emptyList() else catalog.books(upstream.first.keys, ageOf, BookQuery(series = row.id, sort = "series", limit = 60)).first.map { it.id }
+                    (if (all.size > 1) all else listOf(first)).map { it to row }
+                }.distinctBy { it.first }
+                val summaries = loadEditionSummaries(db, grant.id, paired.map { it.first })
+                val books = paired.map { (sid, row) ->
+                    // Each book under its own title, not the series'.
+                    val title = catalog.book(sid)?.title?.takeIf { it.isNotBlank() } ?: row.name
+                    val book = cinemaBook(sid, title, upstream.first.getValue(row.libraryId), summaries[sid], coverPath(sid, device))
+                    if (book.author == null) book.copy(author = authors[row.id]) else book
+                }
+                // Books read here and books read in Kavita's own reader, latest first by when each was last read.
+                val kavitaRead = if (trimmed.isNotEmpty() || !catalog.ready(grant.id)) emptyMap()
+                    else runCatching { catalog.kavitaProgress(grant.id) }.getOrDefault(emptyMap())
+                // Where a book was read last in Kavita's own reader, Home shows that place, as opening the book does.
+                fun newerInKavita(book: DisplayCinemaBook): DisplayCinemaBook {
+                    val s = summaries[book.id] ?: return book
+                    val p = kavitaRead[book.id]?.takeIf { it.pages > 0 && kavitaTime(it.lastReadAt) > (s.savedAt ?: 0L) } ?: return book
+                    val place = kavitaPlace(sectionHrefs(db, s.editionId), p) ?: return book
+                    val at = readingPosition(db, s.editionId, place.href, 0)
+                    return book.copy(sectionHref = place.href, chapter = at.chapter, chapters = at.chapters, minutesLeft = at.minutesLeft,
+                        minutes = at.minutes, progressPercent = at.percent.coerceIn(1, 99))
+                }
+                val started = books.filter { summaries[it.id]?.hasCheckpoint == true && it.progressPercent < 100 }
+                    .map { newerInKavita(it) to maxOf(summaries[it.id]?.savedAt ?: 0L, kavitaTime(kavitaRead[it.id]?.lastReadAt)) }
+                val kavitaOnly = elsewhere.filter { (b, _) -> started.none { it.first.id == b.id } }.map { (b, percent) ->
+                    val summary = summaries[b.id]
+                    var book = cinemaBook(b.id, b.title, upstream.first[b.libraryId].orEmpty(), summary, coverPath(b.id, device))
+                        .copy(author = b.author, progressPercent = percent.coerceIn(1, 99))
+                    // With a prepared copy, Kavita's page names the chapter and the time left.
+                    summary?.let { s ->
+                        kavitaPlace(sectionHrefs(db, s.editionId), kavitaRead[b.id])?.let { place ->
+                            val at = readingPosition(db, s.editionId, place.href, 0)
+                            book = book.copy(sectionHref = place.href, chapter = at.chapter, chapters = at.chapters,
+                                minutesLeft = at.minutesLeft, minutes = at.minutes, progressPercent = at.percent.coerceIn(1, 99))
+                        }
+                    }
+                    book to kavitaTime(kavitaRead[b.id]?.lastReadAt)
+                }
+                // Positions saved before times were kept sort after dated ones, in their saved order.
+                // Books the reader finished or hid from Home stay off it.
+                val leaveOff = ReaderAccountStore.marked(db, grant.id, "finished").toSet() + ReaderAccountStore.marked(db, grant.id, "hidden")
+                val reading = (started + kavitaOnly).sortedWith(compareByDescending<Pair<DisplayCinemaBook, Long>> { it.second }
+                    .thenByDescending { summaries[it.first.id]?.recency ?: 0L }).map { it.first }.filter { it.id !in leaveOff }
+                // Up next: the books the reader queued, newest first, that they haven't started.
+                val upNext = ReaderAccountStore.marked(db, grant.id, "next").filter { id -> reading.none { it.id == id } }.take(12).mapNotNull { id ->
+                    books.firstOrNull { it.id == id } ?: catalog.book(id)?.let { b ->
+                        cinemaBook(b.id, b.title, upstream.first[b.libraryId].orEmpty(), summaries[b.id], coverPath(b.id, device)).copy(author = b.author)
+                    }
+                }
+                val hidden = if (trimmed.isEmpty()) ReaderAccountStore.marked(db, grant.id, "hidden").toSet() else emptySet()
+                // With nothing in progress, the hero is the next book the reader queued, then the newest; the rails below
+                // never repeat it.
+                val featured = reading.firstOrNull() ?: upNext.firstOrNull() ?: books.firstOrNull { it.id !in hidden && it.id !in leaveOff }
+                val catchUp = featured?.takeIf { it.editionId != null }?.let { catchUpFor(loadBookDetail(db, grant.id, it, upstream.third)) }.orEmpty()
+                val presentation = device?.let { d ->
+                    readDisplayPresentation(db, grant.id, d.id)?.let { acknowledgeDisplayPresentation(db, d.id, grant.id, it.revision) }
+                }
+                DisplayCinemaHome(
+                    deviceName = device?.name,
+                    readerName = grant.name,
+                    canRead = upstream.third,
+                    featured = featured,
+                    books = books.filter { it.id !in hidden },
+                    notes = loadDisplayNotes(db, grant.id),
+                    boards = loadDisplayBoards(db, grant.id),
+                    presentation = presentation,
+                    reading = reading.filter { it.id != featured?.id },
+                    upNext = upNext.filter { it.id != featured?.id },
+                    catchUp = catchUp,
+                    passage = featured?.let { summaries[it.id] }?.takeIf { it.hasCheckpoint && it.sectionHref == featured.sectionHref }?.let { s ->
+                        passageAt(db, s.editionId, s.sectionHref!!, s.offset)?.let { DisplayPassage(it, s.position?.chapter) }
+                    },
+                )
+            }
+        }
+    }
+
+    /**
+     * The first writer of each series, from Kavita's series metadata. Kept for six hours, since a list
+     * page would otherwise ask Kavita once per book. A lookup that fails leaves the author out and is
+     * tried again next time. Callers pass only series the reader's libraries contain.
+     */
+    private suspend fun writersOf(key: String, ids: List<Int>): Map<Int, String?> = coroutineScope {
+        val now = clock.millis()
+        val gate = Semaphore(6)
+        ids.distinct().map { id ->
+            async {
+                val cached = writers[id]?.takeIf { now - it.first < 6 * 60 * 60 * 1000L }
+                id to (cached?.second ?: if (cached != null) null else gate.withPermit {
+                    try {
+                        kavita.metadata(key, id).writers.firstNotNullOfOrNull { (it.name ?: it.title)?.trim()?.ifBlank { null } }
+                            .also { writers[id] = now to it }
+                    } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+                })
+            }
+        }.awaitAll().toMap()
+    }
+
+    private fun aboutOf(book: CatalogBook) = DisplayBookAbout(
+        summary = book.summary, genres = book.genres.take(4), year = book.year, writers = book.writers.map { it.name }.take(4),
+        language = book.language, isbn = book.isbn, pages = book.pages.takeIf { it > 0 }, words = book.wordCount.takeIf { it > 0 },
+    )
+
+    private fun aboutOf(meta: KavitaMetadata): DisplayBookAbout? {
+        val summary = meta.summary?.let { Catalog.plainText(it) }?.take(1200)?.ifBlank { null }
+        val genres = meta.genres.mapNotNull { Catalog.genreName(it.title ?: it.name) }.distinctBy { it.lowercase() }.take(4)
+        val writers = meta.writers.mapNotNull { (it.name ?: it.title)?.trim()?.ifBlank { null } }.take(4)
+        val year = meta.releaseYear.takeIf { it in 1..9999 }
+        return DisplayBookAbout(summary, genres, year, writers).takeIf { summary != null || genres.isNotEmpty() || year != null || writers.isNotEmpty() }
+    }
+
+    private fun coverPath(id: String, device: DisplayDevice?) = if (device != null) "display/covers/$id" else "books/$id/cover"
+
+    suspend fun displayCover(token: String?, id: String): Cover {
+        val (_, grant) = displayGrant(token)
+        return withBook(grant, id) { key, row, _, _ -> kavita.cover(key, row.id, row.chapter) }.also { showOnWall(id, it) }
+    }
+
+    /** The reader a paired display acts for. */
+    suspend fun displayReader(token: String?): ReaderProfile {
+        val (_, grant) = displayGrant(token)
+        return ReaderProfile(grant.id, grant.name, "reader")
+    }
+
+    /** A book's title as the reader behind a paired display may see it. */
+    suspend fun displayBookTitle(token: String?, id: String): String {
+        val (_, grant) = displayGrant(token)
+        return withBook(grant, id) { _, row, _, _ -> row.name }
+    }
+
+    suspend fun displayBookDetail(token: String?, id: String): DisplayBookDetail {
+        val (device, grant) = displayGrant(token)
+        return bookDetail(grant, id, device)
+    }
+
+    /** The reader's highlights and notes in one book, in reading order. */
+    suspend fun bookNotes(token: String?, id: String): ReaderNotes {
+        val grant = grant(token)
+        withBook(grant, id) { _, _, _, _ -> }
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                ReaderNotes(ReaderNoteStore.forBook(db, grant.id, id))
+            }
+        }
+    }
+
+    /** Keeps a highlight, with the reader's words if they wrote any, on their copy of the book. */
+    /** How long a section of an edition is, in UTF-16 units, or null when the edition has no such section. */
+    private fun sectionLength(db: java.sql.Connection, edition: String, href: String): Int? =
+        db.prepareStatement("SELECT text FROM reading_resource WHERE edition_id=? AND href=?").use {
+            it.setString(1, edition); it.setString(2, href); it.executeQuery().use { r -> if (r.next()) r.getString(1).orEmpty().length else null }
+        }
+
+    suspend fun addNote(token: String?, id: String, input: ReaderNoteInput, display: Boolean = false): ReaderNote {
+        ReaderNoteStore.validate(input)
+        val grant = if (display) displayGrant(token).second else grant(token)
+        withBook(grant, id) { _, _, _, _ -> }
+        val edition = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db -> loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId }
+        } ?: prepareForGrant(grant, id).editionId
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                // A note sits on a passage of this book's own text.
+                val known = sectionLength(db, edition, input.href)
+                if (known == null || input.end > known) throw ReaderFailure("invalid_note")
+                // The chapter is the server's to say, so a note reads the same whichever app made it.
+                val chapter = readingPosition(db, edition, input.href, input.start).chapter
+                ReaderNoteStore.insert(db, grant.id, id, edition, input.copy(chapter = chapter ?: input.chapter), clock.instant().epochSecond)
+            }
+        }
+    }
+
+    /** The newest prepared edition of a book: the text the reader's apps open. */
+    private fun newestEdition(db: java.sql.Connection, book: String): String? =
+        db.prepareStatement("SELECT id FROM reading_edition WHERE series_id=? ORDER BY rowid DESC LIMIT 1").use {
+            it.setString(1, book); it.executeQuery().use { r -> if (r.next()) r.getString(1) else null }
+        }
+
+    /** Notes on [id] whose passage the book's new file no longer has, each with the closest spot found. */
+    suspend fun noteReviews(token: String?, id: String): NoteReviews {
+        val grant = grant(token)
+        withBook(grant, id) { _, _, _, _ -> }
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val edition = newestEdition(db, id) ?: return@use NoteReviews(emptyList())
+                NoteReviews(NoteCarryOver.reviews(db, grant.id, id, edition))
+            }
+        }
+    }
+
+    suspend fun placeNote(token: String?, note: String, place: NotePlace): ReaderNote {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val edition = newestEdition(db, NoteCarryOver.bookOf(db, note)) ?: throw ReaderFailure("note_not_found")
+                NoteCarryOver.place(db, grant.id, note, edition, place, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun leaveNote(token: String?, note: String) {
+        val grant = grant(token)
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                NoteCarryOver.leave(db, grant.id, note)
+            }
+        }
+    }
+
+    /** A TV keeps a note it heard for the reader to finish on their phone; it shows in their Inbox there. */
+    suspend fun addNoteDraft(token: String?, id: String, input: ReaderNoteInput): NoteDraft {
+        ReaderNoteStore.validate(input)
+        if (input.id == null) throw ReaderFailure("invalid_note")
+        val (device, grant) = displayGrant(token)
+        withBook(grant, id) { _, _, _, _ -> }
+        val edition = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db -> loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId }
+        } ?: prepareForGrant(grant, id).editionId
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val known = sectionLength(db, edition, input.href)
+                if (known == null || input.end > known) throw ReaderFailure("invalid_note")
+                val chapter = readingPosition(db, edition, input.href, input.start).chapter
+                ReaderNoteStore.saveDraft(db, grant.id, id, edition, input.copy(chapter = chapter ?: input.chapter), device.name, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun noteDrafts(token: String?): NoteDrafts {
+        val grant = grant(token)
+        val view = readerView(grant)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val drafts = ReaderNoteStore.drafts(db, grant.id)
+                val seen = catalog.visibleBooks(view.libraries.keys, view.age, drafts.map { it.bookId })
+                NoteDrafts(drafts.filter { it.bookId in seen })
+            }
+        }
+    }
+
+    suspend fun discardNoteDraft(token: String?, draft: String) {
+        val grant = grant(token)
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                ReaderNoteStore.discardDraft(db, grant.id, draft)
+            }
+        }
+    }
+
+    suspend fun changeNote(token: String?, note: String, change: ReaderNoteChange): ReaderNote {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                ReaderNoteStore.change(db, grant.id, note, change.body, clock.instant().epochSecond, change.expectedRevision)
+            }
+        }
+    }
+
+    /** Every revision of a note, newest first. */
+    suspend fun noteRevisions(token: String?, note: String): NoteRevisions {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                NoteRevisions(NoteSuggestionStore.revisions(db, grant.id, note))
+            }
+        }
+    }
+
+    suspend fun restoreNote(token: String?, note: String, request: NoteRestore): ReaderNote {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                NoteSuggestionStore.restore(db, grant.id, note, request, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    /** What WordPerch suggests for the reader's notebook, in the books they can still open; [book] narrows it to one. */
+    suspend fun noteSuggestions(token: String?, book: String?): NoteSuggestions {
+        val grant = grant(token)
+        val view = readerView(grant)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val mine = ReaderNoteStore.placed(db, grant.id).map { it.first.bookId }.distinct()
+                val seen = catalog.visibleBooks(view.libraries.keys, view.age, mine)
+                val books = if (book != null) seen.filter { it == book }.toSet() else seen.toSet()
+                // Suggestions only in visible books; a full pass (every book visible) also retires ones whose notes changed.
+                NoteSuggestions(NoteSuggestionStore.suggestions(db, grant.id, if (book == null && books.size == mine.size) null else books, clock.instant().epochSecond)
+                    .filter { it.bookId in books })
+            }
+        }
+    }
+
+    suspend fun acceptNoteSuggestions(token: String?, request: AcceptSuggestions): SuggestionsAccepted {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                NoteSuggestionStore.accept(db, grant.id, request.ids, request.operation, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun skipNoteSuggestion(token: String?, id: String) {
+        val grant = grant(token)
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                NoteSuggestionStore.skip(db, grant.id, id, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun deleteNote(token: String?, note: String) {
+        val grant = grant(token)
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                ReaderNoteStore.delete(db, grant.id, note)
+            }
+        }
+    }
+
+    /** The reader's bookmarks in one book, in reading order; a TV reads them for the reader it acts for. */
+    suspend fun bookmarks(token: String?, id: String, display: Boolean = false): ReaderBookmarks {
+        val grant = if (display) displayGrant(token).second else grant(token)
+        withBook(grant, id) { _, _, _, _ -> }
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                ReaderBookmarks(ReaderBookmarkStore.forBook(db, grant.id, id))
+            }
+        }
+    }
+
+    /** Marks a place in the reader's copy of a book; marking it again returns the same bookmark. */
+    suspend fun addBookmark(token: String?, id: String, input: ReaderBookmarkInput, display: Boolean = false): ReaderBookmark {
+        ReaderBookmarkStore.validate(input)
+        val grant = if (display) displayGrant(token).second else grant(token)
+        withBook(grant, id) { _, _, _, _ -> }
+        val edition = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db -> loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId }
+        } ?: prepareForGrant(grant, id).editionId
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                // A bookmark marks a place in this book's own text, never a section it doesn't have.
+                val known = sectionLength(db, edition, input.href)
+                if (known == null || input.offset > known) throw ReaderFailure("invalid_bookmark")
+                val chapter = readingPosition(db, edition, input.href, input.offset).chapter
+                ReaderBookmarkStore.insert(db, grant.id, id, edition, input, chapter, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun deleteBookmark(token: String?, bookmark: String, display: Boolean = false) {
+        val grant = if (display) displayGrant(token).second else grant(token)
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                ReaderBookmarkStore.delete(db, grant.id, bookmark)
+            }
+        }
+    }
+
+    /** A book's detail, chapters and reading position for a signed-in reader. */
+    suspend fun readerBookDetail(token: String?, id: String): DisplayBookDetail = bookDetail(grant(token), id, null)
+
+    private suspend fun bookDetail(grant: Grant, id: String, device: DisplayDevice?): DisplayBookDetail {
+        val facts = catalogFacts(grant, id)
+        val (book, about) = withBook(grant, id) { key, row, label, account ->
+            // The catalog has what Kavita read from this book's own file; a series' metadata describes the whole series,
+            // so it is asked for only for a book the catalog hasn't read yet. Either is a nicety: the book shows without.
+            val meta = if (facts != null) null else try { kavita.metadata(key, row.id) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            Triple(row.name, label, account.canDownload()) to (facts?.first?.let(::aboutOf) ?: meta?.let(::aboutOf))
+        }
+        val (title, libraryLabel, canRead) = book
+        // Chapters, lengths and the book's own author come from the prepared copy, so a book nobody has
+        // opened yet is prepared now rather than showing an empty chapter list. A failure leaves it as it was.
+        val prepared = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db -> loadEditionSummaries(db, grant.id, listOf(id))[id] != null }
+        }
+        if (!prepared && canRead) {
+            try { prepareForGrant(grant, id) } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+        }
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val summary = loadEditionSummaries(db, grant.id, listOf(id))[id]
+                var cinema = cinemaBook(id, title, libraryLabel, summary, coverPath(id, device))
+                // Kavita's writer list is the book's own; the EPUB's creator is the fallback.
+                about?.writers?.firstOrNull()?.let { cinema = cinema.copy(author = it) }
+                // A book read only in Kavita's own reader shows that place, as Home does, so its page offers "Resume".
+                // So does one read more recently there than here.
+                kavitaProgressFor(grant.id, id)?.takeIf { it.pages > 0 && it.pagesRead > 0 }
+                    ?.takeIf { summary?.hasCheckpoint != true || kavitaTime(it.lastReadAt) > (summary.savedAt ?: 0L) }?.let { p ->
+                    cinema = cinema.copy(progressPercent = (p.pagesRead * 100 / p.pages).coerceIn(1, 100))
+                    summary?.let { s ->
+                        kavitaPlace(sectionHrefs(db, s.editionId), p)?.let { place ->
+                            val at = readingPosition(db, s.editionId, place.href, 0)
+                            cinema = cinema.copy(sectionHref = place.href, chapter = at.chapter, chapters = at.chapters,
+                                minutesLeft = at.minutesLeft, minutes = at.minutes, progressPercent = at.percent.coerceIn(1, 100))
+                        }
+                    }
+                }
+                val series = facts?.takeIf { it.second.size > 1 }?.let { (b, books) -> DisplayBookSeries(b.upstreamSeries, b.seriesName ?: b.title, b.number, books) }
+                loadBookDetail(db, grant.id, cinema, canRead).copy(about = about, series = series)
+            }
+        }
+    }
+
+    suspend fun openDisplayBook(token: String?, id: String): DisplayBookOpen {
+        val (_, grant) = displayGrant(token)
+        val copy = prepareForGrant(grant, id)
+        val live = kavitaLive(grant, id)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val sections = ArrayList<DisplaySectionInfo>()
+                var idx = 0
+                db.prepareStatement("SELECT href, LENGTH(text) FROM reading_resource WHERE edition_id=? ORDER BY rowid").use { stmt ->
+                    stmt.setString(1, copy.editionId)
+                    stmt.executeQuery().use { rows ->
+                        while (rows.next()) {
+                            sections.add(DisplaySectionInfo(rows.getString(1), idx++, rows.getInt(2)))
+                        }
+                    }
+                }
+                val checkpoint = openingPlace(db, grant.id, copy.editionId, live)?.let { it.href to it.offset }
+                val firstNonEmpty = sections.firstOrNull { it.length > 0 } ?: sections.firstOrNull()
+                    ?: throw ReaderFailure("book_not_found")
+                val targetHref = checkpoint?.first?.takeIf { h -> sections.any { it.href == h } } ?: firstNonEmpty.href
+                val targetOffset = if (checkpoint?.first == targetHref) checkpoint.second else 0
+                val content = db.prepareStatement("SELECT text, sha256 FROM reading_resource WHERE edition_id=? AND href=?").use { stmt ->
+                    stmt.setString(1, copy.editionId)
+                    stmt.setString(2, targetHref)
+                    stmt.executeQuery().use { rows ->
+                        if (!rows.next()) throw ReaderFailure("book_not_found")
+                        rows.getString(1) to rows.getString(2)
+                    }
+                }
+                val author = db.prepareStatement("SELECT fields FROM edition_metadata WHERE edition_id=?").use { stmt ->
+                    stmt.setString(1, copy.editionId)
+                    stmt.executeQuery().use { rows ->
+                        if (!rows.next()) null else runCatching {
+                            Json.parseToJsonElement(rows.getString(1)).let { el ->
+                                (el as? kotlinx.serialization.json.JsonObject)?.get("creators")
+                                    ?.let { it as? kotlinx.serialization.json.JsonArray }
+                                    ?.firstOrNull()?.let { it as? kotlinx.serialization.json.JsonPrimitive }?.content
+                            }
+                        }.getOrNull()
+                    }
+                }
+                DisplayBookOpen(
+                    editionId = copy.editionId,
+                    title = copy.title,
+                    author = author,
+                    href = targetHref,
+                    offset = targetOffset.coerceIn(0, content.first.length),
+                    sections = sections,
+                    text = content.first,
+                    sha256 = content.second,
+                    revision = wordperch.server.reading.checkpoint(db, grant.id, copy.editionId)?.revision ?: 0,
+                )
+            }
+        }
+    }
+
+    suspend fun displaySection(token: String?, edition: String, href: String): DisplaySectionContent {
+        val (_, grant) = displayGrant(token)
+        return withEdition(grant, edition) { db, _ ->
+            db.prepareStatement("SELECT text, sha256 FROM reading_resource WHERE edition_id=? AND href=?").use { stmt ->
+                stmt.setString(1, edition)
+                stmt.setString(2, href)
+                stmt.executeQuery().use { rows ->
+                    if (!rows.next()) throw ReaderFailure("book_not_found")
+                    DisplaySectionContent(href, rows.getString(1), rows.getString(2))
+                }
+            }
+        }
+    }
+
+    /**
+     * Saves where the TV is. With [DisplayProgressSave.expectedRevision], a place another device saved since is
+     * kept, and the reply carries it so the TV can offer to go there (F-12).
+     */
+    suspend fun saveDisplayProgress(token: String?, edition: String, input: DisplayProgressSave): DisplaySaveReply {
+        val (device, grant) = displayGrant(token)
+        return withEdition(grant, edition) { db, user -> saveTvPlace(db, user, edition, input, deviceLabel(device.name)) }
+    }
+
+    /** The reader's saved place in a book, for a TV that has it open: it checks now and then for a further one. */
+    suspend fun displayCheckpoint(token: String?, edition: String): wordperch.server.reading.Checkpoint? {
+        val (_, grant) = displayGrant(token)
+        return withEdition(grant, edition) { db, user -> wordperch.server.reading.checkpoint(db, user, edition) }
+    }
+
+    /** The TV says what it shows; it gets back what the reader's phone asked of it since. */
+    suspend fun displayNow(token: String?, input: DisplayNowInput): DisplayNowReply {
+        val (device, grant) = displayGrant(token)
+        val book = input.bookId
+        // A book the TV names must be one its reader may open. It reports every few seconds, so Kavita is
+        // asked only when the book changes.
+        if (book != null) {
+            val known = withContext(Dispatchers.IO) { store.dataSource.connection.use { db -> DisplayRemote.bookOf(db, device.id) } }
+            if (known != book) withBook(grant, book) { _, _, _, _ -> }
+        }
+        return withContext(Dispatchers.IO) {
+            store.transaction { db -> DisplayRemote.report(db, device.id, grant.id, input, clock.instant().epochSecond) }
+        }
+    }
+
+    /** What one of the reader's TVs shows now, with the passage on screen, for the phone's remote. */
+    suspend fun remoteNow(token: String?, device: String): RemoteNow {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                DisplayRemote.now(db, grant.id, device, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    /** The phone asks the TV to pause, play on or turn a page. */
+    suspend fun remoteCommand(token: String?, device: String, action: String) {
+        val grant = grant(token)
+        // Only a book this reader may open can be sent to their TV.
+        DisplayRemote.opens(action)?.let { book -> withBook(grant, book) { _, _, _, _ -> } }
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                DisplayRemote.command(db, grant.id, device, action, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun startSharedPlayback(token: String?, edition: String, input: SharedStart): SharedSnapshot {
+        val grant = grant(token)
+        return withNamedEdition(grant, edition) { db, user, title ->
+            startShared(db, edition, user, grant.session, title, input, clock.millis(), sharedBoot)
+        }
+    }
+
+    suspend fun sharedPlayback(token: String?, edition: String?): SharedSnapshot? =
+        withShared(token, edition) { db, _, access, now -> sharedSnapshot(db, access, now, sharedBoot) }
+
+    suspend fun sharedPlaybackText(token: String?, edition: String?, href: String): SharedText =
+        withShared(token, edition) { db, _, access, _ -> loadSharedText(db, access, href) }
+            ?: throw ReaderFailure("shared_session_missing")
+
+    suspend fun sharedPlaybackCommand(token: String?, edition: String?, command: SharedCommand): SharedReply =
+        withShared(token, edition) { db, user, access, now ->
+            changeShared(db, user, access, if (edition == null) "tv" else "web", command, now, sharedBoot)
+        } ?: throw ReaderFailure("shared_session_missing")
+
+    suspend fun stopSharedPlayback(token: String?, edition: String) {
+        val grant = grant(token)
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val access = webSharedAccess(db, edition, grant.session, clock.millis())
+                if (access != null) {
+                    val snapshot = sharedSnapshot(db, access, clock.millis(), sharedBoot)
+                    if (snapshot.writer == "tv" && snapshot.playing) throw ReaderFailure("shared_writer_busy")
+                }
+                db.prepareStatement("DELETE FROM shared_reading WHERE owner_session=? AND edition_id=?").use {
+                    it.setBytes(1, grant.session)
+                    it.setString(2, edition)
+                    it.executeUpdate()
+                }
+            }
+        }
+    }
+
+    private suspend fun <T> withShared(token: String?, edition: String?, action: (Connection, String, SharedAccess, Long) -> T): T? {
+        val access = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (edition == null) displaySharedAccess(db, token ?: throw ReaderFailure("sign_in_required"), clock.millis())
+                else webSharedAccess(db, edition, verifier(token ?: throw ReaderFailure("sign_in_required")), clock.millis())
+            }
+        }
+        val grant = if (edition == null) access?.let { grantForDigest(it.webSession) } else grant(token)
+        if (access == null || grant == null) return null
+        return withEdition(grant, access.edition) { db, user ->
+            val now = clock.millis()
+            val current = if (edition == null) displaySharedAccess(db, requireNotNull(token), now)
+                else webSharedAccess(db, edition, grant.session, now)
+            if (current == null || current.device != access.device || current.edition != access.edition ||
+                !current.webSession.contentEquals(access.webSession)) return@withEdition null
+            action(db, user, current, now)
+        }
+    }
+
+    suspend fun exportRecovery(token: String?, edition: String): CheckpointRecoveryCode =
+        withEdition(token, edition) { db, user -> exportCheckpointRecovery(db, user, edition, clock.instant().epochSecond) }
+
+    suspend fun previewRecovery(token: String?, edition: String, code: String): CheckpointRecoveryPreview =
+        withEdition(token, edition) { db, user -> previewCheckpointRecovery(db, user, edition, code, clock.instant().epochSecond) }
+
+    suspend fun restoreRecovery(token: String?, edition: String, code: String): Checkpoint =
+        withEdition(token, edition) { db, user -> restoreCheckpointRecovery(db, user, edition, code, clock.instant().epochSecond) }
+
+    suspend fun <T> manageDisplays(token: String?, action: (Connection, String, Long) -> T): T {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                action(db, grant.id, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun startReading(token: String?, edition: String, input: ReadingWriterInput): ReadingWriter {
+        val grant = grant(token)
+        return withEdition(grant, edition) { db, user ->
+            evidenceWriter.start(db, user, grant.session, edition, input, clock.millis())
+        }
+    }
+
+    suspend fun acknowledgeReading(token: String?, edition: String, batch: ReadingBatch): ReadingAck {
+        val grant = grant(token)
+        return withEdition(grant, edition) { db, user ->
+            evidenceWriter.acknowledge(db, user, grant.session, edition, batch, clock.millis())
+        }
+    }
+
+    suspend fun stopReading(token: String?, edition: String, epoch: String) {
+        val grant = grant(token)
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                evidenceWriter.stop(db, grant.id, grant.session, edition, epoch)
+            }
+        }
+    }
+
+    /*
+     * A paired TV reports what its reader read too. The TV's own session stands for the reader's, and
+     * since only the TV moves its place while it reads, the writer starts from the place's revision now.
+     */
+
+    /** How far the reader has read in [edition]: what in-book search and anything spoiler-scoped may show. */
+    suspend fun readingReach(token: String?, display: Boolean, edition: String): ReadingReach {
+        val grant = if (display) displayGrant(token).second else grant(token)
+        return withEdition(grant, edition) { db, user -> confirmedReach(db, user, edition).view() }
+    }
+
+    suspend fun startDisplayReading(token: String?, edition: String, input: ReadingWriterInput): ReadingWriter {
+        val (_, grant) = displayGrant(token)
+        val session = verifier(requireNotNull(token))
+        return withEdition(grant, edition) { db, user ->
+            val revision = wordperch.server.reading.checkpoint(db, user, edition)?.revision ?: 0
+            evidenceWriter.start(db, user, session, edition, input.copy(baseRevision = revision), clock.millis())
+        }
+    }
+
+    suspend fun acknowledgeDisplayReading(token: String?, edition: String, batch: ReadingBatch): ReadingAck {
+        val (_, grant) = displayGrant(token)
+        val session = verifier(requireNotNull(token))
+        return withEdition(grant, edition) { db, user -> evidenceWriter.acknowledge(db, user, session, edition, batch, clock.millis()) }
+    }
+
+    suspend fun stopDisplayReading(token: String?, edition: String, epoch: String) {
+        val (_, grant) = displayGrant(token)
+        val session = verifier(requireNotNull(token))
+        withContext(Dispatchers.IO) { store.transaction { db -> evidenceWriter.stop(db, grant.id, session, edition, epoch) } }
+    }
+
+    private fun studySource(db: Connection, user: String, edition: String, href: String): String {
+        val text = evidenceText(db, edition, href)
+        val end = confirmedPrefix(db, user, edition, href).coerceAtMost(800)
+        val safeEnd = if (wordperch.reader.validOffsets(text, 0, end)) end else end - 1
+        if (safeEnd < 12) throw ReaderFailure("study_prompt_needs_reading")
+        return text.substring(0, safeEnd)
+    }
+
+    suspend fun createStudyPrompt(token: String?, edition: String, href: String, provider: LocalReadingProvider): StudyPrompt =
+        generateStudyPrompt(grant(token), edition, href, provider)
+
+    suspend fun providerDescriptors(token: String?, registry: ProviderRegistry): List<ProviderDescriptor> {
+        val grant = grant(token)
+        val grants = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                registry.providers.associate { provider ->
+                    provider.profile to (
+                        canUseProvider(db, grant.id, provider.profile) to
+                            canUseProvider(db, grant.id, provider.profile, scheduled = true)
+                    )
+                }
+            }
+        }
+        return registry.providers.map { provider ->
+            val (allowed, scheduled) = grants[provider.profile] ?: (false to false)
+            if (allowed) {
+                provider.probe().copy(granted = true, canSchedule = scheduled)
+            } else {
+                ProviderDescriptor(
+                    provider.id, provider.kind, provider.destination, provider.model, provider.profile,
+                    ready = false, tasks = emptyList(), granted = false, canSchedule = false,
+                    reason = "provider_grant_required",
+                )
+            }
+        }
+    }
+
+    suspend fun localProviderStatus(token: String?, provider: LocalReadingProvider?): LocalProviderStatus {
+        val grant = grant(token)
+        if (provider == null) return LocalProviderStatus(false, false)
+        val (allowed, scheduled) = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                canUseProvider(db, grant.id, provider.profile) to canUseProvider(db, grant.id, provider.profile, scheduled = true)
+            }
+        }
+        return if (allowed) provider.status().copy(canSchedule = scheduled) else LocalProviderStatus(false, false, reason = "provider_grant_required")
+    }
+
+    suspend fun manageProviderGrants(owner: String?, provider: LocalReadingProvider,
+                                     update: Pair<String, LocalProviderGrantUpdate>? = null): List<LocalProviderGrant> =
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (store.ownerForSession(db, owner) == null) throw ReaderFailure("owner_required")
+                requireActiveSource(db)
+                if (update == null) providerGrants(db, connection, provider.profile)
+                else listOf(changeProviderGrant(db, connection, update.first, provider.profile, update.second, clock.instant().epochSecond))
+            }
+        }
+
+    suspend fun enqueueStudy(token: String?, edition: String, request: QueueStudyPrompt, provider: LocalReadingProvider): StudyJobStatus {
+        val grant = grant(token)
+        return withEdition(grant, edition) { db, user ->
+            if (!canUseProvider(db, user, provider.profile)) throw ReaderFailure("provider_grant_required")
+            if (request.runAt != null && !canUseProvider(db, user, provider.profile, scheduled = true))
+                throw ReaderFailure("study_schedule_grant_required")
+            studySource(db, user, edition, request.href)
+            queueStudyJob(db, user, grant.session, edition, request, provider.profile, studyJobTime())
+        }
+    }
+
+    suspend fun studyJobState(token: String?, edition: String, id: String, cancel: Boolean): StudyJobStatus =
+        withEdition(token, edition) { db, user ->
+            if (cancel) cancelStudyJob(db, user, edition, id, studyJobTime())
+            else studyJob(db, user, edition, id, studyJobTime())
+        }
+
+    suspend fun latestStudyJob(token: String?, edition: String, href: String): StudyJobStatus? =
+        withEdition(token, edition) { db, user -> latestStudyJob(db, user, edition, href, studyJobTime()) }
+
+    suspend fun saveStudyNote(token: String?, edition: String, job: String): StudyNote =
+        withEdition(token, edition) { db, user -> saveStudyNote(db, user, edition, job, studyJobTime()) }
+
+    suspend fun listStudyNotes(token: String?, edition: String): List<StudyNote> =
+        withEdition(token, edition) { db, user -> listStudyNotes(db, user, edition) }
+
+    suspend fun readStudyNote(token: String?, edition: String, id: String): StudyNote =
+        withEdition(token, edition) { db, user -> readStudyNote(db, user, edition, id) }
+
+    suspend fun studyNoteHistory(token: String?, edition: String, id: String): List<StudyNoteRevision> =
+        withEdition(token, edition) { db, user -> studyNoteHistory(db, user, edition, id) }
+
+    suspend fun changeStudyNote(token: String?, edition: String, id: String, change: StudyNoteChange): StudyNote =
+        withEdition(token, edition) { db, user -> changeStudyNote(db, user, edition, id, change, clock.instant().epochSecond) }
+
+    /** Ask about one book, from a reader's own session. */
+    suspend fun askForReader(token: String?, id: String, input: wordperch.server.assistant.AskRequest,
+                             provider: wordperch.server.providers.LocalReadingProvider?): wordperch.server.assistant.AskAnswer =
+        ask(grant(token), id, input, provider)
+
+    /** Ask about one book from a paired TV, for the reader it belongs to. */
+    suspend fun askForDisplay(token: String?, id: String, input: wordperch.server.assistant.AskRequest,
+                              provider: wordperch.server.providers.LocalReadingProvider?): wordperch.server.assistant.AskAnswer =
+        ask(displayGrant(token).second, id, input, provider)
+
+    private suspend fun ask(grant: Grant, id: String, input: wordperch.server.assistant.AskRequest,
+                            provider: wordperch.server.providers.LocalReadingProvider?): wordperch.server.assistant.AskAnswer {
+        val question = input.question.trim()
+        val previous = input.previous?.trim()?.takeIf { it.isNotEmpty() }
+        if (question.length !in 2..300 || question.any(Char::isISOControl) ||
+            (previous != null && (previous.length > 300 || previous.any(Char::isISOControl)))) throw ReaderFailure("invalid_question")
+        val title = withBook(grant, id) { _, row, _, _ -> row.name }
+        val edition = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db -> loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId }
+        } ?: prepareForGrant(grant, id).editionId
+        val scope = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                wordperch.server.assistant.askScope(db, grant.id, edition, id, confirmedReach(db, grant.id, edition).place())
+            }
+        }
+        // A question for a table, a glossary, a chart or a quiz gets that built view; it's made from the book alone.
+        val parts = withContext(Dispatchers.Default) { wordperch.server.assistant.builtParts(question, scope) }
+        val answer = (if (parts.isNotEmpty()) {
+            val text = wordperch.server.assistant.answerQuestion(scope, question, previous, null)
+            if (text.empty != null) wordperch.server.assistant.AskAnswer(question, upTo = scope.upTo, title = parts.first().title)
+            else text
+        } else wordperch.server.assistant.answerQuestion(scope, question, previous, provider?.let { p -> { brief -> p.answer(brief) } }))
+            .copy(bookTitle = title, parts = parts)
+        // Ask history keeps the question and how far the answer could read, for Your data and the AI log.
+        withContext(Dispatchers.IO) {
+            store.transaction { db -> ReaderAccountStore.recordAsk(db, grant.id, id, question, answer.upTo, clock.instant().epochSecond) }
+        }
+        return answer
+    }
+
+    /** The reader's scope in one book: what they've read, for Ask, X-Ray and Define. */
+    private suspend fun readScope(grant: Grant, id: String): wordperch.server.assistant.AskScope {
+        withBook(grant, id) { _, row, _, _ -> row.name }
+        val edition = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db -> loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId }
+        } ?: prepareForGrant(grant, id).editionId
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                wordperch.server.assistant.askScope(db, grant.id, edition, id, confirmedReach(db, grant.id, edition).place())
+            }
+        }
+    }
+
+    /** X-Ray's list for this page, this chapter or the book so far (F-15). A paired TV reads it for its reader. */
+    suspend fun xray(token: String?, display: Boolean, id: String, which: String, href: String?, from: Int?, to: Int?): wordperch.server.assistant.XrayIndex {
+        if ((href?.length ?: 0) > 512) throw ReaderFailure("invalid_xray")
+        val grant = if (display) displayGrant(token).second else grant(token)
+        val scope = readScope(grant, id)
+        val index = withContext(Dispatchers.Default) { wordperch.server.assistant.xrayIndex(scope, which, href, from, to) }
+        val edition = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db -> loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId?.let { placeAhead(db, grant.id, it) } }
+        }
+        return index.copy(behind = edition == true)
+    }
+
+    /** The end-of-chapter debrief for [chapter], from what the reader has read; empty past their place. */
+    suspend fun chapterDebrief(token: String?, display: Boolean, id: String, chapter: Int): wordperch.server.assistant.ChapterDebrief {
+        if (chapter !in 1..2000) throw ReaderFailure("invalid_xray")
+        val grant = if (display) displayGrant(token).second else grant(token)
+        val scope = readScope(grant, id)
+        return withContext(Dispatchers.Default) { wordperch.server.assistant.chapterDebrief(scope, chapter) }
+    }
+
+    /** Counts everything before the reader's saved place as read (see [countReadToPlace]). */
+    suspend fun countReadToPlace(token: String?, display: Boolean, id: String): ReadingReach {
+        val grant = if (display) displayGrant(token).second else grant(token)
+        withBook(grant, id) { _, row, _, _ -> row.name }
+        val edition = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db -> loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId }
+        } ?: throw ReaderFailure("reading_place_required")
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                wordperch.server.reading.countReadToPlace(db, grant.id, edition)
+            }
+        }
+    }
+
+    /** One person or place in X-Ray, and, when [describe] is set, who they are so far from the server's model. */
+    suspend fun xrayPerson(token: String?, display: Boolean, id: String, name: String, describe: Boolean,
+                           provider: wordperch.server.providers.LocalReadingProvider?): wordperch.server.assistant.XrayPerson {
+        val clean = name.trim()
+        if (clean.length !in 2..80 || clean.any(Char::isISOControl)) throw ReaderFailure("invalid_xray")
+        val grant = if (display) displayGrant(token).second else grant(token)
+        val scope = readScope(grant, id)
+        val person = withContext(Dispatchers.Default) { wordperch.server.assistant.xrayPerson(scope, clean) }
+        if (!describe || person.total == 0) return person
+        val about = wordperch.server.assistant.answerQuestion(scope, if (person.kind == "place") "What is $clean?" else "Who is $clean?", null,
+            provider?.let { p -> { brief -> p.answer(brief) } })
+        return person.copy(about = about.takeIf { it.empty == null })
+    }
+
+    /** Define and Translate a word the reader picked in a book (F-10). */
+    suspend fun wordForReader(token: String?, id: String, input: wordperch.server.assistant.WordRequest,
+                              provider: wordperch.server.providers.LocalReadingProvider?,
+                              dictionary: wordperch.server.assistant.LocalDictionary?): wordperch.server.assistant.WordLookup {
+        val grant = grant(token)
+        if (input.word.length > 80 || (input.sentence?.length ?: 0) > 2000 || (input.translateTo?.length ?: 0) > 8) throw ReaderFailure("invalid_word")
+        withBook(grant, id) { _, row, _, _ -> row.name }
+        val edition = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db -> loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId }
+        } ?: prepareForGrant(grant, id).editionId
+        val live = kavitaLive(grant, id)
+        val scope = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                wordperch.server.assistant.askScope(db, grant.id, edition, id, confirmedReach(db, grant.id, edition).place())
+            }
+        }
+        return wordperch.server.assistant.lookUpWord(scope, input, dictionary,
+            provider?.let { p -> { w, s, l -> p.word(w, s, l) } })
+    }
+
+    // Settings: what the server keeps for a reader, on any of their devices. A paired TV acts for its reader.
+    private suspend fun <T> account(token: String?, display: Boolean, write: Boolean = false, block: (Connection, Grant) -> T): T {
+        val grant = if (display) displayGrant(token).second else grant(token)
+        return withContext(Dispatchers.IO) {
+            if (write) store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                block(db, grant)
+            } else store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                block(db, grant)
+            }
+        }
+    }
+
+    suspend fun reorderUpNext(token: String?, books: List<String>, display: Boolean = false) {
+        if (books.size > 200 || books.any { it.length !in 1..64 }) throw ReaderFailure("invalid_preferences")
+        account(token, display, write = true) { db, g -> ReaderAccountStore.reorderUpNext(db, g.id, books, clock.instant().epochSecond) }
+    }
+
+    suspend fun preferences(token: String?, display: Boolean = false): ReaderPreferences =
+        account(token, display) { db, g -> ReaderAccountStore.preferences(db, g.id) }
+
+    suspend fun changePreferences(token: String?, change: ReaderPreferencesChange, display: Boolean = false): ReaderPreferences =
+        account(token, display, write = true) { db, g -> ReaderAccountStore.change(db, g.id, change.values, clock.instant().epochSecond) }
+
+    suspend fun readerData(token: String?, display: Boolean = false): ReaderData =
+        account(token, display) { db, g -> ReaderAccountStore.data(db, g.id) }
+
+    suspend fun bookMarks(token: String?, id: String, display: Boolean = false): BookMarks =
+        account(token, display) { db, g -> ReaderAccountStore.marks(db, g.id, id) }
+
+    suspend fun markBook(token: String?, id: String, change: BookMarksChange, display: Boolean = false): BookMarks {
+        if (!display) withBook(grant(token), id) { _, _, _, _ -> }
+        return account(token, display, write = true) { db, g -> ReaderAccountStore.mark(db, g.id, id, change, clock.instant().epochSecond) }
+    }
+
+    suspend fun startOver(token: String?, id: String, display: Boolean = false) {
+        if (!display) withBook(grant(token), id) { _, _, _, _ -> }
+        account(token, display, write = true) { db, g -> ReaderAccountStore.startOver(db, g.id, id) }
+    }
+
+    suspend fun inbox(token: String?, display: Boolean = false): Inbox {
+        val grant = if (display) displayGrant(token).second else grant(token)
+        return inboxFor(grant)
+    }
+
+    /** The reader's Inbox, naming only books they may see now; asks Kavita for their libraries, so an outage shows nothing. */
+    private suspend fun inboxFor(grant: Grant): Inbox {
+        val view = readerView(grant)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                // How far the reader has read a book here, by chapter, for replies that wait for a chapter.
+                val chapterOf = { book: String ->
+                    loadEditionSummaries(db, grant.id, listOf(book))[book]?.editionId?.let { edition ->
+                        val reach = confirmedReach(db, grant.id, edition)
+                        if (reach.done) Int.MAX_VALUE to Int.MAX_VALUE else {
+                            val read = wordperch.server.assistant.askScope(db, grant.id, edition, book, reach.place()).upTo ?: 0
+                            val place = wordperch.server.reading.checkpoint(db, grant.id, edition)?.let { cp ->
+                                wordperch.server.assistant.askScope(db, grant.id, edition, book, ReadPlace(cp.href, cp.offset, 0)).upTo ?: 0
+                            } ?: read
+                            read to maxOf(read, place)
+                        }
+                    }
+                }
+                ReaderAccountStore.inbox(db, grant.id, clock.instant().epochSecond, chapterOf) { ids -> catalog.visibleBooks(view.libraries.keys, view.age, ids) }
+            }
+        }
+    }
+
+    /** The server's key for Web Push, made once and kept encrypted with the installation key. */
+    private fun vapidKeys(): java.security.KeyPair = synchronized(vapidLock) {
+        vapid?.let { return it }
+        val keys = store.dataSource.connection.use { db ->
+            fun read(name: String) = db.prepareStatement("SELECT value FROM server_setting WHERE name=?").use {
+                it.setString(1, name); it.executeQuery().use { r -> if (r.next()) r.getString(1) else null }
+            }
+            val public = read("push.vapid.public"); val private = read("push.vapid.private")
+            if (public != null && private != null) {
+                wordperch.server.push.WebPush.keys(wordperch.server.push.WebPush.unb64(public),
+                    cipher.decrypt(java.util.Base64.getDecoder().decode(private), "wordperch.push.vapid".encodeToByteArray()))
+            } else {
+                val made = wordperch.server.push.WebPush.newKeys()
+                val sealed = cipher.encrypt(wordperch.server.push.WebPush.raw(made.private as java.security.interfaces.ECPrivateKey), "wordperch.push.vapid".encodeToByteArray())
+                db.prepareStatement("INSERT INTO server_setting(name,value) VALUES(?,?) ON CONFLICT(name) DO NOTHING").use {
+                    it.setString(1, "push.vapid.private"); it.setString(2, java.util.Base64.getEncoder().encodeToString(sealed)); it.executeUpdate()
+                    it.setString(1, "push.vapid.public"); it.setString(2, wordperch.server.push.WebPush.b64(wordperch.server.push.WebPush.raw(made.public as java.security.interfaces.ECPublicKey))); it.executeUpdate()
+                }
+                null
+            }
+        } ?: return vapidKeys()
+        vapid = keys
+        keys
+    }
+    private val vapidLock = Any()
+    @Volatile private var vapid: java.security.KeyPair? = null
+
+    suspend fun pushConfig(token: String?, options: wordperch.server.push.PushOptions): wordperch.server.push.PushConfig {
+        grant(token)
+        val key = withContext(Dispatchers.IO) { vapidKeys() }
+        return wordperch.server.push.PushConfig(wordperch.server.push.WebPush.b64(wordperch.server.push.WebPush.raw(key.public as java.security.interfaces.ECPublicKey)), options.relay != null)
+    }
+
+    suspend fun pushSave(token: String?, device: String, input: wordperch.server.push.PushDeviceInput, options: wordperch.server.push.PushOptions) {
+        // The endpoint's name is looked up before the transaction, which only stores.
+        if (input.transport != "relay") withContext(Dispatchers.IO) { wordperch.server.push.PushDevices.checkEndpoint(input.endpoint, options.allowPrivate) }
+        account(token, false, write = true) { db, g ->
+            wordperch.server.push.PushDevices.save(db, g.id, g.session, device, input, options.relay != null, options.allowPrivate, clock.instant().epochSecond)
+        }
+    }
+
+    suspend fun pushRemove(token: String?, device: String) {
+        if (!wordperch.server.push.PushDevices.validDevice(device)) throw ReaderFailure("invalid_push_device")
+        account(token, false, write = true) { db, g -> wordperch.server.push.PushDevices.remove(db, g.id, device) }
+    }
+
+    /** Sends one alert to the device now, so the reader can see alerts work; true when the push service took it. */
+    suspend fun pushTest(token: String?, device: String, sender: wordperch.server.push.PushSender): Boolean {
+        val found = account(token, false) { db, g -> wordperch.server.push.PushDevices.device(db, g.id, device) } ?: throw ReaderFailure("push_device_not_found")
+        val now = clock.instant().epochSecond
+        val (result, error) = withContext(Dispatchers.IO) {
+            sender.send(found, wordperch.server.push.PushMessage("test-$now", "test", "Alerts work on ${found.name}",
+                "News from your server will arrive here, even while WordPerch is closed.", null, now), vapidKeys(), now)
+        }
+        if (result != wordperch.server.push.PushSender.Result.SENT) System.err.println("Push test to ${found.transport} device failed: $error")
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                when (result) {
+                    wordperch.server.push.PushSender.Result.SENT -> wordperch.server.push.PushDevices.delivered(db, found, 0, now)
+                    wordperch.server.push.PushSender.Result.GONE -> wordperch.server.push.PushDevices.remove(db, found.principal, found.id)
+                    wordperch.server.push.PushSender.Result.RETRY -> wordperch.server.push.PushDevices.failed(db, found, error ?: "failed")
+                }
+            }
+        }
+        return result == wordperch.server.push.PushSender.Result.SENT
+    }
+
+    /**
+     * One round of push delivery: for every reader with a device that asked, work out their Inbox as they may see it
+     * now and send each device what is new to it. A reader who lost access loses their devices; an outage sends nothing.
+     */
+    suspend fun pushRound(sender: wordperch.server.push.PushSender) {
+        val now = clock.instant().epochSecond
+        val principals = withContext(Dispatchers.IO) { store.transaction { db -> wordperch.server.push.PushDevices.principals(db, now) } }
+        for (principal in principals) {
+            val grant = try {
+                grantForSchedule(principal)
+            } catch (_: ReaderFailure) {
+                withContext(Dispatchers.IO) { store.transaction { db -> wordperch.server.push.PushDevices.removeAll(db, principal) } }
+                continue
+            }
+            val inbox = try {
+                inboxFor(grant)
+            } catch (e: ReaderFailure) {
+                if (e.reason == "sign_in_required") withContext(Dispatchers.IO) { store.transaction { db -> wordperch.server.push.PushDevices.removeAll(db, principal) } }
+                continue
+            } catch (_: KavitaFailure) {
+                continue
+            }
+            val (devices, prefs, lastRead) = withContext(Dispatchers.IO) {
+                store.dataSource.connection.use { db ->
+                    Triple(wordperch.server.push.PushDevices.forPrincipal(db, principal), ReaderAccountStore.preferences(db, principal).values,
+                        ReaderAccountStore.lastReadAt(db, principal))
+                }
+            }
+            for (device in devices) {
+                val (messages, through) = wordperch.server.push.PushDevices.due(device, inbox, prefs, lastRead, now) ?: continue
+                var outcome = wordperch.server.push.PushSender.Result.SENT
+                var error: String? = null
+                for (message in messages) {
+                    val (result, why) = withContext(Dispatchers.IO) { sender.send(device, message, vapidKeys(), now) }
+                    if (result != wordperch.server.push.PushSender.Result.SENT) {
+                        outcome = result; error = why
+                        System.err.println("Push to ${device.transport} device failed: $why")
+                        break
+                    }
+                }
+                withContext(Dispatchers.IO) {
+                    store.transaction { db ->
+                        when (outcome) {
+                            wordperch.server.push.PushSender.Result.SENT -> wordperch.server.push.PushDevices.delivered(db, device, through, now)
+                            wordperch.server.push.PushSender.Result.GONE -> wordperch.server.push.PushDevices.remove(db, device.principal, device.id)
+                            wordperch.server.push.PushSender.Result.RETRY -> wordperch.server.push.PushDevices.failed(db, device, error ?: "failed")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun inboxSeen(token: String?, display: Boolean = false) =
+        account(token, display, write = true) { db, g -> ReaderAccountStore.inboxSeen(db, g.id, clock.instant().epochSecond) }
+
+    suspend fun aiLog(token: String?, display: Boolean = false): AiReadLog =
+        account(token, display) { db, g -> ReaderAccountStore.aiLog(db, g.id) }
+
+    suspend fun exportData(token: String?, options: ExportOptions = ExportOptions()): ExportFile =
+        account(token, false) { db, g -> ReaderAccountStore.export(db, g.id, g.name, clock.instant().epochSecond, options) }
+
+    // A phone hands the export to the system browser, which has no session: a five-minute, one-use link.
+    private val exportTickets = java.util.concurrent.ConcurrentHashMap<String, Triple<String, Long, ExportOptions>>()
+
+    suspend fun exportTicket(token: String?, options: ExportOptions = ExportOptions()): String {
+        options.checked()
+        val grant = account(token, false) { _, g -> g }
+        val now = clock.instant().epochSecond
+        exportTickets.entries.removeIf { it.value.second < now }
+        val bytes = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+        val ticket = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        exportTickets[ticket] = Triple(grant.id, now + 300, options)
+        return ticket
+    }
+
+    /**
+     * Puts back a reader's `wordperch.json` (or the export ZIP holding it): notes, bookmarks, places,
+     * marks and ratings for books they can open here. Nothing already on the server is changed.
+     */
+    suspend fun importArchive(token: String?, upload: ByteArray): ImportReport {
+        val grant = grant(token)
+        val text = if (upload.size > 4 && upload[0] == 'P'.code.toByte() && upload[1] == 'K'.code.toByte()) {
+            java.util.zip.ZipInputStream(upload.inputStream()).use { zip ->
+                generateSequence { zip.nextEntry }.firstOrNull { it.name.substringAfterLast('/') == "wordperch.json" }
+                    ?.let { zip.readNBytes(32 shl 20).decodeToString() }
+            } ?: throw ReaderFailure("invalid_archive")
+        } else upload.decodeToString()
+        val archive = ReaderArchiveStore.parse(text)
+        val withPlaces = (archive.notes.map { it.anchor.bookId } + archive.bookmarks.map { it.anchor.bookId } + archive.places.map { it.anchor.bookId }).toSet()
+        val books = (withPlaces + archive.marks.map { it.bookId } + archive.ratings.map { it.bookId }).filter { it.length in 1..64 }.distinct().take(500)
+        val visible = books.filter { id -> runCatching { withBook(grant, id) { _, row, _, _ -> row.name } }.isSuccess }.toSet()
+        // Notes and places need the book's text here: the reader's current copy, or a fresh one.
+        val editions = HashMap<String, Pair<String, String>>()
+        for (id in visible.filter { it in withPlaces }) {
+            val known = withContext(Dispatchers.IO) {
+                store.dataSource.connection.use { db ->
+                    loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId?.let { e ->
+                        db.prepareStatement("SELECT source_sha256 FROM reading_edition WHERE id=?").use {
+                            it.setString(1, e); it.executeQuery().use { r -> if (r.next()) e to r.getString(1) else null }
+                        }
+                    }
+                }
+            }
+            val edition = known ?: runCatching { prepareForGrant(grant, id) }.getOrNull()?.let { it.editionId to it.sourceSha256 }
+            if (edition != null) editions[id] = edition
+        }
+        val now = clock.instant().epochSecond
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                ReaderArchiveStore.restore(db, grant.id, archive, visible, editions, now)
+            }
+        }
+    }
+
+    suspend fun exportByTicket(ticket: String): ExportFile {
+        val (principal, expires, options) = exportTickets.remove(ticket) ?: throw ReaderFailure("sign_in_required")
+        val now = clock.instant().epochSecond
+        if (expires < now) throw ReaderFailure("sign_in_required")
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                val name = db.prepareStatement("SELECT name FROM library_reader WHERE id=? AND active=1").use {
+                    it.setString(1, principal); it.executeQuery().use { r -> if (r.next()) r.getString(1) else null }
+                } ?: throw ReaderFailure("sign_in_required")
+                ReaderAccountStore.export(db, principal, name, now, options)
+            }
+        }
+    }
+
+    suspend fun forgetBook(token: String?, id: String) {
+        val grant = grant(token)
+        withBook(grant, id) { _, _, _, _ -> }
+        account(token, false, write = true) { db, g -> ReaderAccountStore.forgetBook(db, g.id, id) }
+    }
+
+    suspend fun clearAskHistory(token: String?) =
+        account(token, false, write = true) { db, g ->
+            db.prepareStatement("DELETE FROM ask_history WHERE principal_id=?").use { it.setString(1, g.id); it.executeUpdate() }
+            Unit
+        }
+
+    /** Deletes the reader's WordPerch profile. Their Kavita account, its progress and every book stay as they are. */
+    suspend fun deleteProfile(token: String?) =
+        account(token, false, write = true) { db, g -> ReaderAccountStore.deleteProfile(db, g.id) }
+
+    suspend fun sendFeedback(token: String?, input: FeedbackInput, display: Boolean = false): FeedbackItem {
+        input.bookId?.let { b -> if (display) displayGrant(token) else withBook(grant(token), b) { _, _, _, _ -> } }
+        return account(token, display, write = true) { db, g -> ReaderAccountStore.sendFeedback(db, g.id, g.name, input, clock.instant().epochSecond) }
+    }
+
+    /** For the admin: what readers sent. */
+    suspend fun feedback(): FeedbackList = withContext(Dispatchers.IO) { store.dataSource.connection.use { ReaderAccountStore.feedback(it) } }
+
+    suspend fun replyFeedback(id: String, reply: String, upTo: Int?) =
+        withContext(Dispatchers.IO) { store.transaction { ReaderAccountStore.replyFeedback(it, id, reply, upTo, clock.instant().epochSecond) } }
+    suspend fun markFeedback(id: String, state: String) = withContext(Dispatchers.IO) { store.transaction { ReaderAccountStore.markFeedback(it, id, state) } }
+
+    suspend fun searchNotesForReader(token: String?, query: String): List<NoteSearchHit> {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                searchNotesFts(db, grant.id, query)
+            }
+        }
+    }
+
+    suspend fun runAssistantTurnForReader(token: String?, request: AssistantTurnRequest): AssistantTurnResponse {
+        val grant = grant(token)
+        return if (request.editionId != null) {
+            withEdition(grant, request.editionId) { db, user ->
+                executeAssistantTurn(db, user, request, clock.instant().epochSecond)
+            }
+        } else {
+            withContext(Dispatchers.IO) {
+                store.transaction { db ->
+                    if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                    executeAssistantTurn(db, grant.id, request, clock.instant().epochSecond)
+                }
+            }
+        }
+    }
+
+    suspend fun presentOnDisplayForReader(token: String?, request: PresentOnDisplayRequest): DisplayPresentationView {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                presentOnSelectedDisplay(db, grant.id, request, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun saveDisplayDraftForReader(token: String?, displayId: String, request: SaveDisplayDraftRequest): StudyNote {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                saveDisplayDraftAsNote(db, grant.id, displayId, request, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun undoDisplayNoteForReader(token: String?, displayId: String, request: UndoDisplayNoteRequest): StudyNote {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                undoDisplaySavedNote(db, grant.id, displayId, request, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun dismissDisplayForReader(token: String?, displayId: String) {
+        val grant = grant(token)
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                dismissDisplayPresentation(db, grant.id, displayId)
+            }
+        }
+    }
+
+    suspend fun runStudyWork(work: StudyWork, provider: LocalReadingProvider): StudyPrompt {
+        if (work.profile != provider.profile) throw ReaderFailure("study_profile_changed")
+        val grant = if (work.scheduledAt == null) grantForDigest(work.session) else grantForSchedule(work.reader)
+        return generateStudyPrompt(grant, work.edition, work.href, provider, scheduled = work.scheduledAt != null)
+    }
+
+    private suspend fun generateStudyPrompt(grant: Grant, edition: String, href: String, provider: LocalReadingProvider,
+                                            scheduled: Boolean = false): StudyPrompt {
+        val source = withEdition(grant, edition) { db, user ->
+            requireStudyGrant(db, user, provider.profile, scheduled)
+            studySource(db, user, edition, href)
+        }
+        val prompt = provider.studyPrompt(href, source)
+        withEdition(grant, edition) { db, user ->
+            requireStudyGrant(db, user, provider.profile, scheduled)
+        }
+        return prompt
+    }
+
+    private fun requireStudyGrant(db: Connection, reader: String, profile: String, scheduled: Boolean) {
+        if (!canUseProvider(db, reader, profile, scheduled))
+            throw ReaderFailure(if (scheduled) "study_schedule_grant_required" else "provider_grant_required")
+    }
+
+    suspend fun getReadingEvidence(token: String?, edition: String, href: String): ReadingEvidence =
+        withEdition(token, edition) { db, user -> confirmedEvidence(db, user, edition, href) }
+
+    suspend fun manageCuratorGrants(owner: String?, update: Pair<String, CuratorGrantUpdate>? = null): List<CuratorGrant> =
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (store.ownerForSession(db, owner) == null) throw ReaderFailure("owner_required")
+                requireActiveSource(db)
+                if (update == null) listCuratorGrants(db, connection)
+                else listOf(setCuratorGrant(db, connection, update.first, update.second.curator, clock.instant().epochSecond))
+            }
+        }
+
+    suspend fun readEditionEnrichments(token: String?, edition: String): EnrichmentProjection =
+        withEdition(token, edition) { db, user -> readEnrichments(db, user, edition) }
+
+    suspend fun editEditionEnrichment(
+        token: String?, edition: String, fieldKey: String, request: EnrichmentEditRequest,
+    ): EnrichmentField = withEdition(token, edition) { db, user ->
+        editEnrichmentField(db, user, edition, fieldKey, request, clock.instant().epochSecond)
+    }
+
+    suspend fun exportEditionEnrichments(token: String?, request: MetadataExportRequest): ByteArray =
+        withEdition(token, request.editionId) { db, user -> exportEnrichmentBundle(db, user, request) }
+
+    suspend fun importEditionEnrichments(
+        token: String?, zipBytes: ByteArray, audience: String, dryRun: Boolean, operationId: String?,
+    ): MetadataImportSummary {
+        val grant = grant(token)
+        // Check reader session is current and verify access if the bundle matches a prepared edition.
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                importEnrichmentBundle(db, grant.id, zipBytes, audience, dryRun, operationId, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun createMetadataBatchForReader(
+        token: String?, request: CreateMetadataBatchRequest, registry: ProviderRegistry,
+    ): MetadataBatchStatus {
+        val grant = grant(token)
+        val chosen = registry.resolve(request.providerId, request.remoteConsent)
+        for (item in request.items.distinctBy { it.seriesId }) {
+            withBook(grant, item.seriesId) { _, _, _, account ->
+                if (!account.canDownload()) throw ReaderFailure("download_denied")
+            }
+        }
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                if (!canUseProvider(db, grant.id, chosen.profile)) throw ReaderFailure("provider_grant_required")
+                createMetadataBatch(db, grant.id, request, chosen.profile, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun listMetadataBatchesForReader(token: String?): MetadataBatchList {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                listMetadataBatches(db, grant.id)
+            }
+        }
+    }
+
+    suspend fun readMetadataBatchForReader(token: String?, batchId: String): MetadataBatchStatus {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                getMetadataBatch(db, grant.id, batchId)
+            }
+        }
+    }
+
+    suspend fun readMetadataJobForReader(token: String?, jobId: String): MetadataJobSummary {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                getMetadataJob(db, grant.id, jobId)
+            }
+        }
+    }
+
+    suspend fun cancelMetadataJobForReader(token: String?, jobId: String): MetadataJobSummary {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                cancelMetadataJob(db, grant.id, jobId, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun retryMetadataJobForReader(token: String?, jobId: String): MetadataJobSummary {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                retryMetadataJob(db, grant.id, jobId, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun createMetadataScheduleForReader(
+        token: String?, request: CreateMetadataScheduleRequest, registry: ProviderRegistry,
+    ): MetadataScheduleView {
+        val grant = grant(token)
+        val chosen = registry.resolve(request.providerId, request.remoteConsent)
+        for (item in request.items.distinctBy { it.seriesId }) {
+            withBook(grant, item.seriesId) { _, _, _, account ->
+                if (!account.canDownload()) throw ReaderFailure("download_denied")
+            }
+        }
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                if (!canUseProvider(db, grant.id, chosen.profile, scheduled = true)) {
+                    throw ReaderFailure("study_schedule_grant_required")
+                }
+                createMetadataSchedule(db, grant.id, request, chosen.profile, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun listMetadataSchedulesForReader(token: String?): List<MetadataScheduleView> {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                listMetadataSchedules(db, grant.id)
+            }
+        }
+    }
+
+    suspend fun readMetadataScheduleForReader(token: String?, scheduleId: String): MetadataScheduleView {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                getMetadataSchedule(db, grant.id, scheduleId)
+            }
+        }
+    }
+
+    suspend fun updateMetadataScheduleForReader(
+        token: String?, scheduleId: String, update: UpdateMetadataScheduleRequest,
+    ): MetadataScheduleView {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                updateMetadataSchedule(db, grant.id, scheduleId, update, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun deleteMetadataScheduleForReader(token: String?, scheduleId: String): DeletedScheduleView {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                deleteMetadataSchedule(db, grant.id, scheduleId)
+            }
+        }
+    }
+
+    suspend fun runMetadataJobWork(job: ClaimedMetadataJob, registry: ProviderRegistry) {
+        val now = clock.instant().epochSecond
+        val chosen = registry.byProfile(job.providerProfile)
+        if (chosen == null) {
+            withContext(Dispatchers.IO) {
+                store.transaction { db -> finishMetadataJob(db, job, "blocked", 0, 1, "provider_not_found", now) }
+            }
+            return
+        }
+        val grant = try {
+            grantForSchedule(job.principalId)
+        } catch (failure: ReaderFailure) {
+            withContext(Dispatchers.IO) {
+                store.transaction { db -> finishMetadataJob(db, job, "blocked", 0, 1, failure.reason, now) }
+            }
+            return
+        }
+        try {
+            val copy = prepareForGrant(grant, job.seriesId)
+            val bound = withContext(Dispatchers.IO) {
+                store.transaction { db ->
+                    if (!canUseProvider(db, grant.id, chosen.profile)) throw ReaderFailure("provider_grant_required")
+                    if (job.visibility == "shared" && !isCurator(db, grant.id)) throw ReaderFailure("curator_grant_required")
+                    bindMetadataJobEdition(db, job, copy.editionId, copy.sourceSha256, clock.instant().epochSecond)
+                }
+            }
+            if (!bound) return
+
+            val resources = withContext(Dispatchers.IO) {
+                store.dataSource.connection.use { db ->
+                    db.prepareStatement("""
+                        SELECT b.href, min(b.spine_index), r.text
+                        FROM reading_block b
+                        JOIN reading_resource r ON r.edition_id=b.edition_id AND r.href=b.href
+                        WHERE b.edition_id=?
+                        GROUP BY b.href
+                        ORDER BY min(b.spine_index)
+                        LIMIT 24
+                    """).use {
+                        it.setString(1, copy.editionId)
+                        it.executeQuery().use { rs ->
+                            buildList {
+                                while (rs.next()) {
+                                    val text = rs.getString(3)
+                                    if (text.isNotBlank()) add(Triple(rs.getString(1), rs.getInt(2), text))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (resources.isEmpty()) {
+                withContext(Dispatchers.IO) {
+                    store.transaction { db -> finishMetadataJob(db, job, "failed", 0, 1, "empty_edition", clock.instant().epochSecond) }
+                }
+                return
+            }
+
+            var completed = 0
+            for ((href, spineIndex, text) in resources) {
+                val sliceEnd = text.length.coerceAtMost(800)
+                val safeEnd = if (wordperch.reader.validOffsets(text, 0, sliceEnd)) sliceEnd else sliceEnd - 1
+                if (safeEnd < 12) continue
+                val slice = text.substring(0, safeEnd)
+                val generated = chosen.chapterSummary(href, slice, job.language)
+                // Revalidate live upstream access and provider grant before publishing each stage.
+                withEdition(grant, copy.editionId) { db, user ->
+                    if (!canUseProvider(db, user, chosen.profile)) throw ReaderFailure("provider_grant_required")
+                    if (job.visibility == "shared" && !isCurator(db, user)) throw ReaderFailure("curator_grant_required")
+                    val stillFenced = db.prepareStatement(
+                        "SELECT 1 FROM metadata_job WHERE id=? AND state='running' AND fence=?"
+                    ).use {
+                        it.setString(1, job.id)
+                        it.setString(2, job.fence)
+                        it.executeQuery().use { rs -> rs.next() }
+                    }
+                    if (!stillFenced) throw ReaderFailure("metadata_job_fenced")
+                    publishEnrichmentRevision(
+                        db = db,
+                        edition = copy.editionId,
+                        audience = job.visibility,
+                        ownerPrincipal = user,
+                        fieldKey = "chapter/${href.lowercase().replace(Regex("[^a-z0-9_./-]"), "_")}/summary",
+                        origin = "generated",
+                        valueText = generated.summary,
+                        quote = generated.quote,
+                        quoteHref = generated.href,
+                        quoteStart = generated.start,
+                        quoteEnd = generated.end,
+                        maxInputSpineIndex = spineIndex,
+                        maxInputHref = href,
+                        maxInputEndUtf16 = safeEnd,
+                        language = job.language,
+                        recipe = job.recipe,
+                        providerProfile = chosen.profile,
+                        protected = false,
+                        editorPrincipal = user,
+                        now = clock.instant().epochSecond,
+                    )
+                }
+                completed++
+            }
+            withContext(Dispatchers.IO) {
+                store.transaction { db ->
+                    finishMetadataJob(db, job, "succeeded", completed, resources.size, null, clock.instant().epochSecond)
+                }
+            }
+        } catch (failure: ReaderFailure) {
+            val state = if (failure.reason in setOf("provider_grant_required", "curator_grant_required", "download_denied", "source_changed_reselect")) "blocked" else "failed"
+            withContext(Dispatchers.IO) {
+                store.transaction { db -> finishMetadataJob(db, job, state, 0, 1, failure.reason, clock.instant().epochSecond) }
+            }
+        } catch (_: KavitaFailure) {
+            withContext(Dispatchers.IO) {
+                store.transaction { db -> finishMetadataJob(db, job, "failed", 0, 1, "library_unavailable", clock.instant().epochSecond) }
+            }
+        }
+    }
+
+    private suspend fun <T> withEdition(token: String?, edition: String, action: (Connection, String) -> T): T =
+        withEdition(grant(token), edition, action)
+
+    private suspend fun <T> withEdition(grant: Grant, edition: String, action: (Connection, String) -> T): T =
+        withNamedEdition(grant, edition) { db, user, _ -> action(db, user) }
+
+    private suspend fun <T> withNamedEdition(grant: Grant, edition: String, action: (Connection, String, String) -> T): T {
+        val id = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                db.prepareStatement("SELECT series_id FROM reading_edition WHERE id=?").use {
+                    it.setString(1, edition)
+                    it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+                }
+            }
+        } ?: throw ReaderFailure("book_not_found")
+        val title = withBook(grant, id) { _, row, _, account ->
+            if (!account.canDownload()) throw ReaderFailure("download_denied")
+            row.name
+        }
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                action(db, grant.id, title)
+            }
+        }
+    }
+
+    private suspend fun <T> withBook(token: String?, id: String, action: suspend (String, KavitaSeries, String, KavitaAccount) -> T): T =
+        withBook(grant(token), id, action)
+
+    private suspend fun <T> withBook(grant: Grant, id: String, action: suspend (String, KavitaSeries, String, KavitaAccount) -> T): T {
+        val (upstreamId, chapter) = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                db.prepareStatement("SELECT upstream_id, upstream_chapter FROM library_series WHERE id=? AND connection_id=?").use {
+                    it.setString(1, id)
+                    it.setString(2, connection)
+                    it.executeQuery().use { rows -> if (rows.next()) rows.getInt(1) to rows.getInt(2) else null }
+                }
+            }
+        } ?: throw ReaderFailure("book_not_found")
+        val listed = withContext(Dispatchers.IO) { catalog.book(id) }
+        val result = try {
+            withUpstream(grant) { key, libraries, account ->
+                val row = try {
+                    kavita.detail(key, upstreamId)
+                } catch (error: KavitaFailure) {
+                    // Some item-level access checks return 401 even for a valid current key.
+                    if (error.reason in setOf("upstream_key_rejected", "upstream_access_denied", "upstream_not_found")) {
+                        throw ReaderFailure("book_not_found")
+                    }
+                    throw error
+                }
+                val label = libraries[row.libraryId] ?: throw ReaderFailure("book_not_found")
+                // The catalog knows each book's own title and age rating; Kavita's series name is the whole series'.
+                if (listed != null && !catalog.allows(listed, libraries.keys, account.ageRestriction)) throw ReaderFailure("book_not_found")
+                val book = if (chapter > 0) row.copy(name = listed?.title ?: row.name, chapter = chapter) else row.copy(name = listed?.title ?: row.name)
+                action(key, book, label, account)
+            }
+        } catch (error: KavitaFailure) {
+            if (error.reason == "upstream_not_found") throw ReaderFailure("book_not_found")
+            throw error
+        }
+        val active = withContext(Dispatchers.IO) { store.dataSource.connection.use { stillCurrent(it, grant) } }
+        if (!active) throw ReaderFailure("sign_in_required")
+        return result
+    }
+
+    private suspend fun <T> withUpstream(grant: Grant, action: suspend (String, Map<Int, String>, KavitaAccount) -> T): T {
+        val key = cipher.decrypt(grant.encryptedKey, scope(grant.id, grant.upstreamId)).decodeToString()
+        try {
+            val account = kavita.account(key)
+            if (account.id != grant.upstreamId) throw KavitaFailure("upstream_key_rejected")
+            val created = account.creation()
+            if (grant.created != null && grant.created != created) throw ReaderFailure("upstream_identity_changed")
+            if (grant.created == null) withContext(Dispatchers.IO) {
+                store.transaction { db ->
+                    if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                    db.prepareStatement("""
+                        UPDATE library_reader SET upstream_created_utc=?
+                        WHERE id=? AND (upstream_created_utc IS NULL OR upstream_created_utc=?)
+                    """).use {
+                        it.setString(1, created)
+                        it.setString(2, grant.id)
+                        it.setString(3, created)
+                        if (it.executeUpdate() != 1) throw ReaderFailure("upstream_identity_changed")
+                    }
+                }
+            }
+            val libraries = kavita.libraries(key).associate { it.id to it.name }
+            // Every signed-in request keeps the reader's catalog fresh; the sync itself runs in the background.
+            if (libraries.isNotEmpty()) catalog.refresh(grant.id, key, libraries.keys, (account.ageRestriction?.ageRating ?: 0) > 0)
+            return action(key, libraries, account)
+        } catch (reason: KavitaFailure) {
+            if (reason.reason == "upstream_key_rejected") withContext(Dispatchers.IO) {
+                store.transaction { db ->
+                    // A response from an old key must not suspend a newer link.
+                    db.prepareStatement("UPDATE library_reader SET active=0 WHERE id=? AND key_ciphertext=?").use {
+                        it.setString(1, grant.id)
+                        it.setBytes(2, grant.encryptedKey)
+                        if (it.executeUpdate() == 1) db.prepareStatement("DELETE FROM reader_session WHERE reader_id=?").use { sessions ->
+                            sessions.setString(1, grant.id)
+                            sessions.executeUpdate()
+                        }
+                    }
+                }
+            }
+            throw reason
+        }
+    }
+
+    private fun stillCurrent(db: Connection, grant: Grant): Boolean = db.prepareStatement("""
+        SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
+        WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND a.connection_id=? AND
+        (? IS NULL OR EXISTS(SELECT 1 FROM reader_session s WHERE s.reader_id=r.id AND s.verifier=? AND s.expiry>?))
+    """).use {
+        it.setString(1, grant.id)
+        it.setBytes(2, grant.encryptedKey)
+        it.setString(3, connection)
+        it.setBytes(4, grant.sessionVerifier)
+        it.setBytes(5, grant.sessionVerifier)
+        it.setLong(6, clock.instant().epochSecond)
+        it.executeQuery().use { rows -> rows.next() }
+    }
+
+    /**
+     * The WordPerch ID for a Kavita series listed live, before the catalog has read its books: the series' only book,
+     * or when the catalog already split it into books, the first of them.
+     */
+    private fun seriesId(db: Connection, upstreamId: Int): String {
+        fun first() = db.prepareStatement(
+            "SELECT id FROM library_series WHERE connection_id=? AND upstream_id=? ORDER BY upstream_chapter LIMIT 1",
+        ).use {
+            it.setString(1, connection)
+            it.setInt(2, upstreamId)
+            it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+        }
+        first()?.let { return it }
+        db.prepareStatement("INSERT OR IGNORE INTO library_series(id, connection_id, upstream_id, upstream_chapter) VALUES(?,?,?,0)").use {
+            it.setString(1, UUID.randomUUID().toString())
+            it.setString(2, connection)
+            it.setInt(3, upstreamId)
+            it.executeUpdate()
+        }
+        return checkNotNull(first())
+    }
+
+    suspend fun signOut(token: String?) {
+        if (token == null) return
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                db.prepareStatement("DELETE FROM reader_session WHERE verifier=?").use {
+                    it.setBytes(1, verifier(token))
+                    it.executeUpdate()
+                }
+            }
+        }
+    }
+
+    private suspend fun grant(token: String?): Grant {
+        if (token == null || !Regex("[A-Za-z0-9_-]{43}").matches(token)) throw ReaderFailure("sign_in_required")
+        return grantForDigest(verifier(token))
+    }
+
+    private suspend fun grantForDigest(digest: ByteArray): Grant =
+        withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                db.prepareStatement("""
+                    SELECT r.id,r.upstream_id,r.name,r.key_ciphertext,r.upstream_created_utc
+                    FROM library_reader r JOIN reader_session s ON s.reader_id=r.id
+                    JOIN library_active_source a ON a.connection_id=r.connection_id
+                    WHERE s.verifier=? AND s.expiry>? AND r.active=1 AND a.connection_id=?
+                """).use {
+                    it.setBytes(1, digest)
+                    it.setLong(2, clock.instant().epochSecond)
+                    it.setString(3, connection)
+                    it.executeQuery().use { rows ->
+                        if (!rows.next()) throw ReaderFailure("sign_in_required")
+                        Grant(rows.getString(1), rows.getInt(2), rows.getString(3), rows.getBytes(4), digest, rows.getString(5))
+                    }
+                }.also { renewReaderSession(db, digest, clock.instant().epochSecond) }
+            }
+        }
+
+    private fun scope(id: String, upstreamId: Int) = "$connection/$id/$upstreamId".encodeToByteArray()
+
+    private suspend fun grantForSchedule(reader: String): Grant = withContext(Dispatchers.IO) {
+        store.dataSource.connection.use { db ->
+            db.prepareStatement("""
+                SELECT r.id,r.upstream_id,r.name,r.key_ciphertext,r.upstream_created_utc FROM library_reader r
+                JOIN library_active_source a ON a.connection_id=r.connection_id
+                WHERE r.id=? AND r.active=1 AND a.connection_id=?
+            """).use {
+                it.setString(1, reader)
+                it.setString(2, connection)
+                it.executeQuery().use { rows ->
+                    if (!rows.next()) throw ReaderFailure("sign_in_required")
+                    Grant(rows.getString(1), rows.getInt(2), rows.getString(3), rows.getBytes(4), null, rows.getString(5))
+                }
+            }
+        }
+    }
+
+    private fun requireActiveSource(db: Connection) {
+        if (!sourceIsActive(db, connection)) throw ReaderFailure("source_changed")
+    }
+
+    private data class ExistingReader(val id: String, val created: String?, val encryptedKey: ByteArray)
+    private data class Grant(
+        val id: String, val upstreamId: Int, val name: String, val encryptedKey: ByteArray, val sessionVerifier: ByteArray?, val created: String?,
+    ) {
+        val session: ByteArray get() = checkNotNull(sessionVerifier)
+    }
+
+    override fun close() {
+        catalog.close()
+        kavita.close()
+    }
+}
+
+@Serializable internal data class ReaderProfile(val id: String, val name: String, val role: String)
+@Serializable internal data class ReaderCapabilities(val canBrowse: Boolean, val canRead: Boolean, val reason: String?)
+@Serializable internal data class ShelfBook(
+    val id: String, val title: String, val library: String, val author: String? = null, val progressPercent: Int = 0,
+    /** The Kavita series the book belongs to when it holds several books, and the book's number in it. */
+    val series: String? = null, val seriesId: Int? = null, val number: Double? = null,
+    val year: Int? = null,
+    /** "unread", "reading" or "finished", from WordPerch's reading or the reader's progress in Kavita's own reader. */
+    val status: String = "unread",
+)
+/** How many books the reader sees in each reading state. */
+@Serializable internal data class ShelfCounts(val all: Int, val reading: Int, val unread: Int, val finished: Int)
+/** A first catalog sync in progress: how many series of the library have been read so far. */
+@Serializable internal data class CatalogProgress(val done: Int, val total: Int)
+@Serializable internal data class ReadingListSummary(val id: Int, val title: String, val count: Int, val promoted: Boolean = false, val has: Boolean = false)
+@Serializable internal data class ReadingLists(val lists: List<ReadingListSummary>)
+@Serializable internal data class ReadingListDetail(val id: Int, val title: String, val books: List<ShelfBook>)
+@Serializable internal data class ReadingListAdd(val listId: Int? = null, val title: String? = null)
+@Serializable internal data class UpNextOrder(val books: List<String>)
+@Serializable internal data class SeriesDetail(
+    val id: Int, val name: String, val author: String? = null, val authorId: Int? = null, val books: List<ShelfBook>,
+    val summary: String? = null, val genres: List<String> = emptyList(), val firstYear: Int? = null, val lastYear: Int? = null,
+    /** The book to open next: the one being read, else the first not finished. */
+    val next: String? = null, val read: Int = 0,
+)
+@Serializable internal data class AuthorDetail(
+    val id: Int, val name: String, val books: List<ShelfBook>, val read: Int = 0, val reading: Int = 0, val series: Int = 0,
+)
+@Serializable internal data class SearchResults(
+    val query: String, val top: ShelfBook? = null, val books: List<ShelfBook> = emptyList(),
+    val series: List<SeriesGroup> = emptyList(), val authors: List<Author> = emptyList(),
+    /** A near spelling that would find something, when nothing matched: "Did you mean …?" */
+    val suggestion: String? = null,
+    /** People and places met so far in the reader's books, never past their place. */
+    val people: List<PersonResult> = emptyList(),
+)
+
+/** The people and places met so far in one book (its [scope] ends at the reader's place) whose names hold [q]. */
+internal fun peopleMatching(scope: wordperch.server.assistant.AskScope, q: String, bookId: String, title: String): List<PersonResult> =
+    wordperch.server.assistant.xrayIndex(scope, "book", null, null, null).entries
+        .filter { it.name.contains(q, ignoreCase = true) }
+        .map { PersonResult(it.name, it.kind, bookId, title, it.total, it.firstChapter) }
+
+/** A person or place in one of the reader's books, with mentions up to where they are. */
+@Serializable internal data class PersonResult(
+    val name: String, val kind: String, val bookId: String, val bookTitle: String, val mentions: Int, val firstChapter: Int,
+)
+
+/**
+ * The name or word in [names] nearest to [query] by spelling (F-04), when it is near enough to be a typo:
+ * whole names are tried first ("Dnue" → "Dune"), then single words in them ("lanturn" → "Lantern").
+ */
+internal fun nearestSpelling(query: String, names: List<String>): String? {
+    val q = query.trim().lowercase()
+    if (q.length < 3) return null
+    fun distance(a: String, b: String): Int {
+        // Damerau-Levenshtein (optimal string alignment): a swap of two letters counts as one.
+        val d = Array(a.length + 1) { IntArray(b.length + 1) }
+        for (i in 0..a.length) d[i][0] = i
+        for (j in 0..b.length) d[0][j] = j
+        for (i in 1..a.length) for (j in 1..b.length) {
+            val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+            d[i][j] = minOf(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+            if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) d[i][j] = minOf(d[i][j], d[i - 2][j - 2] + 1)
+        }
+        return d[a.length][b.length]
+    }
+    val allowed = when { q.length <= 4 -> 1; q.length <= 8 -> 2; else -> 3 }
+    val whole = names.asSequence().map { it.trim() }.filter { it.isNotEmpty() && kotlin.math.abs(it.length - q.length) <= allowed }.distinct()
+        .map { it to distance(q, it.lowercase()) }.filter { it.second in 1..allowed }.minByOrNull { it.second }
+    if (whole != null) return whole.first
+    if (q.contains(' ')) return null
+    val words = names.asSequence().flatMap { Regex("[\\p{L}'’]{3,}").findAll(it).map { m -> m.value } }.distinct()
+        .filter { kotlin.math.abs(it.length - q.length) <= allowed }
+    return words.map { it to distance(q, it.lowercase()) }.filter { it.second in 1..allowed }.minByOrNull { it.second }?.first
+}
+/** A page of the library; [total] counts every book the reader's library account sees, when the library says. */
+@Serializable internal data class Author(
+    val id: Int, val name: String, val books: Int? = null, val series: Int? = null,
+    /** The ID of one of their books, for a cover beside their name. */
+    val cover: String? = null,
+    /** Books of theirs the reader finished, and "unread", "reading" or "finished" across them. */
+    val read: Int = 0, val status: String = "unread",
+)
+@Serializable internal data class Authors(val authors: List<Author>)
+@Serializable internal data class SeriesGroup(
+    val id: Int, val name: String, val books: Int? = null, val author: String? = null,
+    /** The book whose cover stands for the series: the one being read, else the first. */
+    val cover: String? = null, val firstYear: Int? = null, val lastYear: Int? = null,
+    val read: Int = 0, val status: String = "unread",
+)
+@Serializable internal data class SeriesGroups(val series: List<SeriesGroup>)
+@Serializable internal data class Shelf(
+    val libraries: List<String>, val books: List<ShelfBook>, val nextCursor: String?, val total: Int? = null,
+    val counts: ShelfCounts? = null, val syncing: CatalogProgress? = null,
+)
+internal class ReaderFailure(val reason: String) : Exception(reason)
+/** What a reader asks of the shelf: a search, one writer's or series' books, a reading state and an order. */
+internal data class ShelfAsk(val query: String = "", val author: Int? = null, val series: Int? = null, val status: String = "all", val sort: String = "added")
+internal data class OriginalEpub(val path: Path, val sha256: String)
+
+/** A session used now ends [Store.READER_SESSION_SECONDS] from now; written at most once a day per session. */
+internal fun renewReaderSession(db: Connection, verifier: ByteArray, now: Long): Boolean =
+    db.prepareStatement("UPDATE reader_session SET expiry=? WHERE verifier=? AND expiry>? AND expiry<?").use {
+        it.setLong(1, now + Store.READER_SESSION_SECONDS)
+        it.setBytes(2, verifier)
+        it.setLong(3, now)
+        it.setLong(4, now + Store.READER_SESSION_SECONDS - 86_400)
+        it.executeUpdate() == 1
+    }

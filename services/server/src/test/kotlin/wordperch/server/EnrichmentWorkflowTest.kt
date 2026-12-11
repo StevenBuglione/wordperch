@@ -1,5 +1,17 @@
 package wordperch.server
 
+import wordperch.server.assistant.*
+import wordperch.server.content.*
+import wordperch.server.display.*
+import wordperch.server.http.*
+import wordperch.server.install.*
+import wordperch.server.legacy.*
+import wordperch.server.library.*
+import wordperch.server.metadata.*
+import wordperch.server.ops.*
+import wordperch.server.providers.*
+import wordperch.server.reading.*
+import wordperch.server.study.*
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import wordperch.reader.ReadRange
@@ -29,10 +41,10 @@ class EnrichmentWorkflowTest {
             db.createStatement().use { sql ->
                 sql.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('alice','${src.id}',1,'Alice',X'00',1)")
                 sql.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('bob','${src.id}',2,'Bob',X'00',1)")
-                sql.execute("INSERT INTO library_series VALUES('series-a','${src.id}',101)")
-                sql.execute("INSERT INTO library_series VALUES('series-b','${src.id}',102)")
-                sql.execute("INSERT INTO library_series VALUES('series-c','${src.id}',103)")
-                sql.execute("INSERT INTO library_series VALUES('series-d','${src.id}',104)")
+                sql.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('series-a','${src.id}',101)")
+                sql.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('series-b','${src.id}',102)")
+                sql.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('series-c','${src.id}',103)")
+                sql.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('series-d','${src.id}',104)")
             }
             src.id
         }
@@ -52,6 +64,42 @@ class EnrichmentWorkflowTest {
             }
         }
         return Triple(store, sourceId, listOf(editionId, ch1, ch2, ch3))
+    }
+
+    @Test
+    fun aReaderListsTheirBatchesAndTheAdminSeesEveryJobAndRetriesOne() {
+        val (store, _, _) = seedStore("admin")
+        val alice = store.transaction { db ->
+            createMetadataBatch(db, "alice", CreateMetadataBatchRequest(UUID.randomUUID().toString(),
+                listOf(MetadataSelectionItem("series-a"), MetadataSelectionItem("series-c")), consent = true), "local@pin", 1_000)
+        }
+        val bob = store.transaction { db ->
+            createMetadataBatch(db, "bob", CreateMetadataBatchRequest(UUID.randomUUID().toString(), listOf(MetadataSelectionItem("series-d")),
+                consent = true), "local@pin", 2_000)
+        }
+        store.dataSource.connection.use { db ->
+            assertEquals(listOf(alice.id), listMetadataBatches(db, "alice").batches.map { it.id }, "a reader sees only their own batches")
+            assertEquals(listOf(bob.id), listMetadataBatches(db, "bob").batches.map { it.id })
+            val all = adminMetadataJobs(db)
+            assertEquals(3, all.jobs.size)
+            assertEquals(3, all.queued)
+            assertEquals(setOf("Alice", "Bob"), all.jobs.map { it.reader }.toSet())
+            assertEquals("A book no longer on the server", all.jobs.first { it.seriesId == "series-d" }.title)
+        }
+        // One book fails; the admin retries it without touching the others.
+        val failing = alice.jobs.first { it.seriesId == "series-c" }
+        store.transaction { db -> db.createStatement().use { it.execute("UPDATE metadata_job SET state='failed', reason='model_out_of_memory' WHERE id='${failing.id}'") } }
+        store.transaction { db ->
+            val owner = metadataJobOwner(db, failing.id)
+            assertEquals("alice", owner)
+            assertEquals("queued", retryMetadataJob(db, owner, failing.id, 3_000).state)
+        }
+        store.dataSource.connection.use { db ->
+            val jobs = adminMetadataJobs(db).jobs.associateBy { it.id }
+            assertEquals(2, jobs.getValue(failing.id).attempt)
+            assertTrue(jobs.values.filter { it.id != failing.id }.all { it.attempt == 1 && it.state == "queued" })
+            assertEquals("metadata_job_not_found", assertFailsWith<ReaderFailure> { metadataJobOwner(db, UUID.randomUUID().toString()) }.reason)
+        }
     }
 
     @Test

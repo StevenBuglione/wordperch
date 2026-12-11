@@ -1,0 +1,168 @@
+package wordperch.server.admin
+
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.response.header
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondBytes
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.get
+import io.ktor.server.routing.put
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import wordperch.server.ServerContext
+import wordperch.server.http.*
+import wordperch.server.library.activeSource
+import java.lang.management.ManagementFactory
+import java.nio.file.Files
+import java.time.Instant
+
+@Serializable internal data class Showcase(val covers: List<String>, val name: String = DEFAULT_SERVER_NAME)
+
+@Serializable internal data class ServerHealth(
+    val cpuPercent: Int?, val memoryPercent: Int?, val diskPercent: Int?, val diskUsedBytes: Long?, val diskTotalBytes: Long?,
+)
+
+@Serializable internal data class AdminOverview(
+    val version: String,
+    val uptimeSeconds: Long,
+    val kavitaOrigin: String?,
+    /** The catalogue size the last time a reader opened the whole library, or null before that. */
+    val books: Int?,
+    val readers: Int,
+    val devices: Int,
+    val plugins: Int,
+    val pluginsWaiting: Int,
+    val signInCovers: Int,
+    val health: ServerHealth,
+)
+
+@Serializable internal data class AdminDevice(val id: String, val name: String, val expiresAt: Long)
+@Serializable internal data class AdminReader(val id: String, val name: String, val active: Boolean, val signedIn: Boolean, val devices: List<AdminDevice>)
+@Serializable internal data class AdminReaders(val readers: List<AdminReader>)
+
+internal val serverVersion: String =
+    ServerSettings::class.java.`package`?.implementationVersion ?: "2.0.0-dev"
+
+/** What the owner's admin pages show, plus the anonymous sign-in wall. */
+internal fun Route.adminRoutes(ctx: ServerContext) {
+    val store = ctx.store
+
+    // The sign-in wall: covers only, addressed by position. Nothing here names a book or a reader.
+    get("/api/v2/showcase") {
+        val library = ctx.setup?.active
+        val slots = if (library == null || !withContext(Dispatchers.IO) { ServerSettings.signInCovers(store) }) emptyList()
+        else library.showcase.slots()
+        call.response.header("Cache-Control", "no-store")
+        call.respond(Showcase(slots.map { "showcase/$it" }, withContext(Dispatchers.IO) { ServerSettings.name(store) }))
+    }
+    get("/api/v2/showcase/{slot}") {
+        val library = ctx.setup?.active
+        val slot = call.parameters["slot"]?.toIntOrNull()
+        val cover = if (library == null || slot == null || !withContext(Dispatchers.IO) { ServerSettings.signInCovers(store) }) null
+        else withContext(Dispatchers.IO) { library.showcase.cover(slot) }
+        if (cover == null) {
+            call.error(HttpStatusCode.NotFound, "book_not_found")
+            return@get
+        }
+        call.response.header("Cache-Control", "public, max-age=3600")
+        call.response.header("X-Content-Type-Options", "nosniff")
+        call.respondBytes(cover.bytes, ContentType.parse(cover.type))
+    }
+
+    get("/api/v2/admin/overview") {
+        call.owner(ctx) ?: return@get
+        val overview = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                val source = activeSource(db)
+                fun count(sql: String, vararg args: Any): Int = db.prepareStatement(sql).use { q ->
+                    args.forEachIndexed { i, a -> q.setObject(i + 1, a) }
+                    q.executeQuery().use { if (it.next()) it.getInt(1) else 0 }
+                }
+                val now = Instant.now().epochSecond
+                val readers = if (source == null) 0 else count("SELECT count(*) FROM library_reader WHERE connection_id=? AND active=1", source.id)
+                val devices = count("SELECT count(*) FROM display_device WHERE expires_at>?", now)
+                val plugins = ctx.plugins?.list().orEmpty()
+                AdminOverview(
+                    version = serverVersion,
+                    uptimeSeconds = ManagementFactory.getRuntimeMXBean().uptime / 1000,
+                    kavitaOrigin = source?.origin,
+                    books = ServerSettings.catalogTotal(store),
+                    readers = readers,
+                    devices = devices,
+                    plugins = plugins.size,
+                    pluginsWaiting = plugins.count { it.status.name.contains("APPROV", ignoreCase = true) },
+                    signInCovers = ctx.setup?.active?.showcase?.slots()?.size ?: 0,
+                    health = health(ctx),
+                )
+            }
+        }
+        call.privateResponse()
+        call.respond(overview)
+    }
+
+    get("/api/v2/admin/readers") {
+        call.owner(ctx) ?: return@get
+        val readers = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                val source = activeSource(db) ?: return@use emptyList()
+                val now = Instant.now().epochSecond
+                val devices = db.prepareStatement("SELECT id,principal_id,name,expires_at FROM display_device WHERE expires_at>? ORDER BY name").use { q ->
+                    q.setLong(1, now)
+                    q.executeQuery().use { rows ->
+                        buildList { while (rows.next()) add(rows.getString(2) to AdminDevice(rows.getString(1), rows.getString(3), rows.getLong(4))) }
+                    }
+                }.groupBy({ it.first }, { it.second })
+                db.prepareStatement("""
+                    SELECT r.id,r.name,r.active,
+                      EXISTS(SELECT 1 FROM reader_session s WHERE s.reader_id=r.id AND s.expiry>?)
+                    FROM library_reader r WHERE r.connection_id=? ORDER BY r.active DESC, lower(r.name)
+                """).use { q ->
+                    q.setLong(1, now)
+                    q.setString(2, source.id)
+                    q.executeQuery().use { rows ->
+                        buildList {
+                            while (rows.next()) {
+                                val id = rows.getString(1)
+                                add(AdminReader(id, rows.getString(2), rows.getInt(3) == 1, rows.getInt(4) == 1, devices[id].orEmpty()))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        call.privateResponse()
+        call.respond(AdminReaders(readers))
+    }
+
+    get("/api/v2/admin/settings") {
+        call.owner(ctx) ?: return@get
+        call.privateResponse()
+        call.respond(withContext(Dispatchers.IO) { ServerSettings.read(store) })
+    }
+    put("/api/v2/admin/settings") {
+        call.sourceOwner(store, ctx.config) ?: return@put
+        val body = call.sourceRequest<ServerSettingsChange>("invalid_settings") ?: return@put
+        if (!withContext(Dispatchers.IO) { ServerSettings.write(store, body) }) return@put call.error(HttpStatusCode.BadRequest, "invalid_settings")
+        call.privateResponse()
+        call.respond(withContext(Dispatchers.IO) { ServerSettings.read(store) })
+    }
+}
+
+internal suspend fun ApplicationCall.owner(ctx: ServerContext): String? {
+    val owner = withContext(Dispatchers.IO) { ctx.store.ownerForSession(request.cookies[cookieName]) }
+    if (owner == null) error(HttpStatusCode.Forbidden, "owner_required")
+    return owner
+}
+
+private fun health(ctx: ServerContext): ServerHealth {
+    val os = ManagementFactory.getOperatingSystemMXBean() as? com.sun.management.OperatingSystemMXBean
+    val cpu = os?.cpuLoad?.takeIf { it >= 0 }?.let { (it * 100).toInt() }
+    val memory = os?.let { if (it.totalMemorySize > 0) ((it.totalMemorySize - it.freeMemorySize) * 100 / it.totalMemorySize).toInt() else null }
+    val disk = try { Files.getFileStore(ctx.store.statePath) } catch (_: Exception) { null }
+    val total = disk?.totalSpace
+    val used = disk?.let { it.totalSpace - it.usableSpace }
+    return ServerHealth(cpu, memory, if (total != null && total > 0 && used != null) (used * 100 / total).toInt() else null, used, total)
+}

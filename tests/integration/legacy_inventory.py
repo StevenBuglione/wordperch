@@ -115,7 +115,7 @@ def main():
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("INSERT INTO library_connection(id,generation,base_url) VALUES('fixture',1,'https://fixture.example')")
             db.execute("INSERT INTO library_active_source VALUES(1,'fixture')")
-            db.execute("INSERT INTO library_series VALUES('book','fixture',1)")
+            db.execute("INSERT INTO library_series(id,connection_id,upstream_id) VALUES('book','fixture',1)")
             db.execute("INSERT INTO reading_edition VALUES('edition','book',?,'wp-epub-text-1')", (fingerprint,))
             db.execute("INSERT INTO reading_resource VALUES('edition','chapter-1.xhtml','A📖 red bird','hash')")
             for number, reader in enumerate(("reader", "other"), 1):

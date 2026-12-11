@@ -2,27 +2,14 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { defineConfig } from 'vite'
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(() => ({
   base: './',
   server: { host: true, port: 5173 },
-  publicDir: mode === 'server' ? false : 'public',
   build: {
     target: 'es2022',
     assetsInlineLimit: name => name.endsWith('.woff2') ? true : undefined,
-    ...(mode === 'server' ? { rolldownOptions: { input: 'server.html' } } : {}),
   },
-  plugins: mode === 'server' ? [{
-    name: 'wordperch-v2-offline-shell',
-    apply: 'build',
-    async writeBundle({dir}, bundle) {
-      if (!dir) return
-      const worker = await readFile(new URL('./apps/web/sw.js', import.meta.url), 'utf8')
-      const files = Object.keys(bundle).filter(path => path.startsWith('assets/')).sort()
-      await writeFile(join(dir, 'sw.js'),
-        `self.WORDPERCH_SHELL_VERSION = ${JSON.stringify(files.join(','))};\n` +
-        `self.WORDPERCH_SHELL_FILES = ${JSON.stringify(files)};\n` + worker)
-    },
-  }] : [{
+  plugins: [{
     name: 'wordperch-reader-service-worker',
     apply: 'build',
     async writeBundle({dir}, bundle) {

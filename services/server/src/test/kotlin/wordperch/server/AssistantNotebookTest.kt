@@ -1,5 +1,17 @@
 package wordperch.server
 
+import wordperch.server.assistant.*
+import wordperch.server.content.*
+import wordperch.server.display.*
+import wordperch.server.http.*
+import wordperch.server.install.*
+import wordperch.server.legacy.*
+import wordperch.server.library.*
+import wordperch.server.metadata.*
+import wordperch.server.ops.*
+import wordperch.server.providers.*
+import wordperch.server.reading.*
+import wordperch.server.study.*
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import wordperch.reader.ReadRange
@@ -29,7 +41,7 @@ class AssistantNotebookTest {
             db.createStatement().use { sql ->
                 sql.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('alice','${src.id}',1,'Alice',X'00',1)")
                 sql.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('bob','${src.id}',2,'Bob',X'00',1)")
-                sql.execute("INSERT INTO library_series VALUES('book-1','${src.id}',101)")
+                sql.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('book-1','${src.id}',101)")
                 sql.execute("INSERT INTO reading_edition VALUES('$editionId','book-1','${"c".repeat(64)}','wp-epub-text-1')")
                 listOf(ch1, ch2, ch3, ch4).forEachIndexed { i, text ->
                     val href = "chapter-${i + 1}.xhtml"

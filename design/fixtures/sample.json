@@ -1,0 +1,246 @@
+{
+  "$comment": "The sample library every prototype board and every built screen shows, so a design and its build read the same. Covers are not in git: renderers draw them from these colours, or use local cover images when given a folder (ids match Kavita's).",
+  "reader": "Steven B.",
+  "server": "Home Library",
+  "address": "books.example.com",
+  "display": "Living room TV",
+  "libraryCount": 4881,
+  "current": "75",
+  "passage": {
+    "text": "“I must not fear. Fear is the mind-killer.”",
+    "chapter": 7
+  },
+  "catchUp": [
+    {
+      "kind": "recap",
+      "title": "2 minute recap",
+      "body": "Chapter 6 in three moments, read aloud."
+    },
+    {
+      "kind": "cast",
+      "title": "Who's who",
+      "body": "Paul, Jessica, Leto, Duncan and five others you've met."
+    },
+    {
+      "kind": "quiz",
+      "title": "Quick quiz",
+      "body": "Five questions on Chapters 5 and 6."
+    },
+    {
+      "kind": "notes",
+      "title": "3 new notes",
+      "body": "Spice is the economy, the religion and the ecology at once."
+    }
+  ],
+  "books": [
+    {
+      "id": "75",
+      "title": "Dune",
+      "author": "Frank Herbert",
+      "series": "Dune Chronicles",
+      "seriesIndex": 1,
+      "genre": "Science fiction",
+      "year": 1965,
+      "chapters": 48,
+      "minutes": 840,
+      "primary": "#C79172",
+      "secondary": "#5F4939",
+      "progress": 38,
+      "chapter": 7,
+      "minutesLeft": 520,
+      "notes": 38,
+      "people": 9,
+      "lastDevice": "your phone yesterday",
+      "summary": "Paul Atreides travels with his family to Arrakis, a desert planet that is the only source of the spice melange. A great house's fall, a people of the deep desert and a destiny Paul never asked for await."
+    },
+    {
+      "id": "2084",
+      "title": "Red Rising",
+      "author": "Pierce Brown",
+      "primary": "#AF2827",
+      "secondary": "#5B2422",
+      "progress": 12,
+      "chapter": 4,
+      "minutesLeft": 1660
+    },
+    {
+      "id": "3174",
+      "title": "Piranesi",
+      "author": "Susanna Clarke",
+      "primary": "#34251A",
+      "secondary": "#5E4634",
+      "progress": 64,
+      "chapter": 2,
+      "minutesLeft": 56
+    },
+    {
+      "id": "3062",
+      "title": "Station Eleven",
+      "author": "Emily St. John Mandel",
+      "primary": "#3D371A",
+      "secondary": "#C8A065",
+      "progress": 22,
+      "chapter": 1,
+      "minutesLeft": 200
+    },
+    {
+      "id": "2433",
+      "title": "Leviathan Wakes",
+      "author": "James S. A. Corey",
+      "primary": "#306783",
+      "secondary": "#7A99AB"
+    },
+    {
+      "id": "3948",
+      "title": "Philosopher's Stone",
+      "author": "J.K. Rowling",
+      "primary": "#D35765",
+      "secondary": "#544956",
+      "progress": 100
+    },
+    {
+      "id": "6083",
+      "title": "Children of Ruin",
+      "author": "Adrian Tchaikovsky",
+      "primary": "#B33B2B",
+      "secondary": "#4B585E"
+    },
+    {
+      "id": "196",
+      "title": "The Martian",
+      "author": "Andy Weir",
+      "primary": "#D44226",
+      "secondary": "#49100E",
+      "progress": 100
+    },
+    {
+      "id": "3839",
+      "title": "Dark Matter",
+      "author": "Michelle Paver",
+      "primary": "#2F7498",
+      "secondary": "#8BAEBA"
+    },
+    {
+      "id": "2011",
+      "title": "Project Hail Mary",
+      "author": "Andy Weir",
+      "primary": "#3F381E",
+      "secondary": "#847541"
+    },
+    {
+      "id": "1922",
+      "title": "Foundation",
+      "author": "Isaac Asimov",
+      "primary": "#774810",
+      "secondary": "#9F6B20"
+    },
+    {
+      "id": "106",
+      "title": "Ready Player One",
+      "author": "Ernest Cline",
+      "primary": "#866C5B",
+      "secondary": "#4A433D"
+    }
+  ],
+  "chapterList": [
+    {
+      "n": 5,
+      "notes": 1,
+      "minutes": 18
+    },
+    {
+      "n": 6,
+      "notes": 2,
+      "minutes": 22
+    },
+    {
+      "n": 7,
+      "notes": 3,
+      "minutes": 26
+    },
+    {
+      "n": 8,
+      "notes": 0,
+      "minutes": 19
+    },
+    {
+      "n": 9,
+      "notes": 0,
+      "minutes": 31
+    },
+    {
+      "n": 10,
+      "notes": 0,
+      "minutes": 24
+    },
+    {
+      "n": 11,
+      "notes": 0,
+      "minutes": 17
+    }
+  ],
+  "readerText": [
+    "Behind him the door opened. Duncan Idaho came in still dusty from the road, and for a moment the room smelled of sand and something sweeter underneath it.",
+    "“You've grown,” Duncan said. “Or the house has shrunk.” Paul laughed, and it was the first time he had laughed since they landed.",
+    "They talked about the Fremen, about the water discipline of the deep desert, and about a word Duncan had heard in the market that no one would explain to him.",
+    "When Duncan left, Paul stayed at the window a long time. The light went from white to copper, and the ships below looked smaller than they had."
+  ],
+  "notes": [
+    {
+      "id": "n3",
+      "title": "Why does Paul trust Duncan without testing him?",
+      "bookTitle": "Dune",
+      "chapter": "Chapter 7",
+      "body": "Why does Paul trust Duncan without testing him?"
+    },
+    {
+      "id": "n4",
+      "title": "What is the gom jabbar actually for?",
+      "bookTitle": "Dune",
+      "chapter": "Chapter 1",
+      "body": "What is the gom jabbar actually for?"
+    },
+    {
+      "id": "n5",
+      "title": "Who is the traitor inside the Atreides household?",
+      "bookTitle": "Dune",
+      "chapter": "Chapter 3",
+      "body": "Who is the traitor inside the Atreides household?"
+    },
+    {
+      "id": "n6",
+      "title": "Why does the spice only exist on Arrakis?",
+      "bookTitle": "Dune",
+      "chapter": "Chapter 4",
+      "body": "Why does the spice only exist on Arrakis?"
+    },
+    {
+      "id": "n1",
+      "title": "Duncan",
+      "bookTitle": "Dune",
+      "chapter": "Chapter 4",
+      "body": "Duncan feels like the one adult Paul trusts without testing."
+    },
+    {
+      "id": "n2",
+      "title": "Fremen",
+      "bookTitle": "Dune",
+      "chapter": "Chapter 6",
+      "body": "Duncan returns with word of the Fremen. Watch him."
+    },
+    {
+      "id": "n7",
+      "title": "Fear",
+      "bookTitle": "Dune",
+      "chapter": "Chapter 1",
+      "body": "“I must not fear. Fear is the mind-killer.”"
+    },
+    {
+      "id": "n8",
+      "title": "Weir",
+      "bookTitle": "The Martian",
+      "chapter": "Chapter 3",
+      "body": "Weir makes the maths the drama. Every problem is solved on the page."
+    }
+  ]
+}

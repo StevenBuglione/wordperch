@@ -1,0 +1,99 @@
+package wordperch.plugin.api
+
+import kotlin.time.Duration
+
+/**
+ * The version of this API. A plugin's manifest names the major version it was built against.
+ * The host loads a plugin only when the majors match; minors only add to the API.
+ */
+object PluginApi {
+    const val MAJOR: Int = 1
+    const val MINOR: Int = 0
+}
+
+/**
+ * The entry point of a plugin. The class named by `main` in the manifest must have a public
+ * no-argument constructor.
+ *
+ * The host calls [start] once after loading, and [stop] once before unloading, which happens
+ * when the plugin is disabled, uninstalled or replaced by a new version. The server keeps
+ * running throughout. Everything registered through the [PluginContext] is withdrawn
+ * automatically, so [stop] only needs to release what the plugin created itself.
+ */
+interface WordPerchPlugin {
+    fun start(context: PluginContext)
+    fun stop() {}
+}
+
+/** What the host offers a running plugin. Each service checks the permissions the owner granted. */
+interface PluginContext {
+    val manifest: PluginManifest
+    val log: PluginLog
+
+    /** Values the owner entered for the settings the manifest declares. */
+    val settings: PluginSettings
+
+    /** A private key-value store, kept across restarts and upgrades. Needs [Permission.STORAGE]. */
+    val storage: PluginStorage
+
+    /** Outbound HTTPS to the hosts named by `network:` permissions only. */
+    val http: PluginHttp
+
+    /** Adds an extension. Throws [PermissionDenied] when the extension needs an ungranted permission. */
+    fun <T : Any> contribute(point: ExtensionPoint<T>, extension: T)
+
+    /** Runs [task] every [every], starting after one interval, until the plugin stops. */
+    fun schedule(name: String, every: Duration, task: suspend () -> Unit)
+
+    /** Runs [action] when the plugin stops, after its extensions are withdrawn. */
+    fun onStop(action: () -> Unit)
+}
+
+/** The places a plugin can extend WordPerch. The set is closed: the host defines every point. */
+sealed class ExtensionPoint<T : Any>(val id: String, val requires: Set<String>) {
+    /** Book details from an outside catalog. Sends titles and authors out, so needs `library:read`. */
+    data object MetadataSources : ExtensionPoint<MetadataSource>("metadata-source", setOf(Permission.LIBRARY_READ))
+
+    /** A study and summary model. Receives passages of book text, so needs `text:read`. */
+    data object ReadingAssistants : ExtensionPoint<ReadingAssistant>("reading-assistant", setOf(Permission.TEXT_READ))
+
+    /** HTTP endpoints under `/api/v2/plugins/{id}/api/`. */
+    data object Endpoints : ExtensionPoint<PluginEndpoint>("endpoint", emptySet())
+
+    /** Declarative views that clients render with their own components. */
+    data object Views : ExtensionPoint<PluginView>("view", emptySet())
+}
+
+object Permission {
+    const val STORAGE = "storage"
+    const val LIBRARY_READ = "library:read"
+    const val TEXT_READ = "text:read"
+    const val NETWORK_PREFIX = "network:"
+
+    fun network(host: String): String = NETWORK_PREFIX + host
+}
+
+class PermissionDenied(val permission: String) : RuntimeException("The owner has not granted '$permission'.")
+
+interface PluginLog {
+    fun info(message: String)
+    fun warn(message: String, error: Throwable? = null)
+}
+
+interface PluginSettings {
+    operator fun get(key: String): String?
+}
+
+interface PluginStorage {
+    fun get(key: String): String?
+    fun put(key: String, value: String)
+    fun delete(key: String)
+    fun keys(prefix: String = ""): List<String>
+}
+
+interface PluginHttp {
+    /** GETs [url], which must be https and on a granted host. Bodies over 4 MiB are refused. */
+    suspend fun get(url: String, headers: Map<String, String> = emptyMap()): HttpResult
+}
+
+class HttpResult(val status: Int, val body: String, val headers: Map<String, List<String>>)

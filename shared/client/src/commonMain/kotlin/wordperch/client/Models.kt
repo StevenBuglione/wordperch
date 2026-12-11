@@ -1,0 +1,417 @@
+package wordperch.client
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+
+@Serializable data class SetupStatus(val state: String)
+@Serializable data class ReaderProfile(val id: String, val name: String, val role: String)
+@Serializable data class ShelfBook(
+    val id: String, val title: String, val library: String, val author: String? = null, val progressPercent: Int = 0,
+    /** The Kavita series the book is part of, when it holds several books, and the book's number in it. */
+    val series: String? = null, val seriesId: Int? = null, val number: Double? = null, val year: Int? = null,
+    /** "unread", "reading" or "finished". */
+    val status: String = "unread",
+)
+/** How many books a list has in each reading state. */
+@Serializable data class ShelfCounts(val all: Int = 0, val reading: Int = 0, val unread: Int = 0, val finished: Int = 0)
+/** The reader's first catalog sync while it runs. */
+@Serializable data class CatalogProgress(val done: Int = 0, val total: Int = 0)
+@Serializable data class SeriesDetail(
+    val id: Int, val name: String, val author: String? = null, val authorId: Int? = null, val books: List<ShelfBook> = emptyList(),
+    val summary: String? = null, val genres: List<String> = emptyList(), val firstYear: Int? = null, val lastYear: Int? = null,
+    val next: String? = null, val read: Int = 0,
+)
+@Serializable data class AuthorDetail(
+    val id: Int, val name: String, val books: List<ShelfBook> = emptyList(), val read: Int = 0, val reading: Int = 0, val series: Int = 0,
+)
+@Serializable data class SearchResults(
+    val query: String = "", val top: ShelfBook? = null, val books: List<ShelfBook> = emptyList(),
+    val series: List<SeriesGroup> = emptyList(), val authors: List<Author> = emptyList(),
+    /** A near spelling that finds something, when nothing matched. */
+    val suggestion: String? = null,
+    /** People and places met so far in the reader's books, never past their place. */
+    val people: List<PersonResult> = emptyList(),
+)
+/** A person or place in one of the reader's books, with mentions up to where they are. */
+@Serializable data class PersonResult(
+    val name: String, val kind: String, val bookId: String, val bookTitle: String, val mentions: Int, val firstChapter: Int,
+)
+/** A writer in the reader's libraries; [id] is Kavita's, for [WordPerchClient.shelf]'s author filter. */
+@Serializable data class Author(
+    val id: Int, val name: String, val books: Int? = null, val series: Int? = null, val cover: String? = null,
+    /** Books of theirs the reader finished, and "unread", "reading" or "finished" across them. */
+    val read: Int = 0, val status: String = "unread",
+)
+@Serializable data class Authors(val authors: List<Author>)
+/** The sign-in wall: covers by position, with nothing that names a book. Empty when the owner turned it off. */
+@Serializable data class Showcase(val covers: List<String> = emptyList(), val name: String? = null)
+/** A Kavita series with more than one book; [cover] is the ID of the book whose cover stands for it. */
+@Serializable data class SeriesGroup(
+    val id: Int, val name: String, val books: Int? = null, val author: String? = null, val cover: String? = null,
+    val firstYear: Int? = null, val lastYear: Int? = null, val read: Int = 0, val status: String = "unread",
+)
+@Serializable data class SeriesGroups(val series: List<SeriesGroup>)
+@Serializable data class Shelf(
+    val libraries: List<String>, val books: List<ShelfBook>, val nextCursor: String? = null, val total: Int? = null,
+    val counts: ShelfCounts? = null, val syncing: CatalogProgress? = null,
+)
+@Serializable data class ReadingCopy(val editionId: String, val title: String, val sourceSha256: String, val textVersion: String)
+@Serializable data class BlockDescriptor(val id: String, val href: String, val spineIndex: Int, val start: Int, val end: Int, val sha256: String)
+@Serializable data class ReadingManifest(val editionId: String, val sourceSha256: String, val textVersion: String, val blocks: List<BlockDescriptor>)
+@Serializable data class TextBlock(val descriptor: BlockDescriptor, val text: String)
+/** A place in a book. [savedBy] is the device that saved it, as it called itself; [savedAt] is in epoch seconds. */
+@Serializable data class Checkpoint(val href: String, val offset: Int, val revision: Int, val savedBy: String? = null, val savedAt: Long? = null)
+
+/** What a TV shows now, as it tells the server: "home", "pages", "focus" or "listen". */
+@Serializable data class DisplayNowInput(
+    val mode: String, val bookId: String? = null, val editionId: String? = null, val title: String? = null, val chapter: String? = null,
+    val href: String? = null, val offset: Int? = null, val playing: Boolean? = null,
+)
+@Serializable data class RemoteCommand(val id: String, val action: String)
+@Serializable data class DisplayNowReply(val commands: List<RemoteCommand> = emptyList())
+@Serializable data class RemoteCommandInput(val action: String)
+
+/** One of the reader's TVs as the phone's remote sees it; [live] is false when it hasn't reported lately. */
+@Serializable data class RemoteNow(
+    val deviceId: String, val device: String, val live: Boolean, val mode: String? = null, val bookId: String? = null,
+    val title: String? = null, val chapter: String? = null, val href: String? = null, val offset: Int? = null,
+    val playing: Boolean? = null, val passage: String? = null, val passageStart: Int? = null, val passageEnd: Int? = null,
+    val updatedAt: Long? = null,
+)
+@Serializable data class Failure(val code: String)
+
+// A TV pairs as a display: it shows a code, a signed-in reader approves it, and the TV then acts
+// for that reader with its own revocable session.
+@Serializable data class PairingCode(val id: String, val code: String, val proof: String, val expiresAt: Long)
+@Serializable data class PairingCandidate(val id: String, val name: String, val expiresAt: Long)
+@Serializable data class DisplayDevice(val id: String, val name: String, val expiresAt: Long)
+
+@Serializable data class DisplayBook(
+    val id: String, val title: String, val library: String, val author: String? = null, val editionId: String? = null,
+    val sectionHref: String? = null, val progressPercent: Int = 0, val coverPath: String,
+    /** The chapter the reader is in, counting chapter-length sections from 1. */
+    val chapter: Int? = null, val chapters: Int? = null,
+    /** Reading time left and in all, in minutes. */
+    val minutesLeft: Int? = null, val minutes: Int? = null,
+)
+/** A way back into the book in progress: a recap, the cast, a quiz or new notes. */
+@Serializable data class CatchUp(val kind: String, val title: String, val body: String)
+/** A note in the Notebook or on a Book page: a saved study note, or the reader's own highlight or note. */
+@Serializable data class DisplayNote(
+    val id: String, val title: String, val bookTitle: String, val chapter: String, val body: String, val createdAt: Long,
+    /** "highlight", "note" or "study". */
+    val kind: String = "study", val quote: String? = null, val bookId: String? = null, val href: String? = null,
+)
+/** A place the reader marked to come back to, with the words it starts on. */
+@Serializable data class ReaderBookmark(
+    val id: String, val bookId: String, val href: String, val offset: Int, val excerpt: String, val chapter: Int? = null, val createdAt: Long = 0,
+)
+@Serializable data class ReaderBookmarkInput(val href: String, val offset: Int, val excerpt: String)
+@Serializable data class ReaderBookmarks(val bookmarks: List<ReaderBookmark> = emptyList())
+/** A highlight, or a highlight with the reader's words, anchored to a passage of the book. */
+@Serializable data class ReaderNote(
+    val id: String, val bookId: String, val href: String, val start: Int, val end: Int, val quote: String, val body: String,
+    val chapter: Int? = null, val createdAt: Long, val updatedAt: Long,
+    /** Null while it sits on the book's text; "review" when a new file lost its passage; "left" once left unplaced. */
+    val placement: String? = null,
+    /** Goes up with every change; an edit sent with an older one is refused (note_changed). */
+    val revision: Int = 1,
+)
+/** One revision of a note: its words and passage then, and what made it (created, edit, restore, merge, tag, file; joined by '+'). */
+@Serializable data class NoteRevision(
+    val revision: Int, val body: String, val quote: String, val chapter: Int? = null, val reason: String, val createdAt: Long,
+    val current: Boolean = false, val merged: String? = null,
+)
+@Serializable data class NoteRevisions(val revisions: List<NoteRevision>)
+/** A passage worth looking back on at a chapter's end: "first" (met for the first time), "together", or "note" (the reader's own). */
+@Serializable data class DebriefMoment(
+    val kind: String, val title: String, val quote: String, val href: String, val start: Int, val end: Int, val names: List<String> = emptyList(),
+)
+/** The end of a chapter, built only from what the reader has read. */
+@Serializable data class ChapterDebrief(val chapter: Int, val moments: List<DebriefMoment> = emptyList(), val met: List<String> = emptyList(), val notes: Int = 0)
+/** What an export holds: "zip" (everything chosen), "markdown" (a file per note under [folder]) or "json"; [book] narrows it to one. */
+@Serializable data class ExportOptions(
+    val format: String = "zip", val notes: Boolean = true, val reading: Boolean = true, val ask: Boolean = true,
+    val folder: String = "WordPerch", val book: String? = null,
+)
+@Serializable data class NoteRestore(val revision: Int, val expectedRevision: Int)
+/** A change WordPerch suggests to the notebook (merge, tag or file), and the note as accepting it leaves it. */
+@Serializable data class NotebookSuggestion(
+    val id: String, val kind: String, val bookId: String, val note: ReaderNote, val other: ReaderNote? = null, val value: String? = null,
+    val after: ReaderNote, val reason: String,
+)
+@Serializable data class NotebookSuggestions(val suggestions: List<NotebookSuggestion>)
+@Serializable data class AcceptSuggestions(val operation: String, val ids: List<String>)
+@Serializable data class SuggestionsAccepted(
+    val accepted: List<String>, val changed: List<ReaderNote>, val removed: List<String> = emptyList(), val stale: List<String> = emptyList(),
+)
+/** Where a note could go in a book's new text, and that text. */
+@Serializable data class NoteSpot(val href: String, val start: Int, val end: Int, val text: String, val chapter: Int? = null)
+/** A note whose passage the book's new file no longer has word for word, with the closest spot found. */
+@Serializable data class NoteReview(val note: ReaderNote, val spot: NoteSpot? = null)
+@Serializable data class NoteReviews(val reviews: List<NoteReview>)
+@Serializable data class NotePlace(val href: String, val start: Int, val end: Int)
+/** A note started on one device (the TV) to finish on another: its place, its words so far, and where it came from. */
+@Serializable data class NoteDraft(
+    val id: String, val bookId: String, val href: String, val start: Int, val end: Int, val quote: String, val body: String,
+    val chapter: Int? = null, val fromDevice: String? = null, val createdAt: Long,
+)
+@Serializable data class NoteDrafts(val drafts: List<NoteDraft>)
+
+@Serializable data class ReaderNoteInput(
+    val href: String, val start: Int, val end: Int, val quote: String, val body: String = "", val chapter: Int? = null,
+    /** Chosen by the device, so the same note saved twice is kept once. */
+    val id: String? = null,
+)
+
+/** What an import put back, what was already there, and what it couldn't place. */
+@Serializable data class ImportReport(
+    val notes: Int = 0, val bookmarks: Int = 0, val places: Int = 0, val marks: Int = 0, val ratings: Int = 0,
+    val alreadyHere: Int = 0, val missingBooks: List<String> = emptyList(), val unplaced: List<String> = emptyList(),
+)
+
+/** A note change kept on a device until the server has it: a new note, new words for one, or its removal. */
+@Serializable data class WaitingNote(val kind: String, val bookId: String, val id: String, val input: ReaderNoteInput? = null, val body: String? = null)
+
+/** The `#tags` in a note, lower-cased, in the order written. */
+fun noteTags(body: String): List<String> {
+    fun word(c: Char) = c.isLetterOrDigit() || c == '_' || c == '-'
+    val found = LinkedHashSet<String>()
+    var i = 0
+    while (i < body.length) {
+        if (body[i] == '#' && (i == 0 || !word(body[i - 1]) && body[i - 1] != '&')) {
+            var j = i + 1
+            while (j < body.length && word(body[j])) j++
+            if (j - i - 1 in 1..40 && body[i + 1].isLetterOrDigit()) found += body.substring(i + 1, j).lowercase()
+            i = j
+        } else i++
+    }
+    return found.toList()
+}
+@Serializable data class ReaderNoteChange(val body: String, val expectedRevision: Int? = null)
+@Serializable data class ReaderNotes(val notes: List<ReaderNote>)
+@Serializable data class DisplayBoard(val id: String, val title: String, val kind: String, val bookTitle: String, val subtitle: String, val createdAt: Long)
+/** A reader's home, the same for a signed-in reader and for the display acting for them. */
+@Serializable data class DisplayHome(
+    val deviceName: String? = null, val readerName: String, val canRead: Boolean, val featured: DisplayBook? = null,
+    val books: List<DisplayBook>, val notes: List<DisplayNote> = emptyList(), val boards: List<DisplayBoard> = emptyList(),
+    val reading: List<DisplayBook> = emptyList(), val upNext: List<DisplayBook> = emptyList(), val catchUp: List<CatchUp> = emptyList(),
+    /** The sentence where the reader stopped in [featured]. */
+    val passage: Passage? = null,
+)
+@Serializable data class Passage(val text: String, val chapter: Int? = null)
+@Serializable data class SectionInfo(
+    val href: String, val index: Int, val length: Int, val chapter: Int? = null, val minutes: Int = 0, val notes: Int = 0,
+)
+@Serializable data class Enrichment(val fieldKey: String, val title: String, val category: String, val valueText: String, val quote: String, val quoteHref: String)
+@Serializable data class DisplayBookDetail(
+    val book: DisplayBook, val canRead: Boolean, val sections: List<SectionInfo>, val enrichments: List<Enrichment> = emptyList(),
+    val notes: List<DisplayNote> = emptyList(), val boards: List<DisplayBoard> = emptyList(),
+    val about: BookAbout? = null,
+    /** The series the book is part of, when it holds several, with each of its books. */
+    val series: BookSeries? = null,
+)
+@Serializable data class BookSeries(val id: Int, val name: String, val number: Double? = null, val books: List<ShelfBook> = emptyList())
+/** What the library says about a book. */
+@Serializable data class BookAbout(
+    val summary: String? = null, val genres: List<String> = emptyList(), val year: Int? = null, val writers: List<String> = emptyList(),
+    val language: String? = null, val isbn: String? = null, val pages: Int? = null, val words: Long? = null,
+)
+@Serializable data class DisplayBookOpen(
+    val editionId: String, val title: String, val author: String? = null, val href: String, val offset: Int,
+    val sections: List<SectionInfo>, val text: String, val sha256: String,
+    /** The saved place's revision; the TV saves against it. */
+    val revision: Int = 0,
+)
+/** What a TV's save did: [saved], or not because another device moved on to [checkpoint]. */
+@Serializable data class DisplaySaveReply(val saved: Boolean, val checkpoint: Checkpoint)
+@Serializable data class SectionText(val href: String, val text: String, val sha256: String)
+
+@Serializable data class PluginViews(val views: List<PluginViewOut>)
+@Serializable data class PluginViewOut(val plugin: String, val pluginName: String, val view: String, val node: ViewNode)
+
+@Serializable data class SuggestionFields(
+    val reference: String, val title: String? = null, val authors: List<String> = emptyList(), val description: String? = null,
+    val firstPublishedYear: Int? = null, val subjects: List<String> = emptyList(), val isbn13: String? = null,
+    val pageCount: Int? = null, val link: String? = null,
+)
+@Serializable data class Suggestion(val plugin: String, val source: String, val fields: SuggestionFields)
+@Serializable data class Suggestions(val suggestions: List<Suggestion>)
+
+/**
+ * The closed catalog a plugin view is built from (decision D-1). Mirrors the server's plugin API;
+ * an app that meets a part it does not know shows nothing for that part.
+ */
+@Serializable
+sealed class ViewNode {
+    @Serializable @SerialName("section")
+    data class Section(val title: String, val children: List<ViewNode>, val footnote: String? = null) : ViewNode()
+    @Serializable @SerialName("text")
+    data class Text(val text: String, val style: String = "BODY") : ViewNode()
+    @Serializable @SerialName("row")
+    data class Row(val label: String, val value: String) : ViewNode()
+    @Serializable @SerialName("chips")
+    data class Chips(val labels: List<String>) : ViewNode()
+    @Serializable @SerialName("link")
+    data class Link(val label: String, val url: String) : ViewNode()
+    @Serializable @SerialName("button")
+    data class Button(val label: String, val endpoint: String, val body: JsonElement? = null, val style: String = "SECONDARY") : ViewNode()
+    @Serializable @SerialName("progress")
+    data class Progress(val label: String, val value: Double) : ViewNode()
+}
+
+/** A question about one book; [previous] is the question before it, for a follow-up. */
+@Serializable data class AskRequest(val question: String, val previous: String? = null)
+
+@Serializable data class AskMoment(val chapter: Int, val label: String, val quote: String, val href: String, val start: Int, val end: Int)
+
+@Serializable data class AskNote(val chapter: Int? = null, val body: String, val quote: String)
+
+/** An answer drawn only from what the reader has read, up to Chapter [upTo]. */
+@Serializable data class AskAnswer(
+    val question: String,
+    val bookTitle: String = "",
+    val upTo: Int? = null,
+    val title: String,
+    val subtitle: String? = null,
+    val facts: List<String> = emptyList(),
+    val because: String? = null,
+    val momentsLabel: String = "Moments so far",
+    val moments: List<AskMoment> = emptyList(),
+    val note: AskNote? = null,
+    val chapters: List<Int> = emptyList(),
+    val usedNote: Boolean = false,
+    val followUps: List<String> = emptyList(),
+    val written: Boolean = false,
+    val empty: String? = null,
+    /** Built views: a table, a glossary, a chart, a chapter slider, the reader's notes, or a quiz. */
+    val parts: List<AskPart> = emptyList()
+)
+
+/** A word picked in a book (F-10): define it, translate it, and find it in what the reader has read. */
+@Serializable data class WordRequest(val word: String, val sentence: String? = null, val translateTo: String? = null, val define: Boolean = true)
+@Serializable data class WordMoment(val chapter: Int, val quote: String, val href: String, val start: Int, val end: Int)
+@Serializable data class WordLookup(
+    val word: String,
+    val partOfSpeech: String? = null,
+    val definition: String? = null,
+    val definedBy: String? = null,
+    val defineReason: String? = null,
+    val translateTo: String? = null,
+    val translation: String? = null,
+    val sentenceTranslation: String? = null,
+    val translateReason: String? = null,
+    val upTo: Int? = null,
+    val count: Int = 0,
+    val firstChapter: Int? = null,
+    val moments: List<WordMoment> = emptyList(),
+)
+
+/** X-Ray (F-15): people and places met so far, counted on this page, in this chapter or in the book so far. */
+@Serializable data class XrayEntry(val name: String, val kind: String, val mentions: Int, val total: Int, val firstChapter: Int)
+@Serializable data class XrayIndex(
+    val upTo: Int? = null, val scope: String, val chapter: Int? = null, val entries: List<XrayEntry> = emptyList(),
+    /** The reader's saved place is further on than what they've read here; they may count up to it. */
+    val behind: Boolean = false,
+)
+@Serializable data class XrayLink(val name: String, val together: Int)
+@Serializable data class XrayMoment(val chapter: Int, val quote: String, val href: String, val start: Int, val end: Int)
+/** One person or place, only up to the reader's chapter: mentions by chapter, connections and moments. */
+@Serializable data class XrayPerson(
+    val name: String, val kind: String, val upTo: Int? = null, val total: Int = 0, val firstChapter: Int? = null,
+    val chapters: List<Int> = emptyList(), val connections: List<XrayLink> = emptyList(), val moments: List<XrayMoment> = emptyList(),
+    val about: AskAnswer? = null,
+)
+
+/** A Kavita reading list (F-05); [has] says whether it holds the book asked about. */
+@Serializable data class ReadingListSummary(val id: Int, val title: String, val count: Int, val promoted: Boolean = false, val has: Boolean = false)
+@Serializable data class ReadingLists(val lists: List<ReadingListSummary>)
+@Serializable data class ReadingListDetail(val id: Int, val title: String, val books: List<ShelfBook>)
+@Serializable data class ReadingListAdd(val listId: Int? = null, val title: String? = null)
+@Serializable data class UpNextOrder(val books: List<String>)
+
+/** Settings that follow a reader to every device, by name. */
+@Serializable data class ReaderPreferences(val values: Map<String, String>)
+
+/** What the server keeps for a reader. */
+@Serializable data class ReaderData(
+    val books: Int, val since: Int? = null, val notes: Int, val highlights: Int, val asks: Int, val askKeepDays: Int,
+)
+
+/** One time the server's AI read part of a book for the reader, and why. */
+@Serializable data class AiReadEntry(val at: Long, val feature: String, val bookId: String? = null, val title: String, val read: String, val why: String)
+@Serializable data class AiReadLog(val entries: List<AiReadEntry>)
+
+/** An idea, a problem or a report about a book, sent to the server's admin. */
+@Serializable data class FeedbackInput(val kind: String, val body: String, val bookId: String? = null, val diagnostics: String? = null)
+@Serializable data class FeedbackItem(
+    val id: String, val reader: String, val kind: String, val bookId: String? = null, val bookTitle: String? = null,
+    val body: String, val diagnostics: String? = null, val state: String, val createdAt: Long,
+    val reply: String? = null, val replyUpTo: Int? = null,
+)
+/** The admin's answer to what a reader sent; [upToChapter] when it talks about the book that far. */
+@Serializable data class FeedbackReply(val body: String, val upToChapter: Int? = null)
+
+@Serializable data class ExportLink(val path: String)
+
+/** One piece of news for the reader, and whether they have seen it. */
+@Serializable data class InboxItem(
+    val id: String, val kind: String, val title: String, val body: String, val bookId: String? = null, val at: Long, val unread: Boolean,
+    /** The chapter to reach before this shows; only that is said until then. */
+    val waitsFor: Int? = null,
+)
+@Serializable data class Inbox(val items: List<InboxItem>, val unread: Int)
+
+/** The reader's own marks on a book. */
+@Serializable data class BookMarks(val finished: Boolean = false, val hidden: Boolean = false, val next: Boolean = false, val rating: String? = null)
+@Serializable data class BookMarksChange(val finished: Boolean? = null, val hidden: Boolean? = null, val next: Boolean? = null, val rating: String? = null)
+
+/** A book saved on this device to read without the server: its reading copy, every block's text, and the place last read here. */
+@Serializable data class SavedBook(
+    val bookId: String, val title: String, val author: String? = null, val editionId: String,
+    val manifest: ReadingManifest, val texts: Map<String, String>, val savedAt: Long,
+    val place: Checkpoint? = null, val detail: DisplayBookDetail? = null,
+    /** Each chapter's headings, notes and emphasis; pictures stay on the server. */
+    val markup: Map<String, List<ReadingMark>> = emptyMap(),
+    /** The place was read on this device while the server couldn't be reached, and hasn't been sent yet. */
+    val placeUnsent: Boolean = false,
+)
+/** One line of what this device keeps: enough to list it without reading the whole book. */
+@Serializable data class SavedEntry(val bookId: String, val title: String, val author: String? = null, val editionId: String, val bytes: Long, val savedAt: Long)
+
+/** Something the plain text doesn't show: a heading, emphasis, a note with its words, or a picture (start == end). */
+@Serializable data class ReadingMark(
+    val start: Int, val end: Int, val kind: String, val level: Int? = null, val note: String? = null,
+    val image: String? = null, val alt: String? = null,
+)
+@Serializable data class ChapterMarkup(val href: String, val marks: List<ReadingMark> = emptyList())
+
+/** A part of an answer from Ask's closed catalog. An unknown [kind] shows as its title and caption. */
+@Serializable data class AskPart(
+    val id: String, val kind: String, val title: String, val caption: String? = null,
+    val columns: List<String> = emptyList(), val rows: List<List<String>> = emptyList(),
+    val tabs: List<AskTab> = emptyList(), val bars: List<AskBar> = emptyList(),
+    val notes: List<AskNote> = emptyList(), val quiz: List<AskQuizItem> = emptyList(),
+)
+@Serializable data class AskTab(val name: String, val entries: List<AskEntry> = emptyList())
+@Serializable data class AskEntry(val term: String, val detail: String, val chapter: Int? = null)
+@Serializable data class AskBar(val label: String, val value: Int)
+@Serializable data class AskQuizItem(val question: String, val choices: List<String>, val answer: Int, val explain: String)
+
+/** How this server delivers alerts while WordPerch is closed. */
+@Serializable data class PushConfig(val webPushKey: String, val relay: Boolean)
+@Serializable data class PushTestResult(val sent: Boolean)
+/** A device's request for alerts: transport is webpush, unifiedpush or relay; form is phone, tablet or computer. */
+@Serializable data class PushDeviceInput(
+    val name: String, val transport: String, val endpoint: String, val p256dh: String? = null, val auth: String? = null,
+    val form: String, val utcOffsetMinutes: Int = 0,
+)
+/** A push message as the device decrypts it. */
+@Serializable data class PushMessage(val id: String, val kind: String, val title: String, val body: String, val book: String? = null, val at: Long)
+
+/** A lease to report reading in one section, from [offset]; it lapses at [expiresAt] (server milliseconds). */
+@Serializable data class ReadingWriter(val epoch: String, val expiresAt: Long, val offset: Int)
+@Serializable data class ReadingAck(val sequence: Int, val end: Int, val expiresAt: Long)
+/** How far the reader's gap-free reading got: a section and offset, or [done] for all of it; no [href] when nothing yet. */
+@Serializable data class ReadingReach(val href: String? = null, val offset: Int = 0, val done: Boolean = false)

@@ -11,8 +11,7 @@ The first implementation uses the paged Series API for browsing and the stock Se
 Run:
 
 ```sh
-npm run build:server-web
-./gradlew :services:server:test :services:server:installDist
+./gradlew :apps:web-kmp:wasmJsBrowserDistribution :services:server:test :services:server:installDist
 ./ops/verify kavita-contract --wordperch
 ```
 

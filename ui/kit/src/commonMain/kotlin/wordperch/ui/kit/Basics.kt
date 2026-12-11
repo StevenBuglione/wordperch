@@ -1,0 +1,153 @@
+package wordperch.ui.kit
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import wordperch.ui.tokens.Tokens
+
+/** An outline icon from [WpIcons]. */
+class WpIcon(val name: String, private val paths: List<String>) {
+    internal val vector: ImageVector by lazy {
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+            for (path in paths) {
+                addPath(
+                    pathData = addPathNodes(path),
+                    stroke = SolidColor(Color.Black),
+                    strokeLineWidth = 2f,
+                    strokeLineCap = StrokeCap.Round,
+                    strokeLineJoin = StrokeJoin.Round,
+                )
+            }
+        }.build()
+    }
+}
+
+@Composable
+fun WpIconView(icon: WpIcon, size: Float, tint: Color, modifier: Modifier = Modifier) {
+    Image(rememberVectorPainter(icon.vector), contentDescription = null, modifier = modifier.size(size.dp), colorFilter = ColorFilter.tint(tint))
+}
+
+@Composable
+fun WpText(
+    text: String,
+    size: Float,
+    color: Color,
+    modifier: Modifier = Modifier,
+    weight: FontWeight = FontWeight.Normal,
+    book: Boolean = false,
+    maxLines: Int = Int.MAX_VALUE,
+    align: TextAlign = TextAlign.Start,
+    lineHeight: Float? = null,
+    letterSpacing: Float = 0f,
+    italic: Boolean = false,
+    /** Ranges of the text washed in [mark], as a reader's highlights are. */
+    marks: List<IntRange> = emptyList(),
+    mark: Color = Color.Transparent,
+    /** Where each character landed, for a reader picking a word with a long press. */
+    onLayout: ((androidx.compose.ui.text.TextLayoutResult) -> Unit)? = null,
+    /** Styles for ranges of the text: a book's italics, bold, note numbers and first letter. */
+    spans: List<Pair<IntRange, androidx.compose.ui.text.SpanStyle>> = emptyList(),
+) {
+    val family: FontFamily = if (book) wp.book else wp.ui
+    val heavier = if (!wp.bold) weight else when {
+        weight.weight < 500 -> FontWeight.SemiBold
+        weight.weight < 600 -> FontWeight.SemiBold
+        else -> FontWeight.Bold
+    }
+    val styled = if (marks.isEmpty() && spans.isEmpty()) androidx.compose.ui.text.AnnotatedString(text) else androidx.compose.ui.text.buildAnnotatedString {
+        append(text)
+        for ((r, style) in spans) {
+            val from = r.first.coerceIn(0, text.length); val to = (r.last + 1).coerceIn(0, text.length)
+            if (to > from) addStyle(style, from, to)
+        }
+        for (r in marks) {
+            val from = r.first.coerceIn(0, text.length); val to = (r.last + 1).coerceIn(0, text.length)
+            if (to > from) addStyle(androidx.compose.ui.text.SpanStyle(background = mark), from, to)
+        }
+    }
+    BasicText(
+        text = styled,
+        modifier = modifier,
+        style = TextStyle(
+            color = color, fontSize = size.sp, fontWeight = heavier, fontFamily = family, textAlign = align,
+            fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
+            lineHeight = lineHeight?.em ?: TextStyle.Default.lineHeight,
+            letterSpacing = letterSpacing.sp,
+            // Keep the leading above the first line and below the last, as CSS does, so text sits
+            // where the design put it.
+            lineHeightStyle = if (lineHeight != null) LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None) else null,
+        ),
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { onLayout?.invoke(it) },
+    )
+}
+
+/** How a control looks right now: focused (remote or keyboard) or pressed (touch). */
+class Interaction(val source: MutableInteractionSource, val focused: Boolean, val pressed: Boolean)
+
+/**
+ * Whether a focused control shows its focus. Always on TV, phones and tablets. A browser turns it
+ * off after a mouse or touch press and on again at the next key, as CSS :focus-visible does, since
+ * there a click also focuses what it clicked.
+ */
+val LocalFocusVisible = compositionLocalOf { true }
+
+/** [keepFocus] keeps focus showing after a press too, as a text field's does. */
+@Composable
+fun rememberInteraction(source: MutableInteractionSource = remember { MutableInteractionSource() }, keepFocus: Boolean = false): Interaction {
+    val focused by source.collectIsFocusedAsState()
+    val pressed by source.collectIsPressedAsState()
+    // Read on every pass: read only while focused, a mouse press (which focuses) changed the
+    // composition mid-click and the click was lost inside lazy lists on the web.
+    val visible = LocalFocusVisible.current
+    return Interaction(source, focused && (keepFocus || visible), pressed)
+}
+
+/**
+ * Makes a control focusable and activatable. On TV a focused control grows by the device's focus
+ * scale, the tvOS and Google TV convention; on touch screens a pressed control dims.
+ */
+@Composable
+fun Modifier.wpTap(interaction: Interaction, onClick: (() -> Unit)?, role: Role = Role.Button, enabled: Boolean = true): Modifier {
+    val target = if (interaction.focused) wp.sizes.focusScale else 1f
+    val scale by animateFloatAsState(if (wp.reduceMotion) 1f else target, tween(Tokens.motionPressMs))
+    val dim = interaction.pressed && !wp.isTv
+    val base = graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+        alpha = if (dim) 0.7f else if (!enabled) 0.45f else 1f
+    }
+    return if (onClick == null) base else base.clickable(interaction.source, indication = null, enabled = enabled, role = role, onClick = onClick)
+}

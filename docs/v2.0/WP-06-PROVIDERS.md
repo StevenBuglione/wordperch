@@ -28,7 +28,7 @@ The managed Compose fixture sets `allowStatCollection` to `false` through Kavita
 
 The owner grants were tested in Chromium and the isolated Ollama fixture. An ungranted reader could browse but could not ask the model to run. Revoking model access cancelled pending work and preserved the saved note. Revoking scheduling alone cancelled scheduled work and preserved immediate generation access. The same stock fixture checked rejection of past and out-of-window runs, a queued receipt before the due time, identical replay, sign-out of the scheduling session, completion with a verifiable source through a second reader session and denial for another reader. The permission migration cancels pending schedules from older builds so the owner can review access before they run.
 
-When scheduling a one-time study question in the browser, `apps/web/study-schedule-time.ts` resolves the entered local wall time against the device time zone. Nonexistent spring-forward times are rejected, and ambiguous fall-back times prompt the reader to choose the exact UTC offset with `RadioList`. Run `node tests/integration/study_schedule_time.mjs` to verify one-hour (`America/New_York`) and half-hour (`Australia/Lord_Howe`) daylight-saving gaps and overlaps.
+Scheduling a one-time study question was only in the retired React web app (its time-zone handling is kept in `refs/backup/astryx-web`, `apps/web/study-schedule-time.ts`). The Compose apps don't offer it yet; the server's scheduling API is unchanged.
 
 ## Provider registry and official harness decision (ENR-05 / ENR-10)
 

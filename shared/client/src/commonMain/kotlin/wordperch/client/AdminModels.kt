@@ -1,0 +1,152 @@
+package wordperch.client
+
+import kotlinx.serialization.Serializable
+
+/*
+ * First-run setup and server administration, as contracts/v2/setup.openapi.json describes them.
+ * Only the server's owner (the browser holding the owner session) may use the admin calls.
+ */
+
+/** Who `/api/v2/me` says this browser is: a reader (with an id) or the server's owner. */
+@Serializable data class SessionIdentity(val name: String, val role: String, val id: String? = null) {
+    val isOwner: Boolean get() = role == "instance_administrator"
+}
+
+/** What the server can do; [libraryConfigured] is false until the owner connects Kavita. */
+@Serializable data class Capabilities(val apiMajor: Int = 2, val libraryConfigured: Boolean = false, val displayMajor: Int = 0)
+
+@Serializable data class ClaimRequest(val name: String, val code: String)
+
+@Serializable data class ServerHealth(
+    val cpuPercent: Int? = null, val memoryPercent: Int? = null, val diskPercent: Int? = null,
+    val diskUsedBytes: Long? = null, val diskTotalBytes: Long? = null,
+)
+
+@Serializable data class AdminOverview(
+    val version: String,
+    val uptimeSeconds: Long,
+    val kavitaOrigin: String? = null,
+    /** The catalogue size when a reader last opened the whole library; null until one has. */
+    val books: Int? = null,
+    val readers: Int = 0,
+    val devices: Int = 0,
+    val plugins: Int = 0,
+    val pluginsWaiting: Int = 0,
+    val signInCovers: Int = 0,
+    val health: ServerHealth = ServerHealth(),
+)
+
+@Serializable data class AdminDevice(val id: String, val name: String, val expiresAt: Long)
+@Serializable data class AdminReader(val id: String, val name: String, val active: Boolean, val signedIn: Boolean, val devices: List<AdminDevice> = emptyList())
+@Serializable data class AdminReaders(val readers: List<AdminReader>)
+
+@Serializable data class LibraryConfiguration(val origin: String, val authKey: String)
+@Serializable data class LibraryConfigured(val version: String, val configured: Boolean = true)
+
+@Serializable data class ReplacementArchive(val readers: Int = 0, val titles: Int = 0, val checkpoints: Int = 0)
+@Serializable data class SourceReplacementPreview(
+    val reviewId: String,
+    val currentGeneration: Int,
+    val nextGeneration: Int,
+    val origin: String,
+    val version: String,
+    val availableLibraries: Int,
+    val archived: ReplacementArchive,
+    val expiresAt: Long,
+    val matchesCurrentInstallation: Boolean,
+)
+@Serializable data class SourceReplacementInput(val reviewId: String, val authKey: String)
+@Serializable data class SourceReplacementResult(val generation: Int)
+
+@Serializable data class InviteReaderRequest(val upstreamName: String)
+/** A one-time code a reader enters at sign-in; [expiresAt] is in UTC Unix seconds. */
+@Serializable data class ReaderInvitation(val code: String, val expiresAt: Long)
+
+/** Whether a reader may use the server's own (local) AI model, and schedule work on it. */
+@Serializable data class LocalProviderGrant(val id: String, val name: String, val allowed: Boolean, val canSchedule: Boolean = false)
+@Serializable data class LocalProviderGrantUpdate(val allowed: Boolean, val canSchedule: Boolean? = null)
+
+@Serializable data class FeedbackList(val items: List<FeedbackItem>)
+@Serializable data class FeedbackChange(val state: String)
+
+@Serializable data class ServerSettings(val signInCovers: Boolean? = null, val name: String? = null)
+
+/** One setting a plugin asks the owner for; [type] is TEXT, SECRET or BOOLEAN. */
+@Serializable data class PluginSettingSpec(val key: String, val label: String, val type: String = "TEXT", val required: Boolean = false, val help: String = "")
+/** A setting's current state; a secret's [value] is never sent back, only whether it [isSet]. */
+@Serializable data class PluginSetting(val spec: PluginSettingSpec, val isSet: Boolean = false, val value: String? = null)
+
+/**
+ * An installed plugin. [status] is ACTIVE, AWAITING_APPROVAL, NEEDS_SETTINGS, DISABLED, FAILED or
+ * INVALID; [permissions] is what it asks for and [granted] what the owner allowed.
+ */
+@Serializable data class AdminPlugin(
+    val id: String,
+    val name: String,
+    val version: String = "",
+    val description: String = "",
+    val author: String = "",
+    val status: String,
+    val problem: String? = null,
+    val permissions: List<String> = emptyList(),
+    val granted: List<String> = emptyList(),
+    val settings: List<PluginSetting> = emptyList(),
+)
+@Serializable data class AdminPlugins(val plugins: List<AdminPlugin>)
+@Serializable data class PluginApproval(val permissions: List<String>)
+@Serializable data class PluginSettingsChange(val values: Map<String, String>)
+
+/** A plugin the server refused, with the reason in words. */
+class PluginRefused(val detail: String) : Exception(detail)
+@Serializable internal data class PluginProblemBody(val code: String = "", val detail: String = "")
+
+/*
+ * Recaps and X-Ray prepared ahead of reading. A reader the owner allows to schedule work picks books
+ * and runs them now or on a schedule; the owner sees every reader's jobs and can cancel or retry one.
+ * Every field the server needs is required here, so each is sent even when it holds its usual value.
+ */
+
+@Serializable data class MetadataSelection(val seriesId: String)
+
+@Serializable data class MetadataBatchInput(
+    val operationId: String, val items: List<MetadataSelection>, val recipe: String, val language: String,
+    val visibility: String, val consent: Boolean,
+)
+
+/** [rule] is daily or weekly; [dayOfWeek] runs 1 (Monday) to 7, for weekly. */
+@Serializable data class MetadataScheduleInput(
+    val items: List<MetadataSelection>, val rule: String, val localTime: String, val dayOfWeek: Int? = null, val zoneId: String,
+    val recipe: String, val language: String, val visibility: String, val consent: Boolean,
+)
+
+@Serializable data class MetadataScheduleChange(val etag: String, val paused: Boolean? = null)
+
+/** One book's job; [state] is queued, running, succeeded, partial, blocked, failed or cancelled. */
+@Serializable data class MetadataJob(
+    val id: String, val seriesId: String, val state: String, val attempt: Int = 1, val completedStages: Int = 0, val totalStages: Int = 1,
+    val reason: String? = null, val createdAt: Long = 0, val updatedAt: Long = 0,
+)
+
+@Serializable data class MetadataBatch(
+    val id: String, val recipe: String = "chapter_summary", val visibility: String = "private", val scheduleId: String? = null,
+    val completed: Int = 0, val partial: Int = 0, val blocked: Int = 0, val pending: Int = 0, val failed: Int = 0, val cancelled: Int = 0,
+    val jobs: List<MetadataJob> = emptyList(), val createdAt: Long = 0,
+)
+@Serializable data class MetadataBatches(val batches: List<MetadataBatch>)
+
+@Serializable data class MetadataSchedule(
+    val id: String, val etag: String, val rule: String, val localTime: String, val dayOfWeek: Int? = null, val zoneId: String,
+    val paused: Boolean = false, val nextRunLocal: String? = null, val skippedMissedCount: Int = 0, val items: List<MetadataSelection> = emptyList(),
+)
+
+/** A job as the owner sees it: the book, the reader who asked, and how far it got. */
+@Serializable data class AdminJob(
+    val id: String, val seriesId: String, val title: String, val reader: String, val visibility: String, val recipe: String,
+    val state: String, val attempt: Int = 1, val completedStages: Int = 0, val totalStages: Int = 1, val reason: String? = null,
+    val createdAt: Long = 0, val updatedAt: Long = 0,
+)
+@Serializable data class AdminJobs(val jobs: List<AdminJob> = emptyList(), val running: Int = 0, val queued: Int = 0, val failed: Int = 0)
+
+/** Whether the signed-in reader may use the server's own model, and schedule work on it. */
+@Serializable data class LocalModelStatus(val enabled: Boolean = false, val ready: Boolean = false, val model: String? = null,
+                                          val reason: String? = null, val canSchedule: Boolean = false)

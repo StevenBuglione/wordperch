@@ -1,0 +1,74 @@
+{
+ "board": "MFt8m",
+ "row": "Loading",
+ "device": "tablet",
+ "width": 1194,
+ "height": 834,
+ "texts": [
+  {
+   "text": "Home",
+   "x": 435,
+   "y": 65,
+   "w": 45,
+   "h": 20,
+   "size": 16,
+   "weight": 600,
+   "family": "Inter",
+   "italic": false,
+   "color": "rgb(245, 245, 247)",
+   "layer": "L"
+  },
+  {
+   "text": "Series",
+   "x": 518,
+   "y": 65,
+   "w": 47,
+   "h": 20,
+   "size": 16,
+   "weight": 500,
+   "family": "Inter",
+   "italic": false,
+   "color": "rgb(209, 209, 214)",
+   "layer": "L"
+  },
+  {
+   "text": "Authors",
+   "x": 603,
+   "y": 65,
+   "w": 61,
+   "h": 20,
+   "size": 16,
+   "weight": 500,
+   "family": "Inter",
+   "italic": false,
+   "color": "rgb(209, 209, 214)",
+   "layer": "L"
+  },
+  {
+   "text": "Library",
+   "x": 702,
+   "y": 65,
+   "w": 53,
+   "h": 20,
+   "size": 16,
+   "weight": 500,
+   "family": "Inter",
+   "italic": false,
+   "color": "rgb(209, 209, 214)",
+   "layer": "L"
+  },
+  {
+   "text": "SB",
+   "x": 1127,
+   "y": 62.5,
+   "w": 18,
+   "h": 17,
+   "size": 14,
+   "weight": 600,
+   "family": "Inter",
+   "italic": false,
+   "color": "rgb(255, 255, 255)",
+   "layer": "In"
+  }
+ ]
+}

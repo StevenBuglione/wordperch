@@ -20,6 +20,7 @@ dependencies {
     implementation(libs.jsoup)
     implementation(libs.commons.compress)
     implementation(project(":shared:core"))
+    implementation(project(":services:plugin-host"))
     implementation(libs.ktor.content)
     implementation(libs.ktor.json)
     implementation(libs.ktor.errors)
@@ -38,10 +39,29 @@ dependencyLocking {
     lockAllConfigurations()
 }
 
+// The plugin tests install real plugin JARs built from the fixture projects.
+val pluginFixtures = listOf("greeter-v1", "greeter-v2").associateWith { name ->
+    configurations.create("fixture-$name") {
+        isCanBeConsumed = false
+        isTransitive = false
+    }.also { dependencies.add(it.name, project(":plugins:testing:$name")) }
+}
+
 tasks.test {
+    for ((name, configuration) in pluginFixtures) {
+        inputs.files(configuration)
+        jvmArgumentProviders += CommandLineArgumentProvider { listOf("-Dfixture.$name=${configuration.singleFile}") }
+    }
     systemProperty("wordperch.projectRoot", rootProject.projectDir.absolutePath)
-    systemProperty("wordperch.testClassPath", sourceSets.test.get().runtimeClasspath.asPath)
+    val testClassPath = sourceSets.test.get().runtimeClasspath
+    jvmArgumentProviders += CommandLineArgumentProvider { listOf("-Dwordperch.testClassPath=${testClassPath.asPath}") }
     inputs.property("readingLoadSeconds", providers.environmentVariable("WORDPERCH_READING_LOAD_SECONDS").orElse(""))
     val readingLoadReport = providers.environmentVariable("WORDPERCH_READING_LOAD_REPORT")
     outputs.upToDateWhen { !readingLoadReport.isPresent }
+}
+
+version = "2.0.0"
+
+tasks.jar {
+    manifest { attributes("Implementation-Version" to project.version) }
 }

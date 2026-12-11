@@ -27,6 +27,24 @@ npm run dev -- --host 127.0.0.1
 
 The phone preview is at [localhost:5173/?phone=1](http://127.0.0.1:5173/?phone=1). The `phone` parameter suppresses the optional Even SDK connection in a normal browser. The default Vite development config listens on all interfaces, so the explicit loopback flag is appropriate for single-machine work. The Even simulator can attach to the same origin without the `phone` parameter.
 
+## WordPerch 2.0 on the `v2.0` branch
+
+2.0 replaces the gateway with a Kotlin server, and the reader apps with one Compose codebase for Android (phone, tablet and TV) and iOS (iPhone and iPad). The web keeps React with Astryx. The [system design](../v2.0/10-system-design.md) maps the modules. The [implementation status](../v2.0/IMPLEMENTATION_STATUS.md) records what has been verified, and on which devices.
+
+```sh
+tools/dev/gradlew check                          # server, plugin runtime, plugins, client
+tools/dev/gradlew :apps:android:assembleDebug    # one APK for phone, tablet and TV
+tools/dev/gradlew :ui:catalog:render             # every screen for phone, tablet and TV, as PNGs
+nix shell nixpkgs#jdk17 -c python3 -I tools/dev/stack.py   # Kavita, sample books, a reader, the server
+WORDPERCH_DEV_KAVITA=http://<kavita>:5000 nix shell nixpkgs#jdk17 -c python3 -I tools/dev/stack.py   # your own Kavita
+```
+
+With `WORDPERCH_DEV_KAVITA`, the stack starts only the server and writes the owner claim code to `.dev-stack/claim.code`. Claim the server at `/reader/` and paste your Kavita key there yourself: the stack never reads it. A second stack can run beside the first with `WORDPERCH_DEV_PORT` and `WORDPERCH_DEV_STATE` (for example `18791` and `.dev-stack-sample`).
+
+To build your library's sign-in wall into your own builds, run `nix-shell -p imagemagick --run "python3 -I tools/dev/wall.py http://127.0.0.1:18790"`. The covers land in a git-ignored folder and never reach git or CI builds. The web app is at `/reader/`: reader pages at `#/`, server admin at `#/admin` and setup at `#/setup`. It is the Compose UI compiled to WebAssembly; rebuild it with `tools/dev/gradlew :apps:web-kmp:wasmJsBrowserDistribution`, and a reload picks it up without restarting the server.
+
+The stack serves `http://127.0.0.1:18790` and keeps its test reader key in the git-ignored `.dev-stack/`. The server trusts only that loopback origin, so connect devices through `adb reverse tcp:18790 tcp:18790`, or for iOS simulators through `ssh -R 18790:127.0.0.1:18790` to the Mac. On macOS, run `xcodegen` in `apps/ios` and build the `WordPerch` scheme. `WordPerchUITests` drives the whole reader flow when given `TEST_RUNNER_WP_SERVER` and `TEST_RUNNER_WP_KEY`. Plugins are managed from the owner's page at `/reader/` and load without a restart.
+
 ## Surface ownership
 
 | Surface | What runs | Who owns the state |

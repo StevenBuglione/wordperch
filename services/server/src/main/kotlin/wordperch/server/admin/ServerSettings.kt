@@ -1,0 +1,69 @@
+package wordperch.server.admin
+
+import kotlinx.serialization.Serializable
+import wordperch.server.install.Store
+
+/** The owner's server-wide choices. Each has a default, so a fresh server needs no rows. */
+@Serializable
+internal data class ServerSettingsBody(
+    /** Covers readers have already opened fill the sign-in wall, with no titles. Off shows plain cards. */
+    val signInCovers: Boolean = true,
+    /** What every device calls this server, as the owner named it. */
+    val name: String = DEFAULT_SERVER_NAME,
+)
+
+/** A change to the owner's choices: each one left out stays as it is. */
+@Serializable
+internal data class ServerSettingsChange(val signInCovers: Boolean? = null, val name: String? = null)
+
+internal const val DEFAULT_SERVER_NAME = "Home Library"
+
+internal object ServerSettings {
+    private const val SIGN_IN_COVERS = "sign_in_covers"
+    private const val CATALOG_TOTAL = "catalog_total"
+    private const val NAME = "server_name"
+
+    fun read(store: Store): ServerSettingsBody = ServerSettingsBody(
+        signInCovers = value(store, SIGN_IN_COVERS)?.toBooleanStrictOrNull() ?: true,
+        name = name(store),
+    )
+
+    /** Applies [change], or returns false when a value in it isn't allowed. */
+    fun write(store: Store, change: ServerSettingsChange): Boolean {
+        val name = change.name?.let(::cleanName)
+        if (change.name != null && name == null) return false
+        change.signInCovers?.let { put(store, SIGN_IN_COVERS, it.toString()) }
+        name?.let { put(store, NAME, it) }
+        return true
+    }
+
+    fun name(store: Store): String = value(store, NAME) ?: DEFAULT_SERVER_NAME
+
+    /** A name of 1 to 60 characters with no control characters, its spaces tidied; null when there's nothing left. */
+    fun cleanName(raw: String): String? = raw.replace(Regex("\\s+"), " ").trim()
+        .takeIf { it.isNotEmpty() && it.length <= 60 && it.none { c -> c.isISOControl() } }
+
+    fun signInCovers(store: Store): Boolean = value(store, SIGN_IN_COVERS)?.toBooleanStrictOrNull() ?: true
+
+    /** The library's size the last time a reader opened the whole catalogue. The server keeps no key of its own to count it. */
+    fun catalogTotal(store: Store): Int? = value(store, CATALOG_TOTAL)?.toIntOrNull()
+
+    fun rememberCatalogTotal(store: Store, total: Int) {
+        if (catalogTotal(store) != total) put(store, CATALOG_TOTAL, total.toString())
+    }
+
+    private fun value(store: Store, name: String): String? = store.dataSource.connection.use { db ->
+        db.prepareStatement("SELECT value FROM server_setting WHERE name=?").use { query ->
+            query.setString(1, name)
+            query.executeQuery().use { if (it.next()) it.getString(1) else null }
+        }
+    }
+
+    private fun put(store: Store, name: String, value: String) = store.dataSource.connection.use { db ->
+        db.prepareStatement("INSERT INTO server_setting(name,value) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value").use {
+            it.setString(1, name)
+            it.setString(2, value)
+            it.executeUpdate()
+        }
+    }
+}

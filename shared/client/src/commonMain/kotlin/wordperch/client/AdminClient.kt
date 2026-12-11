@@ -1,0 +1,174 @@
+package wordperch.client
+
+import io.ktor.client.call.body
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.request
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.URLBuilder
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
+import io.ktor.http.takeFrom
+
+/*
+ * First-run setup and the server's admin, for its owner. The owner's session is its own HttpOnly
+ * cookie, separate from a reader's; in a browser the page never sees it. Every change carries the
+ * server's own origin, which the server checks.
+ */
+
+/** Claims an unclaimed server, or signs the owner back in with a recovery code. */
+suspend fun WordPerchClient.claim(name: String, code: String) {
+    change(HttpMethod.Post, "api/v2/setup/claim") { json(ClaimRequest(name.trim(), code.trim())) }.expect<Unit>()
+}
+
+suspend fun WordPerchClient.capabilities(): Capabilities = http.get("api/v2/capabilities").expect()
+
+/** Who this session is, reader or owner; null when it is neither. */
+suspend fun WordPerchClient.identity(): SessionIdentity? {
+    val response = http.get("api/v2/me")
+    return if (response.status.isSuccess()) response.body() else null
+}
+
+/** The admin overview; it answers only the owner, so it also tells whether this is the owner. */
+suspend fun WordPerchClient.adminOverview(): AdminOverview = http.get("api/v2/admin/overview").expect()
+
+suspend fun WordPerchClient.configureLibrary(origin: String, authKey: String): LibraryConfigured =
+    change(HttpMethod.Post, "api/v2/admin/library") { json(LibraryConfiguration(origin.trim(), authKey.trim())) }.expect()
+
+/** Checks a new Kavita before switching to it; the current library stays active. */
+suspend fun WordPerchClient.previewReplacement(origin: String, authKey: String): SourceReplacementPreview =
+    change(HttpMethod.Post, "api/v2/admin/library/replacement/preview") { json(LibraryConfiguration(origin.trim(), authKey.trim())) }.expect()
+
+suspend fun WordPerchClient.activateReplacement(reviewId: String, authKey: String): SourceReplacementResult =
+    change(HttpMethod.Post, "api/v2/admin/library/replacement/activate") { json(SourceReplacementInput(reviewId, authKey.trim())) }.expect()
+
+suspend fun WordPerchClient.adminReaders(): AdminReaders = http.get("api/v2/admin/readers").expect()
+
+/** A one-time invitation for the Kavita user [upstreamName]. */
+suspend fun WordPerchClient.inviteReader(upstreamName: String): ReaderInvitation =
+    change(HttpMethod.Post, "api/v2/admin/reader-invitations") { json(InviteReaderRequest(upstreamName.trim())) }.expect()
+
+suspend fun WordPerchClient.providerGrants(): List<LocalProviderGrant> = http.get("api/v2/admin/local-provider/grants").expect()
+
+suspend fun WordPerchClient.changeProviderGrant(id: String, update: LocalProviderGrantUpdate): LocalProviderGrant =
+    change(HttpMethod.Put, "api/v2/admin/local-provider/grants/$id") { json(update) }.expect()
+
+suspend fun WordPerchClient.adminFeedback(): FeedbackList = http.get("api/v2/admin/feedback").expect()
+
+/** Marks what a reader sent as new, read or done. */
+suspend fun WordPerchClient.markFeedback(id: String, state: String) {
+    change(HttpMethod.Patch, "api/v2/admin/feedback/$id") { json(FeedbackChange(state)) }.expect<Unit>()
+}
+
+/** Answers what a reader sent; it reaches their Inbox, held back until [upToChapter] when it talks about the book that far. */
+suspend fun WordPerchClient.replyFeedback(id: String, body: String, upToChapter: Int?) {
+    change(HttpMethod.Post, "api/v2/admin/feedback/$id/reply") { json(FeedbackReply(body, upToChapter)) }.expect<Unit>()
+}
+
+suspend fun WordPerchClient.serverSettings(): ServerSettings = http.get("api/v2/admin/settings").expect()
+
+suspend fun WordPerchClient.changeServerSettings(settings: ServerSettings): ServerSettings =
+    change(HttpMethod.Put, "api/v2/admin/settings") { json(settings) }.expect()
+
+// Plugins load and unload while the server runs, so each change applies on the next request.
+
+suspend fun WordPerchClient.adminPlugins(): List<AdminPlugin> = http.get("api/v2/admin/plugins").expect<AdminPlugins>().plugins
+
+/** Allows what [plugin] asks for, which also turns it on. */
+suspend fun WordPerchClient.approvePlugin(plugin: AdminPlugin) {
+    change(HttpMethod.Post, "api/v2/admin/plugins/${plugin.id}/approve") { json(PluginApproval(plugin.permissions)) }.plugin()
+}
+
+suspend fun WordPerchClient.setPluginEnabled(id: String, on: Boolean) {
+    change(HttpMethod.Post, "api/v2/admin/plugins/$id/${if (on) "enable" else "disable"}").plugin()
+}
+
+suspend fun WordPerchClient.configurePlugin(id: String, values: Map<String, String>) {
+    change(HttpMethod.Put, "api/v2/admin/plugins/$id/settings") { json(PluginSettingsChange(values)) }.plugin()
+}
+
+/** Removes a plugin and, unless [keepData], what it kept on the server. */
+suspend fun WordPerchClient.removePlugin(id: String, keepData: Boolean = false) {
+    change(HttpMethod.Delete, "api/v2/admin/plugins/$id" + if (keepData) "?keepData=true" else "").plugin()
+}
+
+/** Installs a plugin file (.jar); it waits for the owner's approval before it runs. */
+suspend fun WordPerchClient.installPlugin(jar: ByteArray) {
+    change(HttpMethod.Post, "api/v2/admin/plugins") {
+        contentType(ContentType("application", "java-archive"))
+        setBody(jar)
+    }.plugin()
+}
+
+// Prepared recaps and X-Ray. The owner's view covers every reader; the rest act as the signed-in reader.
+
+suspend fun WordPerchClient.adminJobs(): AdminJobs = http.get("api/v2/admin/metadata/jobs").expect()
+
+suspend fun WordPerchClient.adminJobAction(id: String, retry: Boolean) {
+    change(HttpMethod.Post, "api/v2/admin/metadata/jobs/$id/${if (retry) "retry" else "cancel"}").expect<Unit>()
+}
+
+suspend fun WordPerchClient.localProviderStatus(): LocalModelStatus = http.get("api/v2/reader/local-provider").expect()
+
+suspend fun WordPerchClient.metadataBatches(): List<MetadataBatch> = http.get("api/v2/metadata/batches").expect<MetadataBatches>().batches
+
+suspend fun WordPerchClient.startMetadataBatch(input: MetadataBatchInput): MetadataBatch =
+    change(HttpMethod.Post, "api/v2/metadata/batches") { json(input) }.expect()
+
+suspend fun WordPerchClient.metadataJobAction(id: String, retry: Boolean): MetadataJob =
+    change(HttpMethod.Post, "api/v2/metadata/jobs/$id/${if (retry) "retry" else "cancel"}").expect()
+
+suspend fun WordPerchClient.metadataSchedules(): List<MetadataSchedule> = http.get("api/v2/metadata/schedules").expect()
+
+suspend fun WordPerchClient.scheduleMetadata(input: MetadataScheduleInput): MetadataSchedule =
+    change(HttpMethod.Post, "api/v2/metadata/schedules") { json(input) }.expect()
+
+suspend fun WordPerchClient.pauseMetadataSchedule(schedule: MetadataSchedule, paused: Boolean): MetadataSchedule =
+    change(HttpMethod.Patch, "api/v2/metadata/schedules/${schedule.id}") { json(MetadataScheduleChange(schedule.etag, paused)) }.expect()
+
+suspend fun WordPerchClient.deleteMetadataSchedule(id: String) {
+    change(HttpMethod.Delete, "api/v2/metadata/schedules/$id").expect<Unit>()
+}
+
+private fun WordPerchClient.ownOrigin(): String {
+    val url = URLBuilder().takeFrom(baseUrl)
+    val default = if (url.protocol.name == "https") 443 else 80
+    val port = if (url.port == default || url.port == 0) "" else ":${url.port}"
+    return "${url.protocol.name}://${url.host}$port"
+}
+
+private suspend fun WordPerchClient.change(method: HttpMethod, path: String, block: HttpRequestBuilder.() -> Unit = {}): HttpResponse {
+    val origin = ownOrigin()
+    return http.request(path) {
+        this.method = method
+        header(HttpHeaders.Origin, origin)
+        block()
+    }
+}
+
+private inline fun <reified T> HttpRequestBuilder.json(value: T) {
+    contentType(ContentType.Application.Json)
+    setBody(value)
+}
+
+private suspend inline fun <reified T> HttpResponse.expect(): T {
+    if (!status.isSuccess()) {
+        val code = runCatching { body<Failure>().code }.getOrDefault("http_${status.value}")
+        throw ApiException(status.value, code)
+    }
+    @Suppress("UNCHECKED_CAST")
+    return if (T::class == Unit::class) Unit as T else body()
+}
+
+/** A plugin call's failure, with the server's own words when it gave them. */
+private suspend fun HttpResponse.plugin() {
+    if (status.isSuccess()) return
+    val problem = runCatching { body<PluginProblemBody>() }.getOrNull()
+    if (problem != null && problem.detail.isNotBlank()) throw PluginRefused(problem.detail)
+    throw ApiException(status.value, problem?.code?.ifBlank { null } ?: "http_${status.value}")
+}

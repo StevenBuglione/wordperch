@@ -38,7 +38,7 @@ def start_wp(state_dir: Path, assets_dir: Path, key_file: Path, port: int):
         "WORDPERCH_STATE_DIR": str(state_dir),
         "WORDPERCH_ASSETS_DIR": str(assets_dir),
         "WORDPERCH_KEY_FILE": str(key_file),
-        "WORDPERCH_WEB_DIR": str(ROOT / "dist-server"),
+        "WORDPERCH_WEB_DIR": str(ROOT / "apps/web-kmp/build/dist/wasmJs/productionExecutable"),
         "WORDPERCH_BASE_PATH": "/private",
         "WORDPERCH_BIND_ADDRESS": "127.0.0.1",
         "WORDPERCH_PORT": str(port),

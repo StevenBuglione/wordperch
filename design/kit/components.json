@@ -1,0 +1,7841 @@
+{
+ "kit": "1.0.0",
+ "file": "docs/tv-redesign/pen/Wordperch-TV-v2.pen",
+ "page": "WordPerch Kit",
+ "components": [
+  {
+   "name": "Button",
+   "id": "l5Ql1n",
+   "compose": "WpButton",
+   "axes": {
+    "device": [
+     "tv",
+     "web",
+     "tablet",
+     "phone"
+    ],
+    "kind": [
+     "primary",
+     "secondary",
+     "dimmed"
+    ],
+    "state": [
+     "idle",
+     "focused"
+    ]
+   },
+   "metadata": {
+    "type": "wp-component",
+    "compose": "WpButton",
+    "kit": "1.0.0",
+    "props": [
+     {
+      "name": "label",
+      "type": "String",
+      "layer": "Button Label"
+     },
+     {
+      "name": "icon",
+      "type": "WpIcon?",
+      "layer": "Button Icon"
+     },
+     {
+      "name": "onClick",
+      "type": "() -> Unit"
+     }
+    ],
+    "a11y": {
+     "role": "Button",
+     "label": "{label}"
+    },
+    "focus": {
+     "focusable": true,
+     "initial": "primary"
+    },
+    "rtl": "mirror",
+    "note": "One primary per view. TV focus is white with a lift. Web keyboard focus is a white ring. Dimmed sits under a scrim or popover."
+   },
+   "variants": [
+    {
+     "id": "A9P8I",
+     "name": "tv · primary · idle",
+     "variant": {
+      "device": "tv",
+      "kind": "primary",
+      "state": "idle"
+     },
+     "layers": [
+      {
+       "name": "tv · primary · idle",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.primary",
+       "cornerRadius": "$control.radius",
+       "gap": 14,
+       "padding": [
+        0,
+        32
+       ],
+       "height": 64,
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Button Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.on-primary",
+       "height": 24,
+       "width": 24,
+       "icon": "play"
+      },
+      {
+       "name": "Button Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.on-primary",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Continue reading"
+      }
+     ]
+    },
+    {
+     "id": "e7vAY",
+     "name": "tv · secondary · idle",
+     "variant": {
+      "device": "tv",
+      "kind": "secondary",
+      "state": "idle"
+     },
+     "layers": [
+      {
+       "name": "tv · secondary · idle",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.control",
+       "cornerRadius": "$control.radius",
+       "gap": 14,
+       "padding": [
+        0,
+        32
+       ],
+       "height": 64,
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Button Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "height": 24,
+       "width": 24,
+       "icon": "play"
+      },
+      {
+       "name": "Button Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Continue reading"
+      }
+     ]
+    },
+    {
+     "id": "dtrxf",
+     "name": "tv · dimmed · idle",
+     "variant": {
+      "device": "tv",
+      "kind": "dimmed",
+      "state": "idle"
+     },
+     "layers": [
+      {
+       "name": "tv · dimmed · idle",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.control",
+       "cornerRadius": "$control.radius",
+       "gap": 14,
+       "padding": [
+        0,
+        32
+       ],
+       "height": 64,
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Button Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "height": 24,
+       "width": 24,
+       "icon": "play"
+      },
+      {
+       "name": "Button Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Continue reading"
+      }
+     ]
+    },
+    {
+     "id": "AgOss",
+     "name": "web · primary · idle",
+     "variant": {
+      "device": "web",
+      "kind": "primary",
+      "state": "idle"
+     },
+     "layers": [
+      {
+       "name": "web · primary · idle",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.primary",
+       "cornerRadius": "$control.radius",
+       "gap": 8,
+       "padding": [
+        0,
+        20
+       ],
+       "height": 44,
+       "alignItems": "center",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Button Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.on-primary",
+       "height": 18,
+       "width": 18,
+       "icon": "play"
+      },
+      {
+       "name": "Button Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.on-primary",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Continue reading"
+      }
+     ]
+    },
+    {
+     "id": "qNOBl",
+     "name": "web · secondary · idle",
+     "variant": {
+      "device": "web",
+      "kind": "secondary",
+      "state": "idle"
+     },
+     "layers": [
+      {
+       "name": "web · secondary · idle",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.control",
+       "cornerRadius": "$control.radius",
+       "gap": 8,
+       "padding": [
+        0,
+        20
+       ],
+       "height": 44,
+       "alignItems": "center",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Button Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "height": 18,
+       "width": 18,
+       "icon": "play"
+      },
+      {
+       "name": "Button Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Continue reading"
+      }
+     ]
+    },
+    {
+     "id": "p0EOU",
+     "name": "web · dimmed · idle",
+     "variant": {
+      "device": "web",
+      "kind": "dimmed",
+      "state": "idle"
+     },
+     "layers": [
+      {
+       "name": "web · dimmed · idle",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.control",
+       "cornerRadius": "$control.radius",
+       "gap": 8,
+       "padding": [
+        0,
+        20
+       ],
+       "height": 44,
+       "alignItems": "center",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Button Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "height": 18,
+       "width": 18,
+       "icon": "play"
+      },
+      {
+       "name": "Button Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Continue reading"
+      }
+     ]
+    },
+    {
+     "id": "Tj2k8",
+     "name": "tablet · primary · idle",
+     "variant": {
+      "device": "tablet",
+      "kind": "primary",
+      "state": "idle"
+     },
+     "layers": [
+      {
+       "name": "tablet · primary · idle",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.primary",
+       "cornerRadius": "$control.radius",
+       "gap": 8,
+       "padding": [
+        0,
+        20
+       ],
+       "height": 46,
+       "alignItems": "center",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Button Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.on-primary",
+       "height": 19,
+       "width": 19,
+       "icon": "play"
+      },
+      {
+       "name": "Button Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.on-primary",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Continue reading"
+      }
+     ]
+    },
+    {
+     "id": "n1CRsu",
+     "name": "tablet · secondary · idle",
+     "variant": {
+      "device": "tablet",
+      "kind": "secondary",
+      "state": "idle"
+     },
+     "layers": [
+      {
+       "name": "tablet · secondary · idle",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.control",
+       "cornerRadius": "$control.radius",
+       "gap": 8,
+       "padding": [
+        0,
+        20
+       ],
+       "height": 46,
+       "alignItems": "center",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Button Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "height": 19,
+       "width": 19,
+       "icon": "play"
+      },
+      {
+       "name": "Button Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Continue reading"
+      }
+     ]
+    },
+    {
+     "id": "N1u80",
+     "name": "tablet · dimmed · idle",
+     "variant": {
+      "device": "tablet",
+      "kind": "dimmed",
+      "state": "idle"
+     },
+     "layers": [
+      {
+       "name": "tablet · dimmed · idle",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.control",
+       "cornerRadius": "$control.radius",
+       "gap": 8,
+       "padding": [
+        0,
+        20
+       ],
+       "height": 46,
+       "alignItems": "center",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Button Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "height": 19,
+       "width": 19,
+       "icon": "play"
+      },
+      {
+       "name": "Button Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Continue reading"
+      }
+     ]
+    },
+    {
+     "id": "l0Vu2E",
+     "name": "phone · primary · idle",
+     "variant": {
+      "device": "phone",
+      "kind": "primary",
+      "state": "idle"
+     },
+     "layers": [
+      {
+       "name": "phone · primary · idle",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.primary",
+       "cornerRadius": "$control.radius",
+       "gap": 8,
+       "padding": [
+        0,
+        22
+       ],
+       "height": 50,
+       "alignItems": "center",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Button Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.on-primary",
+       "height": 20,
+       "width": 20,
+       "icon": "play"
+      },
+      {
+       "name": "Button Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.on-primary",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Continue reading"
+      }
+     ]
+    },
+    {
+     "id": "CFLEI",
+     "name": "phone · secondary · idle",
+     "variant": {
+      "device": "phone",
+      "kind": "secondary",
+      "state": "idle"
+     },
+     "layers": [
+      {
+       "name": "phone · secondary · idle",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.control",
+       "cornerRadius": "$control.radius",
+       "gap": 8,
+       "padding": [
+        0,
+        22
+       ],
+       "height": 50,
+       "alignItems": "center",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Button Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "height": 20,
+       "width": 20,
+       "icon": "play"
+      },
+      {
+       "name": "Button Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Continue reading"
+      }
+     ]
+    },
+    {
+     "id": "u2iFA",
+     "name": "phone · dimmed · idle",
+     "variant": {
+      "device": "phone",
+      "kind": "dimmed",
+      "state": "idle"
+     },
+     "layers": [
+      {
+       "name": "phone · dimmed · idle",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.control",
+       "cornerRadius": "$control.radius",
+       "gap": 8,
+       "padding": [
+        0,
+        22
+       ],
+       "height": 50,
+       "alignItems": "center",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Button Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "height": 20,
+       "width": 20,
+       "icon": "play"
+      },
+      {
+       "name": "Button Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Continue reading"
+      }
+     ]
+    },
+    {
+     "id": "iT1Dy",
+     "name": "tv · focused",
+     "variant": {
+      "device": "tv",
+      "state": "focused"
+     },
+     "layers": [
+      {
+       "name": "tv · focused",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.primary",
+       "cornerRadius": "$control.radius",
+       "gap": 14,
+       "padding": [
+        0,
+        32
+       ],
+       "height": 64,
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Button Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.on-primary",
+       "height": 24,
+       "width": 24,
+       "icon": "play"
+      },
+      {
+       "name": "Button Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.on-primary",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Continue reading"
+      }
+     ]
+    },
+    {
+     "id": "m86wTu",
+     "name": "web · primary · focused",
+     "variant": {
+      "device": "web",
+      "kind": "primary",
+      "state": "focused"
+     },
+     "layers": [
+      {
+       "name": "web · primary · focused",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.primary",
+       "stroke": "$color.focus-ring",
+       "cornerRadius": "$control.radius",
+       "gap": 8,
+       "padding": [
+        0,
+        20
+       ],
+       "height": 44,
+       "alignItems": "center",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Button Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.on-primary",
+       "height": 18,
+       "width": 18,
+       "icon": "play"
+      },
+      {
+       "name": "Button Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.on-primary",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Continue reading"
+      }
+     ]
+    },
+    {
+     "id": "r20Je",
+     "name": "web · secondary · focused",
+     "variant": {
+      "device": "web",
+      "kind": "secondary",
+      "state": "focused"
+     },
+     "layers": [
+      {
+       "name": "web · secondary · focused",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.control",
+       "stroke": "$color.focus-ring",
+       "cornerRadius": "$control.radius",
+       "gap": 8,
+       "padding": [
+        0,
+        20
+       ],
+       "height": 44,
+       "alignItems": "center",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Button Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "height": 18,
+       "width": 18,
+       "icon": "play"
+      },
+      {
+       "name": "Button Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Continue reading"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Chip",
+   "id": "eiQSu",
+   "compose": "WpChip",
+   "axes": {
+    "device": [
+     "tv",
+     "web",
+     "tablet",
+     "phone"
+    ],
+    "selected": [
+     "no",
+     "yes"
+    ]
+   },
+   "metadata": {
+    "type": "wp-component",
+    "compose": "WpChip",
+    "kit": "1.0.0",
+    "props": [
+     {
+      "name": "label",
+      "type": "String",
+      "layer": "Chip Label"
+     },
+     {
+      "name": "count",
+      "type": "Int?",
+      "layer": "Chip Count"
+     },
+     {
+      "name": "selected",
+      "type": "Boolean"
+     }
+    ],
+    "a11y": {
+     "role": "Tab",
+     "label": "{label}, {count}",
+     "state": "selected"
+    },
+    "focus": {
+     "focusable": true
+    },
+    "rtl": "keep",
+    "note": "Filters. One selected at a time, using the selected fill, never gold."
+   },
+   "variants": [
+    {
+     "id": "RzBW2",
+     "name": "tv · no",
+     "variant": {
+      "device": "tv",
+      "selected": "no"
+     },
+     "layers": [
+      {
+       "name": "tv · no",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": 28,
+       "gap": 14,
+       "padding": [
+        0,
+        28
+       ],
+       "height": 56,
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Chip Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Reading"
+      },
+      {
+       "name": "Chip Count",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "4"
+      }
+     ]
+    },
+    {
+     "id": "mHOW4",
+     "name": "tv · yes",
+     "variant": {
+      "device": "tv",
+      "selected": "yes"
+     },
+     "layers": [
+      {
+       "name": "tv · yes",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.selected",
+       "cornerRadius": 28,
+       "gap": 14,
+       "padding": [
+        0,
+        28
+       ],
+       "height": 56,
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Chip Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Reading"
+      },
+      {
+       "name": "Chip Count",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "4"
+      }
+     ]
+    },
+    {
+     "id": "YRjlS",
+     "name": "web · no",
+     "variant": {
+      "device": "web",
+      "selected": "no"
+     },
+     "layers": [
+      {
+       "name": "web · no",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": 16,
+       "gap": 8,
+       "padding": [
+        0,
+        14
+       ],
+       "height": 32,
+       "alignItems": "center",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Chip Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Reading"
+      },
+      {
+       "name": "Chip Count",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "4"
+      }
+     ]
+    },
+    {
+     "id": "wjwgk",
+     "name": "web · yes",
+     "variant": {
+      "device": "web",
+      "selected": "yes"
+     },
+     "layers": [
+      {
+       "name": "web · yes",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.selected",
+       "cornerRadius": 16,
+       "gap": 8,
+       "padding": [
+        0,
+        14
+       ],
+       "height": 32,
+       "alignItems": "center",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Chip Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Reading"
+      },
+      {
+       "name": "Chip Count",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "4"
+      }
+     ]
+    },
+    {
+     "id": "vw94Z",
+     "name": "tablet · no",
+     "variant": {
+      "device": "tablet",
+      "selected": "no"
+     },
+     "layers": [
+      {
+       "name": "tablet · no",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": 17,
+       "gap": 8,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 34,
+       "alignItems": "center",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Chip Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Reading"
+      },
+      {
+       "name": "Chip Count",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "4"
+      }
+     ]
+    },
+    {
+     "id": "p4VoR",
+     "name": "tablet · yes",
+     "variant": {
+      "device": "tablet",
+      "selected": "yes"
+     },
+     "layers": [
+      {
+       "name": "tablet · yes",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.selected",
+       "cornerRadius": 17,
+       "gap": 8,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 34,
+       "alignItems": "center",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Chip Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Reading"
+      },
+      {
+       "name": "Chip Count",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "4"
+      }
+     ]
+    },
+    {
+     "id": "vfnK0",
+     "name": "phone · no",
+     "variant": {
+      "device": "phone",
+      "selected": "no"
+     },
+     "layers": [
+      {
+       "name": "phone · no",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": 17,
+       "gap": 8,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 34,
+       "alignItems": "center",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Chip Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Reading"
+      },
+      {
+       "name": "Chip Count",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "4"
+      }
+     ]
+    },
+    {
+     "id": "vrGhT",
+     "name": "phone · yes",
+     "variant": {
+      "device": "phone",
+      "selected": "yes"
+     },
+     "layers": [
+      {
+       "name": "phone · yes",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.selected",
+       "cornerRadius": 17,
+       "gap": 8,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 34,
+       "alignItems": "center",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Chip Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Reading"
+      },
+      {
+       "name": "Chip Count",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Switch",
+   "id": "L8p9eT",
+   "compose": "WpSwitch",
+   "axes": {
+    "device": [
+     "tv",
+     "web",
+     "tablet",
+     "phone"
+    ],
+    "on": [
+     "off",
+     "on"
+    ]
+   },
+   "metadata": {
+    "type": "wp-component",
+    "compose": "WpSwitch",
+    "kit": "1.0.0",
+    "props": [
+     {
+      "name": "checked",
+      "type": "Boolean"
+     },
+     {
+      "name": "onCheckedChange",
+      "type": "(Boolean) -> Unit"
+     }
+    ],
+    "a11y": {
+     "role": "Switch",
+     "state": "checked"
+    },
+    "focus": {
+     "focusable": true
+    },
+    "rtl": "mirror",
+    "note": "44 × 26 on devices: on is white with a dark knob, off is the control fill. TV shows On or Off as a value."
+   },
+   "variants": [
+    {
+     "id": "cMNgs",
+     "name": "tv · off",
+     "variant": {
+      "device": "tv",
+      "on": "off"
+     },
+     "layers": [
+      {
+       "name": "tv · off",
+       "type": "frame",
+       "depth": 0,
+       "height": 64,
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Switch Value",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "Off"
+      }
+     ]
+    },
+    {
+     "id": "wMkC8",
+     "name": "tv · on",
+     "variant": {
+      "device": "tv",
+      "on": "on"
+     },
+     "layers": [
+      {
+       "name": "tv · on",
+       "type": "frame",
+       "depth": 0,
+       "height": 64,
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Switch Value",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "On"
+      }
+     ]
+    },
+    {
+     "id": "Q4njJY",
+     "name": "web · off",
+     "variant": {
+      "device": "web",
+      "on": "off"
+     },
+     "layers": [
+      {
+       "name": "web · off",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.control",
+       "cornerRadius": 13,
+       "height": 26,
+       "width": 44,
+       "layout": "none",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Switch Knob",
+       "type": "ellipse",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "height": 22,
+       "width": 22
+      }
+     ]
+    },
+    {
+     "id": "ptgHF",
+     "name": "web · on",
+     "variant": {
+      "device": "web",
+      "on": "on"
+     },
+     "layers": [
+      {
+       "name": "web · on",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.primary",
+       "cornerRadius": 13,
+       "height": 26,
+       "width": 44,
+       "layout": "none",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Switch Knob",
+       "type": "ellipse",
+       "depth": 1,
+       "fill": "$color.text.on-primary",
+       "height": 22,
+       "width": 22
+      }
+     ]
+    },
+    {
+     "id": "oOMCT",
+     "name": "tablet · off",
+     "variant": {
+      "device": "tablet",
+      "on": "off"
+     },
+     "layers": [
+      {
+       "name": "tablet · off",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.control",
+       "cornerRadius": 13,
+       "height": 26,
+       "width": 44,
+       "layout": "none",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Switch Knob",
+       "type": "ellipse",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "height": 22,
+       "width": 22
+      }
+     ]
+    },
+    {
+     "id": "aJrhd",
+     "name": "tablet · on",
+     "variant": {
+      "device": "tablet",
+      "on": "on"
+     },
+     "layers": [
+      {
+       "name": "tablet · on",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.primary",
+       "cornerRadius": 13,
+       "height": 26,
+       "width": 44,
+       "layout": "none",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Switch Knob",
+       "type": "ellipse",
+       "depth": 1,
+       "fill": "$color.text.on-primary",
+       "height": 22,
+       "width": 22
+      }
+     ]
+    },
+    {
+     "id": "Ba8AU",
+     "name": "phone · off",
+     "variant": {
+      "device": "phone",
+      "on": "off"
+     },
+     "layers": [
+      {
+       "name": "phone · off",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.control",
+       "cornerRadius": 13,
+       "height": 26,
+       "width": 44,
+       "layout": "none",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Switch Knob",
+       "type": "ellipse",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "height": 22,
+       "width": 22
+      }
+     ]
+    },
+    {
+     "id": "wosOC",
+     "name": "phone · on",
+     "variant": {
+      "device": "phone",
+      "on": "on"
+     },
+     "layers": [
+      {
+       "name": "phone · on",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.primary",
+       "cornerRadius": 13,
+       "height": 26,
+       "width": 44,
+       "layout": "none",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Switch Knob",
+       "type": "ellipse",
+       "depth": 1,
+       "fill": "$color.text.on-primary",
+       "height": 22,
+       "width": 22
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Segmented",
+   "id": "ZOJVj",
+   "compose": "WpSegmented",
+   "axes": {
+    "device": [
+     "tv",
+     "web",
+     "tablet",
+     "phone"
+    ]
+   },
+   "metadata": {
+    "type": "wp-component",
+    "compose": "WpSegmented",
+    "kit": "1.0.0",
+    "props": [
+     {
+      "name": "options",
+      "type": "List<String>",
+      "layer": "Option Label"
+     },
+     {
+      "name": "selectedIndex",
+      "type": "Int"
+     }
+    ],
+    "a11y": {
+     "role": "RadioGroup",
+     "item": "RadioButton"
+    },
+    "focus": {
+     "focusable": true,
+     "order": "options"
+    },
+    "rtl": "mirror",
+    "note": "Two to four options in one pill. Hide Option 3 when there are two."
+   },
+   "variants": [
+    {
+     "id": "QKMiw",
+     "name": "tv",
+     "variant": {
+      "device": "tv"
+     },
+     "layers": [
+      {
+       "name": "tv",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": 32,
+       "gap": 4,
+       "padding": 4,
+       "height": 64,
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Option 1",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.selected",
+       "cornerRadius": 28,
+       "padding": [
+        0,
+        28
+       ],
+       "height": 56,
+       "alignItems": "center"
+      },
+      {
+       "name": "Option Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Publication"
+      },
+      {
+       "name": "Option 2",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 28,
+       "padding": [
+        0,
+        28
+       ],
+       "height": 56,
+       "alignItems": "center"
+      },
+      {
+       "name": "Option Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Chronological"
+      },
+      {
+       "name": "Option 3",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 28,
+       "padding": [
+        0,
+        28
+       ],
+       "height": 56,
+       "alignItems": "center"
+      },
+      {
+       "name": "Option Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Author"
+      }
+     ]
+    },
+    {
+     "id": "W96zrV",
+     "name": "web",
+     "variant": {
+      "device": "web"
+     },
+     "layers": [
+      {
+       "name": "web",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": 20,
+       "gap": 4,
+       "padding": 4,
+       "height": 40,
+       "alignItems": "center",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Option 1",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.selected",
+       "cornerRadius": 16,
+       "padding": [
+        0,
+        14
+       ],
+       "height": 32,
+       "alignItems": "center"
+      },
+      {
+       "name": "Option Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Publication"
+      },
+      {
+       "name": "Option 2",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 16,
+       "padding": [
+        0,
+        14
+       ],
+       "height": 32,
+       "alignItems": "center"
+      },
+      {
+       "name": "Option Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Chronological"
+      },
+      {
+       "name": "Option 3",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 16,
+       "padding": [
+        0,
+        14
+       ],
+       "height": 32,
+       "alignItems": "center"
+      },
+      {
+       "name": "Option Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Author"
+      }
+     ]
+    },
+    {
+     "id": "G2wT0",
+     "name": "tablet",
+     "variant": {
+      "device": "tablet"
+     },
+     "layers": [
+      {
+       "name": "tablet",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": 21,
+       "gap": 4,
+       "padding": 4,
+       "height": 42,
+       "alignItems": "center",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Option 1",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.selected",
+       "cornerRadius": 17,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 34,
+       "alignItems": "center"
+      },
+      {
+       "name": "Option Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Publication"
+      },
+      {
+       "name": "Option 2",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 17,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 34,
+       "alignItems": "center"
+      },
+      {
+       "name": "Option Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Chronological"
+      },
+      {
+       "name": "Option 3",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 17,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 34,
+       "alignItems": "center"
+      },
+      {
+       "name": "Option Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Author"
+      }
+     ]
+    },
+    {
+     "id": "zHFjE",
+     "name": "phone",
+     "variant": {
+      "device": "phone"
+     },
+     "layers": [
+      {
+       "name": "phone",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": 21,
+       "gap": 4,
+       "padding": 4,
+       "height": 42,
+       "alignItems": "center",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Option 1",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.selected",
+       "cornerRadius": 17,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 34,
+       "alignItems": "center"
+      },
+      {
+       "name": "Option Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Publication"
+      },
+      {
+       "name": "Option 2",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 17,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 34,
+       "alignItems": "center"
+      },
+      {
+       "name": "Option Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Chronological"
+      },
+      {
+       "name": "Option 3",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 17,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 34,
+       "alignItems": "center"
+      },
+      {
+       "name": "Option Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Author"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "List row",
+   "id": "DnEEr",
+   "compose": "WpListRow",
+   "axes": {
+    "device": [
+     "tv",
+     "web",
+     "tablet",
+     "phone"
+    ],
+    "selected": [
+     "no",
+     "yes"
+    ]
+   },
+   "metadata": {
+    "type": "wp-component",
+    "compose": "WpListRow",
+    "kit": "1.0.0",
+    "props": [
+     {
+      "name": "title",
+      "type": "String",
+      "layer": "Row Title"
+     },
+     {
+      "name": "meta",
+      "type": "String",
+      "layer": "Row Meta"
+     },
+     {
+      "name": "leading",
+      "type": "Cover | Icon",
+      "layer": "Row Cover"
+     },
+     {
+      "name": "trailing",
+      "type": "Chevron | Value | Action",
+      "layer": "Row Trailing"
+     },
+     {
+      "name": "selected",
+      "type": "Boolean"
+     }
+    ],
+    "a11y": {
+     "role": "Button",
+     "label": "{title}, {meta}",
+     "state": "selected"
+    },
+    "focus": {
+     "focusable": true
+    },
+    "rtl": "mirror",
+    "note": "Cover or icon, title, metadata, optional trailing. Rows are at least 44 high on touch. Selected rows in master and detail use the selected fill."
+   },
+   "variants": [
+    {
+     "id": "YKdHF",
+     "name": "tv · no",
+     "variant": {
+      "device": "tv",
+      "selected": "no"
+     },
+     "layers": [
+      {
+       "name": "tv · no",
+       "type": "frame",
+       "depth": 0,
+       "fill": "#FFFFFF00",
+       "cornerRadius": "$radius.row",
+       "gap": 24,
+       "padding": [
+        0,
+        24
+       ],
+       "height": 104,
+       "width": 880,
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Row Cover",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.high",
+       "stroke": "$color.hairline",
+       "cornerRadius": "$radius.cover.small",
+       "height": 88,
+       "width": 59
+      },
+      {
+       "name": "Row Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 6,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Row Title",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "width": "fill_container",
+       "content": "Dune"
+      },
+      {
+       "name": "Row Meta",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Frank Herbert, Chapter 7, 38% read"
+      },
+      {
+       "name": "Row Trailing",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "height": 24,
+       "width": 24,
+       "icon": "chevron-right"
+      }
+     ]
+    },
+    {
+     "id": "IgYR6",
+     "name": "tv · yes",
+     "variant": {
+      "device": "tv",
+      "selected": "yes"
+     },
+     "layers": [
+      {
+       "name": "tv · yes",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.selected",
+       "cornerRadius": "$radius.row",
+       "gap": 24,
+       "padding": [
+        0,
+        24
+       ],
+       "height": 104,
+       "width": 880,
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Row Cover",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.high",
+       "stroke": "$color.hairline",
+       "cornerRadius": "$radius.cover.small",
+       "height": 88,
+       "width": 59
+      },
+      {
+       "name": "Row Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 6,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Row Title",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "width": "fill_container",
+       "content": "Dune"
+      },
+      {
+       "name": "Row Meta",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Frank Herbert, Chapter 7, 38% read"
+      },
+      {
+       "name": "Row Trailing",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "height": 24,
+       "width": 24,
+       "icon": "chevron-right"
+      }
+     ]
+    },
+    {
+     "id": "k9I1l",
+     "name": "web · no",
+     "variant": {
+      "device": "web",
+      "selected": "no"
+     },
+     "layers": [
+      {
+       "name": "web · no",
+       "type": "frame",
+       "depth": 0,
+       "fill": "#FFFFFF00",
+       "cornerRadius": "$radius.row",
+       "gap": 14,
+       "padding": [
+        0,
+        12
+       ],
+       "height": 64,
+       "width": 520,
+       "alignItems": "center",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Row Cover",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.high",
+       "stroke": "$color.hairline",
+       "cornerRadius": "$radius.cover.small",
+       "height": 48,
+       "width": 32
+      },
+      {
+       "name": "Row Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Row Title",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "width": "fill_container",
+       "content": "Dune"
+      },
+      {
+       "name": "Row Meta",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Frank Herbert, Chapter 7, 38% read"
+      },
+      {
+       "name": "Row Trailing",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "height": 18,
+       "width": 18,
+       "icon": "chevron-right"
+      }
+     ]
+    },
+    {
+     "id": "uk1Nj",
+     "name": "web · yes",
+     "variant": {
+      "device": "web",
+      "selected": "yes"
+     },
+     "layers": [
+      {
+       "name": "web · yes",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.selected",
+       "cornerRadius": "$radius.row",
+       "gap": 14,
+       "padding": [
+        0,
+        12
+       ],
+       "height": 64,
+       "width": 520,
+       "alignItems": "center",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Row Cover",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.high",
+       "stroke": "$color.hairline",
+       "cornerRadius": "$radius.cover.small",
+       "height": 48,
+       "width": 32
+      },
+      {
+       "name": "Row Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Row Title",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "width": "fill_container",
+       "content": "Dune"
+      },
+      {
+       "name": "Row Meta",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Frank Herbert, Chapter 7, 38% read"
+      },
+      {
+       "name": "Row Trailing",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "height": 18,
+       "width": 18,
+       "icon": "chevron-right"
+      }
+     ]
+    },
+    {
+     "id": "wrT1a",
+     "name": "tablet · no",
+     "variant": {
+      "device": "tablet",
+      "selected": "no"
+     },
+     "layers": [
+      {
+       "name": "tablet · no",
+       "type": "frame",
+       "depth": 0,
+       "fill": "#FFFFFF00",
+       "cornerRadius": "$radius.row",
+       "gap": 14,
+       "padding": [
+        0,
+        12
+       ],
+       "height": 68,
+       "width": 520,
+       "alignItems": "center",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Row Cover",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.high",
+       "stroke": "$color.hairline",
+       "cornerRadius": "$radius.cover.small",
+       "height": 52,
+       "width": 35
+      },
+      {
+       "name": "Row Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Row Title",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "width": "fill_container",
+       "content": "Dune"
+      },
+      {
+       "name": "Row Meta",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Frank Herbert, Chapter 7, 38% read"
+      },
+      {
+       "name": "Row Trailing",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "height": 19,
+       "width": 19,
+       "icon": "chevron-right"
+      }
+     ]
+    },
+    {
+     "id": "hD2Tb",
+     "name": "tablet · yes",
+     "variant": {
+      "device": "tablet",
+      "selected": "yes"
+     },
+     "layers": [
+      {
+       "name": "tablet · yes",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.selected",
+       "cornerRadius": "$radius.row",
+       "gap": 14,
+       "padding": [
+        0,
+        12
+       ],
+       "height": 68,
+       "width": 520,
+       "alignItems": "center",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Row Cover",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.high",
+       "stroke": "$color.hairline",
+       "cornerRadius": "$radius.cover.small",
+       "height": 52,
+       "width": 35
+      },
+      {
+       "name": "Row Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Row Title",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "width": "fill_container",
+       "content": "Dune"
+      },
+      {
+       "name": "Row Meta",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Frank Herbert, Chapter 7, 38% read"
+      },
+      {
+       "name": "Row Trailing",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "height": 19,
+       "width": 19,
+       "icon": "chevron-right"
+      }
+     ]
+    },
+    {
+     "id": "pGpMy",
+     "name": "phone · no",
+     "variant": {
+      "device": "phone",
+      "selected": "no"
+     },
+     "layers": [
+      {
+       "name": "phone · no",
+       "type": "frame",
+       "depth": 0,
+       "fill": "#FFFFFF00",
+       "cornerRadius": "$radius.row",
+       "gap": 14,
+       "padding": [
+        0,
+        12
+       ],
+       "height": 64,
+       "width": 362,
+       "alignItems": "center",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Row Cover",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.high",
+       "stroke": "$color.hairline",
+       "cornerRadius": "$radius.cover.small",
+       "height": 48,
+       "width": 32
+      },
+      {
+       "name": "Row Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Row Title",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "width": "fill_container",
+       "content": "Dune"
+      },
+      {
+       "name": "Row Meta",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Frank Herbert, Chapter 7, 38% read"
+      },
+      {
+       "name": "Row Trailing",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "height": 20,
+       "width": 20,
+       "icon": "chevron-right"
+      }
+     ]
+    },
+    {
+     "id": "Cjh9q",
+     "name": "phone · yes",
+     "variant": {
+      "device": "phone",
+      "selected": "yes"
+     },
+     "layers": [
+      {
+       "name": "phone · yes",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.selected",
+       "cornerRadius": "$radius.row",
+       "gap": 14,
+       "padding": [
+        0,
+        12
+       ],
+       "height": 64,
+       "width": 362,
+       "alignItems": "center",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Row Cover",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.high",
+       "stroke": "$color.hairline",
+       "cornerRadius": "$radius.cover.small",
+       "height": 48,
+       "width": 32
+      },
+      {
+       "name": "Row Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Row Title",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "width": "fill_container",
+       "content": "Dune"
+      },
+      {
+       "name": "Row Meta",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Frank Herbert, Chapter 7, 38% read"
+      },
+      {
+       "name": "Row Trailing",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "height": 20,
+       "width": 20,
+       "icon": "chevron-right"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Settings row",
+   "id": "RN0tU",
+   "compose": "WpSettingsRow",
+   "axes": {
+    "device": [
+     "tv",
+     "web",
+     "tablet",
+     "phone"
+    ],
+    "trailing": [
+     "chevron",
+     "value",
+     "switch",
+     "button"
+    ]
+   },
+   "metadata": {
+    "type": "wp-component",
+    "compose": "WpSettingsRow",
+    "kit": "1.0.0",
+    "props": [
+     {
+      "name": "label",
+      "type": "String",
+      "layer": "Setting Label"
+     },
+     {
+      "name": "description",
+      "type": "String?",
+      "layer": "Setting Description"
+     },
+     {
+      "name": "trailing",
+      "type": "Chevron | Value | Switch | Button",
+      "layer": "Setting Trailing"
+     }
+    ],
+    "a11y": {
+     "role": "Button",
+     "label": "{label}, {value}"
+    },
+    "focus": {
+     "focusable": true
+    },
+    "rtl": "mirror",
+    "note": "A label, an optional description, and one trailing control. TV shows switches as an On or Off value."
+   },
+   "variants": [
+    {
+     "id": "f33Rw9",
+     "name": "tv · chevron",
+     "variant": {
+      "device": "tv",
+      "trailing": "chevron"
+     },
+     "layers": [
+      {
+       "name": "tv · chevron",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$radius.row",
+       "gap": 12,
+       "padding": [
+        0,
+        28
+       ],
+       "height": 88,
+       "width": 880,
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Setting Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Setting Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Text size"
+      },
+      {
+       "name": "Setting Description",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Applies to every book"
+      },
+      {
+       "name": "Setting Trailing",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "alignItems": "center"
+      },
+      {
+       "name": "Setting Value",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "Medium"
+      },
+      {
+       "name": "Setting Chevron",
+       "type": "icon",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "height": 24,
+       "width": 24,
+       "icon": "chevron-right"
+      }
+     ]
+    },
+    {
+     "id": "m4Swt3",
+     "name": "tv · value",
+     "variant": {
+      "device": "tv",
+      "trailing": "value"
+     },
+     "layers": [
+      {
+       "name": "tv · value",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$radius.row",
+       "gap": 12,
+       "padding": [
+        0,
+        28
+       ],
+       "height": 88,
+       "width": 880,
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Setting Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Setting Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Text size"
+      },
+      {
+       "name": "Setting Description",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Applies to every book"
+      },
+      {
+       "name": "Setting Trailing",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "alignItems": "center"
+      },
+      {
+       "name": "Setting Value",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "Medium"
+      }
+     ]
+    },
+    {
+     "id": "iIczZ",
+     "name": "tv · switch",
+     "variant": {
+      "device": "tv",
+      "trailing": "switch"
+     },
+     "layers": [
+      {
+       "name": "tv · switch",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$radius.row",
+       "gap": 12,
+       "padding": [
+        0,
+        28
+       ],
+       "height": 88,
+       "width": 880,
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Setting Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Setting Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Words follow the voice"
+      },
+      {
+       "name": "Setting Description",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Applies to every book"
+      },
+      {
+       "name": "Setting Trailing",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "alignItems": "center"
+      },
+      {
+       "name": "Setting Switch",
+       "type": "ref",
+       "depth": 2,
+       "variant": {
+        "device": "tv",
+        "on": "on"
+       },
+       "ref": "L8p9eT"
+      }
+     ]
+    },
+    {
+     "id": "DmATx",
+     "name": "tv · button",
+     "variant": {
+      "device": "tv",
+      "trailing": "button"
+     },
+     "layers": [
+      {
+       "name": "tv · button",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$radius.row",
+       "gap": 12,
+       "padding": [
+        0,
+        28
+       ],
+       "height": 88,
+       "width": 880,
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Setting Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Setting Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Export everything"
+      },
+      {
+       "name": "Setting Description",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Markdown, CSV and JSON"
+      },
+      {
+       "name": "Setting Trailing",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "alignItems": "center"
+      },
+      {
+       "name": "Setting Button",
+       "type": "ref",
+       "depth": 2,
+       "variant": {
+        "device": "tv",
+        "kind": "secondary",
+        "state": "idle"
+       },
+       "ref": "l5Ql1n"
+      }
+     ]
+    },
+    {
+     "id": "wNcFj",
+     "name": "web · chevron",
+     "variant": {
+      "device": "web",
+      "trailing": "chevron"
+     },
+     "layers": [
+      {
+       "name": "web · chevron",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$radius.row",
+       "gap": 12,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 60,
+       "width": 520,
+       "alignItems": "center",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Setting Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Setting Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Text size"
+      },
+      {
+       "name": "Setting Description",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Applies to every book"
+      },
+      {
+       "name": "Setting Trailing",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "alignItems": "center"
+      },
+      {
+       "name": "Setting Value",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "Medium"
+      },
+      {
+       "name": "Setting Chevron",
+       "type": "icon",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "height": 18,
+       "width": 18,
+       "icon": "chevron-right"
+      }
+     ]
+    },
+    {
+     "id": "GTA2F",
+     "name": "web · value",
+     "variant": {
+      "device": "web",
+      "trailing": "value"
+     },
+     "layers": [
+      {
+       "name": "web · value",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$radius.row",
+       "gap": 12,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 60,
+       "width": 520,
+       "alignItems": "center",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Setting Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Setting Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Text size"
+      },
+      {
+       "name": "Setting Description",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Applies to every book"
+      },
+      {
+       "name": "Setting Trailing",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "alignItems": "center"
+      },
+      {
+       "name": "Setting Value",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "Medium"
+      }
+     ]
+    },
+    {
+     "id": "aBqzz",
+     "name": "web · switch",
+     "variant": {
+      "device": "web",
+      "trailing": "switch"
+     },
+     "layers": [
+      {
+       "name": "web · switch",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$radius.row",
+       "gap": 12,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 60,
+       "width": 520,
+       "alignItems": "center",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Setting Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Setting Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Words follow the voice"
+      },
+      {
+       "name": "Setting Description",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Applies to every book"
+      },
+      {
+       "name": "Setting Trailing",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "alignItems": "center"
+      },
+      {
+       "name": "Setting Switch",
+       "type": "ref",
+       "depth": 2,
+       "variant": {
+        "device": "web",
+        "on": "on"
+       },
+       "ref": "L8p9eT"
+      }
+     ]
+    },
+    {
+     "id": "U6blg5",
+     "name": "web · button",
+     "variant": {
+      "device": "web",
+      "trailing": "button"
+     },
+     "layers": [
+      {
+       "name": "web · button",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$radius.row",
+       "gap": 12,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 60,
+       "width": 520,
+       "alignItems": "center",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Setting Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Setting Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Export everything"
+      },
+      {
+       "name": "Setting Description",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Markdown, CSV and JSON"
+      },
+      {
+       "name": "Setting Trailing",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "alignItems": "center"
+      },
+      {
+       "name": "Setting Button",
+       "type": "ref",
+       "depth": 2,
+       "variant": {
+        "device": "web",
+        "kind": "secondary",
+        "state": "idle"
+       },
+       "ref": "l5Ql1n"
+      }
+     ]
+    },
+    {
+     "id": "qgwCO",
+     "name": "tablet · chevron",
+     "variant": {
+      "device": "tablet",
+      "trailing": "chevron"
+     },
+     "layers": [
+      {
+       "name": "tablet · chevron",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$radius.row",
+       "gap": 12,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 64,
+       "width": 520,
+       "alignItems": "center",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Setting Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Setting Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Text size"
+      },
+      {
+       "name": "Setting Description",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Applies to every book"
+      },
+      {
+       "name": "Setting Trailing",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "alignItems": "center"
+      },
+      {
+       "name": "Setting Value",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "Medium"
+      },
+      {
+       "name": "Setting Chevron",
+       "type": "icon",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "height": 19,
+       "width": 19,
+       "icon": "chevron-right"
+      }
+     ]
+    },
+    {
+     "id": "R1tFNl",
+     "name": "tablet · value",
+     "variant": {
+      "device": "tablet",
+      "trailing": "value"
+     },
+     "layers": [
+      {
+       "name": "tablet · value",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$radius.row",
+       "gap": 12,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 64,
+       "width": 520,
+       "alignItems": "center",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Setting Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Setting Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Text size"
+      },
+      {
+       "name": "Setting Description",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Applies to every book"
+      },
+      {
+       "name": "Setting Trailing",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "alignItems": "center"
+      },
+      {
+       "name": "Setting Value",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "Medium"
+      }
+     ]
+    },
+    {
+     "id": "FrAc7",
+     "name": "tablet · switch",
+     "variant": {
+      "device": "tablet",
+      "trailing": "switch"
+     },
+     "layers": [
+      {
+       "name": "tablet · switch",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$radius.row",
+       "gap": 12,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 64,
+       "width": 520,
+       "alignItems": "center",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Setting Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Setting Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Words follow the voice"
+      },
+      {
+       "name": "Setting Description",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Applies to every book"
+      },
+      {
+       "name": "Setting Trailing",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "alignItems": "center"
+      },
+      {
+       "name": "Setting Switch",
+       "type": "ref",
+       "depth": 2,
+       "variant": {
+        "device": "tablet",
+        "on": "on"
+       },
+       "ref": "L8p9eT"
+      }
+     ]
+    },
+    {
+     "id": "m6Konb",
+     "name": "tablet · button",
+     "variant": {
+      "device": "tablet",
+      "trailing": "button"
+     },
+     "layers": [
+      {
+       "name": "tablet · button",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$radius.row",
+       "gap": 12,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 64,
+       "width": 520,
+       "alignItems": "center",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Setting Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Setting Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Export everything"
+      },
+      {
+       "name": "Setting Description",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Markdown, CSV and JSON"
+      },
+      {
+       "name": "Setting Trailing",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "alignItems": "center"
+      },
+      {
+       "name": "Setting Button",
+       "type": "ref",
+       "depth": 2,
+       "variant": {
+        "device": "tablet",
+        "kind": "secondary",
+        "state": "idle"
+       },
+       "ref": "l5Ql1n"
+      }
+     ]
+    },
+    {
+     "id": "yimoh",
+     "name": "phone · chevron",
+     "variant": {
+      "device": "phone",
+      "trailing": "chevron"
+     },
+     "layers": [
+      {
+       "name": "phone · chevron",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$radius.row",
+       "gap": 12,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 60,
+       "width": 362,
+       "alignItems": "center",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Setting Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Setting Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Text size"
+      },
+      {
+       "name": "Setting Description",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Applies to every book"
+      },
+      {
+       "name": "Setting Trailing",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "alignItems": "center"
+      },
+      {
+       "name": "Setting Value",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "Medium"
+      },
+      {
+       "name": "Setting Chevron",
+       "type": "icon",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "height": 20,
+       "width": 20,
+       "icon": "chevron-right"
+      }
+     ]
+    },
+    {
+     "id": "f3ml0A",
+     "name": "phone · value",
+     "variant": {
+      "device": "phone",
+      "trailing": "value"
+     },
+     "layers": [
+      {
+       "name": "phone · value",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$radius.row",
+       "gap": 12,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 60,
+       "width": 362,
+       "alignItems": "center",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Setting Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Setting Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Text size"
+      },
+      {
+       "name": "Setting Description",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Applies to every book"
+      },
+      {
+       "name": "Setting Trailing",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "alignItems": "center"
+      },
+      {
+       "name": "Setting Value",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "Medium"
+      }
+     ]
+    },
+    {
+     "id": "xBitc",
+     "name": "phone · switch",
+     "variant": {
+      "device": "phone",
+      "trailing": "switch"
+     },
+     "layers": [
+      {
+       "name": "phone · switch",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$radius.row",
+       "gap": 12,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 60,
+       "width": 362,
+       "alignItems": "center",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Setting Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Setting Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Words follow the voice"
+      },
+      {
+       "name": "Setting Description",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Applies to every book"
+      },
+      {
+       "name": "Setting Trailing",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "alignItems": "center"
+      },
+      {
+       "name": "Setting Switch",
+       "type": "ref",
+       "depth": 2,
+       "variant": {
+        "device": "phone",
+        "on": "on"
+       },
+       "ref": "L8p9eT"
+      }
+     ]
+    },
+    {
+     "id": "pKM0Z",
+     "name": "phone · button",
+     "variant": {
+      "device": "phone",
+      "trailing": "button"
+     },
+     "layers": [
+      {
+       "name": "phone · button",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$radius.row",
+       "gap": 12,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 60,
+       "width": 362,
+       "alignItems": "center",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Setting Text",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Setting Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Export everything"
+      },
+      {
+       "name": "Setting Description",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Markdown, CSV and JSON"
+      },
+      {
+       "name": "Setting Trailing",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "alignItems": "center"
+      },
+      {
+       "name": "Setting Button",
+       "type": "ref",
+       "depth": 2,
+       "variant": {
+        "device": "phone",
+        "kind": "secondary",
+        "state": "idle"
+       },
+       "ref": "l5Ql1n"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Search field",
+   "id": "zGLEk",
+   "compose": "WpSearchField",
+   "axes": {
+    "device": [
+     "tv",
+     "web",
+     "tablet",
+     "phone"
+    ]
+   },
+   "metadata": {
+    "type": "wp-component",
+    "compose": "WpSearchField",
+    "kit": "1.0.0",
+    "props": [
+     {
+      "name": "placeholder",
+      "type": "String",
+      "layer": "Search Placeholder"
+     },
+     {
+      "name": "query",
+      "type": "String"
+     },
+     {
+      "name": "onMic",
+      "type": "(() -> Unit)?",
+      "layer": "Search Mic"
+     }
+    ],
+    "a11y": {
+     "role": "SearchField",
+     "label": "{placeholder}"
+    },
+    "focus": {
+     "focusable": true
+    },
+    "rtl": "mirror",
+    "note": "A pill with the count in the placeholder and a mic. On TV, select opens the letter grid."
+   },
+   "variants": [
+    {
+     "id": "UhSmC",
+     "name": "tv",
+     "variant": {
+      "device": "tv"
+     },
+     "layers": [
+      {
+       "name": "tv",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": 32,
+       "gap": 10,
+       "padding": [
+        0,
+        28
+       ],
+       "height": 64,
+       "width": 880,
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Search Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "height": 24,
+       "width": 24,
+       "icon": "search"
+      },
+      {
+       "name": "Search Placeholder",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Search 412 series"
+      },
+      {
+       "name": "Search Mic",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "height": 24,
+       "width": 24,
+       "icon": "mic"
+      }
+     ]
+    },
+    {
+     "id": "WcabH",
+     "name": "web",
+     "variant": {
+      "device": "web"
+     },
+     "layers": [
+      {
+       "name": "web",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": 20,
+       "gap": 10,
+       "padding": [
+        0,
+        14
+       ],
+       "height": 40,
+       "width": 520,
+       "alignItems": "center",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Search Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "height": 18,
+       "width": 18,
+       "icon": "search"
+      },
+      {
+       "name": "Search Placeholder",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Search 412 series"
+      },
+      {
+       "name": "Search Mic",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "height": 18,
+       "width": 18,
+       "icon": "mic"
+      }
+     ]
+    },
+    {
+     "id": "mrNih",
+     "name": "tablet",
+     "variant": {
+      "device": "tablet"
+     },
+     "layers": [
+      {
+       "name": "tablet",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": 22,
+       "gap": 10,
+       "padding": [
+        0,
+        14
+       ],
+       "height": 44,
+       "width": 520,
+       "alignItems": "center",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Search Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "height": 19,
+       "width": 19,
+       "icon": "search"
+      },
+      {
+       "name": "Search Placeholder",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Search 412 series"
+      },
+      {
+       "name": "Search Mic",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "height": 19,
+       "width": 19,
+       "icon": "mic"
+      }
+     ]
+    },
+    {
+     "id": "tnyo5",
+     "name": "phone",
+     "variant": {
+      "device": "phone"
+     },
+     "layers": [
+      {
+       "name": "phone",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": 22,
+       "gap": 10,
+       "padding": [
+        0,
+        14
+       ],
+       "height": 44,
+       "width": 362,
+       "alignItems": "center",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Search Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "height": 20,
+       "width": 20,
+       "icon": "search"
+      },
+      {
+       "name": "Search Placeholder",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Search 412 series"
+      },
+      {
+       "name": "Search Mic",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "height": 20,
+       "width": 20,
+       "icon": "mic"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Card",
+   "id": "CVUss",
+   "compose": "WpCard",
+   "axes": {
+    "device": [
+     "tv",
+     "web",
+     "tablet",
+     "phone"
+    ]
+   },
+   "metadata": {
+    "type": "wp-component",
+    "compose": "WpCard",
+    "kit": "1.0.0",
+    "props": [
+     {
+      "name": "label",
+      "type": "String",
+      "layer": "Card Label"
+     },
+     {
+      "name": "line",
+      "type": "String",
+      "layer": "Card Line"
+     },
+     {
+      "name": "onClick",
+      "type": "(() -> Unit)?"
+     }
+    ],
+    "a11y": {
+     "role": "Button",
+     "label": "{label}. {line}"
+    },
+    "focus": {
+     "focusable": true
+    },
+    "rtl": "mirror",
+    "note": "Fill 2, no shadow. A small Inter label above a Newsreader line. Since you last read, Moments, Up next."
+   },
+   "variants": [
+    {
+     "id": "e7miW6",
+     "name": "tv",
+     "variant": {
+      "device": "tv"
+     },
+     "layers": [
+      {
+       "name": "tv",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$radius.card",
+       "gap": 12,
+       "padding": 28,
+       "width": 400,
+       "layout": "vertical",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Card Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "2 minute recap"
+      },
+      {
+       "name": "Card Line",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.body.size",
+       "fontFamily": "$font.book",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Chapter 6 in three moments, read aloud."
+      }
+     ]
+    },
+    {
+     "id": "P1Gl6c",
+     "name": "web",
+     "variant": {
+      "device": "web"
+     },
+     "layers": [
+      {
+       "name": "web",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$radius.card",
+       "gap": 6,
+       "padding": 18,
+       "width": 280,
+       "layout": "vertical",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Card Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "2 minute recap"
+      },
+      {
+       "name": "Card Line",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.body.size",
+       "fontFamily": "$font.book",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Chapter 6 in three moments, read aloud."
+      }
+     ]
+    },
+    {
+     "id": "FdnPM",
+     "name": "tablet",
+     "variant": {
+      "device": "tablet"
+     },
+     "layers": [
+      {
+       "name": "tablet",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$radius.card",
+       "gap": 6,
+       "padding": 18,
+       "width": 290,
+       "layout": "vertical",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Card Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "2 minute recap"
+      },
+      {
+       "name": "Card Line",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.body.size",
+       "fontFamily": "$font.book",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Chapter 6 in three moments, read aloud."
+      }
+     ]
+    },
+    {
+     "id": "k8Jw1Y",
+     "name": "phone",
+     "variant": {
+      "device": "phone"
+     },
+     "layers": [
+      {
+       "name": "phone",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$radius.card",
+       "gap": 6,
+       "padding": 16,
+       "width": 300,
+       "layout": "vertical",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Card Label",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "2 minute recap"
+      },
+      {
+       "name": "Card Line",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.body.size",
+       "fontFamily": "$font.book",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Chapter 6 in three moments, read aloud."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Banner",
+   "id": "tqY6r",
+   "compose": "WpBanner",
+   "axes": {
+    "device": [
+     "tv",
+     "web",
+     "tablet",
+     "phone"
+    ]
+   },
+   "metadata": {
+    "type": "wp-component",
+    "compose": "WpBanner",
+    "kit": "1.0.0",
+    "props": [
+     {
+      "name": "message",
+      "type": "String",
+      "layer": "Banner Message"
+     },
+     {
+      "name": "icon",
+      "type": "WpIcon",
+      "layer": "Banner Icon"
+     }
+    ],
+    "a11y": {
+     "role": "Status",
+     "live": "polite",
+     "label": "{message}"
+    },
+    "focus": {
+     "focusable": false
+    },
+    "rtl": "mirror",
+    "note": "A high pill with an icon and one sentence. Sits above the tab bar or home indicator and never covers the primary button."
+   },
+   "variants": [
+    {
+     "id": "R1IBcp",
+     "name": "tv",
+     "variant": {
+      "device": "tv"
+     },
+     "layers": [
+      {
+       "name": "tv",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.high",
+       "cornerRadius": 32,
+       "gap": 16,
+       "padding": [
+        0,
+        32
+       ],
+       "height": 64,
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Banner Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "height": 24,
+       "width": 24,
+       "icon": "wifi-off"
+      },
+      {
+       "name": "Banner Message",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Offline. 2 notes will sync later."
+      }
+     ]
+    },
+    {
+     "id": "lJ9gj",
+     "name": "web",
+     "variant": {
+      "device": "web"
+     },
+     "layers": [
+      {
+       "name": "web",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.high",
+       "cornerRadius": 22,
+       "gap": 10,
+       "padding": [
+        0,
+        20
+       ],
+       "height": 44,
+       "alignItems": "center",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Banner Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "height": 18,
+       "width": 18,
+       "icon": "wifi-off"
+      },
+      {
+       "name": "Banner Message",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Offline. 2 notes will sync later."
+      }
+     ]
+    },
+    {
+     "id": "KtGHI",
+     "name": "tablet",
+     "variant": {
+      "device": "tablet"
+     },
+     "layers": [
+      {
+       "name": "tablet",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.high",
+       "cornerRadius": 23,
+       "gap": 10,
+       "padding": [
+        0,
+        20
+       ],
+       "height": 46,
+       "alignItems": "center",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Banner Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "height": 19,
+       "width": 19,
+       "icon": "wifi-off"
+      },
+      {
+       "name": "Banner Message",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Offline. 2 notes will sync later."
+      }
+     ]
+    },
+    {
+     "id": "D2oAni",
+     "name": "phone",
+     "variant": {
+      "device": "phone"
+     },
+     "layers": [
+      {
+       "name": "phone",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.high",
+       "cornerRadius": 22,
+       "gap": 10,
+       "padding": [
+        0,
+        22
+       ],
+       "height": 44,
+       "alignItems": "center",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Banner Icon",
+       "type": "icon",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "height": 20,
+       "width": 20,
+       "icon": "wifi-off"
+      },
+      {
+       "name": "Banner Message",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Offline. 2 notes will sync later."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "State block",
+   "id": "a44Ogb",
+   "compose": "WpStateBlock",
+   "axes": {
+    "device": [
+     "tv",
+     "web",
+     "tablet",
+     "phone"
+    ]
+   },
+   "metadata": {
+    "type": "wp-component",
+    "compose": "WpStateBlock",
+    "kit": "1.0.0",
+    "props": [
+     {
+      "name": "icon",
+      "type": "WpIcon",
+      "layer": "State Icon"
+     },
+     {
+      "name": "title",
+      "type": "String",
+      "layer": "State Title"
+     },
+     {
+      "name": "body",
+      "type": "String",
+      "layer": "State Body"
+     },
+     {
+      "name": "primary",
+      "type": "WpButton",
+      "layer": "State Primary"
+     },
+     {
+      "name": "secondary",
+      "type": "WpButton?",
+      "layer": "State Secondary"
+     },
+     {
+      "name": "lastSynced",
+      "type": "String?",
+      "layer": "State Synced"
+     }
+    ],
+    "a11y": {
+     "role": "Group",
+     "label": "{title}. {body}"
+    },
+    "focus": {
+     "focusable": false,
+     "initial": "State Primary"
+    },
+    "rtl": "mirror",
+    "note": "Empty states and errors: icon well, title, one or two sentences, one primary, optional last synced line. Try again is the primary."
+   },
+   "variants": [
+    {
+     "id": "V2mK0h",
+     "name": "tv",
+     "variant": {
+      "device": "tv"
+     },
+     "layers": [
+      {
+       "name": "tv",
+       "type": "frame",
+       "depth": 0,
+       "gap": 24,
+       "padding": [
+        40,
+        0
+       ],
+       "width": 900,
+       "layout": "vertical",
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "State Well",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$well.radius",
+       "height": 96,
+       "width": 96,
+       "alignItems": "center",
+       "justifyContent": "center"
+      },
+      {
+       "name": "State Icon",
+       "type": "icon",
+       "depth": 2,
+       "fill": "$color.text.2",
+       "height": 40,
+       "width": 40,
+       "icon": "wifi-off"
+      },
+      {
+       "name": "State Title",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.echo.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Can’t reach your server"
+      },
+      {
+       "name": "State Body",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.body.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": 774,
+       "content": "Home Library isn’t answering. Your saved books still open, and notes will sync when it’s back."
+      },
+      {
+       "name": "State Actions",
+       "type": "frame",
+       "depth": 1,
+       "gap": 12,
+       "alignItems": "center"
+      },
+      {
+       "name": "State Primary",
+       "type": "ref",
+       "depth": 2,
+       "variant": {
+        "device": "tv",
+        "kind": "primary",
+        "state": "idle"
+       },
+       "ref": "l5Ql1n"
+      },
+      {
+       "name": "State Secondary",
+       "type": "ref",
+       "depth": 2,
+       "variant": {
+        "device": "tv",
+        "kind": "secondary",
+        "state": "idle"
+       },
+       "ref": "l5Ql1n"
+      },
+      {
+       "name": "State Synced",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.4",
+       "fontSize": "$type.footnote.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "Last synced today at 9:41"
+      }
+     ]
+    },
+    {
+     "id": "pS60c",
+     "name": "web",
+     "variant": {
+      "device": "web"
+     },
+     "layers": [
+      {
+       "name": "web",
+       "type": "frame",
+       "depth": 0,
+       "gap": 14,
+       "padding": [
+        24,
+        0
+       ],
+       "width": 520,
+       "layout": "vertical",
+       "alignItems": "center",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "State Well",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$well.radius",
+       "height": 64,
+       "width": 64,
+       "alignItems": "center",
+       "justifyContent": "center"
+      },
+      {
+       "name": "State Icon",
+       "type": "icon",
+       "depth": 2,
+       "fill": "$color.text.2",
+       "height": 27,
+       "width": 27,
+       "icon": "wifi-off"
+      },
+      {
+       "name": "State Title",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.echo.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Can’t reach your server"
+      },
+      {
+       "name": "State Body",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.body.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": 447,
+       "content": "Home Library isn’t answering. Your saved books still open, and notes will sync when it’s back."
+      },
+      {
+       "name": "State Actions",
+       "type": "frame",
+       "depth": 1,
+       "gap": 12,
+       "alignItems": "center"
+      },
+      {
+       "name": "State Primary",
+       "type": "ref",
+       "depth": 2,
+       "variant": {
+        "device": "web",
+        "kind": "primary",
+        "state": "idle"
+       },
+       "ref": "l5Ql1n"
+      },
+      {
+       "name": "State Secondary",
+       "type": "ref",
+       "depth": 2,
+       "variant": {
+        "device": "web",
+        "kind": "secondary",
+        "state": "idle"
+       },
+       "ref": "l5Ql1n"
+      },
+      {
+       "name": "State Synced",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.4",
+       "fontSize": "$type.footnote.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "Last synced today at 9:41"
+      }
+     ]
+    },
+    {
+     "id": "k6yO4d",
+     "name": "tablet",
+     "variant": {
+      "device": "tablet"
+     },
+     "layers": [
+      {
+       "name": "tablet",
+       "type": "frame",
+       "depth": 0,
+       "gap": 14,
+       "padding": [
+        24,
+        0
+       ],
+       "width": 520,
+       "layout": "vertical",
+       "alignItems": "center",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "State Well",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$well.radius",
+       "height": 64,
+       "width": 64,
+       "alignItems": "center",
+       "justifyContent": "center"
+      },
+      {
+       "name": "State Icon",
+       "type": "icon",
+       "depth": 2,
+       "fill": "$color.text.2",
+       "height": 27,
+       "width": 27,
+       "icon": "wifi-off"
+      },
+      {
+       "name": "State Title",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.echo.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Can’t reach your server"
+      },
+      {
+       "name": "State Body",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.body.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": 447,
+       "content": "Home Library isn’t answering. Your saved books still open, and notes will sync when it’s back."
+      },
+      {
+       "name": "State Actions",
+       "type": "frame",
+       "depth": 1,
+       "gap": 12,
+       "alignItems": "center"
+      },
+      {
+       "name": "State Primary",
+       "type": "ref",
+       "depth": 2,
+       "variant": {
+        "device": "tablet",
+        "kind": "primary",
+        "state": "idle"
+       },
+       "ref": "l5Ql1n"
+      },
+      {
+       "name": "State Secondary",
+       "type": "ref",
+       "depth": 2,
+       "variant": {
+        "device": "tablet",
+        "kind": "secondary",
+        "state": "idle"
+       },
+       "ref": "l5Ql1n"
+      },
+      {
+       "name": "State Synced",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.4",
+       "fontSize": "$type.footnote.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "Last synced today at 9:41"
+      }
+     ]
+    },
+    {
+     "id": "D3OZq",
+     "name": "phone",
+     "variant": {
+      "device": "phone"
+     },
+     "layers": [
+      {
+       "name": "phone",
+       "type": "frame",
+       "depth": 0,
+       "gap": 14,
+       "padding": [
+        24,
+        0
+       ],
+       "width": 362,
+       "layout": "vertical",
+       "alignItems": "center",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "State Well",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.fill.2",
+       "cornerRadius": "$well.radius",
+       "height": 64,
+       "width": 64,
+       "alignItems": "center",
+       "justifyContent": "center"
+      },
+      {
+       "name": "State Icon",
+       "type": "icon",
+       "depth": 2,
+       "fill": "$color.text.2",
+       "height": 27,
+       "width": 27,
+       "icon": "wifi-off"
+      },
+      {
+       "name": "State Title",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.echo.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Can’t reach your server"
+      },
+      {
+       "name": "State Body",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.body.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": 311,
+       "content": "Home Library isn’t answering. Your saved books still open, and notes will sync when it’s back."
+      },
+      {
+       "name": "State Actions",
+       "type": "frame",
+       "depth": 1,
+       "gap": 12,
+       "alignItems": "center"
+      },
+      {
+       "name": "State Primary",
+       "type": "ref",
+       "depth": 2,
+       "variant": {
+        "device": "phone",
+        "kind": "primary",
+        "state": "idle"
+       },
+       "ref": "l5Ql1n"
+      },
+      {
+       "name": "State Secondary",
+       "type": "ref",
+       "depth": 2,
+       "variant": {
+        "device": "phone",
+        "kind": "secondary",
+        "state": "idle"
+       },
+       "ref": "l5Ql1n"
+      },
+      {
+       "name": "State Synced",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.4",
+       "fontSize": "$type.footnote.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "Last synced today at 9:41"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Popover",
+   "id": "hfIak",
+   "compose": "WpPopover",
+   "axes": {
+    "device": [
+     "tv",
+     "web",
+     "tablet"
+    ]
+   },
+   "metadata": {
+    "type": "wp-component",
+    "compose": "WpPopover",
+    "kit": "1.0.0",
+    "props": [
+     {
+      "name": "title",
+      "type": "String",
+      "layer": "Popover Title"
+     },
+     {
+      "name": "items",
+      "type": "slot",
+      "layer": "Popover Items"
+     },
+     {
+      "name": "action",
+      "type": "WpButton?",
+      "layer": "Popover Action"
+     }
+    ],
+    "slots": [
+     "Popover Items"
+    ],
+    "a11y": {
+     "role": "Dialog",
+     "label": "{title}",
+     "trap": true
+    },
+    "focus": {
+     "initial": "first item",
+     "restore": "anchor"
+    },
+    "rtl": "mirror",
+    "note": "Anchored to the control that opened it: a header, items and one action. Phone uses a sheet instead. Focus moves in and is trapped; Back returns it to the anchor."
+   },
+   "variants": [
+    {
+     "id": "eW7Y6",
+     "name": "tv",
+     "variant": {
+      "device": "tv"
+     },
+     "layers": [
+      {
+       "name": "tv",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.popover",
+       "stroke": "$color.popover-edge",
+       "cornerRadius": "$radius.sheet",
+       "gap": 8,
+       "padding": 24,
+       "width": 560,
+       "layout": "vertical",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Popover Header",
+       "type": "frame",
+       "depth": 1,
+       "padding": [
+        8,
+        16
+       ],
+       "width": "fill_container"
+      },
+      {
+       "name": "Popover Title",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Sleep timer"
+      },
+      {
+       "name": "Popover Items",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Popover Item",
+       "type": "frame",
+       "depth": 2,
+       "fill": "$color.selected",
+       "cornerRadius": "$radius.row",
+       "gap": 10,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 64,
+       "width": "fill_container",
+       "alignItems": "center"
+      },
+      {
+       "name": "Item Label",
+       "type": "text",
+       "depth": 3,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "End of chapter"
+      },
+      {
+       "name": "Item Check",
+       "type": "icon",
+       "depth": 3,
+       "fill": "$color.text.1",
+       "height": 24,
+       "width": 24,
+       "icon": "check"
+      },
+      {
+       "name": "Popover Item",
+       "type": "frame",
+       "depth": 2,
+       "fill": "#FFFFFF00",
+       "cornerRadius": "$radius.row",
+       "gap": 10,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 64,
+       "width": "fill_container",
+       "alignItems": "center"
+      },
+      {
+       "name": "Item Label",
+       "type": "text",
+       "depth": 3,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "15 minutes"
+      },
+      {
+       "name": "Popover Item",
+       "type": "frame",
+       "depth": 2,
+       "fill": "#FFFFFF00",
+       "cornerRadius": "$radius.row",
+       "gap": 10,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 64,
+       "width": "fill_container",
+       "alignItems": "center"
+      },
+      {
+       "name": "Item Label",
+       "type": "text",
+       "depth": 3,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "30 minutes"
+      },
+      {
+       "name": "Popover Footer",
+       "type": "frame",
+       "depth": 1,
+       "padding": [
+        12,
+        16,
+        8,
+        16
+       ],
+       "width": "fill_container"
+      },
+      {
+       "name": "Popover Action",
+       "type": "ref",
+       "depth": 2,
+       "variant": {
+        "device": "tv",
+        "kind": "secondary",
+        "state": "idle"
+       },
+       "ref": "l5Ql1n"
+      }
+     ]
+    },
+    {
+     "id": "f4v5Hs",
+     "name": "web",
+     "variant": {
+      "device": "web"
+     },
+     "layers": [
+      {
+       "name": "web",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.popover",
+       "stroke": "$color.popover-edge",
+       "cornerRadius": "$radius.sheet",
+       "gap": 2,
+       "padding": 10,
+       "width": 320,
+       "layout": "vertical",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Popover Header",
+       "type": "frame",
+       "depth": 1,
+       "padding": [
+        6,
+        10
+       ],
+       "width": "fill_container"
+      },
+      {
+       "name": "Popover Title",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Sleep timer"
+      },
+      {
+       "name": "Popover Items",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Popover Item",
+       "type": "frame",
+       "depth": 2,
+       "fill": "$color.selected",
+       "cornerRadius": "$radius.row",
+       "gap": 10,
+       "padding": [
+        0,
+        10
+       ],
+       "height": 40,
+       "width": "fill_container",
+       "alignItems": "center"
+      },
+      {
+       "name": "Item Label",
+       "type": "text",
+       "depth": 3,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "End of chapter"
+      },
+      {
+       "name": "Item Check",
+       "type": "icon",
+       "depth": 3,
+       "fill": "$color.text.1",
+       "height": 18,
+       "width": 18,
+       "icon": "check"
+      },
+      {
+       "name": "Popover Item",
+       "type": "frame",
+       "depth": 2,
+       "fill": "#FFFFFF00",
+       "cornerRadius": "$radius.row",
+       "gap": 10,
+       "padding": [
+        0,
+        10
+       ],
+       "height": 40,
+       "width": "fill_container",
+       "alignItems": "center"
+      },
+      {
+       "name": "Item Label",
+       "type": "text",
+       "depth": 3,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "15 minutes"
+      },
+      {
+       "name": "Popover Item",
+       "type": "frame",
+       "depth": 2,
+       "fill": "#FFFFFF00",
+       "cornerRadius": "$radius.row",
+       "gap": 10,
+       "padding": [
+        0,
+        10
+       ],
+       "height": 40,
+       "width": "fill_container",
+       "alignItems": "center"
+      },
+      {
+       "name": "Item Label",
+       "type": "text",
+       "depth": 3,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "30 minutes"
+      },
+      {
+       "name": "Popover Footer",
+       "type": "frame",
+       "depth": 1,
+       "padding": [
+        8,
+        10,
+        6,
+        10
+       ],
+       "width": "fill_container"
+      },
+      {
+       "name": "Popover Action",
+       "type": "ref",
+       "depth": 2,
+       "variant": {
+        "device": "web",
+        "kind": "secondary",
+        "state": "idle"
+       },
+       "ref": "l5Ql1n"
+      }
+     ]
+    },
+    {
+     "id": "TtW2b",
+     "name": "tablet",
+     "variant": {
+      "device": "tablet"
+     },
+     "layers": [
+      {
+       "name": "tablet",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.popover",
+       "stroke": "$color.popover-edge",
+       "cornerRadius": "$radius.sheet",
+       "gap": 2,
+       "padding": 10,
+       "width": 340,
+       "layout": "vertical",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Popover Header",
+       "type": "frame",
+       "depth": 1,
+       "padding": [
+        6,
+        10
+       ],
+       "width": "fill_container"
+      },
+      {
+       "name": "Popover Title",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Sleep timer"
+      },
+      {
+       "name": "Popover Items",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Popover Item",
+       "type": "frame",
+       "depth": 2,
+       "fill": "$color.selected",
+       "cornerRadius": "$radius.row",
+       "gap": 10,
+       "padding": [
+        0,
+        10
+       ],
+       "height": 40,
+       "width": "fill_container",
+       "alignItems": "center"
+      },
+      {
+       "name": "Item Label",
+       "type": "text",
+       "depth": 3,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "End of chapter"
+      },
+      {
+       "name": "Item Check",
+       "type": "icon",
+       "depth": 3,
+       "fill": "$color.text.1",
+       "height": 19,
+       "width": 19,
+       "icon": "check"
+      },
+      {
+       "name": "Popover Item",
+       "type": "frame",
+       "depth": 2,
+       "fill": "#FFFFFF00",
+       "cornerRadius": "$radius.row",
+       "gap": 10,
+       "padding": [
+        0,
+        10
+       ],
+       "height": 40,
+       "width": "fill_container",
+       "alignItems": "center"
+      },
+      {
+       "name": "Item Label",
+       "type": "text",
+       "depth": 3,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "15 minutes"
+      },
+      {
+       "name": "Popover Item",
+       "type": "frame",
+       "depth": 2,
+       "fill": "#FFFFFF00",
+       "cornerRadius": "$radius.row",
+       "gap": 10,
+       "padding": [
+        0,
+        10
+       ],
+       "height": 40,
+       "width": "fill_container",
+       "alignItems": "center"
+      },
+      {
+       "name": "Item Label",
+       "type": "text",
+       "depth": 3,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "30 minutes"
+      },
+      {
+       "name": "Popover Footer",
+       "type": "frame",
+       "depth": 1,
+       "padding": [
+        8,
+        10,
+        6,
+        10
+       ],
+       "width": "fill_container"
+      },
+      {
+       "name": "Popover Action",
+       "type": "ref",
+       "depth": 2,
+       "variant": {
+        "device": "tablet",
+        "kind": "secondary",
+        "state": "idle"
+       },
+       "ref": "l5Ql1n"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Sheet",
+   "id": "JNbgK",
+   "compose": "WpSheet",
+   "axes": {
+    "device": [
+     "tv",
+     "tablet",
+     "phone"
+    ]
+   },
+   "metadata": {
+    "type": "wp-component",
+    "compose": "WpSheet",
+    "kit": "1.0.0",
+    "props": [
+     {
+      "name": "title",
+      "type": "String",
+      "layer": "Sheet Title"
+     },
+     {
+      "name": "content",
+      "type": "slot",
+      "layer": "Sheet Content"
+     },
+     {
+      "name": "primary",
+      "type": "WpButton?",
+      "layer": "Sheet Primary"
+     }
+    ],
+    "slots": [
+     "Sheet Content"
+    ],
+    "a11y": {
+     "role": "Dialog",
+     "label": "{title}",
+     "trap": true
+    },
+    "focus": {
+     "initial": "first item",
+     "restore": "opener"
+    },
+    "rtl": "mirror",
+    "note": "Phone and tablet rise from the bottom with a grabber. TV is a right-hand panel over a scrim, and everything behind it dims."
+   },
+   "variants": [
+    {
+     "id": "T7tNEe",
+     "name": "tv",
+     "variant": {
+      "device": "tv"
+     },
+     "layers": [
+      {
+       "name": "tv",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.raised",
+       "cornerRadius": [
+        32,
+        0,
+        0,
+        32
+       ],
+       "gap": 20,
+       "padding": 48,
+       "width": 720,
+       "layout": "vertical",
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Sheet Title",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.echo.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "width": "fill_container",
+       "content": "Choose a voice"
+      },
+      {
+       "name": "Sheet Content",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Sheet Row",
+       "type": "ref",
+       "depth": 2,
+       "width": "fill_container",
+       "variant": {
+        "device": "tv",
+        "trailing": "chevron"
+       },
+       "ref": "RN0tU"
+      },
+      {
+       "name": "Sheet Row",
+       "type": "ref",
+       "depth": 2,
+       "width": "fill_container",
+       "variant": {
+        "device": "tv",
+        "trailing": "chevron"
+       },
+       "ref": "RN0tU"
+      },
+      {
+       "name": "Sheet Primary",
+       "type": "ref",
+       "depth": 1,
+       "variant": {
+        "device": "tv",
+        "kind": "primary",
+        "state": "focused"
+       },
+       "ref": "l5Ql1n"
+      }
+     ]
+    },
+    {
+     "id": "C1gwt",
+     "name": "tablet",
+     "variant": {
+      "device": "tablet"
+     },
+     "layers": [
+      {
+       "name": "tablet",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.raised",
+       "cornerRadius": "$radius.sheet",
+       "gap": 14,
+       "padding": [
+        10,
+        20,
+        24,
+        20
+       ],
+       "width": 560,
+       "layout": "vertical",
+       "alignItems": "center",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Sheet Grabber",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.control",
+       "cornerRadius": 3,
+       "height": 5,
+       "width": 36
+      },
+      {
+       "name": "Sheet Title",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.echo.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "width": "fill_container",
+       "content": "Choose a voice"
+      },
+      {
+       "name": "Sheet Content",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Sheet Row",
+       "type": "ref",
+       "depth": 2,
+       "width": "fill_container",
+       "variant": {
+        "device": "tablet",
+        "trailing": "chevron"
+       },
+       "ref": "RN0tU"
+      },
+      {
+       "name": "Sheet Row",
+       "type": "ref",
+       "depth": 2,
+       "width": "fill_container",
+       "variant": {
+        "device": "tablet",
+        "trailing": "chevron"
+       },
+       "ref": "RN0tU"
+      },
+      {
+       "name": "Sheet Primary",
+       "type": "ref",
+       "depth": 1,
+       "variant": {
+        "device": "tablet",
+        "kind": "primary",
+        "state": "idle"
+       },
+       "ref": "l5Ql1n"
+      }
+     ]
+    },
+    {
+     "id": "S72Y9C",
+     "name": "phone",
+     "variant": {
+      "device": "phone"
+     },
+     "layers": [
+      {
+       "name": "phone",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.raised",
+       "cornerRadius": [
+        26,
+        26,
+        0,
+        0
+       ],
+       "gap": 14,
+       "padding": [
+        10,
+        20,
+        34,
+        20
+       ],
+       "width": 402,
+       "layout": "vertical",
+       "alignItems": "center",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Sheet Grabber",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.control",
+       "cornerRadius": 3,
+       "height": 5,
+       "width": 36
+      },
+      {
+       "name": "Sheet Title",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.echo.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "width": "fill_container",
+       "content": "Choose a voice"
+      },
+      {
+       "name": "Sheet Content",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Sheet Row",
+       "type": "ref",
+       "depth": 2,
+       "width": "fill_container",
+       "variant": {
+        "device": "phone",
+        "trailing": "chevron"
+       },
+       "ref": "RN0tU"
+      },
+      {
+       "name": "Sheet Row",
+       "type": "ref",
+       "depth": 2,
+       "width": "fill_container",
+       "variant": {
+        "device": "phone",
+        "trailing": "chevron"
+       },
+       "ref": "RN0tU"
+      },
+      {
+       "name": "Sheet Primary",
+       "type": "ref",
+       "depth": 1,
+       "variant": {
+        "device": "phone",
+        "kind": "primary",
+        "state": "idle"
+       },
+       "ref": "l5Ql1n"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Cover",
+   "id": "ILsCa",
+   "compose": "WpCover",
+   "axes": {
+    "device": [
+     "tv",
+     "web",
+     "tablet",
+     "phone"
+    ],
+    "size": [
+     "small",
+     "hero"
+    ]
+   },
+   "metadata": {
+    "type": "wp-component",
+    "compose": "WpCover",
+    "kit": "1.0.0",
+    "props": [
+     {
+      "name": "book",
+      "type": "BookRef",
+      "layer": "Cover Image"
+     },
+     {
+      "name": "title",
+      "type": "String",
+      "layer": "Cover Title"
+     }
+    ],
+    "a11y": {
+     "role": "Image",
+     "label": "{title}, {author}, {progress}"
+    },
+    "focus": {
+     "focusable": false
+    },
+    "rtl": "keep",
+    "source": {
+     "fixture": "typographic block, used for goldens",
+     "kavita": "image fill on Cover Image, review only, never exported to git"
+    },
+    "note": "A 2:3 cover with a hairline edge. The kit shows the fixture: a flat block with the title. Real covers are an image fill on Cover Image, for review only."
+   },
+   "variants": [
+    {
+     "id": "r4iaZc",
+     "name": "tv · small",
+     "variant": {
+      "device": "tv",
+      "size": "small"
+     },
+     "layers": [
+      {
+       "name": "tv · small",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.high",
+       "stroke": "$color.hairline",
+       "cornerRadius": "$radius.cover.small",
+       "padding": 25,
+       "height": 372,
+       "width": 248,
+       "layout": "vertical",
+       "justifyContent": "end",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Cover Image",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "height": 372,
+       "width": 248
+      },
+      {
+       "name": "Cover Title",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "fontSize": 40,
+       "fontFamily": "$font.book",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Dune"
+      }
+     ]
+    },
+    {
+     "id": "idmcB",
+     "name": "web · small",
+     "variant": {
+      "device": "web",
+      "size": "small"
+     },
+     "layers": [
+      {
+       "name": "web · small",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.high",
+       "stroke": "$color.hairline",
+       "cornerRadius": "$radius.cover.small",
+       "padding": 14,
+       "height": 210,
+       "width": 140,
+       "layout": "vertical",
+       "justifyContent": "end",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Cover Image",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "height": 210,
+       "width": 140
+      },
+      {
+       "name": "Cover Title",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "fontSize": 22,
+       "fontFamily": "$font.book",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Dune"
+      }
+     ]
+    },
+    {
+     "id": "t3mAq",
+     "name": "tablet · small",
+     "variant": {
+      "device": "tablet",
+      "size": "small"
+     },
+     "layers": [
+      {
+       "name": "tablet · small",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.high",
+       "stroke": "$color.hairline",
+       "cornerRadius": "$radius.cover.small",
+       "padding": 15,
+       "height": 225,
+       "width": 150,
+       "layout": "vertical",
+       "justifyContent": "end",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Cover Image",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "height": 225,
+       "width": 150
+      },
+      {
+       "name": "Cover Title",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "fontSize": 24,
+       "fontFamily": "$font.book",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Dune"
+      }
+     ]
+    },
+    {
+     "id": "FS0aN",
+     "name": "phone · small",
+     "variant": {
+      "device": "phone",
+      "size": "small"
+     },
+     "layers": [
+      {
+       "name": "phone · small",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.high",
+       "stroke": "$color.hairline",
+       "cornerRadius": "$radius.cover.small",
+       "padding": 11,
+       "height": 165,
+       "width": 110,
+       "layout": "vertical",
+       "justifyContent": "end",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Cover Image",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "height": 165,
+       "width": 110
+      },
+      {
+       "name": "Cover Title",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "fontSize": 18,
+       "fontFamily": "$font.book",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Dune"
+      }
+     ]
+    },
+    {
+     "id": "t1MZoq",
+     "name": "tv · hero",
+     "variant": {
+      "device": "tv",
+      "size": "hero"
+     },
+     "layers": [
+      {
+       "name": "tv · hero",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.high",
+       "stroke": "$color.hairline",
+       "cornerRadius": "$radius.cover.hero",
+       "padding": 30,
+       "height": 450,
+       "width": 300,
+       "layout": "vertical",
+       "justifyContent": "end",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Cover Image",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "height": 450,
+       "width": 300
+      },
+      {
+       "name": "Cover Title",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "fontSize": 48,
+       "fontFamily": "$font.book",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Dune"
+      }
+     ]
+    },
+    {
+     "id": "W0l8a",
+     "name": "web · hero",
+     "variant": {
+      "device": "web",
+      "size": "hero"
+     },
+     "layers": [
+      {
+       "name": "web · hero",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.high",
+       "stroke": "$color.hairline",
+       "cornerRadius": "$radius.cover.hero",
+       "padding": 22,
+       "height": 330,
+       "width": 220,
+       "layout": "vertical",
+       "justifyContent": "end",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Cover Image",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "height": 330,
+       "width": 220
+      },
+      {
+       "name": "Cover Title",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "fontSize": 35,
+       "fontFamily": "$font.book",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Dune"
+      }
+     ]
+    },
+    {
+     "id": "ZoEVO",
+     "name": "tablet · hero",
+     "variant": {
+      "device": "tablet",
+      "size": "hero"
+     },
+     "layers": [
+      {
+       "name": "tablet · hero",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.high",
+       "stroke": "$color.hairline",
+       "cornerRadius": "$radius.cover.hero",
+       "padding": 20,
+       "height": 300,
+       "width": 200,
+       "layout": "vertical",
+       "justifyContent": "end",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Cover Image",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "height": 300,
+       "width": 200
+      },
+      {
+       "name": "Cover Title",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "fontSize": 32,
+       "fontFamily": "$font.book",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Dune"
+      }
+     ]
+    },
+    {
+     "id": "ysBzP",
+     "name": "phone · hero",
+     "variant": {
+      "device": "phone",
+      "size": "hero"
+     },
+     "layers": [
+      {
+       "name": "phone · hero",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.high",
+       "stroke": "$color.hairline",
+       "cornerRadius": "$radius.cover.hero",
+       "padding": 16,
+       "height": 240,
+       "width": 160,
+       "layout": "vertical",
+       "justifyContent": "end",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Cover Image",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "height": 240,
+       "width": 160
+      },
+      {
+       "name": "Cover Title",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.2",
+       "fontSize": 26,
+       "fontFamily": "$font.book",
+       "fontWeight": "normal",
+       "width": "fill_container",
+       "content": "Dune"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Progress",
+   "id": "J2Jode",
+   "compose": "WpProgress",
+   "axes": {
+    "device": [
+     "tv",
+     "web",
+     "tablet",
+     "phone"
+    ]
+   },
+   "metadata": {
+    "type": "wp-component",
+    "compose": "WpProgress",
+    "kit": "1.0.0",
+    "props": [
+     {
+      "name": "fraction",
+      "type": "Float",
+      "layer": "Progress Fill"
+     },
+     {
+      "name": "caption",
+      "type": "String",
+      "layer": "Progress Caption"
+     }
+    ],
+    "a11y": {
+     "role": "ProgressIndicator",
+     "label": "{caption}",
+     "value": "words, not percent bar"
+    },
+    "focus": {
+     "focusable": false
+    },
+    "rtl": "mirror",
+    "note": "A track in the control fill with a gold fill. Gold means reading position only. The caption says it in words."
+   },
+   "variants": [
+    {
+     "id": "BzrW4",
+     "name": "tv",
+     "variant": {
+      "device": "tv"
+     },
+     "layers": [
+      {
+       "name": "tv",
+       "type": "frame",
+       "depth": 0,
+       "gap": 12,
+       "width": 880,
+       "layout": "vertical",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Progress Track",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.control",
+       "cornerRadius": 3,
+       "height": 6,
+       "width": "fill_container",
+       "layout": "none"
+      },
+      {
+       "name": "Progress Fill",
+       "type": "frame",
+       "depth": 2,
+       "fill": "$color.position",
+       "cornerRadius": 3,
+       "height": 6,
+       "width": 334
+      },
+      {
+       "name": "Progress Caption",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "Chapter 7, about 8 h 40 m left"
+      }
+     ]
+    },
+    {
+     "id": "aRD0V",
+     "name": "web",
+     "variant": {
+      "device": "web"
+     },
+     "layers": [
+      {
+       "name": "web",
+       "type": "frame",
+       "depth": 0,
+       "gap": 6,
+       "width": 520,
+       "layout": "vertical",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Progress Track",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.control",
+       "cornerRadius": 2,
+       "height": 4,
+       "width": "fill_container",
+       "layout": "none"
+      },
+      {
+       "name": "Progress Fill",
+       "type": "frame",
+       "depth": 2,
+       "fill": "$color.position",
+       "cornerRadius": 2,
+       "height": 4,
+       "width": 198
+      },
+      {
+       "name": "Progress Caption",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "Chapter 7, about 8 h 40 m left"
+      }
+     ]
+    },
+    {
+     "id": "QEwuG",
+     "name": "tablet",
+     "variant": {
+      "device": "tablet"
+     },
+     "layers": [
+      {
+       "name": "tablet",
+       "type": "frame",
+       "depth": 0,
+       "gap": 6,
+       "width": 520,
+       "layout": "vertical",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Progress Track",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.control",
+       "cornerRadius": 2,
+       "height": 4,
+       "width": "fill_container",
+       "layout": "none"
+      },
+      {
+       "name": "Progress Fill",
+       "type": "frame",
+       "depth": 2,
+       "fill": "$color.position",
+       "cornerRadius": 2,
+       "height": 4,
+       "width": 198
+      },
+      {
+       "name": "Progress Caption",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "Chapter 7, about 8 h 40 m left"
+      }
+     ]
+    },
+    {
+     "id": "g90tX",
+     "name": "phone",
+     "variant": {
+      "device": "phone"
+     },
+     "layers": [
+      {
+       "name": "phone",
+       "type": "frame",
+       "depth": 0,
+       "gap": 6,
+       "width": 362,
+       "layout": "vertical",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Progress Track",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.control",
+       "cornerRadius": 2,
+       "height": 4,
+       "width": "fill_container",
+       "layout": "none"
+      },
+      {
+       "name": "Progress Fill",
+       "type": "frame",
+       "depth": 2,
+       "fill": "$color.position",
+       "cornerRadius": 2,
+       "height": 4,
+       "width": 138
+      },
+      {
+       "name": "Progress Caption",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.3",
+       "fontSize": "$type.small.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "Chapter 7, about 8 h 40 m left"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Avatar",
+   "id": "nWdyP",
+   "compose": "WpAvatar",
+   "axes": {
+    "device": [
+     "tv",
+     "web",
+     "tablet",
+     "phone"
+    ]
+   },
+   "metadata": {
+    "type": "wp-component",
+    "compose": "WpAvatar",
+    "kit": "1.0.0",
+    "props": [
+     {
+      "name": "initials",
+      "type": "String",
+      "layer": "Avatar Initials"
+     }
+    ],
+    "a11y": {
+     "role": "Button",
+     "label": "{name}, profile"
+    },
+    "focus": {
+     "focusable": true
+    },
+    "rtl": "keep",
+    "note": "Graphite circle with initials, never colored. Kids profiles use the same shape."
+   },
+   "variants": [
+    {
+     "id": "GLOtD",
+     "name": "tv",
+     "variant": {
+      "device": "tv"
+     },
+     "layers": [
+      {
+       "name": "tv",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.avatar",
+       "cornerRadius": 28,
+       "height": 56,
+       "width": 56,
+       "alignItems": "center",
+       "justifyContent": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Avatar Initials",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": 21,
+       "fontFamily": "$font.ui",
+       "fontWeight": "700",
+       "content": "MR"
+      }
+     ]
+    },
+    {
+     "id": "O01Ai",
+     "name": "web",
+     "variant": {
+      "device": "web"
+     },
+     "layers": [
+      {
+       "name": "web",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.avatar",
+       "cornerRadius": 18,
+       "height": 36,
+       "width": 36,
+       "alignItems": "center",
+       "justifyContent": "center",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Avatar Initials",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": 14,
+       "fontFamily": "$font.ui",
+       "fontWeight": "700",
+       "content": "MR"
+      }
+     ]
+    },
+    {
+     "id": "dQdhb",
+     "name": "tablet",
+     "variant": {
+      "device": "tablet"
+     },
+     "layers": [
+      {
+       "name": "tablet",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.avatar",
+       "cornerRadius": 20,
+       "height": 40,
+       "width": 40,
+       "alignItems": "center",
+       "justifyContent": "center",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Avatar Initials",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": 15,
+       "fontFamily": "$font.ui",
+       "fontWeight": "700",
+       "content": "MR"
+      }
+     ]
+    },
+    {
+     "id": "ICoTP",
+     "name": "phone",
+     "variant": {
+      "device": "phone"
+     },
+     "layers": [
+      {
+       "name": "phone",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.avatar",
+       "cornerRadius": 18,
+       "height": 36,
+       "width": 36,
+       "alignItems": "center",
+       "justifyContent": "center",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Avatar Initials",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": 14,
+       "fontFamily": "$font.ui",
+       "fontWeight": "700",
+       "content": "MR"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Skeleton",
+   "id": "f0AQQU",
+   "compose": "WpSkeleton",
+   "axes": {
+    "device": [
+     "tv",
+     "web",
+     "tablet",
+     "phone"
+    ]
+   },
+   "metadata": {
+    "type": "wp-component",
+    "compose": "WpSkeleton",
+    "kit": "1.0.0",
+    "props": [
+     {
+      "name": "shape",
+      "type": "Row | Card | Hero"
+     }
+    ],
+    "a11y": {
+     "hidden": true,
+     "announce": "Loading {screen}"
+    },
+    "focus": {
+     "focusable": false
+    },
+    "rtl": "mirror",
+    "note": "Hairline bars, shown only after 300 ms. One slow shimmer, 1.6 s a pass, stopped by Reduce motion. Hidden from screen readers."
+   },
+   "variants": [
+    {
+     "id": "ngk7s",
+     "name": "tv",
+     "variant": {
+      "device": "tv"
+     },
+     "layers": [
+      {
+       "name": "tv",
+       "type": "frame",
+       "depth": 0,
+       "gap": 24,
+       "padding": [
+        0,
+        12
+       ],
+       "height": 104,
+       "width": 880,
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Skeleton Cover",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.hairline",
+       "cornerRadius": "$radius.cover.small",
+       "height": 88,
+       "width": 59
+      },
+      {
+       "name": "Skeleton Lines",
+       "type": "frame",
+       "depth": 1,
+       "gap": 12,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Skeleton Line 1",
+       "type": "frame",
+       "depth": 2,
+       "fill": "$color.hairline",
+       "cornerRadius": 6,
+       "height": 20,
+       "width": 396
+      },
+      {
+       "name": "Skeleton Line 2",
+       "type": "frame",
+       "depth": 2,
+       "fill": "$color.hairline",
+       "cornerRadius": 5,
+       "height": 16,
+       "width": 264
+      }
+     ]
+    },
+    {
+     "id": "BXpso",
+     "name": "web",
+     "variant": {
+      "device": "web"
+     },
+     "layers": [
+      {
+       "name": "web",
+       "type": "frame",
+       "depth": 0,
+       "gap": 14,
+       "padding": [
+        0,
+        12
+       ],
+       "height": 64,
+       "width": 520,
+       "alignItems": "center",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Skeleton Cover",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.hairline",
+       "cornerRadius": "$radius.cover.small",
+       "height": 48,
+       "width": 32
+      },
+      {
+       "name": "Skeleton Lines",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Skeleton Line 1",
+       "type": "frame",
+       "depth": 2,
+       "fill": "$color.hairline",
+       "cornerRadius": 6,
+       "height": 12,
+       "width": 234
+      },
+      {
+       "name": "Skeleton Line 2",
+       "type": "frame",
+       "depth": 2,
+       "fill": "$color.hairline",
+       "cornerRadius": 5,
+       "height": 10,
+       "width": 156
+      }
+     ]
+    },
+    {
+     "id": "TxoEy",
+     "name": "tablet",
+     "variant": {
+      "device": "tablet"
+     },
+     "layers": [
+      {
+       "name": "tablet",
+       "type": "frame",
+       "depth": 0,
+       "gap": 14,
+       "padding": [
+        0,
+        12
+       ],
+       "height": 68,
+       "width": 520,
+       "alignItems": "center",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Skeleton Cover",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.hairline",
+       "cornerRadius": "$radius.cover.small",
+       "height": 52,
+       "width": 35
+      },
+      {
+       "name": "Skeleton Lines",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Skeleton Line 1",
+       "type": "frame",
+       "depth": 2,
+       "fill": "$color.hairline",
+       "cornerRadius": 6,
+       "height": 12,
+       "width": 234
+      },
+      {
+       "name": "Skeleton Line 2",
+       "type": "frame",
+       "depth": 2,
+       "fill": "$color.hairline",
+       "cornerRadius": 5,
+       "height": 10,
+       "width": 156
+      }
+     ]
+    },
+    {
+     "id": "frayY",
+     "name": "phone",
+     "variant": {
+      "device": "phone"
+     },
+     "layers": [
+      {
+       "name": "phone",
+       "type": "frame",
+       "depth": 0,
+       "gap": 14,
+       "padding": [
+        0,
+        12
+       ],
+       "height": 64,
+       "width": 362,
+       "alignItems": "center",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Skeleton Cover",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.hairline",
+       "cornerRadius": "$radius.cover.small",
+       "height": 48,
+       "width": 32
+      },
+      {
+       "name": "Skeleton Lines",
+       "type": "frame",
+       "depth": 1,
+       "gap": 8,
+       "width": "fill_container",
+       "layout": "vertical"
+      },
+      {
+       "name": "Skeleton Line 1",
+       "type": "frame",
+       "depth": 2,
+       "fill": "$color.hairline",
+       "cornerRadius": 6,
+       "height": 12,
+       "width": 163
+      },
+      {
+       "name": "Skeleton Line 2",
+       "type": "frame",
+       "depth": 2,
+       "fill": "$color.hairline",
+       "cornerRadius": 5,
+       "height": 10,
+       "width": 109
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Nav pill",
+   "id": "w6gJc0",
+   "compose": "WpNavPill",
+   "axes": {
+    "device": [
+     "tv",
+     "web",
+     "tablet"
+    ]
+   },
+   "metadata": {
+    "type": "wp-component",
+    "compose": "WpNavPill",
+    "kit": "1.0.0",
+    "props": [
+     {
+      "name": "selected",
+      "type": "Tab",
+      "layer": "Nav Tab"
+     },
+     {
+      "name": "onSearch",
+      "type": "() -> Unit",
+      "layer": "Nav Search"
+     },
+     {
+      "name": "onAsk",
+      "type": "() -> Unit",
+      "layer": "Nav Mic"
+     }
+    ],
+    "a11y": {
+     "role": "TabList",
+     "label": "{tab}"
+    },
+    "focus": {
+     "focusable": true,
+     "order": "start to end"
+    },
+    "rtl": "mirror",
+    "note": "Search, Home, Series, Authors, Library, mic. Centered at the top. The current tab uses the selected fill, never gold."
+   },
+   "variants": [
+    {
+     "id": "X761cM",
+     "name": "tv",
+     "variant": {
+      "device": "tv"
+     },
+     "layers": [
+      {
+       "name": "tv",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.glass.nav",
+       "cornerRadius": "$nav.radius",
+       "gap": 4,
+       "padding": 6,
+       "height": 64,
+       "alignItems": "center",
+       "theme": {
+        "device": "tv"
+       }
+      },
+      {
+       "name": "Nav Search",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 26,
+       "gap": 8,
+       "padding": [
+        0,
+        14
+       ],
+       "height": 52,
+       "alignItems": "center"
+      },
+      {
+       "name": "Nav Search Icon",
+       "type": "icon",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "height": 24,
+       "width": 24,
+       "icon": "search"
+      },
+      {
+       "name": "Nav Tab · Home",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.selected",
+       "cornerRadius": 26,
+       "gap": 8,
+       "padding": [
+        0,
+        24
+       ],
+       "height": 52,
+       "alignItems": "center"
+      },
+      {
+       "name": "Nav Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Home"
+      },
+      {
+       "name": "Nav Tab · Series",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 26,
+       "gap": 8,
+       "padding": [
+        0,
+        24
+       ],
+       "height": 52,
+       "alignItems": "center"
+      },
+      {
+       "name": "Nav Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Series"
+      },
+      {
+       "name": "Nav Tab · Authors",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 26,
+       "gap": 8,
+       "padding": [
+        0,
+        24
+       ],
+       "height": 52,
+       "alignItems": "center"
+      },
+      {
+       "name": "Nav Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Authors"
+      },
+      {
+       "name": "Nav Tab · Library",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 26,
+       "gap": 8,
+       "padding": [
+        0,
+        24
+       ],
+       "height": 52,
+       "alignItems": "center"
+      },
+      {
+       "name": "Nav Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Library"
+      },
+      {
+       "name": "Nav Mic",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 26,
+       "gap": 8,
+       "padding": [
+        0,
+        14
+       ],
+       "height": 52,
+       "alignItems": "center"
+      },
+      {
+       "name": "Nav Mic Icon",
+       "type": "icon",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "height": 24,
+       "width": 24,
+       "icon": "mic"
+      }
+     ]
+    },
+    {
+     "id": "w9zYE",
+     "name": "web",
+     "variant": {
+      "device": "web"
+     },
+     "layers": [
+      {
+       "name": "web",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.glass.nav",
+       "cornerRadius": "$nav.radius",
+       "gap": 4,
+       "padding": 6,
+       "height": 52,
+       "alignItems": "center",
+       "theme": {
+        "device": "web"
+       }
+      },
+      {
+       "name": "Nav Search",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 20,
+       "gap": 8,
+       "padding": [
+        0,
+        11
+       ],
+       "height": 40,
+       "alignItems": "center"
+      },
+      {
+       "name": "Nav Search Icon",
+       "type": "icon",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "height": 18,
+       "width": 18,
+       "icon": "search"
+      },
+      {
+       "name": "Nav Tab · Home",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.selected",
+       "cornerRadius": 20,
+       "gap": 8,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 40,
+       "alignItems": "center"
+      },
+      {
+       "name": "Nav Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Home"
+      },
+      {
+       "name": "Nav Tab · Series",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 20,
+       "gap": 8,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 40,
+       "alignItems": "center"
+      },
+      {
+       "name": "Nav Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Series"
+      },
+      {
+       "name": "Nav Tab · Authors",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 20,
+       "gap": 8,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 40,
+       "alignItems": "center"
+      },
+      {
+       "name": "Nav Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Authors"
+      },
+      {
+       "name": "Nav Tab · Library",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 20,
+       "gap": 8,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 40,
+       "alignItems": "center"
+      },
+      {
+       "name": "Nav Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Library"
+      },
+      {
+       "name": "Nav Mic",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 20,
+       "gap": 8,
+       "padding": [
+        0,
+        11
+       ],
+       "height": 40,
+       "alignItems": "center"
+      },
+      {
+       "name": "Nav Mic Icon",
+       "type": "icon",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "height": 18,
+       "width": 18,
+       "icon": "mic"
+      }
+     ]
+    },
+    {
+     "id": "i1jLl",
+     "name": "tablet",
+     "variant": {
+      "device": "tablet"
+     },
+     "layers": [
+      {
+       "name": "tablet",
+       "type": "frame",
+       "depth": 0,
+       "fill": "$color.glass.nav",
+       "cornerRadius": "$nav.radius",
+       "gap": 4,
+       "padding": 6,
+       "height": 54,
+       "alignItems": "center",
+       "theme": {
+        "device": "tablet"
+       }
+      },
+      {
+       "name": "Nav Search",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 21,
+       "gap": 8,
+       "padding": [
+        0,
+        12
+       ],
+       "height": 42,
+       "alignItems": "center"
+      },
+      {
+       "name": "Nav Search Icon",
+       "type": "icon",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "height": 19,
+       "width": 19,
+       "icon": "search"
+      },
+      {
+       "name": "Nav Tab · Home",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.selected",
+       "cornerRadius": 21,
+       "gap": 8,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 42,
+       "alignItems": "center"
+      },
+      {
+       "name": "Nav Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Home"
+      },
+      {
+       "name": "Nav Tab · Series",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 21,
+       "gap": 8,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 42,
+       "alignItems": "center"
+      },
+      {
+       "name": "Nav Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Series"
+      },
+      {
+       "name": "Nav Tab · Authors",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 21,
+       "gap": 8,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 42,
+       "alignItems": "center"
+      },
+      {
+       "name": "Nav Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Authors"
+      },
+      {
+       "name": "Nav Tab · Library",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 21,
+       "gap": 8,
+       "padding": [
+        0,
+        16
+       ],
+       "height": 42,
+       "alignItems": "center"
+      },
+      {
+       "name": "Nav Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "fontSize": "$type.label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Library"
+      },
+      {
+       "name": "Nav Mic",
+       "type": "frame",
+       "depth": 1,
+       "fill": "#FFFFFF00",
+       "cornerRadius": 21,
+       "gap": 8,
+       "padding": [
+        0,
+        12
+       ],
+       "height": 42,
+       "alignItems": "center"
+      },
+      {
+       "name": "Nav Mic Icon",
+       "type": "icon",
+       "depth": 2,
+       "fill": "$color.text.3",
+       "height": 19,
+       "width": 19,
+       "icon": "mic"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Tab bar",
+   "id": "ywWbX",
+   "compose": "WpTabBar",
+   "axes": {
+    "device": [
+     "phone"
+    ]
+   },
+   "metadata": {
+    "type": "wp-component",
+    "compose": "WpTabBar",
+    "kit": "1.0.0",
+    "props": [
+     {
+      "name": "selected",
+      "type": "Tab",
+      "layer": "Tab Item"
+     },
+     {
+      "name": "onAsk",
+      "type": "() -> Unit",
+      "layer": "Tab Mic"
+     }
+    ],
+    "a11y": {
+     "role": "TabList",
+     "label": "{tab}, tab {index} of 4"
+    },
+    "focus": {
+     "focusable": true,
+     "order": "after content"
+    },
+    "rtl": "mirror",
+    "note": "Phone only. Home, Library, Search, Notebook in a floating pill with a separate 62 round mic. Read last by screen readers."
+   },
+   "variants": [
+    {
+     "id": "wJtgJ",
+     "name": "phone",
+     "variant": {
+      "device": "phone"
+     },
+     "layers": [
+      {
+       "name": "phone",
+       "type": "frame",
+       "depth": 0,
+       "gap": 10,
+       "alignItems": "center",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Tab Pill",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.glass.nav",
+       "cornerRadius": 31,
+       "padding": [
+        0,
+        10
+       ],
+       "height": 62,
+       "width": 290,
+       "alignItems": "center",
+       "justifyContent": "space_between"
+      },
+      {
+       "name": "Tab Item · Home",
+       "type": "frame",
+       "depth": 2,
+       "gap": 2,
+       "width": 64,
+       "layout": "vertical",
+       "alignItems": "center"
+      },
+      {
+       "name": "Tab Icon",
+       "type": "icon",
+       "depth": 3,
+       "fill": "$color.text.1",
+       "height": 22,
+       "width": 22,
+       "icon": "house"
+      },
+      {
+       "name": "Tab Label",
+       "type": "text",
+       "depth": 3,
+       "fill": "$color.text.1",
+       "fontSize": "$type.tab-label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "600",
+       "content": "Home"
+      },
+      {
+       "name": "Tab Item · Library",
+       "type": "frame",
+       "depth": 2,
+       "gap": 2,
+       "width": 64,
+       "layout": "vertical",
+       "alignItems": "center"
+      },
+      {
+       "name": "Tab Icon",
+       "type": "icon",
+       "depth": 3,
+       "fill": "$color.text.3",
+       "height": 22,
+       "width": 22,
+       "icon": "library"
+      },
+      {
+       "name": "Tab Label",
+       "type": "text",
+       "depth": 3,
+       "fill": "$color.text.3",
+       "fontSize": "$type.tab-label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Library"
+      },
+      {
+       "name": "Tab Item · Search",
+       "type": "frame",
+       "depth": 2,
+       "gap": 2,
+       "width": 64,
+       "layout": "vertical",
+       "alignItems": "center"
+      },
+      {
+       "name": "Tab Icon",
+       "type": "icon",
+       "depth": 3,
+       "fill": "$color.text.3",
+       "height": 22,
+       "width": 22,
+       "icon": "search"
+      },
+      {
+       "name": "Tab Label",
+       "type": "text",
+       "depth": 3,
+       "fill": "$color.text.3",
+       "fontSize": "$type.tab-label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Search"
+      },
+      {
+       "name": "Tab Item · Notebook",
+       "type": "frame",
+       "depth": 2,
+       "gap": 2,
+       "width": 64,
+       "layout": "vertical",
+       "alignItems": "center"
+      },
+      {
+       "name": "Tab Icon",
+       "type": "icon",
+       "depth": 3,
+       "fill": "$color.text.3",
+       "height": 22,
+       "width": 22,
+       "icon": "notebook-pen"
+      },
+      {
+       "name": "Tab Label",
+       "type": "text",
+       "depth": 3,
+       "fill": "$color.text.3",
+       "fontSize": "$type.tab-label.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "500",
+       "content": "Notebook"
+      },
+      {
+       "name": "Tab Mic",
+       "type": "frame",
+       "depth": 1,
+       "fill": "$color.glass.nav",
+       "cornerRadius": 31,
+       "height": 62,
+       "width": 62,
+       "alignItems": "center",
+       "justifyContent": "center"
+      },
+      {
+       "name": "Tab Mic Icon",
+       "type": "icon",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "height": 24,
+       "width": 24,
+       "icon": "mic"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Large title",
+   "id": "el3bQ",
+   "compose": "WpLargeTitle",
+   "axes": {
+    "device": [
+     "phone"
+    ]
+   },
+   "metadata": {
+    "type": "wp-component",
+    "compose": "WpLargeTitle",
+    "kit": "1.0.0",
+    "props": [
+     {
+      "name": "title",
+      "type": "String",
+      "layer": "Large Title Text"
+     },
+     {
+      "name": "onBack",
+      "type": "(() -> Unit)?",
+      "layer": "Large Title Back"
+     }
+    ],
+    "a11y": {
+     "role": "Header",
+     "label": "{title}"
+    },
+    "focus": {
+     "focusable": false
+    },
+    "rtl": "mirror",
+    "note": "Phone pushed pages and top-level tabs: a back chevron, then a 34/700 title."
+   },
+   "variants": [
+    {
+     "id": "bjlvY",
+     "name": "phone",
+     "variant": {
+      "device": "phone"
+     },
+     "layers": [
+      {
+       "name": "phone",
+       "type": "frame",
+       "depth": 0,
+       "gap": 6,
+       "padding": [
+        8,
+        20
+       ],
+       "width": 402,
+       "layout": "vertical",
+       "theme": {
+        "device": "phone"
+       }
+      },
+      {
+       "name": "Large Title Back",
+       "type": "frame",
+       "depth": 1,
+       "gap": 2,
+       "height": 44,
+       "alignItems": "center"
+      },
+      {
+       "name": "Back Icon",
+       "type": "icon",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "height": 24,
+       "width": 24,
+       "icon": "chevron-left"
+      },
+      {
+       "name": "Back Label",
+       "type": "text",
+       "depth": 2,
+       "fill": "$color.text.1",
+       "fontSize": "$type.back.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "normal",
+       "content": "Settings"
+      },
+      {
+       "name": "Large Title Text",
+       "type": "text",
+       "depth": 1,
+       "fill": "$color.text.1",
+       "fontSize": "$type.page-title.size",
+       "fontFamily": "$font.ui",
+       "fontWeight": "$type.page-title.weight",
+       "content": "Accessibility"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

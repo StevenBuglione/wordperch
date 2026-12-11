@@ -1,0 +1,151 @@
+import XCTest
+
+/// Walks the real app against a running server: connect, sign in, home, library, book, reader and
+/// settings. Run with a development stack (tools/dev/stack.py) reachable at WP_SERVER:
+///
+///   TEST_RUNNER_WP_SERVER=http://127.0.0.1:18790 TEST_RUNNER_WP_KEY=… xcodebuild test …
+///
+/// Each step keeps a screenshot in the test result.
+final class ReaderFlowTests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+    }
+
+    func testReaderFlow() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let server = env["WP_SERVER"], let key = env["WP_KEY"] else {
+            throw XCTSkip("Set TEST_RUNNER_WP_SERVER and TEST_RUNNER_WP_KEY to run against a server.")
+        }
+        app.launch()
+
+        let address = field()
+        XCTAssertTrue(address.waitForExistence(timeout: 20), "the connect screen shows an address field")
+        keep("1-connect")
+        type(server, into: address)
+        // The keyboard's return key is also labelled Continue; either one goes on.
+        app.buttons.matching(NSPredicate(format: "label ==[c] 'Continue'")).firstMatch.tap()
+
+        XCTAssertTrue(text(containing: "Sign in to your library").waitForExistence(timeout: 20), "the sign-in screen opens")
+        keep("2-sign-in")
+        // The stack's reader signs in with a disposable API key rather than a password.
+        button("Use an API key instead").tap()
+        XCTAssertTrue(text(containing: "API key").waitForExistence(timeout: 10), "the key field shows")
+        let secret = field()
+        type(key, into: secret)
+        button("Sign in").tap()
+
+        XCTAssertTrue(matching("label BEGINSWITH 'Continue' OR label BEGINSWITH 'Start' OR label BEGINSWITH 'Resume'").waitForExistence(timeout: 20),
+                      "the home offers the current book")
+        // First launch: Welcome asks three things, then Home.
+        if text(containing: "Welcome").waitForExistence(timeout: 3) {
+            keep("3-welcome")
+            button("Start reading").tap()
+        }
+        sleep(2)
+        keep("3-home")
+
+        button("Library").tap()
+        XCTAssertTrue(text(containing: "Not started").waitForExistence(timeout: 10), "the library opens")
+        // The order follows when books were added, so the book may be further down.
+        for _ in 0..<5 where !(element("A Map of Quiet Rooms").exists && element("A Map of Quiet Rooms").isHittable) { app.swipeUp() }
+        XCTAssertTrue(element("A Map of Quiet Rooms").waitForExistence(timeout: 10), "the library lists the books")
+        keep("4-library")
+
+        element("A Map of Quiet Rooms").tap()
+        let read = matching("label BEGINSWITH 'Start reading' OR label BEGINSWITH 'Resume' OR label BEGINSWITH 'Continue reading'")
+        XCTAssertTrue(read.waitForExistence(timeout: 10), "the book opens")
+        sleep(1)
+        keep("5-book")
+
+        read.tap()
+        XCTAssertTrue(text(containing: "Chapter").waitForExistence(timeout: 20), "the reader shows the text")
+        sleep(2)
+        keep("6-reader")
+
+        back().tap()
+        XCTAssertTrue(read.waitForExistence(timeout: 10), "back on the book")
+        back().tap()
+        // The account button that opens settings sits on Home.
+        button("Home").tap()
+        // Its label is "Settings, " and the reader's initial.
+        matching("label == 'Settings' OR label BEGINSWITH 'Settings,'").tap()
+        XCTAssertTrue(element("Devices").waitForExistence(timeout: 10), "settings open")
+        keep("7-settings")
+
+        // Alerts while WordPerch is closed: route the admin's replies to phones, turn on this phone's alerts, allow
+        // them, and take quiet hours away.
+        element("Notifications").tap()
+        XCTAssertTrue(text(containing: "What reaches you").waitForExistence(timeout: 10), "notifications open")
+        text(containing: "Replies from your admin").tap()
+        choose("Phones only")
+        XCTAssertTrue(element("Phones only").waitForExistence(timeout: 5), "the route shows on its row")
+        text(containing: "Quiet hours").tap()
+        choose("Off")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        app.swipeUp()
+        // The device's switch is one switch row, named by its label.
+        text(containing: "Alerts on this phone").tap()
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        XCTAssertTrue(text(containing: "checks for news when the system lets it").waitForExistence(timeout: 15),
+                      "without the relay, the device checks in the background")
+        keep("8-alerts")
+        // Leave WordPerch running in the background: news now has to reach it as an alert.
+        XCUIDevice.shared.press(.home)
+    }
+
+    /// Compose text fields appear as text views (secure ones as secure text fields) to XCUITest.
+    private func field() -> XCUIElement {
+        let kinds: [XCUIElement.ElementType] = [.textView, .textField, .secureTextField]
+        let any = app.descendants(matching: .any).matching(NSPredicate(format: "elementType IN %@", kinds.map { $0.rawValue }))
+        return any.firstMatch
+    }
+
+    /// Taps the field until the keyboard is up, then types: a tap during the screen's entrance can land before it takes focus.
+    private func type(_ text: String, into field: XCUIElement) {
+        for _ in 0..<5 {
+            field.tap()
+            if app.keyboards.firstMatch.waitForExistence(timeout: 3) { break }
+            sleep(1)
+        }
+        field.typeText(text)
+    }
+
+    /** Picks [label] in the open choice sheet: the sheet comes last, after a row that may show the same words. */
+    private func choose(_ label: String) {
+        XCTAssertTrue(element(label).waitForExistence(timeout: 5), "the choice \(label) shows")
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex.last!.tap()
+    }
+
+    private func button(_ label: String) -> XCUIElement {
+        let match = app.buttons[label]
+        return match.waitForExistence(timeout: 5) ? match : element(label)
+    }
+
+    private func element(_ label: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
+    private func matching(_ format: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: format)).firstMatch
+    }
+
+    /// The back control: "Back" on a phone, "Back to Library" where the page names where it returns.
+    private func back() -> XCUIElement {
+        matching("label == 'Back' OR label BEGINSWITH 'Back to'")
+    }
+
+    private func text(containing part: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+    }
+
+    private func keep(_ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+}

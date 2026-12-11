@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Runs the Gradle wrapper with the toolchain this repository expects on a NixOS workstation:
+# JDK 17 from nixpkgs and the Android SDK built by tools/android/sdk.nix (.android-sdk).
+# Other machines can call ./gradlew directly with JAVA_HOME and ANDROID_HOME set.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+sdk="$root/.android-sdk/libexec/android-sdk"
+if [[ ! -d "$sdk" ]]; then
+  echo "Build the Android SDK first: nix-build tools/android/sdk.nix -o .android-sdk" >&2
+  exit 1
+fi
+export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
+extra=()
+# Maven's aapt2 is dynamically linked for a standard Linux; NixOS needs the SDK's patched copy.
+# The desktop catalog's Skia renderer also needs a few system libraries NixOS keeps in the store.
+if [[ -e /etc/NIXOS ]]; then
+  extra+=("-Pandroid.aapt2FromMavenOverride=$sdk/build-tools/36.0.0/aapt2")
+  libs=$(nix build --no-link --print-out-paths nixpkgs#libGL.out nixpkgs#libx11.out nixpkgs#fontconfig.lib nixpkgs#freetype.out nixpkgs#stdenv.cc.cc.lib 2>/dev/null | sed 's|$|/lib|' | paste -sd: -)
+  export LD_LIBRARY_PATH="$libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+cd "$root"
+exec nix shell nixpkgs#jdk17 -c ./gradlew "${extra[@]}" "$@"

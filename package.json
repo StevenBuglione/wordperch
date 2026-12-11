@@ -12,10 +12,7 @@
     "preview": "vite preview",
     "pack": "npm run build && mkdir -p build && evenhub pack app.json dist -o build/Wordperch.ehpk --sdk-ver 0.0.16",
     "simulate": "evenhub-simulator http://localhost:5173",
-    "build:ios": "npm run build && cap sync ios",
-    "build:server-web": "vite build --mode server --outDir dist-server",
-    "generate:contracts": "openapi-typescript contracts/v2/setup.openapi.json --output apps/web/setup.generated.ts",
-    "test:contracts": "npm run generate:contracts && git diff --exit-code -- apps/web/setup.generated.ts"
+    "build:ios": "npm run build && cap sync ios"
   },
   "dependencies": {
     "@astryxdesign/core": "0.7.19",
@@ -40,7 +37,6 @@
     "@evenrealities/evenhub-simulator": "0.9.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "openapi-typescript": "7.13.0",
     "playwright-core": "1.65.2",
     "typescript": "5.9.3",
     "vite": "8.2.2",

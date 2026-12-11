@@ -25,7 +25,7 @@ docker compose exec wordperch wordperch admin init-key
 
 Enable `WORDPERCH_ALLOW_PRIVATE_HTTP=true` in the Compose environment if using HTTP on the private managed network. Keep invitation-only admission for a private household. Set `WORDPERCH_ALLOW_READER_ADMISSION=true` to allow any verified user from the connected Kavita to join. Recreate the WordPerch container after changing those policy settings.
 
-While signed in as the instance owner, open **Connect Kavita**. Enter `http://kavita:5000` for the private managed profile or a trusted HTTPS URL including the subpath for an external Kavita. Provide a verification Auth Key from a stock Kavita account. WordPerch verifies the reported version and reachable API without saving that key. After setup, open **Invite a reader**, enter the exact Kavita username, and share the one-time code privately. The reader selects **Use an invitation** and enters the code with their own Kavita Auth Key. The code expires after an hour. Creating another code for that username replaces the old one. Returning readers use their own Kavita key. An explicit environment URL remains available for automation. The browser owner claim remains available if the library is down. The key file is separate from database storage. Retain it independently in a protected backup. [Kavita Docker layout](https://wiki.kavitareader.com/installation/docker/) · [Kavita privacy settings](https://wiki.kavitareader.com/troubleshooting/faq/)
+While signed in as the instance owner, open **Connect Kavita**. Enter `http://kavita:5000` for the private managed profile or a trusted HTTPS URL including the subpath for an external Kavita. Provide a verification Auth Key from a stock Kavita account. WordPerch verifies the reported version and reachable API without saving that key. After setup, open **Invite a reader**, enter the exact Kavita username, and share the one-time code privately. The reader opens the invitation link, or selects **I have an invitation code** on the sign-in page, and signs in with their own Kavita account. The code expires after an hour. Creating another code for that username replaces the old one. Returning readers use their own Kavita key. An explicit environment URL remains available for automation. The browser owner claim remains available if the library is down. The key file is separate from database storage. Retain it independently in a protected backup. [Kavita Docker layout](https://wiki.kavitareader.com/installation/docker/) · [Kavita privacy settings](https://wiki.kavitareader.com/troubleshooting/faq/)
 
 ## External Kavita with a private CA
 
@@ -48,6 +48,28 @@ docker compose -f compose.yaml -f compose.tailnet.yaml config
 ```
 
 For that mode, enroll the sidecar in an operator-authorized tailnet, enable tailnet HTTPS, set the resulting HTTPS origin and check reachability from a second enrolled device. Sidecar and real second-device acceptance are still open. The core needs neither Tailscale nor model access for local recovery. [Tailscale container parameters](https://tailscale.com/docs/features/containers/docker/docker-params) · [Tailnet HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates)
+
+## Alerts while WordPerch is closed
+
+Readers choose which news reaches each device in **Settings → Notifications**. While WordPerch is open, every device checks the Inbox every few minutes. While it is closed, news reaches the device in one of these ways:
+
+- **Browsers** use Web Push. Your server encrypts each message for that browser alone (RFC 8291) and signs it with its own key (VAPID, RFC 8292). The key is made on first use and stored encrypted with the installation key. The browser's push service (Google's for Chrome, Mozilla's for Firefox, Apple's for Safari) carries the message without being able to read it. Web Push needs the HTTPS origin in `WORDPERCH_PUBLIC_ORIGIN`. Set `WORDPERCH_PUSH_CONTACT` to a `mailto:` or `https:` address the push services can use to reach you; it defaults to the public origin.
+- **Android** uses UnifiedPush when the reader has a distributor app, such as ntfy, and needs no Google service. Without a distributor, the phone checks the Inbox in the background about every 15 minutes, when Android allows it.
+- **iPhone and iPad** check in the background when iOS allows it, which needs no setup. For faster alerts, run the relay described below.
+
+A device's alerts end when it signs out, when the reader deletes their profile, or after a month without use. Push endpoints must be public HTTPS addresses. To use a push server on your own network, set `WORDPERCH_PUSH_ALLOW_PRIVATE=true`. Even then, WordPerch never posts to this machine itself, or to link-local and metadata addresses.
+
+### The iPhone and iPad relay (optional)
+
+Apple delivers pushes only from a developer account's key, so this relay is yours to run. It needs an Apple developer account, an APNs key (`.p8`), and an app build signed by your team with the `aps-environment` entitlement. The relay never learns what the news is. WordPerch sends it only a device token, and the relay sends a silent wake-up; the app then reads the Inbox from your server itself.
+
+```sh
+WORDPERCH_RELAY_APNS_KEY_FILE=/secrets/AuthKey_ABC123.p8 WORDPERCH_RELAY_APNS_KEY_ID=ABC123 \
+WORDPERCH_RELAY_APNS_TEAM_ID=TEAM456 WORDPERCH_RELAY_APNS_TOPIC=com.wordperch.app \
+WORDPERCH_RELAY_SECRET=<at least 32 random characters> wordperch relay
+```
+
+The relay listens on `127.0.0.1:8786` (`WORDPERCH_RELAY_BIND_ADDRESS`, `WORDPERCH_RELAY_PORT`). Set `WORDPERCH_RELAY_APNS_SANDBOX=true` for development builds. Then start WordPerch with `WORDPERCH_PUSH_RELAY=http://127.0.0.1:8786` and the same `WORDPERCH_PUSH_RELAY_SECRET`. iOS decides when a silent wake-up runs, and it may delay or drop wake-ups for an app the reader rarely opens.
 
 ## Reproduce the local development evidence
 

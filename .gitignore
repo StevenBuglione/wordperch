@@ -33,4 +33,13 @@ docs/tv-redesign/pen/local-library/
 .gradle/
 .kotlin/
 
-dist-server/
+/.android-sdk
+/.dev-stack/
+/.dev-stack-*/
+/apps/ios/WordPerch.xcodeproj/
+/apps/ios/WordPerch/Info.plist
+*.hprof
+
+# Sign-in wall covers for personal builds (see the README there).
+/ui/kit/src/commonMain/composeResources/files/wall/*
+!/ui/kit/src/commonMain/composeResources/files/wall/README.md

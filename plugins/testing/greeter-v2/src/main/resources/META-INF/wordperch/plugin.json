@@ -1,0 +1,9 @@
+{
+  "id": "fixture.greeter",
+  "name": "Greeter",
+  "version": "2.0.0",
+  "api": 1,
+  "main": "fixture.greeter.GreeterPlugin",
+  "description": "A test plugin with an endpoint, a view, storage and a scheduled task.",
+  "permissions": ["storage"]
+}

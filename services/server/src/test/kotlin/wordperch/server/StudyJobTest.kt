@@ -1,5 +1,17 @@
 package wordperch.server
 
+import wordperch.server.assistant.*
+import wordperch.server.content.*
+import wordperch.server.display.*
+import wordperch.server.http.*
+import wordperch.server.install.*
+import wordperch.server.legacy.*
+import wordperch.server.library.*
+import wordperch.server.metadata.*
+import wordperch.server.ops.*
+import wordperch.server.providers.*
+import wordperch.server.reading.*
+import wordperch.server.study.*
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import kotlin.test.Test
@@ -24,7 +36,7 @@ class StudyJobTest {
             val source = installSource(db, 1, "https://fixture.test", null)
             db.createStatement().use {
                 it.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('reader','${source.id}',1,'Reader',X'00',1)")
-                it.execute("INSERT INTO library_series VALUES('book','${source.id}',1)")
+                it.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('book','${source.id}',1)")
                 it.execute("INSERT INTO reading_edition VALUES('edition','book','source','text-v1')")
                 it.execute("INSERT INTO reading_resource VALUES('edition','first.xhtml','The bell rang.','hash')")
             }

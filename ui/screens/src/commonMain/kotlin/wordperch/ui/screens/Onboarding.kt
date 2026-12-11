@@ -1,0 +1,91 @@
+package wordperch.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import wordperch.client.ApiException
+import wordperch.client.PairingCode
+import wordperch.ui.kit.ButtonKind
+import wordperch.ui.kit.WpButton
+import wordperch.ui.kit.WpField
+import wordperch.ui.kit.WpIconView
+import wordperch.ui.kit.WpIcons
+import wordperch.ui.kit.WpText
+import wordperch.ui.kit.wp
+
+/** A centered, scrollable column for the first-run steps. */
+@Composable
+private fun Step(title: String, body: String, content: @Composable () -> Unit) {
+    val s = wp.sizes
+    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = s.spaceMarginX.dp, vertical = s.spaceMarginY.dp), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.widthIn(max = if (wp.isTv) 900.dp else 520.dp).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(s.spaceGapStack.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            WpIconView(WpIcons.bookOpen, if (wp.isTv) 56f else 40f, wp.colors.text2)
+            WpText(title, s.typePageTitleSize, wp.colors.text1, Modifier.semantics { heading() }, weight = FontWeight.Bold, align = TextAlign.Center)
+            WpText(body, s.typeBodySize, wp.colors.text3, align = TextAlign.Center)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun Problem(message: String?) {
+    if (message != null) {
+        WpText(message, wp.sizes.typeSmallSize, wp.colors.error, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, align = TextAlign.Center)
+    }
+}
+
+@Composable
+fun ConnectScreen(model: AppModel) {
+    val address = rememberTextFieldState(model.server.orEmpty())
+    var problem by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val focus = remember { FocusRequester() }
+    val go = {
+        if (!busy) scope.launch {
+            busy = true
+            problem = model.connect(address.text.toString())
+            busy = false
+        }
+    }
+    Step("Connect to your server", "WordPerch reads from your own server, the one you set up. Enter the address you use in the browser.") {
+        WpField(address, "books.example.com", Modifier.fillMaxWidth().focusRequester(focus), icon = WpIcons.server, keyboard = KeyboardType.Uri, onDone = { go() })
+        Problem(problem)
+        WpButton(if (busy) "Connecting…" else "Continue", { go() }, Modifier.fillMaxWidth(), enabled = !busy)
+    }
+    // On a phone the keyboard opens ready to type; on TV the remote reaches the field first.
+    LaunchedEffect(Unit) { if (!model.isTv) focus.requestFocus() }
+}

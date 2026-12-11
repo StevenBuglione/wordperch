@@ -365,7 +365,7 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
         "WORDPERCH_ALLOW_READER_ADMISSION": "false",
         "WORDPERCH_CATALOG_PAGE_SIZE": "1",
         "WORDPERCH_BASE_PATH": "/private",
-        "WORDPERCH_WEB_DIR": str(ROOT / "dist-server"),
+        "WORDPERCH_WEB_DIR": str(ROOT / "apps/web-kmp/build/dist/wasmJs/productionExecutable"),
         "WORDPERCH_BIND_ADDRESS": "127.0.0.1",
         "WORDPERCH_PORT": str(port),
         "WORDPERCH_LOCAL_PORT": str(port),

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The window matches the kit's dark canvas so launch shows no flash before Compose draws. -->
+    <style name="Theme.WordPerch" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/canvas</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <color name="canvas">#0A0A0B</color>
+    <color name="icon_background">#0A0A0B</color>
+    <color name="icon_ink">#F5F5F7</color>
+</resources>

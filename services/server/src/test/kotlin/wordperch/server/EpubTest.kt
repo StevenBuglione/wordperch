@@ -1,5 +1,17 @@
 package wordperch.server
 
+import wordperch.server.assistant.*
+import wordperch.server.content.*
+import wordperch.server.display.*
+import wordperch.server.http.*
+import wordperch.server.install.*
+import wordperch.server.legacy.*
+import wordperch.server.library.*
+import wordperch.server.metadata.*
+import wordperch.server.ops.*
+import wordperch.server.providers.*
+import wordperch.server.reading.*
+import wordperch.server.study.*
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -60,5 +72,18 @@ class EpubTest {
         assertEquals("invalid_epub", assertFailsWith<ReaderFailure> { Epub.read(external) }.reason)
         val encrypted = archive("encrypted.epub", mapOf("META-INF/encryption.xml" to "<encryption />"))
         assertEquals("unsupported_epub_encryption", assertFailsWith<ReaderFailure> { Epub.read(encrypted) }.reason)
+
+        // Real books leave brackets and spaces unescaped in their hrefs; those still open, and traversal still doesn't.
+        fun book(name: String, href: String, entry: String) = archive(name, mapOf(
+            "META-INF/container.xml" to """<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles>
+                <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>""",
+            "OEBPS/content.opf" to """<package xmlns="http://www.idpf.org/2007/opf" version="2.0"><metadata/>
+                <manifest><item id="a" href="$href" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/></spine></package>""",
+            entry to "<html><body><p>Paul stood at the window.</p></body></html>",
+        ))
+        val bracketed = Epub.read(book("bracketed.epub", "Herbert,Frank-[Dune-1] part 1.html", "OEBPS/Herbert,Frank-[Dune-1] part 1.html"))
+        assertEquals("Paul stood at the window.", bracketed.single().text.trim())
+        val climbing = book("climbing.epub", "../[x].html", "[x].html")
+        assertEquals("invalid_epub", assertFailsWith<ReaderFailure> { Epub.read(climbing) }.reason)
     }
 }

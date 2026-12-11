@@ -1,5 +1,17 @@
 package wordperch.server
 
+import wordperch.server.assistant.*
+import wordperch.server.content.*
+import wordperch.server.display.*
+import wordperch.server.http.*
+import wordperch.server.install.*
+import wordperch.server.legacy.*
+import wordperch.server.library.*
+import wordperch.server.metadata.*
+import wordperch.server.ops.*
+import wordperch.server.providers.*
+import wordperch.server.reading.*
+import wordperch.server.study.*
 import org.flywaydb.core.Flyway
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
@@ -28,9 +40,9 @@ class LibrarySourceTest {
                 it.execute("INSERT INTO library_connection VALUES(1,'source','https://old.test')")
                 it.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('reader','source',1,'Reader',X'00',1)")
                 it.execute("INSERT INTO reader_session VALUES(X'01','reader',1000)")
-                it.execute("INSERT INTO library_series VALUES('title','source',1)")
+                it.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('title','source',1)")
                 it.execute("INSERT INTO reading_edition VALUES('edition','title','digest','epub-text-v1')")
-                it.execute("INSERT INTO reading_checkpoint VALUES('reader','edition','chapter.xhtml',4,1)")
+                it.execute("INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision) VALUES('reader','edition','chapter.xhtml',4,1)")
             }
         }
         val upgraded = Store(state, assets)
@@ -54,7 +66,7 @@ class LibrarySourceTest {
             assertEquals(next, activeSource(db))
             assertEquals(2, next.generation)
             assertFalse(sourceIsActive(db, "source"))
-            assertEquals(Checkpoint("chapter.xhtml", 4, 1), checkpoint(db, "reader", "edition"))
+            assertEquals(Checkpoint("chapter.xhtml", 4, 1), checkpoint(db, "reader", "edition")?.copy(savedAt = null))
             db.createStatement().use {
                 it.executeQuery("PRAGMA foreign_key_check").use { rows -> assertFalse(rows.next()) }
                 it.executeQuery("SELECT 1 FROM reader_session").use { rows -> assertFalse(rows.next()) }

@@ -1,5 +1,17 @@
 package wordperch.server
 
+import wordperch.server.assistant.*
+import wordperch.server.content.*
+import wordperch.server.display.*
+import wordperch.server.http.*
+import wordperch.server.install.*
+import wordperch.server.legacy.*
+import wordperch.server.library.*
+import wordperch.server.metadata.*
+import wordperch.server.ops.*
+import wordperch.server.providers.*
+import wordperch.server.reading.*
+import wordperch.server.study.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.junit.Assume.assumeTrue
@@ -38,7 +50,7 @@ class ReadingLoadTest {
         store.transaction { db ->
             val source = installSource(db, 1, "https://fixtures.example", null)
             db.createStatement().use { statement ->
-                statement.execute("INSERT INTO library_series VALUES('load-book','${source.id}',1)")
+                statement.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('load-book','${source.id}',1)")
                 statement.execute("INSERT INTO reading_edition VALUES('$edition','load-book','source','text-v1')")
                 statement.execute("INSERT INTO reading_resource VALUES('$edition','$href','${"A red bird flew home. ".repeat(10_000)}','digest')")
                 readers.forEachIndexed { index, reader ->
