@@ -39,6 +39,27 @@ kotlin {
     }
 }
 
+// WebKit 329421 / CMP-10986. In a JS tail call from Kotlin/Wasm to Skia/Wasm,
+// Safari can pass zero for floating point arguments. A try block keeps this
+// bridge frame alive, including after webpack minifies the production bundle.
+// Only touch the unpacked build copy. Recheck on a Skiko or compiler upgrade.
+tasks.matching { it.name == "unpackSkikoRuntimeForWasmJs" }.configureEach {
+    val bridge = layout.buildDirectory.file("compose/skiko-wasmJs-runtime/skiko.mjs")
+    doLast {
+        val file = bridge.get().asFile
+        val source = file.readText()
+        val wrapper = Regex("""(?m)^export let (\w+) = \(\.\.\.a\) => (\(\1 = loadedWasm\._\["\1"\]\)\(\.\.\.a\))$""")
+        val count = wrapper.findAll(source).count()
+        check(count > 0 && count == source.lineSequence().count { it.startsWith("export let ") && "loadedWasm._[" in it }) {
+            "Skiko wrapper format changed. Review the WebKit 329421 workaround."
+        }
+        file.writeText(wrapper.replace(source) { match ->
+            val (symbol, call) = match.destructured
+            """export let $symbol = (...a) => { try { return $call } catch (error) { throw error } }"""
+        })
+    }
+}
+
 // The server sends these .gz copies to browsers that accept gzip: the wasm shrinks to about a third.
 tasks.named("wasmJsBrowserDistribution") {
     doLast {
@@ -71,8 +92,14 @@ tasks.register("verifyWebDistribution") {
         }
         val wasm = root.listFiles().orEmpty().filter { it.extension == "wasm" }
         check(wasm.isNotEmpty()) { "No WebAssembly modules in $root" }
-        check(("wpReview" in loader.readText()) == approval)
-        check(("wpVoice" in loader.readText()) == voiceLab)
+        val bundle = loader.readText()
+        check(("wpReview" in bundle) == approval)
+        check(("wpVoice" in bundle) == voiceLab)
+        val calls = Regex("""=loadedWasm\._\.\w+\)\(\.\.\.""").findAll(bundle).count()
+        val guarded = Regex("""try\{return\(\w+=loadedWasm\._\.\w+\)\(\.\.\.""").findAll(bundle).count()
+        check(calls > 0 && guarded == calls) {
+            "Only $guarded of $calls Skiko calls protected against WebKit 329421. Review generated JavaScript."
+        }
         for (module in wasm) {
             val header = module.inputStream().use { it.readNBytes(8) }
             check(header.contentEquals(byteArrayOf(0, 97, 115, 109, 1, 0, 0, 0))) { "Invalid WebAssembly module: ${module.name}" }
