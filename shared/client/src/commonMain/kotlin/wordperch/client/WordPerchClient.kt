@@ -1,6 +1,7 @@
 package wordperch.client
 
 import wordperch.study.*
+import wordperch.reader.WordRequest
 import io.ktor.utils.io.readUTF8Line
 import io.ktor.client.plugins.timeout
 import io.ktor.client.statement.bodyAsChannel
@@ -455,14 +456,18 @@ class WordPerchClient(
             parameter("scope", scope); href?.let { parameter("href", it) }; from?.let { parameter("from", it) }; to?.let { parameter("to", it) }
         }.ok()
     /** One person or place in X-Ray; [describe] asks the server's AI who they are so far, which takes longer. */
-    suspend fun xrayPerson(bookId: String, name: String, describe: Boolean = false, display: Boolean = false): XrayPerson =
+    suspend fun xrayPerson(bookId: String, name: String, display: Boolean = false): XrayPerson =
         http.get("api/v2/${if (display) "display/" else ""}books/$bookId/xray/person") {
-            parameter("name", name); if (describe) parameter("describe", "true")
+            parameter("name", name)
         }.ok()
-    /** Defines a word picked in a book, translates it when [translateTo] is set, and finds it in what's been read. */
-    suspend fun lookUpWord(bookId: String, word: String, sentence: String?, translateTo: String? = null, define: Boolean = true, choice: String? = null): WordLookup =
+    suspend fun describePerson(bookId: String, request: XrayDescription, display: Boolean = false): XrayPerson =
+        http.post("api/v2/${if (display) "display/" else ""}books/$bookId/xray/person") {
+            mutation(); contentType(ContentType.Application.Json); setBody(request)
+        }.ok()
+    /** Defines a word picked in a book, translates it on request, and finds it in what's been read. */
+    suspend fun lookUpWord(bookId: String, request: WordRequest): WordLookup =
         http.post("api/v2/books/$bookId/word") {
-            mutation(); contentType(ContentType.Application.Json); setBody(WordRequest(word, sentence, translateTo, define, choice))
+            mutation(); contentType(ContentType.Application.Json); setBody(request)
         }.ok()
     suspend fun prepare(bookId: String): ReadingCopy = http.post("api/v2/books/$bookId/prepare") { mutation() }.ok()
     suspend fun manifest(edition: String): ReadingManifest = http.get("api/v2/editions/$edition/manifest").ok()

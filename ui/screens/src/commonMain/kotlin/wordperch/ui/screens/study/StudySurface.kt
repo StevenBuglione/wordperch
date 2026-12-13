@@ -355,7 +355,7 @@ private fun StudyStory(
         ?.let { it until it + current.text.length } else null
     val speaker = model.platform.speaker?.takeUnless { it.unavailable }
     var playing by remember(page) { mutableStateOf(false) }
-    var word by remember { mutableStateOf<IntRange?>(null) }
+    var word by remember(page) { mutableStateOf<IntRange?>(null) }
     val focus = remember { FocusRequester() }
     val store = model.platform.store
     LaunchedEffect(page, playing) {

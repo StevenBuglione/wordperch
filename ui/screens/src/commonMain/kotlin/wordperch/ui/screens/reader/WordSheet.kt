@@ -3,6 +3,12 @@ package wordperch.ui.screens.reader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -26,6 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import wordperch.reader.WordLocation
+import wordperch.reader.WordRequest
 import wordperch.client.WordLookup
 import wordperch.client.WordPerchClient
 import wordperch.ui.kit.ButtonKind
@@ -43,25 +54,8 @@ import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Skeletons
 import wordperch.ui.screens.failure
 
-/** A word a long press picked: the word, the sentence it sits in, and where it is in the book. */
-internal class PickedWord(val word: String, val sentence: String, val href: String, val start: Int, val end: Int)
-
-/** The word under [at] in [text], with the sentence around it; null when [at] isn't on a word. */
-internal fun wordAt(text: String, at: Int): Pair<IntRange, IntRange>? {
-    if (text.isEmpty()) return null
-    val i = at.coerceIn(0, text.length - 1)
-    fun inWord(ch: Char) = ch.isLetterOrDigit() || ch == '\'' || ch == '’' || ch == '-'
-    if (!text[i].isLetter()) return null
-    var a = i; var b = i
-    while (a > 0 && inWord(text[a - 1])) a--
-    while (b < text.length - 1 && inWord(text[b + 1])) b++
-    // Quotes and dashes around a word aren't part of it.
-    while (a < b && !text[a].isLetter()) a++
-    while (b > a && !text[b].isLetter()) b--
-    val s = text.lastIndexOfAny(charArrayOf('.', '!', '?', '\n'), (a - 1).coerceAtLeast(0)).let { if (it < 0 || it >= a) 0 else it + 1 }
-    val e = text.indexOfAny(charArrayOf('.', '!', '?', '\n'), b).let { if (it < 0) text.length - 1 else it }
-    return (a..b) to (s..e)
-}
+/** A long press selects the resource coordinates. The server resolves the sentence. */
+internal class PickedWord(val word: String, val href: String, val start: Int, val end: Int)
 
 /** The languages a word can be translated into, as the server lists them. */
 private val languages = listOf(
@@ -77,7 +71,7 @@ private const val LANGUAGE_KEY = "reader.translateTo"
  */
 @Composable
 internal fun WordSheet(
-    model: AppModel, client: WordPerchClient, bookId: String, title: String, picked: PickedWord, highlightLabel: String,
+    model: AppModel, client: WordPerchClient, bookId: String, edition: String, picked: PickedWord, highlightLabel: String,
     onHighlight: () -> Unit, onSave: (WordLookup?) -> Unit, onJump: (href: String, offset: Int) -> Unit,
 ) {
     val c = wp.colors
@@ -86,61 +80,99 @@ internal fun WordSheet(
     var found by remember(picked) { mutableStateOf<WordLookup?>(null) }
     var failed by remember(picked) { mutableStateOf<String?>(null) }
     var language by remember { mutableStateOf(store.get(LANGUAGE_KEY)?.takeIf { code -> languages.any { it.first == code } }) }
-    var translated by remember(picked) { mutableStateOf<WordLookup?>(null) }
-    var translating by remember(picked) { mutableStateOf(false) }
-    LaunchedEffect(picked) {
-        runCatching { client.lookUpWord(bookId, picked.word, picked.sentence) }
-            .onSuccess { found = it }.onFailure { failed = failure(it).message }
+    val location = remember(picked, edition) { WordLocation(edition, picked.href, picked.start, picked.end) }
+    var translated by remember(picked, language) { mutableStateOf<WordLookup?>(null) }
+    var translateFailure by remember(picked, language) { mutableStateOf<String?>(null) }
+    var retry by remember(picked, language) { mutableIntStateOf(0) }
+    LaunchedEffect(location, client) {
+        try {
+            val result = client.lookUpWord(bookId, WordRequest(picked.word, location = location, operationId = operationUuid()))
+            currentCoroutineContext().ensureActive()
+            found = result
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) { failed = failure(e).message }
     }
-    LaunchedEffect(picked, language, tab) {
+    LaunchedEffect(location, client, language, tab, retry) {
         val to = language ?: return@LaunchedEffect
-        if (tab != 1 || translated?.translateTo == to) return@LaunchedEffect
-        translating = true
-        runCatching { client.lookUpWord(bookId, picked.word, picked.sentence, translateTo = to, define = false) }
-            .onSuccess { translated = it }.onFailure { failed = failure(it).message }
-        translating = false
+        if (tab != 1 || translated != null || translateFailure != null) return@LaunchedEffect
+        try {
+            val result = client.lookUpWord(bookId, WordRequest(picked.word, translateTo = to, define = false,
+                location = location, operationId = operationUuid()))
+            currentCoroutineContext().ensureActive()
+            translated = result
+        } catch (e: CancellationException) {
+            translateFailure = "Translation stopped."
+            throw e
+        } catch (e: Exception) { translateFailure = failure(e).message }
     }
+    val focus = LocalFocusManager.current
+    val scroll = rememberScrollState()
+    LaunchedEffect(tab, language, translated, translateFailure) { scroll.scrollTo(0) }
     WpSheet(picked.word, Modifier.then(if (wp.isPhone) Modifier.fillMaxWidth() else Modifier.width(440.dp)).heightIn(max = 600.dp)) {
-        WpSegmented(listOf("Define", "Translate", "In this book"), tab, { tab = it }, Modifier.fillMaxWidth())
-        Column(Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 300.dp).verticalScroll(rememberScrollState()),
+        WpSegmented(listOf("Define", "Translate", "In this book"), tab, { focus.clearFocus(); tab = it }, Modifier.fillMaxWidth())
+        Column(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(min = 120.dp, max = 300.dp).verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val f = found
             when {
-                failed != null && f == null -> WpText("Couldn't look this up. $failed", 15f, c.text2, lineHeight = 1.45f)
+                failed != null && f == null && tab != 1 -> WpText("Couldn't look this up. $failed", 15f, c.text2, lineHeight = 1.45f)
                 tab == 0 -> if (f == null) Skeletons(2) else if (f.definition != null) {
                     f.partOfSpeech?.let { WpText(it, 14f, c.text3, italic = true, book = true) }
-                    WpText(f.definition.orEmpty(), 18f, c.text1, book = true, lineHeight = 1.45f)
-                    WpText(if (f.definedBy == "dictionary") "From your server's dictionary." else "Written by your server's AI, from this word and its sentence only.",
+                    WpText(f.definition.orEmpty(), 18f, c.text1, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, book = true, lineHeight = 1.45f)
+                    WpText(if (f.definedBy == "dictionary") "Server dictionary" else "Defined by your server’s AI",
                         13f, c.text3, lineHeight = 1.4f)
                 } else WpText(f.defineReason ?: "No definition for this word.", 15f, c.text2, lineHeight = 1.45f)
                 tab == 1 -> {
                     val search = rememberTextFieldState()
                     val term = search.text.toString().trim()
                     val options = languages.filter { it.second.contains(term, true) || it.first.equals(term, true) }
-                    WpText(language?.let { code -> "Translate into " + languages.first { it.first == code }.second }
-                        ?: "Choose a language", 15f, c.text2, weight = FontWeight.SemiBold)
-                    val t = translated
-                    when {
-                        language == null -> WpText("Pick a language. This device remembers it.", 15f, c.text2)
-                        translating || t == null -> Skeletons(2)
-                        t.translation != null -> {
-                            WpText(t.translation.orEmpty(), 22f, c.text1, book = true, weight = FontWeight.Medium)
-                            t.sentenceTranslation?.let { s ->
-                                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                                    Box(Modifier.width(2.dp).fillMaxHeight().background(c.text4))
-                                    WpText(s, 15f, c.text2, Modifier.padding(start = 10.dp), book = true, italic = true, lineHeight = 1.45f)
-                                }
+                    val result: @Composable () -> Unit = {
+                        WpText(language?.let { code -> "Translate into " + languages.first { it.first == code }.second }
+                            ?: "Choose a language", 15f, c.text2, weight = FontWeight.SemiBold)
+                        val t = translated
+                        when {
+                            language == null -> WpText("Pick a language. This device remembers it.", 15f, c.text2)
+                            translateFailure != null -> {
+                                WpText(translateFailure.orEmpty(), 15f, c.text2)
+                                WpButton("Try again", { translateFailure = null; retry++ }, kind = ButtonKind.SECONDARY, compact = true)
                             }
-                            WpText("Translated by your server's AI, from this word and its sentence only.", 13f, c.text3, lineHeight = 1.4f)
+                            t == null -> Skeletons(2)
+                            t.translation != null -> {
+                                WpText(t.translation.orEmpty(), 22f, c.text1, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, book = true, weight = FontWeight.Medium)
+                                t.sentenceTranslation?.let { s ->
+                                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                                        Box(Modifier.width(2.dp).fillMaxHeight().background(c.text4))
+                                        WpText(s, 15f, c.text2, Modifier.padding(start = 10.dp), book = true, italic = true, lineHeight = 1.45f)
+                                    }
+                                }
+                                WpText("Translated by your server’s AI", 13f, c.text3, lineHeight = 1.4f)
+                            }
+                            else -> WpText(t.translateReason ?: "This word couldn't be translated.", 15f, c.text2, lineHeight = 1.45f)
                         }
-                        else -> WpText(t.translateReason ?: "This word couldn't be translated.", 15f, c.text2, lineHeight = 1.45f)
                     }
-                    WpField(search, "Find a language", Modifier.fillMaxWidth())
-                    if (options.isEmpty()) WpText("No matching language", 15f, c.text2)
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        options.forEach { (code, name) ->
-                            WpChip(name, language == code, { language = code; store.put(LANGUAGE_KEY, code) })
+                    val choose: @Composable () -> Unit = {
+                        WpField(search, "Find a language", Modifier.fillMaxWidth())
+                        if (options.isEmpty()) WpText("No matching language", 15f, c.text2)
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            options.forEach { (code, name) ->
+                                WpChip(name, language == code, {
+                                    focus.clearFocus()
+                                    search.setTextAndPlaceCursorAtEnd("")
+                                    language = code
+                                    store.put(LANGUAGE_KEY, code)
+                                })
+                            }
+                        }
+                    }
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        if (maxWidth >= 560.dp) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { result() }
+                                Column(Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(8.dp)) { choose() }
+                            }
+                        } else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            result()
+                            choose()
                         }
                     }
                 }
@@ -160,10 +192,12 @@ internal fun WordSheet(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-            WpButton("Ask", { model.ask("What does “${picked.word}” mean here?", bookId) }, kind = ButtonKind.DIMMED, icon = WpIcons.sparkles, compact = true)
-            WpButton("Save word", { onSave(found) }, kind = ButtonKind.SECONDARY, icon = WpIcons.bookmark, compact = true)
-            WpButton(highlightLabel, onHighlight, icon = WpIcons.highlighter, compact = true)
+        val tight = wp.isPhone
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            WpButton("Ask", { model.ask("What does “${picked.word}” mean here?", bookId) }, kind = ButtonKind.SECONDARY, icon = if (tight) null else WpIcons.sparkles, compact = true)
+            WpButton("Save word", { onSave(found) }, kind = ButtonKind.SECONDARY, icon = if (tight) null else WpIcons.bookmark, compact = true)
+            WpButton(highlightLabel, onHighlight, icon = if (tight) null else WpIcons.highlighter, compact = true)
         }
     }
 }

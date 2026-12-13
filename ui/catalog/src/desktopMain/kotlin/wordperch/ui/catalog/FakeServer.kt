@@ -397,6 +397,41 @@ class FakeServer(
             path.endsWith("/marks") -> ok("""{"finished":false,"hidden":false,"next":false}""")
             path.endsWith("/detail") -> ok(detail(id!!, tv))
             path.endsWith("/prepare") -> ok("""{"editionId":"e$id","title":"${fixture.book(id!!).title}","sourceSha256":"x","textVersion":"1"}""")
+            path.endsWith("/xray/person") -> {
+                val offer = XrayOffer("Sample", "fixture-only")
+                val person = wordperch.client.XrayPerson("Mara", "person", chapter, 1, chapter,
+                    chapters = List(chapter) { if (it == chapter - 1) 1 else 0 },
+                    moments = listOf(wordperch.client.XrayMoment(chapter, chapterText.first(), "c$chapter.xhtml", 0, chapterText.first().length)))
+                if (request.method == io.ktor.http.HttpMethod.Get) {
+                    check(request.url.parameters["describe"] == null)
+                    ok(json.encodeToString(person.copy(offer = offer)))
+                } else {
+                    val input = json.decodeFromString<XrayDescription>(request.body.toByteArray().decodeToString())
+                    check(input.name == person.name && input.offer == offer && input.operationId.isNotBlank())
+                    ok(json.encodeToString(person.copy(about = wordperch.client.AskAnswer(
+                        "Who is Mara?", title = "Mara", because = "Mara left her key with Jory.", written = true))))
+                }
+            }
+            path.endsWith("/word") -> {
+                val input = json.decodeFromString<wordperch.reader.WordRequest>(request.body.toByteArray().decodeToString())
+                val selected = checkNotNull(input.location)
+                check(input.operationId != null && input.sentence == null && input.word == "lantern")
+                check(selected.edition == "e$id" && selected.href == "c$chapter.xhtml")
+                check(chapterText.first().substring(selected.start, selected.end) == input.word)
+                ok(buildJsonObject {
+                    put("word", input.word)
+                    if (input.define) {
+                        put("partOfSpeech", "noun")
+                        put("definition", "A light with a protective case.")
+                        put("definedBy", "dictionary")
+                    } else {
+                        check(input.translateTo == "es")
+                        put("translateTo", "es")
+                        put("translation", "farol")
+                        put("sentenceTranslation", "El farol colgaba sobre la puerta.")
+                    }
+                })
+            }
             path.endsWith("/manifest") -> ok(buildJsonObject {
                 put("editionId", "e${current().id}"); put("sourceSha256", "x"); put("textVersion", "1")
                 put("blocks", JsonArray(chapterText.indices.map { i ->

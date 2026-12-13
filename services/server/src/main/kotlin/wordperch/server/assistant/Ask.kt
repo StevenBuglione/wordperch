@@ -67,7 +67,7 @@ internal fun AskPassage.cites(path: String, from: Int, to: Int, quote: String): 
         quote.isNotBlank() && !quote.first().isLowSurrogate() && !quote.last().isHighSurrogate() &&
         text.startsWith(quote, from - start)
 
-internal class AskScope(val upTo: Int?, val passages: List<AskPassage>, val notes: List<ReaderNote>)
+internal class AskScope(val upTo: Int?, val passages: List<AskPassage>, val notes: List<ReaderNote>, val edition: String? = null)
 
 private val askStopwords = setOf(
     "the", "who", "whom", "whose", "what", "when", "where", "why", "how", "about", "does", "did", "was", "were", "are",
@@ -105,13 +105,13 @@ internal fun askScope(db: Connection, principal: String, editionId: String, book
     // A book Kavita has as finished has been read to its end.
     val checkpoint = place?.let { it.href to if (it.whole) Int.MAX_VALUE else it.offset }
     val notes = ReaderNoteStore.forBook(db, principal, bookId)
-    if (checkpoint == null) return AskScope(null, emptyList(), emptyList())
+    if (checkpoint == null) return AskScope(null, emptyList(), emptyList(), editionId)
     val sections = ArrayList<Pair<String, String>>()
     db.prepareStatement("SELECT href, text FROM reading_resource WHERE edition_id=? ORDER BY rowid").use {
         it.setString(1, editionId)
         it.executeQuery().use { rs -> while (rs.next()) sections.add(rs.getString(1) to rs.getString(2)) }
     }
-    if (sections.none { it.first == checkpoint.first }) return AskScope(null, emptyList(), emptyList())
+    if (sections.none { it.first == checkpoint.first }) return AskScope(null, emptyList(), emptyList(), editionId)
     val blocks = HashMap<String, MutableList<Pair<Int, Int>>>()
     db.prepareStatement("SELECT href, start_utf16, end_utf16 FROM reading_block WHERE edition_id=? ORDER BY spine_index, start_utf16").use {
         it.setString(1, editionId)
@@ -147,7 +147,7 @@ internal fun askScope(db: Connection, principal: String, editionId: String, book
         val from = n.start + selected.indexOf(n.quote)
         n.copy(start = from, end = from + n.quote.length)
     }
-    return AskScope(upTo, passages, inScope)
+    return AskScope(upTo, passages, inScope, editionId)
 }
 
 private fun paragraphsOf(text: String): List<Pair<Int, Int>> {

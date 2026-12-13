@@ -4523,6 +4523,7 @@
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
@@ -4594,6 +4595,8 @@
           },
           {
             "name": "describe",
+            "deprecated": true,
+            "description": "Ignored. Browsing returns mentions and any available model offer without generating a description.",
             "in": "query",
             "required": false,
             "schema": {"type": "boolean"}
@@ -4607,6 +4610,27 @@
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "readerRequestXrayDescription",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XrayDescription"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The person or place with verified details when available",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XrayPerson"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
@@ -4678,6 +4702,8 @@
           },
           {
             "name": "describe",
+            "deprecated": true,
+            "description": "Ignored. Browsing returns mentions and any available model offer without generating a description.",
             "in": "query",
             "required": false,
             "schema": {"type": "boolean"}
@@ -4691,6 +4717,27 @@
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "displayRequestXrayDescription",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XrayDescription"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The person or place with verified details when available",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XrayPerson"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
@@ -9116,12 +9163,28 @@
           "rating": {"type": ["string", "null"], "description": "loved, liked or not; an empty string clears it."}
         }
       },
+      "WordLocation": {
+        "type": "object",
+        "description": "Half-open UTF-16 offsets in the original resource, verified inside confirmed reading progress.",
+        "required": ["edition", "href", "start", "end"],
+        "properties": {
+          "edition": {"type": "string"},
+          "href": {"type": "string"},
+          "start": {"type": "integer", "minimum": 0},
+          "end": {"type": "integer", "minimum": 1}
+        }
+      },
       "WordRequest": {
         "type": "object",
         "required": [
           "word"
         ],
         "properties": {
+          "location": {
+            "description": "New readers supply a location and operationId and omit sentence.",
+            "oneOf": [{"$ref": "#/components/schemas/WordLocation"}, {"type": "null"}]
+          },
+          "operationId": {"type": ["string", "null"], "format": "uuid"},
           "choice": {
             "type": [
               "string",
@@ -9132,6 +9195,8 @@
             "type": "string"
           },
           "sentence": {
+            "deprecated": true,
+            "description": "Legacy sentence hint. A model receives only text matched to the reader’s confirmed source.",
             "type": [
               "string",
               "null"
@@ -9225,6 +9290,23 @@
           "end": {"type": "integer"}
         }
       },
+      "XrayOffer": {
+        "type": "object",
+        "required": ["model", "proof"],
+        "properties": {
+          "model": {"type": "string"},
+          "proof": {"type": "string", "description": "Opaque proof of the current session, book, reading scope and granted profile."}
+        }
+      },
+      "XrayDescription": {
+        "type": "object",
+        "required": ["name", "offer", "operationId"],
+        "properties": {
+          "name": {"type": "string"},
+          "offer": {"$ref": "#/components/schemas/XrayOffer"},
+          "operationId": {"type": "string", "format": "uuid"}
+        }
+      },
       "XrayPerson": {
         "type": "object",
         "required": ["name", "kind"],
@@ -9246,6 +9328,7 @@
             "type": "array",
             "items": {"$ref": "#/components/schemas/XrayMoment"}
           },
+          "offer": {"oneOf": [{"$ref": "#/components/schemas/XrayOffer"}, {"type": "null"}]},
           "about": {"oneOf": [{"$ref": "#/components/schemas/AskAnswer"}, {"type": "null"}]}
         }
       },

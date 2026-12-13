@@ -101,6 +101,22 @@ Choose the appropriate launcher per session. Use the synthetic fixture for conne
 
 Compare before and after, record each defect, fix it and recapture the affected flow plus adjacent states. Use the [prior study review](https://github.com/StevenBuglione/wordperch/blob/f86a1a24c88119d4d1da02a0d471597c9531cca4/docs/tv-redesign/premium-reader.md#study-review-december-12) as a reference. Record scene omissions and their reason. No blocked action, unreadable text, clipped control or focus trap passes.
 
+### Reading task boundaries
+
+These checks use fictional text and simulated accounts. Household model tests use a counting HTTP transport on loopback. Personal inference remains gated separately. All tasks keep the server’s reader and book access checks.
+
+| Task | Input and destination | Recovery and verification |
+| --- | --- | --- |
+| Ask | The question, optional prior question and passages up to confirmed progress. Built views can use the source alone. A granted server profile can write an answer. Private note text is excluded from the model prompt. | [Ask tests](../../../services/server/src/test/kotlin/wordperch/server/AskTest.kt) discard unsupported claims, layouts and instruction echoes. [Access tests](../../../services/server/src/test/kotlin/wordperch/server/IntelligenceAccessTest.kt) revoke the grant in flight. |
+| Define and Translate | Reader selection in the authorized edition. A server dictionary can define without a model. Only a verified word and its sentence go to the granted server profile, plus a fixed target language for translation. | [Word tests](../../../services/server/src/test/kotlin/wordperch/server/WordLookupTest.kt) cover repeated words, partial tokens, stale editions, mismatched sentences and clipped reading progress. Access tests repeat a request across restart and revoke a translation in flight. The display has no word route. |
+| X-Ray | Source-only index and mentions. An explicit request for a recognized person or place uses the offered household model and eligible passages only. | [Reader and display route tests](../../../services/server/src/test/kotlin/wordperch/server/PreparedStudyTest.kt) check origin, session, subject, model and duplicate delivery. Access tests cover regrant and mid-request revocation. |
+| Explain, Recap and Quiz | A placed quote or passages up to confirmed progress. Source-only and granted server models use the prepared task protocol. The connector preview only supports its named sample. | [Evidence and grading](../../../services/server/src/test/kotlin/wordperch/server/ReadingStudyTest.kt) cover an exact answer key and complete frames. [Client tests](../../../shared/client/src/commonTest/kotlin/wordperch/client/StudyClientTest.kt) rejoin interrupted streams with the same identifiers. [Resume checks](#resume-and-reopen) verify the original round and preserve grades. |
+| Narration | Reading aloud uses the selected device voice after Play or Listen. | [Speaker tests](../../../ui/screens/src/commonTest/kotlin/wordperch/ui/screens/SpeakerTest.kt) simulate late and malformed ranges after cancellation and completion. Physical device audio is separate. |
+
+On December 13 the production Kotlin/Wasm reader in Chromium 156 used a second session after the simulated connector was removed. A long press on a saved citation and an explicit translation sent two different operation IDs with the same verified location and no sentence. Switching tabs sent nothing else. One earlier loopback rehearsal returned HTTP 503 during citation restore, before word selection. The isolated repeat passed without automatic retries. The cause of that single failure is unconfirmed.
+
+The Android debug app built. The desktop Compose catalog used synthetic fixtures for Define and Translate on phones in both orientations, tablet and web, plus X-Ray browsing and an explicit description on those layouts and TV. These checks do not qualify a personal provider or physical hardware.
+
 ### Scheduled work after revocation
 
 Run `tools/dev/gradlew :services:server:test --tests '*BackgroundIntelligenceTest' --tests '*EnrichmentWorkflowTest'` with the test fixtures only. December 13 verification used a generated two-chapter EPUB, two readers, temporary SQLite files and loopback HTTP servers for Kavita and a counting provider.

@@ -1,5 +1,6 @@
 package wordperch.server.assistant
 
+import wordperch.reader.WordRequest
 import kotlinx.serialization.Serializable
 import java.nio.file.Files
 import java.nio.file.Path
@@ -12,17 +13,6 @@ import java.nio.file.Path
  * from the server's local model. A translation needs the local model. Only the word and the sentence
  * it sits in are given to the model. "In this book so far" reads only the reader's confirmed range.
  */
-@Serializable internal data class WordRequest(
-    val word: String,
-    /** The sentence the word was picked in, so the model can tell which sense is meant. */
-    val sentence: String? = null,
-    /** A language code from [translationLanguages]; when set, the word is translated as well. */
-    val translateTo: String? = null,
-    /** False when only the translation is wanted, as when the reader picks another language. */
-    val define: Boolean = true,
-    val choice: String? = null,
-)
-
 @Serializable internal data class WordMoment(val chapter: Int, val quote: String, val href: String, val start: Int, val end: Int)
 
 @Serializable internal data class WordLookup(
@@ -146,6 +136,37 @@ private fun tidy(s: String, max: Int): String? =
         if (it.length <= max) it else it.take(max - 1).trimEnd() + "…"
     }
 
+private const val missingContext = "This word isn’t in the synced passage yet. Reopen it after your reading position syncs."
+
+/** Only server text inside confirmed reading progress can become model input. */
+private fun confirmedSentence(scope: AskScope, input: WordRequest, word: String): String? {
+    if (scope.upTo == null) return null
+    val at = input.location
+    if (at == null) {
+        // Older readers sent the sentence. Match it exactly, never forward the supplied text.
+        val hint = input.sentence?.trim()?.ifEmpty { null } ?: return word
+        if (hint.length > 400) return null
+        val index = Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(word) + "(?![\\p{L}\\p{N}])").find(hint)?.range?.first ?: return null
+        for (p in scope.passages) {
+            val pos = p.text.indexOf(hint)
+            if (pos < 0) continue
+            val (token, sentence) = wordperch.reader.wordAt(p.text, pos + index) ?: continue
+            val resolved = p.text.substring(sentence).trim()
+            if (p.text.substring(token) == word && resolved == hint) return resolved
+        }
+        return null
+    }
+    if (at.edition != scope.edition || at.start < 0 || at.end <= at.start) return null
+    val p = scope.passages.singleOrNull { it.href == at.href && it.start <= at.start && at.end <= it.end } ?: return null
+    val from = at.start - p.start
+    val to = at.end - p.start
+    if (!wordperch.reader.validOffsets(p.text, from, to)) return null
+    val (token, sentence) = wordperch.reader.wordAt(p.text, from) ?: return null
+    if (token != from until to || p.text.substring(token) != word) return null
+    val text = p.text.substring(sentence).trim().replace(Regex("\\s+"), " ")
+    return if (text.length <= 400) text else word
+}
+
 /** The whole lookup. [model] is the server's local model, when it has one. */
 internal suspend fun lookUpWord(
     scope: AskScope,
@@ -154,31 +175,36 @@ internal suspend fun lookUpWord(
     model: (suspend (word: String, sentence: String, language: String?) -> WordDraft)?,
 ): WordLookup {
     val word = cleanWord(input.word) ?: throw wordperch.server.library.ReaderFailure("invalid_word")
-    val sentence = input.sentence?.replace(Regex("\\s+"), " ")?.trim()?.take(400)?.ifBlank { null } ?: word
+
     val language = input.translateTo?.let { translationLanguages[it] ?: throw wordperch.server.library.ReaderFailure("invalid_word") }
     val (count, first, moments) = if (scope.upTo == null) Triple(0, null, emptyList()) else wordInBook(scope, word)
+    val sentence = if (count == 0 || model == null) null else confirmedSentence(scope, input, word)
     var out = WordLookup(word, upTo = scope.upTo, count = count, firstChapter = first, moments = moments, translateTo = input.translateTo)
 
     val listed = dictionary?.lookUp(word)
     if (input.define) out = if (listed != null) out.copy(partOfSpeech = listed.first.ifBlank { null }, definition = listed.second, definedBy = "dictionary")
     else if (model == null) out.copy(defineReason = "Your server has no dictionary or AI model set up, so it can't define words yet. The owner can add either in the server's settings.")
+    else if (sentence == null) out.copy(defineReason = missingContext)
     else try {
         val d = model(word, sentence, null)
         val definition = tidy(d.definition, 240)
         if (definition == null) out.copy(defineReason = "Your server's AI couldn't define this word.")
         else out.copy(partOfSpeech = tidy(d.partOfSpeech, 20)?.lowercase(), definition = definition, definedBy = "model")
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: wordperch.server.library.ReaderFailure) {
+        if (e.reason in setOf("intelligence_conflict", "provider_grant_required", "sign_in_required", "invalid_question")) throw e
         out.copy(defineReason = if (e.reason == "local_provider_busy") "Your server's AI is busy. Try again in a moment."
             else "Your server's AI isn't answering right now, so it can't define words.")
     }
 
     if (language != null) out = if (model == null) out.copy(translateReason = "Translating needs an AI model on your server. The owner can set one up in the server's settings.")
+    else if (sentence == null) out.copy(translateReason = missingContext)
     else try {
         val t = model(word, sentence, language)
         val translation = tidy(t.translation, 80)
         if (translation == null) out.copy(translateReason = "Your server's AI couldn't translate this word.")
         else out.copy(translation = translation, sentenceTranslation = tidy(t.sentence, 480)?.takeIf { sentence != word })
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: wordperch.server.library.ReaderFailure) {
+        if (e.reason in setOf("intelligence_conflict", "provider_grant_required", "sign_in_required", "invalid_question")) throw e
         out.copy(translateReason = if (e.reason == "local_provider_busy") "Your server's AI is busy. Try again in a moment."
             else "Your server's AI isn't answering right now, so it can't translate.")
     }

@@ -313,6 +313,51 @@ class PreparedStudyTest {
         assertTrue(library.modelUsage(reader).isEmpty())
     }
 
+    @Test fun xrayBrowsingNeverDispatchesAndOnlyTheOfferedSessionCanRequestADescription() = testApplication {
+        val root = directory.root.toPath()
+        IntelligenceFixture(root).use { f ->
+            val origin = "https://books.test"
+            val setup = LibrarySetup(f.store, root.resolve("fixture.tink"), root.resolve("assets"),
+                true, false, 100, null).also { it.load() }
+            application { wordperch(f.store, WebConfig(setOf(origin), "/app", root), setup, f.provider) }
+            f.reply = """{"title":"Mara","facts":["Mara left the old iron key with Jory by the river."]}"""
+            try {
+                for (display in listOf(false, true)) {
+                    val endpoint = (if (display) "/app/api/v2/display" else "/app/api/v2") + "/books/book/xray/person"
+                    val session = if (display) "$displayCookie=${f.tv}" else "$readerCookie=${f.reader}"
+                    suspend fun describe(input: XrayDescription, from: String = origin) = client.post(endpoint) {
+                        header(HttpHeaders.Cookie, session)
+                        header(HttpHeaders.Origin, from)
+                        contentType(ContentType.Application.Json)
+                        setBody(Json.encodeToString(input))
+                    }
+                    val before = f.calls.size
+                    val response = client.get("$endpoint?name=Mara&describe=true") { header(HttpHeaders.Cookie, session) }
+                    assertEquals(HttpStatusCode.OK, response.status)
+                    assertEquals("no-store", response.headers[HttpHeaders.CacheControl])
+                    val entry = Json.decodeFromString<wordperch.server.assistant.XrayPerson>(response.bodyAsText())
+                    val offer = assertNotNull(entry.offer)
+                    assertNull(entry.about)
+                    val input = XrayDescription("Mara", offer, UUID.randomUUID().toString())
+                    assertEquals(HttpStatusCode.Forbidden, describe(input, "https://untrusted.test").status)
+                    assertEquals(HttpStatusCode.Conflict, describe(input.copy(name = "Jory")).status)
+                    assertEquals(HttpStatusCode.Conflict, describe(input.copy(offer = offer.copy(model = "other"))).status)
+                    assertEquals("intelligence_conflict", assertFailsWith<ReaderFailure> {
+                        setup.active!!.xrayPerson(if (display) f.reader else f.tv, !display, "book", "Mara", f.models, input)
+                    }.reason)
+                    assertEquals(before, f.calls.size)
+                    val answer = describe(input)
+                    assertEquals(HttpStatusCode.OK, answer.status)
+                    assertEquals("no-store", answer.headers[HttpHeaders.CacheControl])
+                    assertTrue(Json.decodeFromString<wordperch.server.assistant.XrayPerson>(answer.bodyAsText()).about?.written == true)
+                    describe(input)
+                    assertEquals(before + 1, f.calls.size)
+                    assertFalse(f.calls.last().contains("secret-notebook"))
+                }
+            } finally { setup.active?.close() }
+        }
+    }
+
     @Test fun readerAndDisplayRoutesValidateOriginBodySessionAndCachePolicy() = testApplication {
         val root = directory.root.toPath()
         IntelligenceFixture(root).use { f ->

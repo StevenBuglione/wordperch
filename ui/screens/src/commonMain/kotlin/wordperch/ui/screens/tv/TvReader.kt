@@ -92,6 +92,7 @@ import wordperch.ui.screens.failure
 import wordperch.ui.screens.reader.BookPicture
 import wordperch.ui.screens.reader.CatchUp
 import wordperch.ui.screens.reader.ChapterStrip
+import wordperch.ui.screens.reader.mentionSummary
 import wordperch.ui.screens.reader.FocusClock
 import wordperch.ui.screens.reader.FocusLine
 import wordperch.ui.screens.reader.ListenChapter
@@ -764,24 +765,28 @@ private fun TvXrayPerson(model: AppModel, client: WordPerchClient, bookId: Strin
                          onOpen: (String) -> Unit, onJump: (String, Int) -> Unit) {
     val c = wp.colors
     val first = remember { FocusRequester() }
-    var p by remember(name) { mutableStateOf<XrayPerson?>(null) }
-    var described by remember(name) { mutableStateOf<XrayPerson?>(null) }
-    LaunchedEffect(name) {
-        p = runCatching { client.xrayPerson(bookId, name, display = true) }.getOrNull() ?: XrayPerson(name, "person")
-        described = runCatching { client.xrayPerson(bookId, name, describe = true, display = true) }.getOrNull()
+    val selection = wordperch.ui.screens.reader.rememberXraySelection(model, client, bookId, name)
+    val person = selection.person ?: run {
+        if (selection.error == null) Skeletons(1) else WpText("Couldn’t load this entry.", 22f, c.text2)
+        return
     }
-    val person = p ?: run { Skeletons(1); return }
     Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
         Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            val times = if (person.total == 1) "once" else "${person.total} times"
-            WpText("Comes up $times up to Chapter ${person.upTo}" + (person.firstChapter?.let { ", first in Chapter $it." } ?: "."), 22f, c.text2)
-            ChapterStrip(person.chapters)
-            val about = described?.about
-            if (about?.because != null) WpText(about.because.orEmpty(), 22f, c.text1, book = true, lineHeight = 1.45f, maxLines = 5)
-            else if (described == null) WpText("Your server is reading what you've read about them\u2026", 20f, c.text3, italic = true)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                WpButton("Ask about them", { model.ask(if (person.kind == "place") "What is $name?" else "Who is $name?", bookId, title) },
-                    Modifier.focusRequester(first), kind = ButtonKind.SECONDARY, icon = WpIcons.sparkles)
+            WpText(person.mentionSummary(), 22f, c.text2)
+            if (person.chapters.count { it > 0 } > 1) ChapterStrip(person.chapters)
+            val about = selection.result?.about
+            val message = when {
+                about != null -> about.because ?: about.facts.firstOrNull()
+                selection.request != null -> "Preparing a description…"
+                selection.notice != null -> selection.notice
+                person.offer != null -> "Describe uses ${person.offer?.model} on your server and the passages you’ve read."
+                else -> null
+            }
+            if (message != null) WpText(message, 22f, if (about != null) c.text1 else c.text2, book = about != null, lineHeight = 1.45f, maxLines = 5)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                WpButton(selection.action, {
+                    selection.activate { model.ask(if (person.kind == "place") "What is $name?" else "Who is $name?", bookId, title) }
+                }, Modifier.focusRequester(first), kind = ButtonKind.SECONDARY, icon = if (selection.request == null) WpIcons.sparkles else null)
                 person.connections.take(3).forEach { link -> WpChip(link.name, false, { onOpen(link.name) }) }
             }
         }

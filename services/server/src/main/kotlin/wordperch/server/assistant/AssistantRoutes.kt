@@ -1,5 +1,6 @@
 package wordperch.server.assistant
 
+import wordperch.reader.WordRequest
 import wordperch.study.StudyPage
 import io.ktor.server.response.respondTextWriter
 import wordperch.server.http.*
@@ -162,7 +163,15 @@ internal fun Route.assistantRoutes(ctx: ServerContext) {
         val id = call.parameters["id"] ?: throw ReaderFailure("book_not_found")
         val q = call.request.queryParameters
         call.privateResponse()
-        call.respond(library.xrayPerson(call.request.cookies[readerCookie], false, id, q["name"].orEmpty(), q["describe"] == "true", registry.locals))
+        call.respond(library.xrayPerson(call.request.cookies[readerCookie], false, id, q["name"].orEmpty(), registry.locals))
+    }
+    post("/api/v2/books/{id}/xray/person") {
+        if (!call.trustedMutation(config)) return@post
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val id = call.parameters["id"] ?: throw ReaderFailure("book_not_found")
+        val input = call.sourceRequest<wordperch.study.XrayDescription>("invalid_xray", 4096) ?: return@post
+        call.privateResponse()
+        call.respond(library.xrayPerson(call.request.cookies[readerCookie], false, id, input.name, registry.locals, input))
     }
     post("/api/v2/books/{id}/word") {
         if (!call.trustedMutation(config)) return@post

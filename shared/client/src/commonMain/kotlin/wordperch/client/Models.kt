@@ -296,7 +296,6 @@ sealed class ViewNode {
 )
 
 /** A word picked in a book (F-10): define it, translate it, and find it in what the reader has read. */
-@Serializable data class WordRequest(val word: String, val sentence: String? = null, val translateTo: String? = null, val define: Boolean = true, val choice: String? = null)
 @Serializable data class WordMoment(val chapter: Int, val quote: String, val href: String, val start: Int, val end: Int)
 @Serializable data class WordLookup(
     val word: String,
@@ -328,6 +327,7 @@ sealed class ViewNode {
     val name: String, val kind: String, val upTo: Int? = null, val total: Int = 0, val firstChapter: Int? = null,
     val chapters: List<Int> = emptyList(), val connections: List<XrayLink> = emptyList(), val moments: List<XrayMoment> = emptyList(),
     val about: AskAnswer? = null,
+    val offer: wordperch.study.XrayOffer? = null,
 )
 
 /** A Kavita reading list (F-05); [has] says whether it holds the book asked about. */

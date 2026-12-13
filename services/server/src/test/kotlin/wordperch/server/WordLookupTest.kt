@@ -5,7 +5,8 @@ import wordperch.server.assistant.AskPassage
 import wordperch.server.assistant.AskScope
 import wordperch.server.assistant.LocalDictionary
 import wordperch.server.assistant.WordDraft
-import wordperch.server.assistant.WordRequest
+import wordperch.reader.WordRequest
+import wordperch.reader.WordLocation
 import wordperch.server.assistant.cleanWord
 import wordperch.server.assistant.lookUpWord
 import wordperch.server.library.ReaderFailure
@@ -59,9 +60,9 @@ class WordLookupTest {
 
     @Test fun usesTheModelForDefinitionsAndTranslations() { runBlocking {
         val seen = ArrayList<String?>()
-        val found = lookUpWord(scope, WordRequest("lantern", "She lit the lantern.", "es"), null) { w, s, language ->
+        val found = lookUpWord(scope, WordRequest("lantern", "She lit the lantern and set it in the window.", "es"), null) { w, s, language ->
             seen.add(language)
-            assertEquals("lantern", w); assertEquals("She lit the lantern.", s)
+            assertEquals("lantern", w); assertEquals("She lit the lantern and set it in the window.", s)
             if (language == null) WordDraft(partOfSpeech = "Noun", definition = "A lamp with a case around it.")
             else WordDraft(translation = "farol", sentence = "Ella encendió el farol.")
         }
@@ -72,10 +73,45 @@ class WordLookupTest {
         assertEquals("Ella encendió el farol.", found.sentenceTranslation)
         // Only translating doesn't ask for the definition again.
         seen.clear()
-        val again = lookUpWord(scope, WordRequest("lantern", "She lit the lantern.", "fr", define = false), null) { _, _, l -> seen.add(l); WordDraft(translation = "lanterne") }
+        val again = lookUpWord(scope, WordRequest("lantern", "She lit the lantern and set it in the window.", "fr", define = false), null) { _, _, l -> seen.add(l); WordDraft(translation = "lanterne") }
         assertEquals(listOf<String?>("French"), seen)
         assertNull(again.definition)
     } }
+
+    @Test fun aSelectionUsesOnlyItsExactOccurrenceInsideTheConfirmedEdition() = runBlocking {
+        val line = "A lantern flickered. She carried the lantern."
+        val p = AskPassage(2, "chapter", 8, 8 + line.length, line)
+        val book = AskScope(2, listOf(p), emptyList(), "edition")
+        val start = p.start + line.lastIndexOf("lantern")
+        val at = WordLocation("edition", p.href, start, start + 7)
+        val input = WordRequest("lantern", translateTo = "es", define = false, location = at)
+        val answer = lookUpWord(book, input, null) { w, sentence, lang ->
+            assertEquals("lantern", w)
+            assertEquals("She carried the lantern.", sentence)
+            assertEquals("Spanish", lang)
+            WordDraft(translation = "farol")
+        }
+        assertEquals("farol", answer.translation)
+        for (bad in listOf(
+            input.copy(location = at.copy(edition = "stale")),
+            input.copy(location = at.copy(href = "other")),
+            input.copy(location = at.copy(start = -1)),
+            input.copy(location = at.copy(end = Int.MAX_VALUE)),
+            input.copy(location = at.copy(start = start - 1, end = start + 6)),
+            input.copy(location = at.copy(end = start + 4), word = "lant"),
+            input.copy(location = null, sentence = "The lantern was gone."),
+            input.copy(location = null, sentence = "She carried the lantern. Private notebook"),
+            input.copy(location = null, word = "unread"),
+        )) {
+            val noAnswer = lookUpWord(book, bad, null) { _, _, _ -> error("Unverified text reached the model") }
+            assertNull(noAnswer.translation)
+            assertNotNull(noAnswer.translateReason)
+        }
+        val before = AskScope(2, listOf(p.copy(end = start, text = line.substring(0, start - p.start))), emptyList(), "edition")
+        val missing = lookUpWord(before, input, null) { _, _, _ -> error("Read beyond the checkpoint") }
+        assertNull(missing.translation)
+        assertEquals(1, missing.count)
+    }
 
     @Test fun refusesWhatIsNotAWord() { runBlocking {
         assertNull(cleanWord("12345"))

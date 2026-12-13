@@ -151,6 +151,10 @@ private val shots = listOf(
     Shot("note-conflict") { it.tour = "reader:75:controls" },
     Shot("note-later", clicks = listOf("Decide later")) { it.tour = "reader:75:controls" },
     Shot("passage-note", type = mapOf("phone" to "Read this again", "tablet" to "Read this again", "web" to "Read this again")) { it.tour = "reader:75:note" },
+    Shot("xray-entry") { it.openXrayOn = "Mara"; it.tour = "reader:75:xray" },
+    Shot("xray-description", clicks = listOf("Describe")) { it.openXrayOn = "Mara"; it.tour = "reader:75:xray" },
+    Shot("word-define") { it.tour = "reader:75:word" },
+    Shot("word-translate", clicks = listOf("Translate", "Spanish")) { it.tour = "reader:75:word" },
     Shot("reader") { it.tour = "reader:75:page" },
     Shot("reader-controls", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
     Shot("connector", clicks = listOf("Try the connector", "Link a computer")) { it.tour = "settings:Intelligence" },
@@ -293,7 +297,12 @@ fun main(args: Array<String>) {
         books = fixture.books.map { if (it.id == fixture.current) it.copy(title = "By the River") else it },
     )
     fun serverFor(shot: Shot) = FakeServer(
-        if (shot.key.startsWith("highlight-plan-")) sample else fixture,
+        when {
+            shot.key.startsWith("xray-") -> sample.copy(readerText = listOf("Mara left the old iron key with Jory by the river."))
+            shot.key.startsWith("word-") -> sample.copy(readerText = listOf("The lantern hung above the door."))
+            shot.key.startsWith("highlight-plan-") -> sample
+            else -> fixture
+        },
         covers.takeUnless { shot.key.startsWith("highlight-plan-") }, shot.state, shot.signedIn,
         practice = shot.key.takeIf { it.startsWith("highlight-") },
         trial = shot.key == "connector", trialScreen = shot.key.takeIf { it.startsWith("plan-") },
@@ -307,7 +316,7 @@ fun main(args: Array<String>) {
             val (device, size) = ds
             for (shot in shots) {
                 if (only != null && shot.key !in only && "$frame-${shot.key}" !in only) continue
-                if (device == Device.TV && (shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "model-override", "activity"))) continue
+                if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "model-override", "activity"))) continue
                 val server = serverFor(shot)
                 renderScreen(out, "$frame-${shot.key}", size, server, shot) { scope -> AppModel(FakePlatform(device, server, shot.key), scope) }
             }
@@ -319,7 +328,7 @@ fun main(args: Array<String>) {
         for (shot in shots) {
             val name = "${device.name.lowercase()}-${shot.key}"
             if (only != null && shot.key !in only && name !in only) continue
-            if (device == Device.TV && (shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "model-override", "activity"))) continue
+            if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "model-override", "activity"))) continue
             val server = serverFor(shot)
             renderScreen(out, name, size, server, shot) { scope -> AppModel(FakePlatform(device, server, shot.key), scope) }
         }
@@ -426,7 +435,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 row.performScrollTo()
                 mainClock.advanceTimeBy(500)
                 row.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
-            } else if (shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key in setOf("book-confirm", "book-report", "activity", "connector", "model-override")) {
+            } else if (shot.key == "word-translate" && label == "Spanish" || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key in setOf("book-confirm", "book-report", "activity", "connector", "model-override")) {
                 val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
                 if (label !in listOf("Gemma 3", "Sample B", "Got it")) row.performScrollTo()
                 mainClock.advanceTimeBy(600)
@@ -453,7 +462,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
                 mainClock.advanceTimeBy(270)
                 waitForIdle()
-            } else if (shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key in setOf("activity", "connector", "model-override", "recap-stopped", "explain-preparing", "cards-prompt", "cards-done", "explain-saved", "saved-study")) {
+            } else if (shot.key.startsWith("xray-") || shot.key.startsWith("word-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key in setOf("activity", "connector", "model-override", "recap-stopped", "explain-preparing", "cards-prompt", "cards-done", "explain-saved", "saved-study")) {
                 repeat(8) {
                     Thread.sleep(40)
                     androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
@@ -550,6 +559,19 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             onAllNodes(androidx.compose.ui.test.hasText("Qwen 2.5")).onFirst().assertExists()
             onAllNodes(androidx.compose.ui.test.hasText("No charge", substring = true)).onFirst().assertExists()
             if (model.isTv) onAllNodes(androidx.compose.ui.test.hasText("Done")).onFirst().assertIsFocused()
+        }
+        if (shot.key.startsWith("xray-")) {
+            val generated = shot.key == "xray-description"
+            val button = visible(if (!generated) "Describe" else if (device == "phone") "Ask" else "Ask about them")
+            if (model.isTv) button.assertIsFocused()
+            check(server.log.count { it.endsWith("/xray/person") } == if (generated) 2 else 1)
+            if (generated) visible("Mara left her key with Jory.")
+        }
+        if (shot.key.startsWith("word-")) {
+            val translation = shot.key == "word-translate"
+            visible(if (translation) "farol" else "A light with a protective case.")
+            visible("Save word")
+            check(server.log.count { it.endsWith("/word") } == if (translation) 2 else 1)
         }
         if (shot.key == "saved-study") {
             val title = androidx.compose.ui.test.hasText("The sound tells Paul someone has entered.")

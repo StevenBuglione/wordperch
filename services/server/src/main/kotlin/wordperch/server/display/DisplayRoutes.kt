@@ -312,7 +312,17 @@ internal fun Route.displayRoutes(ctx: ServerContext) {
         val id = call.parameters["id"] ?: throw ReaderFailure("book_not_found")
         val q = call.request.queryParameters
         call.privateResponse()
-        call.respond(library.xrayPerson(token, true, id, q["name"].orEmpty(), q["describe"] == "true", ctx.registry.locals))
+        call.respond(library.xrayPerson(token, true, id, q["name"].orEmpty(), ctx.registry.locals))
+    }
+    post("/api/v2/display/books/{id}/xray/person") {
+        if (!call.trustedMutation(ctx.config)) return@post
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches)
+            ?: throw ReaderFailure("sign_in_required")
+        val id = call.parameters["id"] ?: throw ReaderFailure("book_not_found")
+        val input = call.sourceRequest<wordperch.study.XrayDescription>("invalid_xray", 4096) ?: return@post
+        call.privateResponse()
+        call.respond(library.xrayPerson(token, true, id, input.name, ctx.registry.locals, input))
     }
     get("/api/v2/display/books/{id}/detail") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")

@@ -26,7 +26,10 @@ interface Speaker {
 /** Says [text], returning true when it finished and false when it was stopped; cancelling stops it. */
 suspend fun Speaker.say(text: String, rate: Float, voice: String?, onWord: (Int, Int) -> Unit): Boolean =
     suspendCancellableCoroutine { done ->
-        speak(text, rate, voice, onWord) { finished -> if (done.isActive) done.resume(finished) }
+        // A platform can still deliver a queued range after stop or completion.
+        speak(text, rate, voice, { start, end ->
+            if (done.isActive && end > start && wordperch.reader.validOffsets(text, start, end)) onWord(start, end)
+        }) { finished -> if (done.isActive) done.resume(finished) }
         done.invokeOnCancellation { stop() }
     }
 

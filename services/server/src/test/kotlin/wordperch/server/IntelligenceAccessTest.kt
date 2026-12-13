@@ -1,5 +1,6 @@
 package wordperch.server
 
+import wordperch.reader.WordRequest
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -127,8 +128,8 @@ class IntelligenceAccessTest {
         val ask = AskRequest("Where did Mara leave the key?")
         library.askForReader(other, "book", ask, models)
         library.askForDisplay(otherTv, "book", ask, models)
-        library.xrayPerson(other, false, "book", "Mara", true, models)
-        library.xrayPerson(otherTv, true, "book", "Mara", true, models)
+        library.xrayPerson(other, false, "book", "Mara", models)
+        library.xrayPerson(otherTv, true, "book", "Mara", models)
         library.wordForReader(other, "book", WordRequest("river"), models, null)
         for ((token, display) in listOf(other to false, otherTv to true)) {
             for (input in listOf(StudyRequest(), StudyRequest("explain", noteId = "ntwo"), StudyRequest("quiz"))) {
@@ -273,6 +274,53 @@ class IntelligenceAccessTest {
         onChat = { allow(false) }
         assertFailsWith<ReaderFailure> { library.askForReader(reader, "book", AskRequest("Where did Mara leave the key?"), models) }
         assertEquals(3, calls.size)
+    }
+
+    @Test fun xrayOfferDoesNotOutliveTheGrantOrAuthorizeADifferentSubject() = scenario {
+        val entry = library.xrayPerson(reader, false, "book", "Jory", models)
+        val request = XrayDescription(entry.name, assertNotNull(entry.offer), java.util.UUID.randomUUID().toString())
+        assertNull(library.xrayPerson(reader, false, "book", "Unseen", models).offer)
+        assertNull(library.xrayPerson(other, false, "book", entry.name, models).offer)
+        allow(false)
+        allow(true)
+        assertEquals("intelligence_conflict", assertFailsWith<ReaderFailure> {
+            library.xrayPerson(reader, false, "book", entry.name, models, request)
+        }.reason)
+        assertTrue(calls.isEmpty())
+        val fresh = library.xrayPerson(reader, false, "book", entry.name, models)
+        val accepted = request.copy(offer = assertNotNull(fresh.offer))
+        reply = """{"title":"Jory","facts":["Mara left the iron key with Jory."]}"""
+        onChat = { allow(false) }
+        assertFailsWith<ReaderFailure> { library.xrayPerson(reader, false, "book", entry.name, models, accepted) }
+        assertEquals(1, calls.size)
+        assertEquals("cancelled", library.modelUsage(reader).single().state)
+    }
+
+    @Test fun wordAndTranslationAreGroundedAndRepeatedOperationDoesNotDispatchAgain() = scenario {
+        val start = text.indexOf("river")
+        val loc = wordperch.reader.WordLocation("edition", "a.xhtml", start, start + 5)
+        val id = java.util.UUID.randomUUID().toString()
+        val input = WordRequest("river", location = loc, operationId = id)
+        assertNull(library.wordForReader(reader, "book", input.copy(location = loc.copy(start = 0)), models, null).definition)
+        assertNull(library.wordForReader(reader, "book", input.copy(location = null, sentence = "A private river."), models, null).definition)
+        assertTrue(calls.isEmpty())
+        reply = """{"partOfSpeech":"noun","definition":"A natural stream of water."}"""
+        assertEquals("model", library.wordForReader(reader, "book", input, models, null).definedBy)
+        assertTrue(calls.single().contains("Mara left the old iron key with Jory by the river."))
+        assertFalse(calls.single().contains("Jory promised"))
+        restartLibrary()
+        assertEquals("intelligence_conflict", assertFailsWith<ReaderFailure> {
+            library.wordForReader(reader, "book", input, models, null)
+        }.reason)
+        assertEquals(id, library.modelUsage(reader).single().id)
+        assertEquals(1, calls.size)
+        val translate = input.copy(operationId = java.util.UUID.randomUUID().toString(), translateTo = "es", define = false)
+        reply = """{"translation":"río"}"""
+        onChat = { allow(false) }
+        assertFailsWith<ReaderFailure> { library.wordForReader(reader, "book", translate, models, null) }
+        assertEquals(2, calls.size)
+        assertEquals("cancelled", library.modelUsage(reader).single { it.id == translate.operationId }.state)
+        assertTrue(library.modelUsage(other).isEmpty())
     }
 
     @Test fun pinnedLoopbackExplain() = scenario {

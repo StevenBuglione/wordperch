@@ -8,6 +8,25 @@ import wordperch.ui.screens.study.studyIntent
 import kotlin.test.*
 
 class StudyIntentTest {
+    @Test fun xrayRequiresAnExplicitActionAndStopCannotIssueASecondRequest() {
+        val selection = wordperch.ui.screens.reader.XraySelection()
+        val offer = XrayOffer("Sample", "fixture")
+        selection.person = wordperch.client.XrayPerson("Mara", "person", total = 1, offer = offer)
+        assertNull(selection.request)
+        assertEquals("Describe", selection.action)
+        selection.activate { fail("Unexpected Ask") }
+        assertEquals(offer, assertNotNull(selection.request).offer)
+        assertEquals("Stop", selection.action)
+        selection.activate { fail("Stop must not launch Ask") }
+        assertNull(selection.request)
+        assertNotNull(selection.notice)
+        assertEquals("Ask about them", selection.action)
+        var opened = false
+        selection.activate { opened = true }
+        assertTrue(opened)
+        assertNull(selection.request)
+    }
+
     @Test fun activityNamesAndElapsedTimesDescribeTheActualRequest() {
         assertEquals("Study question", taskName("study_prompt"))
         assertEquals("Chapter summary", taskName("chapter_summary"))

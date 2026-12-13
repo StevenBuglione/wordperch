@@ -20,6 +20,21 @@ class StudyClientTest {
     private val status = Json.encodeToString(StudyOperation(id, "cancelled"))
     private fun client(engine: MockEngine) = WordPerchClient("https://library.test", engine = HttpClient(engine))
 
+    @Test fun selectedWordSendsCoordinatesAndOneOperationWithoutTheSentence() = runTest {
+        val location = wordperch.reader.WordLocation("edition", "a.xhtml", 15, 20)
+        val request = wordperch.reader.WordRequest("river", translateTo = "es", define = false,
+            location = location, operationId = id)
+        var sent = 0
+        val api = client(MockEngine { req ->
+            sent++
+            assertEquals("/api/v2/books/book/word", req.url.encodedPath)
+            assertEquals(Json.encodeToString(request), req.body.toByteArray().decodeToString())
+            respond("""{"word":"river","translation":"río"}""", headers = headers)
+        })
+        assertEquals("río", api.lookUpWord("book", request).translation)
+        assertEquals(1, sent)
+    }
+
     @Test fun returningFromACitationNeverFallsBackOrSendsPassages() = runTest {
         val answer = page.copy(blocks = listOf(StudyBlock("Meaning", listOf(0), "First answer", ai = true)))
         for (display in listOf(false, true)) {

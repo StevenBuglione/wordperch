@@ -1962,7 +1962,7 @@ internal class Library(
     private fun checkScope(db: Connection, grant: Grant, book: String, expected: AskScope, note: String? = null) {
         val edition = loadEditionSummaries(db, grant.id, listOf(book))[book]?.editionId ?: throw ReaderFailure("invalid_question")
         val now = askScope(db, grant.id, edition, book, confirmedReach(db, grant.id, edition).place())
-        if (now.passages != expected.passages || now.upTo != expected.upTo ||
+        if (now.edition != expected.edition || now.passages != expected.passages || now.upTo != expected.upTo ||
             note != null && now.notes.find { it.id == note } != expected.notes.find { it.id == note })
             throw ReaderFailure("invalid_question")
     }
@@ -2491,19 +2491,31 @@ internal class Library(
         }
     }
 
-    /** One person or place in X-Ray, and, when [describe] is set, who they are so far from the server's model. */
-    suspend fun xrayPerson(token: String?, display: Boolean, id: String, name: String, describe: Boolean,
-                           provider: List<LocalReadingProvider>): wordperch.server.assistant.XrayPerson {
+    /** Browsing X-Ray reads mentions only. Generation needs the same session's explicit offer. */
+    suspend fun xrayPerson(token: String?, display: Boolean, id: String, name: String, provider: List<LocalReadingProvider>,
+                           request: XrayDescription? = null): wordperch.server.assistant.XrayPerson {
+        if (request != null && (request.name != name || !uuidFormat.matches(request.operationId)))
+            throw ReaderFailure("invalid_xray")
         val clean = name.trim()
         if (clean.length !in 2..80 || clean.any(Char::isISOControl)) throw ReaderFailure("invalid_xray")
         val grant = if (display) displayGrant(token).second else grant(token)
         val scope = readScope(grant, id)
         val person = withContext(Dispatchers.Default) { wordperch.server.assistant.xrayPerson(scope, clean) }
-        if (!describe || person.total == 0) return person
-        val choice = modelChoice(grant, id, "xray", provider)
+        val choice = if (person.total > 0) modelChoice(grant, id, "xray", provider) else null
+        if (choice == null) {
+            if (request != null) staleStudy()
+            return person
+        }
+        val last = scope.passages.last()
+        val offer = XrayOffer(choice.provider.model, studyOperations.seal(
+            "xray", grant.studySession(), id, clean, scope.edition.orEmpty(), last.href, last.end.toString(),
+            choice.provider.profile, choice.generation, choice.preferences.toString(), choice.book.toString(),
+        ))
+        if (request == null) return person.copy(offer = offer)
+        if (request.offer != offer) staleStudy()
         val about = wordperch.server.assistant.answerQuestion(scope, if (person.kind == "place") "What is $clean?" else "Who is $clean?", null,
-            writer(grant, id, "xray", choice, scope))
-        if (choice != null) withBook(grant, id) { _, _, _, _ -> Unit }
+            writer(grant, id, "xray", choice, scope, operation = request.operationId))
+        withBook(grant, id) { _, _, _, _ -> Unit }
         withContext(Dispatchers.IO) { store.dataSource.connection.use { db ->
             requireChoice(db, grant, id, choice)
             checkScope(db, grant, id, scope)
@@ -2512,11 +2524,14 @@ internal class Library(
     }
 
     /** Define and Translate a word the reader picked in a book (F-10). */
-    suspend fun wordForReader(token: String?, id: String, input: wordperch.server.assistant.WordRequest,
+    suspend fun wordForReader(token: String?, id: String, input: wordperch.reader.WordRequest,
                               provider: List<LocalReadingProvider>,
                               dictionary: wordperch.server.assistant.LocalDictionary?): wordperch.server.assistant.WordLookup {
         val grant = grant(token)
-        if (input.word.length > 80 || (input.sentence?.length ?: 0) > 2000 || (input.translateTo?.length ?: 0) > 8) throw ReaderFailure("invalid_word")
+        if (input.word.length > 80 || (input.sentence?.length ?: 0) > 2000 || (input.translateTo?.length ?: 0) > 8 ||
+            input.operationId?.let { !uuidFormat.matches(it) } == true ||
+            input.location != null && (input.operationId == null || input.sentence != null))
+            throw ReaderFailure("invalid_word")
         withBook(grant, id) { _, row, _, _ -> row.name }
         val edition = withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db -> loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId }
@@ -2530,7 +2545,12 @@ internal class Library(
         val choice = modelChoice(grant, id, "word", provider, input.choice)
         val result = wordperch.server.assistant.lookUpWord(scope, input, dictionary,
             choice?.let { model -> { w, s, l ->
-                runLocal(grant, id, "word", model, { db -> checkScope(db, grant, id, scope) }) { p, authorize ->
+                // A combined legacy lookup may perform two tasks. Never reuse its definition receipt.
+                val operation = input.operationId?.let { key ->
+                    if (l == null || !input.define) key
+                    else java.util.UUID.nameUUIDFromBytes("translate:$key".encodeToByteArray()).toString()
+                }
+                runLocal(grant, id, "word", model, { db -> checkScope(db, grant, id, scope) }, operation) { p, authorize ->
                     p.word(w, s, l, authorize)
                 }
             } })

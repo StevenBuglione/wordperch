@@ -171,6 +171,32 @@ def reopen_saved_explanation(browser, wp, kept, folder):
         page.wait_for_url(wp.origin + "/reader/#/reader/" + kept["bookId"])
         page.get_by_text(kept["quote"], exact=False).first.wait_for()
         capture(page, folder, "saved-passage")
+        # Long-press the first word of the cited line in the synthetic book.
+        line = page.get_by_text(kept["quote"], exact=False).first.bounding_box()
+        assert line and line["width"] > 40 and line["height"] > 12, line
+        with page.expect_request("**/api/v2/books/*/word") as lookup:
+            page.mouse.move(line["x"] + 12, line["y"] + 11)
+            page.mouse.down()
+            page.wait_for_timeout(840)
+            page.mouse.up()
+        payload = lookup.value.post_data_json
+        location = payload["location"]
+        assert payload["word"] == "Mara" and payload["operationId"] and "sentence" not in payload
+        assert location["edition"] and location["href"] == kept["href"].split("#")[0]
+        assert location["start"] == 0 and location["end"] == 4
+        page.get_by_role("heading", name="Mara", exact=True).wait_for()
+        capture(page, folder, "word-lookup")
+        page.get_by_text("Translate", exact=True).first.tap(force=True)
+        with page.expect_request("**/api/v2/books/*/word") as translation:
+            page.get_by_text("Spanish", exact=True).first.tap(force=True)
+        target = translation.value.post_data_json
+        assert target["location"] == location and target["translateTo"] == "es" and not target["define"]
+        assert target["operationId"] != payload["operationId"] and "sentence" not in target
+        capture(page, folder, "word-translation")
+        page.get_by_text("Define", exact=True).first.tap(force=True)
+        page.get_by_text("Translate", exact=True).first.tap(force=True)
+        page.wait_for_timeout(450)
+        assert sum(r.url.endswith("/word") for r in writes) == 2
         assert not errors, errors
         for request in writes:
             suffix = request.url.split("/")[-1]

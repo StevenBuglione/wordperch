@@ -1060,7 +1060,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             "word" -> word?.let { w ->
                 Box(Modifier.align(if (phone) Alignment.BottomCenter else Alignment.Center)) {
                     val existing = picked?.let { p -> notes.firstOrNull { it.href == p.href && it.start < p.end && it.end > p.start } }
-                    WordSheet(model, client, bookId, title, w,
+                    WordSheet(model, client, bookId, book.edition, w,
                         highlightLabel = when { existing == null -> "Highlight"; existing.body.isBlank() -> "Your highlight"; else -> "Your note" },
                         onHighlight = { sheet = "note" },
                         onSave = { found ->
@@ -1671,8 +1671,8 @@ internal fun seenInList(blocks: List<BlockDescriptor>, items: List<Triple<Int, I
 }
 
 /** The word at [at] in a paragraph, as a long press picks it. */
-private fun pickWord(p: Passage, at: Int): PickedWord? = wordAt(p.text, at)?.let { (w, s) ->
-    PickedWord(p.text.substring(w.first, w.last + 1), p.text.substring(s.first, s.last + 1).trim(), p.href, p.start + w.first, p.start + w.last + 1)
+private fun pickWord(p: Passage, at: Int): PickedWord? = wordperch.reader.wordAt(p.text, at)?.let { (w, _) ->
+    PickedWord(p.text.substring(w.first, w.last + 1), p.href, p.start + w.first, p.start + w.last + 1)
 }
 
 /** A block's paragraphs, each placed exactly in its section, since a block is the section's own characters. */

@@ -78,10 +78,15 @@ internal fun XraySheet(
     val c = wp.colors
     var scope by remember { mutableIntStateOf(1) }
     var open by remember { mutableStateOf(start) }
-    WpSheet(open ?: "X-Ray", Modifier.then(if (wp.isPhone) Modifier.fillMaxWidth().fillMaxHeight(0.78f) else Modifier.width(440.dp).heightIn(max = 620.dp))) {
+    val frame = when {
+        !wp.isPhone -> Modifier.width(440.dp).heightIn(max = 620.dp)
+        open != null -> Modifier.fillMaxWidth().heightIn(max = 620.dp)
+        else -> Modifier.fillMaxWidth().fillMaxHeight(0.78f)
+    }
+    WpSheet(open ?: "X-Ray", frame, back = open?.let { wordperch.ui.kit.StateAction("Back to X-Ray", { open = null }) }) {
         val name = open
         if (name != null) {
-            XrayPersonView(model, client, bookId, title, name, onBack = { open = null }, onOpen = { open = it }, onJump = onJump, onMentions = onMentions, onSave = onSave)
+            XrayPersonView(model, client, bookId, title, name, onOpen = { open = it }, onJump = onJump, onMentions = onMentions, onSave = onSave)
             return@WpSheet
         }
         WpSegmented(scopes.map { it.second }, scope, { scope = it }, Modifier.fillMaxWidth())
@@ -139,33 +144,81 @@ internal fun XraySheet(
     }
 }
 
+internal fun XrayPerson.mentionSummary(): String = when {
+    total == 0 -> "No mentions in the pages you’ve read."
+    total == 1 -> "One mention" + (firstChapter?.let { "  ·  Chapter $it" } ?: "")
+    else -> "$total mentions" + (firstChapter?.let { "  ·  First in Chapter $it" } ?: "")
+}
+
+/** A fresh selection has no pending work. Only pressing Describe creates a request. */
+internal class XraySelection {
+    var person by mutableStateOf<XrayPerson?>(null)
+    var error by mutableStateOf<String?>(null)
+    var request by mutableStateOf<wordperch.study.XrayDescription?>(null)
+    var result by mutableStateOf<XrayPerson?>(null)
+    var notice by mutableStateOf<String?>(null)
+    val action get() = when {
+        request != null -> "Stop"
+        person?.offer != null && result == null && notice == null -> "Describe"
+        else -> "Ask about them"
+    }
+    fun activate(ask: () -> Unit) {
+        val current = person ?: return
+        val offer = current.offer
+        if (request != null) {
+            notice = "Stopped. The server may have started work."
+            request = null
+        } else if (offer != null && result == null && notice == null) {
+            request = wordperch.study.XrayDescription(current.name, offer, operationUuid())
+        } else ask()
+    }
+}
+
+@Composable
+internal fun rememberXraySelection(model: AppModel, client: WordPerchClient, book: String, name: String): XraySelection {
+    val state = remember(model.session, client, book, name) { XraySelection() }
+    LaunchedEffect(state) {
+        try { state.person = client.xrayPerson(book, name, display = model.isTv) }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) { state.error = failure(e).message }
+    }
+    val request = state.request
+    LaunchedEffect(state, request) {
+        if (request == null) return@LaunchedEffect
+        try {
+            val answer = client.describePerson(book, request, display = model.isTv)
+            if (state.request != request) return@LaunchedEffect
+            if (answer.name == name && answer.about?.written == true) state.result = answer
+            else state.notice = "No verified description. You can still read the passages."
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) {
+            if (state.request == request) state.notice = "Description unavailable. You can still read the passages."
+        } finally {
+            if (state.request == request) state.request = null
+        }
+    }
+    return state
+}
+
 /** A person or place: how often they come up chapter by chapter (stopping at the reader's), who they're with, and moments. */
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.XrayPersonView(
     model: AppModel, client: WordPerchClient, bookId: String, title: String, name: String,
-    onBack: () -> Unit, onOpen: (String) -> Unit, onJump: (String, Int) -> Unit, onMentions: (String) -> Unit, onSave: (XrayPerson) -> Unit,
+    onOpen: (String) -> Unit, onJump: (String, Int) -> Unit, onMentions: (String) -> Unit, onSave: (XrayPerson) -> Unit,
 ) {
     val c = wp.colors
-    var person by remember(name) { mutableStateOf<XrayPerson?>(null) }
-    var described by remember(name) { mutableStateOf<XrayPerson?>(null) }
-    var describing by remember(name) { mutableStateOf(true) }
-    var failed by remember(name) { mutableStateOf<String?>(null) }
-    LaunchedEffect(name) {
-        runCatching { client.xrayPerson(bookId, name) }.onSuccess { person = it }.onFailure { failed = failure(it).message }
-        // Who they are takes the server's AI a little longer, so it fills in after.
-        runCatching { client.xrayPerson(bookId, name, describe = true) }.onSuccess { described = it }
-        describing = false
-    }
-    WpButton("X-Ray", onBack, kind = ButtonKind.DIMMED, icon = WpIcons.chevronLeft, compact = true, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp))
-    val p = person
+    val selection = rememberXraySelection(model, client, bookId, name)
+    val described = selection.result
+    val failed = selection.error
+    val p = selection.person
     if (p == null) {
         if (failed != null) WpText("Couldn't load $name. $failed", 15f, c.text2) else Skeletons(3)
         return
     }
-    Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        val times = if (p.total == 1) "once" else "${p.total} times"
-        WpText((if (p.kind == "place") "A place. " else "") + "Comes up $times up to Chapter ${p.upTo}" + (p.firstChapter?.let { ", first in Chapter $it." } ?: "."), 15f, c.text2, lineHeight = 1.45f)
-        ChapterStrip(p.chapters)
+    val scroll = rememberScrollState()
+    LaunchedEffect(selection, described, selection.request, selection.notice) { scroll.scrollTo(0) }
+    Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        WpText(p.mentionSummary(), 15f, c.text2, lineHeight = 1.45f)
         val about = described?.about
         when {
             about != null && (about.because != null || about.facts.isNotEmpty()) -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -173,10 +226,13 @@ private fun androidx.compose.foundation.layout.ColumnScope.XrayPersonView(
                 about.subtitle?.let { WpText(it, 16f, c.text1, book = true, italic = true) }
                 about.because?.let { WpText(it, 16f, c.text1, book = true, lineHeight = 1.5f) }
                 about.facts.forEach { WpText("• $it", 15f, c.text2, lineHeight = 1.45f) }
-                WpText(if (about.written) "Written by your server's AI from what you've read, and checked against it." else "From the passages you've read.", 12f, c.text3)
+                WpText("From your reading · ${p.offer?.model}", 13f, c.text3)
             }
-            describing -> WpText("Your server is reading what you've read about them…", 14f, c.text3, italic = true)
+            selection.request != null -> WpText("Preparing a description…", 14f, c.text2)
+            selection.notice != null -> WpText(selection.notice.orEmpty(), 14f, c.text2)
+            p.offer != null -> WpText("Describe uses ${p.offer?.model} on your server and the passages you’ve read.", 14f, c.text2)
         }
+        if (p.chapters.count { it > 0 } > 1) ChapterStrip(p.chapters)
         if (p.connections.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             WpText("Often with", 13f, c.text3, weight = FontWeight.SemiBold)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -195,12 +251,16 @@ private fun androidx.compose.foundation.layout.ColumnScope.XrayPersonView(
             }
         }
     }
-    // The actions wrap on a narrow screen, so Save is never pushed out of sight.
+    val tight = wp.isPhone
+    // Keep a single row at ordinary phone sizes, and allow larger type to wrap.
     androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        WpButton("Ask about them", { model.ask(if (p.kind == "place") "What is ${p.name}?" else "Who is ${p.name}?", bookId, title) }, kind = ButtonKind.DIMMED, icon = WpIcons.sparkles, compact = true)
-        WpButton("All mentions", { onMentions(p.name) }, kind = ButtonKind.SECONDARY, icon = WpIcons.search, compact = true)
-        WpButton("Save", { onSave(described ?: p) }, icon = WpIcons.bookmark, compact = true)
+        WpButton(if (tight && selection.action == "Ask about them") "Ask" else selection.action, {
+            selection.activate { model.ask(if (p.kind == "place") "What is ${p.name}?" else "Who is ${p.name}?", bookId, title) }
+        }, kind = ButtonKind.SECONDARY, icon = if (!tight && selection.request == null) WpIcons.sparkles else null, compact = true)
+        WpButton(if (tight) "Mentions" else "All mentions", { onMentions(p.name) }, kind = ButtonKind.SECONDARY,
+            icon = if (tight) null else WpIcons.search, compact = true)
+        WpButton("Save", { onSave(described ?: p) }, icon = if (tight) null else WpIcons.bookmark, compact = true)
     }
 }
 

@@ -46,6 +46,7 @@ import kotlinx.serialization.Serializable
     val moments: List<XrayMoment> = emptyList(),
     /** Who they are, written from the passages when the server has a model; null when not asked for. */
     val about: AskAnswer? = null,
+    val offer: wordperch.study.XrayOffer? = null,
 )
 
 private val notNames = setOf(
