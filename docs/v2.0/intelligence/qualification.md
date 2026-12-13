@@ -218,7 +218,7 @@ tools/dev/gradlew :apps:connector:distZip :apps:connector:testClasses
 python3 -I tests/integration/intelligence_demo.py --trial --upgrade-from "$PREVIOUS_CHECKOUT"
 apps/connector/build/reader-preview/python/bin/python3 -I tests/integration/personal_review.py --notes
 node --test tests/integration/voice_media.test.mjs tests/integration/voice_reply.test.mjs
-for mode in offline offline-interrupt offline-conflict offline-incomplete offline-unconfirmed
+for mode in offline offline-screen offline-interrupt offline-conflict offline-incomplete offline-unconfirmed
 do
     apps/web-kmp/build/voiceLab/desktop/python/bin/python3 -I tools/dev/codex_voice_lab.py "--$mode" || exit 1
 done
@@ -238,12 +238,29 @@ On December 13, 2026, the separate Kotlin/Wasm preview ran over loopback HTTP on
 | --- | --- |
 | Sign in, cancel, exit and return | A simulated browser return after exit could neither reconnect nor start audio. Returning Home unmounted the media controller. A new preview required a new document and explicit activation. |
 | Stop during preparation | The pending one-use grant was cancelled. A denied grant produced no media offer or write. |
+| Turn off Spoken reply before the sample | The result remained visible after the verified save. The host requested no spoken response. The bridge created no output worklet and rejected playback. Switching modes after Start was refused. |
+| Check a receipt and leave | A simulated estimate of 1,001,000 millionths displayed as 1.001 credits. A missing estimate displayed **Usage unconfirmed**. The host rejected mismatched thread IDs. Navigating away discarded the estimate, including a late arrival. Neither run measured a real charge. |
+| Check the voice layout with a private output directory supplied after `--offline` | Captures covered 402 × 874, 667 × 375, 874 × 402, 1194 × 834 and 1440 × 900. Both actions fit in the short views after moving Spoken reply to the header. An emulated touch on the switch at 667 × 375 changed the selection without opening media. |
+| Change Reduce Motion during a turn | The decorative wave stopped and resumed when the browser preference changed. The request and its single permission grant stayed active. |
 | Stop reply after the save | The reader interrupted playback, kept one verified bookmark and rejected late events. A dropped commit response recovered through one read-only receipt. |
-| Lost connection, conflicting feedback or unsupported tool call | The controller refused a reconnect in the same turn. Ambiguous, incomplete and contradictory replies stayed muted. The interruption and ordinary success runs both restarted in production mode and confirmed the bookmark survived while all preview routes returned 404. |
+| Lost connection, conflicting feedback or unsupported tool call | The controller refused a reconnect in the same turn. Ambiguous, incomplete and contradictory replies stayed muted. The interruption, screen-only and ordinary success runs restarted in production mode and confirmed the bookmark survived while all preview routes returned 404. |
 
-The only action is a bookmark at the reviewed location in the disposable book. A live sample needs separate approval and a managed Codex session. It can use plan allowance. Never fall back to API billing or a text grant. The audio service receives a synthetic command and a confirmation after verification. Keep reader identifiers, book text, operation IDs and credentials off the media channel.
+The only action is a bookmark at the reviewed location in the disposable book. A live sample needs separate approval and a managed Codex session. It can use plan allowance. Never fall back to API billing or a text grant. The audio service receives a synthetic command. With spoken feedback enabled it also receives a confirmation after verification. Keep reader identifiers, book text, operation IDs and credentials off the media channel.
 
 Only the Linux desktop preview includes this controller. Phone, landscape and tablet browser sizes exercise layout on that desktop. Public web, Android, iOS, iPadOS and TV have no voice action route. Keep them disabled pending device-specific consent, remote session revocation, privacy, billing and audio evidence. For rollback close the preview, verify logout or report it as unconfirmed, and run the ordinary server and web artifacts without the preview flag. Never restore a database to undo a voice turn.
+
+### System motion preference
+
+The normal Kotlin reader combines the system setting with the local **Settings → Accessibility → Reduce motion** preference. When the device requires reduced motion, the row explains why it is on. The switch returns with the reader’s own value when the device setting is lifted.
+
+On December 13, 2026, the production Kotlin/Wasm build ran on Linux over loopback HTTP with a disposable server and synthetic reader. In WebKit 27.2 and Chromium 156, the [motion test](../../../tests/integration/motion_preferences.py) changed the system preference while Settings was open, inspected the accessibility tree and toggled the actual row at 402 × 874 and 1194 × 834. Both saved values survived. Captures showed the system explanation and the restored switch. Browser startup and graphics recovery also passed. Android debug assembly and both Kotlin iOS arm64 compilations (device and simulator) passed. Physical VoiceOver, TalkBack, TV remote input and operating-system changes on hardware remain unverified.
+
+After building `:services:server:distZip :apps:web-kmp:verifyWebDistribution`, use Python with Playwright and locally installed WebKit and Chromium. Set `CHROME_BIN` for a system Chromium. Add `--output` and a private directory to save captures.
+
+```sh
+python3 -I tests/integration/motion_preferences.py
+python3 -I tests/integration/motion_preferences.py --chromium
+```
 
 ## Rollout and rollback
 

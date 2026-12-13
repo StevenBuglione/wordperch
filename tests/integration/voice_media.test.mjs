@@ -9,7 +9,7 @@ const code = readFileSync(new URL('../../tools/dev/codex_voice_media.js', import
 const command = 'Please add a bookmark here.';
 const reply = 'Your bookmark is saved.';
 
-async function fixture() {
+async function fixture(spoken = true) {
     const origin = 'http://127.0.0.1:8000';
     const window = {};
     let peer;
@@ -38,6 +38,7 @@ async function fixture() {
             async close() { calls.push('context closed'); }
         },
         AudioWorkletNode: class {
+            constructor() { calls.push('worklet'); }
             port = {postMessage: message => calls.push(message)};
             connect() {}
             disconnect() { calls.push('gate disconnected'); }
@@ -58,7 +59,7 @@ async function fixture() {
     voice.observe(() => {});
     voice.connect();
     assert.ok(voice.linked());
-    voice.start(text => text === reply, (name, value) => events.push([name, value]));
+    voice.start(text => text === reply, (name, value) => events.push([name, value]), spoken);
     voice.permitted();
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(voice.offer, 'offline');
@@ -67,6 +68,8 @@ async function fixture() {
     send({type: 'session.started'});
     return {
         voice, calls, events, send,
+        leave: () => listeners.pagehide(),
+        incoming: () => peer.ontrack({track}),
         connection(state) { peer.connectionState = state; peer.onconnectionstatechange(); },
         turn: (role, transcript) => send({type: 'turn.done', turn: {role, transcript}}),
         quiet() { now += 700; },
@@ -129,7 +132,7 @@ test('interrupting spoken feedback silences the gate and ignores queued data', a
     assert.equal(voice.release(), false);
     assert.equal(events.filter(([name]) => name === 'bookmark').length, 1);
     assert.equal(events.filter(([name]) => name === 'speaking').length, 1);
-    assert.deepEqual(calls, ['begin', 'release', 'gate disconnected', 'stop', 'track stopped',
+    assert.deepEqual(calls, ['worklet', 'begin', 'release', 'gate disconnected', 'stop', 'track stopped',
         'channel closed', 'peer closed', 'context closed']);
 });
 
@@ -171,4 +174,59 @@ test('leaving during save discards a late receipt and cannot restart audio', asy
     assert.equal(events.filter(([e]) => e === 'bookmark').length, 1);
     assert.equal(events.filter(([e]) => e === 'complete').length, 0);
     assert.equal(calls.filter(c => c === 'peer closed').length, 1);
+});
+
+test('screen-only confirmation has no speaker path and cannot change mode after start', async () => {
+    const {voice, calls, turn, quiet, incoming} = await fixture(false);
+    assert.equal(voice.spoken, false);
+    assert.equal(voice.start(() => true, () => {}, true), false);
+    incoming();
+    assert.ok(calls.includes('track stopped'));
+    assert.ok(!calls.includes('worklet'));
+    voice.event('listening');
+    turn('user', command);
+    voice.event('bookmark');
+    voice.saved();
+    quiet();
+    assert.equal(voice.phase, 'saved');
+    assert.equal(voice.reply(), false);
+    assert.equal(voice.release(), false);
+    assert.equal(voice.played, false);
+    voice.close();
+    assert.ok(!calls.includes('begin') && !calls.includes('release'));
+});
+
+test('ended reports stop independently from logout and rejects unrelated receipt data', async () => {
+    for (const [value, expected] of [
+        ['1001000', '1001000'], ['unused', ''], ['0', 'unknown'], [true, 'unknown'],
+        [100, 'unknown'], [{account: 'private'}, 'unknown'], ['1.2', 'unknown']
+    ]) {
+        const {voice} = await fixture();
+        voice.close();
+        voice.ended(true, false, value);
+        assert.equal(voice.account, 'ended');
+        assert.equal(voice.stopped, false);
+        assert.equal(voice.estimate, expected);
+        voice.ended(false, true, '50');
+        assert.equal(voice.estimate, expected);
+        assert.equal(voice.stopped, false);
+    }
+});
+
+test('leaving the preview clears usage and discards a late estimate', async () => {
+    for (const exit of ['detach', 'pagehide']) {
+        for (const late of [true, false]) {
+            const {voice, leave} = await fixture();
+            voice.close();
+            if (!late) {
+                voice.ended(true, true, '50');
+                assert.equal(voice.estimate, '50');
+            }
+            if (exit === 'detach') voice.detach();
+            else leave();
+            if (late) voice.ended(true, true, '50');
+            assert.equal(voice.mounted, false);
+            assert.equal(voice.estimate, '');
+        }
+    }
 });

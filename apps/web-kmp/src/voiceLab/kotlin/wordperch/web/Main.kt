@@ -8,9 +8,16 @@ import wordperch.study.providers.InferencePath
 import wordperch.study.providers.Modalities
 import wordperch.study.providers.Modality
 import wordperch.study.providers.Permission
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
+import wordperch.study.VoiceUsage
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import kotlin.math.abs
+import kotlin.math.sin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -50,8 +57,10 @@ fun main() {
 private fun eligible(): Boolean = js("""window === top && location.origin === window.wpVoice?.origin && location.hostname === '127.0.0.1'""")
 private fun sampleId(): String = js("window.wpVoice.book")
 private fun source(): String = js("window.wpVoice.source")
-private fun start(verify: (String) -> Boolean, onEvent: (String, String) -> Unit): Boolean =
-    js("window.wpVoice.start(verify, onEvent)")
+private fun estimate(): String = js("window.wpVoice.estimate")
+private fun stopped(): Boolean = js("window.wpVoice.stopped")
+private fun start(spoken: Boolean, verify: (String) -> Boolean, onEvent: (String, String) -> Unit): Boolean =
+    js("window.wpVoice.start(verify, onEvent, spoken)")
 private fun observe(listener: (String) -> Unit): Unit = js("window.wpVoice.observe(listener)")
 private fun connect(): Unit = js("window.wpVoice.connect()")
 private fun detach(): Unit = js("window.wpVoice.detach()")
@@ -74,6 +83,7 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
         VoiceBookmarkTurn(client, reader, book, ReaderBookmarkInput("a.xhtml", 0, HighlightTarget.sampleQuote))
     }
     var phase by remember { mutableStateOf(Phase.READY) }
+    var spoken by remember { mutableStateOf(true) }
     var saved by remember { mutableStateOf(false) }
     var pendingReceipt by remember { mutableStateOf(false) }
     var interrupted by remember { mutableStateOf(false) }
@@ -116,7 +126,7 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
     fun begin() {
         if (phase != Phase.READY || !bookmarkAvailable()) return
         phase = Phase.STARTING
-        val accepted = start({ phase == Phase.REPLY && turn.acceptsReply(it) }) { event, command ->
+        val accepted = start(spoken, { spoken && phase == Phase.REPLY && turn.acceptsReply(it) }) { event, command ->
             when {
                 event == "preparing" && phase == Phase.STARTING -> scope.launch {
                     try {
@@ -144,7 +154,8 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
                         }
                     }
                 }
-                event == "speaking" && phase == Phase.REPLY -> phase = Phase.SPEAKING
+                event == "silent" && !spoken && saved && phase == Phase.REPLY -> end(Phase.COMPLETE)
+                event == "speaking" && spoken && phase == Phase.REPLY -> phase = Phase.SPEAKING
                 event == "complete" && phase == Phase.SPEAKING -> end(Phase.COMPLETE)
                 event == "failed" && phase !in setOf(Phase.STOPPED, Phase.COMPLETE) -> end(Phase.FAILED)
             }
@@ -152,11 +163,18 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
         if (!accepted) end(Phase.FAILED)
     }
     val c = wp.colors
+    val viewport = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+    // A rotated touch phone keeps single-column Settings. Split views also need room for the sidebar.
+    val headerWidth = if (wp.isPhone) 520.dp else 800.dp
+    val compact = with(androidx.compose.ui.platform.LocalDensity.current) {
+        viewport.height.toDp() < 520.dp && viewport.width.toDp() >= headerWidth
+    }
     val tone = c.position
-    val glow by animateFloatAsState(if (active) .24f else .09f, if (wp.reduceMotion) snap() else spring())
+    val glow by animateFloatAsState(if (active) .20f else .09f, if (wp.reduceMotion) snap() else spring())
     val signingIn = account == "connecting"
     val connected = account == "connected"
     val idle = phase == Phase.READY
+    val settled = account == "ended" || account == "unknown"
     val title = when {
         practice -> "Voice practice"
         else -> "ChatGPT voice"
@@ -176,8 +194,8 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
     }
     Column(Modifier.padding(end = if (wp.isPhone) 0.dp else 20.dp)
         .widthIn(max = 660.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(
-        Brush.linearGradient(listOf(tone.copy(alpha = glow), c.control))).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Brush.linearGradient(listOf(tone.copy(alpha = glow), c.control))).padding(if (compact) 12.dp else 18.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(44.dp).background(tone.copy(alpha = .16f), CircleShape), Alignment.Center) {
                 WpIconView(when {
@@ -192,8 +210,12 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
                 WpText(title, 19f, c.text1, weight = FontWeight.SemiBold)
                 WpText(status, 14f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
+            if (compact && idle && connected) SpokenReply(spoken, compact = true) {
+                if (phase == Phase.READY) spoken = !spoken
+            }
             WpIconButton(WpIcons.x, "Exit voice preview", ::leave)
         }
+        if (!compact && !settled && account != "ending" && !saved) VoiceWave(active)
         WpText(when (phase) {
             Phase.READY -> when {
                 signingIn && !practice -> "Continue in your browser"
@@ -205,7 +227,7 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
             Phase.STARTING -> "Connecting to your voice session…"
             Phase.LISTENING -> if (mode == "mic") "Listening… Say “Please add a bookmark here.”" else "Listening to the sample…"
             Phase.SAVING -> "Saving your place…"
-            Phase.REPLY -> "Bookmark saved • Checking reply…"
+            Phase.REPLY -> if (spoken) "Bookmark saved • Checking reply…" else "Bookmark saved in The Lantern"
             Phase.SPEAKING -> "Bookmark saved • Playing reply"
             Phase.COMPLETE -> "Bookmark saved in The Lantern"
             Phase.STOPPED -> when {
@@ -214,10 +236,11 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
                 else -> "Voice stopped"
             }
             Phase.FAILED -> if (saved) "Bookmark saved in The Lantern" else "Session ended without a verified bookmark."
-        }, 18f, c.text1, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.32f)
+        }, if (idle && connected) 25f else 20f, c.text1, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            weight = if (idle && connected) FontWeight.Normal else FontWeight.SemiBold, book = idle && connected, lineHeight = 1.25f)
         WpText(when {
             account == "unknown" && practice -> "No account was used. You can close this preview."
-            account == "unknown" -> "We couldn’t confirm sign-out. Check your active sessions in ChatGPT."
+            idle && account == "unknown" -> "We couldn’t confirm sign-out. Check your active sessions in ChatGPT."
             idle && signingIn -> if (practice) "Preparing a temporary book. No account is needed."
                 else "Return here after signing in. Your microphone is off and nothing will play until you choose to start."
             idle && account in setOf("ended", "ending") -> "No audio request was made. You can close this preview."
@@ -225,16 +248,25 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
             idle && !connected -> "Sign in for one voice session. Starting voice may use your plan or credits. Your library stays private."
             pendingReceipt && !active -> "The save may have finished. Check your bookmarks before trying again. Nothing will be retried."
             interrupted -> "Your bookmark is in The Lantern. No more audio will play."
+            phase == Phase.FAILED && saved && !spoken -> "Your bookmark was verified. The connection ended."
             phase == Phase.FAILED && saved -> "WordPerch checked your bookmark. We couldn’t verify the spoken reply. No need to repeat the command."
             phase == Phase.FAILED -> "The sample has ended. No automatic retry was made."
             phase == Phase.STOPPED -> "The voice session ended. The sample book closes with this preview."
             phase == Phase.COMPLETE -> "Session ended. This sample book and its bookmark disappear when you close the preview."
-            phase == Phase.REPLY -> "Your place is saved in this sample book. You can stop without waiting for a spoken reply."
+            phase == Phase.REPLY -> if (spoken) "Your place is saved. You can stop without waiting for a spoken reply."
+                else "On-screen confirmation only."
             phase == Phase.SPEAKING -> "Your bookmark is in The Lantern. You can stop playback at any time."
             mode == "mic" -> "One request in a sample book. OpenAI receives up to 15 seconds of microphone audio. Uses your plan or credits."
-            mode == "offline" -> "A practice command saves one bookmark in a temporary book. Your microphone stays off."
-            else -> "OpenAI receives a sample voice request. Uses your plan or credits. Your microphone stays off."
+            mode == "offline" -> "One bookmark in a temporary book. No account, microphone or credits."
+            else -> "OpenAI receives this sample audio using your ChatGPT plan or credits. Your microphone stays off."
         }, 14f, c.text2, lineHeight = 1.38f)
+        if (settled && !practice) {
+            val amount = estimate()
+            if (!stopped()) WpText("Voice stop unconfirmed. Check your Codex usage before starting again.", 15f, c.error)
+            if (!idle && account == "unknown") WpText("Sign-out unconfirmed. Check your active sessions in ChatGPT.", 15f, c.error)
+            if (amount.isNotEmpty()) UsageEstimate(VoiceUsage.creditEstimate(amount))
+        }
+        if (!compact && idle && connected) SpokenReply(spoken) { if (phase == Phase.READY) spoken = !spoken }
         if (idle && account == "available") WpButton(if (practice) "Start practice" else "Sign in with ChatGPT",
             ::connect, Modifier.fillMaxWidth(), icon = if (practice) WpIcons.audioLines else ProviderIcons.openai)
         if (idle && signingIn) WpButton("Cancel", ::stop, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = WpIcons.x)
@@ -259,7 +291,7 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
             }
         }
         if (active) {
-            val replying = phase == Phase.REPLY || phase == Phase.SPEAKING
+            val replying = spoken && (phase == Phase.REPLY || phase == Phase.SPEAKING)
             val label = when {
                 replying -> "Stop reply"
                 practice -> "Stop"
@@ -272,7 +304,64 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
                 end(Phase.STOPPED)
             }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = if (replying) WpIcons.pause else WpIcons.x)
         }
-        if (account in setOf("ended", "unknown")) WpButton("Back to Home", ::leave,
+        if (settled) WpButton("Back to Home", ::leave,
             Modifier.fillMaxWidth(), icon = WpIcons.bookOpen)
+    }
+}
+
+/** A decorative waveform moves only during the active turn. It consumes no audio data. */
+@Composable
+private fun VoiceWave(active: Boolean) {
+    val color = wp.colors.position
+    val moving = active && !wp.reduceMotion
+    val sweep = if (moving) rememberInfiniteTransition().animateFloat(0f, 6.2831855f,
+        infiniteRepeatable(tween(2300, easing = LinearEasing))) else null
+    Canvas(Modifier.fillMaxWidth().height(54.dp)) {
+        val phase = sweep?.value ?: 0f
+        val n = (size.width / 6.dp.toPx()).toInt().coerceIn(30, 100)
+        val step = size.width / n
+        for (i in 0 until n) {
+            val x = (i + .5f) * step
+            val u = (i + .5f) / n
+            val envelope = sin(u * 3.1415927f)
+            val height = abs(sin(u * 14f + phase) * .56f + sin(u * 32f - phase) * .32f + sin(u * 52f) * .12f)
+            val half = size.height * .46f * envelope * (.11f + .89f * height)
+            drawLine(color.copy(alpha = .22f + .74f * envelope), Offset(x, center.y - half),
+                Offset(x, center.y + half), step * .50f, StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+private fun SpokenReply(enabled: Boolean, compact: Boolean = false, toggle: () -> Unit) {
+    val interaction = rememberInteraction()
+    val c = wp.colors
+    Row((if (compact) Modifier else Modifier.fillMaxWidth()).clip(RoundedCornerShape(16.dp))
+        .background(if (interaction.focused) c.fill2 else c.fill1)
+        .semantics(mergeDescendants = true) { toggleableState = ToggleableState(enabled) }
+        .wpTap(interaction, toggle, role = Role.Switch).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(if (compact) Modifier else Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            WpText("Spoken reply", 16f, c.text1, weight = FontWeight.SemiBold)
+            if (!compact) WpText(if (enabled) "After the save is verified" else "Confirm on screen only", 14f, c.text2, lineHeight = 1.3f)
+        }
+        WpSwitch(enabled)
+    }
+}
+
+@Composable
+private fun UsageEstimate(credits: String?) {
+    val c = wp.colors
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.fill1)
+        .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        WpText("This voice session", 14f, c.text2)
+        WpText(when (credits) {
+            null -> "Usage unconfirmed"
+            "1" -> "Estimated 1 credit"
+            else -> "Estimated $credits credits"
+        }, 18f, c.text1, weight = FontWeight.SemiBold)
+        WpText(if (credits == null) "Your plan may have been charged. Check Codex usage before trying again."
+            else "Codex provided this estimate. Your final usage may differ.", 14f, c.text2, lineHeight = 1.36f)
     }
 }

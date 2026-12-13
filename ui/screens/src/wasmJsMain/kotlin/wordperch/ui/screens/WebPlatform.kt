@@ -30,6 +30,8 @@ class WebPlatform : Platform {
     }
 
     override val device: Device get() = layout
+    override val systemReduceMotion: Boolean get() = motionReduced()
+    override fun watchMotion(changed: () -> Unit): () -> Unit = listenForMotion(changed)
 
     /** The server that served this page: the browser's own origin plus any base path before /reader/. */
     val server: String = apiBase()
@@ -126,6 +128,18 @@ private object BrowserCookies : CookiesStorage {
     override suspend fun addCookie(requestUrl: Url, cookie: Cookie) = Unit
     override fun close() = Unit
 }
+
+private fun motionReduced(): Boolean = js("window.matchMedia('(prefers-reduced-motion: reduce)').matches")
+private fun listenForMotion(changed: () -> Unit): () -> Unit = js("""{
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => changed();
+    query.addEventListener('change', update);
+    window.addEventListener('pageshow', update);
+    return () => {
+        query.removeEventListener('change', update);
+        window.removeEventListener('pageshow', update);
+    };
+}""")
 
 private fun innerWidth(): Int = js("window.innerWidth")
 // The physical screen's short edge stays stable when a tablet's keyboard reduces its viewport.

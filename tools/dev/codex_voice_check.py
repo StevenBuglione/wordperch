@@ -67,6 +67,12 @@ def check_schema(experimental):
                 set(cancel["required"]) == {"status"} and
                 set(cancel["definitions"]["CancelLoginAccountStatus"]["enum"]) == {"canceled", "notFound"},
                 "Review managed sign-in cancellation before reporting sign-out.")
+        scope = schema("v2/NullableGetAccountTokenUsageParams")["definitions"]["GetAccountTokenUsageParams"]
+        usage = schema("v2/GetAccountTokenUsageResponse")["definitions"]["ThreadUsage"]
+        require("threadId" in scope["properties"] and
+                {"estimatedUsageCreditsMicros", "threadId"} <= set(usage["required"]) and
+                usage["properties"]["estimatedUsageCreditsMicros"]["type"] == "integer",
+                "Review thread-scoped usage before showing a voice estimate.")
         if not experimental:
             require(calls.isdisjoint(requests), "The stable realtime protocol has changed.")
             return

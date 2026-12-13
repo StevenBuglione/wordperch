@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -98,6 +99,7 @@ import wordperch.ui.tokens.Motion
 /** The whole app. Each platform supplies a [Platform] and hands system Back to [AppModel.back]. */
 @Composable
 fun WordPerchApp(model: AppModel) {
+    DisposableEffect(model) { onDispose(model.watchMotion()) }
     CompositionLocalProvider(wordperch.ui.kit.LocalSheetDismiss provides { model.back() }) {
         TvCanvas(model.platform.device == Device.TV) { App(model) }
     }

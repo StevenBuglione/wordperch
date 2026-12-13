@@ -108,6 +108,52 @@ class VoiceAccounts(unittest.TestCase):
         self.client.p.stdin.close.assert_called_once()
         self.client.p.wait.assert_called_once()
 
+    def test_read_only_thread_usage_is_bound_to_the_stopped_turn(self):
+        c = self.client
+        c.thread_id = "synthetic-thread"
+        c.logged_in = c.active = True
+        c.stopped = False
+        self.assertEqual("unknown", c.usage())
+        c.call.assert_not_called()
+        c.stopped = True
+        for thread, value, expected in [
+            ("synthetic-thread", 1, "1"), ("synthetic-thread", 1001000, "1001000"),
+            ("other", 2000000, "unknown"), (None, 1, "unknown"),
+            *(("synthetic-thread", v, "unknown") for v in [None, -1, 0, True, "13", 2**63, 1.5]),
+        ]:
+            c.call.reset_mock()
+            c.call.return_value = {"summary":{"estimatedUsageCreditsMicros":20000000},
+                                  "threadUsage":{"threadId": thread, "estimatedUsageCreditsMicros":value}}
+            self.assertEqual(expected, c.usage())
+            c.call.assert_called_once_with("account/usage/read", {"threadId":"synthetic-thread"}, 6)
+        c.call.reset_mock()
+        c.thread_id = None
+        self.assertEqual("unknown", c.usage())
+        c.call.assert_not_called()
+
+    def test_usage_unavailable_still_logs_out_without_retry(self):
+        c = self.client
+        c.thread_id = "synthetic-thread"
+        c.login_requested = c.login_completed = c.logged_in = c.active = True
+        c.call.side_effect = [{}, RuntimeError("no estimate"), {}]
+        c.close()
+        self.assertEqual("unknown", c.estimate)
+        self.assertTrue(c.stopped and c.logout_verified)
+        self.assertEqual([call.args[0] for call in c.call.call_args_list],
+                         ["thread/realtime/stop", "account/usage/read", "account/logout"])
+
+    def test_unconfirmed_stop_does_not_imply_failed_logout_or_a_free_turn(self):
+        c = self.client
+        c.thread_id = "synthetic-thread"
+        c.login_requested = c.login_completed = c.logged_in = c.active = True
+        c.call.side_effect = [RuntimeError("unknown stop"), {}]
+        with self.assertRaisesRegex(RuntimeError, "stop unconfirmed"):
+            c.close()
+        self.assertFalse(c.stopped)
+        self.assertTrue(c.logout_verified)
+        self.assertEqual([call.args[0] for call in c.call.call_args_list],
+                         ["thread/realtime/stop", "account/logout"])
+
     def test_stop_after_thread_start_prevents_realtime_request(self):
         self.client.logged_in = True
         self.client.call.return_value = {"thread":{"id":"fake"}}

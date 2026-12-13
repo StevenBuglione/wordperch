@@ -52,6 +52,8 @@ data class HomeRow(val id: String, val shown: Boolean = true) {
 interface Platform {
     val device: Device
     val store: KeyValueStore
+    val systemReduceMotion: Boolean get() = false
+    fun watchMotion(changed: () -> Unit): () -> Unit = {}
     /** How this device names itself to the server, for example "Living room TV". */
     val deviceName: String
     /** Personal sign-in is supplied by the device. There is no server fallback. */
@@ -587,10 +589,17 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     /** Accessibility settings kept on this device, as the system's own are. */
     var boldText by mutableStateOf(store.get("a11y.bold") == "on")
         private set
-    var reduceMotion by mutableStateOf(store.get("a11y.motion") == "on")
+    private var localReduceMotion by mutableStateOf(store.get("a11y.motion") == "on")
+    var systemReduceMotion by mutableStateOf(platform.systemReduceMotion)
         private set
+    val reduceMotion: Boolean get() = systemReduceMotion || localReduceMotion
+    internal fun watchMotion(): () -> Unit {
+        val stop = platform.watchMotion { systemReduceMotion = platform.systemReduceMotion }
+        systemReduceMotion = platform.systemReduceMotion
+        return stop
+    }
     fun boldText(on: Boolean) { boldText = on; store.put("a11y.bold", if (on) "on" else "off") }
-    fun reduceMotion(on: Boolean) { reduceMotion = on; store.put("a11y.motion", if (on) "on" else "off") }
+    fun reduceMotion(on: Boolean) { localReduceMotion = on; store.put("a11y.motion", if (on) "on" else "off") }
     /** Accessibility: Reduce transparency, a bold focus ring, and how much a screen reader is told. */
     var access by mutableStateOf(WpAccess(store.get("a11y.solid") == "on", store.get("a11y.ring") == "bold", store.get("a11y.detail") == "full"))
         private set

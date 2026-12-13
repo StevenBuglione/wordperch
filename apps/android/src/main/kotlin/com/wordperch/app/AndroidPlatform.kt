@@ -22,6 +22,17 @@ import wordperch.ui.screens.Platform
 import wordperch.ui.tokens.Device
 
 class AndroidPlatform(private val context: Context) : Platform {
+    override val systemReduceMotion: Boolean get() = !android.animation.ValueAnimator.areAnimatorsEnabled()
+    override fun watchMotion(changed: () -> Unit): () -> Unit {
+        val resolver = context.contentResolver
+        val observer = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) = changed()
+        }
+        val key = android.provider.Settings.Global.ANIMATOR_DURATION_SCALE
+        resolver.registerContentObserver(android.provider.Settings.Global.getUriFor(key), false, observer)
+        return { resolver.unregisterContentObserver(observer) }
+    }
+
     override val device: Device = run {
         val ui = context.getSystemService(UiModeManager::class.java)
         val config = context.resources.configuration

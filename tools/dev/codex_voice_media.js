@@ -4,7 +4,7 @@
     if (window !== top || location.origin !== origin || location.pathname !== '/reader/') return;
     localStorage.setItem('wordperch.welcomed', '1');
     let peer, channel, sound, context, stream, mic, timer, deadline, callback, gate;
-    let checkReply, observer, partialReply = '';
+    let checkReply, observer, partialReply = '', spoken = false, requested = false;
     // A provider can start talking before the server has acknowledged a save.
     // Discard that turn in full, including any tail arriving after the receipt.
     // Only keep activity flags. The processor is still idle during this interval.
@@ -25,6 +25,8 @@
         },
         detach() {
             observer = null;
+            requested = false;
+            probe.estimate = '';
             probe.close();
         },
         connect() {
@@ -37,13 +39,24 @@
             account('connected');
             return true;
         },
-        ended(confirmed) {
+        get spoken() { return spoken; },
+        estimate: '', stopped: true,
+        ended(confirmed, stopped = true, estimate = '') {
             if (probe.phase !== 'closed') probe.close();
-            if (probe.account === 'ending') account(confirmed ? 'ended' : 'unknown');
+            if (probe.account !== 'ending') return;
+            // No plan summary, thread ID or account identity enters the reader.
+            probe.stopped = stopped === true;
+            if (source !== 'offline' && requested) {
+                probe.estimate = typeof estimate === 'string' && /^[1-9][0-9]{0,18}$/.test(estimate)
+                    ? estimate : estimate === 'unused' ? '' : 'unknown';
+            }
+            account(confirmed === true ? 'ended' : 'unknown');
         },
-        start(verify, listener) {
+        start(verify, listener, playReply = true) {
             if (probe.phase !== 'ready' || probe.account !== 'connected' || document.hidden ||
                 !observer || !navigator.userActivation.isActive) return false;
+            if (typeof playReply !== 'boolean') return false;
+            spoken = playReply;
             callback = listener;
             checkReply = verify;
             probe.phase = 'checking';
@@ -53,6 +66,7 @@
         },
         permitted() {
             if (probe.phase !== 'checking' || document.hidden) return fail();
+            requested = true;
             probe.phase = 'starting';
             connect().catch(fail);
         },
@@ -119,7 +133,7 @@
             return performance.now() - lastActivity >= quietMs;
         },
         reply() {
-            if (probe.phase !== 'saved' || probe.pendingEarly || !probe.quiet() ||
+            if (!spoken || probe.phase !== 'saved' || probe.pendingEarly || !probe.quiet() ||
                 document.hidden || probe.conflict) return false;
             probe.phase = 'reply';
             probe.output = probe.finished = partialReply = '';
@@ -168,7 +182,10 @@
         if (probe.phase !== 'closed') probe.event('failed');
         probe.close();
     }
-    addEventListener('pagehide', fail);
+    addEventListener('pagehide', () => {
+        fail();
+        probe.detach();
+    });
     document.addEventListener('visibilitychange', () => {
         if (document.hidden && probe.phase !== 'ready') fail();
     });
@@ -176,17 +193,20 @@
         context = new AudioContext({sampleRate:48000});
         await context.resume();
         if (probe.phase !== 'starting') return;
-        const module = URL.createObjectURL(new Blob([processor], {type:'text/javascript'}));
-        try { await context.audioWorklet.addModule(module); }
-        finally { URL.revokeObjectURL(module); }
-        if (probe.phase !== 'starting') return;
-        gate = new AudioWorkletNode(context, 'wordperch-reply', {outputChannelCount:[1]});
-        gate.onprocessorerror = fail;
-        gate.port.onmessage = ({data}) => {
-            if (data === 'played' && probe.phase === 'playing') probe.played = true;
-            if (data === 'failed') fail();
-        };
-        gate.connect(context.destination);
+        // In on-screen mode the receiver has no path to a speaker or reply buffer.
+        if (spoken) {
+            const module = URL.createObjectURL(new Blob([processor], {type:'text/javascript'}));
+            try { await context.audioWorklet.addModule(module); }
+            finally { URL.revokeObjectURL(module); }
+            if (probe.phase !== 'starting') return;
+            gate = new AudioWorkletNode(context, 'wordperch-reply', {outputChannelCount:[1]});
+            gate.onprocessorerror = fail;
+            gate.port.onmessage = ({data}) => {
+                if (data === 'played' && probe.phase === 'playing') probe.played = true;
+                if (data === 'failed') fail();
+            };
+            gate.connect(context.destination);
+        }
         // Keep the WebRTC sender alive with silence after ending the source. Stopping
         // the WebRTC track itself can prevent the remote turn from completing.
         const out = context.createMediaStreamDestination();
@@ -213,7 +233,7 @@
         };
         peer.addTrack(stream.getAudioTracks()[0],stream);
         peer.ontrack = ev => {
-            if (probe.phase === 'closed') return ev.track.stop();
+            if (!spoken || probe.phase === 'closed') return ev.track.stop();
             if (sound || ev.track.kind !== 'audio') return fail();
             const remote = ev.streams[0] || new MediaStream([ev.track]);
             sound = document.createElement('audio');

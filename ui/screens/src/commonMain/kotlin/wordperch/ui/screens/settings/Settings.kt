@@ -47,9 +47,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -491,7 +491,10 @@ fun SettingsScreen(model: AppModel) {
                 Option("Focus ring", Trailing.None, "The outline around what the keyboard or remote is on.") {
                     WpSegmented(listOf("Standard", "Bold"), if (model.access.boldRing) 1 else 0, { model.access(model.access.copy(boldRing = it == 1)) })
                 }
-                Option("Reduce motion", Trailing.Toggle(model.reduceMotion) { model.reduceMotion(it) }, "Buttons and loading rows stay still.")
+                if (model.systemReduceMotion) Option("Reduce motion", Trailing.Value("On"),
+                    "Your device is reducing motion. Your WordPerch preference is saved.")
+                else Option("Reduce motion", Trailing.Toggle(model.reduceMotion) { model.reduceMotion(it) },
+                    "Buttons and loading rows stay still.")
             }
             Group("Focus and Listen") {
                 Option("Words at a time", Trailing.None) { WpSegmented(listOf("1", "2", "3"), look.focusWords - 1, { look.focusWords(it + 1) }) }
@@ -1466,11 +1469,11 @@ private fun Option(label: String, trailing: Trailing, description: String? = nul
     Column(
         // The corners are clipped after the focus grows the row, so its words and value stay whole.
         Modifier.fillMaxWidth()
-            .then(if (whole) Modifier.wpTap(i, action ?: {}) else Modifier)
+            .then(if (whole) Modifier.wpTap(i, action ?: {},
+                role = if (trailing is Trailing.Toggle) Role.Switch else Role.Button) else Modifier)
             .clip(RoundedCornerShape(if (tv) 18.dp else 0.dp))
             // A switch row is one switch to VoiceOver and TalkBack: named by its label, saying whether it's on.
             .then(if (trailing is Trailing.Toggle) Modifier.semantics(mergeDescendants = true) {
-                role = androidx.compose.ui.semantics.Role.Switch
                 toggleableState = androidx.compose.ui.state.ToggleableState(trailing.on)
             } else Modifier)
             .background(if (lit) Color(0xFFF5F5F7) else Color.Transparent)
