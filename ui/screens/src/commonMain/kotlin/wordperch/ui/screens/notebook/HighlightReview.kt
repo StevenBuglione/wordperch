@@ -20,6 +20,7 @@ import wordperch.ui.screens.rememberLoad
 import wordperch.ui.screens.study.AskBook
 import wordperch.ui.screens.study.StudyBand
 import wordperch.ui.screens.study.StudyMotion
+import wordperch.ui.screens.study.temporaryStudyOutage
 
 private fun AppModel.managePlanUsage() {
     runCatching { platform.openUrl("https://chatgpt.com/settings/usage") }
@@ -45,7 +46,7 @@ internal fun NotesConnection(model: AppModel, live: Boolean) {
             live -> "Choose Explain in the sample note, then ChatGPT. Review the model and passage before using your plan."
             else -> "Choose Explain in the sample note, then Practice models. The answer is simulated."
         }, 16f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.35f)
-        if (ready || link?.closed == true)
+        if (!model.fromExplanation && (ready || link?.closed == true))
             WpButton(if (ready) "Open sample note" else "Back to Notes", { model.tab("notebook") },
                 Modifier.fillMaxWidth(), icon = WpIcons.notebookPen)
         if (request.state is Load.Failed) WpButton("Check again", request.retry, kind = ButtonKind.SECONDARY)
@@ -57,7 +58,8 @@ internal fun NotesConnection(model: AppModel, live: Boolean) {
 @Composable
 internal fun HighlightReview(
     model: AppModel, book: AskBook, note: String, source: StudySource, choices: List<TrialChoice>, refresh: () -> Unit,
-    resetScroll: () -> Unit, restored: PreparedStudy?, read: (StudySource, PreparedStudy?) -> Unit, close: (Boolean) -> Unit,
+    resetScroll: () -> Unit, restored: PreparedStudy?, read: (StudySource, PreparedStudy?) -> Unit,
+    settings: (PreparedStudy?) -> Unit, close: (Boolean) -> Unit,
 ) {
     val client = model.client ?: return
     val c = wp.colors
@@ -72,10 +74,13 @@ internal fun HighlightReview(
     var plan by remember { mutableStateOf(restored) }
     var result by remember { mutableStateOf<StudyPage?>(null) }
     var failed by remember { mutableStateOf(false) }
+    var restoreAttempt by remember { mutableIntStateOf(0) }
+    var checkAgain by remember { mutableStateOf(false) }
     val id = operation
     val answer = result
     val point = answer?.blocks?.withIndex()?.firstOrNull { it.value.ai && it.value.kind in setOf("Meaning", "Detail") }
     val pending = id != null && answer == null && !failed
+    val manage = { settings(plan.takeIf { answer != null }) }
     val focus = remember { FocusRequester() }
     val dismiss by rememberUpdatedState { close(operation != null) }
     DisposableEffect(model) {
@@ -83,13 +88,14 @@ internal fun HighlightReview(
         model.closeModelChoices = back
         onDispose { if (model.closeModelChoices === back) model.closeModelChoices = null }
     }
-    LaunchedEffect(id) {
+    LaunchedEffect(id, restoreAttempt) {
         if (id == null) return@LaunchedEffect
         try {
             result = if (restored != null) client.restoreHighlight(book.id, restored, source)
                 else client.explainOnComputer(book.id, note, source, selected, id) { plan = it }
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) {
+        catch (e: Exception) {
+            checkAgain = restored != null && e.temporaryStudyOutage()
             failed = true
             if (notes && restored == null) try {
                 outcome = client.linkedDevices().singleOrNull { it.trial?.operation == id }?.trial?.status
@@ -113,6 +119,7 @@ internal fun HighlightReview(
         else -> "Explain this highlight?"
     }
     val detail = when {
+        checkAgain -> "Your library is temporarily unavailable. You can reopen this answer without asking a model."
         restored != null && failed -> "This answer expired or couldn’t be verified. No new request was sent to a model."
         restored != null && pending -> "Checking access to your previous answer."
         outcome == "declined" -> "Nothing was sent to the model."
@@ -170,6 +177,11 @@ internal fun HighlightReview(
                 if (operation == null) { operation = operationUuid(); resetScroll() }
             }, if (short && notes) Modifier else Modifier.fillMaxWidth(), icon = WpIcons.arrowRight)
             if (id != null) {
+                if (checkAgain && restored != null) WpButton("Restore explanation", {
+                    checkAgain = false
+                    failed = false
+                    restoreAttempt++
+                }, compact = true)
                 WpButton("Ch. ${source.chapter}", {
                     read(source, plan.takeIf { answer != null })
                 }, Modifier.semantics { contentDescription = "Read passage in chapter ${source.chapter}" },
@@ -178,22 +190,19 @@ internal fun HighlightReview(
                     SaveParagraphButton(model, book.id, StudySave(id, point.index, "note"), "Save to Notes", refresh)
             }
             // Keep the primary action in reach above the home indicator on a landscape phone.
-            if (notes && short) ConnectionActions(model, live, outcome == "limit")
+            if (notes && short) ConnectionActions(model, live, outcome == "limit", manage)
         }
         if (!pending && notes && !short) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ConnectionActions(model, live, outcome == "limit")
+            ConnectionActions(model, live, outcome == "limit", manage)
         }
     }
     LaunchedEffect(focus) { withFrameNanos { }; focus.requestFocus() }
 }
 
 @Composable
-private fun ConnectionActions(model: AppModel, live: Boolean, limited: Boolean) {
+private fun ConnectionActions(model: AppModel, live: Boolean, limited: Boolean, manage: () -> Unit) {
     if (live) WpButton("Manage usage", { model.managePlanUsage() },
         kind = if (limited) ButtonKind.PRIMARY else ButtonKind.SECONDARY, compact = true)
-    WpButton(if (live) "Manage connection" else "Practice settings", {
-        model.requestedSettingsSection = "Intelligence"
-        model.tab("settings")
-    }, kind = ButtonKind.SECONDARY, compact = true)
+    WpButton(if (live) "Manage connection" else "Practice settings", manage, kind = ButtonKind.SECONDARY, compact = true)
 }

@@ -11,7 +11,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private class TestPlatform(
+internal class TestPlatform(
     override val canAlert: Boolean = true, private val allow: Boolean = true,
     override val push: PushChannel? = null, override val checksInBackground: Boolean = false,
     override val device: Device = Device.PHONE, private val offset: Int = 0,

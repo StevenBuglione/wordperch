@@ -198,7 +198,10 @@ private fun App(model: AppModel) {
                     else -> Modifier.windowInsetsPadding(safe.only(WindowInsetsSides.Bottom))
                         .padding(bottom = ((if (model.style.value.labels) 76 else 68) + if (resumeVisible) 65 else 0).dp)
                 }
-                Box(Modifier.fillMaxSize().then(space).then(if (record && !wp.a11y.solid) Modifier.wpGlassSource(navGlass) else Modifier)) {
+                // A note can hide the tab bar a frame after opening. With no entry
+                // animation WebKit may otherwise keep drawing a bar that no longer takes taps.
+                val viewport = if (wp.reduceMotion && wp.isPhone) Modifier.presentOnChange(model.hideNavigation) else Modifier
+                Box(viewport.fillMaxSize().then(space).then(if (record && !wp.a11y.solid) Modifier.wpGlassSource(navGlass) else Modifier)) {
                     model.coverPositions.Stage(model, current) { current, moving ->
                         val art = remember { ScreenArt() }
                         art.book?.let { WpAmbientBackdrop(rememberAmbient(rememberCover(model, it)), quiet = art.quiet) }

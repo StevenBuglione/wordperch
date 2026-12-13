@@ -638,6 +638,18 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
 
     internal var studyReturn: StudyReturn? = null
 
+    // Give browser and system Back the same one-hop return path as a chapter citation.
+    // A tab change, sign-out or any unrelated navigation already clears studyReturn.
+    internal fun openExplanationSettings(previous: StudyReturn) {
+        if (route != Route.Home("notebook") || previous.request.mode != "explain" ||
+            previous.request.noteId == null || isTv) return
+        open(Route.Home("settings"))
+        studyReturn = previous
+    }
+
+    internal val fromExplanation: Boolean get() = route == Route.Home("settings") &&
+        stack.getOrNull(stack.lastIndex - 1) == Route.Home("notebook") && studyReturn?.request?.noteId != null
+
     internal fun openPassage(id: String, title: String, href: String, quote: String?, end: Int? = null) {
         val citation = if (isTv && !quote.isNullOrBlank()) ReaderCitation(id, href, quote, end) else null
         open(Route.Reader(id, title, href, citation = citation))
@@ -787,7 +799,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         // Library and Home rebuild the resume row from the latest checkpoint on return.
         if (route is Route.Reader) nowReading = null
         coverPositions.navigate(route, stack[stack.lastIndex - 1])
-        if (route !is Route.Reader) studyReturn = null
+        if (route !is Route.Reader && !fromExplanation) studyReturn = null
         stack.removeAt(stack.lastIndex)
         val previous = studyReturn
         val reader = route as? Route.Reader

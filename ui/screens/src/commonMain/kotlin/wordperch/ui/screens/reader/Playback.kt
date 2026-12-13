@@ -38,9 +38,16 @@ import wordperch.ui.screens.Speaker
 import wordperch.ui.screens.say
 import kotlin.math.roundToInt
 
-/** A page identifies a range. Keep the exact word while the same paragraph or page is in view. */
-internal fun pageAnchor(block: Int, top: Int, end: Int, saved: Pair<Int, Int>): Pair<Int, Int> =
-    if (saved.first == block && saved.second in top until end) saved else block to top
+/** Keep the exact word on its page or paragraph. At the scroll limit, the requested
+ * paragraph can still be visible below the top, even in a later block. */
+internal fun pageAnchor(
+    block: Int, top: Int, end: Int, saved: Pair<Int, Int>, lastBlockAtScrollLimit: Int? = null,
+): Pair<Int, Int> {
+    if (saved.first == block && saved.second in top until end) return saved
+    if (lastBlockAtScrollLimit != null && saved.first in block..lastBlockAtScrollLimit &&
+        saved.second >= 0 && (saved.first > block || saved.second >= top)) return saved
+    return block to top
+}
 
 /** Offsets stay in the source string's UTF-16 coordinates, including newlines and repeated spaces. */
 internal class FocusLine(val text: String) {

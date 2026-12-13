@@ -150,7 +150,10 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
         panel = ""
     }
     val newNote = { panel = "new" }
-    BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
+    // Note detail and editing hide the tab bar, which normally consumes the bottom inset.
+    // Keep the scroll viewport above system navigation even with the keyboard dismissed.
+    val safe = LocalSafeInsets.current ?: WindowInsets.safeDrawing
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(safe.only(WindowInsetsSides.Bottom)).imePadding()) {
         val split = maxWidth >= 845.dp && maxHeight >= 525.dp
         val short = maxHeight < 510.dp
         val phone = wp.isPhone

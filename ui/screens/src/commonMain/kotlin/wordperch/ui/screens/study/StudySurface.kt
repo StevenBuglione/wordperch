@@ -86,6 +86,7 @@ internal fun StudySurface(
     val previous = returning
     var plan by remember(api, book.id, request, attempt) { mutableStateOf<PreparedStudy?>(null) }
     var unavailable by remember(api, book.id, request, attempt) { mutableStateOf<String?>(null) }
+    var checkAgain by remember(api, book.id, request, attempt) { mutableStateOf(false) }
     var result by remember(api, book.id, request, attempt) { mutableStateOf<StudyPage?>(null) }
     var failed by remember(api, book.id, request, attempt) { mutableStateOf(false) }
     var oldServer by remember(api) { mutableStateOf(false) }
@@ -111,8 +112,10 @@ internal fun StudySurface(
                 result = restoredPage
                 plan = previous.plan
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) {
-                unavailable = "This answer expired or couldn’t be verified. No new request was sent to a model."
+            catch (e: Exception) {
+                checkAgain = e.temporaryStudyOutage()
+                unavailable = if (checkAgain) "Your library is temporarily unavailable. You can reopen this review without asking a model."
+                    else "This answer expired or couldn’t be verified. No new request was sent to a model."
                 failed = true
             }
             return@LaunchedEffect
@@ -176,6 +179,7 @@ internal fun StudySurface(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val action = when {
                     ended -> "Done"
+                    checkAgain -> "Restore review"
                     needsChoice -> "Use passages"
                     retry -> "Try again"
                     else -> "Continue reading"
@@ -183,6 +187,7 @@ internal fun StudySurface(
                 WpButton(action, {
                     when {
                         ended -> model.back()
+                        checkAgain -> attempt++ // Keep returning, so this can only call restoreStudy.
                         needsChoice -> change(request.copy(choice = "source", restart = false))
                         retry -> attempt++
                         model.askPane != null -> model.askPane = null
@@ -372,11 +377,16 @@ private fun StudyStory(
         ?.let { it until it + current.text.length } else null
     val focus = remember { FocusRequester() }
     val kept = LocalSavedParagraphs.current
-    fun read(item: StudySource, highlight: PreparedStudy? = null, other: ComparisonReturn? = null) {
+    fun returnPoint(highlight: PreparedStudy? = null, other: ComparisonReturn? = null): StudyReturn? {
         audio.pause()
-        val back = plan?.let { StudyReturn(book.id, revision, request, it, cursor, kept.toList(), highlight, other,
+        return plan?.let { StudyReturn(book.id, revision, request, it, cursor, kept.toList(), highlight, other,
             listening = audio.point) }
-        model.showCitation(book, item, back)
+    }
+    fun read(item: StudySource, highlight: PreparedStudy? = null, other: ComparisonReturn? = null) {
+        model.showCitation(book, item, returnPoint(highlight, other))
+    }
+    fun settings(highlight: PreparedStudy?) {
+        returnPoint(highlight)?.let(model::openExplanationSettings)
     }
     var priorHighlight by remember(plan) { mutableStateOf(previous?.highlight) }
     var priorComparison by remember(plan) { mutableStateOf(previous?.comparison) }
@@ -388,7 +398,7 @@ private fun StudyStory(
     val noteId = request.noteId
     if (practice != null && noteId != null) {
         HighlightReview(model, book, noteId, page.sources.last(), practice, refresh, resetScroll,
-            priorHighlight, { item, completed -> read(item, highlight = completed) }) { attempted ->
+            priorHighlight, { item, completed -> read(item, highlight = completed) }, ::settings) { attempted ->
             priorHighlight = null
             finishedPractice = attempted
             companion = null
@@ -453,6 +463,7 @@ private fun StudyStory(
                 plan?.takeIf { paragraphs.any { it.ai } }, request.excerptCount(page),
                 highlightBook = book.id.takeIf { !tv && explain && noteId != null && !finishedPractice && request.lens == "meaning" },
                 highlightQuote = page.sources.singleOrNull()?.quote,
+                onSettings = if (plan != null) ({ settings(null) }) else null,
                 onHighlight = {
                     audio.pause()
                     companion = it

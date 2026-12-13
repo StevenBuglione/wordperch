@@ -115,8 +115,8 @@ final class ReaderFlowTests: XCTestCase {
               let question = env["WP_STUDY_QUESTION"] else {
             throw XCTSkip("Run tests/integration/apple_study.py on a disposable simulator.")
         }
-        func wait(_ item: XCUIElement, _ label: String) {
-            guard item.waitForExistence(timeout: 12) else {
+        func wait(_ item: XCUIElement, _ label: String, timeout: TimeInterval = 12) {
+            guard item.waitForExistence(timeout: timeout) else {
                 keep("missing-" + label)
                 XCTFail("Missing \(label)")
                 return
@@ -130,7 +130,22 @@ final class ReaderFlowTests: XCTestCase {
         app.launch()
         let address = field()
         wait(address, "server")
-        type("http://127.0.0.1:\(port)", into: address)
+        let origin = "http://127.0.0.1:\(port)"
+        type(origin, into: address)
+        // A cold simulator can still be finishing its keyboard transition after
+        // typeText returns. Wait for Compose to publish the full address first.
+        let entered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", origin), object: address)
+        XCTAssertEqual(XCTWaiter.wait(for: [entered], timeout: 6), .completed)
+        // Fresh iPhones may put the QuickPath lesson over the keyboard. Its first
+        // outside tap is consumed, and it has a second button named Continue.
+        let lesson = text(containing: "Speed up your typing by sliding your finger")
+        if lesson.waitForExistence(timeout: 4) {
+            let bottom = lesson.frame.maxY
+            let actions = app.buttons.matching(NSPredicate(format: "label == 'Continue'"))
+            let dismiss = try XCTUnwrap(actions.allElementsBoundByIndex.first { $0.frame.midY > bottom })
+            dismiss.tap()
+            XCTAssertTrue(lesson.waitForNonExistence(timeout: 6))
+        }
         element("Continue").tap()
         tap("Use an API key instead")
         wait(field(), "key")
@@ -165,14 +180,27 @@ final class ReaderFlowTests: XCTestCase {
         tap("Saved explanation")
         wait(text(containing: "Saved recap"), "linked-recap")
         tap("Read passage")
-        wait(text(containing: "At dusk the wind swung around and the rain stopped."), "reader")
+        // The first chapter has to open the EPUB and publish the reader's text to XCTest.
+        wait(app.staticTexts["At dusk the wind swung around and the rain stopped."], "reader", timeout: 30)
         wait(text(containing: "Mara left the old iron key with Jory by the river."), "passage")
+        // Keep the last paragraphs visible past both scroll settling and autosave.
+        Thread.sleep(forTimeInterval: 3)
         keep("cited-passage")
         back().tap()
         wait(text(containing: "Read passage"), "returned-note")
         wait(text(containing: "Mara left the iron key with Jory."), "returned-explanation")
         wait(text(containing: "#explanation"), "returned-explanation-tag")
         keep("returned-note")
+        tap("Explain")
+        wait(text(containing: "Sources only"), "source")
+        tap("Sources only")
+        wait(text(containing: "Back to explanation"), "settings")
+        wait(text(containing: "Personal accounts"), "providers")
+        keep("models-and-privacy")
+        tap("Back to explanation")
+        wait(text(containing: "Sources only"), "returned-source")
+        wait(text(containing: "Mara left the old iron key with Jory by the river."), "original-source")
+        keep("returned-source")
         app.terminate()
         app.launch()
         tap("Resume quiz")

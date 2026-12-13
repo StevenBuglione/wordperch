@@ -16,7 +16,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/dev"))
 import reader_approval
 from reader_approval import pending, review_window, preview, PASSAGE
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright
 
 
 def capture(page, folder, name):
@@ -329,14 +329,33 @@ def exercise_notes(browser, mode, folder, *, models=False):
             def return_to_answer(back, expected):
                 # The URL changes before the restored answer is available. A personal
                 # answer also restores its source first, so wait for the exact operation.
-                with page.expect_response(lambda r: r.url.endswith("/intelligence/restore")
-                                          and r.request.post_data_json == expected) as restored:
-                    back()
+                try:
+                    with page.expect_response(lambda r: r.url.endswith("/intelligence/restore")
+                                              and r.request.post_data_json == expected) as restored:
+                        back()
+                except PlaywrightTimeout:
+                    capture(page, folder, "return-timeout")
+                    print("Return timed out", page.evaluate("location.hash.split('/')[1]"),
+                          [(step, status, ids == expected) for step, status, ids in actions])
+                    raise
                 assert restored.value.ok
                 page.wait_for_url(wp.origin + "/reader/#/notebook")
                 if expected != source_ids:
                     page.get_by_role("heading", name="Your explanation", exact=True).wait_for()
                 page.get_by_role("button", name="Read passage in chapter").first.wait_for()
+
+            def button(name):
+                return page.get_by_role("button", name=name, exact=True)
+
+            def open_settings(name):
+                actions.clear()
+                with page.expect_response("**/api/v2/me/intelligence/devices") as devices:
+                    button(name).click(force=True)
+                page.wait_for_url(wp.origin + "/reader/#/settings/intelligence")
+                button("Back to explanation").wait_for()
+                button("End practice").wait_for()
+                assert not actions
+                return devices
 
             page.on("response", track)
             page.mouse.click(720, 631)
@@ -345,6 +364,15 @@ def exercise_notes(browser, mode, folder, *, models=False):
             return_to_answer(page.go_back, source_ids)
             capture(page, shots, "source-return")
             assert actions == [("open-book", 200, None), ("restore", 200, source_ids)], [(a, b) for a, b, _ in actions]
+            # Review setup without ever choosing a model or starting the separate approval.
+            button("Sources only").click(force=True)
+            capture(page, shots, "source-picker")
+            open_settings("Models and privacy")
+            capture(page, shots, "source-settings")
+            return_to_answer(lambda: page.keyboard.press("Escape"), source_ids)
+            capture(page, shots, "source-settings-return")
+            assert actions == [("restore", 200, source_ids)]
+            assert not wp.request("me/intelligence/usage", session=reader)[0]
             page.remove_listener("response", track)
         page.mouse.click(803, 530)
         if models:
@@ -356,10 +384,21 @@ def exercise_notes(browser, mode, folder, *, models=False):
             page.mouse.click(729, 604)
             assert not wp.request("me/intelligence/devices", session=reader)[0][0].get("trial")
         capture(page, shots, "preview")
+        # Chromium can evict the no-store preparation while the stream opens.
+        # Observe the single fixture response before forwarding it to Compose.
+        plans = []
+
+        def observe_plan(route):
+            response = route.fetch(max_redirects=0)
+            assert response.ok
+            plans.append(response.json())
+            route.fulfill(response=response)
+
+        page.route(wp.origin + "/api/v2/books/*/intelligence/prepare", observe_plan, times=1)
         with page.expect_response("**/books/*/intelligence/prepare") as prepared, \
                 page.expect_response("**/books/*/intelligence/run") as run:
             page.mouse.click(844, 662 if models else 632)
-        plan = prepared.value.json()
+        [plan] = plans
         assert plan["destination"] == destination and plan["model"] == label and plan["billing"] == "none"
         assert [x["quote"] for x in plan["preview"]["sources"]] == [passage] and not plan.get("includesNoteBody")
         original = prepared.value.request.post_data_json
@@ -454,12 +493,46 @@ def exercise_notes(browser, mode, folder, *, models=False):
                 page.wait_for_timeout(400)
                 assert len(actions) == 3
                 follow(86, 461, 1194, 834, "citation")
+                # Losing access to the library is different from an expired grant.
+                # Fail each retrieval once, then allow only the same identifiers.
+                open_settings("Practice settings")
+                missing = [source_ids, body]
+
+                def outage(route):
+                    if missing and route.request.post_data_json == missing[0]:
+                        missing.pop(0)
+                        route.fulfill(status=503, json={"code": "upstream_unavailable"})
+                    else:
+                        route.fallback()
+
+                page.route("**/intelligence/restore", outage)
+                button("Back to explanation").click(force=True)
+                button("Restore review").wait_for()
+                capture(page, folder, "library-outage")
+                assert actions == [("restore", 503, source_ids)]
+                button("Restore review").click(force=True)
+                button("Restore explanation").wait_for()
+                capture(page, folder, "answer-outage")
+                assert not missing and actions[1:] == [("restore", 200, source_ids), ("restore", 503, body)]
+                page.unroute("**/intelligence/restore", outage)
+                return_to_answer(lambda: button("Restore explanation").click(force=True), body)
+                assert len(actions) == 4 and actions[-1] == ("restore", 200, body)
+                capture(page, folder, "library-recovered")
+                for width, height, screen in [(390, 844, "phone"), (844, 390, "landscape"), (1194, 834, "tablet")]:
+                    devices = open_settings("Practice settings")
+                    page.set_viewport_size({"width": width, "height": height})
+                    capture(page, folder, "settings-" + screen)
+                    if screen == "tablet":
+                        break
+                    back = page.go_back if screen == "landscape" else lambda: button("Back to explanation").click(force=True)
+                    return_to_answer(back, body)
+                    capture(page, folder, "settings-return-" + screen)
+                    assert actions == [("restore", 200, source_ids), ("restore", 200, body)]
+                    page.set_viewport_size({"width":1194, "height":834})
+                    page.wait_for_timeout(400)
                 assert wp.request("me/intelligence/usage", session=reader)[0] == usage
                 assert wp.request("notebook", session=reader)[0]["notes"] == entries
                 page.remove_listener("response", track)
-                with page.expect_response("**/api/v2/me/intelligence/devices") as devices:
-                    page.mouse.click(630, 681)
-                page.wait_for_url(wp.origin + "/reader/#/settings/intelligence")
             else:
                 page.set_viewport_size({"width":1440, "height":900})
                 with page.expect_response("**/api/v2/me/intelligence"):
@@ -477,11 +550,26 @@ def exercise_notes(browser, mode, folder, *, models=False):
             capture(page, folder, "ended")
             if models:
                 with page.expect_response(bridge + "/account") as revoked:
-                    page.mouse.click(674, 286)
+                    button("End practice").click(force=True)
                 assert revoked.value.ok and revoked.value.request.post_data_json["action"] == "REVOKE"
                 assert not wp.request("me/intelligence/devices", session=reader)[0]
                 assert wp.request("notebook", session=reader)[0]["notes"] == entries
                 capture(page, folder, "revoked")
+                # A removed personal connection cannot replay its answer. The underlying
+                # source and the separate, deliberately saved note are still the reader's.
+                actions.clear()
+                page.on("response", track)
+                button("Back to explanation").click(force=True)
+                page.get_by_role("heading", name="Explanation unavailable", exact=True).wait_for()
+                capture(page, folder, "revoked-return")
+                assert not button("Restore explanation").count()
+                assert actions == [("restore", 200, source_ids), ("restore", 409, body)], [(a,b) for a,b,_ in actions]
+                button("Done").click(force=True)
+                button("Sources only").wait_for()
+                capture(page, folder, "revoked-source")
+                assert len(actions) == 2 and wp.request("me/intelligence/usage", session=reader)[0] == usage
+                assert wp.request("notebook", session=reader)[0]["notes"] == entries
+                page.remove_listener("response", track)
         else:
             assert op["status"] in ("cancelled", "failed", "declined") and not usage, op["status"]
         assert not errors

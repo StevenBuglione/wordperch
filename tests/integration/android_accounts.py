@@ -18,6 +18,7 @@ TEST = ROOT / "apps/android/build/outputs/apk/androidTest/debug/android-debug-an
 def check_departure(adb, screens):
     """Test sign-out with only synthetic reminders in the debug app's device vault."""
     import intelligence_demo as demo
+    from tv_study import CHAPTER, seed
 
     def shell(*args):
         return adb("shell", *args)
@@ -49,7 +50,9 @@ def check_departure(adb, screens):
         find(label)
         (screens / (name + ".png")).write_bytes(adb("exec-out", "screencap", "-p"))
 
-    with demo.fixture_server() as (_, _, server, _, env, wp):
+    with demo.fixture_server(compare=True) as (folder, books, server, _, env, wp):
+        books.epub = demo.sample_publication(CHAPTER)
+        books.inferences = []
         def admin(command):
             return subprocess.check_output([server, "admin", command], env=env, stderr=subprocess.DEVNULL, text=True).strip()
 
@@ -60,6 +63,8 @@ def check_departure(adb, screens):
             demo.wait_for_server(wp, process)
             wp.request("setup/claim", body=dict(code=code, name="Synthetic"), status=201)
             _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            seed(folder / "db", wp, reader)
+            notes = wp.request("notebook", session=reader)[0]["notes"]
             profile = wp.request("me", session=reader)[0]["id"]
             port = env["WORDPERCH_PORT"]
             result = shell("am", "instrument", "-w", "-e", "phase", "departure", "-e", "port", port,
@@ -73,7 +78,15 @@ def check_departure(adb, screens):
             tap("Continue")
             tap("Use an API key instead")
             enter("synthetic-reader")
-            for label in ("Sign in", "Page", "Start reading", "Settings", "Account, sign out, delete profile", "Sign out"):
+            for label in ("Sign in", "Page", "Start reading", "Saved explanation", "Explain", "Sources only"):
+                tap(label)
+            capture("explain-settings", "Back to explanation")
+            shell("input", "keyevent", "KEYCODE_BACK")
+            capture("explain-return", "Sources only")
+            assert wp.request("notebook", session=reader)[0]["notes"] == notes and not books.inferences
+            tap("Back to notes")
+            tap("Home")
+            for label in ("Settings", "Account, sign out, delete profile", "Sign out"):
                 tap(label)
             capture("review", "Before you sign out")
             tap("ChatGPT · Account 2")

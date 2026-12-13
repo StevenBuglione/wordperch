@@ -611,11 +611,19 @@ fun SettingsScreen(model: AppModel) {
         })
     }
     val phone = wp.isPhone
-    var chosen by remember { mutableStateOf<Int?>(if (phone) null else 0) }
+    val fromExplanation = model.fromExplanation
+    var chosen by remember(fromExplanation) {
+        mutableStateOf(when {
+            fromExplanation -> categories.indexOfFirst { it.name == "Intelligence" }.takeIf { it >= 0 }
+            phone -> null
+            else -> 0
+        })
+    }
+    val explanation: (() -> Unit)? = if (fromExplanation) ({ model.back() }) else null
     val name = reader?.profile?.name ?: model.readerName.orEmpty()
     val choose: (Int?) -> Unit = { chosen = it; ui.page = null }
     // Back (or Escape) closes what's open first: a sheet, then a phone's section page.
-    DisposableEffect(ui, phone) {
+    DisposableEffect(ui, phone, fromExplanation) {
         model.backStep = {
             when {
                 ui.planInfo -> { ui.planInfo = false; true }
@@ -627,7 +635,7 @@ fun SettingsScreen(model: AppModel) {
                 ui.confirm != null -> { ui.confirm = null; true }
                 ui.feedback != null -> { ui.feedback = null; true }
                 ui.page != null -> { ui.page = null; true }
-                phone && chosen != null -> { choose(null); true }
+                phone && chosen != null && !fromExplanation -> { choose(null); true }
                 else -> false
             }
         }
@@ -656,7 +664,7 @@ fun SettingsScreen(model: AppModel) {
             onDispose { model.hideNavigation = false }
         }
     }
-    val surface = Modifier.presentOnChange(review, review?.items, review?.selected, ui.confirm)
+    val surface = Modifier.presentOnChange(chosen, ui.page, review, review?.items, review?.selected, ui.confirm)
     BoxWithConstraints(surface.fillMaxSize()) {
         if (wp.isTv) {
             TvSettings(categories, chosen ?: 0, { choose(it) }, ui, model.serverName)
@@ -668,8 +676,8 @@ fun SettingsScreen(model: AppModel) {
             Box(Modifier.fillMaxSize().windowInsetsPadding(LocalSafeInsets.current ?: WindowInsets.safeDrawing)
                 .then(if (covered) Modifier.clearAndSetSemantics { }.focusProperties { canFocus = false } else Modifier)
                 .padding(bottom = margin)) {
-                if (phone) PhoneSettings(categories, chosen, choose, name, ui) { model.tab("home") }
-                else TabletSettings(categories, chosen ?: 0, { choose(it) }, name, ui)
+                if (phone) PhoneSettings(categories, chosen, choose, name, ui, explanation) { model.tab("home") }
+                else TabletSettings(categories, chosen ?: 0, { choose(it) }, name, ui, explanation)
             }
         }
         Overlays(ui, model, client, tvSession != null)
@@ -1680,7 +1688,8 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
 /* Phone: the categories as grouped rows; one opens as its own page. */
 
 @Composable
-private fun PhoneSettings(categories: List<Category>, chosen: Int?, choose: (Int?) -> Unit, name: String, ui: SettingsUi, home: () -> Unit) {
+private fun PhoneSettings(categories: List<Category>, chosen: Int?, choose: (Int?) -> Unit, name: String,
+                          ui: SettingsUi, explanation: (() -> Unit)?, home: () -> Unit) {
     val c = wp.colors
     val listScroll = rememberScrollState()
     val detailScroll = key(chosen) { rememberScrollState() }
@@ -1694,7 +1703,11 @@ private fun PhoneSettings(categories: List<Category>, chosen: Int?, choose: (Int
         val open = chosen?.let(categories::getOrNull)
         if (open != null) {
             val page = ui.page
-            BackLink(if (page != null) open.name else "Settings") { if (page != null) ui.page = null else choose(null) }
+            when {
+                page != null -> BackLink(open.name) { ui.page = null }
+                explanation != null -> BackLink("Back to explanation", explanation)
+                else -> BackLink("Settings") { choose(null) }
+            }
             WpText(page?.title ?: open.heading, 34f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Bold, letterSpacing = -0.5f, lineHeight = 1.15f)
             if (page != null) page.content(this) else open.content(this)
             return@Column
@@ -1774,7 +1787,8 @@ private fun Initials(name: String, size: Float, text: Float) {
 /* Tablet: a sidebar of categories beside the chosen one's options. */
 
 @Composable
-private fun TabletSettings(categories: List<Category>, chosen: Int, choose: (Int) -> Unit, name: String, ui: SettingsUi) {
+private fun TabletSettings(categories: List<Category>, chosen: Int, choose: (Int) -> Unit, name: String,
+                           ui: SettingsUi, explanation: (() -> Unit)?) {
     val c = wp.colors
     Row(Modifier.fillMaxSize().padding(start = 40.dp, end = 40.dp, top = 80.dp)) {
         Column(Modifier.width(250.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1808,6 +1822,7 @@ private fun TabletSettings(categories: List<Category>, chosen: Int, choose: (Int
             val open = categories[chosen.coerceIn(categories.indices)]
             val page = ui.page
             if (page != null) BackLink(open.name) { ui.page = null }
+            else if (explanation != null) BackLink("Back to explanation", explanation)
             WpText(page?.title ?: open.heading, 30f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
             if (page != null) page.content(this) else open.content(this)
         }

@@ -610,7 +610,10 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         val top = offsetAt()
         val end = if (paged) pageEnd.takeIf { it > top } ?: b.end
             else tops[b.id]?.firstOrNull { it.first > top }?.first ?: b.end
-        return pageAnchor(index, top, end, settled)
+        // A jump close to the end can be clamped by the viewport. The paragraph
+        // above the citation is extra context, not a new reading position.
+        val last = if (!paged && !list.canScrollForward) list.layoutInfo.visibleItemsInfo.lastOrNull()?.index else null
+        return pageAnchor(index, top, end, settled, last)
     }
     val current by remember(book, paged) { derivedStateOf { at() } }
     val place = map.place(blocks.getOrNull(current), current, blocks.size)

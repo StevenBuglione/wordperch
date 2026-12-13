@@ -21,6 +21,19 @@ class PlayerGesturesTest {
     }
 
     @Test
+    fun endOfBookCanClampACitationBelowTheFirstVisibleParagraph() {
+        val citation = 3 to 94
+        assertEquals(citation, pageAnchor(3, 0, 48, citation, lastBlockAtScrollLimit = 3))
+        assertEquals(citation, pageAnchor(2, 120, 170, citation, lastBlockAtScrollLimit = 4))
+        // Scrolling back up, moving past the word or missing its block saves the new location.
+        assertEquals(3 to 0, pageAnchor(3, 0, 48, citation))
+        assertEquals(3 to 100, pageAnchor(3, 100, 147, citation, lastBlockAtScrollLimit = 4))
+        assertEquals(2 to 1, pageAnchor(2, 1, 48, citation, lastBlockAtScrollLimit = 2))
+        assertEquals(4 to 0, pageAnchor(4, 0, 99, citation, lastBlockAtScrollLimit = 4))
+        assertEquals(3 to 0, pageAnchor(3, 0, 48, 3 to -1, lastBlockAtScrollLimit = 3))
+    }
+
+    @Test
     fun returningFromPageKeepsTheExactWordUntilTheReaderMovesOn() {
         val word = 3 to 94
         assertEquals(word, pageAnchor(3, 11, 116, word))

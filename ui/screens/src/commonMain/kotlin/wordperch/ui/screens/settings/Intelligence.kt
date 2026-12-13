@@ -18,6 +18,7 @@ import wordperch.ui.kit.*
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Load
 import wordperch.ui.screens.Session
+import wordperch.ui.screens.presentOnChange
 import wordperch.ui.screens.rememberLoad
 import wordperch.ui.screens.study.StudyMotion
 
@@ -45,7 +46,8 @@ internal fun ModelPicker(
     model: AppModel, task: String, choice: String?, onChoice: (String) -> Unit,
     original: PreparedStudy? = null, passages: Int = 0,
     highlightBook: String? = null, highlightQuote: String? = null,
-    onHighlight: ((List<TrialChoice>) -> Unit)? = null, onCompare: ((ModelOption) -> Unit)? = null,
+    onSettings: (() -> Unit)? = null, onHighlight: ((List<TrialChoice>) -> Unit)? = null,
+    onCompare: ((ModelOption) -> Unit)? = null,
 ) {
     val client = model.client ?: return
     val display = model.session is Session.Display
@@ -60,6 +62,10 @@ internal fun ModelPicker(
         else emptyList()
     var comparing by remember(model.session, task) { mutableStateOf(false) }
     val tv = wp.isTv
+    val settings = onSettings?.takeIf { !tv && !display && !state.bookPrivate && highlightBook != null }
+    // Skip a one-item picker, but keep controls for a saved override or another available choice.
+    val shortcut = settings?.takeIf { resolved == "source" && eligible.isEmpty() &&
+        task !in state.settings.tasks && state.highlightChoices.isEmpty() }
     val c = wp.colors
     val button = remember { FocusRequester() }
     var expanded by remember(model.session, task) { mutableStateOf(false) }
@@ -82,8 +88,13 @@ internal fun ModelPicker(
         eligible.none { it.id == resolved } -> "Model unavailable"
         else -> state.nameOf(resolved)
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        WpButton(if (expanded && comparing) "Cancel" else if (expanded) "Done" else label, {
+    // An asynchronous capability check can be the last frame on a still screen.
+    val surface = if (wp.reduceMotion) Modifier.presentOnChange(label, expanded, comparing) else Modifier
+    FlowRow(surface, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (shortcut != null && !expanded) WpButton(label, shortcut,
+            Modifier.focusRequester(button).semantics { onClick(label = "Open models and privacy", action = null) },
+            icon = WpIcons.settings, kind = ButtonKind.SECONDARY, compact = true)
+        else WpButton(if (expanded && comparing) "Cancel" else if (expanded) "Done" else label, {
             if (expanded) dismiss() else {
                 comparing = false
                 problem = null
@@ -203,6 +214,8 @@ internal fun ModelPicker(
             WpButton("Sources only", { use("source") }, Modifier.fillMaxWidth().semantics { selected = resolved == "source" },
                 kind = if (resolved == "source") ButtonKind.PRIMARY else ButtonKind.SECONDARY,
                 icon = if (resolved == "source") WpIcons.check else WpIcons.bookOpen, enabled = !saving)
+            if (settings != null) WpButton("Models and privacy", settings, Modifier.fillMaxWidth(),
+                kind = ButtonKind.SECONDARY, icon = WpIcons.settings, enabled = !saving)
             problem?.let { WpText(it, if (tv) 22f else 14f, c.error, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         }
     }

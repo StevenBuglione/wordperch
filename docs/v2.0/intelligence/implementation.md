@@ -78,6 +78,14 @@ When the reader follows a chapter citation in a completed explanation or recap, 
 
 A graded quiz uses the same route and expiry. Back from a source returns to the selected question with the latest grades or to the completed round. The client checks the quiz session before displaying any result. A finished round keeps its Boolean grades only on the existing in-memory ticket until expiry. The persistent history retains the score. Replaying the original generation request after grading still fails. Done on a quiz opened from a recap rechecks the parent recap. Changing the model on the results screen applies to the next round.
 
+### Checking settings from Explain
+
+From a note’s **Explain → Meaning** view, use **Sources only** to review Intelligence when there is no other model to choose. When choices or a saved override are available, open the picker and choose **Models and privacy**. These shortcuts require a prepared result on a personal screen and are hidden for private books. In the personal Notes preview, **Manage connection** opens the same destination.
+
+**Back to explanation**, system Back and Escape use the same return path. Close any open account detail or confirmation first. Leaving for Settings pauses narration. Returning checks the original note, its revision and the completed operation, just like a chapter citation. Setup before approval returns to the source. It never approves a passage or starts another request. If a personal answer is no longer authorized, choose **Done** to return to the source. A deliberately saved note remains available. Changing tabs or signing out discards the return path.
+
+If the library is temporarily unavailable while checking the source or a personal explanation, **Restore review** or **Restore explanation** checks the same completed operation again. This requires a tap. It cannot start generation or extend an expired session. An expired answer, a changed note or a revoked connection does not offer that action.
+
 ## Saving and reviewing
 
 TV marks a quotation opened from Notes or a study answer only when the words match at the original chapter offset. If the text has changed, the reader keeps the location and explains why there is no highlight. The mark is local to the open passage. It does not add a saved highlight or require another model request.

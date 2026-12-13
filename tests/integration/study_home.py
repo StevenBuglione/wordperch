@@ -4,6 +4,7 @@ from contextlib import closing, contextmanager
 import json
 import os
 from pathlib import Path
+from secrets import token_urlsafe
 import shutil
 import sqlite3
 import subprocess
@@ -15,7 +16,7 @@ from tv_study import CHAPTER, EXPLANATION, RECAP, seed
 
 
 @contextmanager
-def saved_study():
+def saved_study(*, with_position=False):
     """Grade up to a self-check on one reader, then let a different client resume it."""
     with demo.fixture_server(compare=True) as (tmp, books, server, _, env, wp):
         books.epub = demo.sample_publication(CHAPTER)
@@ -32,6 +33,16 @@ def saved_study():
             wp.request("setup/claim", body=dict(code=owner, name="Synthetic"), status=201)
             _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
             book, started = seed(tmp / "db", wp, reader)
+            if with_position:
+                # Simulate a place saved by the first device well before the citation.
+                with closing(sqlite3.connect(tmp / "db/wordperch.sqlite3")) as db:
+                    [(person, edition, href)] = db.execute(
+                        "SELECT DISTINCT principal_id, edition_id, href FROM reader_note WHERE book_id=?", (book,)
+                    ).fetchall()
+                position, _ = wp.request(f"editions/{edition}/progress", method="PUT", session=reader,
+                    extra_headers={"Idempotency-Key": token_urlsafe(24), "WordPerch-Reader": person, "If-None-Match": "*"},
+                    body={"href": href, "offset": 21})
+                assert position["offset"] == 21 and position["revision"] == 1
             questions = started["questions"]
             pending = next(i for i, q in enumerate(questions) if i > 0 and len(q["options"]) == 1)
             for index in range(pending):
@@ -49,17 +60,19 @@ def saved_study():
             before = snapshot()
             assert before[0]["session"] == started["session"] and len(before[0]["results"]) == pending
             assert len(before[1]) == 3
+            assert len(before[2]) == int(with_position)
             yield wp, env["WORDPERCH_PORT"], f"{pending + 1} of {len(questions)}"
             after = snapshot()
             assert not books.inferences and before[3] == after[3], "Unexpected inference or usage change"
             assert before[0] == after[0], "The original quiz or grades changed"
             assert before[1] == after[1], "The saved notes or their citations changed"
-            assert before[2] == after[2], "Reviewing the citation moved the reading position"
+            assert before[2] == after[2], ("Reviewing the citation moved the reading position",
+                                          [[row[3:5] for row in state[2]] for state in (before, after)])
         finally:
             demo.stop(process)
 
 
-def exercise(browser, wp, reader, out, sizes, *, touch=True):
+def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False):
     # WebKit keeps the screen's short edge across resizes. A resized phone remains a phone.
     screen = dict(width=sizes[0][0], height=sizes[0][1])
     context = browser.new_context(viewport=screen, screen=screen, service_workers="block",
@@ -115,26 +128,144 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True):
             button("Read passage").wait_for()
             page.wait_for_timeout(350)
             capture(f"{sizes[0][0]}-{label.split()[1]}")
+            if sizes[-1] == (402, 874):
+                # The compact detail hides navigation. Its last 69 points are empty
+                # in this fixture. WebKit used to leave the old tab icons on screen.
+                bar = dict(x=0, y=805, width=402, height=69)
+                assert demo.brightness(page, bar) < .005, "Stale tab bar over the note"
         assert not errors and not requests, (errors, requests)
+
+        # Follow the ordinary reader path, with no personal connector installed.
+        # Canceling setup must use the original operation, even when motion is reduced.
+        def activate(control):
+            if touch:
+                control.tap(force=True)
+            else:
+                control.click(force=True)
+
+        if citation_only or sizes[0] == (834, 1194):
+            # At the end of this short chapter, the cited paragraph cannot scroll to
+            # the top of the portrait tablet. Wait past the reader's autosave debounce.
+            page.set_viewport_size(screen)
+            page.wait_for_timeout(500)
+            activate(page.get_by_role("button", name="Read passage", exact=True).first)
+            page.wait_for_url(wp.origin + "/reader/#/reader/*")
+            page.get_by_text("Mara left the old iron key with Jory by the river.", exact=False).first.wait_for()
+            page.wait_for_timeout(3000)
+            capture("portrait-citation")
+            page.go_back()
+            page.get_by_role("heading", name=EXPLANATION, exact=True).wait_for()
+            if citation_only:
+                assert not errors and not requests, (errors, requests)
+                return
+            page.set_viewport_size(dict(width=sizes[-1][0], height=sizes[-1][1]))
+            page.wait_for_timeout(500)
+
+        def check_picker():
+            # On a stale canvas the passage is still painted where the button should
+            # be. In the fixture its serif lines fill 13–14% of this box, the button 6–8%.
+            ink = demo.brightness(page, picker.bounding_box())
+            assert .03 < ink < .11, ("Sources only not painted", ink)
+
+        with page.expect_response("**/books/*/intelligence/run") as explained:
+            activate(page.get_by_role("tab", name="Explain", exact=True))
+        assert explained.value.ok
+        original = explained.value.request.post_data_json
+        picker = button("Sources only").first
+        picker.wait_for()
+        page.wait_for_timeout(400)
+        capture(f"{sizes[0][0]}-source")
+        check_picker()
+        writes = []
+        page.on("request", lambda r: writes.append(r) if r.method == "POST" else None)
+        activate(picker)
+        page.wait_for_url(wp.origin + "/reader/#/settings/intelligence")
+        back = button("Back to explanation")
+        back.wait_for()
+        page.wait_for_timeout(500)
+        capture(f"{sizes[0][0]}-settings")
+        activate(button("ChatGPT").first)
+        page.get_by_role("heading", name="ChatGPT", exact=True).wait_for()
+        page.wait_for_timeout(300)
+        capture(f"{sizes[0][0]}-provider")
+        access = page.get_by_role("heading", name="Reading access", exact=True).bounding_box()
+        assert demo.brightness(page, access) * access["width"] > 22, "Provider detail did not paint"
+        page.go_back()
+        back.wait_for()
+        page.wait_for_timeout(350)
+        assert not writes and page.url == wp.origin + "/reader/#/settings/intelligence"
+        with page.expect_response("**/books/*/intelligence/restore") as restored:
+            activate(back)
+        assert restored.value.ok and restored.value.request.post_data_json == original
+        page.wait_for_url(wp.origin + "/reader/#/notebook")
+        button("Read passage in chapter").first.wait_for()
+        picker.wait_for()
+        page.wait_for_timeout(500)
+        capture(f"{sizes[0][0]}-returned")
+        check_picker()
+        assert [r.url.split("/")[-1] for r in writes] == ["restore"]
+        if not touch:
+            # Simulate an edit arriving from another device during setup. Leave the
+            # shared synthetic library unchanged for the checkpoint checks below.
+            def newer(route):
+                response = route.fetch()
+                data = response.json()
+                for note in data["notes"]:
+                    note["revision"] = note.get("revision", 0) + 1
+                route.fulfill(response=response, json=data)
+
+            activate(picker)
+            back.wait_for()
+            page.route("**/api/v2/notebook", newer)
+            page.go_back()
+            page.get_by_text("The original note changed or is no longer available.", exact=True).wait_for()
+            capture("changed-note")
+            assert len(writes) == 1 and not picker.count()
+            page.unroute("**/api/v2/notebook", newer)
+
+            # End the isolated walkthrough with the server's real private-book flag.
+            book = explained.value.url.split("/books/")[1].split("/")[0]
+            privacy, _ = wp.request(f"me/books/{book}/intelligence", session=reader,
+                                    method="PUT", body={"revision": 0, "private": True})
+            assert privacy["private"]
+            # Reload the split notebook with the actual revision and updated policy.
+            page.reload()
+            page.get_by_role("heading", name=EXPLANATION, exact=True).wait_for()
+            page.wait_for_timeout(350)
+            activate(page.get_by_role("tab", name="Explain", exact=True))
+            picker.wait_for()
+            page.wait_for_timeout(350)
+            activate(picker)
+            page.get_by_role("heading", name="Choose a model").wait_for()
+            page.wait_for_timeout(400)
+            capture("private-book")
+            assert not button("Models and privacy").count()
+            assert page.url == wp.origin + "/reader/#/notebook"
+        assert not errors
     finally:
         context.close()
 
 
-def run(out, webkit):
+def run(out, webkit, citation_only=False):
     from playwright.sync_api import sync_playwright
 
-    with saved_study() as (wp, _, _), sync_playwright() as p:
+    with saved_study(with_position=citation_only) as (wp, _, _), sync_playwright() as p:
         _, peer = wp.request("auth/kavita", body={"key": "synthetic-reader"})
         browser = p.webkit.launch() if webkit else p.chromium.launch(
             executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
             args=["--disable-background-networking", "--enable-unsafe-swiftshader"])
         try:
-            exercise(browser, wp, peer, out, [(402, 874), (320, 568), (874, 402), (402, 874)])
-            exercise(browser, wp, peer, out, [(834, 1194), (1194, 834)])
-            exercise(browser, wp, peer, out, [(1440, 900)], touch=False)
-            print("Verified saved study shortcuts", browser.browser_type.name, browser.version)
+            if citation_only:
+                exercise(browser, wp, peer, out, [(834, 1194)], citation_only=True)
+            else:
+                exercise(browser, wp, peer, out, [(402, 874), (320, 568), (874, 402), (402, 874)])
+                exercise(browser, wp, peer, out, [(834, 1194), (1194, 834)])
+                exercise(browser, wp, peer, out, [(1440, 900)], touch=False)
+            engine = browser.browser_type.name, browser.version
         finally:
             browser.close()
+    # Report success only after saved_study has checked the server's durable state.
+    print("Verified citation and reading position" if citation_only else "Verified saved study shortcuts", *engine)
 
 
 if __name__ == "__main__":
@@ -143,8 +274,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screens", type=Path)
     parser.add_argument("--webkit", action="store_true")
+    parser.add_argument("--citation-only", action="store_true", help="Check the tablet citation before deployment")
     args = parser.parse_args()
     os.umask(0o077)
     if args.screens:
         args.screens.mkdir(parents=True, exist_ok=True)
-    run(args.screens, args.webkit)
+    run(args.screens, args.webkit, args.citation_only)

@@ -51,6 +51,10 @@ def sample_publication(paragraphs=(STORY,)):
 
 
 class Books(BaseHTTPRequestHandler):
+    # Keep connections alive across the authorization, markup and cover reads
+    # that arrive together on return from a citation. Every reply has a length.
+    protocol_version = "HTTP/1.1"
+
     def log_message(self, *_):
         pass
 
