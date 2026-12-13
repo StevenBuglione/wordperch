@@ -15,7 +15,7 @@ After each completed task, **commit and push all work for that task to GitHub** 
 
 For WordPerch Intelligence, read the [current implementation and verification record](docs/v2.0/intelligence/implementation.md) before the [Intelligence plan](docs/v2.0/11-intelligence.md). Keep personal providers disabled until the account, distribution and task pass their [qualification checks](docs/v2.0/intelligence/qualification.md). Run experiments with synthetic material outside the private Kavita Playground.
 
-For reader changes, start with the [UI handoff](docs/tv-redesign/ux-lockdown-handoff.md) and [Compose packages](ui/screens/README.md). For APIs, storage and migration, see the [server map](services/server/README.md). Use the [verification record](docs/v2.0/IMPLEMENTATION_STATUS.md) and current code to check claims from older plans. Report the build, transport and hardware when handing off a user-facing change.
+For reader changes, start with the [UI handoff](docs/tv-redesign/ux-lockdown-handoff.md) and [Compose packages](ui/screens/README.md). For APIs, storage and recovery, see the [server map](services/server/README.md). Use the [verification record](docs/v2.0/IMPLEMENTATION_STATUS.md) and current code to check claims from older plans. Report the build, transport and hardware when handing off a user-facing change.
 
 ## WordPerch 2.0 UI and web ownership
 
@@ -23,7 +23,7 @@ The only supported web client is [`apps/web-kmp`](apps/web-kmp), built with Kotl
 
 - Implement shared screens in `ui/screens`, reusable controls in `ui/kit`, design tokens in `ui/tokens` and client behavior in `shared/client`. The browser, Android phone/tablet/TV and iPhone/iPad share the Compose UI. Keep browser integration in the Wasm source sets and web host.
 - Use `ui/catalog` for the desktop Playground and screenshot review. Verify browser-specific behavior in the production Wasm build as well.
-- Keep reading and study rules in `shared/core`. The Kotlin server in `services/server` owns durable state. Its 1.x importer accepts existing snapshots. Keep prior applications, gateways and their build tooling in Git history.
+- Keep reading and study rules in `shared/core`. The Kotlin server in `services/server` owns durable state. Keep previously applied database migrations intact so existing libraries can upgrade. Keep prior applications, gateways and their build tooling in Git history.
 - Put original test inputs in `tests/fixtures` and end-to-end checks in `tests/integration`. Run `./ops/verify fixture-parity` when reading positions or coverage change.
 - Build and check the browser distribution with `./gradlew :apps:web-kmp:verifyWebDistribution`. Use `tools/dev/gradlew` on the NixOS workstation. For shared UI changes run `:ui:kit:desktopTest`, `:ui:screens:desktopTest` and the relevant [Playground checks](docs/tv-redesign/ux-lockdown-handoff.md).
 

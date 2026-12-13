@@ -19,7 +19,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.assertFailsWith
 
-/** The web app, the Compose browser build, is served at /reader/; /app/ from the trial period leads there. */
+/** The web app, the Compose browser build, is served at /reader/. */
 class WebAppServingTest {
     @get:Rule
     val directory = TemporaryFolder()
@@ -56,7 +56,6 @@ class WebAppServingTest {
         val noRedirects = createClient { followRedirects = false }
 
         assertEquals("/reader/", noRedirects.get("/reader").headers[HttpHeaders.Location])
-        assertEquals("/reader/", noRedirects.get("/app/").headers[HttpHeaders.Location])
         assertEquals("/reader/", noRedirects.get("/").headers[HttpHeaders.Location])
         val manifest = client.get("/reader/manifest.webmanifest")
         assertEquals("application/manifest+json", manifest.headers[HttpHeaders.ContentType]?.substringBefore(';'))

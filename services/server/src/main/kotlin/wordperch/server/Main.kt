@@ -10,7 +10,6 @@ import wordperch.server.content.*
 import wordperch.server.display.*
 import wordperch.server.http.*
 import wordperch.server.install.*
-import wordperch.server.legacy.*
 import wordperch.server.library.*
 import wordperch.server.metadata.*
 import wordperch.server.ops.*
@@ -120,14 +119,6 @@ fun main(args: Array<String>) {
 }
 
 private fun run(args: Array<String>) {
-    if (args.size == 3 && args[0] == "legacy" && args[1] == "inventory") {
-        println(Json.encodeToString(inspectLegacySnapshot(Path(args[2]))))
-        return
-    }
-    if (args.size == 3 && args[0] == "legacy" && args[1] == "dry-run") {
-        println(Json.encodeToString(reviewLegacySnapshot(Path(args[2]))))
-        return
-    }
     if (args.size == 3 && args[0] == "backup" && args[1] == "verify") {
         println(Json.encodeToString(verifyDatabaseBackup(Path(args[2]))))
         return
@@ -144,7 +135,8 @@ private fun run(args: Array<String>) {
     }
     val state = Path(env["WORDPERCH_STATE_DIR"] ?: "data/state").toAbsolutePath().normalize()
     val assets = Path(env["WORDPERCH_ASSETS_DIR"] ?: "data/assets").toAbsolutePath().normalize()
-    val store = Store(state, assets)
+    // Invalid commands and key initialization must leave the library untouched.
+    val store by lazy { Store(state, assets) }
     if (args.size == 3 && args[0] == "backup" && args[1] == "create") {
         println(Json.encodeToString(backupDatabase(store, Path(args[2]))))
         return
@@ -153,32 +145,12 @@ private fun run(args: Array<String>) {
         println(Json.encodeToString(backupDatabase(store, Path(args[2]), assets)))
         return
     }
-    if (args.size == 4 && args[0] == "legacy" && args[1] == "apply-bookmark") {
-        println(Json.encodeToString(applyLegacyBookmark(store, Path(args[2]), Path(args[3]))))
-        return
-    }
-    if (args.size == 4 && args[0] == "legacy" && args[1] == "apply-note") {
-        println(Json.encodeToString(applyLegacyNote(store, Path(args[2]), Path(args[3]))))
-        return
-    }
-    if (args.size == 4 && args[0] == "legacy" && args[1] == "apply-assets") {
-        println(Json.encodeToString(applyLegacyAssets(store, assets, Path(args[2]), Path(args[3]))))
-        return
-    }
-    if (args.size == 4 && args[0] == "legacy" && args[1] == "apply-outbox") {
-        println(Json.encodeToString(applyLegacyClientOutbox(store, Path(args[2]), Path(args[3]))))
-        return
-    }
-    if (args.size == 3 && args[0] == "legacy" && args[1] == "reconcile") {
-        println(Json.encodeToString(reconcileLegacySnapshot(store, Path(args[2]))))
-        return
-    }
     if (args.isNotEmpty()) {
         when (args.toList()) {
             listOf("admin", "claim") -> println(store.issue(recovery = false))
             listOf("admin", "recover") -> println(store.issue(recovery = true))
             listOf("admin", "init-key") -> initializeKey(Path(requireNotNull(env["WORDPERCH_KEY_FILE"])))
-            else -> error("Usage: wordperch [relay|admin claim|admin recover|admin init-key|legacy inventory <snapshot.zip>|legacy dry-run <snapshot.zip>|legacy apply-bookmark <snapshot.zip> <review.json>|legacy apply-note <snapshot.zip> <review.json>|legacy apply-assets <snapshot.zip> <review.json>|legacy reconcile <snapshot.zip>|backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|backup restore <snapshot> <new-state-directory>]")
+            else -> error("Usage: wordperch [relay|admin claim|admin recover|admin init-key|backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|backup restore <snapshot> <new-state-directory>]")
         }
         return
     }
@@ -417,12 +389,6 @@ internal fun Application.wordperch(
             if (withContext(Dispatchers.IO) { store.healthy() }) call.respond(Health("ok"))
             else call.error(HttpStatusCode.ServiceUnavailable, "storage_unavailable")
         }
-        for (legacy in listOf("/wordperch/reader", "/flowread/reader")) {
-            if (legacy != "${config.base}/reader") {
-                get(legacy) { call.respondRedirect("${config.base}/reader/") }
-                get("$legacy/") { call.respondRedirect("${config.base}/reader/") }
-            }
-        }
         route(config.base.ifEmpty { "/" }) {
             if (config.base.isNotEmpty()) get("/") { call.respondRedirect("${config.base}/reader/") }
             get {
@@ -443,27 +409,22 @@ internal fun Application.wordperch(
             get("/reader") {
                 call.respondRedirect("${config.base}/reader/")
             }
-            // The web app is the Compose build, the same UI as the phone, tablet and TV apps. It ships a .gz beside
-            // each large file, and WebAssembly must be served as application/wasm.
-            for (old in listOf("/app", "/app/")) get(old) { call.respondRedirect("${config.base}/reader/") }
-            run {
-                staticFiles("/reader/", config.web.toFile(), index = "index.html") {
-                    preCompressed(CompressedFileType.GZIP)
-                    contentType { file ->
-                        when (file.extension) {
-                            "wasm" -> ContentType("application", "wasm")
-                            "webmanifest" -> ContentType("application", "manifest+json")
-                            else -> null
-                        }
+            // Serve precompressed Compose assets with the MIME type needed for Wasm streaming.
+            staticFiles("/reader/", config.web.toFile(), index = "index.html") {
+                preCompressed(CompressedFileType.GZIP)
+                contentType { file ->
+                    when (file.extension) {
+                        "wasm" -> ContentType("application", "wasm")
+                        "webmanifest" -> ContentType("application", "manifest+json")
+                        else -> null
                     }
-                    // The wasm files carry a content hash in their names, so a browser keeps them for good; the page and
-                    // its loader, which name those files, are checked every visit; fonts and pictures keep for a day.
-                    cacheControl { file ->
-                        when {
-                            hashedAsset.matches(file.name) -> listOf(CacheControl.MaxAge(31_536_000, visibility = CacheControl.Visibility.Public), immutable)
-                            file.name == "index.html" || file.extension == "js" -> listOf(CacheControl.NoCache(null))
-                            else -> listOf(CacheControl.MaxAge(86_400, visibility = CacheControl.Visibility.Public))
-                        }
+                }
+                // A fresh loader points to immutable, content-hashed Wasm files.
+                cacheControl { file ->
+                    when {
+                        hashedAsset.matches(file.name) -> listOf(CacheControl.MaxAge(31_536_000, visibility = CacheControl.Visibility.Public), immutable)
+                        file.name == "index.html" || file.extension == "js" -> listOf(CacheControl.NoCache(null))
+                        else -> listOf(CacheControl.MaxAge(86_400, visibility = CacheControl.Visibility.Public))
                     }
                 }
             }

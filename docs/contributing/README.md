@@ -53,9 +53,9 @@ GitHub Actions is disabled. Run the applicable checks locally from the repositor
 | Reader and UI | `./gradlew :shared:client:desktopTest :ui:kit:desktopTest :ui:screens:desktopTest` |
 | Browser bundle | `./gradlew :apps:web-kmp:verifyWebDistribution` |
 | Server and connector | `./gradlew :services:server:test :apps:connector:test` |
-| Fixtures and operator scripts | `python3 -m unittest discover -s tests/integration` |
+| Reading fixtures and repository checks | `python3 -m unittest discover -s tests/integration` |
 | End-to-end household and browser | `./ops/verify household` after the sample build, with Docker, Python Playwright and Chromium available |
-| Import, backup and restore | [Migration](../v2.0/WP-09-MIGRATION.md) and [backup verification](../v2.0/WP-10-OPERATIONS.md) |
+| Backup and restore | Run `python3 -I tests/integration/database_backup.py` after `:services:server:installDist`. See [recovery procedures](../v2.0/WP-10-OPERATIONS.md). |
 
 For the household test, install Playwright in a Python virtual environment. Set `CHROME_BIN` to a Chromium executable or run `python -m playwright install chromium` in that environment. The test uses its own server and books. Use `./ops/verify household --private-ca --subpath` for the private TLS fixture or `./ops/verify household --same-origin-replacement` to exercise recovery after replacing the upstream server. For image tests, see [installation checks](../../deploy/README.md#reproduce-the-local-development-evidence).
 

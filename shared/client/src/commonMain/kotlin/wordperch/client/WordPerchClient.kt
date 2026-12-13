@@ -181,7 +181,6 @@ class WordPerchClient(
     suspend fun deleteBookmark(id: String, display: Boolean = false) {
         http.delete("api/v2/${if (display) "display/" else ""}bookmarks/$id") { mutation() }.ok<Unit>()
     }
-    fun coverUrl(id: String): String = "$baseUrl/api/v2/books/$id/cover"
 
     suspend fun gradeCard(display: Boolean, grade: wordperch.study.CardGrade, expectedOwner: String? = null): wordperch.study.CardReview =
         http.post("api/v2/" + (if (display) "display/" else "") + "notebook/review") {

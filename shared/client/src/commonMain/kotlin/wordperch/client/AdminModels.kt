@@ -132,7 +132,6 @@ class PluginRefused(val detail: String) : Exception(detail)
     val completed: Int = 0, val partial: Int = 0, val blocked: Int = 0, val pending: Int = 0, val failed: Int = 0, val cancelled: Int = 0,
     val jobs: List<MetadataJob> = emptyList(), val createdAt: Long = 0,
 )
-@Serializable data class MetadataBatches(val batches: List<MetadataBatch>)
 
 @Serializable data class MetadataSchedule(
     val id: String, val etag: String, val rule: String, val localTime: String, val dayOfWeek: Int? = null, val zoneId: String,

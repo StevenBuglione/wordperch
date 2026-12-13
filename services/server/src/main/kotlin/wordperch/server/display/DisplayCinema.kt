@@ -71,16 +71,6 @@ private fun readerNoteCard(n: wordperch.server.library.ReaderNote, bookTitle: St
 )
 
 @Serializable
-internal data class DisplayCinemaBoard(
-    val id: String,
-    val title: String,
-    val kind: String,
-    val bookTitle: String,
-    val subtitle: String,
-    val createdAt: Long,
-)
-
-@Serializable
 internal data class DisplayCinemaHome(
     /** The paired display's name; absent when a signed-in reader asks. */
     val deviceName: String? = null,
@@ -89,7 +79,6 @@ internal data class DisplayCinemaHome(
     val featured: DisplayCinemaBook? = null,
     val books: List<DisplayCinemaBook>,
     val notes: List<DisplayCinemaNote>,
-    val boards: List<DisplayCinemaBoard>,
     val presentation: DisplayPresentationView? = null,
     /** Other books in progress, most recent first. */
     val reading: List<DisplayCinemaBook> = emptyList(),
@@ -217,7 +206,6 @@ internal data class DisplayBookDetail(
     val sections: List<DisplaySectionInfo>,
     val enrichments: List<DisplayEnrichmentItem>,
     val notes: List<DisplayCinemaNote>,
-    val boards: List<DisplayCinemaBoard>,
     /** What the library says about the book, when it says anything. */
     val about: DisplayBookAbout? = null,
     /** The Kavita series the book is part of, when it holds several, with each of its books. */
@@ -329,11 +317,7 @@ internal fun loadBookDetail(
         list
     } else wordperch.server.library.ReaderNoteStore.forBook(db, principal, book.id).map { readerNoteCard(it, book.title) }
 
-    val boards = loadDisplayBoards(db, principal, 24).filter {
-        it.bookTitle.equals(book.title, ignoreCase = true)
-    }
-
-    return DisplayBookDetail(book, canRead, sections, enrichments, notes, boards)
+    return DisplayBookDetail(book, canRead, sections, enrichments, notes)
 }
 
 private val cinemaJson = Json { ignoreUnknownKeys = true }
@@ -437,6 +421,7 @@ internal fun loadDisplayNotes(db: Connection, principal: String, limit: Int = 24
             }
         }
     }
+    // Previously imported vault notes still belong in the reader’s notebook.
     db.prepareStatement("""
         SELECT id, vault_path, content_markdown, created_at
         FROM legacy_markdown_note
@@ -483,36 +468,6 @@ internal fun loadDisplayNotes(db: Connection, principal: String, limit: Int = 24
         notes.add(readerNoteCard(it, titles[it.bookId] ?: "A book").copy(review = reviews[it.id to it.revision]))
     }
     return notes.sortedWith(compareByDescending<DisplayCinemaNote> { it.createdAt }.thenBy { it.id }).take(limit)
-}
-
-internal fun loadDisplayBoards(db: Connection, principal: String, limit: Int = 24): List<DisplayCinemaBoard> {
-    val boards = ArrayList<DisplayCinemaBoard>()
-    db.prepareStatement("""
-        SELECT id, scene_json, created_at
-        FROM legacy_board
-        WHERE principal_id = ?
-        ORDER BY created_at DESC
-        LIMIT ?
-    """).use { stmt ->
-        stmt.setString(1, principal)
-        stmt.setInt(2, limit)
-        stmt.executeQuery().use { rows ->
-            while (rows.next()) {
-                val obj = runCatching { cinemaJson.parseToJsonElement(rows.getString(2)).jsonObject }.getOrNull()
-                boards.add(
-                    DisplayCinemaBoard(
-                        id = rows.getString(1),
-                        title = obj?.get("title")?.jsonPrimitive?.content ?: "Saved board",
-                        kind = obj?.get("kind")?.jsonPrimitive?.content ?: "Board",
-                        bookTitle = obj?.get("sourceTitle")?.jsonPrimitive?.content ?: "WordPerch",
-                        subtitle = obj?.get("subtitle")?.jsonPrimitive?.content ?: "",
-                        createdAt = rows.getLong(3),
-                    )
-                )
-            }
-        }
-    }
-    return boards
 }
 
 /** A book as the home and detail screens show it, with its reading position when there is one. */

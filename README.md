@@ -47,8 +47,6 @@ WordPerch 2.0 is in active development. The table describes what you can build a
 | Android TV | Pair the TV with your reader account and navigate with a directional remote. | Same Android APK with a TV layout. Tested in the emulator. |
 | iPhone or iPad | Build the [native app](apps/ios) or use the web reader in a compatible browser. | Native target is iOS and iPadOS 17 or later. Current native builds and Safari still need device verification. |
 
-Moving from [WordPerch 1.x](https://github.com/StevenBuglione/wordperch/tree/f86a1a24c88119d4d1da02a0d471597c9531cca4)? Read the [migration guide](docs/v2.0/WP-09-MIGRATION.md) before importing bookmarks and notes.
-
 ## Try WordPerch
 
 For a fresh development install, use Git, Docker Engine and Docker Compose v2. You can connect an existing Kavita server or [run Kavita alongside WordPerch](deploy/README.md#managed-kavita).

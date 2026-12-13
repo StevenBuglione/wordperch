@@ -412,15 +412,6 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         if (mode != "bar") platform.store.put("ask.pane", mode)
     }
 
-    /** Listens for a search, then opens Search with what was heard. */
-    fun voiceSearch() {
-        scope.launch {
-            val words = platform.listen()?.trim()?.take(100)?.ifBlank { null } ?: return@launch
-            heard = words
-            tab("search")
-        }
-    }
-
     val isTv: Boolean get() = platform.device == Device.TV
     val covers = CoverCache()
     val stack = mutableStateListOf<Route>(Route.Connect)

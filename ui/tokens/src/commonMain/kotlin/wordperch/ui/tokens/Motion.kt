@@ -7,7 +7,6 @@ object Motion {
     const val BOOK_IN = 490
     const val BOOK_OUT = 390
     const val SCREEN = 310f
-    const val PLAYER = 350f
     const val SELECTION = 460f
     const val PRESS = 980f
 

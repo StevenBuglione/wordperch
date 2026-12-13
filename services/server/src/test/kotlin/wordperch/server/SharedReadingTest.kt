@@ -1,17 +1,14 @@
 package wordperch.server
 
-import wordperch.server.assistant.*
-import wordperch.server.content.*
-import wordperch.server.display.*
-import wordperch.server.http.*
-import wordperch.server.install.*
-import wordperch.server.legacy.*
-import wordperch.server.library.*
-import wordperch.server.metadata.*
-import wordperch.server.ops.*
-import wordperch.server.providers.*
+import wordperch.server.display.approveDisplay
+import wordperch.server.display.newDisplay
+import wordperch.server.display.redeemDisplay
+import wordperch.server.display.revokeDisplay
+import wordperch.server.install.Store
+import wordperch.server.install.verifier
+import wordperch.server.library.ReaderFailure
+import wordperch.server.library.installSource
 import wordperch.server.reading.*
-import wordperch.server.study.*
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import kotlin.test.Test

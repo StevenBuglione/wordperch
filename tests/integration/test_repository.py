@@ -1,4 +1,5 @@
-"""Check the local links in contributor guides and the project paths they describe."""
+"""Check project paths, API references and links in contributor guides."""
+import json
 from pathlib import Path
 import re
 import unittest
@@ -15,6 +16,22 @@ class RepositoryTest(unittest.TestCase):
                 with self.subTest(project=project):
                     module = ROOT.joinpath(*project.split(":"))
                     self.assertTrue((module / "build.gradle.kts").is_file())
+
+    def test_local_api_references_resolve(self):
+        contract = json.loads((ROOT / "contracts/v2/setup.openapi.json").read_text())
+        pending = [contract]
+        while pending:
+            item = pending.pop()
+            if isinstance(item, list):
+                pending.extend(item)
+            elif isinstance(item, dict):
+                pending.extend(item.values())
+                ref = item.get("$ref", "")
+                if ref.startswith("#/"):
+                    with self.subTest(ref=ref):
+                        target = contract
+                        for key in unquote(ref[2:]).split("/"):
+                            target = target[key.replace("~1", "/").replace("~0", "~")]
 
     def test_documentation_links(self):
         guides = [*ROOT.glob("*.md"), *(ROOT / "docs").rglob("*.md")]

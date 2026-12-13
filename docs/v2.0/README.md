@@ -12,6 +12,5 @@ WordPerch brings a household’s Kavita library to the screens people read on. E
 | [Server and library](../../services/server/README.md) | The Kotlin server authenticates each reader, consults Kavita, prepares editions and owns durable reading data. | Exercise disconnection, access changes and recovery with two readers. |
 | [Study and Intelligence](11-intelligence.md) | Source-based study is available without a model. Provider and voice previews are isolated. | Follow [account and task qualification](intelligence/qualification.md) before enabling any new provider. |
 | [Operations](WP-10-OPERATIONS.md) | Build from source and run local Compose checks. Preserve state, assets and the encryption key. | Rehearse upgrades, rollback and private ingress on the target host. |
-| [Import from 1.x](WP-09-MIGRATION.md) | The installed server reads existing exports and records reviewed mappings. | Reconcile the archive and verify restored positions and notes before cutover. |
 
 For implementation decisions, use the [code map](../contributing/README.md#find-the-code), [HTTP contract](../../contracts/v2/setup.openapi.json) and [verification record](IMPLEMENTATION_STATUS.md). The [original plans and dated experiments](https://github.com/StevenBuglione/wordperch/tree/f86a1a24c88119d4d1da02a0d471597c9531cca4/docs/v2.0) are preserved with their source revision.

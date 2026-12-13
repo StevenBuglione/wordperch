@@ -195,11 +195,10 @@ fun noteTags(body: String): List<String> {
 }
 @Serializable data class ReaderNoteChange(val body: String, val expectedRevision: Int? = null)
 @Serializable data class ReaderNotes(val notes: List<ReaderNote>, val forms: Map<String, List<String>> = emptyMap())
-@Serializable data class DisplayBoard(val id: String, val title: String, val kind: String, val bookTitle: String, val subtitle: String, val createdAt: Long)
 /** A reader's home, the same for a signed-in reader and for the display acting for them. */
 @Serializable data class DisplayHome(
     val deviceName: String? = null, val readerName: String, val canRead: Boolean, val featured: DisplayBook? = null,
-    val books: List<DisplayBook>, val notes: List<DisplayNote> = emptyList(), val boards: List<DisplayBoard> = emptyList(),
+    val books: List<DisplayBook>, val notes: List<DisplayNote> = emptyList(),
     val reading: List<DisplayBook> = emptyList(), val upNext: List<DisplayBook> = emptyList(), val catchUp: List<CatchUp> = emptyList(),
     /** The sentence where the reader stopped in [featured]. */
     val passage: Passage? = null,
@@ -211,7 +210,7 @@ fun noteTags(body: String): List<String> {
 @Serializable data class Enrichment(val fieldKey: String, val title: String, val category: String, val valueText: String, val quote: String, val quoteHref: String)
 @Serializable data class DisplayBookDetail(
     val book: DisplayBook, val canRead: Boolean, val sections: List<SectionInfo>, val enrichments: List<Enrichment> = emptyList(),
-    val notes: List<DisplayNote> = emptyList(), val boards: List<DisplayBoard> = emptyList(),
+    val notes: List<DisplayNote> = emptyList(),
     val about: BookAbout? = null,
     /** The series the book is part of, when it holds several, with each of its books. */
     val series: BookSeries? = null,

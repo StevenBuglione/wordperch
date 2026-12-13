@@ -1,11 +1,10 @@
-"""Generate disposable, original book bytes and V1 data for the integration suite."""
+"""Generate disposable, original book bytes for the integration suite."""
 from argparse import ArgumentParser
 import hashlib
 from html import escape
 import io
 import json
 from pathlib import Path
-import sqlite3
 import struct
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 import zlib
@@ -15,12 +14,6 @@ READING = json.loads((HERE / "reading.json").read_text(encoding="utf-8"))
 CONTAINER = """<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
 <rootfiles><rootfile full-path="EPUB/book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"""
 XHTML = '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"'
-CLOCK = 1700000000000
-NOTE_ID = "10000000-0000-4000-8000-000000000001"
-REVISION = "10000000-0000-4000-8000-000000000002"
-EDIT = "10000000-0000-4000-8000-000000000003"
-RECORDING = "10000000-0000-4000-8000-000000000004"
-MARKDOWN_ID = "10000000-0000-4000-8000-000000000005"
 
 
 def json_text(value):
@@ -84,78 +77,6 @@ def epub(identifier, title, creator, replacement=None, cover=None):
     return output.getvalue()
 
 
-def write_legacy(root, original, modern):
-    root.mkdir(parents=True)
-    digest = hashlib.sha256(original).hexdigest()
-    with sqlite3.connect(root / "library.sqlite3") as db:
-        db.executescript("""
-            CREATE TABLE books (id TEXT PRIMARY KEY, sha TEXT, md5 TEXT, spine INTEGER);
-            CREATE TABLE progress (id TEXT PRIMARY KEY, payload TEXT NOT NULL);
-        """)
-        db.executemany("INSERT INTO books VALUES (?,?,?,?)", [
-            ("101", digest, hashlib.md5(original, usedforsecurity=False).hexdigest(), 3),
-            ("102", None, "0" * 32, 1),
-        ])
-        exact = {"edition": digest, "index": 1, "textOffset": 4, "wpm": 320, "savedAt": CLOCK}
-        coarse = {"index": 3, "wpm": 300, "savedAt": CLOCK}
-        db.executemany("INSERT INTO progress VALUES (?,?)", [("101", json_text(exact)), ("102", json_text(coarse))])
-        if not modern:
-            return
-        db.executescript("""
-            CREATE TABLE note_receipts (op TEXT PRIMARY KEY, note TEXT NOT NULL);
-            CREATE TABLE structured_notes (id TEXT PRIMARY KEY, payload TEXT NOT NULL);
-            CREATE TABLE structured_note_revisions (id TEXT NOT NULL, revision TEXT NOT NULL, parent TEXT NOT NULL,
-                payload TEXT NOT NULL, PRIMARY KEY(id, revision));
-            CREATE TABLE structured_note_receipts (operation TEXT PRIMARY KEY, id TEXT NOT NULL);
-            CREATE TABLE dictations (id TEXT PRIMARY KEY, meta TEXT NOT NULL, pcm BLOB, status TEXT NOT NULL,
-                attempts INTEGER DEFAULT 0, after INTEGER DEFAULT 0);
-            CREATE TABLE tv_boards (id TEXT PRIMARY KEY, created INTEGER NOT NULL, saved INTEGER NOT NULL,
-                scene TEXT NOT NULL, media TEXT, asset BLOB);
-            CREATE TABLE tv_live (id TEXT PRIMARY KEY, display TEXT NOT NULL, touched REAL NOT NULL, content TEXT NOT NULL);
-        """)
-        anchor = {"title": READING["title"], "edition": digest, "chapter": "Arrival",
-                  "position": 1, "quote": "A📖 red bird", "created": CLOCK}
-        first = {**anchor, "id": NOTE_ID, "revision": REVISION, "text": "Red stands out.", "headline": "The red bird",
-                 "structured": True, "home": {"edition": digest, "book": READING["title"], "chapter": "Arrival"},
-                 "blocks": [{"id": "thought", "type": "observation", "text": "Red stands out."}], "ideas": []}
-        head = {**first, "revision": EDIT, "text": "The bird marks the arrival.",
-                "blocks": [{"id": "thought", "type": "observation", "text": "The bird marks the arrival."}]}
-        db.execute("INSERT INTO structured_notes VALUES (?,?)", (NOTE_ID, json_text(head)))
-        db.executemany("INSERT INTO structured_note_revisions VALUES (?,?,?,?)", [
-            (NOTE_ID, REVISION, "", json_text(first)), (NOTE_ID, EDIT, REVISION, json_text(head))])
-        db.executemany("INSERT INTO structured_note_receipts VALUES (?,?)", [(REVISION, NOTE_ID), (EDIT, NOTE_ID)])
-        db.execute("INSERT INTO note_receipts VALUES (?,?)", (MARKDOWN_ID, MARKDOWN_ID))
-        db.execute("INSERT INTO dictations (id,meta,pcm,status) VALUES (?,?,?,'queued')",
-                   (RECORDING, json_text({**anchor, "id": RECORDING, "operation": RECORDING}), bytes(16000)))
-        board = {"id": "test-board", "kind": "image", "title": "A lantern", "source": {"edition": digest, "cutoff": 4}}
-        # One synthetic transparent PNG. Deliberately independent of book artwork.
-        png = bytes.fromhex(
-            "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
-            "0000000b49444154789c636000020000050001a5f645400000000049454e44ae426082")
-        db.execute("INSERT INTO tv_boards VALUES (?,?,?,?,?,?)",
-                   ("test-board", CLOCK, 1, json_text(board), "image/png", png))
-        live = {"open": True, "expires": CLOCK / 1000 + 60, "anchor": anchor, "draft": "Unfinished thought",
-                "owner": "legacy-owner", "saved": {"note": NOTE_ID, "revision": EDIT}}
-        db.execute("INSERT INTO tv_live VALUES (?,?,?,?)", ("test-live", "test-display", CLOCK / 1000, json_text(live)))
-
-    notes = root / "vault" / "Wordperch Notes"
-    frontmatter = "\n".join(
-        f"wordperch_{key}: {json.dumps(value, ensure_ascii=False)}"
-        for key, value in {**anchor, "id": MARKDOWN_ID}.items()
-    )
-    markdown = f"---\n{frontmatter}\ntags: [fixture]\n---\n\n## My note\nAn edited note about arrival.\n<!-- /wordperch-note -->\n"
-    put_text(notes / "Renamed arrival.md", markdown)
-    put_text(notes / "Conflicting arrival.md", markdown.replace("An edited note", "A different note"))
-    for origin in ("web", "iphone"):
-        pending = {"bookId": "101", "edition": digest, "base": REVISION,
-                   "notes": [{"id": NOTE_ID, "text": f"Pending edit on {origin}."}],
-                   "progress": exact, "pendingRecordings": [RECORDING] if origin == "iphone" else []}
-        put_text(root / "device-inputs" / f"{origin}.json", json_text(pending))
-    put_text(root / "legacy-tv" / "101" / "manifest.json", json_text({"edition": digest, "chapters": [
-        {"href": "chapter-1.xhtml", "block": "missing-block.json"}
-    ]}))
-
-
 def generate(output):
     output.mkdir(parents=True, exist_ok=False)
     original = epub("urn:wordperch:harbor", READING["title"], "Fixture Author")
@@ -177,8 +98,6 @@ def generate(output):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         manifest[name] = hashlib.sha256(data).hexdigest()
-    write_legacy(output / "legacy" / "early", original, False)
-    write_legacy(output / "legacy" / "populated", original, True)
     put_text(output / "sha256.json", json_text(manifest))
 
 

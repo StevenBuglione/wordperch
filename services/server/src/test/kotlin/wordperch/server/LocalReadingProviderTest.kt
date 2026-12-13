@@ -1,17 +1,10 @@
 package wordperch.server
 
-import wordperch.server.assistant.*
-import wordperch.server.content.*
-import wordperch.server.display.*
-import wordperch.server.http.*
-import wordperch.server.install.*
-import wordperch.server.legacy.*
-import wordperch.server.library.*
-import wordperch.server.metadata.*
-import wordperch.server.ops.*
-import wordperch.server.providers.*
-import wordperch.server.reading.*
-import wordperch.server.study.*
+import wordperch.server.library.ReaderFailure
+import wordperch.server.providers.LocalReadingProvider
+import wordperch.server.providers.ProviderQuestion
+import wordperch.server.providers.selectableExcerpts
+import wordperch.server.providers.validateQuestion
 import java.net.URI
 import kotlin.test.Test
 import kotlin.test.assertEquals

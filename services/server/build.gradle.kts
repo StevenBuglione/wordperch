@@ -19,7 +19,6 @@ dependencies {
     implementation(libs.tink)
     implementation(libs.jsoup)
     implementation(libs.openui.lang)
-    implementation(libs.commons.compress)
     implementation(project(":shared:core"))
     implementation(project(":shared:intelligence"))
     implementation(project(":services:plugin-host"))
@@ -34,7 +33,6 @@ dependencies {
     runtimeOnly(libs.logback)
     testImplementation(kotlin("test"))
     testImplementation(libs.ktor.test)
-    testImplementation(libs.db.scheduler)
 }
 
 dependencyLocking {
@@ -55,8 +53,6 @@ tasks.test {
         jvmArgumentProviders += CommandLineArgumentProvider { listOf("-Dfixture.$name=${configuration.singleFile}") }
     }
     systemProperty("wordperch.projectRoot", rootProject.projectDir.absolutePath)
-    val testClassPath = sourceSets.test.get().runtimeClasspath
-    jvmArgumentProviders += CommandLineArgumentProvider { listOf("-Dwordperch.testClassPath=${testClassPath.asPath}") }
     val testLocalModel = providers.environmentVariable("WP_TEST_PINNED_OLLAMA").orElse("0")
     inputs.property("testLocalModel", testLocalModel)
     val evaluateExplain = providers.environmentVariable("WP_TEST_EXPLAIN_QUALITY").orElse("0")

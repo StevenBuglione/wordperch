@@ -11,7 +11,6 @@ android {
     // API 37.1: the minor SDK release Compose 1.13 is built against.
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
-        // Distinct from the 1.x TV shell (com.wordperch.tv) so both install side by side until cutover.
         applicationId = "com.wordperch.app"
         minSdk = 26
         targetSdk = 36

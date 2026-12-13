@@ -447,6 +447,7 @@ internal object ReaderAccountStore {
         }
     }
 
+    // Existing imports have a foreign key to saved_study_note without ON DELETE CASCADE.
     private fun removeLegacyReceipts(db: Connection, principal: String, book: String? = null) {
         db.prepareStatement("""
             DELETE FROM legacy_note_receipt WHERE note_id IN (

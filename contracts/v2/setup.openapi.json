@@ -7092,21 +7092,9 @@
           "href": {"type": ["string", "null"], "description": "Where in the book: a section's href, then # and the offset of the passage"}
         }
       },
-      "HomeBoard": {
-        "type": "object",
-        "required": ["id", "title", "kind", "bookTitle", "subtitle", "createdAt"],
-        "properties": {
-          "id": {"type": "string"},
-          "title": {"type": "string"},
-          "kind": {"type": "string"},
-          "bookTitle": {"type": "string"},
-          "subtitle": {"type": "string"},
-          "createdAt": {"type": "integer"}
-        }
-      },
       "Home": {
         "type": "object",
-        "required": ["readerName", "canRead", "books", "notes", "boards"],
+        "required": ["readerName", "canRead", "books", "notes"],
         "properties": {
           "deviceName": {"type": "string", "description": "The paired display's name; absent for a signed-in reader."},
           "readerName": {"type": "string"},
@@ -7119,10 +7107,6 @@
           "notes": {
             "type": "array",
             "items": {"$ref": "#/components/schemas/HomeNote"}
-          },
-          "boards": {
-            "type": "array",
-            "items": {"$ref": "#/components/schemas/HomeBoard"}
           },
           "presentation": {"type": "object", "description": "A presentation sent to this display, for paired displays only."},
           "reading": {
@@ -7175,7 +7159,7 @@
       },
       "BookDetail": {
         "type": "object",
-        "required": ["book", "canRead", "sections", "enrichments", "notes", "boards"],
+        "required": ["book", "canRead", "sections", "enrichments", "notes"],
         "properties": {
           "book": {"$ref": "#/components/schemas/HomeBook"},
           "canRead": {"type": "boolean"},
@@ -7190,10 +7174,6 @@
           "notes": {
             "type": "array",
             "items": {"$ref": "#/components/schemas/HomeNote"}
-          },
-          "boards": {
-            "type": "array",
-            "items": {"$ref": "#/components/schemas/HomeBoard"}
           },
           "about": {"$ref": "#/components/schemas/BookAbout"},
           "series": {

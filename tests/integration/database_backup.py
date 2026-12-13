@@ -22,6 +22,10 @@ def run():
             assert run.returncode == expected, run.stderr
             return run.stdout.strip().splitlines()[-1] if run.stdout.strip() else ""
 
+        # A typo must not create or upgrade a database.
+        command("backup", "unknown", snapshot, expected=1)
+        assert not active.exists() and not (directory / "assets").exists()
+
         command("admin", "claim")
         with sqlite3.connect(active / "wordperch.sqlite3") as db:
             db.execute("UPDATE installation SET owner='Fixture Owner' WHERE singleton=1")

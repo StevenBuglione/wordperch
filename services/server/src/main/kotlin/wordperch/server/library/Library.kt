@@ -1118,7 +1118,6 @@ internal class Library(
                     featured = featured,
                     books = books.filter { it.id !in hidden },
                     notes = loadDisplayNotes(db, grant.id),
-                    boards = loadDisplayBoards(db, grant.id),
                     presentation = presentation,
                     reading = reading.filter { it.id != featured?.id },
                     upNext = upNext.filter { it.id != featured?.id },

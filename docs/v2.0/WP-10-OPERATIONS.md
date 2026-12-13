@@ -18,15 +18,9 @@ The installed CLI test verified matched database and EPUB bytes, ignored an unre
 
 Back up the encryption key separately. Keep the original Kavita media and configuration, additional assets and recovery credentials available. A WordPerch snapshot alone cannot rebuild those services. See the [development install](../../deploy/README.md) for volume and transport details.
 
-## Verify and install a qualification bundle
+## Upgrade and rehearse rollback
 
-Current development installs build from source. GitHub Actions is disabled. The [historical artifact verifier](../../ops/verify-v2-artifact) is pinned to the former qualification workflow and branch. Use it only with a matching previously signed archive, full source commit and attestation. A local build has no such attestation.
-
-## Upgrade and isolated rollback drill
-
-`./ops/check-v2-update 2.0.0` reports pinned mode without network access. Add `--notify` to look up newer stable GitHub releases in the same major version with both the install archive and its attestation for this architecture. The output is availability metadata for an operator. Verify the downloaded archive and exact source commit before installing.
-
-For opt-in automated update application, `./ops/apply-v2-update` stays in `pinned` mode unless `--apply` is explicitly supplied. When enabled, it enforces same-major monotonic version ordering, CPU architecture and manifest commit matching, exact SHA-256 digest matching, and Sigstore attestation verification (`ops/verify-v2-artifact`) before taking an online pre-upgrade backup snapshot. If activation or post-migration health checks fail, it automatically restores the verified pre-upgrade snapshot, rolls back to the prior version, and re-verifies health while leaving external BYO dependencies untouched. `tests/integration/test_update_apply.py` verifies pinned mode, downgrade/wrong-arch/wrong-signer/tampered-bytes rejection, compatible upgrades, upstream-only security candidates, and automatic rollback after a broken post-migration failure. [GitHub Releases API](https://docs.github.com/en/rest/releases/releases#list-releases)
+WordPerch builds from source. Keep the current image and a verified backup before upgrading. Build the candidate from the intended Git commit using the [deployment guide](../../deploy/README.md). Run the rollback drill on disposable volumes first. If you need to roll back a live installation, use the earlier image with a separate restore of its matching backup. Keep the newer state for reconciliation of any writes since the snapshot.
 
 `./ops/verify upgrade-restore <previous-image> <candidate-image>` runs a disposable old-image install, takes an online snapshot, migrates the live volume, and verifies the owner session and a new recovery. It restores the earlier snapshot into a separate volume, starts the old image, verifies that newer sessions cannot access it and reopens the newer installation to check that its accepted changes remain intact. The first drill passed from SQLite schema 16 to 20. It used two local amd64 images and distinct fixture volumes. Automatic rollback, post-write reconciliation, disk failures and a second operator host still need separate drills.
 

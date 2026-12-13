@@ -1,17 +1,9 @@
 package wordperch.server
 
-import wordperch.server.assistant.*
-import wordperch.server.content.*
+import wordperch.server.content.sha256
 import wordperch.server.display.*
-import wordperch.server.http.*
-import wordperch.server.install.*
-import wordperch.server.legacy.*
-import wordperch.server.library.*
-import wordperch.server.metadata.*
-import wordperch.server.ops.*
-import wordperch.server.providers.*
-import wordperch.server.reading.*
-import wordperch.server.study.*
+import wordperch.server.install.Store
+import wordperch.server.library.installSource
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import kotlin.test.Test
@@ -56,7 +48,7 @@ class DisplayCinemaTest {
                     ('enr-2','$editionId','private','alice','chapter_recap_ch2',1,'generated','Secret vault revealed at midnight.','hidden vault beneath the lighthouse','ch2.xhtml',16,51,1,'ch2.xhtml',${ch2.length},'published',$now)
                 """)
 
-                // Seed study notes, migrated markdown note, and board for Alice and Bob.
+                // Seed study notes and previously imported Markdown notes for Alice and Bob.
                 sql.execute("""
                     INSERT INTO saved_study_note(id, principal_id, edition_id, href, source_job, content, created_at, original_reflection)
                     VALUES
@@ -68,12 +60,6 @@ class DisplayCinemaTest {
                     VALUES
                     ('md-a1','${"a".repeat(64)}','alice','leg-1','Vault/Harbor.md','${"1".repeat(64)}','# Harbor thoughts\nLantern motif.', 'imported', ${now + 3}),
                     ('md-b1','${"a".repeat(64)}','bob','leg-2','Vault/Secret.md','${"2".repeat(64)}','# Bob secret\nHidden.', 'imported', ${now + 4})
-                """)
-                sql.execute("""
-                    INSERT INTO legacy_board(id, archive_sha256, principal_id, source_board_id, scene_json, created_at)
-                    VALUES
-                    ('board-a1','${"a".repeat(64)}','alice','src-b1','{"title":"Harbor Map","kind":"Character map","sourceTitle":"Harbor Dawn","subtitle":"Chapter 1"}',${now + 5}),
-                    ('board-b1','${"a".repeat(64)}','bob','src-b2','{"title":"Bob Board","kind":"Board","sourceTitle":"Harbor Dawn","subtitle":"Private"}',${now + 6})
                 """)
                 // Confirm Alice has read ch1 only, and checkpoint halfway through ch1.
                 sql.execute("INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision) VALUES('alice','$editionId','ch1.xhtml',33,1)")
@@ -100,14 +86,11 @@ class DisplayCinemaTest {
         assertEquals("Chapter recap", detail.enrichments.single().category)
         assertEquals(2, detail.sections.size)
 
-        // Notes and boards are strictly scoped to Alice (Bob's records are never returned).
+        // Only Alice can see her notes.
         assertEquals(listOf("note-a1"), detail.notes.map { it.id })
-        assertEquals(listOf("board-a1"), detail.boards.map { it.id })
 
         val homeNotes = store.dataSource.connection.use { db -> loadDisplayNotes(db, "alice") }
         assertEquals(setOf("note-a1", "md-a1"), homeNotes.map { it.id }.toSet())
-        val homeBoards = store.dataSource.connection.use { db -> loadDisplayBoards(db, "alice") }
-        assertEquals(listOf("board-a1"), homeBoards.map { it.id })
     }
 
     @Test

@@ -24,19 +24,12 @@ case "${1:-}" in
     enrichment)
         exec "$gradle" --console=plain :services:server:test --tests wordperch.server.EnrichmentWorkflowTest --tests wordperch.server.ProviderBoundaryTest --tests wordperch.server.LocalReadingProviderTest --tests wordperch.server.StudyJobTest
         ;;
-    legacy-inventory|migration)
-        exec python3 tests/integration/legacy_inventory.py
-        ;;
     upgrade-restore)
         shift
         exec python3 tests/integration/upgrade_restore.py "$@"
         ;;
-    release-matrix)
-        shift
-        exec python3 ops/release-matrix "$@"
-        ;;
     *)
-        printf 'Usage: %s {fixture-parity|kavita-contract|household|enrichment|install|legacy-inventory|migration|upgrade-restore|release-matrix}\n' "$0" >&2
+        printf 'Usage: %s {fixture-parity|kavita-contract|household|enrichment|install|upgrade-restore}\n' "$0" >&2
         exit 2
         ;;
 esac

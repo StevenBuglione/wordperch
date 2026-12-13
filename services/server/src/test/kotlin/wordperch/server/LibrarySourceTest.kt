@@ -1,17 +1,9 @@
 package wordperch.server
 
-import wordperch.server.assistant.*
-import wordperch.server.content.*
-import wordperch.server.display.*
-import wordperch.server.http.*
-import wordperch.server.install.*
-import wordperch.server.legacy.*
+import wordperch.server.install.Store
 import wordperch.server.library.*
-import wordperch.server.metadata.*
-import wordperch.server.ops.*
-import wordperch.server.providers.*
-import wordperch.server.reading.*
-import wordperch.server.study.*
+import wordperch.server.reading.Checkpoint
+import wordperch.server.reading.checkpoint
 import org.flywaydb.core.Flyway
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder

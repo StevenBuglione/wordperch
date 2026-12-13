@@ -31,7 +31,7 @@ class WebPlatform : Platform {
 
     override val device: Device get() = deviceFor(width)
 
-    /** The server that served this page: the browser's own origin plus any base path before /app/. */
+    /** The server that served this page: the browser's own origin plus any base path before /reader/. */
     val server: String = apiBase()
     private val personal = attachAccounts()
     override fun accounts(server: String, reader: String) = personal?.takeIf { server == this.server }?.forReader(reader)
@@ -150,9 +150,9 @@ private fun onResize(block: () -> Unit): Unit = js("window.addEventListener('res
 
 private fun apiBase(): String = js(
     """{
-    // The app is served at <base>/reader/ (and /app/ by older links); the API sits beside it at <base>/api.
+    // The app is served at <base>/reader/; the API sits beside it at <base>/api.
     const path = location.pathname;
-    const at = Math.max(path.lastIndexOf('/reader/'), path.lastIndexOf('/app/'));
+    const at = path.lastIndexOf('/reader/');
     return location.origin + (at > 0 ? path.substring(0, at) : '');
 }""",
 )

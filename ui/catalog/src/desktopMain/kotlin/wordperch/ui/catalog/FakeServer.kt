@@ -146,7 +146,6 @@ class FakeServer(
             put("featured", book(current, tv))
             put("books", JsonArray(matches.map { book(it, tv) }))
             put("notes", notes())
-            put("boards", JsonArray(emptyList()))
             put("reading", JsonArray(fixture.books.filter { it.id != current.id && it.progress in 1..99 }.map { book(it, tv) }))
             fixture.passage?.let { p -> put("passage", buildJsonObject { put("text", p.text); p.chapter?.let { put("chapter", it) } }) }
             put("catchUp", buildJsonArray {
@@ -192,7 +191,6 @@ class FakeServer(
             })
             put("enrichments", JsonArray(emptyList()))
             put("notes", notes())
-            put("boards", JsonArray(emptyList()))
             put("about", buildJsonObject {
                 b.summary?.let { put("summary", it) }
                 put("genres", JsonArray(listOfNotNull(b.genre).map(::JsonPrimitive)))

@@ -9,8 +9,8 @@
 | Positions, notes, study and paired TV sessions | [reading](src/main/kotlin/wordperch/server/reading), [study](src/main/kotlin/wordperch/server/study), [display](src/main/kotlin/wordperch/server/display) |
 | Ask, Intelligence and provider calls | [assistant](src/main/kotlin/wordperch/server/assistant), [intelligence](src/main/kotlin/wordperch/server/intelligence), [providers](src/main/kotlin/wordperch/server/providers) |
 | Integration points | [plugins](src/main/kotlin/wordperch/server/plugins), [push](src/main/kotlin/wordperch/server/push) |
-| Recovery and import | [ops](src/main/kotlin/wordperch/server/ops), [1.x snapshot importer](src/main/kotlin/wordperch/server/legacy) |
+| Database backup and restore | [ops](src/main/kotlin/wordperch/server/ops) |
 
-Preserve reader and edition scope across routes and storage. The [shared core](../../shared/core) defines the reading anchors and study types used by both sides of the API. Add a migration to [the schema history](src/main/resources/db/migration) for a persistent change. Existing installations rely on earlier migrations.
+Preserve reader and edition scope across routes and storage. The [shared core](../../shared/core) defines the reading anchors and study types used by both sides of the API. Add a migration to [the schema history](src/main/resources/db/migration) for a persistent change. Keep applied migrations unchanged. Older libraries can contain imported vault notes and receipts. The notebook still reads those notes and account deletion must clean up their records.
 
 Run `./gradlew :services:server:test :services:server:installDist`. [Server tests](src/test/kotlin/wordperch/server) run on the JVM. The installed command is `services/server/build/install/wordperch/bin/wordperch`. Use the [sample stack](../../docs/contributing/README.md#run-a-sample-library) for a local browser and Kavita, or [Compose](../../deploy/README.md) for an isolated installation.

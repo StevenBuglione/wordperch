@@ -122,13 +122,8 @@ suspend fun WordPerchClient.adminJobAction(id: String, retry: Boolean) {
 
 suspend fun WordPerchClient.localProviderStatus(): LocalModelStatus = http.get("api/v2/reader/local-provider").expect()
 
-suspend fun WordPerchClient.metadataBatches(): List<MetadataBatch> = http.get("api/v2/metadata/batches").expect<MetadataBatches>().batches
-
 suspend fun WordPerchClient.startMetadataBatch(input: MetadataBatchInput): MetadataBatch =
     change(HttpMethod.Post, "api/v2/metadata/batches") { json(input) }.expect()
-
-suspend fun WordPerchClient.metadataJobAction(id: String, retry: Boolean): MetadataJob =
-    change(HttpMethod.Post, "api/v2/metadata/jobs/$id/${if (retry) "retry" else "cancel"}").expect()
 
 suspend fun WordPerchClient.metadataSchedules(): List<MetadataSchedule> = http.get("api/v2/metadata/schedules").expect()
 

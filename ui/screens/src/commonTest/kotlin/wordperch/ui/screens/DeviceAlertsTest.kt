@@ -137,7 +137,7 @@ class DeviceAlertsTest {
             val raised = mutableListOf<String>()
             override fun alert(id: String, title: String, body: String) { raised += id }
             override fun client(server: String, cookies: wordperch.client.StoredCookies) =
-                wordperch.client.WordPerchClient(server, cookies, io.ktor.client.HttpClient(server.let { this@runTest; serverEngine }))
+                wordperch.client.WordPerchClient(server, cookies, io.ktor.client.HttpClient(serverEngine))
             val serverEngine = server.engine
         }
         p.store.put("server", "https://books.example")
