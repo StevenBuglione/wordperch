@@ -337,6 +337,7 @@ private fun EditEntry(model: AppModel, note: DisplayNote, index: NoteIndex, clos
                     }
                     latest
                 }
+                queue.taken(saved)
                 onSaved(saved.id)
             } catch (e: CancellationException) { throw e }
             catch (e: Throwable) {

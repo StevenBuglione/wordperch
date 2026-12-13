@@ -54,7 +54,8 @@ fun NotebookScreen(model: AppModel) {
         is Load.Ready -> key(owner) {
             // Edits saved offline show as the reader left them until the server has them.
             val waiting = model.waitingNotes.waiting
-            val shown = remember(st.value, waiting) {
+            val taken = model.waitingNotes.takenChanges
+            val shown = remember(st.value, waiting, taken) {
                 if (model.isTv) st.value else st.value.copy(notes = model.waitingNotes.overNotebook(st.value.notes, nowSeconds()))
             }
             Notebook(model, shown, book.refresh)

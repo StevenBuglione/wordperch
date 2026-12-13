@@ -1,5 +1,8 @@
 package wordperch.ui.screens.notebook
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import wordperch.client.ApiException
 import wordperch.client.DisplayNote
@@ -37,6 +40,16 @@ internal class NoteQueue(private val store: KeyValueStore, val owner: String? = 
     internal val storage = QueueStorage(store, owner?.let { "notes.waiting.$it" } ?: "notes.waiting", WaitingNote.serializer())
     val waiting get() = storage.items
     fun refresh() { runCatching { storage.refresh() } }
+
+    /** Edits the server has taken in this run, until the notebook has fetched them. */
+    private val taken = HashMap<String, ReaderNote>()
+    /** Counts changes to [taken], so a notebook showing them redraws. */
+    var takenChanges by mutableIntStateOf(0)
+        private set
+    fun taken(note: ReaderNote) {
+        taken[note.id] = note
+        takenChanges++
+    }
 
     suspend fun add(bookId: String, input: ReaderNoteInput, attempted: Boolean = false) = storage.access {
         val id = checkNotNull(input.id)
@@ -121,10 +134,15 @@ internal class NoteQueue(private val store: KeyValueStore, val owner: String? = 
 
     /**
      * The notebook as the reader left it: the server's entries with what's still waiting applied.
-     * A note created here offline is shown the way the server will list it once it arrives.
+     * A note created here offline is shown the way the server will list it once it arrives. An edit the
+     * server took shows over an older copy, such as when the connection dropped before the notebook
+     * could fetch it again, so the next edit starts from the revision the server has.
      */
     fun overNotebook(notes: List<DisplayNote>, now: Long): List<DisplayNote> {
-        var out = notes
+        var out = notes.map { n ->
+            val t = taken[n.id]?.takeIf { (n.revision ?: 0) < it.revision } ?: return@map n
+            n.copy(body = t.body, revision = t.revision, kind = kindAfter(n.kind, t.body))
+        }
         for (w in waiting) out = when (w.kind) {
             "add" -> w.input?.let { i ->
                 val known = out.firstOrNull { it.id == w.id }
@@ -138,7 +156,7 @@ internal class NoteQueue(private val store: KeyValueStore, val owner: String? = 
             "change" -> out.map { n ->
                 if (n.id != w.id) n else {
                     val body = w.body.orEmpty()
-                    n.copy(body = body, kind = if (n.kind in setOf("note", "highlight")) (if (body.isBlank()) "highlight" else "note") else n.kind)
+                    n.copy(body = body, kind = kindAfter(n.kind, body))
                 }
             }
             else -> out.filterNot { it.id == w.id }
@@ -223,3 +241,7 @@ internal fun noteSuggestion(text: String, cursor: Int, people: List<String>, tag
     }.map { "@$it" } else tags.filter { it.startsWith(typed) && it != typed }.map { "#$it" }
     return choices.take(5).takeIf { it.isNotEmpty() }?.let { NoteSuggestion(i - 1, cursor, it) }
 }
+
+/** A note left blank is listed as a highlight, and a highlight given words as a note. */
+private fun kindAfter(kind: String, body: String) =
+    if (kind in setOf("note", "highlight")) (if (body.isBlank()) "highlight" else "note") else kind

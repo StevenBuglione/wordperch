@@ -46,6 +46,21 @@ class NoteQueueTest {
     private fun input(id: String, body: String = "") = ReaderNoteInput("c1", 0, 10, "The quay", body, 1, id)
 
     @Test
+    fun anEditTheServerTookShowsUntilTheNotebookHasFetchedIt() = runTest {
+        val queue = NoteQueue(Memory())
+        val loaded = DisplayNote("n1", "Chapter 1", "The Lantern", "Chapter 1", "A promise at dusk.", 1, "note", revision = 2)
+        queue.taken(ReaderNote("n1", "b", "c1", 0, 1, "q", "Kept lit.", null, 1, 1, revision = 3))
+        val shown = queue.overNotebook(listOf(loaded), 1).single()
+        assertEquals("Kept lit." to 3, shown.body to shown.revision, "a refresh cut off before it arrived still shows the saved edit")
+        queue.taken(ReaderNote("n1", "b", "c1", 0, 1, "q", "", null, 1, 1, revision = 4))
+        assertEquals("highlight", queue.overNotebook(listOf(loaded), 1).single().kind, "an edit that left no words is a highlight")
+        val newer = loaded.copy(body = "Changed elsewhere.", revision = 5)
+        assertEquals(newer, queue.overNotebook(listOf(newer), 1).single(), "a newer copy from the server wins")
+        queue.change("b", "n1", "Offline words.", 5, "Changed elsewhere.")
+        assertEquals("Offline words.", queue.overNotebook(listOf(newer), 1).single().body, "what waits goes over what was taken")
+    }
+
+    @Test
     fun notesWaitInOrderSurviveARestartAndGoOnceTheServerIsBack() = runTest {
         val store = Memory()
         val queue = NoteQueue(store)

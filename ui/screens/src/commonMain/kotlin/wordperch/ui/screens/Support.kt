@@ -39,13 +39,16 @@ fun <T> rememberLoad(vararg keys: Any?, block: suspend () -> T): Loaded<T> {
     var attempt by remember(*keys) { mutableIntStateOf(0) }
     var quiet by remember(*keys) { mutableStateOf(false) }
     val state by produceState<Load<T>>(Load.Loading, *keys, attempt) {
-        if (!(quiet && value is Load.Ready)) value = Load.Loading
+        val keep = quiet && value is Load.Ready
+        if (!keep) value = Load.Loading
         quiet = false
         value = try {
             Load.Ready(block())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
+            // A refresh that fails, such as when the connection drops, leaves what the page already shows in place.
+            if (keep) return@produceState
             failure(e)
         }
     }
