@@ -1211,7 +1211,7 @@ def check_plan_preferences(page, bridge, output):
     assert all(value not in storage for value in ("Birch", "internal-birch", "fixture-plan-"))
 
 
-def check_accounts(wp, reader, output, connector, env):
+def check_accounts(wp, reader, output, connector, env, *, webkit=False):
     """Real KMP UI and local account bridge, simulated provider. All external network blocked."""
     from playwright.sync_api import sync_playwright
     classes = ROOT / "apps/connector/build/classes/kotlin/test"
@@ -1226,8 +1226,9 @@ def check_accounts(wp, reader, output, connector, env):
         port, ticket = launch.split("?personal=")[1].split(".")
         bridge = f"http://127.0.0.1:{int(port)}"
         with sync_playwright() as play:
-            browser = play.chromium.launch(executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
-                                           args=["--disable-background-networking", "--enable-unsafe-swiftshader"])
+            browser = play.webkit.launch() if webkit else play.chromium.launch(
+                executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
+                args=["--disable-background-networking", "--enable-unsafe-swiftshader"])
             context = browser.new_context(service_workers="block", viewport=dict(width=402, height=874), has_touch=True)
             context.route("**/*", lambda r: r.continue_() if r.request.url.startswith(
                 (wp.origin + "/", bridge + "/")) else r.abort())
@@ -1334,15 +1335,18 @@ def check_accounts(wp, reader, output, connector, env):
             outgoing = []
             def external(route):
                 request = route.request
-                outgoing.append((request.url, request.method, request.headers.get("referer"), request.post_data))
+                # WebKit sends an empty value for noreferrer. Chromium omits the header.
+                outgoing.append((request.url, request.method, request.headers.get("referer", ""), request.post_data))
                 route.abort()
             context.route("https://claude.ai/**", external)
             page.get_by_role("button", name="Claude Claude subscription").click(force=True)
+            open_claude = page.get_by_role("button", name="Open Claude")
+            open_claude.wait_for()
             page.wait_for_timeout(600)
             page.screenshot(path=str(output / "account-claude.png"))
-            page.get_by_role("button", name="Open Claude").click(force=True)
-            page.wait_for_timeout(500)
-            assert outgoing == [("https://claude.ai/new", "GET", None, None)]
+            with context.expect_event("requestfailed", predicate=lambda r: r.url == "https://claude.ai/new", timeout=5000):
+                open_claude.click(force=True)
+            assert outgoing == [("https://claude.ai/new", "GET", "", None)]
             actions = [a for a in attempts if a != "STATUS"]
             assert actions == ["CONNECT", "LIST_MODELS", "PREFER_MODEL", "LIST_MODELS", "LIST_MODELS", "LIST_MODELS", "CLEAR_MODEL",
                                "REVOKE", "CONNECT", "CANCEL", "CONNECT", "CANCEL",
@@ -1354,7 +1358,7 @@ def check_accounts(wp, reader, output, connector, env):
     finally:
         host.stdin.close()
         host.wait(timeout=10)
-    print("Personal preview passed • KMP sign-in, revoke, switching, cancellation, no credentials in browser storage")
+    print(f"Personal preview passed • {browser.browser_type.name} {browser.version} • KMP sign-in, revoke, switching, cancellation, no credentials in browser storage")
 
 
 def wait_for_server(wp, process):
@@ -1468,7 +1472,7 @@ def fixture_server(*, compare=False):
             books.shutdown()
 
 
-def run(screens=None, trial=False, compare=False, previous=None):
+def run(screens=None, trial=False, compare=False, previous=None, *, webkit_accounts=False):
     with fixture_server(compare=compare) as (tmp, books, server, base, env, wp):
         connector = binary(tmp, "apps/connector", "wordperch-connector")
         env["WORDPERCH_CONNECTOR_DEMO"] = "1"
@@ -1529,6 +1533,10 @@ def run(screens=None, trial=False, compare=False, previous=None):
             check_abandoned_jobs(tmp / "db", offline)
             if trial and screens is not None:
                 check_accounts(wp, reader, screens, connector, base)
+                if webkit_accounts:
+                    folder = screens / "webkit-accounts"
+                    folder.mkdir(mode=0o700, exist_ok=True)
+                    check_accounts(wp, reader, folder, connector, base, webkit=True)
         finally:
             stop(process)
     print("Packaged trial passed • pair, decline, approve, disconnect, reject stale device, rollback")
@@ -1538,11 +1546,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screens", type=Path, help="Run Chromium via Python Playwright and capture the Wasm UI")
     parser.add_argument("--trial", action="store_true", help="Include the provider-free paired model fixture")
+    parser.add_argument("--webkit-accounts", action="store_true", help="Also exercise personal accounts in Playwright WebKit")
     parser.add_argument("--upgrade-from", type=Path, help="Trusted previous checkout with server and connector distZip outputs")
     parser.add_argument("--compare", action="store_true", help="Run the independent two-model browser fixture")
     args = parser.parse_args()
     if args.compare and (not args.screens or args.trial):
         parser.error("--compare requires --screens and a separate run from --trial")
+    if args.webkit_accounts and not (args.screens and args.trial):
+        parser.error("--webkit-accounts requires --trial and --screens")
     if args.upgrade_from and (not args.trial or args.screens or args.upgrade_from.resolve() == ROOT):
         parser.error("--upgrade-from requires --trial, a separate build and no --screens")
-    run(args.screens, args.trial, args.compare, args.upgrade_from)
+    run(args.screens, args.trial, args.compare, args.upgrade_from, webkit_accounts=args.webkit_accounts)

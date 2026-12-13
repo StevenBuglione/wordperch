@@ -226,9 +226,18 @@ The [shared picker](../../../ui/screens/src/commonMain/kotlin/wordperch/ui/scree
 
 The [Android and desktop runtime](../../../shared/accounts/src/main/kotlin/wordperch/connector/PersonalModels.kt) and [native Apple host](../../../apps/ios/WordPerch/Accounts/PlanModels.swift) retain the exact provider identifier locally. Only visible names in provider order, selection state and temporary choices reach the picker. Ambiguous, malformed and oversized lists fail closed. Menu choices expire after five minutes or a new list, grant change or successful edit. The saved preference survives a restart until cleared, replaced or signed out. A stale device cannot clear a newer revision. The household default, saved book data and independent trial model stay unchanged.
 
-Run the [recovery checks](#account-recovery-after-restart), [Apple checks](#native-apple-account-preview) and [packaged trial](../../../tests/integration/intelligence_demo.py) with `--trial --screens` and a private output directory. The catalog keys are `account-models`, `account-model-saved`, `account-model-missing`, `account-model-limit` and `tv-intelligence`. Include the portrait tablet keys explicitly when filtering the rendering task.
+Run the [recovery checks](#account-recovery-after-restart), [Apple checks](#native-apple-account-preview) and [packaged trial](../../../tests/integration/intelligence_demo.py). For both browser engines, use the [packaged builds](implementation.md#verification), Chromium and a matching Playwright WebKit installation. Keep the captures private.
+
+```sh
+screens=$(mktemp -d)
+python3 -I tests/integration/intelligence_demo.py --trial --screens "$screens" --webkit-accounts
+```
+
+The full trial uses Chromium. The optional `--webkit-accounts` pass starts a fresh simulated account manager and writes its own captures to `webkit-accounts/`. Both browsers must open exactly one Claude link without a referring address, query or request body. The test intercepts the handoff before network access. The catalog keys are `account-models`, `account-model-saved`, `account-model-missing`, `account-model-limit` and `tv-intelligence`. Include the portrait tablet keys explicitly when filtering the rendering task.
 
 On December 13, 2026, the production Kotlin/Wasm client ran against the packaged test runtime on Linux x86_64 with JDK 17 and Chromium 156.0.8078.73 over isolated loopback HTTP. Touch and keyboard checks covered choosing the second model, returning focus to the picker, a missing saved model and clearing locally at a simulated provider limit. Review covered six browser captures and 21 Compose frames across both phone and tablet orientations, web and the shared TV summary. The four-process storage checks above also passed with a saved preference in Android Keystore-backed storage and Linux Secret Service.
+
+The same account interaction checks passed in Playwright WebKit 27.2, including the intercepted Claude handoff. Its headless screenshots sometimes retained a previous frame even after the accessibility tree changed. Treat those captures as diagnostic only. Separate WebKitGTK 2.54.1 runs on an isolated X11 display showed the selected model, missing model, limit and Claude panel on screen. The account fixture used a synthetic session over loopback and dismissed the sign-in notice with Escape. These checks do not certify Safari on iPhone.
 
 On the same date, Xcode 26.6 built the opt-in 0.1.0 Debug reader (build 200) for arm64 iOS Simulator. The separate Swift check app ran on disposable iPhone 17 and iPad Pro 11-inch (M4) simulators running iOS 26.5. Both passed three Keychain launches covering model selection, restoration after restart and removal after sign-out. Run the simulators one at a time on a memory-constrained Mac. The native checks exercised the host and Keychain. The touch and keyboard checks used the browser.
 

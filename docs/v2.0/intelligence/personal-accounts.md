@@ -82,7 +82,7 @@ The builder runs `tools/dev/package-personal-desktop` on Linux. It produces a de
 
 ## Dashboard checks
 
-On December 13, 2026, the production Kotlin/Wasm UI in Chromium 156 on Linux used simulated accounts on a disposable library. [The packaged account checks](../../../tests/integration/intelligence_demo.py) covered all four status reads, switching workspaces, sign-in, confirmed revocation, explicit cancellation and leaving with Escape during sign-in. Removing a key kept **Review keys** visible across navigation until explicit dismissal. The Claude link passed no reading material and browser storage contained no test credentials. No provider was contacted. Compose catalog captures covered phones and tablets in both orientations, web and the read-only TV summary. Real account persistence, TV handoff and physical input verification remain open.
+On December 13, 2026, the production Kotlin/Wasm UI in Chromium 156 and Playwright WebKit 27.2 on Linux used simulated accounts on a disposable library. [The packaged account checks](../../../tests/integration/intelligence_demo.py) covered all four status reads, switching workspaces, sign-in, model selection, confirmed revocation, explicit cancellation and leaving with Escape during sign-in. Removing a key kept **Review keys** visible across navigation until explicit dismissal. The intercepted Claude link carried no referring address or reading material. Browser storage contained no test credentials. No provider was contacted. Compose catalog captures covered phones and tablets in both orientations, web and the read-only TV summary. Physical Safari, real account persistence, TV handoff and physical input verification remain open.
 
 ## Live account checks
 
