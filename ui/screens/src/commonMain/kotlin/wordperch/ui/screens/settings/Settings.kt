@@ -128,7 +128,10 @@ private class Category(val name: String, val icon: WpIcon, val summary: String?,
 private class Page(val title: String, val content: @Composable ColumnScope.() -> Unit)
 
 /** A choice among a few values, shown as a sheet. */
-private class Pick(val title: String, val options: List<Pair<String, String>>, val selected: String, val choose: (String) -> Unit)
+private class Pick(
+    val title: String, val options: List<Pair<String, String>>, val selected: String,
+    val guide: Pair<IntelligenceState, String>? = null, val choose: (String) -> Unit,
+)
 
 /** A question before something that can't be undone. */
 private class Confirm(val title: String, val body: String, val action: String, val run: suspend () -> Unit)
@@ -690,7 +693,6 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
         }
     }
     val current by rememberUpdatedState(state)
-    val automatic = state.automaticModelId ?: state.models.firstOrNull()?.id
     fun save(update: IntelligencePreferences) {
         if (saving || update == current.settings || display) return
         saving = true
@@ -710,17 +712,10 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
     }
     fun choose(task: String? = null) {
         val prefs = current.settings
-        val choices = buildList {
-            if (task != null) add("inherit" to "Use default")
-            add("source" to "Sources only")
-            val local = current.models.filter { if (task == null) it.supportsDefault() else it.supports(task) }
-            if (local.any { it.id == automatic }) add("auto" to "Automatic")
-            for (item in local.sortedBy { prefs.rank(it.id) }) add(item.id to item.label)
-        }
-        ui.pick = Pick(task?.let(::taskName) ?: "Default model", choices,
-            if (task == null) prefs.defaultModel else prefs.tasks[task] ?: "inherit") { id ->
-            save(if (task == null) prefs.copy(defaultModel = id)
-                else prefs.copy(tasks = if (id == "inherit") prefs.tasks - task else prefs.tasks + (task to id)))
+        ui.pick = Pick(task?.let(::taskName) ?: "Default model", current.taskChoices(task),
+            if (task == null) prefs.defaultModel else prefs.tasks[task] ?: "inherit",
+            guide = task?.let { current to it }) { id ->
+            save(prefs.selectModel(task, id))
         }
     }
     // The parent category leaves composition when a detail page opens. Keep the request scope
@@ -781,11 +776,17 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
         }, if (state.planTrialAvailable) "Link this reader for a one-time ChatGPT trial." else "A private sample with no account or charges.")
     }
     ProviderSettings(model, ui)
-    if (state.models.any { it.id in prefs.favorites || readingTasks.any(it::supports) }) Group("Favorites", "Favorites appear first, in the order you add them.") {
+    val missing = state.missingFavorites()
+    if (missing.isNotEmpty() || state.models.any { it.id in prefs.favorites || readingTasks.any(it::supports) }) Group("Favorites", "Favorites appear first, in the order you add them.") {
         if (state.automaticModelId != null && state.models.size > 1) {
             Option("Use favorites for Automatic", Trailing.Toggle(prefs.rankFavorites) {
                 save(prefs.copy(rankFavorites = it))
             }, "Start with your first authorized favorite. Choices for a specific task still apply.")
+        }
+        for (id in missing) {
+            Option("Unavailable favorite ${prefs.rank(id) + 1}", Trailing.Action("Remove") {
+                if (!saving) save(prefs.copy(favorites = prefs.favorites - id))
+            }, "Restore access to the same model to use it again. Your other choices stay in place.")
         }
         for (item in state.models.sortedBy { prefs.rank(it.id) }) {
             val on = item.id in prefs.favorites
@@ -794,6 +795,14 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
                 save(prefs.copy(favorites = if (it) prefs.favorites + item.id else prefs.favorites - item.id))
             }, if (item.status == "ready") null else "Offline")
         }
+    }
+    if (prefs.tasks.isNotEmpty() || prefs.favorites.isNotEmpty() || prefs.rankFavorites ||
+        prefs.defaultModel !in setOf("auto", "source")) Group("Model preferences") {
+        Option("Reset model choices", if (saving) Trailing.Value("Saving") else Trailing.Action("Reset") {
+            ui.confirm = Confirm("Reset model choices?", "Use sources only for every feature and clear your favorites. Connected accounts and saved work stay in place.", "Reset") {
+                save(sourceSettings)
+            }
+        })
     }
 }
 
@@ -819,7 +828,7 @@ private fun RecentActivity(model: AppModel) {
                 val unknown = receipts.any { it.destination == "openai" && it.state == "unknown" }
                 Option("Manage usage", Trailing.Next { model.platform.openUrl("https://chatgpt.com/settings/usage") },
                     if (unknown) "A request may have used your plan. WordPerch won’t retry it. Only ChatGPT can confirm usage."
-                    else "Check your plan allowance or credit balance in ChatGPT.")
+                    else "WordPerch lists requests. ChatGPT reports plan usage and charges.")
             }
             Group(if (receipts.any { it.destination != "local" }) "Study requests" else "On this server",
                 "Your last 20 requests within 30 days. Book text and answers stay out of this list.") {
@@ -1499,7 +1508,11 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
         }
         ui.pick?.let { pick ->
             WpSheet(pick.title, sheet) {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (tv) 6.dp else 2.dp)) {
+                Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(if (tv) 6.dp else 2.dp)) {
+                    pick.guide?.let { (state, task) ->
+                        ModelGuide(state, task, enabled = true) { id -> pick.choose(id); ui.pick = null }
+                    }
                     pick.options.forEach { (value, label) ->
                         val i = rememberInteraction()
                         val on = value == pick.selected

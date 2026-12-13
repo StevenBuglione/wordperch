@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -125,6 +126,17 @@ internal fun AskScreen(model: AppModel, route: Route.Ask) {
 
 @Composable
 internal fun AskBookScreen(model: AppModel, book: AskBook, first: String?) {
+    // A session change clears both history and the pending model. Do not replay
+    // a question from the previous reader while the navigation stack resets.
+    val owner = remember(book.id) { model.client to model.session }
+    val current = model.client to model.session
+    key(current, book.id) {
+        AskConversation(model, book, first.takeIf { owner == current })
+    }
+}
+
+@Composable
+private fun AskConversation(model: AppModel, book: AskBook, first: String?) {
     var restored by remember(book.id) { mutableStateOf(model.studyReturn?.takeIf {
         it.book == book.id && it.origin.mode in setOf("recap", "quiz") && it.origin.noteId == null
     }) }
@@ -132,12 +144,15 @@ internal fun AskBookScreen(model: AppModel, book: AskBook, first: String?) {
     var question by remember(book.id) { mutableStateOf(first?.trim()?.ifBlank { null }) }
     var previous by remember(book.id) { mutableStateOf<String?>(null) }
     var legacy by remember(book.id, question) { mutableStateOf(false) }
+    // Selecting a model configures the next question. Changing the picker must
+    // never resubmit a completed question or carry an Ask override into a quiz.
     var choice by remember(book.id, model.session) { mutableStateOf<String?>(null) }
+    var submitted by remember(book.id, model.session) { mutableStateOf<String?>(null) }
     val study = restored?.origin ?: remember(question) { studyIntent(question) }
     if (study != null && !legacy) {
         var revision by remember { mutableIntStateOf(0) }
         AskFrame(model, book.title, study.chapter, scrollKey = "$question.$revision", studyBook = book.id) {
-            StudySurface(model, book, study.copy(choice = study.choice ?: choice), restored = restored, resetScroll = { revision++ }, ask = {
+            StudySurface(model, book, study, restored = restored, resetScroll = { revision++ }, ask = {
                 restored = null
                 previous = question
                 question = it
@@ -145,17 +160,19 @@ internal fun AskBookScreen(model: AppModel, book: AskBook, first: String?) {
         }
         return
     }
-    val operation = remember(model.session, book.id, question, choice) { operationUuid() }
-    val answer = rememberLoad(model.client, book.id, question, choice) {
+    val operation = remember(model.session, book.id, question, submitted) { operationUuid() }
+    val answer = rememberLoad(model.client, book.id, question, submitted) {
         val q = question ?: return@rememberLoad null
         val c = model.client ?: error("No server")
-        if (model.isTv) c.displayAsk(book.id, q, previous, choice = choice, operationId = operation)
-        else c.ask(book.id, q, previous, choice = choice, operationId = operation)
+        if (model.isTv) c.displayAsk(book.id, q, previous, choice = submitted, operationId = operation)
+        else c.ask(book.id, q, previous, choice = submitted, operationId = operation)
     }
     fun ask(next: String) {
         val q = next.trim().take(300)
         if (q.length < 2) return
         previous = question
+        submitted = choice
+        choice = null
         question = q
     }
     val ready = (answer.state as? Load.Ready)?.value
@@ -169,6 +186,7 @@ internal fun AskBookScreen(model: AppModel, book: AskBook, first: String?) {
                 primary = StateAction("Try again", answer.retry))
             is Load.Ready -> {
                 val a = state.value
+                if (a != null) WpText("Next question", if (wp.isTv) 22f else 14f, wp.colors.text2)
                 ModelPicker(model, "ask", choice, { choice = it })
                 if (a == null) AskStart(model, book, short, ::ask)
                 else AskAnswerView(model, book, a, ::ask, layout, revealed) { revealed = true }

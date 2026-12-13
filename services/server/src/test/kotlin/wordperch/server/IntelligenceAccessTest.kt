@@ -226,6 +226,32 @@ class IntelligenceAccessTest {
         assertEquals(2, calls.size)
     }
 
+    @Test fun disconnectAndRestartPreserveOnlyTheOriginalReadersChoicesUntilReset() = scenario {
+        val id = provider.choiceId
+        val original = IntelligencePreferences(defaultModel = "source", tasks = mapOf("explain" to id),
+            favorites = listOf(id), rankFavorites = true)
+        library.intelligence(reader, false, models, change = IntelligenceChange(0, original))
+        allow(false)
+        restartLibrary()
+        val missing = library.intelligence(reader, false, models)
+        assertEquals(original, missing.settings)
+        assertTrue(missing.models.isEmpty())
+        assertEquals(IntelligencePreferences(), library.intelligence(other, false, models).settings)
+        assertTrue(library.intelligence(tv, true, models).settings.favorites.isEmpty())
+        allow(true)
+        val restored = library.intelligence(reader, false, models)
+        assertEquals(original, restored.settings)
+        assertEquals(id, restored.models.single().id)
+        val reset = IntelligencePreferences(defaultModel = "source")
+        library.intelligence(reader, false, models, change = IntelligenceChange(restored.revision, reset))
+        assertFailsWith<ReaderFailure> {
+            library.intelligence(reader, false, models, change = IntelligenceChange(restored.revision, original))
+        }
+        restartLibrary()
+        assertEquals(reset, library.intelligence(reader, false, models).settings)
+        assertTrue(calls.isEmpty())
+    }
+
     @Test fun revokedFavoritesCannotPreventChangesOrEnableAnotherTask() = scenario {
         val id = provider.choiceId
         val original = IntelligencePreferences(tasks = mapOf("recap" to id), favorites = listOf(id))

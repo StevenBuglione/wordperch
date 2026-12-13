@@ -8339,6 +8339,50 @@
           }
         }
       },
+      "ModelReview": {
+        "type": "object",
+        "description": "Reviewed task outcomes and measured completion times for a currently available model revision. Usage and cost are tracked separately.",
+        "properties": {
+          "modelId": {
+            "type": "string"
+          },
+          "task": {
+            "type": "string"
+          },
+          "pack": {
+            "type": "string"
+          },
+          "cohort": {
+            "type": "string"
+          },
+          "useful": {
+            "type": "integer"
+          },
+          "answerable": {
+            "type": "integer"
+          },
+          "abstained": {
+            "type": "integer"
+          },
+          "coldP95Ms": {
+            "type": "integer"
+          },
+          "warmP95Ms": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "modelId",
+          "task",
+          "pack",
+          "cohort",
+          "useful",
+          "answerable",
+          "abstained",
+          "coldP95Ms",
+          "warmP95Ms"
+        ]
+      },
       "IntelligenceState": {
         "type": "object",
         "properties": {
@@ -8381,6 +8425,13 @@
               "$ref": "#/components/schemas/TrialChoice"
             },
             "description": "One-time companion choices for this reader session and book. Each handle is bound to one model, link, destination and billing source."
+          },
+          "reviews": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelReview"
+            },
+            "description": "Matched model evaluations for this reader. Empty on displays or without sufficient evidence."
           },
           "automaticModelId": {
             "type": [

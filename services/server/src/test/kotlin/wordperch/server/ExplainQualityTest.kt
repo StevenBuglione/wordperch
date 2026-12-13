@@ -65,6 +65,8 @@ class ExplainQualityTest {
 
     @Test fun rejectUnsupportedExplanationsAndKeepExactEvidence() {
         assertEquals(24, selections.distinctBy { it.id }.size)
+        assertEquals(wordperch.study.ExplainPack.answerable, selections.filter { it.example != null }.map { it.id }.toSet())
+        assertEquals(wordperch.study.ExplainPack.abstain, selections.filter { it.example == null }.map { it.id }.toSet())
         val leaked = mutableListOf<String>()
         for (case in selections) {
             val src = case.source()

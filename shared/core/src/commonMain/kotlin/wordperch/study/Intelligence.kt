@@ -39,6 +39,7 @@ data class IntelligenceState(
     val pairingAvailable: Boolean = false, val planTrialAvailable: Boolean = false,
     val automaticModelId: String? = null,
     val highlightChoices: List<TrialChoice> = emptyList(),
+    val reviews: List<ModelReview> = emptyList(),
 )
 
 @Serializable

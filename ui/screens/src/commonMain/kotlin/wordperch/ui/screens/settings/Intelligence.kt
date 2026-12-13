@@ -53,23 +53,20 @@ internal fun ModelPicker(
     val state = (load.state as? Load.Ready)?.value ?: return
     val eligible = state.models.filter { it.supports(task) }
         .sortedBy { state.settings.rank(it.id) }
-    val setting = choice ?: state.settings.selection(task)
-    // A legacy server without automaticModelId used the first granted model.
-    val automatic = state.automaticModelId ?: state.models.firstOrNull()?.id
     val answered = original?.answerModel()
-    val resolved = answered?.id ?: if (setting == "auto") automatic ?: "source" else setting
+    val resolved = answered?.id ?: state.resolvedId(task, choice)
     val alternatives = if (original?.comparisonAllowed == true && answered != null && onCompare != null)
         eligible.filter { it.id != answered.id }
         else emptyList()
-    var comparing by remember { mutableStateOf(false) }
+    var comparing by remember(model.session, task) { mutableStateOf(false) }
     val tv = wp.isTv
     val c = wp.colors
     val button = remember { FocusRequester() }
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember(model.session, task) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
-    var preference by remember { mutableIntStateOf(0) }
+    var preference by remember(model.session, task) { mutableIntStateOf(0) }
     fun dismiss() {
         expanded = false
         button.requestFocus()
@@ -155,10 +152,14 @@ internal fun ModelPicker(
                 else -> "Selected passages stay on this server. No per-request fee."
             }
             WpText(help, if (tv) 23f else 15f, c.text2)
-            if (!display && eligible.isNotEmpty()) {
+            if (resolved != "source" && eligible.none { it.id == resolved }) {
+                WpText("This model is unavailable. Restore access or choose another option. Your selection is still saved.",
+                    if (tv) 23f else 15f, c.text2)
+            }
+            if (!display && (eligible.isNotEmpty() || task in state.settings.tasks)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("Just once", "For " + taskName(task), "Default").forEachIndexed { i, name ->
-                        WpChip(name, i == preference, { preference = i })
+                        WpChip(name, i == preference, { if (!saving) preference = i })
                     }
                 }
             }
@@ -166,23 +167,30 @@ internal fun ModelPicker(
                 if (saving) return
                 if (preference == 0 || display) {
                     dismiss()
-                    if (id != resolved) onChoice(id)
+                    if (task == "ask" || id != resolved) onChoice(id)
                     return
                 }
                 val prefs = state.settings
-                val update = if (preference == 1) prefs.copy(tasks = prefs.tasks + (task to id))
-                    else prefs.copy(defaultModel = id, tasks = prefs.tasks - task)
+                val target = preference
+                val update = prefs.selectModel(if (target == 1) task else null, id)
                 saving = true
                 scope.launch {
                     try {
                         client.changeIntelligence(IntelligenceChange(state.revision, update))
-                        dismiss()
                         load.refresh()
-                        if (id != resolved) onChoice(id)
+                        if (expanded) {
+                            dismiss()
+                            if (id != resolved && (target != 2 || task !in prefs.tasks)) onChoice(id)
+                        }
                     } catch (e: CancellationException) { throw e }
                     catch (_: Exception) { problem = "Settings changed. Check your choices and try again."; load.refresh() }
                     finally { saving = false }
                 }
+            }
+            if (!display && preference != 2) ModelGuide(state, task, !saving, ::use)
+            if (preference == 2 && task in state.settings.tasks) {
+                WpText("This changes the default. Your saved " + taskName(task) + " choice stays in place.",
+                    if (tv) 23f else 15f, c.text2)
             }
             for (item in eligible) {
                 if (preference == 2 && !item.supportsDefault()) continue

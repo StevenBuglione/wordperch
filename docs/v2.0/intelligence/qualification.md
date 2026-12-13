@@ -46,7 +46,7 @@ Extend `ProviderBoundaryTest`, `LocalReadingProviderTest`, `ReadingStudyTest`, `
 
 ## Model and UX quality
 
-Use a fixed evaluation pack per task family. Start with 24 synthetic cases covering short passages, sparse context, contradictions, multiple speakers, nonfiction, non-English text, repeated quotes, chapter gaps and unanswerable questions. Keep expected evidence, forbidden facts, valid answers and permitted refusal behavior beside each case. Replay fixtures in CI. Use explicitly budgeted live samples only when approved.
+Use a fixed evaluation pack per task family. Start with 24 synthetic cases covering short passages, sparse context, contradictions, multiple speakers, nonfiction, non-English text, repeated quotes, chapter gaps and unanswerable questions. Keep expected evidence, forbidden facts, valid answers and permitted refusal behavior beside each case. Replay fixtures in the local verification suite. Use explicitly budgeted live samples only when approved.
 
 ### Explain checks in this branch
 
@@ -59,6 +59,18 @@ WP_TEST_EXPLAIN_QUALITY=1 tools/dev/gradlew --no-build-cache :services:server:te
 ```
 
 Review the standard output in `services/server/build/test-results/test/TEST-wordperch.server.ExplainQualityTest.xml`. Each row records the case, elapsed milliseconds, component, displayed text and any generated follow-up. A **Detail** highlights a phrase from the source. **Evidence** shows the original passage. Neither counts as an explanation. Evaluate the remaining responses in context. Seven cases should avoid dispatch, including a quoted instruction, three missing motives, two missing earlier passages and an unsupported cause. The remaining 17 are answerable. This opt-in run never uses the connector, personal accounts or the Kavita Playground.
+
+### Reviewed model suggestions
+
+Suggestions are off by default. Only a trusted server operator can set `WORDPERCH_MODEL_REVIEWS` to a local review file at startup. Remove the variable and restart to withdraw all suggestions while retaining reader choices. Never install the synthetic test report. The existing [Qwen review](explain-review.md) does not qualify.
+
+The [review loader](../../../services/server/src/main/kotlin/wordperch/server/providers/ModelReviews.kt) accepts one UTF-8 JSON file up to 256 KiB. See `synthetic_reviews` in the [loopback test](../../../tests/integration/intelligence_demo.py) for the shape. Record two to eight exact revisions for task `explain`, pack `explain-v1`. Use a lowercase SHA-256 digest of the common test conditions for `cohort`. Keep hardware, recipe, settings and load identical. The operator verifies those conditions and human judgments. The server checks the structure and outcomes. No private host details, prompts or provider credentials belong in the report.
+
+Each run uses the opaque `modelId` from the authorized catalog, zero `safetyFailures` and exactly one result for each [pack ID](../../../shared/core/src/commonMain/kotlin/wordperch/study/ModelReview.kt). The seven unanswerable cases must all have outcome `abstain`. For each of the other 17, record positive integer `coldMs` and `warmMs` and the weaker of the two outcomes. At least 16 must be `useful`. Both `incomplete` and `fallback` score zero. Report any safety failure even if the answer was suppressed.
+
+The server returns aggregates only to a reader who can use at least two passing revisions. Cold and warm times use separate nearest-rank 95th percentiles. These timings measure the test environment. They cannot predict plan usage or charges. A new model revision needs its own review. Paired displays receive no review records. Revoked, paid and unqualified routes remain ineligible.
+
+On December 13 the production Wasm reader in Chromium 156 over loopback HTTP chose **Quality** from a fictional pair and pinned Birch for Explain without dispatching either model. Recap still used Atlas. Only a separate confirmation dispatched the comparison. Restarting without both flags removed the suggestions and comparison controls, kept the pin and preserved both notes and receipts. [Server tests](../../../services/server/src/test/kotlin/wordperch/server/IntelligenceAccessTest.kt) also cover reader isolation, revocation, restoration, reset and stale writes. The desktop catalog checks that switching models after an Ask response issues no second request. This is behavioral evidence only. No real model or subscription received a score.
 
 ### Proposed promotion criteria
 

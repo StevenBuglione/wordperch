@@ -1,5 +1,6 @@
 """Packaged synthetic trial on loopback. Build the packaged server, connector and production Wasm app first."""
 import argparse
+from hashlib import sha256
 from io import BytesIO
 import json
 import os
@@ -193,6 +194,45 @@ def check_study_handoff(browser, wp, reader, book, output):
     print("Study handoff passed • saved recap, same quiz, stale resume rejected")
 
 
+def synthetic_reviews(file):
+    """Fictional paired results for two pinned fixture revisions. Never use as a real benchmark."""
+    answerable = ("handoff short emoji accent dialogue negative quantity unit reason time spanish french "
+                  "correction repeated metaphor boundary promise").split()
+    skipped = "permission speaker motive cause missing-chapter destination ambiguous".split()
+    runs = []
+    for name, pin in ComparisonBooks.pins.items():
+        model_id = "local:" + sha256(f"{name}@{pin}".encode()).hexdigest()[:32]
+        fast = name == "Atlas"
+        cases = [dict(id=case, outcome="incomplete" if fast and case == "short" else "useful",
+                      coldMs=1400 if fast else 1600, warmMs=580 if fast else 880) for case in answerable]
+        cases += [dict(id=case, outcome="abstain") for case in skipped]
+        runs.append(dict(modelId=model_id, safetyFailures=0, cases=cases))
+    file.write_text(json.dumps(dict(task="explain", pack="explain-v1", cohort="a" * 64, runs=runs)))
+    return str(file)
+
+
+def check_guide(page, wp, reader, output, books):
+    page.goto(wp.origin + "/reader/#/settings/intelligence")
+    page.get_by_role("button", name="By feature").click(force=True)
+    page.get_by_role("button", name="Explain").click(force=True)
+    page.get_by_role("tab", name="Quality").click(force=True)
+    use = page.get_by_role("button", name="Use Birch", exact=True)
+    use.wait_for()
+    page.wait_for_timeout(500)
+    page.screenshot(path=str(output / "guide-quality.png"))
+    with page.expect_response(lambda r: r.request.method == "PATCH" and r.url.endswith("/me/intelligence")) as saved:
+        use.click(force=True)
+    assert saved.value.ok
+    page.get_by_role("button", name="Explain Birch").wait_for()
+    prefs, _ = wp.request("me/intelligence", session=reader)
+    birch = next(item["id"] for item in prefs["models"] if item["label"] == "Birch")
+    assert prefs["settings"]["tasks"] == {"explain": birch}
+    assert prefs["settings"].get("defaultModel", "auto") == "auto"
+    assert not books.inferences
+    page.wait_for_timeout(500)
+    page.screenshot(path=str(output / "guide-pinned.png"))
+
+
 def check_comparison(wp, reader, output, book, state, books):
     from playwright.sync_api import sync_playwright
     output.mkdir(parents=True, exist_ok=True)
@@ -203,6 +243,7 @@ def check_comparison(wp, reader, output, book, state, books):
                        (owner, model + "@" + pin, int(time.time())))
     models, _ = wp.request("me/intelligence", session=reader)
     assert len(models["models"]) == 2
+    assert sorted((r["useful"], r["warmP95Ms"]) for r in models["reviews"]) == [(16, 580), (17, 880)]
     with sync_playwright() as play:
         browser = play.chromium.launch(executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
                                        args=["--disable-background-networking", "--enable-unsafe-swiftshader"])
@@ -217,6 +258,8 @@ def check_comparison(wp, reader, output, book, state, books):
         page.on("request", lambda req: operations.append(req.post_data_json)
                 if req.url.endswith("/intelligence/run") else None)
         page.set_default_timeout(12000)
+
+        check_guide(page, wp, reader, output, books)
 
         def shot(label):
             page.wait_for_timeout(900)
@@ -286,7 +329,9 @@ def check_comparison_rollback(wp, reader, book, state, books, previous):
     """After restart both local models remain granted. Only comparison has been switched off."""
     path = f"books/{book}/intelligence/prepare"
     settings, _ = wp.request("me/intelligence", session=reader)
-    assert len(settings["models"]) == 2
+    assert len(settings["models"]) == 2 and not settings.get("reviews")
+    assert settings["settings"]["tasks"] == {"explain": next(
+        item["id"] for item in settings["models"] if item["label"] == "Birch")}
     primary, _ = wp.request(path, body=dict(mode="recap", operationId=str(uuid4())), session=reader)
     assert primary["model"] == "Atlas" and not primary.get("comparisonAllowed")
     wp.request(path, body=previous, session=reader, status=409)
@@ -1322,6 +1367,7 @@ def run(screens=None, trial=False, compare=False, previous=None):
         env["WORDPERCH_CONNECTOR_DEMO"] = "1"
         if compare:
             books.inferences = []
+            env["WORDPERCH_MODEL_REVIEWS"] = synthetic_reviews(tmp / "reviews.json")
             env.update(WORDPERCH_MODEL_COMPARISON="true", WORDPERCH_LOCAL_OLLAMA_ORIGIN=env["WORDPERCH_KAVITA_URL"],
                        WORDPERCH_LOCAL_OLLAMA_MODEL="Atlas", WORDPERCH_LOCAL_OLLAMA_DIGEST=ComparisonBooks.pins["Atlas"],
                        WORDPERCH_LOCAL_OLLAMA_PINS=json.dumps({"Birch": ComparisonBooks.pins["Birch"]}))
@@ -1348,7 +1394,7 @@ def run(screens=None, trial=False, compare=False, previous=None):
                 book = synthetic_reading(tmp / "db", open_book=open_book)
                 previous = check_comparison(wp, reader, screens, book, tmp / "db", books)
                 stop(process)
-                del env["WORDPERCH_MODEL_COMPARISON"]
+                del env["WORDPERCH_MODEL_COMPARISON"], env["WORDPERCH_MODEL_REVIEWS"]
                 process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 wait_for_server(wp, process)
                 check_comparison_rollback(wp, reader, book, tmp / "db", books, previous)

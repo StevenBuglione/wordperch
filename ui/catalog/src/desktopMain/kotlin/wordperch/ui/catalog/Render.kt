@@ -162,6 +162,11 @@ private val shots = listOf(
     Shot("plan-choices", clicks = listOf("Personal connections", "Model")) { it.tour = "settings:Intelligence" },
     Shot("plan-pending", clicks = listOf("Personal connections", "Model", "Sample B", "Request explanation")) { it.tour = "settings:Intelligence" },
     Shot("plan-answer", clicks = listOf("Personal connections", "Model", "Sample B", "Request explanation")) { it.tour = "settings:Intelligence" },
+    Shot("model-next-ask", clicks = listOf("Sample A", "Sample B")) { it.tour = "ask:75:Who has the key?" },
+    Shot("model-advice", clicks = listOf("By feature", "Explain")) { it.tour = "settings:Intelligence" },
+    Shot("model-quality", clicks = listOf("By feature", "Explain", "Quality")) { it.tour = "settings:Intelligence" },
+    Shot("model-pin", clicks = listOf("By feature", "Explain", "Quality", "Use Sample B")) { it.tour = "settings:Intelligence" },
+    Shot("model-missing") { it.tour = "settings:Intelligence" },
     Shot("model-override", clicks = listOf("By feature", "Explain", "Gemma 3")) { it.tour = "settings:Intelligence" },
     Shot("activity", clicks = listOf("Recent activity")) { it.tour = "settings:Intelligence" },
     Shot("account-chatgpt", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
@@ -308,6 +313,7 @@ fun main(args: Array<String>) {
         trial = shot.key == "connector", trialScreen = shot.key.takeIf { it.startsWith("plan-") },
         holdStudy = shot.key.endsWith("-preparing") || shot.key == "recap-stopped",
         blockedStudy = shot.key == "recap-blocked", shortQuiz = shot.key in setOf("quiz-short", "quiz-results-return", "quiz-recap-return"),
+        guideFixture = shot.key.takeIf { it in setOf("model-advice", "model-quality", "model-pin", "model-missing", "model-next-ask") },
         savedStudy = shot.key == "saved-study",
         sampleCards = shot.key.startsWith("cards-"), noteConflict = shot.key in setOf("note-conflict", "note-later"))
     // The live review: only the shots asked for, in every frame including phone landscape and the web.
@@ -316,7 +322,7 @@ fun main(args: Array<String>) {
             val (device, size) = ds
             for (shot in shots) {
                 if (only != null && shot.key !in only && "$frame-${shot.key}" !in only) continue
-                if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "model-override", "activity"))) continue
+                if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "activity"))) continue
                 val server = serverFor(shot)
                 renderScreen(out, "$frame-${shot.key}", size, server, shot) { scope -> AppModel(FakePlatform(device, server, shot.key), scope) }
             }
@@ -328,7 +334,7 @@ fun main(args: Array<String>) {
         for (shot in shots) {
             val name = "${device.name.lowercase()}-${shot.key}"
             if (only != null && shot.key !in only && name !in only) continue
-            if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "model-override", "activity"))) continue
+            if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "activity"))) continue
             val server = serverFor(shot)
             renderScreen(out, name, size, server, shot) { scope -> AppModel(FakePlatform(device, server, shot.key), scope) }
         }
@@ -435,9 +441,9 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 row.performScrollTo()
                 mainClock.advanceTimeBy(500)
                 row.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
-            } else if (shot.key == "word-translate" && label == "Spanish" || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key in setOf("book-confirm", "book-report", "activity", "connector", "model-override")) {
+            } else if (shot.key == "word-translate" && label == "Spanish" || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("book-confirm", "book-report", "activity", "connector")) {
                 val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
-                if (label !in listOf("Gemma 3", "Sample B", "Got it")) row.performScrollTo()
+                if (shot.key == "model-next-ask" || label !in listOf("Gemma 3", "Sample B", "Got it")) row.performScrollTo()
                 mainClock.advanceTimeBy(600)
                 row.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
             } else if (model.isTv && label in setOf("Display", "Layout", "More", "Settings")) {
@@ -462,7 +468,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
                 mainClock.advanceTimeBy(270)
                 waitForIdle()
-            } else if (shot.key.startsWith("xray-") || shot.key.startsWith("word-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key in setOf("activity", "connector", "model-override", "recap-stopped", "explain-preparing", "cards-prompt", "cards-done", "explain-saved", "saved-study")) {
+            } else if (shot.key.startsWith("xray-") || shot.key.startsWith("word-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("activity", "connector", "recap-stopped", "explain-preparing", "cards-prompt", "cards-done", "explain-saved", "saved-study")) {
                 repeat(8) {
                     Thread.sleep(40)
                     androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
@@ -650,6 +656,30 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             "plan-pending" -> visible("Approve on your computer")
             "plan-answer" -> visible("Mara left the key in Jory’s care by the river.")
             "activity" -> visible("Explain")
+            "model-advice", "model-quality" -> {
+                val name = if (shot.key == "model-advice") "Sample A" else "Sample B"
+                visible("Use $name")
+                check(server.savedModelSettings.tasks.isEmpty())
+                check(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
+            }
+            "model-pin" -> {
+                visible("Sample B")
+                check(server.savedModelSettings.tasks == mapOf("explain" to "local:gemma"))
+                check(server.savedModelSettings.defaultModel == "auto")
+                check(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
+            }
+            "model-next-ask" -> {
+                visible("Sample B")
+                check(server.log.count { it.endsWith("/ask") } == 1)
+                check(server.savedModelSettings.tasks.isEmpty() && server.savedModelSettings.defaultModel == "auto")
+            }
+            "model-missing" -> {
+                visible("Model unavailable")
+                val item = onAllNodes(androidx.compose.ui.test.hasText("Unavailable favorite 1")).onFirst()
+                item.performScrollTo()
+                mainClock.advanceTimeBy(500)
+                item.assertIsDisplayed()
+            }
             "model-override" -> {
                 visible("Gemma 3")
                 check(server.log.count { it.endsWith("me/intelligence") } >= 3)

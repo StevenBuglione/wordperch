@@ -90,6 +90,7 @@ class FakeServer(
     private val shortQuiz: Boolean = false,
     private val sampleCards: Boolean = false,
     private val savedStudy: Boolean = false,
+    private val guideFixture: String? = null,
     val noteConflict: Boolean = false,
 ) {
     private val inFlight = java.util.concurrent.atomic.AtomicInteger()
@@ -232,6 +233,19 @@ class FakeServer(
             ModelReceipt("study", "study_prompt", "Gemma 3", "local", "cancelled", System.currentTimeMillis() / 1000 - 720),
             ModelReceipt("summary", "chapter_summary", "Gemma 3", "local", "unknown", System.currentTimeMillis() / 1000 - 3600),
         ))
+    init {
+        // Deliberately fictional model names. These numbers exercise layout and selection only.
+        if (guideFixture != null) intelligence = intelligence.copy(
+            models = intelligence.models.mapIndexed { i, m -> m.copy(label = if (i == 0) "Sample A" else "Sample B") },
+            reviews = if (guideFixture == "model-missing") emptyList() else listOf(
+                ModelReview("local:qwen", "explain", "explain-v1", "a".repeat(64), 16, 17, 7, 1400, 580),
+                ModelReview("local:gemma", "explain", "explain-v1", "a".repeat(64), 17, 17, 7, 1600, 880),
+            ),
+            settings = if (guideFixture == "model-missing") IntelligencePreferences(defaultModel = "local:gone",
+                tasks = mapOf("explain" to "local:gone"), favorites = listOf("local:gone")) else intelligence.settings,
+        )
+    }
+    val savedModelSettings get() = intelligence.settings
     private val privacy = mutableMapOf<String, BookPrivacy>()
 
     fun client(): HttpClient = HttpClient(MockEngine { request ->
@@ -397,6 +411,9 @@ class FakeServer(
             path.endsWith("/marks") -> ok("""{"finished":false,"hidden":false,"next":false}""")
             path.endsWith("/detail") -> ok(detail(id!!, tv))
             path.endsWith("/prepare") -> ok("""{"editionId":"e$id","title":"${fixture.book(id!!).title}","sourceSha256":"x","textVersion":"1"}""")
+            path.endsWith("/ask") && guideFixture == "model-next-ask" ->
+                ok(json.encodeToString(wordperch.client.AskAnswer("Who has the key?", title = "The key",
+                    because = "Mara left the old iron key with Jory.", written = true)))
             path.endsWith("/xray/person") -> {
                 val offer = XrayOffer("Sample", "fixture-only")
                 val person = wordperch.client.XrayPerson("Mara", "person", chapter, 1, chapter,

@@ -77,7 +77,7 @@ internal fun Route.assistantRoutes(ctx: ServerContext) {
             withContext(Dispatchers.IO) { broker.highlightRoutes(library.runtimeActor(token, false)).map { it.choice } }
         } else emptyList()
         call.respond(state.copy(pairingAvailable = ctx.demo != null, planTrialAvailable = ctx.demo?.planTrials == true,
-            highlightChoices = choices))
+            highlightChoices = choices, reviews = registry.reviews.visibleTo(state)))
     }
     get("/api/v2/display/intelligence") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
@@ -89,7 +89,8 @@ internal fun Route.assistantRoutes(ctx: ServerContext) {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         val change = call.sourceRequest<wordperch.study.IntelligenceChange>("invalid_preferences", 4096) ?: return@patch
         call.privateResponse()
-        call.respond(library.intelligence(call.request.cookies[readerCookie], false, registry.locals, change = change).copy(
+        val state = library.intelligence(call.request.cookies[readerCookie], false, registry.locals, change = change)
+        call.respond(state.copy(reviews = registry.reviews.visibleTo(state),
             pairingAvailable = ctx.demo != null, planTrialAvailable = ctx.demo?.planTrials == true))
     }
     put("/api/v2/me/books/{id}/intelligence") {

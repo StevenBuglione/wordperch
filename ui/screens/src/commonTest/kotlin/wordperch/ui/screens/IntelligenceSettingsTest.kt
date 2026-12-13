@@ -3,8 +3,7 @@ package wordperch.ui.screens
 import kotlin.test.*
 import wordperch.study.*
 import wordperch.study.providers.AccountState.*
-import wordperch.ui.screens.settings.accountSummary
-import wordperch.ui.screens.settings.defaultSummary
+import wordperch.ui.screens.settings.*
 
 class IntelligenceSettingsTest {
     private val first = ModelOption("local:a", "First", "Ollama", "local", readingTasks)
@@ -21,6 +20,47 @@ class IntelligenceSettingsTest {
         assertEquals("First", forced.defaultSummary().name)
         assertFalse(forced.copy(models = listOf(first.copy(billing = "chatgpt-plan"))).defaultSummary().ready)
         assertFalse(ready.copy(settings = IntelligencePreferences(defaultModel = "source")).defaultSummary().ready)
+    }
+
+    @Test fun oneTimeAndTaskChoicesStayIndependentWhenADefaultChangesOrAFavoriteDisappears() {
+        val prefs = IntelligencePreferences(favorites = listOf(first.id), rankFavorites = true)
+            .selectModel("explain", first.id).selectModel(null, second.id)
+        val saved = ready.copy(settings = prefs)
+        assertEquals(first.id, saved.resolvedId("explain", null))
+        assertEquals("source", saved.resolvedId("explain", "source"))
+        assertEquals(second.id, saved.resolvedId("quiz", null))
+        val gone = saved.copy(models = listOf(second.copy(label = first.label)))
+        assertEquals(listOf(first.id), gone.missingFavorites())
+        assertEquals(first.id, gone.resolvedId("explain", null))
+        assertEquals("Unavailable", gone.nameOf(first.id))
+        assertFalse(gone.taskChoices("explain").any { it.first == first.id })
+        assertTrue(saved.missingFavorites().isEmpty())
+        assertEquals(second.id, prefs.selectModel("explain", "inherit").selection("explain"))
+        assertFalse(sourceSettings.rankFavorites)
+        assertTrue(sourceSettings.favorites.isEmpty())
+        for (task in readingTasks) assertEquals("source", sourceSettings.selection(task))
+    }
+
+    @Test fun guideRejectsUnknownMeasurementsAndCannotOverrideTheActiveGrant() {
+        val a = ModelReview(first.id, "explain", ExplainPack.id, "a".repeat(64), 16, 17, 7, 1600, 300)
+        val b = a.copy(modelId = second.id, useful = 17, warmP95Ms = 900)
+        val rated = ready.copy(reviews = listOf(a, b))
+        fun IntelligenceState.winner() = suggestion("explain", ModelPriority.QUALITY)?.model
+        assertEquals(second, rated.winner())
+        for (invalid in listOf(a.copy(pack = "unknown"), a.copy(cohort = "bad"), a.copy(answerable = 16),
+            a.copy(abstained = 8), a.copy(useful = 15), a.copy(warmP95Ms = 0), a.copy(modelId = second.id),
+            a.copy(useful = 17))) assertNull(rated.copy(reviews = listOf(invalid, b)).winner())
+        for (invalid in listOf(second.copy(status = "offline"), second.copy(tasks = listOf("quiz")),
+            second.copy(billing = "chatgpt-plan"), second.copy(id = "local:new"))) {
+            val stale = rated.copy(models = listOf(first, invalid))
+            assertNull(stale.winner())
+            assertFalse(stale.taskChoices("explain").any { it.first == second.id })
+        }
+        for (malformed in listOf(rated.reviews.map { it.copy(cohort = "same") },
+            rated.reviews.map { it.copy(pack = "unknown") })) assertNull(rated.copy(reviews = malformed).winner())
+        assertNull(rated.copy(reviews = rated.reviews.map { it.copy(task = "ask") }).suggestion("ask", ModelPriority.FAST))
+        assertEquals(second.id, rated.resolvedId("explain", null))
+        assertEquals(first, rated.suggestion("explain", ModelPriority.FAST)?.model)
     }
 
     @Test fun secondaryWorkspaceOpensOnTheCorrectSlotWithoutClaimingPlanPermission() {

@@ -46,6 +46,7 @@ internal interface ReadingProvider {
 internal class ProviderRegistry(
     private val builtIn: List<ReadingProvider> = emptyList(),
     private val dynamic: () -> List<ReadingProvider> = { emptyList() },
+    val reviews: ModelReviews = ModelReviews.empty,
 ) {
     val providers: List<ReadingProvider> get() = builtIn + dynamic()
 

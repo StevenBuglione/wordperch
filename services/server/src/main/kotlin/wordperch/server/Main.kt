@@ -205,7 +205,8 @@ private fun run(args: Array<String>) {
     plugins.reconcile()
     plugins.watch()
     val pluginProviders = PluginProviderSource(plugins)
-    val registry = ProviderRegistry(localModels, pluginProviders::providers)
+    val registry = ProviderRegistry(localModels, pluginProviders::providers,
+        wordperch.server.providers.ModelReviews.load(env["WORDPERCH_MODEL_REVIEWS"]))
     // Push: devices are told about Inbox news while WordPerch is closed. The relay, for iPhone and iPad, is the owner's
     // own opt-in service holding their Apple push key; without it those devices check in the background instead.
     val push = PushOptions(
