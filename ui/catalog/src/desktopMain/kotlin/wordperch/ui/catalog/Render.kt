@@ -1086,6 +1086,32 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             check(!model.tvInbox) { "Close should close the Inbox panel" }
             focusedOn("Inbox")
         }
+        if (device == "tv" && shot.key in setOf("home", "search")) {
+            // The remote's path around the featured book: Up from a card to the right of its buttons
+            // comes back to them, and the tab bar sits above them. Search has no featured book.
+            fun focused() = onNode(androidx.compose.ui.test.isFocused()).fetchSemanticsNode()
+            fun label(node: androidx.compose.ui.semantics.SemanticsNode): String = (node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() +
+                node.config.getOrNull(SemanticsProperties.Text).orEmpty()).joinToString(" ").ifBlank { node.children.joinToString(" ") { child -> label(child) } }
+            if (shot.key == "home") {
+                // The tab bar above the featured book is checked on the Android TV emulator (tests/integration/tv_home_focus.py).
+                val hero = focused()
+                val start = label(hero)
+                remote(Key.DirectionDown)
+                check(focused().id != hero.id) { "$name: Down should leave the featured book's buttons" }
+                remote(Key.DirectionRight)
+                remote(Key.DirectionRight)
+                val card = label(focused())
+                remote(Key.DirectionUp)
+                check(focused().id == hero.id) { "$name: Up from \"$card\" should return to \"$start\", not \"${label(focused())}\"" }
+            } else {
+                // Search results have no featured book above them: Up from the first result reaches the search field.
+                visible("andy")
+                remote(Key.DirectionDown)
+                val result = focused()
+                remote(Key.DirectionUp)
+                check(focused().id != result.id) { "$name: Up from the first result should leave the results" }
+            }
+        }
         if (device == "phone" && (shot.key.startsWith("word-") || shot.key.startsWith("xray-") ||
                 shot.key in setOf("passage-note", "book-confirm", "book-report", "account-signed-in"))) {
             if (shot.key == "account-signed-in") visible("Got it")

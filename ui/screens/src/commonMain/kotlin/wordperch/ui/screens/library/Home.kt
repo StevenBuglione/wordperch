@@ -39,7 +39,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -581,7 +584,6 @@ fun TvHomeScreen(model: AppModel, search: Boolean = false) {
 
 @Composable
 private fun TvHomeContent(model: AppModel, home: DisplayHome, search: Boolean) {
-    val s = wp.sizes
     val featured = home.featured
     val first = remember { FocusRequester() }
     val hero = !search && featured != null
@@ -599,6 +601,24 @@ private fun TvHomeContent(model: AppModel, home: DisplayHome, search: Boolean) {
             if (search) "Try another title or author." else "Books in ${home.readerName}'s library appear here.", Modifier.fillMaxWidth())
         return
     }
+    // Up from the first row returns to the featured book's main button, wherever along the row focus is.
+    // The remote's own search would take the button or tab bar in line with the card instead.
+    val redirecting = remember { BooleanArray(1) }
+    val rows = if (!hero) Modifier else Modifier.focusProperties {
+        onExit = {
+            // Moving focus to the button leaves the rows too; that move goes ahead as asked.
+            if (requestedFocusDirection == FocusDirection.Up && !redirecting[0]) {
+                redirecting[0] = true
+                try { first.requestFocus() } finally { redirecting[0] = false }
+            }
+        }
+    }.focusGroup()
+    Column(rows) { TvRows(model, home, featured, search, hero, origin, first) }
+}
+
+@Composable
+private fun TvRows(model: AppModel, home: DisplayHome, featured: DisplayBook?, search: Boolean, hero: Boolean, origin: TvStudyOrigin?, first: FocusRequester) {
+    val s = wp.sizes
     // Search shows only its results; Home shows this TV's rows, in the order chosen in Settings.
     val rows = if (search) listOf(HomeRow("recent")) else model.homeRows.filter { it.shown }
     var above = hero
