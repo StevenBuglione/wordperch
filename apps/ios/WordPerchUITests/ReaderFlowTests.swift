@@ -55,7 +55,8 @@ final class ReaderFlowTests: XCTestCase {
         keep("4-library")
 
         element("A Map of Quiet Rooms").tap()
-        let read = matching("label BEGINSWITH 'Start reading' OR label BEGINSWITH 'Resume' OR label BEGINSWITH 'Continue reading'")
+        // The compact book page shortens "Start reading" to "Start".
+        let read = matching("label == 'Start' OR label BEGINSWITH 'Start reading' OR label BEGINSWITH 'Resume' OR label BEGINSWITH 'Continue reading'")
         XCTAssertTrue(read.waitForExistence(timeout: 10), "the book opens")
         sleep(1)
         keep("5-book")
@@ -86,8 +87,17 @@ final class ReaderFlowTests: XCTestCase {
         choose("Off")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         app.swipeUp()
-        // The device's switch is one switch row, named by its label.
-        text(containing: "Alerts on this phone").tap()
+        // Compose can still be scrolling when XCTest considers the app idle. A tap
+        // during deceleration stops the scroll and never reaches the switch.
+        let alerts = app.switches["Alerts on this phone"]
+        XCTAssertTrue(alerts.waitForExistence(timeout: 5))
+        for _ in 0..<10 {
+            let position = alerts.frame
+            Thread.sleep(forTimeInterval: 0.35)
+            if alerts.isHittable && alerts.frame == position { break }
+        }
+        XCTAssertTrue(alerts.isHittable)
+        alerts.tap()
         let allow = springboard.buttons["Allow"]
         if allow.waitForExistence(timeout: 5) { allow.tap() }
         XCTAssertTrue(text(containing: "checks for news when the system lets it").waitForExistence(timeout: 15),

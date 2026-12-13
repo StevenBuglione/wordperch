@@ -7,9 +7,41 @@ if [[ $# -lt 2 || $# -gt 3 || ! $1 =~ ^[1-9][0-9]{0,8}$ || ! $2 =~ ^[A-Z0-9]{10}
     exit 2
 fi
 cd "$(dirname "$0")/../.."
-if [[ ${3:-} == --extracted ]]; then
+if [[ ${3:-} == --extracted || ${3:-} == --mac-session ]]; then
     out="$(cd .. && pwd)"
     [[ $out == "$HOME/WordPerchReleases/"* && $PWD == "$out/src" ]] || exit 1
+    if [[ $3 == --mac-session ]]; then
+        # SSH can compile the app but cannot always use the login keychain for codesign.
+        # Use a one-shot job in this same user's existing console session. Keep keychain
+        # permissions unchanged and leave any system authorization prompt to the owner.
+        [[ $(stat -f%Su /dev/console) == "$(id -un)" ]] || { echo "Sign in on the Mac first." >&2; exit 1; }
+        domain="gui/$(id -u)"
+        label="com.wordperch.localarchive.$1.$$"
+        plist="$out/build.plist"
+        plutil -create xml1 "$plist"
+        plutil -insert Label -string "$label" "$plist"
+        plutil -insert WorkingDirectory -string "$PWD" "$plist"
+        plutil -insert RunAtLoad -bool YES "$plist"
+        plutil -insert ProgramArguments -array "$plist"
+        for arg in /bin/bash tools/release/ios-archive "$1" "$2" --extracted; do
+            plutil -insert ProgramArguments -string "$arg" -append "$plist"
+        done
+        launchctl bootstrap "$domain" "$plist"
+        trap 'launchctl bootout "$domain/$label" 2>/dev/null || true' EXIT
+        echo "Archiving on the Mac. Build log: $out/archive.log"
+        while [[ ! -s $out/build.exit ]]; do
+            state=$(launchctl print "$domain/$label")
+            if [[ $state == *"state = not running"* && ! -s $out/build.exit ]]; then
+                echo "The archive job stopped before completing." >&2
+                exit 1
+            fi
+            sleep 3
+        done
+        tail -n 5 "$out/archive.log"
+        exit "$(cat "$out/build.exit")"
+    fi
+    exec >"$out/archive.log" 2>&1
+    trap 'echo "$?" > "$out/build.exit"' EXIT
 else
     revision=$(git rev-parse HEAD)
     folder="WordPerchReleases/$revision-$1"
@@ -21,7 +53,7 @@ else
         [[ $3 =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.@-]+$ ]] || exit 2
         ssh -o BatchMode=yes "$3" "umask 077; mkdir -p WordPerchReleases && mkdir '$folder' '$folder/src'"
         sources | ssh -o BatchMode=yes "$3" "cd '$folder/src' && umask 077 && tar -xf -"
-        exec ssh -o BatchMode=yes "$3" "cd '$folder/src' && exec bash tools/release/ios-archive $1 $2 --extracted"
+        exec ssh -o BatchMode=yes "$3" "cd '$folder/src' && exec bash tools/release/ios-archive $1 $2 --mac-session"
     fi
     [[ $(uname -s) = Darwin ]] || { echo "Specify the Mac SSH host." >&2; exit 1; }
     out="$HOME/$folder"

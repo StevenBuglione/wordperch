@@ -57,6 +57,8 @@ The host must stay powered on and reachable. User lingering enables startup befo
 
 ## Native iPhone
 
+Sign in to the Mac desktop with the account that owns the signing identity. The SSH command runs a one-time build in that user's login session so Xcode can use the usual keychain. Approve any signing prompt on the Mac. Never put a keychain password in a build script. A successful local development signature does not confirm App Store Connect access.
+
 On a Mac with Xcode, XcodeGen, JDK 17 and an existing signing identity and profile, use a checkout at the intended commit. Run `./tools/release/ios-archive 202 TEAM_ID` on the Mac, or `./tools/release/ios-archive 202 TEAM_ID user@mac` from the Linux checkout to send just the tracked build sources over SSH. The [archive script](../../tools/release/ios-archive) builds the tracked source locally, checks the signature, bundle ID and build number, and writes a local archive under `~/WordPerchReleases/`. It does not register IDs, upload to Apple or invite testers.
 
 For a separately authorized TestFlight release, verify active program membership, the app record and signing for `com.wordperch.app`. Upload the verified archive through Xcode Organizer to App Store Connect for internal testing. Check processing and compliance, then assign only the intended internal group. Install through TestFlight and enable automatic updates there. [Apple limits each TestFlight build to 90 days](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/). Plan a replacement before expiry. The [Home Screen web app](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/27/ios/27) remains available at the same private address independently.
