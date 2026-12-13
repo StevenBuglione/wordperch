@@ -263,6 +263,28 @@ On December 13, 2026, the [same synthetic scenario](../../../shared/accounts/src
 
 **Rollback.** Existing normal records still load. Earlier clients may reject a record carrying a recovery marker. Before downgrading, finish sign-out or review provider access in the current preview and dismiss resolved reminders. If storage is unavailable, leave it intact and disable the preview until recovery is possible. Reading and saved study need no vault changes.
 
+### Account review before leaving
+
+In a personal account preview, manual sign-out, server change and profile deletion check supported slots for the current reader. The shared [review](../../../ui/screens/src/commonMain/kotlin/wordperch/ui/screens/settings/AccountDeparture.kt) reads local status in sequence. A three-second limit covers the whole scan. It shows unchecked slots as unknown and leaves the exit available. The original reader, server and client must still match. An empty initial check adds no step. Coming back from a provider always waits for an explicit decision, even if the list is now empty. Changing servers and deleting a profile retain their separate confirmations.
+
+On December 13, 2026, the checks used synthetic accounts on loopback HTTP with outside networking disabled.
+
+- The Android 36 debug phone emulator started with two reminders in its device vault and no provider credentials. It opened the secondary ChatGPT account and the removed OpenRouter key, canceled profile deletion, rotated and signed out of WordPerch. The other session still saw the reader and zero usage. The test APK can seed only empty slots for a loopback reader.
+- The production Kotlin/Wasm bundle ran with the simulated personal bridge in Chromium 156 and WebKit 27.2 on Linux at 402 × 874. Thirteen local status reads covered sign-out, key review, Escape, cancellation and the deletion prompt. The reminder survived until separately dismissed. The test checks the visible buttons as well as the accessibility tree. Before the redraw correction, WebKit exposed a button while still showing the preceding screen.
+- Desktop Compose captures covered portrait and landscape phones, tablets in both orientations and wide web. Check both pinned actions at 135% type with reduced motion, including when the account list scrolls. TV, sample-only runtimes and ordinary clients without personal account management skip the scan.
+
+For the Android walkthrough and browser trial, use the Android prerequisites above and the packaged browser trial environment. Run on a disposable host with Playwright Chromium and WebKit available.
+
+```sh
+tools/dev/gradlew :apps:android:assembleDebug :apps:android:assembleDebugAndroidTest \
+  :apps:connector:testClasses :apps:connector:distZip :services:server:distZip :apps:web-kmp:verifyWebDistribution
+python3 -I tests/integration/android_accounts.py --screens /tmp/wp-exit-android
+python3 -I tests/integration/intelligence_demo.py --trial --webkit-accounts --screens /tmp/wp-exit-web
+WP_LIVE=1 WP_PARITY_ONLY=account-leave,account-leave-detail,account-leave-key,account-leave-back,account-leave-cancel,account-leave-server,account-leave-delete,account-empty,phone-landscape-account-leave-large,tablet-portrait-account-leave tools/dev/gradlew :ui:catalog:render
+```
+
+**Limits and rollback.** These checks do not qualify live provider access, a physical iPhone or a forced session expiry. No account schema, credentials or server data change during review. Reverting the UI restores the previous manual workflow. Check **Settings → Intelligence** on the same reader and device before leaving. Reverting cannot restore access that a provider revoked.
+
 ### Personal model preferences
 
 The [shared picker](../../../ui/screens/src/commonMain/kotlin/wordperch/ui/screens/settings/PlanModelPicker.kt) appears only for an active ChatGPT plan on a personal runtime. Opening it requests the [official model list](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) for the selected account. Viewing Settings and switching accounts make no provider request. Identity-only sessions cannot open the picker. Discovery supplies no generation, voice or spending permission.

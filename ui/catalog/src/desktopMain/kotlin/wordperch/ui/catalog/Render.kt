@@ -170,6 +170,15 @@ private val shots = listOf(
     Shot("model-missing") { it.tour = "settings:Intelligence" },
     Shot("model-override", clicks = listOf("By feature", "Explain", "Gemma 3")) { it.tour = "settings:Intelligence" },
     Shot("activity", clicks = listOf("Recent activity")) { it.tour = "settings:Intelligence" },
+    Shot("account-leave", clicks = listOf("Sign out")) { it.tour = "settings:Account" },
+    Shot("account-leave-large", clicks = listOf("Sign out")) { it.tour = "settings:Account" },
+    Shot("account-leave-detail", clicks = listOf("Sign out", "ChatGPT · Account 2")) { it.tour = "settings:Account" },
+    Shot("account-leave-back", clicks = listOf("Sign out", "ChatGPT · Account 2", "Sign out and revoke", "Back to accounts")) { it.tour = "settings:Account" },
+    Shot("account-leave-key", clicks = listOf("Sign out", "OpenRouter")) { it.tour = "settings:Account" },
+    Shot("account-leave-cancel", clicks = listOf("Sign out", "Cancel")) { it.tour = "settings:Account" },
+    Shot("account-leave-delete", clicks = listOf("Delete my profile", "Review deletion")) { it.tour = "settings:Account" },
+    Shot("account-leave-server", clicks = listOf("Change", "Continue")) { it.tour = "settings:Library and server" },
+    Shot("account-empty", clicks = listOf("Delete my profile")) { it.tour = "settings:Account" },
     Shot("account-chatgpt", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
     Shot("account-expired", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
     Shot("account-switch", clicks = listOf("ChatGPT", "Account 2 · Switch or add", "Account 1")) { it.tour = "settings:Intelligence" },
@@ -264,8 +273,22 @@ internal class FakePlatform(override val device: Device, private val server: Fak
                 return perform(provider, AccountAction.STATUS, slot)
             }
             override val supported = if (notes) setOf(Provider.CHATGPT) else setOf(Provider.CHATGPT, Provider.OPENROUTER)
+            private var revoked = false
             override suspend fun perform(provider: Provider, action: AccountAction, slot: Int): AccountResult {
                 check(provider in supported)
+                if (preview.startsWith("account-leave")) {
+                    if (action == AccountAction.REVOKE) {
+                        check(preview == "account-leave-back" && provider == Provider.CHATGPT && slot == 1)
+                        revoked = true
+                        return AccountResult(AccountState.SIGNED_OUT, Notice.REVOKED)
+                    }
+                    check(action == AccountAction.STATUS)
+                    if (provider == Provider.CHATGPT && slot == 1 && !revoked) return AccountResult(AccountState.PLAN)
+                    if (preview != "account-leave-back") {
+                        if (provider == Provider.OPENROUTER) return AccountResult(AccountState.SIGNED_OUT, Notice.LOCAL_ONLY)
+                        if (slot == 2) return AccountResult(AccountState.EXPIRED, Notice.CHECK_CHATGPT)
+                    }
+                }
                 if (notes) {
                     check(action == AccountAction.STATUS)
                     return AccountResult(AccountState.PLAN, sample = AccountSample.NOTES_PLAN)
@@ -316,6 +339,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
     override val store = MemoryStore().also {
         it.put("server", "https://books.example.com")
         it.put("welcomed", "1")
+        if (preview == "account-leave-large") it.put("a11y.motion", "on")
         if (server.noteConflict) {
             val edit = wordperch.client.WaitingNote("change", "75", "parallel",
                 body = "He knows someone is there just by the sound. A small detail that changes the tension in the room.",
@@ -400,7 +424,11 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             val scope = androidx.compose.runtime.rememberCoroutineScope()
             val model = androidx.compose.runtime.remember { make(scope).also { made = it } }
             androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalSafeInsets provides safeArea(size)) {
-                PreviewApp(model)
+                if (shot.key == "account-leave-large") {
+                    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(1f, 1.35f)) {
+                        PreviewApp(model)
+                    }
+                } else PreviewApp(model)
             }
         }
         val model = made!!
@@ -502,7 +530,11 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 row.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
             } else if (shot.key == "word-translate" && label == "Spanish" || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("book-confirm", "book-report", "activity", "connector")) {
                 val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
-                if (shot.key == "model-next-ask" || label !in listOf("Gemma 3", "Sample B", "Got it")) row.performScrollTo()
+                val fixedAction = shot.key.startsWith("account-leave") &&
+                    label in listOf("Back to accounts", "Cancel", "Review deletion", "Continue")
+                if (!fixedAction && (shot.key == "model-next-ask" || label !in listOf("Gemma 3", "Sample B", "Got it"))) {
+                    row.performScrollTo()
+                }
                 mainClock.advanceTimeBy(600)
                 row.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
             } else if (model.isTv && label in setOf("Display", "Layout", "More", "Settings")) {
@@ -754,6 +786,37 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 visible("Decide later")
             }
             "note-later" -> visible("Compare note edits")
+            "account-leave", "account-leave-large" -> {
+                visible("Before you sign out")
+                visible("Sign out of WordPerch")
+                visible("Cancel")
+                onAllNodes(androidx.compose.ui.test.hasText("Series")).onFirst().assertDoesNotExist()
+                onAllNodes(androidx.compose.ui.test.hasText("Sign out")).onFirst().assertDoesNotExist()
+                onAllNodes(androidx.compose.ui.test.hasText("ChatGPT · Account 2")).onFirst().assertExists()
+                if (shot.key == "account-leave-large") check(model.reduceMotion)
+                onAllNodes(androidx.compose.ui.test.hasText("Finish sign-out")).onFirst().assertExists()
+                onAllNodes(androidx.compose.ui.test.hasText("Review keys")).onFirst().assertExists()
+            }
+            "account-leave-detail" -> {
+                visible("Sign out and revoke")
+                for (label in listOf("Preferred model", "Continue with ChatGPT", "Account 2 · Switch or add"))
+                    onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().assertDoesNotExist()
+            }
+            "account-leave-key" -> {
+                visible("Manage keys")
+                onAllNodes(androidx.compose.ui.test.hasText("Dismiss warning")).onFirst().assertExists()
+                onAllNodes(androidx.compose.ui.test.hasText("Connect OpenRouter")).onFirst().assertDoesNotExist()
+            }
+            "account-leave-back" -> {
+                visible("No remaining connections or reminders on this device.")
+                visible("Sign out of WordPerch")
+            }
+            "account-leave-cancel" -> {
+                visible("Sign out")
+                onAllNodes(androidx.compose.ui.test.hasText("Before you sign out")).onFirst().assertDoesNotExist()
+            }
+            "account-leave-delete", "account-empty" -> visible("Delete your profile?")
+            "account-leave-server" -> visible("Change server?")
             "account-expired" -> {
                 onAllNodes(androidx.compose.ui.test.hasText("Account 2 · Switch or add")).onFirst().assertExists()
                 onAllNodes(androidx.compose.ui.test.hasText("Sign out and revoke")).onFirst().assertExists()

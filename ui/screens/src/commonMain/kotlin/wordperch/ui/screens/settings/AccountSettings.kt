@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -27,6 +28,7 @@ import wordperch.study.providers.*
 import wordperch.ui.kit.*
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Session
+import wordperch.ui.screens.presentOnChange
 
 private val Provider.icon get() = when (this) {
     Provider.CHATGPT -> ProviderIcons.openai
@@ -68,7 +70,7 @@ internal fun accountSummary(states: List<AccountState>): AccountSummary {
     }
 }
 
-private suspend fun PersonalAccounts.localStatus(provider: Provider, slot: Int) = try {
+internal suspend fun PersonalAccounts.localStatus(provider: Provider, slot: Int) = try {
     perform(provider, AccountAction.STATUS, slot)
 } catch (e: CancellationException) {
     throw e
@@ -88,9 +90,33 @@ internal fun accountOverview(slots: List<AccountResult>): AccountSummary {
     return accountSummary(slots.map { it.state })
 }
 
-internal suspend fun PersonalAccounts.overview(provider: Provider): AccountSummary {
-    val slots = if (provider == Provider.CHATGPT) 0..2 else 0..0
-    return accountOverview(slots.map { localStatus(provider, it) })
+internal val Provider.accountSlots get() = if (this == Provider.CHATGPT) 0..2 else 0..0
+
+internal suspend fun PersonalAccounts.overview(provider: Provider): AccountSummary =
+    accountOverview(provider.accountSlots.map { localStatus(provider, it) })
+
+@Composable
+internal fun AccountRow(index: Int, provider: Provider, title: String, subtitle: String, state: AccountSummary, open: () -> Unit) {
+    val c = wp.colors
+    val i = rememberInteraction()
+    if (index > 0) Box(Modifier.fillMaxWidth().padding(start = 68.dp).height(1.dp).background(c.hairline))
+    Row(Modifier.fillMaxWidth().wpTap(i, open)
+        .background(if (i.focused || i.hovered) c.control else Color.Transparent)
+        .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Brand(provider)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            WpText(title, 16f, c.text1, weight = FontWeight.SemiBold)
+            WpText(subtitle, 14f,
+                if (state.needsReview) c.text1 else c.text2, lineHeight = 1.28f)
+        }
+        // At large type the label already conveys the state. Keep the account number with its name.
+        if (LocalDensity.current.fontScale <= 1.2f) {
+            if (state.needsReview) WpIconView(WpIcons.circleAlert, 20f, c.text1)
+            if (state.connected) WpIconView(WpIcons.circleCheck, 20f, c.position)
+        }
+        WpIconView(WpIcons.chevronRight, 16f, c.text3)
+    }
 }
 
 @Composable
@@ -112,21 +138,8 @@ internal fun ProviderList(accounts: PersonalAccounts?, open: (Provider, Int) -> 
                     provider == Provider.ANTIGRAVITY -> "Unavailable"
                     else -> "Preview only"
                 })
-                val i = rememberInteraction()
-                if (index > 0) Box(Modifier.fillMaxWidth().padding(start = 68.dp).height(1.dp).background(c.hairline))
-                Row(Modifier.fillMaxWidth().wpTap(i, { open(provider, state.slot) })
-                    .background(if (i.focused || i.hovered) c.control else Color.Transparent)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Brand(provider)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        WpText(provider.title, 16f, c.text1, weight = FontWeight.SemiBold)
-                        WpText(provider.summary + " · " + state.label, 14f,
-                            if (state.needsReview) c.text1 else c.text2, lineHeight = 1.28f)
-                    }
-                    if (state.needsReview) WpIconView(WpIcons.circleAlert, 20f, c.text1)
-                    if (state.connected) WpIconView(WpIcons.circleCheck, 20f, c.position)
-                    WpIconView(WpIcons.chevronRight, 16f, c.text3)
+                AccountRow(index, provider, provider.title, provider.summary + " · " + state.label, state) {
+                    open(provider, state.slot)
                 }
             }
         }
@@ -260,8 +273,9 @@ internal fun PersonalSample(model: AppModel, accounts: PersonalAccounts, welcome
 }
 
 @Composable
-private fun AccountControls(model: AppModel, provider: Provider, accounts: PersonalAccounts, welcome: () -> Unit,
-                            initialSlot: Int = 0, sample: (@Composable (AccountSample) -> Unit)? = null) {
+internal fun AccountControls(model: AppModel, provider: Provider, accounts: PersonalAccounts, welcome: () -> Unit,
+                            initialSlot: Int = 0, sample: (@Composable (AccountSample) -> Unit)? = null,
+                            reviewOnly: Boolean = false) {
     val chat = provider == Provider.CHATGPT
     val c = wp.colors
     val scope = rememberCoroutineScope()
@@ -344,7 +358,7 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
         busy == AccountAction.REVOKE -> "Revoking this session…"
         busy == AccountAction.REMOVE -> "Removing the key…"
         (busy != null && !modelBusy) || reply == null -> "Checking this device…"
-        reply.state == AccountState.UNKNOWN -> if (note == Notice.UNAVAILABLE)
+        reply.state == AccountState.UNKNOWN || note == Notice.UNAVAILABLE -> if (note == Notice.UNAVAILABLE)
             "The desktop link closed. Reopen WordPerch Personal to reconnect."
             else "Can’t verify local storage. Unlock your device or keyring and try again."
         note == Notice.REVOKED -> "Signed out. ChatGPT confirmed revocation of this session."
@@ -363,11 +377,12 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
         reply.state == AccountState.IDENTITY -> "Signed in with identity access only. No plan permission."
         reply.state == AccountState.PLAN -> "Plan permission granted. No reading requests are enabled."
         reply.state == AccountState.KEY -> "Personal key saved on this device. Reading requests are off."
+        reviewOnly -> "No saved connection on this device."
         chat -> "Use your own ChatGPT plan. Eligible requests count toward your plan or credits."
         else -> "Creates a real personal key. Keep the $0.01 limit with no reset. No credits will be spent here."
     }
-    WpText(status, 15f, c.text1, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.4f)
-    if (chat && sample == null && accounts.supportsPlanModels && reply?.state == AccountState.PLAN &&
+    WpText(status, 15f, c.text1, Modifier.presentOnChange(status, busy).semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.4f)
+    if (!reviewOnly && chat && sample == null && accounts.supportsPlanModels && reply?.state == AccountState.PLAN &&
         (busy == null || modelBusy)) {
         PlanModelPicker(reply, busy,
             show = { run(AccountAction.LIST_MODELS) },
@@ -385,7 +400,8 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
             }
         }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, enabled = !stopping)
         busy != null && !modelBusy || reply == null -> WpSkeleton(Modifier.fillMaxWidth().height(46.dp))
-        reply.state == AccountState.UNKNOWN || note == Notice.BUSY ->
+        reply.state == AccountState.UNKNOWN || note == Notice.BUSY || note == Notice.UNAVAILABLE ||
+            (reviewOnly && !canRemove && note == Notice.FAILED) ->
             WpButton("Check again", { run(AccountAction.STATUS) }, Modifier.fillMaxWidth())
         note == Notice.CHECK_CHATGPT && !canRemove -> {
             DisconnectHelp(model)
@@ -405,6 +421,7 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
                 Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, enabled = !modelBusy)
             if (!chat) WpText("Removing the local copy leaves the key active at OpenRouter.", 13f, c.text3, lineHeight = 1.38f)
         }
+        reviewOnly -> Unit
         else -> {
             WpText("For eligible adults. Your sign-in stays on this device. Connecting won’t send reading data.",
                 13f, c.text3, lineHeight = 1.38f)
@@ -412,7 +429,7 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
                 Modifier.fillMaxWidth(), compact = true, icon = provider.icon)
         }
     }
-    if (busy == null && reply != null) {
+    if (!reviewOnly && busy == null && reply != null) {
         if (canRemove) {
             WpButton(if (chat) "Manage usage" else "Manage keys", {
                 model.platform.openUrl(if (chat) "https://chatgpt.com/settings/usage" else "https://openrouter.ai/settings/keys")

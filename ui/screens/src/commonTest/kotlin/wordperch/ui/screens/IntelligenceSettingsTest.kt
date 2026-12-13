@@ -1,6 +1,8 @@
 package wordperch.ui.screens
 
 import kotlin.test.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import wordperch.study.*
 import wordperch.study.providers.*
@@ -8,6 +10,72 @@ import wordperch.study.providers.AccountState.*
 import wordperch.ui.screens.settings.*
 
 class IntelligenceSettingsTest {
+    private class ExitAccounts(
+        override val sampleOnly: Boolean = false,
+        override val supported: Set<Provider> = Provider.entries.toSet(),
+        val read: suspend (Provider, Int) -> AccountResult,
+    ) : PersonalAccounts {
+        val calls = mutableListOf<Pair<Provider, Int>>()
+        override suspend fun perform(provider: Provider, action: AccountAction, slot: Int): AccountResult {
+            assertEquals(AccountAction.STATUS, action)
+            calls += provider to slot
+            return read(provider, slot)
+        }
+    }
+
+    @Test fun exitReadsEachSupportedSlotAndKeepsRemindersAfterLocalRemoval() = runTest {
+        val accounts = ExitAccounts { provider, slot ->
+            when {
+                provider == Provider.OPENROUTER -> AccountResult(SIGNED_OUT, Notice.LOCAL_ONLY)
+                slot == 1 -> AccountResult(PLAN, preferredModel = "Private")
+                slot == 2 -> AccountResult(EXPIRED, Notice.CHECK_CHATGPT)
+                else -> AccountResult(SIGNED_OUT)
+            }
+        }
+        val items = accounts.reviewBeforeLeaving()
+        assertEquals(listOf(Provider.CHATGPT to 0, Provider.CHATGPT to 1, Provider.CHATGPT to 2,
+            Provider.OPENROUTER to 0), accounts.calls)
+        assertEquals(listOf("ChatGPT · Account 2", "ChatGPT · Account 3", "OpenRouter"), items.map { it.title })
+        assertEquals(listOf("Plan connected", "Finish sign-out", "Review keys"), items.map { it.summary.label })
+        assertFalse("Private" in items.toString())
+    }
+
+    @Test fun exitSkipsSamplesUnavailableProvidersAndEmptySlots() = runTest {
+        val sample = ExitAccounts(sampleOnly = true) { _, _ -> error("Unexpected status read") }
+        assertTrue(sample.reviewBeforeLeaving().isEmpty())
+        assertTrue(sample.calls.isEmpty())
+        val accounts = ExitAccounts(supported = setOf(Provider.OPENROUTER)) { _, _ -> AccountResult(SIGNED_OUT) }
+        assertTrue(accounts.reviewBeforeLeaving().isEmpty())
+        assertEquals(listOf(Provider.OPENROUTER to 0), accounts.calls)
+    }
+
+    @Test fun timeoutBoundsTheWholeReviewAndRetainsKnownAndUncheckedAccounts() = runTest {
+        val accounts = ExitAccounts { _, slot ->
+            when (slot) {
+                0 -> AccountResult(SIGNED_OUT, Notice.CHECK_CHATGPT)
+                1 -> error("private error")
+                else -> awaitCancellation()
+            }
+        }
+        val rows = accounts.reviewBeforeLeaving()
+        assertEquals(3, accounts.calls.size)
+        assertEquals(4, rows.size)
+        assertEquals("Review access", rows.first().summary.label)
+        assertTrue(rows.drop(1).all { it.summary.needsReview && !it.summary.connected })
+        assertFalse("private error" in rows.toString())
+        assertEquals(Provider.OPENROUTER, rows.last().provider)
+    }
+
+    @Test fun exitNeverReportsBusyOrUnavailableStorageAsSignedOutAndPropagatesCancellation() = runTest {
+        for (notice in listOf(Notice.BUSY, Notice.UNAVAILABLE, Notice.FAILED)) {
+            val accounts = ExitAccounts { _, _ -> AccountResult(SIGNED_OUT, notice) }
+            assertEquals(4, accounts.reviewBeforeLeaving().count { it.summary.needsReview })
+        }
+        val cancelled = ExitAccounts { _, _ -> throw CancellationException() }
+        assertFailsWith<CancellationException> { cancelled.reviewBeforeLeaving() }
+        assertEquals(1, cancelled.calls.size)
+    }
+
     @Test fun onlyUnconfirmedPlanRequestsRaiseThePlanWarning() {
         val receipt = ModelReceipt("id", "explain", "Fixture", "openai", "unknown", 0)
         assertTrue(receipt.needsPlanReview)

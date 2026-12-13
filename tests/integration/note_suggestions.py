@@ -1,6 +1,5 @@
 """Exercise the packaged reader with an isolated library and no model or private account."""
 import argparse
-from base64 import b64encode
 import os
 from pathlib import Path
 import shutil
@@ -11,28 +10,7 @@ from uuid import uuid4
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from intelligence_demo import STORY, fixture_server, stop, synthetic_reading, wait_for_server
-
-
-def brightness(page, region):
-    """Inspect the frame under the accessibility node. A populated tree can hide a stale canvas."""
-    image = b64encode(page.screenshot(clip=region)).decode()
-    return page.evaluate("""async data => {
-        const img = new Image()
-        img.src = "data:image/png;base64," + data
-        await img.decode()
-        const canvas = document.createElement("canvas")
-        canvas.width = img.width
-        canvas.height = img.height
-        const ctx = canvas.getContext("2d")
-        ctx.drawImage(img, 0, 0)
-        const pixels = ctx.getImageData(0, 0, img.width, img.height).data
-        let count = 0
-        for (let i = 0; i < pixels.length; i += 4) {
-            if (pixels[i] > 180) count++
-        }
-        return count / (pixels.length / 4)
-    }""", image)
+from intelligence_demo import STORY, brightness, fixture_server, stop, synthetic_reading, wait_for_server
 
 
 def check(browser, wp, reader, book, phone, screens):

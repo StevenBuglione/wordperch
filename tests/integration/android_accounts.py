@@ -1,9 +1,13 @@
 """Run the account recovery checks in fresh Android processes on one disposable phone."""
+import argparse
 from pathlib import Path
 import re
 import signal
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
+import time
+from xml.etree import ElementTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from android_emulator import ROOT, emulator_app
@@ -11,7 +15,94 @@ from android_emulator import ROOT, emulator_app
 TEST = ROOT / "apps/android/build/outputs/apk/androidTest/debug/android-debug-androidTest.apk"
 
 
-def main():
+def check_departure(adb, screens):
+    """Test sign-out with only synthetic reminders in the debug app's device vault."""
+    import intelligence_demo as demo
+
+    def shell(*args):
+        return adb("shell", *args)
+
+    def find(label):
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            if b"dumped to:" not in shell("uiautomator", "dump", "/data/local/tmp/departure.xml"):
+                continue
+            root = ElementTree.fromstring(adb("exec-out", "cat", "/data/local/tmp/departure.xml"))
+            for node in root.iter("node"):
+                if node.get("package") == "com.wordperch.app" and label in (
+                        node.get("text"), node.get("content-desc"), node.get("class")):
+                    return node
+        raise AssertionError("Missing control: " + label)
+
+    def tap(label):
+        left, top, right, bottom = map(int, re.findall(r"\d+", find(label).get("bounds")))
+        shell("input", "tap", str((left + right) // 2), str((top + bottom) // 2))
+        time.sleep(.5)
+
+    def enter(value):
+        tap("android.widget.EditText")
+        shell("input", "text", value)
+        if b"mInputShown=true" in shell("dumpsys", "input_method"):
+            shell("input", "keyevent", "KEYCODE_BACK")
+
+    def capture(name, label):
+        find(label)
+        (screens / (name + ".png")).write_bytes(adb("exec-out", "screencap", "-p"))
+
+    with demo.fixture_server() as (_, _, server, _, env, wp):
+        def admin(command):
+            return subprocess.check_output([server, "admin", command], env=env, stderr=subprocess.DEVNULL, text=True).strip()
+
+        admin("init-key")
+        code = admin("claim")
+        process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            demo.wait_for_server(wp, process)
+            wp.request("setup/claim", body=dict(code=code, name="Synthetic"), status=201)
+            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            profile = wp.request("me", session=reader)[0]["id"]
+            port = env["WORDPERCH_PORT"]
+            result = shell("am", "instrument", "-w", "-e", "phase", "departure", "-e", "port", port,
+                           "-e", "reader", profile, "com.wordperch.app.test/wordperch.connector.AccountRecoveryCheck")
+            assert b"INSTRUMENTATION_RESULT: recovery=passed" in result
+            adb("reverse", "--no-rebind", "tcp:" + port, "tcp:" + port)
+            shell("wm", "size", "900x1956")
+            shell("wm", "density", "360")
+            shell("am", "start", "-W", "-n", "com.wordperch.app/.MainActivity")
+            enter(wp.origin)
+            tap("Continue")
+            tap("Use an API key instead")
+            enter("synthetic-reader")
+            for label in ("Sign in", "Page", "Start reading", "Settings", "Account, sign out, delete profile", "Sign out"):
+                tap(label)
+            capture("review", "Before you sign out")
+            tap("ChatGPT · Account 2")
+            capture("chat", "How to disconnect")
+            shell("input", "keyevent", "KEYCODE_BACK")
+            tap("OpenRouter")
+            capture("key", "Manage keys")
+            tap("Back to accounts")
+            tap("Cancel")
+            tap("Delete my profile")
+            capture("delete-review", "Review deletion")
+            tap("Review deletion")
+            capture("delete-confirm", "Delete your profile?")
+            tap("Cancel")
+            tap("Sign out")
+            find("Review keys")
+            shell("settings", "put", "system", "accelerometer_rotation", "0")
+            shell("settings", "put", "system", "user_rotation", "1")
+            time.sleep(2)
+            capture("review-wide", "Review access")
+            tap("Sign out of WordPerch")
+            find("Sign in to your library")
+            assert wp.request("me/intelligence/usage", session=reader)[0] == []
+            print("Passed account review, cancellation, rotation and sign-out")
+        finally:
+            demo.stop(process)
+
+
+def main(screens=None):
     if not TEST.is_file():
         raise RuntimeError("Build :apps:android:assembleDebugAndroidTest first")
     with TemporaryDirectory() as tmp, emulator_app(Path(tmp), tv=False) as adb:
@@ -27,8 +118,13 @@ def main():
                 raise AssertionError(f"Account recovery failed during {phase}")
             seen.add(process[1])
             print("Passed", phase, "in a fresh app process", flush=True)
+        if screens:
+            screens.mkdir(mode=0o700, parents=True, exist_ok=True)
+            check_departure(adb, screens)
 
 
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, lambda number, _: sys.exit(128 + number))
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--screens", type=Path, help="Also exercise account review in the app with a disposable server")
+    main(parser.parse_args().screens)

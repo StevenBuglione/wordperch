@@ -4,6 +4,7 @@ import wordperch.study.providers.supports
 import wordperch.study.providers.supportsDefault
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -47,12 +48,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
@@ -94,6 +97,8 @@ import wordperch.ui.screens.HomeRow
 import wordperch.ui.screens.Load
 import wordperch.ui.screens.Route
 import wordperch.ui.screens.Session
+import wordperch.ui.screens.afterAMoment
+import wordperch.ui.screens.presentOnChange
 import wordperch.ui.screens.ToolbarButton
 import wordperch.ui.screens.destinations
 import wordperch.ui.screens.failure
@@ -156,10 +161,27 @@ private class SettingsUi {
     var page by mutableStateOf<Page?>(null)
     var pick by mutableStateOf<Pick?>(null)
     var confirm by mutableStateOf<Confirm?>(null)
+    var review by mutableStateOf<DepartureReview?>(null)
     var planInfo by mutableStateOf(false)
     var planSample by mutableStateOf(false)
     var feedback by mutableStateOf<String?>(null)
     var note by mutableStateOf<String?>(null)
+
+    fun beforeLeaving(model: AppModel, departure: Departure, finish: () -> Unit) {
+        if (review != null) return
+        val session = model.session as? Session.Reader
+        val server = model.server
+        val client = model.client
+        if (session == null || server == null || model.isTv) return finish()
+        val accounts = model.platform.accounts(server, session.profile.id)
+        if (accounts == null || accounts.sampleOnly) return finish()
+        review = DepartureReview(departure, accounts) { pending ->
+            if (review === pending) {
+                review = null
+                if (model.session === session && model.client === client && model.server == server) finish()
+            }
+        }
+    }
 }
 
 /** The reader's settings and records on their server, loaded once Settings opens. */
@@ -198,7 +220,7 @@ fun SettingsScreen(model: AppModel) {
     val reader = model.session as? Session.Reader
     val tvSession = model.session as? Session.Display
     val scope = rememberCoroutineScope()
-    val ui = remember(client, model.session) { SettingsUi() }
+    val ui = remember(client, model.session, model.server) { SettingsUi() }
     val server = remember(client) {
         ServerSide(client, tvSession != null, scope) { prefs ->
             // Alerts follow the account's notification choices: this device re-reads them and tells the server again.
@@ -524,8 +546,10 @@ fun SettingsScreen(model: AppModel) {
             SavedHere(model, ui)
             Group("Connection") {
                 Option("Use a different server", Trailing.Action("Change", ButtonKind.DIMMED) {
-                    ui.confirm = Confirm("Change server?", "This signs you out of ${model.serverName} on this device. Your library stays on that server.", "Change") {
-                        model.forgetServer()
+                    ui.beforeLeaving(model, Departure.CHANGE_SERVER) {
+                        ui.confirm = Confirm("Change server?", "This signs you out of ${model.serverName} on this device. Your library stays on that server.", "Change") {
+                            model.forgetServer()
+                        }
                     }
                 }, "Signs this device out of the current server.")
             }
@@ -543,7 +567,9 @@ fun SettingsScreen(model: AppModel) {
         })
         if (reader != null) add(Category("Account", WpIcons.user, null) {
             Group("Account") {
-                Option(reader.profile.name, Trailing.Action("Sign out", ButtonKind.SECONDARY) { model.signOut() }, "Signed in with your Kavita account.")
+                Option(reader.profile.name, Trailing.Action("Sign out", ButtonKind.SECONDARY) {
+                    ui.beforeLeaving(model, Departure.SIGN_OUT) { model.signOut() }
+                }, "Signed in with your Kavita account.")
             }
             Group("Remove profile", "Deletion removes your WordPerch notes and reading history across devices. Your Kavita account and books stay.") {
                 Option("Delete my profile", Trailing.Next { deleteProfile(model, client, ui) }, "Review what will be deleted.", danger = true)
@@ -594,6 +620,10 @@ fun SettingsScreen(model: AppModel) {
             when {
                 ui.planInfo -> { ui.planInfo = false; true }
                 ui.pick != null -> { ui.pick = null; true }
+                ui.review != null -> {
+                    ui.review?.takeIf { it.selected != null }?.back() ?: run { ui.review = null }
+                    true
+                }
                 ui.confirm != null -> { ui.confirm = null; true }
                 ui.feedback != null -> { ui.feedback = null; true }
                 ui.page != null -> { ui.page = null; true }
@@ -618,14 +648,25 @@ fun SettingsScreen(model: AppModel) {
         (categories.indexOfFirst { norm(it.name) == want }.takeIf { it >= 0 }
             ?: categories.indexOfFirst { norm(it.name).startsWith(want) }.takeIf { it >= 0 })?.let(choose)
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val review = ui.review
+    // The wide navigation bar is drawn above Settings, outside this screen's scrim.
+    if (!phone && !model.isTv && (review != null || ui.confirm != null)) {
+        DisposableEffect(model) {
+            model.hideNavigation = true
+            onDispose { model.hideNavigation = false }
+        }
+    }
+    val surface = Modifier.presentOnChange(review, review?.items, review?.selected, ui.confirm)
+    BoxWithConstraints(surface.fillMaxSize()) {
         if (wp.isTv) {
             TvSettings(categories, chosen ?: 0, { choose(it) }, ui, model.serverName)
         } else {
             // A tablet taskbar can draw its buttons above the reported inset. Keep the outer
             // margin outside both scroll viewports, including after resizing an open phone page.
             val margin = if (minOf(maxWidth, maxHeight) >= 600.dp) 40.dp else 0.dp
+            val covered = ui.review != null || ui.confirm != null
             Box(Modifier.fillMaxSize().windowInsetsPadding(LocalSafeInsets.current ?: WindowInsets.safeDrawing)
+                .then(if (covered) Modifier.clearAndSetSemantics { }.focusProperties { canFocus = false } else Modifier)
                 .padding(bottom = margin)) {
                 if (phone) PhoneSettings(categories, chosen, choose, name, ui) { model.tab("home") }
                 else TabletSettings(categories, chosen ?: 0, { choose(it) }, name, ui)
@@ -1242,12 +1283,14 @@ internal fun importSummary(r: wordperch.client.ImportReport): String {
 }
 
 private fun deleteProfile(model: AppModel, client: WordPerchClient?, ui: SettingsUi) {
-    ui.confirm = Confirm(
-        "Delete your profile?",
-        "Your notes, reading history, private summaries, schedules and paired TVs are removed. You’re signed out everywhere. " +
-            "Your Kavita account and every book stay as they are.",
-        "Delete",
-    ) { client?.deleteProfile(); model.signOut() }
+    ui.beforeLeaving(model, Departure.DELETE_PROFILE) {
+        ui.confirm = Confirm(
+            "Delete your profile?",
+            "Your notes, reading history, private summaries, schedules and paired TVs are removed. You’re signed out everywhere. " +
+                "Your Kavita account and every book stay as they are.",
+            "Delete",
+        ) { client?.deleteProfile(); model.signOut() }
+    }
 }
 
 /* Your data: what the server keeps, taking it away, and clearing it. */
@@ -1525,13 +1568,31 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
             WpText(note, if (tv) 22f else 14f, c.text1)
         }
     }
-    if (ui.pick == null && ui.confirm == null && ui.feedback == null && !ui.planInfo) return
-    val close = { ui.pick = null; ui.confirm = null; ui.feedback = null; ui.planInfo = false }
-    Box(Modifier.fillMaxSize().background(c.scrim).wpTap(rememberInteraction(), close.takeUnless { tv }))
+    val review = ui.review
+    if (ui.pick == null && ui.confirm == null && ui.feedback == null && !ui.planInfo && review == null) return
+    val close = { ui.pick = null; ui.confirm = null; ui.feedback = null; ui.planInfo = false; ui.review = null }
+    val checking = review != null && !review.opened && review.items == null
+    if (review != null && review.selected == null) {
+        LaunchedEffect(review) {
+            val items = review.accounts.reviewBeforeLeaving()
+            if (ui.review !== review) return@LaunchedEffect
+            // Once a reader opens account controls, never leave on their behalf.
+            if (!review.opened && items.isEmpty()) review.proceed()
+            else {
+                review.opened = true
+                review.items = items
+            }
+        }
+    }
+    val waiting = checking && !afterAMoment()
+    Box(Modifier.fillMaxSize().background(if (waiting) Color.Transparent else c.scrim)
+        .then(if (tv) Modifier else Modifier.pointerInput(ui) { detectTapGestures { close() } }))
+    if (waiting) return
     val place = when { wp.isPhone -> Alignment.BottomCenter; tv -> Alignment.CenterEnd; else -> Alignment.Center }
     val frame = when { wp.isPhone -> Modifier.fillMaxWidth(); tv -> Modifier.width(720.dp).fillMaxHeight(); else -> Modifier.width(460.dp) }
     val sheet = Modifier.fillMaxWidth().imePadding().then(if (tv) Modifier.fillMaxHeight() else Modifier)
     Box(Modifier.align(place).then(frame)) {
+        if (review != null) DepartureSheet(model, review, sheet, close)
         if (ui.planInfo) WpSheet("ChatGPT connected", sheet, onDismiss = close) {
             WpText(if (ui.planSample) "The sample uses your ChatGPT plan or credits only after you choose Allow once in WordPerch Personal. You can manage usage in ChatGPT settings."
                 else "Eligible requests use your ChatGPT plan or credits. You can manage usage in ChatGPT settings. This preview only connects your account.",
@@ -1563,9 +1624,11 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
         ui.confirm?.let { q ->
             var busy by remember(q) { mutableStateOf(false) }
             var error by remember(q) { mutableStateOf<String?>(null) }
-            WpSheet(q.title, sheet) {
-                WpText(q.body, if (tv) 24f else 15f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.45f)
-                error?.let { WpText(it, if (tv) 22f else 14f, c.error, Modifier.fillMaxWidth()) }
+            WpSheet(q.title, sheet, onDismiss = close.takeUnless { busy || tv }) {
+                Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    WpText(q.body, if (tv) 24f else 15f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.45f)
+                    error?.let { WpText(it, if (tv) 22f else 14f, c.error, Modifier.fillMaxWidth()) }
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     WpButton("Cancel", { ui.confirm = null }, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
                     WpButton(if (busy) "Working…" else q.action, {

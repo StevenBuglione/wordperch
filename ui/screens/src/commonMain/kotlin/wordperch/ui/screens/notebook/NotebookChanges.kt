@@ -22,11 +22,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +43,7 @@ import wordperch.ui.kit.rememberInteraction
 import wordperch.ui.kit.wp
 import wordperch.ui.kit.wpTap
 import wordperch.ui.screens.AppModel
+import wordperch.ui.screens.presentOnChange
 import wordperch.ui.screens.Failed
 import wordperch.ui.screens.Load
 import wordperch.ui.screens.Route
@@ -173,19 +172,7 @@ fun NoteSuggestionsScreen(model: AppModel) {
             busy = false
         }
     }
-    val surface = if (wp.reduceMotion) {
-        // With no transition, WebKit can present the previous frame even after semantics
-        // update. Invalidate drawing once on the following frame, without motion or a timer.
-        val paint = remember { mutableIntStateOf(0) }
-        LaunchedEffect(loaded, list.size, busy, failed) {
-            withFrameNanos { }
-            paint.intValue++
-        }
-        Modifier.drawWithContent {
-            paint.intValue // Subscribe only the draw phase.
-            drawContent()
-        }
-    } else Modifier
+    val surface = if (wp.reduceMotion) Modifier.presentOnChange(loaded, list.size, busy, failed) else Modifier
     Page(model, surface = surface) {
         WpText("Suggested changes", if (phone) 30f else 28f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Bold)
         WpText("Suggested by WordPerch from your notes. Nothing changes until you accept, and every change can be undone from a note's history.",

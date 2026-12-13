@@ -1,5 +1,6 @@
 """Packaged synthetic trial on loopback. Build the packaged server, connector and production Wasm app first."""
 import argparse
+from base64 import b64encode
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -1243,6 +1244,72 @@ def check_plan_preferences(page, bridge, output):
     assert all(value not in storage for value in ("Birch", "internal-birch", "fixture-plan-"))
 
 
+def brightness(page, region):
+    """Inspect the frame under the accessibility node. A populated tree can hide a stale canvas."""
+    image = b64encode(page.screenshot(clip=region)).decode()
+    return page.evaluate("""async data => {
+        const img = new Image()
+        img.src = "data:image/png;base64," + data
+        await img.decode()
+        const canvas = document.createElement("canvas")
+        canvas.width = img.width
+        canvas.height = img.height
+        const ctx = canvas.getContext("2d")
+        ctx.drawImage(img, 0, 0)
+        const pixels = ctx.getImageData(0, 0, img.width, img.height).data
+        let count = 0
+        for (let i = 0; i < pixels.length; i += 4) {
+            if (pixels[i] > 180) count++
+        }
+        return count / (pixels.length / 4)
+    }""", image)
+
+
+def check_departure(page, output, attempts):
+    """A locally removed key still needs review. Never acknowledge it or leave implicitly."""
+    def tap(label):
+        page.get_by_role("button", name=label).click(force=True)
+        page.wait_for_timeout(450)
+
+    def back():
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(500)
+
+    def painted(caption, action):
+        page.wait_for_timeout(600)
+        page.screenshot(path=str(output / (caption + ".png")))
+        box = page.get_by_role("button", name=action, exact=True).bounding_box()
+        assert box and brightness(page, box) > .4, caption + " is missing its visible action"
+
+    start = len(attempts)
+    back()
+    tap("Account, sign out, delete profile")
+    tap("Sign out")
+    row = page.get_by_role("button", name="OpenRouter Review keys")
+    row.wait_for()
+    assert attempts[start:] == ["STATUS"] * 4
+    assert "Delete my profile" not in page.locator("body").aria_snapshot()
+    painted("before-sign-out", "Sign out of WordPerch")
+    tap("OpenRouter Review keys")
+    page.get_by_role("button", name="Manage keys").wait_for()
+    snapshot = page.locator("body").aria_snapshot()
+    assert "Dismiss warning" in snapshot and "Connect OpenRouter" not in snapshot
+    painted("before-sign-out-key", "Manage keys")
+    back()
+    row.wait_for()
+    tap("Cancel")
+    tap("Delete my profile")
+    row.wait_for()
+    tap("Review deletion")
+    assert "Delete your profile?" in page.locator("body").aria_snapshot()
+    painted("before-delete", "Delete")
+    tap("Cancel")
+    assert attempts[start:] == ["STATUS"] * 13
+    back()
+    tap("Intelligence")
+    page.get_by_role("button", name="OpenRouter Personal credits · Review keys").wait_for()
+
+
 def check_accounts(wp, reader, output, connector, env, *, webkit=False):
     """Real KMP UI and local account bridge, simulated provider. All external network blocked."""
     from playwright.sync_api import sync_playwright
@@ -1355,6 +1422,7 @@ def check_accounts(wp, reader, output, connector, env, *, webkit=False):
                 page.wait_for_timeout(500)
                 if step == 0:
                     page.screenshot(path=str(output / "key-reminder.png"))
+                    check_departure(page, output, attempts)
                 router("key-review", "OpenRouter Personal credits", "STATUS", "SIGNED_OUT", "LOCAL_ONLY")
                 snapshot = page.locator("body").aria_snapshot()
                 assert "Manage keys" in snapshot and "Dismiss warning" in snapshot and "Connect OpenRouter" not in snapshot

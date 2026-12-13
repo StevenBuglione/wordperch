@@ -15,9 +15,17 @@ Open **Settings → Intelligence** or **Settings → Connected accounts** on a s
 | Claude | **Open Claude** takes you to Claude with no prompt or content. Use your subscription there. [Anthropic restricts third-party Claude.ai login](https://code.claude.com/docs/en/legal-and-compliance). Console has separate billing. | No app credential is issued. |
 | Antigravity | An isolated desktop trial verified sign-in, discovery and one Gemini response. Reader tasks remain disabled. | No app credential is issued. |
 
-Use the account controls before removing the app or changing WordPerch profiles. Signing out of WordPerch, closing a browser tab, deleting the local files and ending a provider grant have different effects. A saved plan permission does not prove a session is still valid or authorize a particular model.
-
 The [Notes model preview](provider-lab.md#choose-a-model-in-notes) uses a separate temporary sign-in for the fictional passage. It does not read the ordinary account slots. Closing the launcher discards its sample notebook. Account management in a normal reader still cannot send your notes to a provider.
+
+### Before you leave a reader profile
+
+When you choose **Sign out**, **Change** under **Library and server**, or **Delete my profile**, WordPerch checks this reader’s accounts on this device. It skips the review if every slot is clear. The check reads local status without refreshing credentials, requesting models or sending reading data.
+
+Open an account to disconnect it or follow up on an earlier warning. **Back to accounts** checks again. Even after the last connection is removed, you decide whether to leave. **Cancel** keeps you in WordPerch. It cannot undo a provider action you already chose.
+
+You can continue if storage is locked or the desktop link is unavailable. Existing connections may remain. Reopen the same reader on this server and device to check them. Before deleting your profile or uninstalling the app, resolve outstanding warnings if you can. You could lose access to the local controls. Use provider settings to check any remaining access.
+
+Signing out of WordPerch alone leaves provider access unchanged. A saved plan permission does not prove a session is still valid or authorize a particular model.
 
 ## Choose a preferred ChatGPT model
 
