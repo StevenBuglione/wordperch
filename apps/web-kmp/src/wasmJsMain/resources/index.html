@@ -15,17 +15,24 @@
     html.paper, html.paper body { background: #F4F1EA; }
     html.contrast, html.contrast body { background: #000; }
     #app { position: fixed; inset: 0; width: 100vw; height: 100dvh; touch-action: none; }
-    #splash { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px;
+    /* Cover the empty white WebGL surface until Compose can paint. */
+    #splash, #recovery { position: fixed; inset: 0; z-index: 1; background: #0A0A0B; color: #F5F5F7; }
+    html.paper #splash, html.paper #recovery { background: #F4F1EA; color: #1D1B18; }
+    html.contrast #splash, html.contrast #recovery { background: #000; color: #fff; }
+    #splash { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px;
       font: 500 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #8E8E93; pointer-events: none; }
-    html.paper #splash { color: #6B655C; }
     #splash .mark { font: 600 28px/1 Georgia, "Times New Roman", serif; color: #F5F5F7; letter-spacing: -0.01em; }
     html.paper #splash .mark { color: #1D1B18; }
     #splash .bar { width: 120px; height: 3px; border-radius: 2px; background: rgba(142,142,147,.25); overflow: hidden; }
     #splash .bar::after { content: ""; display: block; width: 40%; height: 100%; background: #8E8E93; border-radius: 2px; animation: wp-load 1.1s ease-in-out infinite; }
     @media (prefers-reduced-motion: reduce) { #splash .bar::after { animation: none; width: 100%; } }
     @keyframes wp-load { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-    #unsupported { display: none; position: fixed; inset: 0; align-items: center; justify-content: center; padding: 24px; text-align: center;
-      font: 400 16px/1.5 system-ui, sans-serif; color: #D1D1D6; }
+    #recovery:not([hidden]) { display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px; overflow: auto; text-align: center; font: 400 16px/1.45 system-ui, sans-serif; }
+    #recovery h1 { font-size: 22px; margin: 0; }
+    #recovery p { max-width: 26em; margin: 10px 0 20px; }
+    #recovery button { font: 600 16px system-ui, sans-serif; border-radius: 24px; border: 1px solid;
+      min-height: 48px; padding: 0 28px; cursor: pointer; background: #F5F5F7; color: #0A0A0B; }
   </style>
   <script>
     // Match the saved theme before anything draws.
@@ -39,14 +46,94 @@
 <body>
   <div id="app"></div>
   <div id="splash" role="status" aria-label="Loading WordPerch"><div class="mark">WordPerch</div><div class="bar"></div></div>
-  <div id="unsupported">This browser can't run WordPerch. Use a current version of Chrome, Edge, Firefox or Safari, or the WordPerch app on your phone, tablet or TV.</div>
+  <section id="recovery" hidden role="alert" aria-labelledby="problem">
+    <h1 id="problem">WordPerch couldn’t open</h1>
+    <p id="detail"></p>
+    <button id="retry" type="button">Try again</button>
+  </section>
   <script>
-    // WebAssembly garbage collection is needed: Chrome 119, Firefox 120, Safari 18.2 and later.
-    var ok = typeof WebAssembly === 'object' && WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,95,1,120,0]));
-    if (!ok) { document.getElementById('splash').remove(); document.getElementById('unsupported').style.display = 'flex'; }
-    else { var s = document.createElement('script'); s.src = 'wordperch.js'; s.type = 'application/javascript'; document.body.appendChild(s); }
-    // Keeps a copy of the app so it opens without your server (books saved in this browser read there too).
-    if (ok && window.isSecureContext && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {});
+    (function () {
+      var app = document.getElementById('app');
+      var splash = document.getElementById('splash');
+      var recovery = document.getElementById('recovery');
+      var retry = document.getElementById('retry');
+      retry.onclick = function () { location.reload(); };
+      function problem(message) {
+        document.getElementById('detail').textContent = message;
+        recovery.hidden = false;
+        app.inert = true;
+      }
+
+      // Kotlin/Wasm needs garbage collection support.
+      if (typeof WebAssembly !== 'object' ||
+          !WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,95,1,120,0]))) {
+        problem('This browser needs a newer version of WebAssembly. Update your browser or open WordPerch on another device.');
+        return;
+      }
+
+      // ComposeViewport 1.13 sizes its backing canvas from window.devicePixelRatio.
+      // At 3x, WebKit can lose the WebGL context compiling the first frame. Keep
+      // hardware rendering at 2x on Retina iPhones without changing CSS geometry,
+      // touch coordinates or page zoom. The override lasts for this document only.
+      if (window.devicePixelRatio > 2 && /iPhone|iPod/.test(navigator.userAgent) &&
+          /AppleWebKit/.test(navigator.userAgent)) {
+        try { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 2 }); }
+        catch (_) { /* Keep native scaling if the browser locks this property. */ }
+      }
+
+      var canvas;
+      var failed = false;
+      function fail() {
+        failed = true;
+        problem('Check your connection and try again. If this keeps happening, close other tabs and reopen WordPerch.');
+      }
+      // WebGL errors can arrive just after Compose removes the splash. Limit
+      // recovery to startup. Never reload a reader or retry an action automatically.
+      var timer = setTimeout(function () {
+        if (!failed && splash.isConnected) problem('Loading is taking longer than usual. You can wait or try again.');
+      }, 30000);
+      var observer = new MutationObserver(function () {
+        if (app.firstChild && app.firstChild.nodeType === Node.TEXT_NODE) {
+          problem('This browser needs WebGL 2 to display WordPerch. Check your browser settings or try another device.');
+          finish();
+          return;
+        }
+        // WebGL context events do not cross Compose's shadow boundary.
+        if (!canvas && app.firstElementChild) {
+          var host = app.firstElementChild.firstElementChild;
+          canvas = host && host.shadowRoot && host.shadowRoot.querySelector('canvas');
+          if (canvas) canvas.addEventListener('webglcontextlost', fail);
+        }
+        if (!splash.isConnected) {
+          observer.disconnect();
+          requestAnimationFrame(function () { requestAnimationFrame(finish); });
+        }
+      });
+      function finish() {
+        clearTimeout(timer);
+        observer.disconnect();
+        if (canvas) canvas.removeEventListener('webglcontextlost', fail);
+        window.removeEventListener('error', fail);
+        window.removeEventListener('unhandledrejection', fail);
+        if (!failed && !splash.isConnected) {
+          recovery.hidden = true;
+          app.inert = false;
+        }
+      }
+      observer.observe(document.body, { childList: true });
+      observer.observe(app, { childList: true });
+      window.addEventListener('error', fail);
+      window.addEventListener('unhandledrejection', fail);
+      var script = document.createElement('script');
+      script.src = 'wordperch.js';
+      script.onerror = fail;
+      document.body.appendChild(script);
+
+      // Keep the reader available offline where the browser permits it.
+      if (window.isSecureContext && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {});
+      }
+    })();
   </script>
 </body>
 </html>
