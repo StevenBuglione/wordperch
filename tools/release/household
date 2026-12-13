@@ -282,19 +282,13 @@ def verify_browser_startup(src):
         env["PLAYWRIGHT_BROWSERS_PATH"] = str(browsers)
     if env.get("PLAYWRIGHT_BROWSERS_PATH"):
         run(*command, cwd=src, env=env)
+        run("python3", "-I", "tests/integration/note_suggestions.py", cwd=src, env=env)
     else:
         print("WebKit startup check skipped. Configure playwright-browsers on this host.", flush=True)
 
 
-def build(number):
-    repo = Path(__file__).resolve().parents[2]
-    os.chdir(repo)
-    require(not output("git", "status", "--porcelain", "--untracked-files=no"), "Commit tracked changes first")
-    run("git", "fetch", "origin", "main")
-    require(number > int(CURRENT.resolve(strict=True).name) and not (BUILDS / str(number)).exists(),
-            "Choose a new build number")
-    commit = output("git", "rev-parse", "HEAD")
-    require(commit == output("git", "rev-parse", "origin/main"), "Check out the tested main commit first")
+@contextmanager
+def release_source(commit):
     # A pinned SDK and Playwright environment keep deployments independent of development builds.
     if (HOME / "python/bin/python3").is_file():
         os.environ["PATH"] = str(HOME / "python/bin") + os.pathsep + os.environ["PATH"]
@@ -308,9 +302,22 @@ def build(number):
         with tarfile.open(archive) as tar:
             tar.extractall(src, filter="data")
         (src / ".android-sdk").symlink_to(HOME / "android-sdk")
+        yield src
+
+
+def build(number):
+    repo = Path(__file__).resolve().parents[2]
+    os.chdir(repo)
+    require(not output("git", "status", "--porcelain", "--untracked-files=no"), "Commit tracked changes first")
+    run("git", "fetch", "origin", "main")
+    require(number > int(CURRENT.resolve(strict=True).name) and not (BUILDS / str(number)).exists(),
+            "Choose a new build number")
+    commit = output("git", "rev-parse", "HEAD")
+    require(commit == output("git", "rev-parse", "origin/main"), "Check out the tested main commit first")
+    with release_source(commit) as src:
         # Keep a temporary release checkout out of long-lived development daemons.
         run("tools/dev/gradlew", "--no-daemon", "--console=plain", f"-PwordperchBuild={number}", "check",
-            ":services:server:installDist", ":apps:web-kmp:verifyWebDistribution",
+            ":services:server:installDist", ":services:server:distZip", ":apps:web-kmp:verifyWebDistribution",
             ":apps:android:assembleHousehold", ":apps:android:lintHousehold", cwd=src)
         run("python3", "-I", "tests/integration/database_backup.py", cwd=src)
         run("tools/verify", "household", cwd=src)
@@ -374,11 +381,93 @@ def iphone(number, *, install=False, status_only=False):
         require(remote("install"), "Archive disappeared before installation")
 
 
+def verify_web_patch(number, source):
+    patched = snapshot_release({"build": number, "webPatch": source})
+    base = release(number)
+    info = json.loads((patched / "release.json").read_text())
+    original = json.loads((base / "release.json").read_text())
+
+    def non_web(manifest):
+        return {k: v for k, v in manifest["files"].items() if not k.startswith("web/")}
+
+    require(info.get("webPatch") == source and info["commit"] == original["commit"]
+            and non_web(info) == non_web(original), "The patch must preserve the server and device packages")
+    return patched
+
+
 def active_build():
     active = CURRENT.resolve(strict=True)
     number = int(active.name)
-    require(active == release(number), "Expected a numbered server release")
+    if active.parent == BUILDS:
+        require(active == release(number), "Expected a numbered server release")
+    else:
+        require(active == verify_web_patch(number, active.parent.name), "Expected a verified web patch")
     return number
+
+
+def stage_web(number, source, web):
+    require(re.fullmatch("[0-9a-f]{40}", source), "Invalid web patch revision")
+    parent = HOME / "web-patches" / source
+    require(parent.resolve() == parent, "Unexpected web patch link")
+    parent.mkdir(parents=True, exist_ok=True)
+    base = release(number)
+    info = json.loads((base / "release.json").read_text())
+    require((web / "index.html").is_file() and (web / "wordperch.js").is_file()
+            and any(web.glob("*.wasm")), "Incomplete browser distribution")
+    with tempfile.TemporaryDirectory(dir=parent) as tmp:
+        path = Path(tmp)
+        shutil.copytree(base / "server", path / "server")
+        shutil.copy2(base / "wordperch.apk", path / "wordperch.apk")
+        shutil.copytree(web, path / "web", symlinks=True)
+        info.update(webPatch=source, files=files(path))
+        (path / "release.json").write_text(json.dumps(info, sort_keys=True))
+        path.rename(parent / str(number))
+    return verify_web_patch(number, source)
+
+
+def patch_web(rollback, report):
+    """Change only the static reader behind current. Retain both trees and never restore a database."""
+    number = active_build()
+    prior = CURRENT.resolve(strict=True)
+    base = release(number)
+    ready()
+    if rollback:
+        target = base
+    else:
+        require(not output("git", "status", "--porcelain", "--untracked-files=no"), "Commit tracked changes first")
+        run("git", "fetch", "origin", "main")
+        source = output("git", "rev-parse", "HEAD")
+        require(source == output("git", "rev-parse", "origin/main") and re.fullmatch("[0-9a-f]{40}", source),
+                "Check out the tested main commit first")
+        original = json.loads((base / "release.json").read_text())["commit"]
+        paths = output("git", "diff", "--name-only", "--no-renames", original, source, "--").splitlines()
+        ui = ("apps/web-kmp/src/", "ui/screens/src/", "ui/tokens/src/", "ui/kit/src/")
+        allowed = ui + ("tests/", "docs/")
+        require(any(p.startswith(ui) for p in paths) and
+                all(p.startswith(allowed) or p in {"tools/release/household", "deploy/household/README.md"}
+                    for p in paths), "Changes outside the browser and UI require a full update")
+        report(f"Verifying browser {source[:12]} for server build {number}")
+        if (HOME / "web-patches" / source / str(number)).exists():
+            target = verify_web_patch(number, source)
+        else:
+            with release_source(source) as src:
+                run("tools/dev/gradlew", "--no-daemon", "--console=plain", f"-PwordperchBuild={number}",
+                    ":services:server:distZip", ":apps:web-kmp:verifyWebDistribution", cwd=src)
+                verify_browser_startup(src)
+                target = stage_web(number, source, src / "apps/web-kmp/build/dist/wasmJs/productionExecutable")
+        run("git", "fetch", "origin", "main")
+        require(output("git", "rev-parse", "origin/main") == source, "Main advanced. Rerun patch-web.")
+    if target != prior:
+        report(f"Checking browser delivery on build {number}")
+        try:
+            select(target)
+            ready()
+        except BaseException:
+            select(prior)
+            ready()
+            raise
+    print("Verified browser", target.parent.name[:12] if target != base else "from the original package",
+          "on server build", number)
 
 
 def maintenance_only(previous, commit):
@@ -410,7 +499,10 @@ def status(check_iphone, expected=None):
         require(expected is None or number == expected,
                 f"Batch verified build {expected}, but the selected build is now {number}.")
         ready()
-        print("Serving", number, json.loads((CURRENT / "release.json").read_text())["commit"])
+        info = json.loads((CURRENT / "release.json").read_text())
+        print("Serving", number, info["commit"])
+        if "webPatch" in info:
+            print("Browser patch", info["webPatch"])
         print("Last snapshot", max((p.parent for p in SNAPS.glob("*/manifest.json")),
               key=lambda p: p.stat().st_mtime, default="none"), flush=True)
         if check_iphone:
@@ -648,6 +740,8 @@ def main():
     cmd.add_parser("follow", help="Wait for a specific background batch and verify its targets without deploying").add_argument("batch")
     check = cmd.add_parser("status", help="Check server and browser health, or show maintenance progress and exit 75")
     check.add_argument("--iphone", action="store_true", help="Also compare the installed iPhone version without updating")
+    web = cmd.add_parser("patch-web", help="Switch only the verified browser files on the current server")
+    web.add_argument("--rollback", action="store_true", help="Use the original browser files for this build")
     cmd.add_parser("push-iphone", help="Resume only the paired iPhone update from the active server build")
     for name in ("backup", "daily", "push-tv"):
         cmd.add_parser(name)
@@ -658,7 +752,7 @@ def main():
     arg = parser.parse_args()
     require(HOME.is_dir() and HOME.stat().st_uid == os.getuid() and HOME.stat().st_mode & 0o077 == 0,
             "Use a private, owner-only WordPerch home")
-    if arg.action in ("update", "follow", "push-iphone") or (arg.action == "status" and arg.iphone):
+    if arg.action in ("update", "follow", "push-iphone", "patch-web") or (arg.action == "status" and arg.iphone):
         os.chdir(Path(__file__).resolve().parents[2])
     if arg.action == "follow":
         return follow(arg.batch)
@@ -668,7 +762,7 @@ def main():
         # Only the worker acquires the maintenance lock.
         background_update(arg.server_only, arg.dry_run, wait=arg.wait)
         return
-    if arg.action in ("ship", "build", "push-tv", "update"):
+    if arg.action in ("ship", "build", "push-tv", "update") or (arg.action == "patch-web" and not arg.rollback):
         java = HOME / "jdk/lib/openjdk"
         require((java / "bin/java").is_file(), "Missing pinned Java runtime")
         os.environ["JAVA_HOME"] = str(java)
@@ -678,6 +772,8 @@ def main():
     with maintenance(arg.action) as progress:
         if arg.action == "update":
             number = update(arg.server_only, progress, dry_run=arg.dry_run)
+        elif arg.action == "patch-web":
+            patch_web(arg.rollback, progress)
         elif arg.action == "push-iphone":
             ready()
             iphone(active_build(), install=True)

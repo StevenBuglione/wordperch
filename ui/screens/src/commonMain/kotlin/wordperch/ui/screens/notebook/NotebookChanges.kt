@@ -22,9 +22,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -77,10 +79,10 @@ private fun BackRow(model: AppModel) {
 }
 
 @Composable
-internal fun Page(model: AppModel, footer: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+internal fun Page(model: AppModel, surface: Modifier = Modifier, footer: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
     val phone = wp.isPhone
     val edge = if (phone) 20.dp else 40.dp
-    Column(Modifier.fillMaxSize().imePadding().padding(horizontal = edge)
+    Column(surface.fillMaxSize().imePadding().padding(horizontal = edge)
         .padding(top = if (phone) 2.dp else 32.dp, bottom = if (phone) 12.dp else 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -171,7 +173,20 @@ fun NoteSuggestionsScreen(model: AppModel) {
             busy = false
         }
     }
-    Page(model) {
+    val surface = if (wp.reduceMotion) {
+        // With no transition, WebKit can present the previous frame even after semantics
+        // update. Invalidate drawing once on the following frame, without motion or a timer.
+        val paint = remember { mutableIntStateOf(0) }
+        LaunchedEffect(loaded, list.size, busy, failed) {
+            withFrameNanos { }
+            paint.intValue++
+        }
+        Modifier.drawWithContent {
+            paint.intValue // Subscribe only the draw phase.
+            drawContent()
+        }
+    } else Modifier
+    Page(model, surface = surface) {
         WpText("Suggested changes", if (phone) 30f else 28f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Bold)
         WpText("Suggested by WordPerch from your notes. Nothing changes until you accept, and every change can be undone from a note's history.",
             16f, c.text2, lineHeight = 1.45f)

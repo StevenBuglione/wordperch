@@ -1,5 +1,6 @@
 """Rehearse the private host's release guardrails without a real service or device."""
-from contextlib import closing
+from contextlib import closing, nullcontext
+import json
 import os
 from pathlib import Path
 import runpy
@@ -146,6 +147,78 @@ esac
         with self.assertRaisesRegex(RuntimeError, "verification"):
             self.h["backup"]("manual")
 
+    def browser_candidate(self):
+        web = self.root / "web"
+        (web / "index.html").write_text("patched")
+        (web / "wordperch.js").write_text("launcher")
+        (web / "reader.wasm").write_text("wasm")
+        return web
+
+    def browser_job(self, revision, ready, changes="apps/web-kmp/src/browser.kt"):
+        def git(*args):
+            return {"status": "", "rev-parse": revision, "diff": changes}[args[1]]
+
+        return patch.dict(self.h["patch_web"].__globals__, ready=ready, output=git, run=Mock(),
+                          service=Mock(side_effect=AssertionError("unexpected restart")),
+                          iphone=Mock(side_effect=AssertionError("unexpected device access")))
+
+    def test_web_patch_keeps_verified_packages_and_original_data_and_can_revert(self):
+        revision = "b" * 40
+        original = self.h["release"](200)
+        web = self.browser_candidate()
+        source = self.root / "apps/web-kmp/build/dist/wasmJs/productionExecutable"
+        source.parent.mkdir(parents=True)
+        source.symlink_to(web)
+        check = Mock()
+        job = self.h["patch_web"]
+        with self.browser_job(revision, lambda: None), patch.dict(
+                job.__globals__, release_source=lambda _: nullcontext(self.root), verify_browser_startup=check):
+            job(False, lambda _: None)
+            job(False, lambda _: None)
+            check.assert_called_once_with(self.root)
+            self.assertEqual(200, self.h["active_build"]())
+            self.assertEqual("patched", (self.root / "current/web/index.html").read_text())
+            self.assertEqual("fixture", (original / "web/index.html").read_text())
+            saved = self.h["backup"]("manual")
+            info = json.loads((saved / "manifest.json").read_text())
+            self.assertEqual(self.h["snapshot_release"](info), (self.root / "current").resolve())
+            self.edit()
+            job(True, lambda _: None)
+            self.assertEqual(original, (self.root / "current").resolve())
+            with closing(sqlite3.connect(self.db)) as db:
+                self.assertEqual("later", db.execute("select body from reader_note").fetchone()[0])
+
+    def test_web_patch_rejects_changed_server_even_with_rebuilt_manifest(self):
+        revision = "c" * 40
+        patch_dir = self.h["stage_web"](200, revision, self.browser_candidate())
+        (patch_dir / "server/bin/wordperch").write_text("unexpected")
+        manifest = patch_dir / "release.json"
+        info = json.loads(manifest.read_text())
+        manifest.unlink()
+        info["files"] = self.h["files"](patch_dir)
+        manifest.write_text(json.dumps(info))
+        with self.browser_job(revision, lambda: None), self.assertRaisesRegex(RuntimeError, "preserve"):
+            self.h["patch_web"](False, lambda _: None)
+        self.assertEqual(self.h["release"](200), (self.root / "current").resolve())
+
+    def test_failed_web_delivery_reselects_the_previous_verified_patch(self):
+        web = self.browser_candidate()
+        previous = self.h["stage_web"](200, "a" * 40, web)
+        self.h["select"](previous)
+        revision = "d" * 40
+        self.h["stage_web"](200, revision, web)
+        ready = Mock(side_effect=[None, RuntimeError("stale bytes"), None])
+        with self.browser_job(revision, ready), self.assertRaisesRegex(RuntimeError, "stale bytes"):
+            self.h["patch_web"](False, lambda _: None)
+        self.assertEqual(3, ready.call_count)
+        self.assertEqual(previous, (self.root / "current").resolve())
+
+    def test_web_patch_requires_ui_changes_and_refuses_server_or_shared_contract_edits(self):
+        for changes in ["docs/readme.md", "ui/screens/src/a.kt\nservices/server/src/api.kt",
+                        "apps/web-kmp/src/index.html\nshared/core/src/protocol.kt"]:
+            with self.browser_job("e" * 40, lambda: None, changes), self.assertRaisesRegex(RuntimeError, "full update"):
+                self.h["patch_web"](False, lambda _: None)
+
     def test_cli_reports_preflight_failures_without_a_traceback(self):
         result = subprocess.run([sys.executable, "-I", str(ROOT / "tools/release/household"), "follow", "invalid"],
                                 env=dict(os.environ, WORDPERCH_HOME=str(self.root)),
@@ -213,6 +286,14 @@ esac
         self.assertIn("--chromium", calls[0][0])
         self.assertEqual(("tests/integration/browser_startup.py", str(browsers)),
                          (calls[1][0][-1], calls[1][1]))
+
+    def test_browser_gate_checks_visible_actions_and_skip_when_webkit_is_configured(self):
+        (self.root / "playwright-browsers").mkdir()
+        run = Mock(side_effect=[None, None, subprocess.CalledProcessError(1, ["notes"])])
+        with patch.dict(self.h["verify_browser_startup"].__globals__, run=run):
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.h["verify_browser_startup"](self.root)
+        self.assertEqual("tests/integration/note_suggestions.py", run.call_args.args[-1])
 
     def test_browser_gate_reports_unconfigured_webkit_and_rejects_broken_pin(self):
         calls = []

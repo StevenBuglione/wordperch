@@ -195,6 +195,12 @@ December 13, 2026 · Both Notes and highlight practice cases passed with the pac
 
 No schema migration or data rewrite is involved. An older client can read the same tagged text. A downgrade also restores the older suggestion behavior, so avoid bulk note changes there. Reopen the current version before accepting suggestions. Existing edits that already changed a marker need individual review.
 
+### Suggested changes with Reduce Motion
+
+Run `python3 -I tests/integration/note_suggestions.py --screens /tmp/notes-review` after building the server distribution and production Wasm. Use a local Chromium executable and Playwright WebKit. The test uses a synthetic book with a highlight, ordinary note, flashcard, explanation and recap on one passage. Only the two ordinary entries can appear in the proposed merge. Verify the native Accept button paints before any key press, then check that **Skip** removes it without changing any revision, dispatching a model or adding usage.
+
+December 13, 2026 · In Linux WebKit 27.2, the reduced-motion page could expose the actions in the accessibility tree while the frame showed just the heading. The baseline failed the pixel check. A single additional draw after the list changes presented the controls without a transition. WebKit and Chromium 156 on loopback HTTP passed at 402 × 874 and 1194 × 834. A separate keyboard run on the tablet layout reached **Skip** with Tab and Enter. The hardware Safari and VoiceOver checks remain open.
+
 ### Paired Android TV study
 
 Use a Linux host with hardware virtualization, Java, Python 3, Android SDK command-line tools, platform tools, the emulator and the `system-images;android-36;android-tv;x86_64` image. Set `ANDROID_HOME` to that SDK or use the repository SDK link. The [paired display test](../../../tests/integration/tv_study.py) creates its own TV and synthetic library. It accepts no target serial or server address. Use a new directory outside the repository for optional screenshots.

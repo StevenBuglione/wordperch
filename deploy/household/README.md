@@ -49,6 +49,14 @@ The optional iPhone status check asks the paired Mac to read the installed versi
 
 Before staging a new package the updater tests first paint, graphics failure, recovery and retry in Chromium. To include the WebKit check for iPhone, place the Playwright browser directory matching the release Python environment at `~/wordperch-stable/playwright-browsers`. A link to a pinned installation works. Other hosts can set `PLAYWRIGHT_BROWSERS_PATH` instead. The private directory takes precedence. A broken link or a failed configured check stops the build. Without either path the command reports the skipped WebKit check. The tests use a synthetic origin and require no reading account. A WebKit pass still needs separate confirmation in Safari on iOS.
 
+When WebKit is configured, the updater also opens the packaged reader with Reduce Motion on phone and tablet viewports in both engines. It checks the pixels under the merge action before and after **Skip**. A disposable server verifies that skipping a suggestion preserves the notes and usage history.
+
+### Repair only the browser
+
+Use `./tools/release/household patch-web` from a clean checkout of the tested `origin/main` for a browser defect between full batches. It accepts UI changes and accompanying tests, docs and release instructions. Changes to shared contracts, server behavior or dependencies require a full update. The command checks the browser distribution and switches the host's static files under the maintenance lock. It verifies delivery and returns to the prior tree if that check fails. Keep the terminal open until it finishes.
+
+`status --iphone` checks the same signed iPhone build and shows the separate browser revision. The patch leaves the server process, database and installed apps alone. A later full update still includes any shared UI changes in the device builds. To undo the browser repair without reverting anyone's reading progress, run `./tools/release/household patch-web --rollback`. This selects the original browser files from the current numbered package. Keep the patch trees referenced by backups.
+
 ### One-time iPhone setup
 
 Use the [local signing prerequisites](#native-iphone) and an existing installation of `com.wordperch.app`. The Linux host needs batch-mode SSH to the Mac. On the Mac, check the paired device with Xcode's Devices and Simulators window. Use its hardware identifier (UDID) and the development team that signed the installed app. These identifiers stay outside Git. Create `~/wordperch-stable/iphone.json` on the Linux host with mode 0600, substituting the local values.
