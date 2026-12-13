@@ -101,6 +101,30 @@ Choose the appropriate launcher per session. Use the synthetic fixture for conne
 
 Compare before and after, record each defect, fix it and recapture the affected flow plus adjacent states. Use the [prior study review](https://github.com/StevenBuglione/wordperch/blob/f86a1a24c88119d4d1da02a0d471597c9531cca4/docs/tv-redesign/premium-reader.md#study-review-december-12) as a reference. Record scene omissions and their reason. No blocked action, unreadable text, clipped control or focus trap passes.
 
+### Independent browser profiles
+
+Run [IQ-18](../../../tests/integration/review_profiles.py) after building the [server, browser and packaged preview dependencies](implementation.md#verification). This test needs Linux user and network namespaces, iproute2, Chromium with unpacked extension support and Python 3.12 or newer with Playwright. It creates two disposable browser profiles. A temporary extension with no requested permissions discards one tab inside its own profile. Never reuse an existing profile.
+
+```sh
+preview="$PWD/apps/connector/build/reader-preview"
+export PATH="$preview/jdk/bin:$PATH"
+out=$(mktemp -d)
+unshare --user --map-root-user --net sh -ec 'ip link set lo up
+    exec "$1" -I tests/integration/review_profiles.py --screens "$2"' _ "$preview/python/bin/python3" "$out/loopback"
+unshare --user --map-root-user --net "$preview/python/bin/python3" -I tests/integration/review_profiles.py --lan --screens "$out/lan"
+```
+
+The second run puts the browser and a disposable HTTP proxy on opposite ends of a Linux virtual Ethernet pair. Neither namespace has a route to the host network. The proxy maps the exact test origin to the loopback fixture and rejects other origins. The packaged server still requires HTTPS for external origins. The test checks the browser’s peer address and verifies that Chromium withholds Web Locks on the plain HTTP origin. This setup covers a virtual LAN on one host. It does not qualify a physical switch, Safari eviction or mobile background execution.
+
+On December 13, 2026, Chromium 156 on Linux ran the production Kotlin/Wasm bundle against the packaged Kotlin server. Both runs used a fictional passage, independent sessions for the same reader and a third session for a different reader.
+
+| Interruption | Observed recovery |
+| --- | --- |
+| Full local storage | The revealed answer and unsaved warning stayed visible. No grade went out. Freeing test space allowed a retry. |
+| A lost response after commit and a lost request before commit | One tab was discarded and restored with `document.wasDiscarded` set. The other reloaded. Both retained their own operation ID and no card text in the queue. |
+| A different reader signed in before reconnection | The other notebook was empty. No grade was sent. Each returning session acknowledged only its own grade. Each schedule advanced exactly once. |
+| Two open editors changed the same revision offline | Both drafts stayed visible. The first retry succeeded. The second opened **Compare edits** with both versions. **Keep mine** applied only to the displayed revision. Closing an editor with an unsaved draft can still discard it. |
+
 ### Practice with a placed highlight
 
 Run the [Notes preview](provider-lab.md#notes-highlight-practice) on loopback and keep the Kavita Playground separate. Check the full source text before sending, then verify that the independent window starts with Cancel focused. Try Allow once, decline, Stop, and leaving the Explain tab while the approval window remains open. Only approval followed by dispatch may create a usage receipt. Save the result twice and verify one new note with the correct passage.

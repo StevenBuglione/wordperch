@@ -477,6 +477,25 @@ def check_trial(wp, reader, connector, env, page=None, output=None):
         os.close(slave)
 
 
+def reveal_card(wp, tab, selected):
+    tab.set_viewport_size(dict(width=402, height=874))
+    # Simulate two different filtered decks. The note, revision and schedule come from SQLite.
+    def select_card(route):
+        response = route.fetch()
+        data = response.json()
+        data["notes"] = [n for n in data["notes"] if n["review"]["id"] == selected["review"]["id"]]
+        assert len(data["notes"]) == 1
+        route.fulfill(response=response, json=data)
+    tab.route("**/api/v2/notebook", select_card)
+    with tab.expect_response(lambda r: r.url.endswith("/api/v2/notebook")):
+        tab.goto(wp.origin + "/reader/#/notebook")
+    tab.wait_for_timeout(1000)
+    tab.mouse.click(228, 43)
+    tab.wait_for_timeout(550)
+    tab.mouse.click(200, 827)
+    tab.wait_for_timeout(550)
+
+
 def check_tabs(wp, reader, context, state, errors, *, web_locks):
     """Race two independent Wasm instances over real storage and the real review endpoint."""
     with closing(sqlite3.connect(state / "wordperch.sqlite3")) as db, db:
@@ -511,24 +530,7 @@ def check_tabs(wp, reader, context, state, errors, *, web_locks):
                     if (this.name === 'wordperch.offline.lock' && mode === 'readwrite') window.writes++;
                     return transact.call(this, store, mode, ...args);
                 };""")
-        tab.set_viewport_size(dict(width=402, height=874))
-        # Simulate two different filtered decks. The note, revision and schedule come from SQLite.
-        def choose_card(note):
-            def select_card(route):
-                response = route.fetch()
-                data = response.json()
-                data["notes"] = [n for n in data["notes"] if n["review"]["id"] == note["review"]["id"]]
-                assert len(data["notes"]) == 1
-                route.fulfill(response=response, json=data)
-            return select_card
-        tab.route("**/api/v2/notebook", choose_card(selected))
-        with tab.expect_response(lambda r: r.url.endswith("/api/v2/notebook")):
-            tab.goto(wp.origin + "/reader/#/notebook")
-        tab.wait_for_timeout(1000)
-        tab.mouse.click(228, 43)
-        tab.wait_for_timeout(550)
-        tab.mouse.click(200, 827)
-        tab.wait_for_timeout(550)
+        reveal_card(wp, tab, selected)
     a, b = views
     # Synchronize both writers to start with an empty queue, then release them together.
     if web_locks:
@@ -735,7 +737,7 @@ def check_edits(wp, reader, context, book, errors, output):
     print("Wasm edits passed • draft survived Escape, rechecked a racing edit, saved the chosen version once")
 
 
-def check_edit_tabs(wp, reader, context, errors, output):
+def check_edit_tabs(wp, reader, context, errors, output, *, peer=None):
     """Keep both offline drafts visible. Reconnect the same two editors against one revision."""
     base = wp.request("notebook", session=reader)[0]["notes"][0]
     assert base["body"] == "The lantern is still lit."
@@ -744,9 +746,9 @@ def check_edit_tabs(wp, reader, context, errors, output):
     tabs = []
     def drop(route):
         route.abort()
-    context.route(target, drop)
     for index, draft in enumerate(drafts):
-        tab = context.new_page()
+        tab = (peer if index and peer else context).new_page()
+        tab.route(target, drop)
         tab.set_default_timeout(12000)
         tab.on("pageerror", lambda err: errors.append(err.name))
         tab.set_viewport_size(dict(width=402, height=874))
@@ -770,7 +772,8 @@ def check_edit_tabs(wp, reader, context, errors, output):
         tab.screenshot(path=str(output / f"edit-offline-{index}.png"))
         tabs.append(tab)
     assert wp.request("notebook", session=reader)[0]["notes"][0]["body"] == base["body"]
-    context.unroute(target, drop)
+    for tab in tabs:
+        tab.unroute(target, drop)
     for index, tab in enumerate(tabs):
         with tab.expect_response(target) as retry:
             tab.mouse.click(110, 432)
@@ -1192,7 +1195,9 @@ def check_upgrade(previous, tmp, wp, base, env, server, connector):
     print("Packaged upgrade and restore passed • notes retained, stale links rejected, new pairing verified")
 
 
-def run(screens=None, trial=False, compare=False, previous=None):
+@contextmanager
+def fixture_server(*, compare=False):
+    """Create disposable books and a packaged server environment. The caller owns the JVM."""
     os.umask(0o077)
     assert shutil.which("java"), "Run with a JDK on PATH."
     with TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1", 0), ComparisonBooks if compare else Books) as books:
@@ -1204,7 +1209,6 @@ def run(screens=None, trial=False, compare=False, previous=None):
             free.bind(("127.0.0.1", 0))
             port = free.getsockname()[1]
         server = binary(tmp, "services/server", "wordperch")
-        connector = binary(tmp, "apps/connector", "wordperch-connector")
         web = ROOT / "apps/web-kmp/build/dist/wasmJs/productionExecutable"
         assert (web / "wordperch.js").is_file(), "Run :apps:web-kmp:verifyWebDistribution first."
         base = {"HOME": folder, "PATH": os.environ["PATH"], "LANG": "C.UTF-8"}
@@ -1212,9 +1216,21 @@ def run(screens=None, trial=False, compare=False, previous=None):
                    WORDPERCH_PLUGINS_DIR=str(tmp / "plugins"), WORDPERCH_WEB_DIR=str(web),
                    WORDPERCH_KEY_FILE=str(tmp / "key"), WORDPERCH_BIND_ADDRESS="127.0.0.1",
                    WORDPERCH_PORT=str(port), WORDPERCH_LOCAL_PORT=str(port),
-                   WORDPERCH_ALLOW_READER_ADMISSION="true", WORDPERCH_CONNECTOR_DEMO="1",
+                   WORDPERCH_ALLOW_READER_ADMISSION="true",
                    WORDPERCH_ALLOW_PRIVATE_HTTP="true", WORDPERCH_KAVITA_URL="http://127.0.0.1:%d" % books.server_port)
 
+        wp = WordPerch(port)
+        wp.origin = f"http://127.0.0.1:{port}"
+        try:
+            yield tmp, books, server, base, env, wp
+        finally:
+            books.shutdown()
+
+
+def run(screens=None, trial=False, compare=False, previous=None):
+    with fixture_server(compare=compare) as (tmp, books, server, base, env, wp):
+        connector = binary(tmp, "apps/connector", "wordperch-connector")
+        env["WORDPERCH_CONNECTOR_DEMO"] = "1"
         if compare:
             books.inferences = []
             env.update(WORDPERCH_MODEL_COMPARISON="true", WORDPERCH_LOCAL_OLLAMA_ORIGIN=env["WORDPERCH_KAVITA_URL"],
@@ -1223,13 +1239,8 @@ def run(screens=None, trial=False, compare=False, previous=None):
         if trial:
             env["WORDPERCH_PLAN_TRIAL"] = "1"
 
-        wp = WordPerch(port)
-        wp.origin = "http://127.0.0.1:%d" % port
         if previous:
-            try:
-                check_upgrade(previous, tmp, wp, base, env, server, connector)
-            finally:
-                books.shutdown()
+            check_upgrade(previous, tmp, wp, base, env, server, connector)
             return
 
         def admin(action):
@@ -1278,7 +1289,6 @@ def run(screens=None, trial=False, compare=False, previous=None):
                 check_accounts(wp, reader, screens, connector, base)
         finally:
             stop(process)
-            books.shutdown()
     print("Packaged trial passed • pair, decline, approve, disconnect, reject stale device, rollback")
 
 
