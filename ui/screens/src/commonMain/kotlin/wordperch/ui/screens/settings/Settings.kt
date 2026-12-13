@@ -617,7 +617,7 @@ fun SettingsScreen(model: AppModel) {
 }
 
 /** A private build may supply a local voice preview. Ordinary clients have no voice bridge. */
-val LocalVoicePreview = androidx.compose.runtime.staticCompositionLocalOf<(@Composable (WordPerchClient, String) -> Unit)?> { null }
+val LocalVoicePreview = androidx.compose.runtime.staticCompositionLocalOf<(@Composable (WordPerchClient, String, () -> Unit) -> Unit)?> { null }
 
 @Composable
 private fun ProviderSettings(model: AppModel, ui: SettingsUi, connectedAccounts: Boolean = false) {
@@ -648,7 +648,12 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
     val voice = LocalVoicePreview.current
     val voiceReader = (model.session as? Session.Reader)?.profile?.id
     if (voice != null && !features && !model.isTv && voiceReader != null) {
-        key(model.session, client) { voice(client, voiceReader) }
+        key(model.session, client) {
+            voice(client, voiceReader) {
+                model.settingsSection = null
+                model.tab("home")
+            }
+        }
         return
     }
     val display = model.session is Session.Display

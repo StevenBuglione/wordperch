@@ -116,6 +116,8 @@ On December 12, 2026, Codex CLI 0.177.3 rejected `thread/realtime/listVoices` on
 
 ## Live Kotlin voice preview
 
+**Exit voice preview** returns Home and ends the session, including during sign-in. **Stop** cancels a pending turn. Once a bookmark is verified, **Stop reply** ends feedback and keeps the bookmark. If a save was in flight and the result is unknown, check the book before trying again. [Offline controls and rollback](qualification.md#voice-preview-controls) cover a disposable sample only.
+
 On December 12, 2026 a consenting reader used their subscription with the existing local WordPerch Codex App Server integration. This test is independent of the direct text grant. It does not require an API key, use API fallback or access the live library. No first-party desktop price is assumed for this route.
 
 1. On the pinned NixOS desktop build the separate executable with `tools/dev/package-voice-preview`. It builds an opt-in alternate entry point for the same Kotlin/Wasm reader at `apps/web-kmp/build/voiceLab`. The standard distribution cannot start the voice host. The launcher depends on the checked-out sources, pinned Codex CLI, Bubblewrap, Chromium, system opener and packaged JDK, Python Playwright and speech synthesizer.

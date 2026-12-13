@@ -346,10 +346,16 @@ def wait(page, expression, seconds=12):
         raise VoiceStopped("Voice stopped")
 
 
-def exercise(page, fixture, client, mode, capture, interactive, *, ambiguous=False):
+def press(page, label):
+    # The KMP host presents controls through its accessibility tree. Follow the
+    # current button label through layout changes and send a real pointer click.
+    page.get_by_role("button", name=label, exact=True).click(force=True, timeout=4500)
+
+
+def exercise(page, fixture, client, mode, capture, interactive, *, ambiguous=False, interrupt=False):
     offline = mode == "offline"
     if not interactive:
-        page.mouse.click(185, 317)
+        press(page, "Try sample")
     wait(page, "wpVoice.phase === 'starting'", 120 if interactive else 5)
     wait(page, "!!wpVoice.offer", 30)
     offer = page.evaluate("wpVoice.offer")
@@ -524,6 +530,19 @@ def exercise(page, fixture, client, mode, capture, interactive, *, ambiguous=Fal
     require(page.evaluate("wpVoice.release()"), "Spoken reply changed")
     require(not page.evaluate("wpVoice.release()"), "Duplicate reply release")
     capture("speaking")
+    if interrupt:
+        require(offline and not page.evaluate("wpVoice.played"), "Missed the interruption window")
+        press(page, "Stop reply")
+        page.wait_for_function("wpVoice.phase==='closed' && wpVoice.account==='ending'", timeout=3000)
+        page.evaluate("wpVoice.event('complete'); wpVoice.event('bookmark')")
+        page.wait_for_timeout(500)
+        require(page.evaluate("!wpVoice.played && !wpVoice.offer && !wpVoice.release() && !wpVoice.commandText()"),
+                "An interrupted reply resumed")
+        require("Reply stopped" in page.locator("body").aria_snapshot(), "Missing saved state after interruption")
+        verify(*fixture)
+        capture("interrupted")
+        report("Interrupted verified feedback. No second write, audio restart or duplicate confirmation.")
+        return
     wait(page, "wpVoice.played", 23)
     report("Verified reply finished playing.")
     page.evaluate("wpVoice.event('complete')")
@@ -532,9 +551,11 @@ def exercise(page, fixture, client, mode, capture, interactive, *, ambiguous=Fal
     capture("saved")
 
 
-def run(mode, output, interactive=False, *, ambiguous=False):
+def run(mode, output, interactive=False, *, ambiguous=False, interrupt=False):
     from playwright.sync_api import sync_playwright
-    require(not ambiguous or mode == "offline", "Reply fixtures require an offline peer")
+    require(not (ambiguous or interrupt) or mode == "offline", "Reply fixtures require an offline peer")
+    require(not (ambiguous and interrupt), "Use one reply scenario at a time")
+    full = mode == "offline" and not ambiguous and not interrupt
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     os.umask(0o077)
     if output:
@@ -578,10 +599,11 @@ def run(mode, output, interactive=False, *, ambiguous=False):
         def open_preview(simulate=False):
             require(not simulate or mode == "offline", "Account simulation requires an isolated peer")
             url = wp.origin + "/reader/" + ("?simulate" if simulate else "") + "#/settings/intelligence"
-            if page.url == url:
-                page.reload()
-            else:
-                page.goto(url)
+            # Hash navigation after Exit keeps the closed bridge by design.
+            # Each synthetic restart needs a new document and user gesture.
+            if page.url.split("#", 1)[0] == url.split("#", 1)[0]:
+                page.goto("about:blank")
+            page.goto(url)
             page.bring_to_front()
             page.wait_for_function("window.wpVoice?.mounted", timeout=15000)
             page.wait_for_timeout(650)
@@ -602,12 +624,12 @@ def run(mode, output, interactive=False, *, ambiguous=False):
                     require(tab.evaluate("wpVoice.account==='available' && !wpVoice.linked() && !wpVoice.offer"),
                             "Account was linked without a user request")
                     tab.screenshot(path=str(output / ("voice-account-" + name + ".png")))
-                    tab.mouse.click(543, 323)
+                    press(tab, "Sign in with ChatGPT")
                     wait(tab, "wpVoice.account==='connecting'", 4)
                     require(tab.evaluate("wpVoice.linked()"), "Simulated login failed")
                     tab.wait_for_timeout(450)
                     tab.screenshot(path=str(output / ("voice-connected-" + name + ".png")))
-                    tab.mouse.click(772, 322)
+                    press(tab, "Sign out")
                     tab.wait_for_function("wpVoice.account==='ending'", timeout=3500)
                     tab.evaluate("wpVoice.ended(true)")
                     require(tab.evaluate("wpVoice.account==='ended' && !wpVoice.offer && wpVoice.phase==='closed'"),
@@ -617,7 +639,7 @@ def run(mode, output, interactive=False, *, ambiguous=False):
 
         def request_connection():
             if not interactive:
-                page.mouse.click(185, 312)
+                press(page, "Start practice" if page.evaluate("wpVoice.source") == "offline" else "Sign in with ChatGPT")
             wait(page, "wpVoice.account==='connecting'", 240 if interactive else 5)
             require(page.evaluate("wpVoice.phase==='ready' && !wpVoice.offer"), "Unexpected audio during sign-in")
 
@@ -630,9 +652,9 @@ def run(mode, output, interactive=False, *, ambiguous=False):
                 require(page.evaluate("wpVoice.account==='connected' && wpVoice.phase==='ready' && !wpVoice.offer"),
                         "Unexpected audio after sign-in")
 
-        def check_exit(y, confirmed):
+        def check_exit(label, confirmed):
             page.wait_for_timeout(250)
-            page.mouse.click(185, y)
+            press(page, label)
             page.wait_for_function("wpVoice.phase==='closed' && wpVoice.account==='ending'", timeout=3000)
             page.evaluate("ok=>wpVoice.ended(ok)", confirmed)
             require(page.evaluate("""ok=>!wpVoice.linked() && !wpVoice.offer && !wpVoice.commandText() &&
@@ -642,20 +664,27 @@ def run(mode, output, interactive=False, *, ambiguous=False):
         client = Client(online=mode != "offline")
         try:
             client.initialize()
-            if mode == "offline" and output and not ambiguous:
+            if full and output:
                 account_layouts()
-            open_preview(simulate=mode == "offline" and not ambiguous)
+            open_preview(simulate=full)
             capture("account")
             request_connection()
             capture("connecting")
-            if mode == "offline" and not ambiguous:
-                check_exit(317, True)
+            if full:
+                check_exit("Cancel", True)
                 capture("cancelled")
+                press(page, "Back to Home")
+                page.wait_for_function("!wpVoice.mounted", timeout=4000)
+                open_preview(simulate=True)
+                request_connection()
+                press(page, "Exit voice preview")
+                page.wait_for_function("!wpVoice.mounted && wpVoice.phase==='closed'", timeout=4000)
+                require(page.evaluate("!wpVoice.linked() && !wpVoice.offer"), "Exit accepted a stale login")
                 open_preview(simulate=True)
                 request_connection()
                 linked()
                 capture("connected")
-                check_exit(380, False)
+                check_exit("Sign out", False)
                 capture("signout-unconfirmed")
                 require(not actions, "Account transition started a voice operation")
                 report("Verified cancel, late completion rejection and unconfirmed sign-out without audio.")
@@ -664,7 +693,7 @@ def run(mode, output, interactive=False, *, ambiguous=False):
                 linked()
                 page.route(endpoint + "prepare", lambda route: route.fulfill(
                     status=403, content_type="application/json", body='{"code":"remote_provider_consent_required"}'), times=1)
-                page.mouse.click(185, 317)
+                press(page, "Try sample")
                 page.wait_for_function("wpVoice.phase==='closed'", timeout=5000)
                 require(actions == ["prepare"] and not page.evaluate("wpVoice.offer") and not mutations,
                         "Denied action reached audio or saved a bookmark")
@@ -673,10 +702,10 @@ def run(mode, output, interactive=False, *, ambiguous=False):
                 open_preview()
                 request_connection()
                 linked()
-                page.mouse.click(185, 317)
+                press(page, "Try sample")
                 wait(page, "wpVoice.phase === 'starting'")
                 page.wait_for_timeout(450)
-                page.mouse.click(185, 317)
+                press(page, "Stop")
                 page.wait_for_function("wpVoice.phase==='closed'", timeout=3000)
                 page.evaluate("wpVoice.event('bookmark')")
                 require(not mutations and not page.evaluate("wpVoice.offer"), "Action after stop")
@@ -703,7 +732,7 @@ def run(mode, output, interactive=False, *, ambiguous=False):
             linked()
             capture("ready")
             try:
-                exercise(page, fixture, client, mode, capture, interactive, ambiguous=ambiguous)
+                exercise(page, fixture, client, mode, capture, interactive, ambiguous=ambiguous, interrupt=interrupt)
             except UnverifiedReply:
                 if ambiguous:
                     require(page.evaluate("wpVoice.conflict") == (ambiguous == "conflict"), "Wrong rejection reason")
@@ -752,12 +781,13 @@ def run(mode, output, interactive=False, *, ambiguous=False):
 
 
 if __name__ == "__main__":
-    options = {"--offline":"offline", "--offline-unconfirmed":"offline", "--offline-incomplete":"offline",
+    options = {"--offline":"offline", "--offline-interrupt":"offline", "--offline-unconfirmed":"offline", "--offline-incomplete":"offline",
                "--offline-conflict":"offline", "--live-bookmark":"sample", "--try-sample":"sample", "--try-voice":"mic"}
     require(len(sys.argv) in (2, 3) and sys.argv[1] in options, "Choose a supported voice check")
     try:
         run(options[sys.argv[1]], Path(sys.argv[2]) if len(sys.argv)==3 else None,
-            sys.argv[1].startswith("--try-"), ambiguous={"--offline-unconfirmed": "question",
+            sys.argv[1].startswith("--try-"), interrupt=sys.argv[1] == "--offline-interrupt",
+            ambiguous={"--offline-unconfirmed": "question",
                 "--offline-conflict": "conflict", "--offline-incomplete": "incomplete"}.get(sys.argv[1]))
     except UnverifiedReply:
         report("Bookmark saved. Spoken confirmation wording unverified.")

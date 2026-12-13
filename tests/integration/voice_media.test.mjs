@@ -12,6 +12,7 @@ const reply = 'Your bookmark is saved.';
 async function fixture() {
     const origin = 'http://127.0.0.1:8000';
     const window = {};
+    let peer;
     const events = [];
     const calls = [];
     const channel = {close() { calls.push('channel closed'); }};
@@ -42,6 +43,7 @@ async function fixture() {
             disconnect() { calls.push('gate disconnected'); }
         },
         RTCPeerConnection: class {
+            constructor() { peer = this; }
             iceGatheringState = 'complete';
             localDescription = {sdp: 'offline'};
             createDataChannel() { return channel; }
@@ -65,6 +67,7 @@ async function fixture() {
     send({type: 'session.started'});
     return {
         voice, calls, events, send,
+        connection(state) { peer.connectionState = state; peer.onconnectionstatechange(); },
         turn: (role, transcript) => send({type: 'turn.done', turn: {role, transcript}}),
         quiet() { now += 700; },
         hide() { document.hidden = true; listeners.visibilitychange(); }
@@ -128,4 +131,44 @@ test('interrupting spoken feedback silences the gate and ignores queued data', a
     assert.equal(events.filter(([name]) => name === 'speaking').length, 1);
     assert.deepEqual(calls, ['begin', 'release', 'gate disconnected', 'stop', 'track stopped',
         'channel closed', 'peer closed', 'context closed']);
+});
+
+test('transport changes and tool proposals terminate the turn before any write', async () => {
+    for (const signal of ['disconnected', 'failed', 'session.started', 'session.ended', 'error',
+        'tool.call', 'function_call', 'response.function_call_arguments.done']) {
+        const {voice, events, turn, connection, send} = await fixture();
+        voice.event('listening');
+        turn('user', command);
+        if (signal === 'disconnected' || signal === 'failed') connection(signal);
+        else send({type:signal, name:'bookmark', arguments:command});
+        connection('connected');
+        send({type:'session.started'});
+        voice.event('bookmark');
+        assert.equal(voice.phase, 'closed', signal);
+        assert.equal(voice.input, '');
+        assert.equal(voice.ready, false);
+        assert.equal(voice.linked(), false);
+        assert.equal(voice.start(() => true, () => {}), false);
+        assert.equal(events.filter(([e]) => e === 'failed').length, 1);
+        assert.equal(events.filter(([e]) => e === 'bookmark').length, 0);
+    }
+});
+
+test('leaving during save discards a late receipt and cannot restart audio', async () => {
+    const {voice, calls, events, turn, quiet} = await fixture();
+    voice.event('listening');
+    turn('user', command);
+    voice.event('bookmark');
+    voice.detach();
+    voice.saved();
+    voice.event('complete');
+    turn('assistant', reply);
+    quiet();
+    assert.equal(voice.reply(), false);
+    assert.equal(voice.release(), false);
+    assert.equal(voice.mounted, false);
+    assert.equal(voice.offer, '');
+    assert.equal(events.filter(([e]) => e === 'bookmark').length, 1);
+    assert.equal(events.filter(([e]) => e === 'complete').length, 0);
+    assert.equal(calls.filter(c => c === 'peer closed').length, 1);
 });

@@ -42,7 +42,7 @@ fun main() {
     require(eligible())
     startWordPerchWeb { content ->
         ComposeViewport("app") {
-            CompositionLocalProvider(LocalVoicePreview provides { client, reader -> VoiceSample(client, reader) }) { content() }
+            CompositionLocalProvider(LocalVoicePreview provides { client, reader, exit -> VoiceSample(client, reader, exit) }) { content() }
         }
     }
 }
@@ -50,7 +50,7 @@ fun main() {
 private fun eligible(): Boolean = js("""window === top && location.origin === window.wpVoice?.origin && location.hostname === '127.0.0.1'""")
 private fun sampleId(): String = js("window.wpVoice.book")
 private fun source(): String = js("window.wpVoice.source")
-private fun start(verify: (String) -> Boolean, onEvent: (String, String) -> Unit): Unit =
+private fun start(verify: (String) -> Boolean, onEvent: (String, String) -> Unit): Boolean =
     js("window.wpVoice.start(verify, onEvent)")
 private fun observe(listener: (String) -> Unit): Unit = js("window.wpVoice.observe(listener)")
 private fun connect(): Unit = js("window.wpVoice.connect()")
@@ -64,7 +64,7 @@ private enum class Phase { READY, STARTING, LISTENING, SAVING, REPLY, SPEAKING, 
 /** Only the disposable book in the launcher's fresh database can be changed. The audio
  * transport never receives book content, reader identity, locations, cookies or app authority. */
 @Composable
-private fun VoiceSample(client: WordPerchClient, reader: String) {
+private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Unit) {
     val book = remember { sampleId().also { require(Regex("[0-9a-f-]{36}").matches(it)) } }
     val mode = remember { source() }
     val practice = mode == "offline"
@@ -75,6 +75,8 @@ private fun VoiceSample(client: WordPerchClient, reader: String) {
     }
     var phase by remember { mutableStateOf(Phase.READY) }
     var saved by remember { mutableStateOf(false) }
+    var pendingReceipt by remember { mutableStateOf(false) }
+    var interrupted by remember { mutableStateOf(false) }
     val active = phase in setOf(Phase.STARTING, Phase.LISTENING, Phase.SAVING, Phase.REPLY, Phase.SPEAKING)
     fun closeTurn() {
         turn.stop()
@@ -84,6 +86,11 @@ private fun VoiceSample(client: WordPerchClient, reader: String) {
         phase = next
         stop()
         closeTurn()
+    }
+    fun leave() {
+        // Exit never waits for the network or the spoken acknowledgment.
+        end(Phase.STOPPED)
+        exit()
     }
     DisposableEffect(client) {
         observe { account = it }
@@ -109,7 +116,7 @@ private fun VoiceSample(client: WordPerchClient, reader: String) {
     fun begin() {
         if (phase != Phase.READY || !bookmarkAvailable()) return
         phase = Phase.STARTING
-        start({ phase == Phase.REPLY && turn.acceptsReply(it) }) { event, command ->
+        val accepted = start({ phase == Phase.REPLY && turn.acceptsReply(it) }) { event, command ->
             when {
                 event == "preparing" && phase == Phase.STARTING -> scope.launch {
                     try {
@@ -122,9 +129,11 @@ private fun VoiceSample(client: WordPerchClient, reader: String) {
                 event == "listening" && phase == Phase.STARTING -> phase = Phase.LISTENING
                 event == "bookmark" && phase == Phase.LISTENING -> {
                     phase = Phase.SAVING
+                    pendingReceipt = true
                     scope.launch {
                         try {
                             check(bookmarkAvailable() && turn.save(command))
+                            pendingReceipt = false
                             saved = true
                             if (phase == Phase.SAVING) {
                                 phase = Phase.REPLY
@@ -140,6 +149,7 @@ private fun VoiceSample(client: WordPerchClient, reader: String) {
                 event == "failed" && phase !in setOf(Phase.STOPPED, Phase.COMPLETE) -> end(Phase.FAILED)
             }
         }
+        if (!accepted) end(Phase.FAILED)
     }
     val c = wp.colors
     val tone = c.position
@@ -182,6 +192,7 @@ private fun VoiceSample(client: WordPerchClient, reader: String) {
                 WpText(title, 19f, c.text1, weight = FontWeight.SemiBold)
                 WpText(status, 14f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
+            WpIconButton(WpIcons.x, "Exit voice preview", ::leave)
         }
         WpText(when (phase) {
             Phase.READY -> when {
@@ -197,7 +208,11 @@ private fun VoiceSample(client: WordPerchClient, reader: String) {
             Phase.REPLY -> "Bookmark saved • Checking reply…"
             Phase.SPEAKING -> "Bookmark saved • Playing reply"
             Phase.COMPLETE -> "Bookmark saved in The Lantern"
-            Phase.STOPPED -> if (saved) "Voice stopped • Bookmark saved" else "Voice stopped"
+            Phase.STOPPED -> when {
+                interrupted -> "Reply stopped • Bookmark saved"
+                pendingReceipt -> "Voice stopped • Save unconfirmed"
+                else -> "Voice stopped"
+            }
             Phase.FAILED -> if (saved) "Bookmark saved in The Lantern" else "Session ended without a verified bookmark."
         }, 18f, c.text1, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.32f)
         WpText(when {
@@ -208,6 +223,8 @@ private fun VoiceSample(client: WordPerchClient, reader: String) {
             idle && account in setOf("ended", "ending") -> "No audio request was made. You can close this preview."
             idle && !connected && practice -> "Practice connecting, saving your place and signing out. No account or microphone needed."
             idle && !connected -> "Sign in for one voice session. Starting voice may use your plan or credits. Your library stays private."
+            pendingReceipt && !active -> "The save may have finished. Check your bookmarks before trying again. Nothing will be retried."
+            interrupted -> "Your bookmark is in The Lantern. No more audio will play."
             phase == Phase.FAILED && saved -> "WordPerch checked your bookmark. We couldn’t verify the spoken reply. No need to repeat the command."
             phase == Phase.FAILED -> "The sample has ended. No automatic retry was made."
             phase == Phase.STOPPED -> "The voice session ended. The sample book closes with this preview."
@@ -241,7 +258,21 @@ private fun VoiceSample(client: WordPerchClient, reader: String) {
                 }
             }
         }
-        if (active) WpButton(if (practice) "Stop" else "Stop and sign out", { end(Phase.STOPPED) },
-            Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = WpIcons.x)
+        if (active) {
+            val replying = phase == Phase.REPLY || phase == Phase.SPEAKING
+            val label = when {
+                replying -> "Stop reply"
+                practice -> "Stop"
+                else -> "Stop and sign out"
+            }
+            WpButton(label, {
+                // Permission ends with this one turn. Interrupting a reply never
+                // rolls back the verified bookmark or opens a new listening window.
+                interrupted = saved
+                end(Phase.STOPPED)
+            }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = if (replying) WpIcons.pause else WpIcons.x)
+        }
+        if (account in setOf("ended", "unknown")) WpButton("Back to Home", ::leave,
+            Modifier.fillMaxWidth(), icon = WpIcons.bookOpen)
     }
 }

@@ -124,7 +124,7 @@ tools/dev/gradlew :apps:connector:distZip :apps:connector:testClasses
 python3 -I tests/integration/intelligence_demo.py --trial --upgrade-from "$PREVIOUS_CHECKOUT"
 apps/connector/build/reader-preview/python/bin/python3 -I tests/integration/personal_review.py --notes
 node --test tests/integration/voice_media.test.mjs tests/integration/voice_reply.test.mjs
-for mode in offline offline-conflict offline-incomplete offline-unconfirmed
+for mode in offline offline-interrupt offline-conflict offline-incomplete offline-unconfirmed
 do
     apps/web-kmp/build/voiceLab/desktop/python/bin/python3 -I tools/dev/codex_voice_lab.py "--$mode" || exit 1
 done
@@ -135,6 +135,21 @@ Set `PREVIOUS_CHECKOUT` to the earlier checkout path. Put the JDK, Secret Servic
 The upgrade test starts the old packages on loopback, retains the library across replacement, verifies an independently approved simulated request, then restores a verified snapshot into a third directory. The original reader session and both interrupted pairings must be unusable after recovery. The flashcard keeps its contents and schedule and gets a new review ID to fence out pre-restore grades. A marker from the connector's synthetic vault must never appear in the server log, database or backup.
 
 The voice checks pair the Kotlin reader with an offline WebRTC peer. The local tone exercises playback without recording a person. In addition to IQ-19, reject input outside the listening window, contradictory late transcripts and repeated release attempts. Stop or hide the page during playback and check that no queued event restores a command or resumes the audio.
+
+### Voice preview controls
+
+On December 13, 2026, the separate Kotlin/Wasm preview ran over loopback HTTP on Linux with Chromium 156, Codex App Server 0.177.3 in an empty offline profile, synthetic input and a local WebRTC reply tone. No microphone, provider call, book from an existing library or paid account was used.
+
+| Interaction | Verified result |
+| --- | --- |
+| Sign in, cancel, exit and return | A simulated browser return after exit could neither reconnect nor start audio. Returning Home unmounted the media controller. A new preview required a new document and explicit activation. |
+| Stop during preparation | The pending one-use grant was cancelled. A denied grant produced no media offer or write. |
+| Stop reply after the save | The reader interrupted playback, kept one verified bookmark and rejected late events. A dropped commit response recovered through one read-only receipt. |
+| Lost connection, conflicting feedback or unsupported tool call | The controller refused a reconnect in the same turn. Ambiguous, incomplete and contradictory replies stayed muted. The interruption and ordinary success runs both restarted in production mode and confirmed the bookmark survived while all preview routes returned 404. |
+
+The only action is a bookmark at the reviewed location in the disposable book. A live sample needs separate approval and a managed Codex session. It can use plan allowance. Never fall back to API billing or a text grant. The audio service receives a synthetic command and a confirmation after verification. Keep reader identifiers, book text, operation IDs and credentials off the media channel.
+
+Only the Linux desktop preview includes this controller. Phone, landscape and tablet browser sizes exercise layout on that desktop. Public web, Android, iOS, iPadOS and TV have no voice action route. Keep them disabled pending device-specific consent, remote session revocation, privacy, billing and audio evidence. For rollback close the preview, verify logout or report it as unconfirmed, and run the ordinary server and web artifacts without the preview flag. Never restore a database to undo a voice turn.
 
 ## Rollout and rollback
 

@@ -43,12 +43,13 @@
         },
         start(verify, listener) {
             if (probe.phase !== 'ready' || probe.account !== 'connected' || document.hidden ||
-                !navigator.userActivation.isActive) return;
+                !observer || !navigator.userActivation.isActive) return false;
             callback = listener;
             checkReply = verify;
             probe.phase = 'checking';
             deadline = setTimeout(fail, 75000);
             callback('preparing', '');
+            return true;
         },
         permitted() {
             if (probe.phase !== 'checking' || document.hidden) return fail();
@@ -63,6 +64,7 @@
         close() {
             if (probe.phase === 'closed') return;
             probe.phase = 'closed';
+            probe.ready = probe.handoff = probe.sampleEnded = false;
             account('ending');
             probe.input = probe.partial = probe.offer = probe.output = probe.finished = '';
             clearTimeout(timer);
@@ -173,6 +175,7 @@
     async function connect() {
         context = new AudioContext({sampleRate:48000});
         await context.resume();
+        if (probe.phase !== 'starting') return;
         const module = URL.createObjectURL(new Blob([processor], {type:'text/javascript'}));
         try { await context.audioWorklet.addModule(module); }
         finally { URL.revokeObjectURL(module); }
@@ -196,13 +199,15 @@
             context.createMediaStreamSource(mic).connect(out);
         } else {
             samplePlayer = context.createBufferSource();
-            samplePlayer.buffer = await context.decodeAudioData(Uint8Array.from(atob(sample), c => c.charCodeAt(0)).buffer);
+            const data = await context.decodeAudioData(Uint8Array.from(atob(sample), c => c.charCodeAt(0)).buffer);
+            if (probe.phase !== 'starting') return;
+            samplePlayer.buffer = data;
             samplePlayer.connect(out);
         }
         if (probe.phase !== 'starting' || document.hidden) { stopInput(); return fail(); }
         peer = new RTCPeerConnection({iceServers:[]});
         channel = peer.createDataChannel('oai-events');
-        channel.onclose = fail;
+        channel.onclose = channel.onerror = fail;
         peer.onconnectionstatechange = () => {
             if (['closed','disconnected','failed'].includes(peer.connectionState)) fail();
         };
@@ -240,7 +245,14 @@
             try { msg = JSON.parse(e.data); }
             catch (_) { return fail(); }
             if (!msg || typeof msg.type !== 'string') return fail();
-            if (msg.type === 'session.started') probe.ready = true;
+            // A transport reconnect needs a fresh user action and a new grant.
+            // Neither a tool proposal nor another session can continue this turn.
+            if (msg.type === 'session.started') {
+                if (probe.ready || probe.phase !== 'starting') return fail();
+                probe.ready = true;
+            }
+            if (msg.type === 'error' || msg.type === 'session.ended' || msg.type === 'tool.call' ||
+                msg.type === 'function_call' || msg.type === 'response.function_call_arguments.done') return fail();
             if (msg.type === 'input_transcript.added') {
                 if (typeof msg.item?.text !== 'string' || probe.input || probe.phase !== 'listening') return fail();
                 probe.partial += msg.item.text;
