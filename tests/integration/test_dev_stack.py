@@ -25,6 +25,14 @@ class DevStackPortTest(unittest.TestCase):
         # The Playground preview and the personal desktop package use 18792.
         self.assertNotIn('"18792"', source)
 
+    def test_contributor_guide_points_development_at_the_dev_port(self):
+        guide = (ROOT / "docs/contributing/README.md").read_text()
+        # 18790 may be named as the household's port, never as a development address or tunnel.
+        for household in ("127.0.0.1:18790", "localhost:18790", "tcp:18790"):
+            self.assertNotIn(household, guide)
+        self.assertIn("http://127.0.0.1:18791/reader/", guide)
+        self.assertIn("reverse tcp:18791 tcp:18791", guide)
+
     def test_refuses_household_port_when_household_is_configured(self):
         port_problem = self.stack["port_problem"]
         household = self.stack["HOUSEHOLD_PORT"]

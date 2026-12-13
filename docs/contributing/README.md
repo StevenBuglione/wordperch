@@ -46,7 +46,7 @@ To use an existing Kavita server, set `WORDPERCH_DEV_KAVITA` to its origin befor
 ### Choose a client
 
 - **Web** · Kotlin/Wasm runs the shared screens at `/reader/`. Setup and administration live at `#/setup` and `#/admin`. Rebuild with `./gradlew :apps:web-kmp:verifyWebDistribution` and reload. The server reads `apps/web-kmp/build/dist/wasmJs/productionExecutable`. Verify routing, offline behavior and keyboard interaction in a browser.
-- **Android** · Set `ANDROID_HOME` to an SDK with platforms 37.1 and 37.2 and build tools 36.0.0. Run `./gradlew :apps:android:assembleDebug` for phone, tablet and TV. Use `adb reverse tcp:18790 tcp:18790` for a connected development device.
+- **Android** · Set `ANDROID_HOME` to an SDK with platforms 37.1 and 37.2 and build tools 36.0.0. Run `./gradlew :apps:android:assembleDebug` for phone, tablet and TV. Use `adb -s <serial> reverse tcp:18791 tcp:18791` for a connected development device, which leaves the household TV's 18790 tunnel alone.
 - **iPhone and iPad** · On macOS, run `xcodegen` in `apps/ios` and build the `WordPerch` scheme in Xcode. The UI tests use `TEST_RUNNER_WP_SERVER` and `TEST_RUNNER_WP_KEY` with a disposable account.
 - **Desktop Playground** · [Run a preview or render the screen matrix](../tv-redesign/ux-lockdown-handoff.md). This is a development tool. The desktop reading client is the web app.
 
