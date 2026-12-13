@@ -234,6 +234,20 @@ class WordPerchClient(
     suspend fun planTrial(input: TrialRequest): DemoResult = http.post("api/v2/intelligence/plan-trial") {
         mutation(); contentType(ContentType.Application.Json); setBody(input)
     }.ok()
+    private fun companionPath(display: Boolean) = if (display) "api/v2/display/intelligence/companion" else "api/v2/intelligence/companion"
+    suspend fun requestCompanion(display: Boolean, operation: String): CompanionHandoff = http.post(companionPath(display)) {
+        mutation(); contentType(ContentType.Application.Json); setBody(CompanionRequest(operation))
+    }.ok()
+    suspend fun companionStatus(display: Boolean, operation: String): CompanionHandoff =
+        http.get("${companionPath(display)}/$operation").ok()
+    suspend fun stopCompanion(display: Boolean, operation: String): CompanionHandoff =
+        http.post("${companionPath(display)}/$operation/cancel") { mutation() }.ok()
+    suspend fun reviewCompanion(input: CompanionReview) {
+        http.post("api/v2/intelligence/companion/review") {
+            mutation(); contentType(ContentType.Application.Json); setBody(input)
+        }.ok<Unit>()
+    }
+
     suspend fun demo(input: DemoRequest): DemoResult = http.post("api/v2/intelligence/demo") {
         mutation(); contentType(ContentType.Application.Json); setBody(input)
     }.ok()

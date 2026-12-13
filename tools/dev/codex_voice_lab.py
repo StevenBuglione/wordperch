@@ -256,7 +256,8 @@ class Client:
 
 
 @contextmanager
-def library(voice=False, *, paired=False, highlight=False, notes=False, after_disable=None):
+def library(voice=False, *, paired=False, highlight=False, notes=False, companion=False, after_disable=None):
+    require(not companion or paired, "Companion requires a paired preview")
     require(sum((voice, paired, highlight, notes)) <= 1, "Keep voice, practice and plan trials separate")
     with tempfile.TemporaryDirectory() as folder, demo.ThreadingHTTPServer(("127.0.0.1",0),demo.Books) as books:
         tmp = Path(folder)
@@ -281,6 +282,8 @@ def library(voice=False, *, paired=False, highlight=False, notes=False, after_di
             env.update(WORDPERCH_CONNECTOR_DEMO="1", WORDPERCH_HIGHLIGHT_PRACTICE="1")
         if notes:
             env.update(WORDPERCH_CONNECTOR_DEMO="1", WORDPERCH_NOTES_TRIAL="1")
+        if companion:
+            env.update(WORDPERCH_COMPANION_PRACTICE="1")
         if paired:
             env.update(WORDPERCH_CONNECTOR_DEMO="1", WORDPERCH_PLAN_TRIAL="1")
         def admin(action):

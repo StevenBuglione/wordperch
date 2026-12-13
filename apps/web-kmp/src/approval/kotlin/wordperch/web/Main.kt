@@ -26,6 +26,7 @@ import wordperch.ui.tokens.Device
 // server configuration, browser credential, session, or provider SDK.
 private fun model(): String = js("window.wpReview.model")
 private fun passage(): String = js("window.wpReview.passage")
+private fun requester(): String = js("window.wpReview.requester || ''")
 private fun live(): Boolean = js("window.wpReview.live")
 private fun ready(): Unit = js("""{
     document.title = "Review request · WordPerch Personal";
@@ -39,17 +40,18 @@ fun main() {
     val label = model()
     val text = passage()
     val real = live()
+    val target = requester()
     ComposeViewport("app") {
         if (rememberKitFontsLoaded()) {
             CompositionLocalProvider(LocalFocusVisible provides true) {
-                WpTheme(Device.PHONE) { Review(label, text, real) }
+                WpTheme(Device.PHONE) { Review(label, text, real, target) }
             }
         }
     }
 }
 
 @Composable
-private fun Review(label: String, text: String, real: Boolean) {
+private fun Review(label: String, text: String, real: Boolean, target: String) {
     val c = wp.colors
     val cancel = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -69,7 +71,7 @@ private fun Review(label: String, text: String, real: Boolean) {
                     WpIconView(WpIcons.shieldCheck, 19f, c.position)
                     WpText("WordPerch Personal", 15f, c.position, weight = FontWeight.SemiBold)
                 }
-                WpText(if (real) "Explain with ChatGPT?" else "Practice an explanation?", 27f, c.text1,
+                WpText(if (target.isNotEmpty()) "Match $target" else if (real) "Explain with ChatGPT?" else "Practice an explanation?", 27f, c.text1,
                     Modifier.semantics { heading() }, weight = FontWeight.Bold, lineHeight = 1.12f)
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.control)
                     .padding(if (wide) 13.dp else 18.dp),
@@ -87,7 +89,8 @@ private fun Review(label: String, text: String, real: Boolean) {
                 WpText(if (real) "OpenAI receives this sample and an instruction to explain it. One request uses your plan or credits, even if you leave before it finishes."
                     else "Only this sample will be used. No account, network provider or credits are involved.",
                     15f, c.text2, lineHeight = 1.4f)
-                WpText("The answer returns to this reader. Your books and notes stay private.", 14f, c.text2, lineHeight = 1.38f)
+                WpText(if (target.isNotEmpty()) "Check the code on the requesting screen. Only that screen receives the answer."
+                    else "The answer returns to this reader. Your books and notes stay private.", 14f, c.text2, lineHeight = 1.38f)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 WpButton("Cancel", { decide(false) }, Modifier.weight(1f).focusRequester(cancel),

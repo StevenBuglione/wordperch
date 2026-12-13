@@ -466,11 +466,125 @@ def exercise_notes(browser, mode, folder, *, models=False):
         print("Notes model selection passed •" if models else "Notes highlight passed •", mode, flush=True)
 
 
+def exercise_companion(browser, mode, folder):
+    """A paired TV or a second reader can ask for only the synthetic, free sample."""
+    with preview(browser, False, companion=True) as (page, host, wp, reader, device, bridge):
+        page.wait_for_timeout(2100)
+        with page.expect_response(bridge + "/account") as connected:
+            page.mouse.click(645, 252)
+        assert reader_approval.starts_companion(connected.value, bridge)
+        page.wait_for_timeout(1200)
+        assert not wp.request("me/intelligence", session=reader)[0].get("companionPractice")
+        remote = mode in ("reader", "cancel", "leave", "close")
+        screen = "Reader" if remote else "TV"
+        base = ("" if remote else "display/") + "intelligence/companion"
+        if remote:
+            phone, second = reader_approval.companion_reader(browser, host, wp, reader, device)
+            requester = second
+            phone.wait_for_timeout(1500)
+            capture(phone, folder, "reader-start")
+            with phone.expect_response("**/api/v2/" + base) as started:
+                phone.mouse.click(200, 296)
+            assert started.value.ok
+            handoff = started.value.json()
+            capture(phone, folder, "reader-code")
+        else:
+            _, second = wp.request("auth/kavita", body={"key":"synthetic-reader"})
+            pair = wp.request("pairings", body={"name": "Fixture TV"}, status=201)[0]
+            wp.request(f"pairings/{pair['id']}/approve", body={"code":pair["code"]}, session=reader, status=204)
+            _, requester = wp.request(f"pairings/{pair['id']}/exchange", body={"proof":pair["proof"]})
+            assert wp.request("display/intelligence", session=requester)[0]["companionPractice"]
+            # The display cannot submit a passage or nominate a plan/model.
+            for field in ("model", "passage", "provider", "device"):
+                wp.request(base, session=requester, body={"operation":str(uuid4()), field:"refuse"}, status=400)
+            handoff = wp.request(base, session=requester, body={"operation":str(uuid4())})[0]
+        assert set(handoff) <= {"operation", "target", "code", "status", "answer"}
+        assert handoff["target"] == screen and len(handoff["code"]) == 6
+        operation = handoff["operation"]
+        path = base + "/" + operation
+        wp.request("intelligence/companion/" + operation, session=reader, status=409)
+        wp.request("intelligence/companion/review", body={"operation":operation, "code":handoff["code"]},
+                   session=second, status=409)
+        page.bring_to_front()
+        page.wait_for_timeout(2300)
+        capture(page, folder, screen + "-offer")
+        with page.expect_response("**/api/v2/intelligence/companion/review") as accepted:
+            page.mouse.click(608, 396)
+        assert accepted.value.status == 204
+        assert accepted.value.request.post_data_json["operation"] == operation
+        line = host.receive()
+        assert line.startswith("REVIEW ")
+        review = json.loads(line[7:])
+        assert review["requester"] == screen + " " + handoff["code"] and not review["live"]
+        assert not pending(wp, reader, device, dict(review, requester="TV 000000"))
+        assert not pending(wp, reader, device, {k:v for k,v in review.items() if k != "requester"})
+        assert not wp.request("me/intelligence/devices", session=second)[0]
+        assert review["passage"] == PASSAGE
+        assert pending(wp, reader, device, review)
+
+        @contextmanager
+        def interact(browser, request, live, highlight=False):
+            assert not live and not highlight
+            with review_window(browser, request, live) as prompt:
+                capture(prompt, folder, screen + "-confirm")
+                if mode in ("cancel", "leave"):
+                    phone.bring_to_front()
+                    with phone.expect_response("**/api/v2/" + path + "/cancel") as cancelled:
+                        if mode == "cancel":
+                            phone.mouse.click(200, 277)
+                        else:
+                            phone.mouse.click(28, 30)
+                    assert cancelled.value.ok
+                    assert not pending(wp, reader, device, review)
+                elif mode == "close":
+                    phone.close()
+                    assert not pending(wp, reader, device, review)
+                elif mode == "revoke":
+                    wp.request("display", session=requester, method="DELETE", status=204)
+                    assert not pending(wp, reader, device, review)
+                elif mode == "decline":
+                    prompt.keyboard.press("Enter")
+                else:
+                    prompt.mouse.click(340, 534)
+                    prompt.wait_for_timeout(300)
+                    assert prompt.evaluate("window.wpReview.decision") is True
+                yield prompt
+
+        with patch.object(reader_approval, "review_window", interact):
+            reader_approval.prompt(browser, page, host, wp, reader, device, review)
+        stage = host.receive()
+        assert stage in ("STOPPED", "FINISHED")
+        page.wait_for_timeout(2300)
+        capture(page, folder, screen + "-owner-" + mode)
+        owner = wp.request("me/intelligence/devices", session=reader)[0][0]
+        assert not owner["trial"].get("answer") and not (owner.get("handoff") or {}).get("answer")
+        if mode in ("revoke", "close"):
+            wp.request(path, session=requester, status=401)
+        else:
+            result = wp.request(path, session=requester)[0]
+            assert set(result) <= {"operation", "target", "code", "status", "answer"}
+            if mode in ("allow", "reader"):
+                assert result["status"] == "completed"
+                assert review["model"] == "Sample A"
+                assert result["answer"] == "Mara left Jory with the iron key by the river."
+            else:
+                assert result["status"] in ("declined", "cancelled") and not result.get("answer")
+        assert not wp.request("me/intelligence/usage", session=reader)[0]
+        if mode != "close":
+            assert not wp.request("me/intelligence/devices", session=second)[0]
+        if remote:
+            if not phone.is_closed():
+                capture(phone, folder, "reader-" + mode)
+            phone.context.close()
+        print("Companion sample passed •", screen, mode, flush=True)
+
+
 if __name__ == "__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screens",type=Path)
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--highlight", action="store_true")
+    group.add_argument("--companion", action="store_true")
     group.add_argument("--notes", action="store_true")
     parser.add_argument("--case")
     args=parser.parse_args()
@@ -483,10 +597,14 @@ if __name__ == "__main__":
         try:
             check_usage_link(browser, args.notes)
             cases = ["allow","decline","cancel","leave"] if args.highlight or args.notes else ["allow","decline","escape","close","cancel","revoke"]
+            if args.companion:
+                cases = ["allow", "reader", "decline", "cancel", "leave", "revoke", "close"]
             if args.case and args.case not in cases:
                 parser.error("Choose one of " + ", ".join(cases))
             for mode in ([args.case] if args.case else cases):
-                if args.highlight or args.notes:
+                if args.companion:
+                    exercise_companion(browser, mode, args.screens)
+                elif args.highlight or args.notes:
                     exercise_notes(browser, mode, args.screens, models=args.notes)
                 else:
                     exercise(browser, mode, args.screens)

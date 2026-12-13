@@ -38,7 +38,7 @@ CONFIRM = """args => {
         decision = allow;
     };
     window.wpReview = Object.seal({
-        ready: false, model: args.model, passage: args.passage, live: args.live,
+        ready: false, model: args.model, passage: args.passage, live: args.live, requester: args.requester || "",
         decide: choose, get decision() { return decision; }
     });
     addEventListener('keydown', e => {
@@ -56,7 +56,12 @@ CONFIRM = """args => {
 def validate(review, live, highlight=False):
     if highlight:
         require(not live and review.get("model") == "Practice reader", "Highlight practice cannot access a paid model")
-    require(set(review) == {"id", "model", "passage", "live", "expires"} and
+    keys = {"id", "model", "passage", "live", "expires"}
+    if "requester" in review:
+        require(not live and not highlight and isinstance(review["requester"], str) and
+                re.fullmatch(r"(TV|Reader) [0-9]{6}", review["requester"]), "Invalid requesting screen")
+        keys.add("requester")
+    require(set(review) == keys and
             review["live"] is live and review["passage"] == (HIGHLIGHT if highlight else PASSAGE) and
             type(review["expires"]) is int and time.time() < review["expires"] <= time.time() + 90 and
             re.fullmatch(r"[A-Za-z0-9_-]{43}", review["id"]) and
@@ -90,6 +95,7 @@ def review_window(browser, review, live, highlight=False):
         context.route("**/*", asset)
         dialog = context.new_page()
         params = {k:review[k] for k in ("model", "passage", "live", "expires")}
+        params["requester"] = review.get("requester", "")
         dialog.add_init_script("(" + CONFIRM + ")(" + json.dumps(dict(params, origin=WINDOW)) + ")")
         dialog.goto(WINDOW, timeout=9000)
         dialog.bring_to_front()
@@ -184,9 +190,10 @@ def enable_usage_link(page, settings, *, notebook=None):
 
 
 @contextmanager
-def preview(browser, live, highlight=False, *, notes=False, after_disable=None):
+def preview(browser, live, highlight=False, *, notes=False, companion=False, after_disable=None):
+    require(not companion or not (live or highlight or notes), "Companion preview requires standalone practice")
     require(not (highlight and (live or notes)), "Separate practice and plan previews")
-    with library(paired=not (highlight or notes), highlight=highlight, notes=notes,
+    with library(paired=not (highlight or notes), highlight=highlight, notes=notes, companion=companion,
                  after_disable=after_disable) as (wp, reader, book):
         host = Host(wp.origin, live, highlight, notes)
         context = browser.new_context(service_workers="block", viewport={"width":1194, "height":834})
@@ -234,6 +241,12 @@ def pending(wp, reader, device, review):
     if len(rows) != 1 or rows[0]["id"] != device:
         return False
     task = rows[0].get("trial") or {}
+    handoff = rows[0].get("handoff")
+    if handoff or "requester" in review:
+        if not handoff or handoff.get("status") != "pending" or handoff.get("operation") != task.get("operation"):
+            return False
+        if review.get("requester") != f"{handoff.get('target')} {handoff.get('code')}":
+            return False
     return task.get("status") == "pending" and task.get("model") == review["model"]
 
 
@@ -242,6 +255,8 @@ def prompt(browser, page, host, wp, reader, device, review):
     approved = False
     try:
         expected = wp.origin + ("/reader/#/notebook" if host.highlight or host.notes else "/reader/#/settings/intelligence")
+        if "requester" in review:
+            require(not host.notes and pending(wp, reader, device, review), "Request ended or changed")
         with review_window(browser, review, host.live, host.highlight) as dialog:
             next_check = 0
             try:
@@ -267,14 +282,64 @@ def prompt(browser, page, host, wp, reader, device, review):
             page.bring_to_front()
 
 
-def run(live, highlight=False, notes=False):
+def starts_companion(response, bridge):
+    if response.url != bridge + "/account" or response.request.method != "POST" or not response.ok:
+        return False
+    reply = response.json()
+    return reply.get("sample") == "PRACTICE" and reply.get("state") == "PLAN" and not reply.get("ended")
+
+
+def companion_reader(browser, host, wp, reader, device):
+    """A second synthetic reader session with no desktop bridge or access to the first cookie."""
+    require(not (host.live or host.notes or host.highlight), "Companion requires the free sample")
+    rows = wp.request("me/intelligence/devices", session=reader)[0]
+    require(len(rows) == 1 and rows[0]["id"] == device and rows[0]["kind"] == "chatgpt-fixture" and
+            rows[0].get("choices"), "Sample computer unavailable")
+    _, second = wp.request("auth/kavita", body={"key":"synthetic-reader"})
+    require(second != reader and wp.request("me/intelligence", session=second)[0].get("companionPractice"),
+            "Second session unavailable")
+    context = browser.new_context(service_workers="block", viewport={"width":402, "height":874})
+    try:
+        context.route("**/*", lambda r: r.continue_() if r.request.url.startswith(wp.origin + "/") else r.abort())
+        name, value = second.split("=", 1)
+        context.add_cookies([dict(name=name, value=value, url=wp.origin, httpOnly=True)])
+        phone = context.new_page()
+        phone.set_default_timeout(9000)
+        phone.add_init_script('localStorage.setItem("wordperch.welcomed","1")')
+        phone.goto(wp.origin + "/reader/#/settings/intelligence")
+        phone.wait_for_selector("canvas")
+        phone.bring_to_front()
+        def end_session(*_):
+            # Closing a browser window need not run Compose disposal. Revoke only
+            # this synthetic session, even while the independent review is open.
+            try:
+                wp.request("auth/logout", method="POST", session=second, status=204, timeout=2)
+            except OSError:
+                pass  # The disposable server has already stopped.
+        phone.on("close", end_session)
+        return phone, second
+    except Exception:
+        context.close()
+        raise
+
+
+def run(live, highlight=False, notes=False, companion=False):
     from playwright.sync_api import Error, sync_playwright
     require((ASSETS/"wordperch.js").is_file(), "Build the confirmation window first")
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=False, executable_path=shutil.which("chromium"),
             args=["--disable-background-networking", "--enable-unsafe-swiftshader"])
         try:
-            with preview(browser, live, highlight, notes=notes) as (page, host, wp, reader, device, _):
+            with preview(browser, live, highlight, notes=notes, companion=companion) as fixture:
+                page, host, wp, reader, device, bridge = fixture
+                ready = False
+                phone = None
+                if companion:
+                    def sample_started(response):
+                        nonlocal ready
+                        if not ready and starts_companion(response, bridge):
+                            ready = True
+                    page.on("response", sample_started)
                 deadline = time.monotonic() + 600
                 asked = False
                 while not page.is_closed() and time.monotonic() < deadline:
@@ -284,6 +349,8 @@ def run(live, highlight=False, notes=False):
                         if page.is_closed():
                             break
                         raise
+                    if companion and ready and phone is None:
+                        phone, _ = companion_reader(browser, host, wp, reader, device)
                     if not host.lines.empty():
                         line = host.receive()
                         if line.startswith("REVIEW "):
@@ -299,8 +366,9 @@ def run(live, highlight=False, notes=False):
 if __name__ == "__main__":
     os.umask(0o077)
     resource.setrlimit(resource.RLIMIT_CORE, (0,0))
-    require(sys.argv[1:] in (["--practice"], ["--chatgpt"], ["--highlight"], ["--notes-practice"], ["--notes-chatgpt"]), "Choose a preview")
+    require(sys.argv[1:] in (["--practice"], ["--companion"], ["--chatgpt"], ["--highlight"], ["--notes-practice"], ["--notes-chatgpt"]), "Choose a preview")
     try:
-        run(sys.argv[1] in ("--chatgpt", "--notes-chatgpt"), sys.argv[1] == "--highlight", sys.argv[1].startswith("--notes-"))
+        run(sys.argv[1] in ("--chatgpt", "--notes-chatgpt"), sys.argv[1] == "--highlight", sys.argv[1].startswith("--notes-"),
+            companion=sys.argv[1] == "--companion")
     except Exception:
         sys.exit("WordPerch Personal ended early. Check connected apps if access was granted.")

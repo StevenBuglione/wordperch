@@ -181,6 +181,10 @@ private val shots = listOf(
     Shot("account-removed", clicks = listOf("OpenRouter", "Connect OpenRouter", "Remove from this device")) { it.tour = "settings:Intelligence" },
     Shot("account-claude", clicks = listOf("Claude")) { it.tour = "settings:Intelligence" },
     Shot("account-google", clicks = listOf("Antigravity")) { it.tour = "settings:Intelligence" },
+    Shot("companion-start") { it.tour = "settings:Intelligence" },
+    Shot("companion-wait", clicks = listOf("Request sample")) { it.tour = "settings:Intelligence" },
+    Shot("companion-stop", clicks = listOf("Request sample", "Cancel request")) { it.tour = "settings:Intelligence" },
+    Shot("companion-result", clicks = listOf("Request sample")) { it.tour = "settings:Intelligence" },
     Shot("intelligence") { it.tour = "settings:Intelligence" },
     Shot("settings") { it.tab("settings") },
     Shot("sign-in", signedIn = false),
@@ -313,6 +317,7 @@ fun main(args: Array<String>) {
         trial = shot.key == "connector", trialScreen = shot.key.takeIf { it.startsWith("plan-") },
         holdStudy = shot.key.endsWith("-preparing") || shot.key == "recap-stopped",
         blockedStudy = shot.key == "recap-blocked", shortQuiz = shot.key in setOf("quiz-short", "quiz-results-return", "quiz-recap-return"),
+        companionFixture = shot.key.takeIf { it.startsWith("companion-") },
         guideFixture = shot.key.takeIf { it in setOf("model-advice", "model-quality", "model-pin", "model-missing", "model-next-ask") },
         savedStudy = shot.key == "saved-study",
         sampleCards = shot.key.startsWith("cards-"), noteConflict = shot.key in setOf("note-conflict", "note-later"))
@@ -433,10 +438,18 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             onAllNodes(androidx.compose.ui.test.hasText("His voice")).onFirst().assertIsFocused()
         }
         for (label in shot.clicks) {
-            if (model.isTv && label == "Compare with Gemma 3") {
+            if (model.isTv && label == "Request sample") {
+                onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+                mainClock.advanceTimeBy(450)
                 onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().assertIsFocused()
                 onRoot().performKeyInput { pressKey(Key.Enter) }
-            } else if (label in setOf("Save explanation", "Saved explanation") || shot.key.startsWith("highlight-") && label != "Explain") {
+            } else if (model.isTv && label == "Cancel request" && shot.key == "companion-stop") {
+                onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().assertIsFocused()
+                onRoot().performKeyInput { pressKey(Key.Enter) }
+            } else if (model.isTv && label == "Compare with Gemma 3") {
+                onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().assertIsFocused()
+                onRoot().performKeyInput { pressKey(Key.Enter) }
+            } else if (label == "Request sample" || label in setOf("Save explanation", "Saved explanation") || shot.key.startsWith("highlight-") && label != "Explain") {
                 val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
                 row.performScrollTo()
                 mainClock.advanceTimeBy(500)
@@ -463,7 +476,23 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             } else onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or androidx.compose.ui.test.hasText(label)).onFirst().performClick()
             mainClock.advanceTimeBy(if (model.isTv) 300 else 1000)
             waitForIdle()
-            if (shot.key.startsWith("compare-") || shot.key.startsWith("highlight-")) {
+            if (shot.key.startsWith("companion-")) {
+                repeat(12) {
+                    Thread.sleep(40)
+                    androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                    mainClock.advanceTimeBy(250)
+                    waitForIdle()
+                }
+                if (label == "Cancel request") {
+                    if (model.isTv) onAllNodes(androidx.compose.ui.test.hasText("Intelligence")).onFirst().assertIsFocused()
+                    check(onAllNodes(androidx.compose.ui.test.hasText("Cancel request")).fetchSemanticsNodes().isEmpty())
+                    continue
+                }
+                val expected = if (shot.key == "companion-result") "Done" else "Cancel request"
+                val button = onAllNodes(androidx.compose.ui.test.hasText(expected)).onFirst()
+                button.assertIsDisplayed()
+                if (model.isTv) button.assertIsFocused()
+            } else if (shot.key.startsWith("compare-") || shot.key.startsWith("highlight-")) {
                 Thread.sleep(100)
                 androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
                 mainClock.advanceTimeBy(270)

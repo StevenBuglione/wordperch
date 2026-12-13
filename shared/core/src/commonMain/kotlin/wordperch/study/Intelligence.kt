@@ -40,6 +40,7 @@ data class IntelligenceState(
     val automaticModelId: String? = null,
     val highlightChoices: List<TrialChoice> = emptyList(),
     val reviews: List<ModelReview> = emptyList(),
+    val companionPractice: Boolean = false,
 )
 
 @Serializable
@@ -59,6 +60,7 @@ data class LinkCode(val code: String, val expires: Long, val confirmation: Strin
 data class LinkedDevice(
     val id: String, val online: Boolean, val kind: String = "demo",
     val choices: List<TrialChoice> = emptyList(), val closed: Boolean = false, val trial: DemoResult? = null,
+    val handoff: CompanionHandoff? = null,
 )
 
 @Serializable

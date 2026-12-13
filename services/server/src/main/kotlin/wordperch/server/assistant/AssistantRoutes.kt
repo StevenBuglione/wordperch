@@ -76,13 +76,23 @@ internal fun Route.assistantRoutes(ctx: ServerContext) {
         val choices = if (book != null && !state.bookPrivate && broker != null && (broker.highlightPractice || broker.noteTrials)) {
             withContext(Dispatchers.IO) { broker.highlightRoutes(library.runtimeActor(token, false)).map { it.choice } }
         } else emptyList()
+        val practice = book == null && broker?.companionPractice == true && withContext(Dispatchers.IO) {
+            broker.canRequest(library.runtimeActor(token, false))
+        }
         call.respond(state.copy(pairingAvailable = ctx.demo != null, planTrialAvailable = ctx.demo?.planTrials == true,
-            highlightChoices = choices, reviews = registry.reviews.visibleTo(state)))
+            companionPractice = practice, highlightChoices = choices, reviews = registry.reviews.visibleTo(state)))
     }
     get("/api/v2/display/intelligence") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         call.privateResponse()
-        call.respond(library.intelligence(call.request.cookies[displayCookie], true, registry.locals, call.request.queryParameters["book"]))
+        val token = call.request.cookies[displayCookie]
+        val book = call.request.queryParameters["book"]
+        val state = library.intelligence(token, true, registry.locals, book)
+        val broker = ctx.demo
+        val practice = book == null && broker?.companionPractice == true && withContext(Dispatchers.IO) {
+            broker.canRequest(library.runtimeActor(token, true))
+        }
+        call.respond(state.copy(companionPractice = practice))
     }
     patch("/api/v2/me/intelligence") {
         if (!call.trustedMutation(config)) return@patch

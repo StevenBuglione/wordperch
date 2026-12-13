@@ -148,6 +148,7 @@ private sealed interface Trailing {
 
 /** The open sheets and pages of Settings, shared by its rows. */
 private class SettingsUi {
+    val tvSection = androidx.compose.ui.focus.FocusRequester()
     var page by mutableStateOf<Page?>(null)
     var pick by mutableStateOf<Pick?>(null)
     var confirm by mutableStateOf<Confirm?>(null)
@@ -733,6 +734,15 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
     val summary = state.defaultSummary()
     val canChoose = !shared && !saving && (state.models.any { it.supportsDefault() } ||
         prefs.defaultModel != "source" && prefs.defaultModel != "auto")
+    if (state.companionPractice) key(client, model.session) {
+        var show by remember { mutableStateOf(true) }
+        if (show) Group("Practice with your computer") {
+            CompanionPractice(model, client, display) {
+                if (model.isTv) ui.tvSection.requestFocus()
+                show = false
+            }
+        }
+    }
     ModelOverview(summary, if (canChoose) ({ choose() }) else null)
     if (shared) {
         Group("Available on this TV", "Change defaults in Intelligence on your phone or computer. Accounts and activity stay private.") {
@@ -951,6 +961,7 @@ private fun PersonalConnections(model: AppModel, client: WordPerchClient, ui: Se
     for (device in personal) key(device.id) {
         val active = device.trial
         val simulation = device.kind == "chatgpt-fixture"
+        val offer = device.handoff?.takeIf { simulation && (active == null || it.operation == active.operation) }
         var selection by remember { mutableStateOf<TrialChoice?>(null) }
         val selected = selection?.takeIf { it in device.choices } ?: device.choices.firstOrNull()
         val progress = active?.status in setOf("pending", "claimed")
@@ -968,7 +979,7 @@ private fun PersonalConnections(model: AppModel, client: WordPerchClient, ui: Se
                     Option(if (device.closed) "Trial ended" else "Waiting for your computer", Trailing.None,
                         if (device.closed) "Disconnect and link again for a new trial." else "Finish the connection on your computer. Keep the connector open.")
                 else -> Option(when (active?.status) {
-                    "completed" -> "Explanation"
+                    "completed" -> if (simulation && active.answer == null) "Practice finished" else "Explanation"
                     "pending" -> if (managed) "Review in WordPerch Personal" else "Approve on your computer"
                     "claimed" -> "Preparing your explanation…"
                     "declined" -> "Declined on your computer"
@@ -976,32 +987,48 @@ private fun PersonalConnections(model: AppModel, client: WordPerchClient, ui: Se
                     "changed" -> "Account or model changed"
                     "limit" -> "Plan limit reached"
                     "failed" -> "No verified response"
-                    null -> "Explain a passage"
+                    "offline" -> "Computer offline"
+                    null -> if (offer == null) "Explain a passage" else "Request from ${offer.target}"
                     else -> "Trial expired"
                 }, Trailing.None) {
                     val colors = wp.colors
                     val waiting = active?.status == "pending"
                     val explanation = active?.answer
-                    StudyMotion(model, active?.status ?: "ready") {
+                    StudyMotion(model, active?.status ?: offer?.operation ?: "ready") {
                         Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                             verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            WpText("“Mara left the old iron key with Jory by the river.”",
+                            if (offer != null && (active == null || progress))
+                                WpText("Match ${offer.target} ${offer.code}", 23f, colors.position, weight = FontWeight.SemiBold)
+                            WpText("“$companionPassage”",
                                 if (explanation == null) 23f else 17f,
                                 if (explanation == null) colors.text1 else colors.text2, book = true, lineHeight = 1.3f)
                             if (explanation != null) WpText(explanation, 21f, colors.text1, book = true, lineHeight = 1.32f)
                             val caption = when {
+                                offer != null && active == null -> "Check the code on the other screen. Only that screen will receive this free sample."
+                                offer != null && active?.status == "completed" -> "Sent to the requesting screen."
                                 active == null && simulation -> "Your computer will simulate the request. No book or note is included."
                                 active == null && managed -> "Review this sample before sending it to OpenAI. Uses your ChatGPT plan or credits."
                                 active == null -> "Only this fictional passage goes to OpenAI after you approve on your computer. Uses your ChatGPT plan or credits. The answer returns here through this server."
                                 waiting -> "Check the model and passage on your computer. This request expires in 90 seconds."
                                 active.status == "declined" -> "Nothing was sent to a model."
+                                simulation && active.status == "cancelled" -> "No sample was shared."
+                                simulation && active.status == "offline" -> "The connection ended. No sample was shared."
                                 simulation -> "Simulated on your computer"
                                 active.status == "completed" -> "Using ChatGPT plan • Check the answer against the passage."
                                 active.status == "claimed" -> "Using ChatGPT plan • Cancelling may still use allowance."
                                 else -> "No automatic retry. A sent request may have used plan allowance."
                             }
                             WpText(listOfNotNull(active?.model, caption).joinToString("  ·  "), 15f, colors.text2, lineHeight = 1.35f)
-                            if (active == null && selected != null) {
+                            if (offer != null && active == null && selected != null) key(offer.operation) {
+                                fun respond(choice: TrialChoice?) = perform {
+                                    client.reviewCompanion(CompanionReview(offer.operation, offer.code, choice?.id))
+                                    devices = client.linkedDevices()
+                                }
+                                WpButton("Review ${offer.target} request", { respond(selected) },
+                                    Modifier.fillMaxWidth(), enabled = !busy, icon = WpIcons.shieldCheck)
+                                WpButton("Decline", { respond(null) }, Modifier.fillMaxWidth(), enabled = !busy,
+                                    kind = ButtonKind.SECONDARY)
+                            } else if (active == null && selected != null) {
                                 WpButton(if (managed) "Review request" else "Request explanation", {
                                     perform {
                                         val response = client.planTrial(TrialRequest(device.id, operationUuid(), selected.id, device.kind))
@@ -1724,7 +1751,7 @@ private fun TabletSettings(categories: List<Category>, chosen: Int, choose: (Int
 private fun TvSettings(categories: List<Category>, chosen: Int, choose: (Int) -> Unit, ui: SettingsUi, serverName: String) {
     val c = wp.colors
     // The remote starts on the chosen section, so the first press moves rather than only landing somewhere.
-    val start = remember { androidx.compose.ui.focus.FocusRequester() }
+    val start = ui.tvSection
     LaunchedEffect(Unit) { runCatching { kotlinx.coroutines.delay(60); start.requestFocus() } }
     Box(Modifier.fillMaxSize()) {
         WpText("Settings", 56f, c.text1, Modifier.padding(start = 90.dp, top = 70.dp).semantics { heading() }, weight = FontWeight.Bold, letterSpacing = -1f)

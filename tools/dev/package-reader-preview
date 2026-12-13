@@ -10,7 +10,7 @@ mkdir -p "$target"
 nix build --out-link "$target/python" --impure --expr 'let pkgs = (builtins.getFlake "nixpkgs").legacyPackages.${builtins.currentSystem}; in pkgs.python3.withPackages (ps: [ps.playwright])'
 nix build --out-link "$target/jdk" nixpkgs#jdk17
 nix build --out-link "$target/keyring" nixpkgs#libsecret
-for mode in highlight practice chatgpt notes-practice notes-chatgpt; do
+for mode in highlight practice companion chatgpt notes-practice notes-chatgpt; do
     path="$target/wordperch-$mode"
     if [[ $mode == notes-practice ]]; then
         title="WordPerch Notes Model Practice"
@@ -21,6 +21,9 @@ for mode in highlight practice chatgpt notes-practice notes-chatgpt; do
     elif [[ $mode == highlight ]]; then
         title="WordPerch Notes Practice"
         comment="Explain a sample highlight on this computer without signing in"
+    elif [[ $mode == companion ]]; then
+        title="WordPerch Companion Practice"
+        comment="Try a free explanation across two separate reader windows"
     elif [[ $mode == practice ]]; then
         title="WordPerch Explain Practice"
         comment="Review a sample request without signing in"

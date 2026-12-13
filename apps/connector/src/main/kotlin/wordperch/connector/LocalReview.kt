@@ -10,6 +10,7 @@ import wordperch.intelligence.*
 @Serializable
 internal data class LocalReview(
     val id: String, val model: String, val passage: String, val live: Boolean, val expires: Long,
+    val requester: String? = null,
 ) {
     override fun toString() = "LocalReview(redacted)"
 }
@@ -39,7 +40,7 @@ internal class LocalDecision(private val now: () -> Long = { System.currentTimeM
         val seconds = task.expires - now()
         if (seconds !in 1..90) return false
         val request = LocalReview(digest("review", task.fingerprint(), model.slug, model.title, nonce()),
-            model.title, task.passage, live, task.expires)
+            model.title, task.passage, live, task.expires, task.initiator.takeIf(PlanTrial::companion))
         val active = Pending(request)
         synchronized(this) {
             if (closed || pending != null) return false

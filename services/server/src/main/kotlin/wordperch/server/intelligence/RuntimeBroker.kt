@@ -19,7 +19,8 @@ import wordperch.study.*
  * All links are intentionally ephemeral. Process restart, restore or session loss requires pairing again.
  */
 internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPractice: Boolean = false,
-                             val noteTrials: Boolean = false, private val now: () -> Long = { System.currentTimeMillis() / 1000 }) {
+                             val noteTrials: Boolean = false, val companionPractice: Boolean = false,
+                             private val now: () -> Long = { System.currentTimeMillis() / 1000 }) {
     internal class Actor(val id: String, val session: String, val display: Boolean, val current: () -> Boolean)
     private class Pairing(val owner: Actor, val offer: PairOffer, var key: String? = null, var attempts: Int = 0, var kind: String = "demo")
     private class Device(val owner: Actor, val binding: Binding, var challenge: String, var heartbeat: Long, val kind: String) {
@@ -53,6 +54,7 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
     private class Action(val owner: Actor, val task: PendingTask, val device: String, var status: String = "pending",
                          val highlight: HighlightWork? = null) {
         var answer: String? = null
+        var presented = false
         var released = false
     }
     private class HighlightWork(val guard: suspend (Boolean) -> Unit) {
@@ -69,6 +71,9 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
     private val pairs = mutableMapOf<String, Pairing>()
     private val devices = mutableMapOf<String, Device>()
     private val actions = mutableMapOf<String, Action>()
+    private class Handoff(val requester: Actor, val device: String, val offer: CompanionHandoff,
+                          val expires: Long, var closed: String? = null)
+    private val handoffs = mutableMapOf<String, Handoff>()
     private val epoch = nonce()
     private val random = SecureRandom()
     private fun deny(): Nothing = throw ReaderFailure("intelligence_conflict")
@@ -76,6 +81,23 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
     private fun prune() {
         val time = now()
         pairs.entries.removeIf { it.value.offer.expires <= time }
+        for (request in handoffs.values) {
+            if (request.closed != null) continue
+            val device = devices[request.device] ?: continue
+            val action = actions[request.offer.operation]
+            // The connector blocks on the user's decision after it receives a task.
+            // During that interval the signed 90-second deadline replaces the idle heartbeat.
+            if (action?.presented == true && action.status == "pending") continue
+            if (time - device.heartbeat > 20 && time < request.expires &&
+                (action == null || action.status in setOf("pending", "claimed"))) {
+                request.closed = "offline"
+                if (action != null) {
+                    action.status = "offline"
+                    device.closed = true
+                }
+            }
+        }
+        handoffs.entries.removeIf { (_, request) -> request.expires + 120 <= time || request.device !in devices }
         waiting.keys.retainAll(pairs.keys)
         devices.entries.removeIf { (_, device) ->
             time - device.heartbeat > (if (device.personal) 360 else 3600)
@@ -158,11 +180,104 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
         prune()
         if (!who.current() || who.display) deny()
         return devices.values.filter { it.sameReader(who) && it.owner.current() }.map { device ->
-            val state = device.operation?.let { id -> actions[id]?.let { describe(id, it, device, false) } }
+            val state = device.operation?.let { id -> actions[id]?.let {
+                describe(id, it, device, false).let { result ->
+                    if (id in handoffs) result.copy(answer = null) else result
+                }
+            } }
             val online = !device.closed && now() - device.heartbeat <= 20
             val choices = if (online && device.operation == null && device.explainPath() != null) device.models.map { TrialChoice(it.key, it.value) } else emptyList()
-            LinkedDevice(device.binding.device, online, device.kind, choices, device.closed, state ?: device.outcome)
+            val handoff = if (device.kind == PlanTrial.fixture) offeredTo(device) else null
+            LinkedDevice(device.binding.device, online, device.kind, choices, device.closed, state ?: device.outcome, handoff)
         }
+    }
+
+    private fun Actor.sameSession(actor: Actor) =
+        id == actor.id && session == actor.session && display == actor.display
+
+    private fun offeredTo(device: Device): CompanionHandoff? {
+        val request = handoffs.values.singleOrNull { it.device == device.binding.device &&
+            it.closed == null && it.expires > now() } ?: return null
+        if (!request.requester.current()) {
+            request.closed = "cancelled"
+            actions[request.offer.operation]?.status = "cancelled"
+            if (device.operation != null) device.closed = true
+            return null
+        }
+        return request.offer.copy(status = actions[request.offer.operation]?.status ?: "waiting")
+    }
+
+    private fun available(device: Device, requester: Actor): Boolean =
+        companionPractice && planTrials && device.kind == PlanTrial.fixture &&
+            device.explainPath() == InferencePath.SIMULATED_PLAN &&
+            device.owner.id == requester.id && !device.owner.sameSession(requester) &&
+            device.owner.current() && device.operation == null && !device.closed && device.models.isNotEmpty() &&
+            now() - device.heartbeat <= 20
+
+    private fun companion(who: Actor) = devices.values.singleOrNull { available(it, who) }
+
+    @Synchronized fun canRequest(who: Actor): Boolean {
+        prune()
+        if (!companionPractice || !who.current()) return false
+        val device = companion(who) ?: return false
+        return offeredTo(device) == null
+    }
+
+    @Synchronized fun requestCompanion(who: Actor, id: String): CompanionHandoff {
+        prune()
+        if (!wordperch.server.http.uuidFormat.matches(id) || !who.current()) deny()
+        if (id in handoffs) return companionStatus(who, id)
+        if (id in actions || handoffs.size >= 200) deny()
+        val device = companion(who) ?: deny()
+        if (offeredTo(device) != null) deny()
+        val code = (100000 + random.nextInt(900000)).toString()
+        val offer = CompanionHandoff(id, if (who.display) "TV" else "Reader", code)
+        handoffs[id] = Handoff(who, device.binding.device, offer, now() + 90)
+        return offer
+    }
+
+    @Synchronized fun reviewCompanion(who: Actor, input: CompanionReview) {
+        prune()
+        val invite = handoffs[input.operation] ?: deny()
+        val device = devices[invite.device] ?: deny()
+        val offer = invite.offer
+        if (!device.owner.sameSession(who) || who.display || !who.current() || !invite.requester.current() ||
+            invite.closed != null || input.code != offer.code || invite.expires <= now() ||
+            offer.operation in actions || !available(device, invite.requester)) deny()
+        val model = input.model ?: run { invite.closed = "declined"; return }
+        if (model !in device.models || actions.size >= 200) deny()
+        val path = device.explainPath() ?: deny()
+        val task = PendingTask(offer.operation, device.binding.fingerprint(), "${offer.target} ${offer.code}",
+            digest("session", epoch, invite.requester.session), Qualification.recipe, model, path.destination, path.payer,
+            device.revision, Qualification.fixtureText, device.kind, invite.expires, nonce())
+        if (!PlanTrial.accepts(task, device.kind, device.revision, device.models.keys)) deny()
+        device.operation = offer.operation
+        actions[offer.operation] = Action(invite.requester, task, invite.device)
+    }
+
+    @Synchronized fun companionStatus(who: Actor, id: String, cancel: Boolean = false): CompanionHandoff {
+        prune()
+        // If the screen closes while its POST is in flight, cancellation may arrive
+        // first. Fence that UUID for the same short lifetime as a received offer.
+        if (cancel && id !in handoffs && id !in actions && handoffs.size < 200 &&
+            wordperch.server.http.uuidFormat.matches(id) && who.current()) {
+            val device = companion(who) ?: deny()
+            val offer = CompanionHandoff(id, if (who.display) "TV" else "Reader", "000000", "cancelled")
+            handoffs[id] = Handoff(who, device.binding.device, offer, now() + 90, "cancelled")
+        }
+        val invite = handoffs[id] ?: deny()
+        val device = devices[invite.device] ?: deny()
+        if (!invite.requester.sameSession(who) || !who.current() || !device.owner.current() ||
+            !companionPractice || device.kind != PlanTrial.fixture) deny()
+        val action = actions[id]
+        if (invite.closed == null) {
+            if (invite.expires <= now()) invite.closed = "expired"
+            else if (cancel && action == null) invite.closed = "cancelled"
+        }
+        invite.closed?.let { return invite.offer.copy(status = it) }
+        if (action == null) return invite.offer
+        val state = describe(id, action, device, cancel)
+        return invite.offer.copy(status = state.status, answer = state.answer)
     }
 
     @Synchronized fun disconnect(who: Actor, id: String) {
@@ -174,7 +289,7 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
     @Synchronized fun prepare(who: Actor, request: DemoRequest): DemoResult {
         prune()
         val device = devices[request.device] ?: deny()
-        if (device.personal || device.owner.id != who.id || !who.current() || !device.owner.current()) deny()
+        if (request.operation in handoffs || device.personal || device.owner.id != who.id || !who.current() || !device.owner.current()) deny()
         if (!wordperch.server.http.uuidFormat.matches(request.operation) || actions.size >= 200) deny()
         actions[request.operation]?.let {
             if (it.device != request.device) deny()
@@ -194,7 +309,8 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
     @Synchronized fun trial(who: Actor, request: TrialRequest): DemoResult {
         prune()
         val device = devices[request.device] ?: deny()
-        if (!planTrials || !PlanTrial.supported(request.kind) || !device.personal || request.kind != device.kind || !device.sameReader(who) ||
+        if (request.operation in handoffs || offeredTo(device) != null ||
+            !planTrials || !PlanTrial.supported(request.kind) || !device.personal || request.kind != device.kind || !device.sameReader(who) ||
             !who.current() || !device.owner.current() || !wordperch.server.http.uuidFormat.matches(request.operation)) deny()
         actions[request.operation]?.let {
             if (it.device != request.device || it.task.model != request.model) deny()
@@ -215,7 +331,12 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
         prune()
         val action = actions[id] ?: deny()
         val device = devices[action.device] ?: deny()
-        if (action.highlight != null || who.id != action.owner.id || who.session != action.owner.session || !who.current() || !device.owner.current() ||
+        if (id in handoffs) {
+            // The computer may withdraw a request but never read the remote answer.
+            if (!cancel || !device.sameReader(who) || !who.current() || !device.owner.current()) deny()
+            return describe(id, action, device, true).copy(answer = null)
+        }
+        if (action.highlight != null || who.id != action.owner.id || who.session != action.owner.session || who.display != action.owner.display || !who.current() || !device.owner.current() ||
             device.personal && !device.sameReader(who)) deny()
         return describe(id, action, device, cancel)
     }
@@ -277,7 +398,7 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
         synchronized(this) {
             requireHighlight(who, operation, route)
             val device = devices[route.device] ?: deny()
-            if (device.closed || device.operation != null || operation in actions || actions.size >= 200 ||
+            if (device.closed || device.operation != null || operation in handoffs || operation in actions || actions.size >= 200 ||
                 !wordperch.server.http.uuidFormat.matches(operation)) deny()
             val task = PendingTask(operation, route.binding, "Reader", digest("session", epoch, who.session),
                 if (device.kind == HighlightPractice.kind) HighlightPractice.recipe else NoteTrial.recipe,
@@ -380,7 +501,11 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
             action.highlight?.stop()
             deny()
         }
-        if (event.action == "poll") return RuntimeReply("ready", device.challenge, task = action?.takeIf { it.status == "pending" }?.task)
+        if (event.action == "poll") {
+            val current = action?.takeIf { it.status == "pending" }
+            current?.presented = true
+            return RuntimeReply("ready", device.challenge, task = current?.task)
+        }
         if (event.action == "disconnect") {
             if (device.highlight) {
                 devices.remove(event.device)

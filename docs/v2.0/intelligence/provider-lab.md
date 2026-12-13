@@ -15,11 +15,22 @@ The private Linux preview opens the Kotlin/Wasm reader with a disposable account
 3. Choose **Cancel**, close the review or press Escape to decline. The decision also expires after 90 seconds. Once dispatched, a request can count against allowance even if the reader cancels. The connector never retries it.
 4. Review the result, then choose **End practice** or **Sign out and revoke**. Check the confirmation. The launcher also attempts cleanup on normal exit. After a crash or unconfirmed revocation, review connected apps in ChatGPT. The session is held in memory. Only the host identity and client registration can persist.
 
-The review window loads a separate Compose build from local files in an isolated browser context. All network requests from that context are blocked or answered locally. It receives the model label, fixed sample, mode and expiry. It receives no pairing identifier, grant, reader cookie or authorization code. The launcher binds a single decision to the connector's pending task through a private process pipe. It rechecks the reader before approval. The JVM checks the model and account again and requires the signed server release before sending. The browser account bridge has no approval action.
+The review window loads a separate Compose build from local files in an isolated browser context. All network requests from that context are blocked or answered locally. It receives the model label, fixed sample, mode and expiry. Two-screen practice adds a screen type and short matching code. It receives no pairing identifier, grant, reader cookie or authorization code. The launcher binds a single decision to the connector's pending task through a private process pipe. It rechecks the reader before approval. The JVM checks the model and account again and requires the signed server release before sending. The browser account bridge has no approval action.
 
-For developers on the NixOS workstation, `tools/dev/package-reader-preview` builds all three launchers in `apps/connector/build/reader-preview/`. Use the generated desktop entries with Chromium on PATH. Run `apps/connector/build/reader-preview/python/bin/python3 -I tests/integration/personal_review.py` with that directory's `jdk/bin` on PATH for the offline checks. Add `--screens` and a private directory for captures. The test accepts no live mode. Close the preview and remove its shortcuts to withdraw access. No change to the household server is required.
+For developers on the NixOS workstation, `tools/dev/package-reader-preview` builds the desktop launchers in `apps/connector/build/reader-preview/`. Use the generated desktop entries with Chromium on PATH. Run `apps/connector/build/reader-preview/python/bin/python3 -I tests/integration/personal_review.py` with that directory's `jdk/bin` on PATH for the offline checks. Add `--screens` and a private directory for captures. The test accepts no live mode. Close the preview and remove its shortcuts to withdraw access. No change to the household server is required.
 
 **Desktop verification · December 12, 2026.** Chromium 156, Linux x86-64, local HTTP, JDK 17 and the production Kotlin/Wasm reader. All six practice cases passed with the local window. An initial operator script failed before a live approval, and automatic cleanup confirmed revocation. The corrected run used OpenAI’s sign-in page in Chrome, checked plan permission and displayed nine models. OpenAI labeled the local agent unverified. Selecting GPT-6.1-Sol and choosing **Allow once** sent one synthetic Explain request. The reader displayed the answer. Reopening the operation returned the same result. **Sign out and revoke** confirmed revocation. The answer changed “left … with” to “gave”, a paraphrase that could imply a transfer of ownership. Use this as evidence of delivery only. No personal book was sent. The separate test of **Manage usage** used a simulated browser opener.
+
+## Companion practice
+
+The Linux desktop package includes **WordPerch Companion Practice**. This is a local simulation. It cannot spend plan allowance, sign in to a provider or open the household library.
+
+1. Select **Start practice**. Keep the first window open. The launcher opens a phone-sized reader in a separate browser session.
+2. In that reader, select **Request sample**. Compare its six-digit code with the first window. The code expires after 90 seconds.
+3. On the first screen, choose a sample model and **Review Reader request**, or choose **Decline**. In the independent review window, check the screen type, code, model and passage before choosing **Allow once**. Cancel is initially focused.
+4. The answer appears on the requesting screen. **Cancel request**, leaving Intelligence or closing the second window stops a pending request. Choose **End practice** or close the desktop preview to discard the sample. Reopen the launcher for another run.
+
+The [qualification checks](qualification.md#companion-approval) exercise a paired display as well. The production server and installed phone and TV apps have no access to this preview.
 
 ## Notes highlight practice
 
@@ -31,7 +42,7 @@ Run the offline check above with `--highlight` for the Notes flow. The [browser 
 
 ## Choose a model in Notes
 
-Use the [same five-entry desktop package](../../../tools/dev/package-reader-preview) and choose **WordPerch Notes Model Practice** for a simulation. **WordPerch Notes with ChatGPT** instead signs in through the provider in the system browser. That option requires an eligible personal account and permission to use plan allowance or credits. The desktop preview uses a disposable library. Keep it separate from Kavita.
+Use the [same desktop package](../../../tools/dev/package-reader-preview) and choose **WordPerch Notes Model Practice** for a simulation. **WordPerch Notes with ChatGPT** instead signs in through the provider in the system browser. That option requires an eligible personal account and permission to use plan allowance or credits. The desktop preview uses a disposable library. Keep it separate from Kavita.
 
 1. In Intelligence, start practice or sign in. Choose **Open sample note → Explain**. The highlighted sentence appears immediately. Opening a note does not send a model request.
 2. Select **Practice models** or **ChatGPT**, then choose a model. The selected name reopens the picker. Only the fictional sentence “Mara left the old iron key with Jory by the river.” is eligible. The flashcard, note body and surrounding passage stay out of the request.

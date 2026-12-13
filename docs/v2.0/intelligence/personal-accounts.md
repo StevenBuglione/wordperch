@@ -42,6 +42,12 @@ The [current limits](https://developers.openai.com/siwc/token-sharing-open-sourc
 - **Other clients.** A normal browser tab, the iOS app and release builds can review provider details. They cannot acquire or revoke a login on another device. No credential travels through the household server. No automatic browser, server-side or paid API fallback is enabled.
 - **Data.** The OS browser sees the provider authorization request. Sign-in processes the provider's account identity locally. ChatGPT stores the validated issuer-specific registration and current tokens in separate per-reader slots, using a stable host ID. OpenRouter saves only the verified key and its constraints. Book text, usage credentials and raw errors are excluded from the account command protocol. The server cannot invoke provider generation through this channel.
 
+### Practice across two screens
+
+[Companion Practice](provider-lab.md#companion-practice) opens a second, isolated reader on a disposable desktop installation. The reader asks for a fictional example in Intelligence. Match the six digits on both screens, choose the sample model on your computer and check the code again in the independent confirmation window. Decline if you did not start the request. Only the screen that asked can retrieve the simulated answer.
+
+This exercise uses no credentials, real books, provider requests or credits. A TV can request the same sample in the [qualification checks](qualification.md#companion-approval). A paired display has no account or approval controls. Native account permissions remain separate.
+
 ## Packaging and adding providers
 
 The builder runs `tools/dev/package-personal-desktop` on Linux. It produces a desktop entry under `apps/connector/build/personal` tied to this checkout, its Java runtime, libsecret and system opener. Set `WORDPERCH_PERSONAL_PORT` at build time for a local reader port other than 18792. Deploy the matching production Wasm directory at `/reader/`. The launcher neither starts a household server nor changes the reader's login. A future installer needs to include and update these dependencies. This workstation build is not a portable installer.

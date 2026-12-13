@@ -77,6 +77,12 @@ internal fun Route.connectorRoutes(ctx: ServerContext) {
             val input = call.sourceRequest<RuntimeEvent>("invalid_preferences", limit) ?: return@post
             call.respond(call.guarded { receive(input) })
         }
+        post("/api/v2/intelligence/companion/review") {
+            val c = call
+            val input = c.sourceRequest<CompanionReview>("invalid_preferences", 512) ?: return@post
+            c.guarded { reviewCompanion(c.actor(), input) }
+            c.respond(HttpStatusCode.NoContent)
+        }
         post("/api/v2/intelligence/plan-trial") {
             val c = call
             if (ctx.demo?.planTrials != true) throw ReaderFailure("provider_not_found")
@@ -133,6 +139,21 @@ internal fun Route.connectorRoutes(ctx: ServerContext) {
             respond(withContext(Dispatchers.IO) { broker().read(who, id, cancel) })
         }
         rateLimit(pairingLimit) {
+            post("$base/intelligence/companion") {
+                val c = call
+                val input = c.sourceRequest<CompanionRequest>("invalid_preferences", 128) ?: return@post
+                c.respond(c.guarded { requestCompanion(c.actor(display), input.operation) })
+            }
+            get("$base/intelligence/companion/{id}") {
+                call.privateResponse()
+                val who = call.actor(display)
+                val id = call.parameters["id"].orEmpty()
+                call.respond(withContext(Dispatchers.IO) { broker().companionStatus(who, id) })
+            }
+            post("$base/intelligence/companion/{id}/cancel") {
+                val c = call
+                c.respond(c.guarded { companionStatus(c.actor(display), c.parameters["id"].orEmpty(), cancel = true) })
+            }
             get("$base/intelligence/operations/{id}") { call.operation(false) }
             post("$base/intelligence/operations/{id}/cancel") { call.operation(true) }
         }

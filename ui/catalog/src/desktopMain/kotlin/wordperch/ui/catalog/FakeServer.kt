@@ -90,6 +90,7 @@ class FakeServer(
     private val shortQuiz: Boolean = false,
     private val sampleCards: Boolean = false,
     private val savedStudy: Boolean = false,
+    private val companionFixture: String? = null,
     private val guideFixture: String? = null,
     val noteConflict: Boolean = false,
 ) {
@@ -296,6 +297,15 @@ class FakeServer(
                 trialResult = result
                 ok(json.encodeToString(result))
             }
+            companionFixture != null && path.contains("/intelligence/companion") -> {
+                val operation = if (path.endsWith("/companion"))
+                    json.decodeFromString<CompanionRequest>(request.body.toByteArray().decodeToString()).operation
+                else path.substringAfter("/companion/").substringBefore('/')
+                val done = companionFixture == "companion-result" && request.method.value == "GET"
+                ok(json.encodeToString(CompanionHandoff(operation, if (tv) "TV" else "Reader", "428502",
+                    if (done) "completed" else "waiting",
+                    if (done) "Mara left the key in Jory’s care by the river." else null)))
+            }
             trial && path.endsWith("/intelligence/devices") -> ok("[]")
             trial && path.endsWith("/intelligence/pairings") ->
                 ok(json.encodeToString(LinkCode("SAMPLEONLY42", 2000000000L, "28 51 06")))
@@ -312,7 +322,7 @@ class FakeServer(
                     intelligence = intelligence.copy(revision = input.revision + 1, settings = input.settings)
                 }
                 val book = request.url.parameters["book"]?.let(privacy::get)
-                ok(json.encodeToString(intelligence.copy(pairingAvailable = (trial || trialScreen != null) && !tv,
+                ok(json.encodeToString(intelligence.copy(companionPractice = companionFixture != null, pairingAvailable = (trial || trialScreen != null) && !tv,
                     planTrialAvailable = trialScreen != null && !tv, bookRevision = book?.revision ?: 0, bookPrivate = book?.private ?: false,
                     highlightChoices = if (practice != null && !tv && request.url.parameters["book"] != null)
                         if (notePlan) listOf(TrialChoice(target.prefix + "a".repeat(43), "Sample A"), companion)

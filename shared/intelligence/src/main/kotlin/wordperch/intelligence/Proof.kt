@@ -115,8 +115,13 @@ object PlanTrial {
     fun destination(kind: String) = if (kind == live) "openai" else "synthetic"
     fun billing(kind: String) = if (kind == live) "chatgpt-plan" else "none"
 
+    // Cross-device trials are network-free. An initiator accompanies the signed
+    // fingerprint all the way to the independent approval window.
+    fun companion(value: String) = value.matches(Regex("(TV|Reader) [0-9]{6}"))
+
     fun accepts(task: PendingTask, kind: String, revision: String, models: Set<String>): Boolean =
-        supported(kind) && task.initiator == "Reader" && task.recipe == Qualification.recipe &&
+        supported(kind) && (task.initiator == "Reader" || kind == fixture && companion(task.initiator)) &&
+            task.recipe == Qualification.recipe &&
             task.model in models && task.destination == destination(kind) && task.billing == billing(kind) &&
             task.revision == revision && task.passage == Qualification.fixtureText && task.context == kind
 
