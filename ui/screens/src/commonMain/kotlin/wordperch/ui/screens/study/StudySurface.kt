@@ -29,6 +29,7 @@ import wordperch.client.missingStudyRoute
 import wordperch.study.*
 import wordperch.client.PersonalModel
 import wordperch.ui.kit.*
+import wordperch.ui.screens.KeepAwake
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.CoverArt
 import wordperch.ui.screens.LocalShortPhone
@@ -369,6 +370,7 @@ private fun StudyStory(
             store.get("listen.rate")?.toFloatOrNull(), store.get("listen.voice"))
     }
     DisposableEffect(audio) { onDispose { audio.pause() } }
+    KeepAwake(model, audio.playing)
     val cursor = audio.cursor
     val current = paragraphs[cursor]
     val source = page.sources[current.sources.first()]

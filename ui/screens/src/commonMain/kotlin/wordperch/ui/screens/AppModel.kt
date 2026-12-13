@@ -85,6 +85,8 @@ interface Platform {
     val canSetBrightness: Boolean get() = false
     /** The screen's brightness while reading, 0.05 to 1; null gives it back to the device. */
     fun screenBrightness(level: Float?) {}
+    /** Keeps the screen from dimming or sleeping while [on], for reading that runs without a touch or key press. */
+    fun keepScreenOn(on: Boolean) {}
     fun systemBarContrast(lightBackground: Boolean) {}
     /** Whether the reader can hold the screen upright while reading (phones, F-07). */
     val canLockPortrait: Boolean get() = false
@@ -173,6 +175,13 @@ sealed interface Route {
  * state so each screen reads it directly and the same model runs on every platform.
  */
 class AppModel(val platform: Platform, private val scope: CoroutineScope) {
+    /** How many players are playing now; the screen stays on while any is (KeepAwake). */
+    private var awakeHolds = 0
+    internal fun holdAwake(hold: Boolean) {
+        val before = awakeHolds > 0
+        awakeHolds = (awakeHolds + if (hold) 1 else -1).coerceAtLeast(0)
+        if (before != awakeHolds > 0) platform.keepScreenOn(awakeHolds > 0)
+    }
     /** Runs [block] beyond the screen that asked, such as a book's last report as it closes. */
     fun later(block: suspend () -> Unit) { scope.launch { runCatching { block() } } }
 

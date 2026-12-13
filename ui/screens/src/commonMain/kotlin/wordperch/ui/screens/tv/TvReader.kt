@@ -83,6 +83,7 @@ import wordperch.ui.kit.rememberWpGlass
 import wordperch.ui.kit.wp
 import wordperch.ui.kit.wpGlassSource
 import wordperch.ui.kit.wpTap
+import wordperch.ui.screens.KeepAwake
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Backdrop
 import wordperch.ui.screens.Failed
@@ -854,6 +855,7 @@ private fun TvFocus(
     var word by remember(href) { mutableIntStateOf(line.wordAt(from.second)) }
     var seek by remember { mutableIntStateOf(0) }
     var playing by remember(bookId) { mutableStateOf(false) }
+    KeepAwake(model, playing)
     var countdown by remember { mutableStateOf(model.tourNext) }
     val wpm = look.pace
     val n = word.coerceIn(0, list.lastIndex.coerceAtLeast(0))

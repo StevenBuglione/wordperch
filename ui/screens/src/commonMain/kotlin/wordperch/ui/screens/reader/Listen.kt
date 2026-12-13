@@ -77,6 +77,7 @@ import wordperch.ui.kit.rememberInteraction
 import wordperch.ui.kit.wp
 import wordperch.ui.kit.wpGlassSource
 import wordperch.ui.kit.wpTap
+import wordperch.ui.screens.KeepAwake
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Speaker
 import wordperch.ui.screens.SpeechVoice
@@ -121,6 +122,7 @@ internal fun ListenPlayer(
     var rate by remember { mutableStateOf(store.get("listen.rate")?.toFloatOrNull()?.takeIf { it in listenRates } ?: 1.0f) }
     var voice by remember { mutableStateOf(store.get("listen.voice")) }
     var playing by remember(bookId) { mutableStateOf(false) }
+    KeepAwake(model, playing)
     var sleep by remember { mutableIntStateOf(0) }
     var resumeAfterVoice by remember { mutableStateOf(false) }
     var voices by remember { mutableStateOf(false) }

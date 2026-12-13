@@ -114,6 +114,7 @@ import wordperch.ui.kit.rememberInteraction
 import wordperch.ui.kit.wp
 import wordperch.ui.kit.wpGlassSource
 import wordperch.ui.kit.wpTap
+import wordperch.ui.screens.KeepAwake
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Backdrop
 import wordperch.ui.screens.Failed
@@ -1441,6 +1442,7 @@ private fun FocusReader(
     var at by remember { mutableIntStateOf(from.first) }
     var initial by remember { mutableIntStateOf(from.second) }
     var playing by remember(bookId) { mutableStateOf(false) }
+    KeepAwake(model, playing)
     var hideControls by remember { mutableStateOf(false) }
     LaunchedEffect(playing) { hideControls = false }
     var countdown by remember { mutableStateOf(model.tourNext) }

@@ -85,6 +85,11 @@ class IosPlatform : Platform {
         return Shared.SHARED
     }
 
+    // The idle timer dims and locks an iPhone or iPad; Focus and Listen hold it off while they play.
+    override fun keepScreenOn(on: Boolean) {
+        UIApplication.sharedApplication.idleTimerDisabled = on
+    }
+
     override fun openUrl(url: String) {
         if (!url.startsWith("https://")) return
         val target = NSURL.URLWithString(url) ?: return

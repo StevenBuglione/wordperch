@@ -81,8 +81,21 @@ class AndroidPlatform(private val context: Context) : Platform {
     /** Set by the activity while it shows: opens the system's speech prompt and returns what it heard. */
     var speech: (suspend () -> String?)? = null
 
-    /** Set by the activity while it shows: its window's brightness, and whether it stays upright. */
+    /** Set by the activity while it shows: its window's brightness, whether it stays upright, and whether it stays on. */
     var window: android.app.Activity? = null
+        set(value) {
+            field = value
+            if (value != null) keepOn(value)
+        }
+    private var awake = false
+    override fun keepScreenOn(on: Boolean) {
+        awake = on
+        window?.let(::keepOn)
+    }
+    private fun keepOn(a: android.app.Activity) = a.runOnUiThread {
+        if (awake) a.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else a.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
     private val tv = context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
     private val phone = context.resources.configuration.smallestScreenWidthDp < 600
     override val canSetBrightness: Boolean get() = !tv

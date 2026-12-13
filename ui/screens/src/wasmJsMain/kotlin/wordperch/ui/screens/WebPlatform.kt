@@ -85,6 +85,8 @@ class WebPlatform : Platform {
     override fun shareImage(png: ByteArray, text: String): Shared =
         if (sharePicture(kotlin.io.encoding.Base64.encode(png), text) >= 0) Shared.SHARED else Shared.NONE
 
+    override fun keepScreenOn(on: Boolean) = screenWakeLock(on)
+
     override fun openUrl(url: String) {
         if (url.startsWith("https://") || url.startsWith("http://")) openWindow(url)
     }
@@ -139,6 +141,27 @@ private fun listenForMotion(changed: () -> Unit): () -> Unit = js("""{
         query.removeEventListener('change', update);
         window.removeEventListener('pageshow', update);
     };
+}""")
+
+// A browser lets go of a screen wake lock whenever the page is hidden, so it is asked for again on return.
+// Where the Screen Wake Lock API is missing or refused, the device's own timeout applies.
+private fun screenWakeLock(on: Boolean): Unit = js("""{
+    const state = window.wordperchWake || (window.wordperchWake = { on: false, lock: null, listening: false });
+    state.on = on;
+    const request = () => {
+        if (!state.on || state.lock || document.visibilityState !== 'visible' || !navigator.wakeLock) return;
+        navigator.wakeLock.request('screen').then(lock => {
+            if (!state.on) { lock.release().catch(() => {}); return; }
+            state.lock = lock;
+            lock.addEventListener('release', () => { if (state.lock === lock) state.lock = null; });
+        }).catch(() => {});
+    };
+    if (!state.listening) {
+        state.listening = true;
+        document.addEventListener('visibilitychange', request);
+    }
+    if (on) request();
+    else if (state.lock) { const lock = state.lock; state.lock = null; lock.release().catch(() => {}); }
 }""")
 
 private fun innerWidth(): Int = js("window.innerWidth")
