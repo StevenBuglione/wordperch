@@ -6,6 +6,8 @@ The Playground has separate data and a separate port. A Git push never changes t
 
 ## Update the server, browser and iPhone together
 
+If a check fails, the command exits with a short reason. A failed background service reports where to check its private log. Run `./tools/release/household status --iphone` before retrying. If only the phone is behind, use `./tools/release/household push-iphone` to finish that build.
+
 Batch finished changes on the configured Linux host. Use a clean checkout of the tested `origin/main` commit. With the one-time setup below, run this command from the repository root.
 
 ```sh

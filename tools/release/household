@@ -39,9 +39,13 @@ PROTECTED = {
 }
 
 
+class HouseholdError(RuntimeError):
+    """A failed check with a message suitable for the operator."""
+
+
 def require(ok, message):
     if not ok:
-        raise RuntimeError(message)
+        raise HouseholdError(message)
 
 
 def run(*args, **kw):
@@ -196,7 +200,7 @@ def ready():
             return
         except OSError:
             time.sleep(1)
-    raise RuntimeError("Readiness failed. Check the service before allowing more writes.")
+    raise HouseholdError("Readiness failed. Check the service before allowing more writes.")
 
 
 def promote(number):
@@ -344,7 +348,7 @@ def iphone(number, *, install=False, status_only=False):
                                      "python3 -"], input=source, text=True, timeout=60 if status_only else 3060)
         except subprocess.TimeoutExpired:
             if status_only:
-                raise RuntimeError("iPhone status timed out. Check pairing and connectivity.") from None
+                raise HouseholdError("iPhone status timed out. Check pairing and connectivity.") from None
             raise
         if result.returncode == 42:
             return False
@@ -704,5 +708,20 @@ def main():
         print(completion(arg.dry_run), flush=True)
 
 
+def cli():
+    try:
+        main()
+    except HouseholdError as error:
+        raise SystemExit(f"WordPerch: {error}") from None
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+        # Never echo the complete invocation. It can include the private deployment configuration.
+        command = error.cmd
+        tool = Path(command[0]).name if isinstance(command, (list, tuple)) and command else "A subprocess"
+        failure = "timed out" if isinstance(error, subprocess.TimeoutExpired) else f"exited with status {error.returncode}"
+        recovery = "Check the private batch log and run ./tools/release/household status before retrying." \
+            if tool == "systemd-run" else "Check the preceding output before retrying."
+        raise SystemExit(f"WordPerch: {tool} {failure}. {recovery}") from None
+
+
 if __name__ == "__main__":
-    main()
+    cli()

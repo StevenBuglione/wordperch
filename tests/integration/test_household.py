@@ -146,6 +146,28 @@ esac
         with self.assertRaisesRegex(RuntimeError, "verification"):
             self.h["backup"]("manual")
 
+    def test_cli_reports_preflight_failures_without_a_traceback(self):
+        result = subprocess.run([sys.executable, "-I", str(ROOT / "tools/release/household"), "follow", "invalid"],
+                                env=dict(os.environ, WORDPERCH_HOME=str(self.root)),
+                                capture_output=True, text=True, timeout=5)
+        self.assertEqual(1, result.returncode)
+        self.assertEqual("WordPerch: Invalid batch ID", result.stderr.strip())
+        self.assertNotIn("complete", result.stdout)
+
+    def test_cli_never_prints_subprocess_arguments_and_preserves_busy_status(self):
+        cmd = ["/usr/bin/systemd-run", "--setenv=PRIVATE=never-print"]
+        cli = self.h["cli"]
+        for error in (subprocess.CalledProcessError(9, cmd), subprocess.TimeoutExpired(cmd, 3)):
+            with patch.dict(cli.__globals__, main=Mock(side_effect=error)), self.assertRaises(SystemExit) as stopped:
+                cli()
+            message = str(stopped.exception)
+            self.assertIn("systemd-run", message)
+            self.assertIn("household status", message)
+            self.assertNotIn("never-print", message)
+        with patch.dict(cli.__globals__, main=Mock(side_effect=SystemExit(os.EX_TEMPFAIL))), self.assertRaises(SystemExit) as busy:
+            cli()
+        self.assertEqual(os.EX_TEMPFAIL, busy.exception.code)
+
     def test_status_reports_phase_while_update_keeps_the_lock_and_clears_it_on_failure(self):
         def check_status(*options):
             result = subprocess.run([sys.executable, "-I", str(ROOT / "tools/release/household"), "status", *options],
