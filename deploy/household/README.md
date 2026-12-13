@@ -12,6 +12,8 @@ Batch finished changes on the configured Linux host. Use a clean checkout of the
 ./tools/release/household update
 ```
 
+A temporary checkout builds the exact Git revision in a separate Gradle process. The Android SDK path stays valid after cleanup.
+
 The command serializes maintenance, chooses the next private build number and reuses a verified package on a retry. It verifies the signed iPhone archive on the Mac before switching the server. It checks the active server and browser files, then installs in place on the **one configured iPhone** and reads the installed version back. Rerunning the same commit skips an already active server and a matching installed version. Changes confined to documentation and the household release scripts keep the active build. The TV, the Playground, GitHub releases and TestFlight are separate.
 
 | Situation | Command |

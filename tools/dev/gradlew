@@ -9,6 +9,9 @@ if [[ ! -d "$sdk" ]]; then
   echo "Build the Android SDK first: nix-build tools/android/sdk.nix -o .android-sdk" >&2
   exit 1
 fi
+# The Android Gradle plugin caches the SDK across checkouts. Keep its path valid
+# after a temporary release checkout and its .android-sdk symlink disappear.
+sdk="$(cd "$sdk" && pwd -P)"
 export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
 extra=()
 # Maven's aapt2 is dynamically linked for a standard Linux; NixOS needs the SDK's patched copy.

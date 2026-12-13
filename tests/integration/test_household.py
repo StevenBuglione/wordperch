@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import runpy
 import sqlite3
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -41,6 +42,30 @@ class HouseholdTest(unittest.TestCase):
     def edit(self):
         with closing(sqlite3.connect(self.db)) as conn:
             conn.executescript("update reader_note set body='later'")
+
+    @unittest.skipUnless(os.name == "posix", "The household builder uses bash and Nix")
+    def test_gradle_sdk_outlives_a_temporary_release_checkout(self):
+        sdk = self.root / "pinned/libexec/android-sdk"
+        sdk.mkdir(parents=True)
+        # Intercept the wrapper at the point where it hands control to Gradle.
+        nix = self.root / "nix"
+        nix.write_text("""#!/bin/sh
+case "$1" in
+    build) echo /test ;;
+    shell) echo "$ANDROID_HOME"; echo "$ANDROID_SDK_ROOT" ;;
+    *) exit 1 ;;
+esac
+""")
+        nix.chmod(0o700)
+        with tempfile.TemporaryDirectory(dir=self.root) as checkout:
+            wrapper = Path(checkout) / "tools/dev/gradlew"
+            wrapper.parent.mkdir(parents=True)
+            wrapper.write_bytes((ROOT / "tools/dev/gradlew").read_bytes())
+            (Path(checkout) / ".android-sdk").symlink_to(self.root / "pinned")
+            paths = subprocess.check_output(["bash", wrapper], text=True,
+                env=dict(os.environ, PATH=str(self.root) + os.pathsep + os.environ["PATH"])).splitlines()
+        self.assertEqual(paths, [str(sdk.resolve())] * 2)
+        self.assertTrue(all(Path(path).is_dir() for path in paths))
 
     def test_corrupt_snapshot_and_artifact_are_rejected(self):
         snap = self.h["backup"]("manual")

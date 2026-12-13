@@ -287,7 +287,8 @@ def build(number):
         with tarfile.open(archive) as tar:
             tar.extractall(src, filter="data")
         (src / ".android-sdk").symlink_to(HOME / "android-sdk")
-        run("tools/dev/gradlew", "--console=plain", f"-PwordperchBuild={number}", "check",
+        # Keep a temporary release checkout out of long-lived development daemons.
+        run("tools/dev/gradlew", "--no-daemon", "--console=plain", f"-PwordperchBuild={number}", "check",
             ":services:server:installDist", ":apps:web-kmp:verifyWebDistribution",
             ":apps:android:assembleHousehold", ":apps:android:lintHousehold", cwd=src)
         run("python3", "-I", "tests/integration/database_backup.py", cwd=src)
