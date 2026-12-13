@@ -80,6 +80,8 @@ A graded quiz uses the same route and expiry. Back from a source returns to the 
 
 ## Saving and reviewing
 
+TV marks a quotation opened from Notes or a study answer only when the words match at the original chapter offset. If the text has changed, the reader keeps the location and explains why there is no highlight. The mark is local to the open passage. It does not add a saved highlight or require another model request.
+
 - On a current server, **Save explanation** or **Save moment** keeps the selected paragraph with its original passage and chapter. Find it by book or search Notes for `#explanation` or `#recap`. **Make flashcard** saves a separate question and answer. Only native reader actions can write to Notes. A model cannot create or edit a note. No save triggers another generation.
 - In Notes, **On this passage** opens a saved explanation or recap from a matching highlight, question or note. Follow the link back to the other entry or choose **Read passage** to return to the book. These links use the current notebook and work after disconnecting the provider. They require the same book, resource, start offset and exact quote. A shared passage alone cannot establish which note prompted an answer. Turn off **Related notes** to hide the links.
 - Editing a saved answer keeps its marker separate from the text. Add thoughts and tags normally. Turn off **Keep as saved explanation** or **Keep as saved recap** to convert the text to an ordinary note. The server excludes study entries from suggested merges, filing and tags. These protections apply to new edits. Check **Note history** if a previous edit already removed a marker.

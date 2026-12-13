@@ -138,6 +138,8 @@ private val shots = listOf(
     Shot("note-review", clicks = listOf("Review notes")) { it.tab("notebook") },
     Shot("cards-home"),
     Shot("saved-study", clicks = listOf("Saved explanation")),
+    Shot("cited-words", clicks = listOf("Saved explanation", "Read passage")),
+    Shot("cited-changed", clicks = listOf("Saved explanation", "Read passage")),
     Shot("study-home"),
     Shot("study-home-large"),
     Shot("saved-passage", clicks = listOf("Saved explanation", "Question")),
@@ -373,6 +375,10 @@ fun main(args: Array<String>) {
     )
     fun serverFor(shot: Shot) = FakeServer(
         when {
+            shot.key.startsWith("cited-") -> fixture.copy(readerText = listOf(
+                if (shot.key == "cited-words") "Behind him the door opened. He paused." else "The door opened. He paused.",
+                "Behind him the door opened.",
+                "He looked up from the table."))
             shot.key.startsWith("study-home") -> fixture.copy(notes = fixture.notes +
                 FixtureNote("saved-recap", fixture.current, fixture.book(fixture.current).title, "Chapter 7",
                     "Paul recognizes the sound of a familiar step.\n\n#recap"))
@@ -389,7 +395,7 @@ fun main(args: Array<String>) {
         companionFixture = shot.key.takeIf { it.startsWith("companion-") },
         activityFixture = shot.key == "activity",
         guideFixture = shot.key.takeIf { it in setOf("model-advice", "model-quality", "model-pin", "model-missing", "model-next-ask") },
-        savedStudy = shot.key in setOf("saved-study", "saved-passage") || shot.key.startsWith("study-home"),
+        savedStudy = shot.key in setOf("saved-study", "saved-passage") || shot.key.startsWith("study-home") || shot.key.startsWith("cited-"),
         resumeStudy = shot.key.startsWith("study-home"),
         sampleCards = shot.key.startsWith("cards-") || shot.key.startsWith("study-home"),
         noteConflict = shot.key in setOf("note-conflict", "note-later"))
@@ -402,6 +408,7 @@ fun main(args: Array<String>) {
             val (device, size) = ds
             for (shot in shots) {
                 if (only != null && shot.key !in only && "$frame-${shot.key}" !in only) continue
+                if (device != Device.TV && shot.key.startsWith("cited-")) continue
                 if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "activity"))) continue
                 val server = serverFor(shot)
                 renderScreen(out, "$frame-${shot.key}", size, server, shot) { scope -> AppModel(FakePlatform(device, server, shot.key), scope) }
@@ -414,6 +421,7 @@ fun main(args: Array<String>) {
         for (shot in shots) {
             val name = "${device.name.lowercase()}-${shot.key}"
             if (only != null && shot.key !in only && name !in only) continue
+            if (device != Device.TV && shot.key.startsWith("cited-")) continue
             if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "activity"))) continue
             val server = serverFor(shot)
             renderScreen(out, name, size, server, shot) { scope -> AppModel(FakePlatform(device, server, shot.key), scope) }
@@ -530,7 +538,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().assertIsFocused()
                 onRoot().performKeyInput { pressKey(Key.Enter) }
             } else if (label == "Request sample" || label in setOf("Save explanation", "Saved explanation") ||
-                shot.key == "saved-passage" || shot.key.startsWith("highlight-") && label != "Explain") {
+                shot.key == "saved-passage" || shot.key.startsWith("cited-") || shot.key.startsWith("highlight-") && label != "Explain") {
                 val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
                 row.performScrollTo()
                 mainClock.advanceTimeBy(500)
@@ -582,7 +590,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
                 mainClock.advanceTimeBy(270)
                 waitForIdle()
-            } else if (shot.key.startsWith("xray-") || shot.key.startsWith("word-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("activity", "connector", "recap-stopped", "explain-preparing", "cards-prompt", "cards-done", "explain-saved", "saved-study", "saved-passage")) {
+            } else if (shot.key.startsWith("cited-") || shot.key.startsWith("xray-") || shot.key.startsWith("word-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("activity", "connector", "recap-stopped", "explain-preparing", "cards-prompt", "cards-done", "explain-saved", "saved-study", "saved-passage")) {
                 repeat(8) {
                     Thread.sleep(40)
                     androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
@@ -738,6 +746,21 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             visible(if (translation) "farol" else "A light with a protective case.")
             visible("Save word")
             check(server.log.count { it.endsWith("/word") } == if (translation) 2 else 1)
+        }
+        if (shot.key.startsWith("cited-")) {
+            val quote = "Behind him the door opened."
+            val cited = androidx.compose.ui.test.SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Cited passage")
+            visible("Select for controls")
+            if (shot.key == "cited-words") {
+                val marked = onNode(cited).assertIsDisplayed().fetchSemanticsNode().config[SemanticsProperties.Text].single()
+                check(marked.text == "$quote He paused.")
+                check(marked.spanStyles.any { it.start == 0 && it.end == quote.length && it.item.background.alpha > 0f })
+            } else {
+                onNode(cited).assertDoesNotExist()
+                visible("Couldn’t match the quote at this location.")
+            }
+            onNode(androidx.compose.ui.test.hasText(quote) and !cited).assertIsDisplayed()
+            check(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
         }
         if (shot.key in setOf("saved-study", "saved-passage")) {
             val original = shot.key == "saved-passage"

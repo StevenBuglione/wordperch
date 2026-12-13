@@ -131,9 +131,11 @@ sealed interface Route {
     data object Pair : Route
     data class Home(val tab: String = "home") : Route
     data class Book(val id: String, val title: String) : Route
-    /** A book open for reading, at the saved position or at the start of [href]. */
-    /** A book open to read; with [placing], the reader long-presses the passage a note that lost its place belongs to. */
-    data class Reader(val id: String, val title: String, val href: String? = null, val placing: String? = null) : Route
+    /** [placing] identifies an unplaced note. A citation only marks an already placed passage. */
+    data class Reader(
+        val id: String, val title: String, val href: String? = null, val placing: String? = null,
+        val citation: ReaderCitation? = null,
+    ) : Route
     /** One writer's ([kind] "author") or one series' ([kind] "series") books, by Kavita's [id]. */
     data class Shelf(val kind: String, val id: Int, val name: String) : Route
     /** A question about a book ([bookId] null: the one being read), already asked when [question] is set. */
@@ -635,6 +637,11 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     init { scope.launch { resume() } }
 
     internal var studyReturn: StudyReturn? = null
+
+    internal fun openPassage(id: String, title: String, href: String, quote: String?, end: Int? = null) {
+        val citation = if (isTv && !quote.isNullOrBlank()) ReaderCitation(id, href, quote, end) else null
+        open(Route.Reader(id, title, href, citation = citation))
+    }
 
     fun open(next: Route) {
         studyReturn = null

@@ -172,7 +172,8 @@ internal fun HighlightReview(
             if (id != null) {
                 WpButton("Ch. ${source.chapter}", {
                     read(source, plan.takeIf { answer != null })
-                }, kind = ButtonKind.SECONDARY, icon = WpIcons.bookOpen, compact = true)
+                }, Modifier.semantics { contentDescription = "Read passage in chapter ${source.chapter}" },
+                    kind = ButtonKind.SECONDARY, icon = WpIcons.bookOpen, compact = true)
                 if (point != null && point.value.canSave("explain"))
                     SaveParagraphButton(model, book.id, StudySave(id, point.index, "note"), "Save to Notes", refresh)
             }

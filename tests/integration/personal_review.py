@@ -325,12 +325,24 @@ def exercise_notes(browser, mode, folder, *, models=False):
                     actions.append(("open-book", result.status, None))
                 elif suffix in ("restore", "run", "prepare", "study", "ask"):
                     actions.append((suffix, result.status, result.request.post_data_json))
+
+            def return_to_answer(back, expected):
+                # The URL changes before the restored answer is available. A personal
+                # answer also restores its source first, so wait for the exact operation.
+                with page.expect_response(lambda r: r.url.endswith("/intelligence/restore")
+                                          and r.request.post_data_json == expected) as restored:
+                    back()
+                assert restored.value.ok
+                page.wait_for_url(wp.origin + "/reader/#/notebook")
+                if expected != source_ids:
+                    page.get_by_role("heading", name="Your explanation", exact=True).wait_for()
+                page.get_by_role("button", name="Read passage in chapter").first.wait_for()
+
             page.on("response", track)
             page.mouse.click(720, 631)
             page.wait_for_url(wp.origin + "/reader/#/reader/*")
             capture(page, shots, "source-reader")
-            page.go_back()
-            page.wait_for_url(wp.origin + "/reader/#/notebook")
+            return_to_answer(page.go_back, source_ids)
             capture(page, shots, "source-return")
             assert actions == [("open-book", 200, None), ("restore", 200, source_ids)], [(a, b) for a, b, _ in actions]
             page.remove_listener("response", track)
@@ -429,11 +441,8 @@ def exercise_notes(browser, mode, folder, *, models=False):
                     page.wait_for_url(wp.origin + "/reader/#/reader/*")
                     page.set_viewport_size({"width": width, "height": height})
                     capture(page, folder, label)
-                    if width == 390:
-                        page.mouse.click(31, 30)
-                    else:
-                        page.go_back()
-                    page.wait_for_url(wp.origin + "/reader/#/notebook")
+                    back = (lambda: page.mouse.click(31, 30)) if width == 390 else page.go_back
+                    return_to_answer(back, body)
                     capture(page, folder, label + "-return")
                     expected = [("open-book", 200, None), ("restore", 200, source_ids), ("restore", 200, body)]
                     assert actions == expected, [(a, b) for a, b, _ in actions]

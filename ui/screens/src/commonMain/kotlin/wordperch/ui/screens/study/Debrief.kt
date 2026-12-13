@@ -126,7 +126,7 @@ fun DebriefScreen(model: AppModel, route: Route.Debrief) {
                             model.ask(if (who.isNotEmpty()) "What's happening with $who in Chapter ${route.chapter}?"
                                 else "What does this passage in Chapter ${route.chapter} mean: “${m.quote.take(160)}”", route.bookId, route.title)
                         }, kind = ButtonKind.SECONDARY, compact = !tv)
-                        WpButton("Read it", { model.open(Route.Reader(route.bookId, route.title, "${m.href}#${m.start}")) },
+                        WpButton("Read it", { model.openPassage(route.bookId, route.title, "${m.href}#${m.start}", m.quote, m.end) },
                             kind = ButtonKind.DIMMED, compact = !tv)
                     }
                 }

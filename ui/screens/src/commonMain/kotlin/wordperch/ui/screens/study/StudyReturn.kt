@@ -36,6 +36,6 @@ internal class ComparisonReturn(
 internal fun AppModel.showCitation(book: AskBook, source: StudySource, previous: StudyReturn?) {
     val origin = route
     if (origin is Route.Reader) askPane = null
-    open(Route.Reader(book.id, book.title, "${source.href}#${source.start}"))
+    openPassage(book.id, book.title, "${source.href}#${source.start}", source.quote, source.end)
     studyReturn = previous
 }

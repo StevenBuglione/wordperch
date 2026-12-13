@@ -532,5 +532,5 @@ private fun FollowUpBar(model: AppModel, onAsk: (String) -> Unit, prompt: String
 }
 
 private fun readAt(model: AppModel, book: AskBook, m: AskMoment) {
-    model.open(Route.Reader(book.id, book.title, "${m.href}#${m.start}"))
+    model.openPassage(book.id, book.title, "${m.href}#${m.start}", m.quote, m.end)
 }

@@ -48,6 +48,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -124,19 +125,29 @@ import wordperch.ui.screens.setup.ReadingWay
 import wordperch.ui.tokens.Mode
 
 /** A paragraph of a TV section: where it starts in the section text, and its words. */
-private class Para(val offset: Int, val text: String)
+private class Para(val offset: Int, val text: String, val citation: IntRange?)
 
-private fun paragraphs(text: String): List<Para> {
+private fun paragraphs(text: String, citation: IntRange? = null): List<Para> {
     val out = mutableListOf<Para>()
     var at = 0
     for (line in text.split('\n')) {
-        if (line.isNotBlank()) out += Para(at, line.trim())
+        if (line.isNotBlank()) {
+            val words = line.trim()
+            val mark = citation?.let { it.onLine(at + line.indexOfFirst { c -> !c.isWhitespace() }, words.length) }
+            out += Para(at, words, mark)
+        }
         at += line.length + 1
     }
     return out
 }
 
-private class TvBook(val open: DisplayBookOpen, val detail: DisplayBookDetail?)
+internal fun IntRange.onLine(start: Int, length: Int): IntRange? {
+    val from = maxOf(0, first - start)
+    val to = minOf(length - 1, last - start)
+    return if (from <= to) from..to else null
+}
+
+private class TvBook(val open: DisplayBookOpen, val detail: DisplayBookDetail?, val citation: IntRange?)
 
 /**
  * The TV reader. The remote pages through the chapter; at the end of one it moves to the next.
@@ -146,13 +157,14 @@ private class TvBook(val open: DisplayBookOpen, val detail: DisplayBookDetail?)
 @Composable
 internal fun TvReader(model: AppModel, route: Route.Reader) {
     val client = model.client ?: return
-    val opened = rememberLoad(route.id, route.href, client) {
+    val opened = rememberLoad(route, client) {
         val open = client.displayOpen(route.id)
         val target = route.href?.substringBefore('#')
         val offset = route.href?.substringAfter('#', "0")?.toIntOrNull() ?: 0
         val book = if (target == null) open else if (target == open.href) open.copy(offset = offset)
         else client.displaySection(open.editionId, target).let { open.copy(href = it.href, offset = offset, text = it.text, sha256 = it.sha256) }
-        TvBook(book, runCatching { client.displayDetail(route.id) }.getOrNull())
+        val citation = route.citation?.match(route.id, book.href, book.offset, book.text)
+        TvBook(book, runCatching { client.displayDetail(route.id) }.getOrNull(), citation)
     }
     val look = remember(route.id) { ReaderLook(model.platform.store, route.id) }
     val theme = look.theme
@@ -161,7 +173,14 @@ internal fun TvReader(model: AppModel, route: Route.Reader) {
         when (val st = opened.state) {
             Load.Loading -> Box(Modifier.fillMaxSize().padding(wp.sizes.spaceMarginX.dp)) { Skeletons(5) }
             is Load.Failed -> Failed(model, st, opened.retry, Modifier.fillMaxSize())
-            is Load.Ready -> TvPages(model, client, route.id, st.value, look, route.href != null)
+            is Load.Ready -> {
+                if (route.citation != null && st.value.citation == null) {
+                    LaunchedEffect(st.value) {
+                        if (model.route == route) model.notice = "Couldn’t match the quote at this location."
+                    }
+                }
+                TvPages(model, client, route.id, st.value, look, route.href != null)
+            }
         }
     }
 }
@@ -172,7 +191,7 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
     val open = book.open
     val c = wp.colors
     var href by remember(open) { mutableStateOf(open.href) }
-    var paras by remember(open) { mutableStateOf(paragraphs(open.text)) }
+    var paras by remember(book) { mutableStateOf(paragraphs(open.text, book.citation)) }
     // The chapter's markup, so the TV sets headings, italics, note numbers, epigraphs and pictures as the phone does.
     var chapterMarks by remember(open) { mutableStateOf<List<wordperch.client.ReadingMark>?>(null) }
     val first = remember(open) { paras.indexOfLast { it.offset <= open.offset }.coerceAtLeast(0) }
@@ -482,11 +501,14 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                         for (figure in set.figures) BookPicture(client, open.editionId, figure, max = 560.dp, display = true)
                         WpText(p.text, set.heading?.let { headingSize(it, size) } ?: if (set.epigraph) epigraphSize(size) else size,
                             if (set.epigraph) c.text1.copy(alpha = 0.82f) else c.text1,
-                            Modifier.fillMaxWidth().then(if (set.heading != null) Modifier.semantics { heading() } else Modifier),
+                            Modifier.fillMaxWidth().then(if (set.heading != null || p.citation != null) Modifier.semantics {
+                                if (set.heading != null) heading()
+                                if (p.citation != null) stateDescription = "Cited passage"
+                            } else Modifier),
                             book = look.serif, lineHeight = if (set.heading != null) 1.25f else look.lineHeight(wp.sizes.typeReadingLineHeight),
                             weight = if (set.heading != null) FontWeight.SemiBold else FontWeight.Normal,
                             align = when { set.epigraph -> TextAlign.Center; look.justify && set.heading == null -> TextAlign.Justify; else -> TextAlign.Start },
-                            spans = set.spans)
+                            marks = listOfNotNull(p.citation), mark = c.text1.copy(alpha = 0.16f), spans = set.spans)
                         // A remote can't point at a note number, so a note's words stand under its paragraph, small.
                         for ((_, words) in set.notes) WpText(words, maxOf(26f, size * 0.72f), c.text2, Modifier.fillMaxWidth().padding(top = 10.dp),
                             book = look.serif, lineHeight = 1.4f)

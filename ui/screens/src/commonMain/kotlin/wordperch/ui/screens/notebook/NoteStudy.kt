@@ -21,7 +21,6 @@ import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Failed
 import wordperch.ui.screens.Load
 import wordperch.ui.screens.Loaded
-import wordperch.ui.screens.Route
 import wordperch.ui.screens.Session
 import wordperch.ui.screens.Skeletons
 import wordperch.ui.screens.failure
@@ -44,7 +43,7 @@ internal fun NoteExplanation(model: AppModel, note: DisplayNote, result: Loaded<
     val book = note.bookId ?: return
     val c = wp.colors
     val k = if (wp.isTv) 1.5f else 1f
-    val read = { m: AskMoment -> model.open(Route.Reader(book, note.bookTitle, "${m.href}#${m.start}")) }
+    val read = { m: AskMoment -> model.openPassage(book, note.bookTitle, "${m.href}#${m.start}", m.quote, m.end) }
     when (val state = result.state) {
         Load.Loading -> {
             WpText("Reading your passage…", 18f * k, c.text2)

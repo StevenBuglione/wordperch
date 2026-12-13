@@ -60,7 +60,7 @@ internal fun historyOf(model: AppModel, note: DisplayNote): (() -> Unit)? =
 internal fun passageOf(model: AppModel, note: DisplayNote): (() -> Unit)? {
     val id = note.bookId ?: return null
     val href = note.href ?: return null
-    return { model.open(Route.Reader(id, note.bookTitle, href)) }
+    return { model.openPassage(id, note.bookTitle, href, note.quote) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
