@@ -2,6 +2,7 @@ package wordperch.ui.screens.notebook
 
 import kotlinx.coroutines.CancellationException
 import wordperch.client.ApiException
+import wordperch.client.DisplayNote
 import wordperch.client.KeyValueStore
 import wordperch.client.ReaderNote
 import wordperch.client.ReaderNoteInput
@@ -113,6 +114,33 @@ internal class NoteQueue(private val store: KeyValueStore, val owner: String? = 
         for (w in waiting.filter { it.bookId == bookId }) out = when (w.kind) {
             "add" -> w.input?.let { i -> out.filterNot { it.id == w.id } + ReaderNote(w.id, bookId, i.href, i.start, i.end, i.quote, i.body, i.chapter, 0, 0) } ?: out
             "change" -> out.map { if (it.id == w.id) it.copy(body = w.body.orEmpty()) else it }
+            else -> out.filterNot { it.id == w.id }
+        }
+        return out
+    }
+
+    /**
+     * The notebook as the reader left it: the server's entries with what's still waiting applied.
+     * A note created here offline is shown the way the server will list it once it arrives.
+     */
+    fun overNotebook(notes: List<DisplayNote>, now: Long): List<DisplayNote> {
+        var out = notes
+        for (w in waiting) out = when (w.kind) {
+            "add" -> w.input?.let { i ->
+                val known = out.firstOrNull { it.id == w.id }
+                val chapter = i.chapter?.let { "Chapter $it" }
+                val entry = DisplayNote(w.id, chapter ?: "Highlight",
+                    known?.bookTitle ?: out.firstOrNull { it.bookId == w.bookId }?.bookTitle.orEmpty(),
+                    chapter ?: i.href, i.body, known?.createdAt ?: now, if (i.body.isBlank()) "highlight" else "note",
+                    i.quote, w.bookId, "${i.href}#${i.start}", known?.revision)
+                if (known == null) out + entry else out.map { if (it.id == w.id) entry else it }
+            } ?: out
+            "change" -> out.map { n ->
+                if (n.id != w.id) n else {
+                    val body = w.body.orEmpty()
+                    n.copy(body = body, kind = if (n.kind in setOf("note", "highlight")) (if (body.isBlank()) "highlight" else "note") else n.kind)
+                }
+            }
             else -> out.filterNot { it.id == w.id }
         }
         return out

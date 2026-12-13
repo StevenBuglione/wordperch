@@ -297,18 +297,38 @@ private fun EditEntry(model: AppModel, note: DisplayNote, index: NoteIndex, clos
         model.closeOverlay = guard
         onDispose { if (model.closeOverlay === guard) model.closeOverlay = null }
     }
+    // A new note has its id before the first attempt, so a save sent twice is one note.
+    val created = remember { newNote?.let { it.copy(id = it.id ?: operationUuid()) } }
+    val queue = model.waitingNotes
+    // Offline, the edit joins the reader's waiting notes and goes to the server in order with them.
+    suspend fun keep(attempted: Boolean): Boolean {
+        val bookId = note.bookId ?: return false
+        val kept = if (created != null) queue.add(bookId, created.copy(body = typed), attempted)
+            else queue.change(bookId, note.id, typed, revision, note.body)
+        if (!kept) error = noteNotSaved
+        else {
+            if (attempted) model.notice = "Saved on this device. It goes to your server once it's back."
+            onSaved(created?.id ?: note.id)
+        }
+        return kept
+    }
     fun save(expected: Int?) {
         if (working) return
         working = true
         error = null
         scope.launch {
             try {
+                // An earlier offline edit is still waiting: this one goes after it, never ahead.
+                if (created == null && queue.waiting.any { it.id == note.id && !it.conflict }) {
+                    keep(attempted = false)
+                    return@launch
+                }
                 val client = checkNotNull(model.client)
                 val saved = try {
-                    if (newNote != null) client.addNote(checkNotNull(note.bookId), newNote.copy(body = typed), expectedReader = reader)
+                    if (created != null) client.addNote(checkNotNull(note.bookId), created.copy(body = typed), expectedReader = reader)
                     else client.changeNote(note.id, typed, checkNotNull(expected), reader)
                 } catch (e: ApiException) {
-                    if (newNote != null || e.code != "note_changed") throw e
+                    if (created != null || e.code != "note_changed") throw e
                     // Compare against the latest revision, including if another edit raced the choice.
                     val latest = client.notes(checkNotNull(note.bookId)).notes.firstOrNull { it.id == note.id } ?: throw e
                     if (latest.body != typed) {
@@ -321,9 +341,36 @@ private fun EditEntry(model: AppModel, note: DisplayNote, index: NoteIndex, clos
             } catch (e: CancellationException) { throw e }
             catch (e: Throwable) {
                 comparing = null
-                error = failure(e).message
+                if (!(worthRetrying(e) && note.bookId != null && keep(attempted = true)))
+                    error = error ?: failure(e).message
             } finally { working = false }
         }
+    }
+    // An offline edit the server turned down because the note changed elsewhere: choose a version here.
+    val waitingClash = if (created == null) queue.waiting.firstOrNull { it.id == note.id && it.conflict } else null
+    var queued by remember { mutableStateOf<ReaderNote?>(null) }
+    LaunchedEffect(waitingClash) {
+        val clash = waitingClash ?: return@LaunchedEffect
+        val id = note.bookId ?: return@LaunchedEffect
+        queued = runCatching { model.client?.notes(id)?.notes?.firstOrNull { it.id == clash.id } }.getOrNull()
+    }
+    val latest = queued
+    if (latest != null && waitingClash != null) {
+        NoteComparison(model, latest, waitingClash.body.orEmpty(), working, defer = close, embedded = true) { keepMine ->
+            if (!working) {
+                working = true
+                scope.launch {
+                    try {
+                        if (queue.resolve(latest.id, latest.revision.takeIf { keepMine }, waitingClash)) {
+                            model.sendWaitingNotes()
+                            onSaved(note.id)
+                        } else error = "Couldn’t resolve this version. Check the latest note."
+                        queued = null
+                    } finally { working = false }
+                }
+            }
+        }
+        return
     }
     val synced = comparing
     if (synced != null) {

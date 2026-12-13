@@ -270,7 +270,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
                 if (!active()) return@launch
                 val openBook = (route as? Route.Reader)?.id
                 if (queue.waiting.any { it.conflict && it !in prior && it.bookId != openBook })
-                    notice = "A note changed elsewhere. Open its book to compare edits."
+                    notice = "A note changed elsewhere. Open it in your notebook or its book to compare edits."
                 if (refused > 0) notice = if (refused == 1) "Your server turned down a note saved on this device." else "Your server turned down $refused notes saved on this device."
             }
             runCatching { saved.sendPlaces(c, reader, platform.deviceName) }

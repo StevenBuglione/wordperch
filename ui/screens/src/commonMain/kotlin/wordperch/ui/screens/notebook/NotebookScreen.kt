@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import wordperch.client.DisplayNote
 import wordperch.ui.kit.*
 import wordperch.ui.screens.AppModel
@@ -50,9 +51,29 @@ fun NotebookScreen(model: AppModel) {
     when (val st = book.state) {
         Load.Loading -> Column(Modifier.fillMaxSize().padding(top = pageTop())) { Skeletons(4) }
         is Load.Failed -> Failed(model, st, book.retry, Modifier.fillMaxSize())
-        is Load.Ready -> key(owner) { Notebook(model, st.value, book.refresh) }
+        is Load.Ready -> key(owner) {
+            // Edits saved offline show as the reader left them until the server has them.
+            val waiting = model.waitingNotes.waiting
+            val shown = remember(st.value, waiting) {
+                if (model.isTv) st.value else st.value.copy(notes = model.waitingNotes.overNotebook(st.value.notes, nowSeconds()))
+            }
+            Notebook(model, shown, book.refresh)
+        }
+    }
+    if (!model.isTv) {
+        // Waiting notes go to the server while the notebook is open, as they do from an open book.
+        LaunchedEffect(owner) { while (true) { delay(30_000); model.sendWaitingNotes() } }
+        // Once the server has taken them, show its copy, with revisions and anything changed elsewhere.
+        val count = model.waitingNotes.waiting.size
+        var before by remember(owner) { mutableIntStateOf(count) }
+        LaunchedEffect(count) {
+            if (count < before && book.state is Load.Ready) book.refresh()
+            before = count
+        }
     }
 }
+
+private fun nowSeconds(): Long = kotlin.time.Clock.System.now().epochSeconds
 
 internal fun historyOf(model: AppModel, note: DisplayNote): (() -> Unit)? =
     if (note.kind == "highlight" || note.kind == "note") ({ model.open(Route.NoteHistory(note.id, note.bookTitle)) }) else null
@@ -205,7 +226,8 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
                     panel = ""
                     selectedId = id
                     clear()
-                    reload()
+                    // A change kept on this device is already shown; the server can't be asked yet.
+                    if (model.waitingNotes.waiting.none { it.id == id }) reload()
                 }, fallback = { selected?.let { detail(it) } })
             return@BoxWithConstraints
         }

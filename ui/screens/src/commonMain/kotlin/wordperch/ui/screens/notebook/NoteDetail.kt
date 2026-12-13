@@ -136,6 +136,10 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
                     val label = if (maxWidth < (185 * k).dp) n.location ?: kind else both
                     WpText(label, metaSize, c.text2, Modifier.clearAndSetSemantics { contentDescription = both }, maxLines = 1)
                 }
+                // A change kept on this device until the server has it, or held because the note changed elsewhere.
+                val pending = if (tv) null else model.waitingNotes.waiting.lastOrNull { it.id == n.id }
+                if (pending != null) WpText(if (pending.conflict) "Changed elsewhere. Edit to compare" else "Waiting to sync",
+                    metaSize, c.text2, maxLines = 1)
             }
             ToolbarButton(if (pinned) WpIcons.bookmark else WpIcons.bookmarkPlus, if (pinned) "Unpin note" else "Pin note", pinned) {
                 pins.toggle(n.id)
