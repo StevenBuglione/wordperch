@@ -365,30 +365,33 @@ esac
 
     def test_citation_failure_blocks_staging_in_either_engine(self):
         (self.root / "playwright-browsers").mkdir()
-        for webkit in (False, True):
+        order = [(script, flag, webkit)
+                 for script, flag in (("study_home", "--citation-only"), ("study_narration", "--evidence"))
+                 for webkit in (False, True)]
+        for index, failure in enumerate(order):
             calls = []
 
             def check(*args, cwd, env):
-                if "--citation-only" in args:
+                if "--citation-only" in args or "--evidence" in args:
                     self.assertEqual(self.root, cwd)
-                    self.assertIn("tests/integration/study_home.py", args)
-                    calls.append("--webkit" in args)
-                    if calls[-1] == webkit:
+                    self.assertEqual(str(self.root / "playwright-browsers"), env["PLAYWRIGHT_BROWSERS_PATH"])
+                    calls.append((Path(args[2]).stem, args[3], "--webkit" in args))
+                    if calls[-1] == failure:
                         raise subprocess.CalledProcessError(1, args)
 
-            with patch.dict(self.h["verify_browser_startup"].__globals__, run=check):
+            with self.subTest(failure=failure), patch.dict(self.h["verify_browser_startup"].__globals__, run=check):
                 with self.assertRaises(subprocess.CalledProcessError):
                     self.h["verify_browser_startup"](self.root)
-            self.assertEqual([False, True] if webkit else [False], calls)
+                self.assertEqual(order[:index + 1], calls)
 
     def test_browser_gate_reports_unconfigured_webkit_and_rejects_broken_pin(self):
         calls = []
         with patch.dict(self.h["verify_browser_startup"].__globals__, run=lambda *a, **kw: calls.append(a)), \
                 patch.dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=""), patch("builtins.print") as notice:
             self.h["verify_browser_startup"](self.root)
-            self.assertEqual(2, len(calls))
-            self.assertEqual("--citation-only", calls[-1][-1])
-            self.assertNotIn("--webkit", calls[-1])
+            self.assertEqual(3, len(calls))
+            self.assertEqual(["--citation-only", "--evidence"], [call[-1] for call in calls[1:]])
+            self.assertTrue(all("--webkit" not in call for call in calls))
             self.assertIn("WebKit startup check skipped", notice.call_args.args[0])
             (self.root / "playwright-browsers").symlink_to(self.root / "missing")
             with self.assertRaisesRegex(RuntimeError, "configured Playwright"):

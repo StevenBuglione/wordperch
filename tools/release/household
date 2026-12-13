@@ -378,10 +378,11 @@ def verify_browser_startup(src):
         print("WebKit startup check skipped. Configure playwright-browsers on this host.", flush=True)
     # A healthy first paint does not prove that opening a citation preserves
     # progress. Exercise the packaged server on a throwaway book before staging.
-    citation = ("python3", "-I", "tests/integration/study_home.py", "--citation-only")
-    run(*citation, cwd=src, env=env)
-    if env.get("PLAYWRIGHT_BROWSERS_PATH"):
-        run(*citation, "--webkit", cwd=src, env=env)
+    for script, mode in (("study_home", "--citation-only"), ("study_narration", "--evidence")):
+        check = ("python3", "-I", f"tests/integration/{script}.py", mode)
+        run(*check, cwd=src, env=env)
+        if env.get("PLAYWRIGHT_BROWSERS_PATH"):
+            run(*check, "--webkit", cwd=src, env=env)
 
 
 @contextmanager
