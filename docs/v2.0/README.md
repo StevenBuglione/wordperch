@@ -2,7 +2,7 @@
 
 Start with one household, one unmodified Kavita instance and two readers who can see different books. From a clean Docker host, an operator must be able to start WordPerch, connect Kavita, open the reader over their own tailnet, and resume a verified EPUB on a second device. The same release must work when Compose also supplies Kavita. No WordPerch-operated service participates in that journey.
 
-This directory is the implementation brief on `v2.0`. Its baseline is [main at da09aca](https://github.com/StevenBuglione/wordperch/commit/da09aca9faae7f30a82599a149cb63c13997bbe0), inspected December 7, 2026. The contracts, tasks, commands labeled **target** and release gates describe work to build. A passing baseline test, an upstream feature or a proposed architecture does not certify a v2 capability. Record tested releases and actual results alongside the implementation.
+Development continues on `main`. This plan began on `v2.0` with [the December 7 baseline](https://github.com/StevenBuglione/wordperch/commit/da09aca9faae7f30a82599a149cb63c13997bbe0). The contracts, tasks, commands labeled **target** and release gates describe work to build. A passing baseline test, an upstream feature or a proposed architecture does not certify a v2 capability. Record tested releases and actual results alongside the implementation.
 
 **Web ownership.** [`apps/web-kmp`](../../apps/web-kmp) is the only maintained browser client, including first-run setup, administration and Intelligence. Use the [current Compose build and verification steps](../contributing/README.md#wordperch-20). Earlier UI experiments and V1 builds are historical evidence.
 

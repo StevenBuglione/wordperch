@@ -2,6 +2,8 @@
 
 ## WordPerch 2.0
 
+The active code is on `main`. GitHub Actions is disabled for this repository. Run checks locally and include the results with your changes. See the [publishing instructions for coding agents](../../AGENTS.md#finish-and-publish-completed-work).
+
 **The sole web application is [`apps/web-kmp`](../../apps/web-kmp).** It compiles the shared Compose Multiplatform UI to Kotlin/Wasm for the reader, setup, admin and Intelligence. The [Kotlin server](../../services/server) serves it at `/reader/`. Old `/app/` links redirect there. Android, Android TV, iPhone and iPad share these screens. See the [system design](../v2.0/10-system-design.md) and [implementation status](../v2.0/IMPLEMENTATION_STATUS.md).
 
 Change shared UI in [screens](../../ui/screens) and [kit](../../ui/kit), and common API access in [the client](../../shared/client). Browser-specific integrations live in the Wasm source sets. Keep the existing web host for browser boot, accessibility and offline support. The root React/Astryx files, npm scripts and Capacitor wrappers are V1 references. Their builds and checks have no role in 2.0 release validation.
@@ -36,7 +38,7 @@ The stack serves `http://127.0.0.1:18790` and keeps its test reader key in the g
 
 ## Legacy V1 reference
 
-This section describes the V1 implementation inspected at `f9b92ae` on December 7, 2026. It covers the reader, Even G2 and R1, the standalone iPhone app, the separate Perch Gateway, Android TV, and the private library service.
+See the [original setup instructions](v1-reader.md) for the Even G2 and R1, standalone iPhone reader and Python gateway. This section describes the V1 implementation inspected at `f9b92ae` on December 7, 2026.
 
 | If you need to… | Start here |
 | --- | --- |

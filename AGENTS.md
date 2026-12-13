@@ -2,7 +2,16 @@
 
 Project-specific guidance for AI coding agents.
 
-For 2.0 work on this branch, start with the [WordPerch 2.0 implementation plan](docs/v2.0/README.md).
+WordPerch 2.0 is the active project on `main`. Start with the [WordPerch 2.0 implementation plan](docs/v2.0/README.md).
+
+## Finish and publish completed work
+
+After each completed task, **commit and push all work for that task to GitHub** unless the user asks to keep it local.
+
+1. Check the active branch, remote and worktree. Review the changes and run the relevant local checks. GitHub Actions is disabled for this repository. Keep it disabled unless the owner explicitly requests a change.
+2. Include the implementation, tests, assets and documentation that belong to the task. Inspect the staged diff and run `git diff --cached --check`. Keep credentials, personal books, private Playground captures, build output and unrelated edits out of commits.
+3. Commit with a descriptive message and push the current branch to `origin`. For a new branch, use `git push -u origin HEAD`. Respect the requested destination branch and preserve remote history. Never force-push to resolve a rejected update.
+4. Verify that the remote branch points to the published commit and check the working tree. Report the branch, commit, checks and any work left local. If publication fails, preserve the local commit and explain what prevented the push.
 
 For WordPerch Intelligence, read the [current implementation and verification record](docs/v2.0/intelligence/implementation.md) before the [Intelligence plan](docs/v2.0/11-intelligence.md). Keep personal providers disabled until the account, distribution and task pass their [qualification checks](docs/v2.0/intelligence/qualification.md). Run experiments with synthetic material outside the private Kavita Playground.
 

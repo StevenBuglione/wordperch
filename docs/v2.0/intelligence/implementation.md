@@ -1,8 +1,8 @@
-# WordPerch Intelligence on the premium reader branch
+# WordPerch Intelligence implementation and verification
 
 December 12, 2026 · [Personal account preview](personal-accounts.md), a sample connector and a [separate sign-in lab](provider-lab.md)
 
-The [delivery plan](../11-intelligence.md) describes the intended release. This page describes the current working tree on `codex/premium-reader`. See the [live API contract](../../../contracts/v2/setup.openapi.json) for the routes that exist today.
+The [delivery plan](../11-intelligence.md) describes the intended release. This page records what has been implemented and verified for WordPerch 2.0 on `main`. See the [live API contract](../../../contracts/v2/setup.openapi.json) for the routes that exist today.
 
 ## What can run
 
