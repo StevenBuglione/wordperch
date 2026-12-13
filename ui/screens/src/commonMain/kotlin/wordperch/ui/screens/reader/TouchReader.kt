@@ -413,6 +413,8 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     val texts = remember(book) { mutableStateMapOf<String, String>() }
     // Where each paragraph of a laid-out block sits: its first character and its top, in pixels down the block.
     val tops = remember(book) { mutableStateMapOf<String, List<Pair<Int, Int>>>() }
+    // Where each laid-out block's last paragraph ends, past the block when that paragraph runs on into the next.
+    val reach = remember(book) { mutableStateMapOf<String, Int>() }
     // The first character on the page in Pages, as the page reports it.
     var pageTop by remember(book) { mutableIntStateOf(startOffset) }
     var pageEnd by remember(book) { mutableIntStateOf(-1) }
@@ -560,13 +562,13 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     if (tourPanel == "note") LaunchedEffect(texts[blocks.getOrNull(start)?.id]) {
         val block = blocks.getOrNull(start) ?: return@LaunchedEffect
         val text = texts[block.id] ?: return@LaunchedEffect
-        if (picked == null) picked = paragraphAt(paragraphs(block, text), startOffset)
+        if (picked == null) picked = paragraphAt(blockParagraphs(blocks, start, texts) ?: paragraphs(block, text), startOffset)
     }
     // A tour that asks for the word sheet picks the first long word of that paragraph.
     if (tourPanel == "word") LaunchedEffect(texts[blocks.getOrNull(start)?.id]) {
         val block = blocks.getOrNull(start) ?: return@LaunchedEffect
         val text = texts[block.id] ?: return@LaunchedEffect
-        val p = paragraphs(block, text).let { it.getOrNull(1) ?: it.firstOrNull() } ?: return@LaunchedEffect
+        val p = (blockParagraphs(blocks, start, texts) ?: paragraphs(block, text)).let { it.getOrNull(1) ?: it.firstOrNull() } ?: return@LaunchedEffect
         val at = Regex("\\p{L}{7,}").find(p.text)?.range?.first ?: return@LaunchedEffect
         if (word == null) { picked = p; word = pickWord(p, at) }
     }
@@ -611,7 +613,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         val b = blocks.getOrNull(index) ?: return index to 0
         val top = offsetAt()
         val end = if (paged) pageEnd.takeIf { it > top } ?: b.end
-            else tops[b.id]?.firstOrNull { it.first > top }?.first ?: b.end
+            else tops[b.id]?.firstOrNull { it.first > top }?.first ?: reach[b.id] ?: b.end
         // A jump close to the end can be clamped by the viewport. The paragraph
         // above the citation is extra context, not a new reading position.
         val last = if (!paged && !list.canScrollForward) list.layoutInfo.visibleItemsInfo.lastOrNull()?.index else null
@@ -646,9 +648,19 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         val id = blocks.getOrNull(index)?.id ?: return@LaunchedEffect
         // Bring the block in first, so its paragraphs are laid out where they are now.
         if (list.firstVisibleItemIndex != index) list.requestScrollToItem(index)
-        val laid = withTimeoutOrNull(8_000) { snapshotFlow { tops[id] }.first { !it.isNullOrEmpty() } }
+        val laid = withTimeoutOrNull(8_000) { snapshotFlow { tops[id] }.first { it != null } }
         // Paragraph coordinates may be published by layout itself.
         withFrameNanos { }
+        // A place in the text a block opens with, before its first paragraph, belongs to the paragraph the block before began.
+        val b = blocks[index]
+        val first = laid?.firstOrNull()?.first ?: b.end
+        val opening = if (first <= offset) null else texts[id]?.let { t ->
+            t.substring((offset - b.start).coerceIn(0, t.length), (first - b.start).coerceIn(0, t.length).coerceAtLeast((offset - b.start).coerceIn(0, t.length)))
+        }
+        if (!opening.isNullOrBlank() && blocks.getOrNull(index - 1)?.href == b.href) {
+            aim = index - 1 to offset
+            return@LaunchedEffect
+        }
         var y = laid?.lastOrNull { it.first <= offset }?.second ?: 0
         list.scrollToItem(index, y)
         // Paragraphs settle as fonts, notes and figures arrive; follow them for a moment unless the reader scrolls.
@@ -680,7 +692,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         if (paged) return pageEnd.takeIf { it > pageTop } ?: b.end
         val info = list.layoutInfo
         val bottom = list.firstVisibleItemScrollOffset + (info.viewportEndOffset - info.viewportStartOffset) * 4 / 5
-        return tops[b.id]?.firstOrNull { it.second >= bottom }?.first ?: b.end
+        return tops[b.id]?.firstOrNull { it.second >= bottom }?.first ?: reach[b.id] ?: b.end
     }
     /** Whether a place saved elsewhere is past what this screen shows, so going there would move the reader on. */
     fun isAhead(cp: Checkpoint): Boolean {
@@ -938,12 +950,12 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             verticalArrangement = Arrangement.spacedBy((size * if (phone) 0.9f else 0.82f).dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            itemsIndexed(blocks, key = { _, b -> b.id }) { _, block ->
+            itemsIndexed(blocks, key = { _, b -> b.id }) { index, block ->
                 Box(Modifier.widthIn(max = measure)) {
                     val text = @Composable {
                         LaunchedEffect(block.href) { loadMarkup(block.href) }
-                        BlockText(client, book.edition, block, texts, size, look, (size * if (phone) 0.9f else 0.82f).dp,
-                            onTops = { tops[block.id] = it }, marks = markup[block.href], onNote = { footnote = it; controls = false },
+                        BlockText(client, book.edition, blocks, index, texts, size, look, (size * if (phone) 0.9f else 0.82f).dp,
+                            onTops = { tops[block.id] = it }, onReach = { reach[block.id] = it }, marks = markup[block.href], onNote = { footnote = it; controls = false },
                             marked = { a, b -> notes.filter { it.placement == null && it.href == block.href && it.start < b && it.end > a }.map { maxOf(it.start, a) until minOf(it.end, b) } },
                             onTap = { controls = !controls; sheet = null },
                             onHold = { passage, at -> hold(passage, at) })
@@ -1708,34 +1720,98 @@ private fun pickWord(p: Passage, at: Int): PickedWord? = wordperch.reader.wordAt
     PickedWord(p.text.substring(w.first, w.last + 1), p.href, p.start + w.first, p.start + w.last + 1)
 }
 
-/** A block's paragraphs, each placed exactly in its section, since a block is the section's own characters. */
-internal fun paragraphs(block: BlockDescriptor, text: String): List<Passage> {
+private val paragraphBreak = Regex("\\n\\s*\\n")
+
+/**
+ * The paragraphs that begin in a block, each placed exactly in its section, since a block is the section's own characters.
+ * The server cuts sections into blocks by length, so a paragraph can run across a block's edge. Given the text of the
+ * block before, [before], the block leaves the paragraph it opens partway through to that block. Given the texts of the
+ * blocks after, [after], its last paragraph runs on into them until it ends.
+ */
+internal fun paragraphs(block: BlockDescriptor, text: String, before: String? = null, after: Sequence<String> = emptySequence()): List<Passage> {
+    val head = before.orEmpty()
+    val window = StringBuilder(head).append(text)
+    val base = block.start - head.length
+    // A last paragraph that begins in this block and is still open at its end takes in the blocks after it until it ends.
+    val lastBreak = paragraphBreak.findAll(window).lastOrNull()?.range?.last?.plus(1) ?: 0
+    val open = window.substring(lastBreak)
+    if (open.isNotBlank() && base + lastBreak + (open.length - open.trimStart().length) >= block.start) {
+        val more = after.iterator()
+        while (more.hasNext() && paragraphBreak.find(window, lastBreak) == null) window.append(more.next())
+    }
     val out = ArrayList<Passage>()
     var at = 0
-    for (m in Regex("\\n\\s*\\n").findAll(text) + sequenceOf(null)) {
-        val stop = m?.range?.first ?: text.length
-        val raw = text.substring(at, stop)
+    for (m in paragraphBreak.findAll(window) + sequenceOf(null)) {
+        val stop = m?.range?.first ?: window.length
+        val raw = window.substring(at, stop)
         val lead = raw.length - raw.trimStart().length
         val body = raw.trim()
-        if (body.isNotEmpty()) out.add(Passage(block.href, block.start + at + lead, block.start + at + lead + body.length, body))
-        at = m?.range?.last?.plus(1) ?: text.length
+        val start = base + at + lead
+        if (body.isNotEmpty() && start >= block.start && start < block.end) out.add(Passage(block.href, start, start + body.length, body))
+        at = m?.range?.last?.plus(1) ?: window.length
+        if (base + at >= block.end) break
     }
     return out
 }
 
+/**
+ * The paragraphs that begin in `blocks[index]`, read across the blocks beside it in its section as far as their
+ * texts are loaded, or null until its own text is.
+ */
+internal fun blockParagraphs(blocks: List<BlockDescriptor>, index: Int, texts: Map<String, String>): List<Passage>? {
+    val block = blocks.getOrNull(index) ?: return null
+    val text = texts[block.id] ?: return null
+    // Enough of the blocks before to reach a character that isn't a space, which says whether a paragraph is open.
+    val before = buildString {
+        var start = block.start
+        for (i in index - 1 downTo 0) {
+            val prior = blocks[i]
+            if (prior.href != block.href || prior.end != start) break
+            val t = texts[prior.id] ?: break
+            insert(0, t)
+            start = prior.start
+            if (t.isNotBlank()) break
+        }
+    }.ifEmpty { null }
+    val after = sequence {
+        var end = block.end
+        for (i in index + 1..blocks.lastIndex) {
+            val next = blocks[i]
+            if (next.href != block.href || next.start != end) break
+            yield(texts[next.id] ?: break)
+            end = next.end
+        }
+    }
+    return paragraphs(block, text, before, after)
+}
+
 @Composable
 private fun BlockText(
-    client: WordPerchClient, edition: String, block: BlockDescriptor, cache: MutableMap<String, String>, size: Float, look: ReaderLook,
+    client: WordPerchClient, edition: String, blocks: List<BlockDescriptor>, index: Int, cache: MutableMap<String, String>, size: Float, look: ReaderLook,
     gap: androidx.compose.ui.unit.Dp, marked: (Int, Int) -> List<IntRange>, onTap: () -> Unit, onHold: (Passage, Int?) -> Unit,
     marks: List<wordperch.client.ReadingMark>? = null, onNote: (OpenNote) -> Unit = {},
     /** Each paragraph's first character and its top in pixels down the block, once laid out. */
     onTops: (List<Pair<Int, Int>>) -> Unit = {},
+    /** Where the block's last paragraph ends, which can be past the block's own end. */
+    onReach: (Int) -> Unit = {},
 ) {
+    val block = blocks[index]
     val detail = wp.a11y.fullDetail
     val text by produceState(cache[block.id], block.id) {
         if (value == null) value = runCatching { client.block(edition, block.id).text }.getOrNull()?.also { cache[block.id] = it }
     }
-    val shown = text
+    // The blocks beside this one in its section, so a paragraph that runs across their edge reads as one.
+    val before = blocks.getOrNull(index - 1)?.takeIf { it.href == block.href }
+    val after = blocks.getOrNull(index + 1)?.takeIf { it.href == block.href }
+    var asked by remember(block.id) { mutableStateOf(before == null || cache[before.id] != null) }
+    LaunchedEffect(block.id) {
+        for (b in listOfNotNull(before, after)) {
+            if (cache[b.id] == null) runCatching { client.block(edition, b.id).text }.getOrNull()?.let { cache[b.id] = it }
+            asked = true
+        }
+    }
+    // Wait for the block before, so the end of its last paragraph doesn't show here first and then move.
+    val shown = text?.takeIf { asked }
     val lineHeight = look.lineHeight(if (wp.isPhone) 31f / 19f else wp.sizes.typeReadingLineHeight)
     // Until the text arrives, hold roughly the space it will take, so positions below stay put.
     val lines = ((block.end - block.start) / 45).coerceIn(1, 400)
@@ -1743,7 +1819,12 @@ private fun BlockText(
         Box(Modifier.fillMaxWidth().height((lines * size * lineHeight).dp)) { Skeletons(1) }
         return
     }
-    val parts = remember(block.id, shown) { paragraphs(block, shown) }
+    val parts by remember(blocks, index) { derivedStateOf { blockParagraphs(blocks, index, cache).orEmpty() } }
+    LaunchedEffect(parts) {
+        parts.lastOrNull()?.let { onReach(it.end) }
+        // A block that only carries on a paragraph from the one before has none of its own to place.
+        if (parts.isEmpty()) onTops(emptyList())
+    }
     val closing = marks?.filter { it.kind == "figure" && it.start == block.end && parts.lastOrNull()?.let { p -> p.end <= block.end } == true }.orEmpty()
     val c = wp.colors
     val placed = remember(block.id, shown) { HashMap<Int, Int>() }
@@ -1763,7 +1844,7 @@ private fun BlockText(
                     val y = at.positionInParent().y.toInt()
                     if (placed[p.start] != y) {
                         placed[p.start] = y
-                        if (placed.size == parts.size) onTops(placed.entries.sortedBy { it.key }.map { it.key to it.value })
+                        if (parts.all { it.start in placed }) onTops(parts.map { it.start to placed.getValue(it.start) })
                     }
                 }
                 .onGloballyPositioned { placedAt[0] = it }
@@ -1817,16 +1898,17 @@ private fun ReaderListen(
         value = null
         val paras = ArrayList<String>()
         val owners = ArrayList<Pair<Int, Int>>()
-        for ((i, b) in blocks.withIndex()) {
-            if (b.href != href) continue
-            val text = texts[b.id] ?: runCatching { client.block(edition, b.id).text }.getOrNull()?.also { texts[b.id] = it }
-            if (text == null) {
+        val chapter = blocks.indices.filter { blocks[it].href == href }
+        for (i in chapter) {
+            val b = blocks[i]
+            if (texts[b.id] == null) runCatching { client.block(edition, b.id).text }.getOrNull()?.let { texts[b.id] = it }
+            if (texts[b.id] == null) {
                 model.notice = "Couldn’t load this chapter. Try again from the page."
                 onClose()
                 return@produceState
             }
-            for (p in paragraphs(b, text)) { paras.add(p.text); owners.add(i to p.start) }
         }
+        for (i in chapter) for (p in blockParagraphs(blocks, i, texts).orEmpty()) { paras.add(p.text); owners.add(i to p.start) }
         val p = owners.indexOfLast { it.second <= start.second }.coerceAtLeast(0)
         val offset = (start.second - (owners.getOrNull(p)?.second ?: 0)).coerceAtLeast(0)
         value = ListenChapter(href, chapterOf(href)?.let { "Chapter $it" }, paras, p, offset) to owners

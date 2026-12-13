@@ -105,6 +105,8 @@ internal fun PagedView(
     var page by remember(href) { mutableIntStateOf(0) }
     // The block last reported as the spread's first, and jumps asked for from outside (contents, search, scrubber).
     var reported by remember { mutableIntStateOf(-1) }
+    // The spread's first character, so laying the chapter out again keeps the same page in view.
+    var held by remember { mutableIntStateOf(-1) }
     var jumps by remember { mutableIntStateOf(0) }
     LaunchedEffect(at) {
         if (at == reported) return@LaunchedEffect
@@ -142,8 +144,7 @@ internal fun PagedView(
             val figures = ArrayList<Pair<Int, ReadingMark>>()
             for (i in chapter) {
                 val block = blocks[i]
-                val text = texts[block.id] ?: continue
-                for (p in paragraphs(block, text)) {
+                for (p in blockParagraphs(blocks, i, texts) ?: continue) {
                     val set = setting(p.start, p.end, p.text, marks, size, c.reading.copy(alpha = 0.72f), look.dropCaps)
                     set.figures.forEach { figures += paragraphs.size to it }
                     val styled = buildAnnotatedString {
@@ -203,9 +204,15 @@ internal fun PagedView(
         LaunchedEffect(pages, jumps) {
             if (pages.isEmpty()) return@LaunchedEffect
             // A place inside a block lands on the page whose lines reach past it.
+            // A paragraph can run on from one block into the next, so a place is found by where its lines reach.
+            val aimAt = when {
+                targetOffset >= 0 -> targetOffset
+                target == reported && held >= 0 -> held
+                else -> blocks.getOrNull(target)?.takeIf { it.href == href }?.start
+            }
             val p = if (toLast) pages.size - 1 else pages.indexOfFirst { pg ->
-                pg.any { it.para != null && (it.para.block > target || (it.para.block == target &&
-                    (targetOffset < 0 || it.para.passage.start + it.para.layout.getLineEnd(it.to - 1) > targetOffset))) }
+                pg.any { it.para != null && (if (aimAt != null) it.para.passage.start + it.para.layout.getLineEnd(it.to - 1) > aimAt
+                    else it.para.block >= target) }
             }.let { if (it < 0) 0 else it }
             targetOffset = -1
             page = (p / perSpread) * perSpread
@@ -213,11 +220,15 @@ internal fun PagedView(
         }
         // Tell the reader which block the spread starts with, so the place is saved and the progress line moves.
         LaunchedEffect(page, pages) {
-            val block = pages.getOrNull(page)?.firstOrNull { it.para != null }?.para?.block ?: return@LaunchedEffect
-            if (block != reported) { reported = block; target = block; onAt(block) }
+            val owner = pages.getOrNull(page)?.firstOrNull { it.para != null }?.para?.block ?: return@LaunchedEffect
             val text = (page until minOf(page + perSpread, pages.size)).flatMap { pages[it] }.filter { it.para != null && it.to > it.from }
             val first = text.firstOrNull()?.para
             val last = text.lastOrNull()
+            // The block holding the spread's first line, which may be after the block its paragraph began in.
+            val top = first?.let { it.passage.start + it.layout.getLineStart(text.first().from) }
+            val block = top?.let { t -> chapter.firstOrNull { t >= blocks[it].start && t < blocks[it].end } } ?: owner
+            held = top ?: -1
+            if (block != reported) { reported = block; target = block; onAt(block) }
             if (first != null && last?.para != null) {
                 val a = first.passage.start + first.layout.getLineStart(text.first().from)
                 val b = last.para.passage.start + last.para.layout.getLineEnd(last.to - 1)
