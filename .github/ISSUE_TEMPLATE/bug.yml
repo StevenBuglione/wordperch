@@ -1,0 +1,35 @@
+name: Report a bug
+description: Help us reproduce a problem with WordPerch.
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Use a sample book. Remove names, addresses, tokens, personal notes and private content from logs and screenshots.
+  - type: input
+    id: environment
+    attributes:
+      label: Where did it happen?
+      description: Include the version or commit if known, device, OS, browser or app, and input method.
+      placeholder: Android TV, beta, directional remote
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: What did you do?
+      description: Start from a known screen and list the shortest steps that reproduce the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened and what did you expect?
+      description: Mention lost progress, inaccessible controls or a workaround if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Additional evidence
+      description: Include only sanitized details or captures from a synthetic library.

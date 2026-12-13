@@ -1,0 +1,15 @@
+min_version: "2.1.0"
+assert_lefthook_installed: true
+source_dir: tools/git-hooks
+
+commit-msg:
+  jobs:
+    - name: Conventional Commit subject
+      run: python3 tools/git-hooks/commits.py message "{1}"
+
+# A script sees the ref updates even when a push has no file changes.
+pre-push:
+  scripts:
+    subjects:
+      runner: sh
+      use_stdin: true

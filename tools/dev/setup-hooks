@@ -1,0 +1,33 @@
+#!/bin/sh
+# One-time installation per clone. Keep any unrelated hook manager intact.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+if ! command -v lefthook >/dev/null || ! command -v python3 >/dev/null; then
+    echo 'Install Lefthook 2.1+ and Python 3 first. See docs/contributing/releases.md.' >&2
+    exit 1
+fi
+lefthook validate
+hooks=$(git config --get-all core.hooksPath || true)
+case "$hooks" in
+    '') ;;
+    tools/git-hooks)
+        # This was the WordPerch hook location before adopting Lefthook.
+        if [ "$(git config --local --get core.hooksPath || true)" != "$hooks" ]; then
+            echo 'Cannot migrate a non-local core.hooksPath. Check your Git configuration.' >&2
+            exit 1
+        fi
+        ;;
+    *) echo "Existing core.hooksPath is $hooks. Integrate the WordPerch checks there first." >&2; exit 1 ;;
+esac
+for hook in commit-msg pre-push; do
+    path="$(git rev-parse --git-common-dir)/hooks/$hook"
+    if [ -L "$path" ] || { [ -f "$path" ] && ! grep -q '^call_lefthook run ' "$path"; }; then
+        echo "Existing hook at $path. Keep it and integrate the WordPerch checks." >&2
+        exit 1
+    fi
+done
+if [ "$hooks" = tools/git-hooks ]; then git config --local --unset core.hooksPath; fi
+if ! lefthook install commit-msg pre-push; then
+    if [ "$hooks" = tools/git-hooks ]; then git config --local core.hooksPath "$hooks"; fi
+    exit 1
+fi

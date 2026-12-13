@@ -14,17 +14,25 @@ Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) for c
 | `feat(sync)!: change the checkpoint format` | 0.2.0 while in beta |
 | `docs: explain library pairing` or `ci: update Release Please` | No release on its own |
 
-Use `build`, `chore`, `ci`, `docs`, `refactor`, `revert`, `style` or `test` for other work. For a breaking change, use `!` or a `BREAKING CHANGE:` footer and explain the migration. The highest applicable bump wins across the unreleased changes. Keep PRs focused and **squash merge** with a conventional title. Review the default squash body and keep any migration footer.
+Use `build`, `chore`, `ci`, `docs`, `refactor`, `revert`, `style` or `test` for other work. For a breaking change, use `!` or a `BREAKING CHANGE:` footer and explain the migration. The highest applicable bump wins across the unreleased changes. GitHub uses **squash merge** with the PR title and body as the default commit message. Keep PRs focused, check the title and keep any migration footer.
 
-To check subjects in a fresh clone, first check for existing hooks with `git config --get core.hooksPath` and inspect `.git/hooks`. If you already have hooks, integrate [the subject check](../../tools/git-hooks/commit-msg) into your existing setup. Otherwise run the following once.
+## Install the Git hooks
+
+Install [Lefthook](https://lefthook.dev/install/) 2.1 or later and Python 3. Use `brew install lefthook` on macOS or `nix profile install nixpkgs#lefthook` with Nix. From the checkout, run this once per clone.
 
 ```sh
-git config --local core.hooksPath tools/git-hooks
+./tools/dev/setup-hooks
 ```
 
-This check runs on the contributor's machine. GitHub accepts direct pushes, so review the final commit subject before merging.
+The [installer](../../tools/dev/setup-hooks) migrates the old local WordPerch hook path and preserves unrelated hooks. Linked worktrees share the installation. If another hook manager is active, integrate the [same checks](../../lefthook.yml) there, passing the message file for `commit-msg` and the original Git input stream for `pre-push`.
+
+Lefthook checks the subject on commit and every outgoing branch commit on push, including new branches. History through the Release Please bootstrap commit and Git-generated merge subjects on real merges are exempt. A rejected push lists the offending commit IDs. Correct unpublished subjects locally. If published history conflicts with these checks, coordinate with a maintainer before rewriting anything.
+
+Run `lefthook validate` and `python3 -m unittest discover -s tests/integration -p 'test_git_hooks.py'` to check the installation logic against a disposable remote. [Local hooks](https://git-scm.com/docs/githooks) can be bypassed and do not run on GitHub. Check the final squash title and any breaking-change footer in the web UI.
 
 ## Review and release
+
+Use the [release plan](planning.md#plan-a-release) to check scope and unresolved dependencies.
 
 1. Run the [local checks](README.md#check-a-change) for the change. Push or merge into `main`.
 2. [Google Release Please](https://github.com/googleapis/release-please-action) opens or updates a release PR when it finds releasable changes. Ordinary pushes keep accumulating in that PR. Review the proposed number and changelog, then test the release branch before merging. Leave it open to defer publication.

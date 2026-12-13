@@ -1,0 +1,82 @@
+"""Exercise Git and Lefthook against a disposable repository and a file remote."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@unittest.skipUnless(shutil.which("lefthook") and shutil.which("git"), "requires Git and Lefthook")
+class GitHookTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="wordperch hooks ")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "LEFTHOOK"))}
+        self.env.update(HOME=temp.name, XDG_CONFIG_HOME=temp.name, GIT_CONFIG_NOSYSTEM="1")
+        for name in ("lefthook.yml", "tools/git-hooks/commits.py", "tools/git-hooks/pre-push/subjects",
+                     "tools/dev/setup-hooks", ".github/release-please-config.json"):
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / name, target)
+        self.run_cmd("git", "init", "-b", "main")
+        self.run_cmd("git", "config", "user.name", "Fixture")
+        self.run_cmd("git", "config", "user.email", "fixture@example.invalid")
+        self.run_cmd("git", "init", "--bare", "-b", "unused", "remote.git")
+        self.run_cmd("git", "remote", "add", "origin", str(self.root / "remote.git"))
+
+    def run_cmd(self, *args, success=True):
+        result = subprocess.run(args, cwd=self.root, env=self.env, capture_output=True,
+                                text=True, timeout=20, stdin=subprocess.DEVNULL)
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode == 0, success, (args, output))
+        return output
+
+    def test_install_commit_and_push(self):
+        self.run_cmd("git", "config", "core.hooksPath", "tools/git-hooks")
+        self.run_cmd("tools/dev/setup-hooks")
+        self.run_cmd("tools/dev/setup-hooks")
+        message = self.root / "commit message"
+        message.write_text("fix: handle paths with spaces\n")
+        self.run_cmd("git", "hook", "run", "commit-msg", "--", str(message))
+        self.assertIn("Conventional Commit", self.run_cmd(
+            "git", "commit", "--allow-empty", "-m", "missing type", success=False))
+        self.run_cmd("git", "commit", "--allow-empty", "-m", "fix(reader): restore the last page")
+        self.run_cmd("git", "push", "origin", "HEAD:refs/heads/main")
+        # Simulate a commit imported from a clone with no hook installed.
+        self.run_cmd("git", "commit", "--no-verify", "--allow-empty", "-m", "missing type")
+        self.run_cmd("git", "commit", "--allow-empty", "-m", "docs: explain navigation")
+        for branch in ("main", "new"):
+            with self.subTest(branch=branch):
+                self.assertIn("Invalid outgoing commits", self.run_cmd(
+                    "git", "push", "origin", "HEAD:refs/heads/" + branch, success=False))
+        self.run_cmd("git", "push", "origin", "--delete", "main")
+
+    def test_bootstrap_and_native_merge(self):
+        self.run_cmd("git", "commit", "--allow-empty", "-m", "Pre-policy subject")
+        base = self.run_cmd("git", "rev-parse", "HEAD").strip()
+        config = self.root / ".github/release-please-config.json"
+        config.write_text(json.dumps({"bootstrap-sha": base}))
+        self.run_cmd("tools/dev/setup-hooks")
+        self.run_cmd("git", "add", "lefthook.yml", "tools", ".github")
+        self.run_cmd("git", "commit", "-m", "chore: adopt commit policy")
+        self.run_cmd("git", "switch", "-c", "topic")
+        self.run_cmd("git", "commit", "--allow-empty", "-m", "feat(study)!: change review format",
+                     "-m", "BREAKING CHANGE: migrate saved grades")
+        self.run_cmd("git", "switch", "main")
+        self.run_cmd("git", "merge", "--no-ff", "--no-edit", "topic")
+        self.run_cmd("git", "push", "--atomic", "origin", "main", "topic")
+
+    def test_preserve_existing_hooks(self):
+        self.run_cmd("git", "config", "core.hooksPath", "custom")
+        self.assertIn("custom", self.run_cmd("tools/dev/setup-hooks", success=False))
+        self.assertEqual("custom", self.run_cmd("git", "config", "core.hooksPath").strip())
+        self.run_cmd("git", "config", "--unset", "core.hooksPath")
+        path = self.root / ".git/hooks/commit-msg"
+        path.write_text("#!/bin/sh\nexit 1\n")
+        self.assertIn("Existing hook", self.run_cmd("tools/dev/setup-hooks", success=False))
+        self.assertEqual("#!/bin/sh\nexit 1\n", path.read_text())

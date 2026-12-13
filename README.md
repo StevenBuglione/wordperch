@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="#try-wordperch">Get started</a> ·
+  <a href="https://github.com/users/StevenBuglione/projects/1">Project board</a> ·
   <a href="#devices">Devices</a> ·
   <a href="deploy/README.md">Self-hosting</a> ·
   <a href="docs/contributing/README.md">Contribute</a>
@@ -75,7 +76,9 @@ Model-backed features depend on the permissions and models available to each rea
 
 WordPerch uses Kotlin Multiplatform and Compose for the shared reading experience. The [Kotlin server](services/server) serves the [web client](apps/web-kmp) and connects to Kavita. Android and Apple clients share the same [screens](ui/screens) and [UI kit](ui/kit).
 
-Start with the [code map](docs/contributing/README.md#find-the-code), [run a sample library](docs/contributing/README.md#run-a-sample-library) or [open the Playground](docs/tv-redesign/ux-lockdown-handoff.md). Run checks locally and use [Conventional Commits](docs/contributing/releases.md). GitHub Actions runs only Google Release Please to prepare release notes, version changes and GitHub prereleases.
+Choose a [task ready to start](https://github.com/users/StevenBuglione/projects/1/views/2), [propose an improvement](https://github.com/StevenBuglione/wordperch/issues/new/choose) or see the [release plan](https://github.com/users/StevenBuglione/projects/1/views/4). Our [planning guide](docs/contributing/planning.md) explains how we track progress and review changes.
+
+Start with the [code map](docs/contributing/README.md#find-the-code), [run a sample library](docs/contributing/README.md#run-a-sample-library) or [open the Playground](docs/tv-redesign/ux-lockdown-handoff.md). [Install Lefthook](docs/contributing/releases.md#install-the-git-hooks) and run checks locally. GitHub Actions runs only Google Release Please to prepare release notes, version changes and GitHub prereleases.
 
 Read [how WordPerch handles your data](PRIVACY.md) before connecting a private library or optional service.
 

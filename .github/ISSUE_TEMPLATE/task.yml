@@ -1,0 +1,30 @@
+name: Plan a task or verification
+description: Turn a design decision, release check or engineering objective into trackable work.
+labels: [triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use one issue per deliverable. Keep evidence public-safe and use disposable fixtures. See the [project board](https://github.com/users/StevenBuglione/projects/1).
+  - type: textarea
+    id: scope
+    attributes:
+      label: Outcome and scope
+      description: Describe what remains, what is already verified and what falls outside the task.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: List observable results, including the checks and device or transport coverage needed to close the issue.
+      placeholder: |
+        - [ ] Verify the behavior on the target build.
+        - [ ] Record the result and remaining limits.
+    validations:
+      required: true
+  - type: textarea
+    id: links
+    attributes:
+      label: References and dependencies
+      description: Link a parent issue, prerequisite, design or source file. Note any required approvals.

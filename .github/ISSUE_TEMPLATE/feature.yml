@@ -1,0 +1,27 @@
+name: Suggest an improvement
+description: Propose a feature, a change to a reading flow or an accessibility improvement.
+labels: [enhancement, triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search [existing issues](https://github.com/StevenBuglione/wordperch/issues) first. This is public, so leave out private book content and account details.
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: Tell us who needs this, which screens or devices are involved and where the current experience gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would success look like?
+      description: Describe one change someone could try and how they would tell it worked.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Related work or alternatives
+      description: Link a related issue or objective, or describe a workaround.

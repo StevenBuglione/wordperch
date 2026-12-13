@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -35,7 +36,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("branches: [main]", source)
 
     def test_commit_subjects(self):
-        hook = ROOT / "tools/git-hooks/commit-msg"
+        hook = ROOT / "tools/git-hooks/commits.py"
         with TemporaryDirectory() as folder:
             message = Path(folder) / "message"
             for subject, valid in (
@@ -43,6 +44,11 @@ class ReleaseTests(unittest.TestCase):
                 ("feat(reader)!: change format\n\nBREAKING CHANGE: new format", True),
                 ("chore(main): release 0.1.0", True),
                 ("docs: explain library pairing", True),
+                ("perf(web/reader): reduce initial layout", True),
+                ("Merge branch 'bypass'", False),
+                ("FIX: uppercase type", False),
+                ("other: typo", False),
+                ("fix(bad scope): text", False),
                 ("updated the reader", False),
                 ("fix(reader):  ", False),
                 ("feat(): empty scope", False),
@@ -50,5 +56,5 @@ class ReleaseTests(unittest.TestCase):
             ):
                 with self.subTest(subject=subject):
                     message.write_text(subject + "\n")
-                    result = subprocess.run([hook, message], capture_output=True)
+                    result = subprocess.run([sys.executable, hook, "message", message], capture_output=True)
                     self.assertEqual(valid, result.returncode == 0, result.stderr)

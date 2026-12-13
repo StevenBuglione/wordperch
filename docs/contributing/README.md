@@ -1,5 +1,7 @@
 # Working on WordPerch
 
+Browse the [project board](https://github.com/users/StevenBuglione/projects/1), [choose or propose a task](planning.md) and [install the Git hooks](releases.md#install-the-git-hooks) once per clone.
+
 ## WordPerch 2.0
 
 Start with the [sample app](#run-a-sample-library) to work on a feature, or the [Playground](../tv-redesign/ux-lockdown-handoff.md) for a visual change. An AI account and a personal book collection are both optional. For a self-hosted installation, use [Docker Compose](../../deploy/README.md).
