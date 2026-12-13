@@ -24,7 +24,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/dev'))
 sys.path.insert(0, str(ROOT / 'tests/integration'))
-from codex_voice_check import sandbox, require
+from codex_voice_check import APP_VERSION, sandbox, require
 import intelligence_demo as demo
 
 SAY = "Please add a bookmark here."
@@ -151,7 +151,7 @@ class Client:
         return self.call("account/read", {"refreshToken": False})["account"]
 
     def initialize(self):
-        self.call("initialize", {"clientInfo":{"name":"wordperch", "title":"WordPerch", "version":"2.0.0"},
+        self.call("initialize", {"clientInfo":{"name":"wordperch", "title":"WordPerch", "version":APP_VERSION},
                                  "capabilities":{"experimentalApi":True}})
         self.send({"method":"initialized"})
         require(self.account() is None, "Refused an inherited account")

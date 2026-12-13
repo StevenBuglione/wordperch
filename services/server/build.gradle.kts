@@ -64,7 +64,7 @@ tasks.test {
     outputs.upToDateWhen { !readingLoadReport.isPresent }
 }
 
-version = "2.0.0"
+version = providers.fileContents(rootProject.layout.projectDirectory.file("gradle/wordperch-version.txt")).asText.get().trim()
 
 tasks.jar {
     manifest { attributes("Implementation-Version" to project.version) }

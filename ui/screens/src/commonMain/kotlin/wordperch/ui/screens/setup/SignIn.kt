@@ -67,6 +67,7 @@ import wordperch.ui.kit.WpQrCode
 import wordperch.ui.kit.WpText
 import wordperch.ui.kit.bundledWall
 import wordperch.ui.kit.wp
+import wordperch.ui.screens.AppVersion
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.LocalShortPhone
 import wordperch.ui.screens.failure
@@ -289,7 +290,7 @@ fun SignInScreen(model: AppModel) {
         if (!phone) {
             Row(Modifier.align(Alignment.BottomStart).padding(start = 40.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                WpText("$host, WordPerch 2.0", 12f, c.text4)
+                WpText("$host, WordPerch $AppVersion", 12f, c.text4)
                 WpButton("Change server", { model.forgetServer() }, kind = ButtonKind.DIMMED, compact = true)
             }
         }
@@ -310,7 +311,7 @@ private fun ServerCard(host: String, change: () -> Unit) {
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             WpText(host, 16f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
-            WpText("WordPerch 2.0", 12f, c.text3, maxLines = 1)
+            WpText("WordPerch $AppVersion", 12f, c.text3, maxLines = 1)
         }
         WpButton("Change", change, kind = ButtonKind.SECONDARY, compact = true)
     }

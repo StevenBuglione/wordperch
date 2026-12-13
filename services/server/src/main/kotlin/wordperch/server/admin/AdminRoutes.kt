@@ -44,7 +44,7 @@ import java.time.Instant
 @Serializable internal data class AdminReaders(val readers: List<AdminReader>)
 
 internal val serverVersion: String =
-    ServerSettings::class.java.`package`?.implementationVersion ?: "2.0.0-dev"
+    ServerSettings::class.java.`package`?.implementationVersion ?: "dev"
 
 /** What the owner's admin pages show, plus the anonymous sign-in wall. */
 internal fun Route.adminRoutes(ctx: ServerContext) {

@@ -79,6 +79,7 @@ import wordperch.ui.kit.WpText
 import wordperch.ui.kit.rememberInteraction
 import wordperch.ui.kit.wp
 import wordperch.ui.kit.wpTap
+import wordperch.ui.screens.AppVersion
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Failed
 import wordperch.ui.screens.HomeRow
@@ -543,12 +544,12 @@ fun SettingsScreen(model: AppModel) {
                     "Unpairs this TV, then shows a new code for another reader to approve from their phone.")
             }
         })
-        add(Category("About", WpIcons.circleQuestionMark, "2.0", heading = "Help and about") {
-            Group("New in 2.0") {
-                Option("Ask about your book", Trailing.Next { ui.page = Page("New in 2.0") { NewFeatures(model) } }, "Answers stop at your chapter.")
+        add(Category("About", WpIcons.circleQuestionMark, AppVersion, heading = "Help and about") {
+            Group("Explore WordPerch") {
+                Option("Ask about your book", Trailing.Next { ui.page = Page("Explore WordPerch") { NewFeatures(model) } }, "Answers stop at your chapter.")
                 // Search in book is on phone, tablet and web; a remote has no good way to type a search.
-                if (!wp.isTv) Option("Search in book", Trailing.Next { ui.page = Page("New in 2.0") { WhatsNew() } }, "Find any words in the book you're reading.")
-                Option("Release notes", Trailing.Next { ui.page = Page("Release notes") { WhatsNew() } }, "Dated changes by version.")
+                if (!wp.isTv) Option("Search in book", Trailing.Next { ui.page = Page("Explore WordPerch") { FeatureGuide() } }, "Find any words in the book you're reading.")
+                Option("Feature guide", Trailing.Next { ui.page = Page("Feature guide") { FeatureGuide() } }, "Reading and study tools at a glance.")
             }
             Group("Help") {
                 Option("Getting started", Trailing.Next { ui.page = Page("Getting started") { GettingStarted(model) } }, "About 5 minutes.")
@@ -564,7 +565,7 @@ fun SettingsScreen(model: AppModel) {
                     "Wrong cover, missing pages, a bad match.")
             }
             Group("WordPerch") {
-                Option("Version", Trailing.Value("2.0"))
+                Option("Version", Trailing.Value(AppVersion))
                 Option("Connected to", Trailing.Value(host))
             }
         })
@@ -1269,42 +1270,35 @@ private fun AiLog(model: AppModel, client: WordPerchClient?, display: Boolean) {
 }
 
 @Composable
-private fun WhatsNew() {
-    // Release notes, newest version first.
-    for (release in releases) Group("Version ${release.version}", release.date) {
-        for ((title, body) in release.notes) Option(title, Trailing.None, body)
+private fun FeatureGuide() {
+    Group("Reading and study") {
+        for ((title, body) in featureNotes) Option(title, Trailing.None, body)
     }
 }
 
-private class Release(val version: String, val date: String, val notes: List<Pair<String, String>>)
-
-private val releases = listOf(
-    Release("2.0", "December 2026", listOf(
-        "Ask" to "Ask about a book by voice or text. Answers stop at your chapter.",
-        "Define and translate" to "Hold a word to see what it means, translate it, or find it elsewhere in the book.",
-        "X-Ray" to "People and places on this page, in this chapter or the book so far, each with their own page. Never past where you are.",
-        "Search in book" to "On your phone, tablet and the web: find any words in the book you're reading, and go straight there.",
-        "Did you mean" to "Search offers the nearest spelling when nothing matches.",
-        "Reading lists" to "Your Kavita reading lists, on every device. Add a book from its More menu.",
-        "Up next and Finished" to "Queue what you'll read next and put it in order, and mark a book finished with a rating only you see.",
-        "Save to this device" to "Keep a book on your phone, tablet or browser and read it without your server.",
-        "Alerts on each device" to "Choose which devices alert you to new books, X-Ray guides and replies, with quiet hours.",
-        "Before you begin" to "How long a book takes at your pace, before you start it.",
-        "Listen" to "Hear any book in this device's voice, word by word, from your place.",
-        "Notebook" to "Every highlight and note, by book, on every device.",
-        "Your TV" to "Pair a TV to read, listen and ask from the couch.",
-        "Your data" to "See what your server keeps, export it, or clear it.",
-    )),
-    Release("1.0", "Before 2.0", listOf(
-        "Reading on your own server" to "Your Kavita library in the browser and on a paired TV, with your place kept on your server.",
-        "Focus" to "Read a word or a few at a time at the pace you set.",
-    )),
+private val featureNotes = listOf(
+    "Ask" to "Ask about a book by voice or text. Answers stop at your chapter.",
+    "Define and translate" to "Hold a word to see what it means, translate it, or find it elsewhere in the book.",
+    "X-Ray" to "People and places on this page, in this chapter or the book so far, each with their own page. Never past where you are.",
+    "Search in book" to "On your phone, tablet and the web: find any words in the book you're reading, and go straight there.",
+    "Did you mean" to "Search offers the nearest spelling when nothing matches.",
+    "Reading lists" to "Your Kavita reading lists, on every device. Add a book from its More menu.",
+    "Up next and Finished" to "Queue what you'll read next and put it in order, and mark a book finished with a rating only you see.",
+    "Save to this device" to "Keep a book on your phone, tablet or browser and read it without your server.",
+    "Alerts on each device" to "Choose which devices alert you to new books, X-Ray guides and replies, with quiet hours.",
+    "Before you begin" to "How long a book takes at your pace, before you start it.",
+    "Listen" to "Hear any book in this device's voice, word by word, from your place.",
+    "Notebook" to "Every highlight and note, by book, on every device.",
+    "Your TV" to "Pair a TV to read, listen and ask from the couch.",
+    "Your data" to "See what your server keeps, export it, or clear it.",
+    "Reading on your own server" to "Your Kavita library in the browser and on a paired TV, with your place kept on your server.",
+    "Focus" to "Read a word or a few at a time at the pace you set.",
 )
 
 /** The first things to know, in order. */
 @Composable
 private fun NewFeatures(model: AppModel) {
-    Group("Try in 2.0") {
+    Group("Things to try") {
         Option("Ask about your book", Trailing.Next { model.voice() }, "Answers stay within your chapter.")
         Option("Study a passage", Trailing.Next { model.tab("notebook") }, "Review saved passages and make flashcards from explanations.")
         Option("Pick up a book", Trailing.Next { model.tab("library") }, "Change between Page, Focus and Listen without losing your place.")
@@ -1544,7 +1538,7 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
                     WpButton("Cancel", { ui.feedback = null }, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
                     WpButton("Send", {
                         scope.launch {
-                            val details = if (share) "WordPerch 2.0, ${model.platform.device.name.lowercase()}, ${model.platform.deviceName}" else null
+                            val details = if (share) "WordPerch $AppVersion, ${model.platform.device.name.lowercase()}, ${model.platform.deviceName}" else null
                             runCatching { client?.sendFeedback(FeedbackInput(kind, text.text.toString().trim(), diagnostics = details), display) }
                                 .onSuccess { ui.feedback = null; ui.note = "Sent. Your server's admin will see it." }
                                 .onFailure { error = failure(it).message }
@@ -1722,7 +1716,7 @@ private fun TvSettings(categories: List<Category>, chosen: Int, choose: (Int) ->
                 }
             }
         }
-        WpText("WordPerch 2.0, connected to $serverName", 24f, c.text3, Modifier.padding(start = 90.dp, top = 1000.dp))
+        WpText("WordPerch $AppVersion, connected to $serverName", 24f, c.text3, Modifier.padding(start = 90.dp, top = 1000.dp))
         Box(Modifier.padding(start = 720.dp, top = 170.dp).width(1.dp).height(830.dp).background(Color.White.copy(alpha = 0.08f)))
         Column(Modifier.padding(start = 790.dp, top = 170.dp).width(1040.dp).fillMaxHeight()
             .verticalScroll(key(chosen, ui.page?.title) { rememberScrollState() }).padding(bottom = 60.dp),

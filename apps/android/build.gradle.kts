@@ -15,7 +15,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = providers.gradleProperty("wordperchBuild").orNull?.toInt() ?: 200
-        versionName = "2.0.0"
+        versionName = providers.fileContents(rootProject.layout.projectDirectory.file("gradle/wordperch-version.txt")).asText.get().trim()
     }
     buildFeatures { compose = true; buildConfig = true }
     buildTypes {

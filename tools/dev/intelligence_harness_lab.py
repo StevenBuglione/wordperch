@@ -16,10 +16,11 @@ ANT_URL = "https://github.com/anthropics/anthropic-cli/releases/download/v2.19.0
 ANT_PACKAGE = "9bb37a628207f19aac95a8d576bf0c80a4876feb9aa7c7f7b453fb182919594d"
 ANT = "b4979e7c72385afc48bf347fdfe8e61e454fcb84c56ac630ba583a297fabeb67"
 AGY = "ca79492ae5ff167733fd08caa2fe41922fbe289bee80cdbd00f266fe981151f6"
+APP_VERSION = (Path(__file__).resolve().parents[2] / "gradle/wordperch-version.txt").read_text().strip()
 INITIALIZE = {
     "jsonrpc": "2.0", "id": 1, "method": "initialize",
     "params": {"protocolVersion": 1, "clientCapabilities": {},
-               "clientInfo": {"name": "WordPerch", "version": "2.0"}},
+               "clientInfo": {"name": "WordPerch", "version": APP_VERSION}},
 }
 FLAGS = ["--disable-telemetry", "--include-default-customizations=false", "--sandbox"]
 

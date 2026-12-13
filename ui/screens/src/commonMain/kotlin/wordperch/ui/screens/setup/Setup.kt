@@ -369,7 +369,7 @@ private fun ReadyStep(model: AppModel, state: ServerState) {
         WpIconView(WpIcons.plug, 20f, c.text2)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             WpText(overview?.kavitaOrigin?.let { "Kavita at $it" } ?: "Kavita", 16f, c.text1, weight = FontWeight.SemiBold)
-            WpText(listOfNotNull("Connected", overview?.books?.let { "${grouped(it)} books" }, "WordPerch ${overview?.version ?: "2.0"} at $host").joinToString(". "),
+            WpText(listOfNotNull("Connected", overview?.books?.let { "${grouped(it)} books" }, "WordPerch${overview?.version?.let { " $it" }.orEmpty()} at $host").joinToString(". "),
                 14f, c.text3, maxLines = 2)
         }
     }

@@ -73,5 +73,6 @@ xcodebuild -project WordPerch.xcodeproj -scheme WordPerch -configuration Release
 app="$out/WordPerch.xcarchive/Products/Applications/WordPerch.app"
 codesign --verify --deep --strict "$app"
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" = com.wordperch.app
+test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Info.plist")" = "$(cat "$out/src/gradle/wordperch-version.txt")"
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$app/Info.plist")" = "$1"
 printf 'Verified locally: %s\n' "$out/WordPerch.xcarchive"
