@@ -4,6 +4,7 @@ import argparse
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 import fcntl
+import gzip
 from hashlib import file_digest, sha256
 from http.client import HTTPException, HTTPSConnection
 import json
@@ -17,6 +18,7 @@ import tarfile
 import tempfile
 import time
 from urllib.request import ProxyHandler, build_opener
+import zlib
 
 HOME = Path(os.environ.get("WORDPERCH_HOME", Path.home() / "wordperch-stable")).resolve()
 LIVE = HOME / "data"
@@ -160,6 +162,16 @@ def release(number):
     return verify_release(number, BUILDS / str(number))
 
 
+def verify_compressed_reader(stream, asset):
+    # Read through the trailer to check the CRC. Bound output even for a damaged package.
+    try:
+        with gzip.GzipFile(fileobj=stream, mode="rb") as body:
+            decoded = body.read(asset.stat().st_size + 1)
+    except (gzip.BadGzipFile, EOFError, zlib.error):
+        raise HouseholdError("Compressed reader file is unreadable: " + asset.name) from None
+    require(sha256(decoded).hexdigest() == sha(asset), "Compressed reader file differs: " + asset.name)
+
+
 def verify_production_web(web):
     """Check the actual bundle even on a retry, when Gradle no longer runs."""
     loader = web / "wordperch.js"
@@ -170,6 +182,11 @@ def verify_production_web(web):
     # Keep these markers aligned with :apps:web-kmp:verifyWebDistribution.
     require(b"wpVoice" not in bundle and b"wpReview" not in bundle,
             "Private preview detected. Build the regular web reader before updating.")
+    for asset in browser_files(web).values():
+        compressed = asset.with_name(asset.name + ".gz")
+        if compressed.is_file():
+            with compressed.open("rb") as stream:
+                verify_compressed_reader(stream, asset)
 
 
 def verify_release(number, build):
@@ -209,13 +226,28 @@ def service(action):
     run("systemctl", "--user", action, UNIT, timeout=120)
 
 
-def browser_files():
-    web = CURRENT / "web"
+def browser_files(web=CURRENT / "web"):
     paths = {"reader/": web / "index.html", "reader/wordperch.js": web / "wordperch.js"}
     for asset in [*web.glob("*.wasm"), web / "sw.js", web / "manifest.webmanifest"]:
         if asset.is_file():
             paths["reader/" + asset.name] = asset
     return paths
+
+
+def check_reader_response(connection, path, asset, *, compressed=False):
+    headers = {"Cache-Control": "no-cache"}
+    if compressed:
+        headers["Accept-Encoding"] = "gzip"
+    connection.request("GET", "/" + path, headers=headers)
+    with connection.getresponse() as response:
+        require(response.status == 200, f"Private HTTPS returned {response.status} for {path}")
+        encoding = response.headers.get("Content-Encoding", "identity").lower()
+        if compressed and encoding == "gzip":
+            verify_compressed_reader(response, asset)
+        else:
+            require(encoding == "identity", "Unexpected reader encoding for " + path)
+            body = response.read(asset.stat().st_size + 1)
+            require(sha256(body).hexdigest() == sha(asset), "Private HTTPS served different bytes for " + path)
 
 
 def verify_private_reader():
@@ -235,11 +267,9 @@ def verify_private_reader():
     try:
         with closing(HTTPSConnection(match["host"], int(match["port"] or 443), timeout=8)) as connection:
             for path, asset in browser_files().items():
-                connection.request("GET", "/" + path, headers={"Cache-Control": "no-cache"})
-                with connection.getresponse() as response:
-                    require(response.status == 200, f"Private HTTPS returned {response.status} for {path}")
-                    body = response.read(asset.stat().st_size + 1)
-                    require(sha256(body).hexdigest() == sha(asset), "Private HTTPS served different bytes for " + path)
+                check_reader_response(connection, path, asset)
+                if asset.with_name(asset.name + ".gz").is_file():
+                    check_reader_response(connection, path, asset, compressed=True)
     except (OSError, HTTPException):
         raise HouseholdError("Private HTTPS check failed. Check Tailscale Serve and rerun household status.") from None
     print("Private HTTPS reader matches the selected build.", flush=True)

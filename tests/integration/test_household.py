@@ -767,6 +767,63 @@ esac
             with self.assertRaisesRegex(RuntimeError, "Served bytes differ"):
                 self.h["ready"]()
 
+    def test_stage_checks_compressed_reader_content_before_selecting_a_build(self):
+        import gzip
+        web = self.root / "web"
+        for name in ("wordperch.js", "reader.wasm", "sw.js"):
+            asset = web / name
+            if not asset.exists():
+                asset.write_bytes(b"worker")
+            compressed = web / (name + ".gz")
+            good = gzip.compress(asset.read_bytes())
+            for data in (gzip.compress(b"stale"), good[:-1], b"flat file", gzip.compress(b"x" * 65536)):
+                with self.subTest(asset=name), self.assertRaisesRegex(RuntimeError, "Compressed reader"):
+                    compressed.write_bytes(data)
+                    self.h["stage"](202, "fixture", self.root / "server", web, self.root / "app.apk")
+                self.assertFalse((self.root / "releases/202").exists())
+            compressed.write_bytes(good)
+        self.h["stage"](202, "fixture", self.root / "server", web, self.root / "app.apk")
+        self.assertEqual(200, self.h["active_build"]())
+
+    def test_private_https_verifies_compressed_delivery_as_well_as_uncompressed_files(self):
+        import gzip
+        from io import BytesIO
+        check = self.h["verify_private_reader"]
+        config = self.root / "server.env"
+        config.write_text("WORDPERCH_PUBLIC_ORIGIN=https://reader.example.ts.net")
+        config.chmod(0o600)
+        web = self.root / "current/web"
+        (web / "reader.wasm.gz").write_bytes(gzip.compress(b"wasm"))
+        def reply():
+            _, path = connection.request.call_args.args
+            headers = connection.request.call_args.kwargs["headers"]
+            if "Accept-Encoding" in headers:
+                self.assertEqual("/reader/reader.wasm", path)
+                self.assertEqual({"Accept-Encoding": "gzip", "Cache-Control": "no-cache"}, headers)
+                response = BytesIO(payload)
+                response.headers = {"Content-Encoding": encoding}
+            else:
+                response = BytesIO((web / (path.removeprefix("/reader/") or "index.html")).read_bytes())
+                response.headers = {}
+            response.status = 200
+            return response
+        for encoding, payload, valid in (
+            ("gzip", gzip.compress(b"wasm"), True), ("identity", b"wasm", True),
+            ("gzip", gzip.compress(b"old"), False), ("gzip", gzip.compress(b"wasm")[:-3], False),
+            ("identity", b"stale", False), ("br", b"wasm", False),
+        ):
+            connection = Mock()
+            connection.getresponse.side_effect = reply
+            with self.subTest(encoding=encoding, size=len(payload)), patch.dict(
+                    check.__globals__, HTTPSConnection=Mock(return_value=connection)):
+                if valid:
+                    check()
+                else:
+                    with self.assertRaisesRegex(RuntimeError, "Compressed reader|different bytes|encoding"):
+                        check()
+                self.assertEqual(4, connection.request.call_count)
+                connection.close.assert_called_once()
+
     def test_private_https_checks_the_same_reader_files_without_sending_account_data(self):
         from io import BytesIO
         check = self.h["verify_private_reader"]
@@ -783,6 +840,7 @@ esac
         def response():
             path = paths[-1].removeprefix("/reader/") or "index.html"
             reply = BytesIO((self.root / "current/web" / path).read_bytes())
+            reply.headers = {}
             reply.status = 200
             return reply
         connection.request.side_effect = request
@@ -806,6 +864,7 @@ esac
             with self.subTest(status=status):
                 connection = Mock()
                 reply = BytesIO(b"stale")
+                reply.headers = {}
                 reply.status = status
                 connection.getresponse.return_value = reply
                 if not status:
