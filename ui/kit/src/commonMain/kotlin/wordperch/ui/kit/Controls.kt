@@ -77,7 +77,7 @@ fun WpButton(
             .then(if (lifted) Modifier.shadow(if (wp.isTv) 24.dp else 16.dp, shape, ambientColor = Color.Black, spotColor = Color.Black) else Modifier)
             .clip(shape)
             .background(fill)
-            .focusEdge(i, shape)
+            .focusEdge(i, shape, onPrimary = lit)
             .padding(horizontal = (if (compact) m.buttonPadX * 0.72f else if (wp.isTv) 40f else m.buttonPadX + 1f).dp),
         horizontalArrangement = Arrangement.spacedBy((if (compact) 6f else m.buttonGap).dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -109,11 +109,13 @@ fun WpIconButton(icon: WpIcon, label: String, onClick: () -> Unit, modifier: Mod
  * Accessibility asks for a bold ring, which is thicker and shows everywhere.
  */
 @Composable
-internal fun Modifier.focusEdge(i: Interaction, shape: androidx.compose.ui.graphics.Shape): Modifier = when {
-    !i.focused -> this
-    wp.a11y.boldRing -> border(if (wp.isTv) 5.dp else 4.dp, wp.colors.focusRing, shape)
-    !wp.isTv -> border(2.dp, wp.colors.focusRing, shape)
-    else -> this
+internal fun Modifier.focusEdge(i: Interaction, shape: androidx.compose.ui.graphics.Shape, onPrimary: Boolean): Modifier {
+    if (!i.focused || (wp.isTv && !wp.a11y.boldRing)) return this
+    val width = if (!wp.a11y.boldRing) 2.dp else if (wp.isTv) 5.dp else 4.dp
+    val edge = border(width, wp.colors.focusRing, shape)
+    // Primary and focusRing have the same color in every theme. Separate the
+    // ring from the fill without changing layout, hit targets or TV focus motion.
+    return if (onPrimary) edge.border(width + 2.dp, wp.colors.textOnPrimary, shape) else edge
 }
 
 /** A count with thousands grouped, as the prototype writes it: 4,881. */
@@ -134,7 +136,7 @@ fun WpChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modi
             .height(m.chipHeight.dp)
             .clip(shape)
             .background(if (lit) c.primary else if (selected) c.selected else c.fill2)
-            .focusEdge(i, shape)
+            .focusEdge(i, shape, onPrimary = lit)
             // The phone prototype's chips are tighter than the kit's, so all four library views fit.
             .padding(horizontal = (if (wp.isPhone) 14f else m.chipPadX).dp),
         horizontalArrangement = Arrangement.spacedBy((if (wp.isPhone) 6f else m.chipGap).dp),

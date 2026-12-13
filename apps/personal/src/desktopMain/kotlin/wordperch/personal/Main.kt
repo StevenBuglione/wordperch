@@ -46,6 +46,10 @@ internal object LocalApproval : PassageReview {
                     }
                 }
                 if (!result.isDone) frame.isVisible = true
+            } catch (_: LinkageError) {
+                // Native rendering can fail during window initialization. Deny
+                // immediately instead of waiting for an invisible prompt to expire.
+                decide(false)
             } catch (_: Exception) {
                 decide(false)
             }

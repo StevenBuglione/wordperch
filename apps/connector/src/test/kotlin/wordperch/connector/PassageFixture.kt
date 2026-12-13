@@ -14,6 +14,15 @@ internal object PassageFixture {
 
     @JvmStatic fun main(args: Array<String>) {
         val origin = args.single()
+        // Keep native renderer diagnostics out of the three-message test protocol.
+        val events = System.out
+        System.setOut(System.err)
+        val window = System.getProperty("wp.fixture.display")?.let { display ->
+            check(display == System.getenv("DISPLAY") && display.matches(Regex(":[0-9]+")))
+            // Optional desktop classpath. The real launcher depends on the connector,
+            // so the connector cannot depend on the launcher at compile time.
+            Class.forName("wordperch.personal.LocalApproval").getField("INSTANCE").get(null) as PassageReview
+        }
         val vault = TestVault()
         val count = AtomicInteger()
         val finished = CountDownLatch(1)
@@ -29,10 +38,17 @@ internal object PassageFixture {
                 else -> error("Unexpected provider operation")
             }
         }
-        val host = PassageHost(origin, vault, PassageReview { slot, model, passage, _ ->
+        val host = PassageHost(origin, vault, PassageReview { slot, model, passage, expires ->
             check(slot == 1 && model == "Birch" && passage == text)
-            println("review")
-            readln() == "allow"
+            events.println("review")
+            val allow = readln() == "allow"
+            if (window == null) allow else {
+                val keys = java.util.concurrent.CompletableFuture.runAsync { reviewKeys(allow) }
+                val decision = window.allowOnce(slot, model, passage, expires)
+                keys.get(10, TimeUnit.SECONDS)
+                check(decision == allow)
+                decision
+            }
         }, { ChatGpt(vault, transport).visible(it) }) { token, packet ->
             check(token == "fixture-plan-access" && count.incrementAndGet() == 1)
             val request = Json.parseToJsonElement(packet).jsonObject
@@ -65,15 +81,38 @@ internal object PassageFixture {
                 } else runtime.run(request).also {
                     if (request.action == AccountAction.REVOKE) {
                         check(it.state == AccountState.SIGNED_OUT && it.notice == Notice.REVOKED && count.get() == 1)
-                        println("revoked")
+                        events.println("revoked")
                         finished.countDown()
                     }
                 }
             }
         }.use { desktop ->
-            println(desktop.launch)
+            events.println(desktop.launch)
             check(finished.await(180, TimeUnit.SECONDS))
             readlnOrNull()
         }
+    }
+
+    /** The Python fixture starts a fresh Xvfb display for this JVM alone. */
+    private fun reviewKeys(allow: Boolean) {
+        val robot = java.awt.Robot()
+        val focus = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager()
+        val frame = checkNotNull((1..100).firstNotNullOfOrNull {
+            Thread.sleep(50)
+            (focus.focusedWindow as? java.awt.Frame)?.takeIf { it.title == "WordPerch Personal" }
+        })
+        robot.delay(900)
+        fun press(key: Int) {
+            check(focus.focusedWindow === frame)
+            robot.keyPress(key)
+            robot.keyRelease(key)
+            robot.waitForIdle()
+        }
+        if (allow) press(java.awt.event.KeyEvent.VK_TAB)
+        robot.delay(300)
+        val name = if (allow) "desktop-allow.png" else "desktop-cancel.png"
+        val capture = java.io.File(System.getProperty("wp.fixture.shots"), name)
+        check(javax.imageio.ImageIO.write(robot.createScreenCapture(frame.bounds), "png", capture))
+        press(java.awt.event.KeyEvent.VK_ENTER)
     }
 }

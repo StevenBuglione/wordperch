@@ -200,7 +200,8 @@ private fun App(model: AppModel) {
                 }
                 // A note can hide the tab bar a frame after opening. With no entry
                 // animation WebKit may otherwise keep drawing a bar that no longer takes taps.
-                val viewport = if (wp.reduceMotion && wp.isPhone) Modifier.presentOnChange(model.hideNavigation) else Modifier
+                val viewport = if (wp.reduceMotion && !wp.isTv)
+                    Modifier.presentOnChange(model.hideNavigation, current, maxWidth, maxHeight) else Modifier
                 Box(viewport.fillMaxSize().then(space).then(if (record && !wp.a11y.solid) Modifier.wpGlassSource(navGlass) else Modifier)) {
                     model.coverPositions.Stage(model, current) { current, moving ->
                         val art = remember { ScreenArt() }

@@ -494,6 +494,10 @@ python3 -I tests/integration/personal_passage.py /tmp/wp-passage-chromium
 python3 -I tests/integration/personal_passage.py /tmp/wp-passage-webkit --webkit
 ```
 
+**Desktop review.** With JDK 21 on PATH and Xvfb installed, also build `:apps:personal:desktopClasspath` and append `--desktop` to either browser test. The fixture starts its own virtual display. Only the test connector loads the synthetic model and test keystrokes. On Linux, Chromium 156 and WebKit 27.2 opened the actual Compose review window. Enter declined the first request with no receipt. Tab then Enter approved the second. A separate run with an unusable renderer cache declined in under a second. The focused primary button previously had a white ring against a white fill. A contrasting inner edge now separates them. The desktop test checks both semantics and the rendered change. These runs use a simulated provider. The live run above used the single-passage test approval.
+
+**After disconnect.** Both browser fixtures now stop the connector and restart the packaged server on the same database with personal Explain disabled. A fresh touch session opens Home → Saved explanation, follows its linked flashcard and returns to the cited sentence. Chromium 156 and WebKit 27.2 on Linux verified an unchanged notebook and completed receipt with no inference. Home can still check quiz progress. Screens at 1194 × 834, 874 × 402 and 402 × 874 exposed stale navigation over the note and a blank or loading page after the citation jump. The reduced-motion path now repaints when its content or viewport changes. Pixel checks verify the empty space above or below the note and the text inside the citation bounds.
+
 **Rollback.** Revoke from Settings, close the personal app and stop the isolated server. Restart without `WORDPERCH_PERSONAL_PASSAGES` and use the ordinary account launcher. Existing saved explanations are regular cited notes. In-memory links and approvals expire independently of the saved notes. Preserve the personal vault until remote sign-out is confirmed.
 
 ## Rehearse connector upgrades and voice interruptions

@@ -133,6 +133,7 @@ import wordperch.ui.screens.notebook.noteNotSaved
 import wordperch.ui.screens.notebook.paragraphAt
 import wordperch.ui.screens.notebook.worthRetrying
 import wordperch.ui.screens.rememberLoad
+import wordperch.ui.screens.presentOnChange
 import wordperch.ui.screens.setup.ReadingWay
 import wordperch.ui.screens.shortTyping
 import wordperch.ui.screens.study.StudyField
@@ -911,7 +912,10 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     val safe = LocalSafeInsets.current ?: androidx.compose.foundation.layout.WindowInsets.safeDrawing
     val glass = wordperch.ui.kit.rememberWpGlass()
     androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalGlass provides glass, LocalPlaceOffer provides proposal) {
-    Box(Modifier.fillMaxSize().windowInsetsPadding(safe)
+    // A short chapter may have nothing to scroll. When reduced motion is on,
+    // present the loaded text even if the initial jump never moves the list.
+    val pageSurface = if (wp.reduceMotion) Modifier.presentOnChange(book.edition, texts.size, aim, notes.size) else Modifier
+    Box(pageSurface.fillMaxSize().windowInsetsPadding(safe)
         .then(if (drawer || phoneSheet || clash != null) Modifier.clearAndSetSemantics { } else Modifier)) {
         // The page is recorded, with its own background and Night's faint artwork, for the glass controls over it.
         Box(Modifier.fillMaxSize().wpGlassSource(glass).background(look.theme.page ?: c.canvas)) {

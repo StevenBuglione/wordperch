@@ -138,7 +138,7 @@ fun WpSettingsRow(
             .heightIn(min = m.settingsRowHeight.dp)
             .clip(shape)
             .background(if (lit) c.primary else c.fill2)
-            .focusEdge(i, shape)
+            .focusEdge(i, shape, onPrimary = lit)
             .padding(horizontal = m.settingsRowPadX.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(m.settingsRowGap.dp),
         verticalAlignment = Alignment.CenterVertically,

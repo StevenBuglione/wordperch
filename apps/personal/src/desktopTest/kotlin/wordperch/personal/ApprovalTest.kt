@@ -2,6 +2,7 @@ package wordperch.personal
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.*
 import java.io.File
 import javax.imageio.ImageIO
@@ -29,10 +30,26 @@ class ApprovalTest {
             onNodeWithText("Cancel").assertIsDisplayed()
             onNodeWithText("Allow once").assertIsDisplayed()
             val dir = File(System.getProperty("wp.preview")).apply { mkdirs() }
-            ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "review-$width.png"))
+            val initial = onRoot().captureToImage().toAwtImage()
+            ImageIO.write(initial, "png", File(dir, "review-$width.png"))
             onNodeWithText("Cancel").assertIsFocused()
             onNodeWithText("Birch · Account 2").assertIsDisplayed()
             val allow = width == 512
+            if (allow) {
+                val button = onNodeWithText("Allow once")
+                onNodeWithText("Cancel").performKeyInput { pressKey(Key.Tab) }
+                waitForIdle()
+                button.assertIsFocused()
+                val focused = onRoot().captureToImage().toAwtImage()
+                ImageIO.write(focused, "png", File(dir, "review-focus.png"))
+                val bounds = button.fetchSemanticsNode().boundsInRoot
+                val changed = (bounds.left.toInt() until bounds.right.toInt()).sumOf { x ->
+                    (bounds.top.toInt() until bounds.bottom.toInt()).count { y ->
+                        initial.getRGB(x, y) != focused.getRGB(x, y)
+                    }
+                }
+                assertTrue(changed > bounds.width, "Keyboard focus must visibly change the primary button")
+            }
             onNodeWithText(if (allow) "Allow once" else "Cancel").performClick()
             waitForIdle()
             assertEquals(allow, result)
