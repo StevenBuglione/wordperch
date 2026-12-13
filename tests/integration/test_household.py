@@ -246,32 +246,85 @@ esac
             return "" if args[1] == "status" else "c" * 40
 
         def execute(*args):
-            if args[0] == script:
-                return
             self.assertIn("--wait", args)
             self.assertNotIn("--wait", args[args.index(script):])
             path = next(a.split("append:", 1)[1] for a in args if str(a).startswith("--property=StandardOutput="))
-            Path(path).write_text("private messages\n" + marker + "\n")
+            batch = Path(path).stem.removeprefix("update-")
+            self.assertIn("--setenv=WORDPERCH_BATCH=" + batch, args)
+            Path(path).write_text("private messages\n" + marker.replace("ID", batch) + "\n")
 
-        check = Mock(side_effect=execute)
-        with patch.dict(fn.__globals__, output=git, run=check), patch("builtins.print") as notice:
-            for server_only, flags in ((True, ()), (False, ("--iphone",))):
-                marker = "Household update verified."
+        check, status = Mock(side_effect=execute), Mock()
+        with patch.dict(fn.__globals__, output=git, run=check, status=status), patch("builtins.print") as notice:
+            for server_only, scope in ((True, "server"), (False, "household")):
+                marker = f"Batch ID {scope} 204\nHousehold update verified."
                 check.reset_mock()
+                status.reset_mock()
                 fn(server_only, False, wait=True)
-                self.assertEqual(2, check.call_count)
-                check.assert_called_with(script, "status", *flags)
-            marker = "Would keep build 204.\nDry run complete."
+                check.assert_called_once()
+                status.assert_called_once_with(not server_only, expected=204)
+            marker = "Would keep build 204.\nBatch ID preview 204\nDry run complete."
             check.reset_mock()
+            status.reset_mock()
             fn(False, True, wait=True)
             check.assert_called_once()
             notice.assert_any_call("Would keep build 204.")
             self.assertNotIn("private messages", str(notice.call_args_list))
-            for marker in ("", "Dry run complete.", "Household update verified.\nFailure"):
+            for marker in ("", "Dry run complete.", "Household update verified.",
+                           "Batch ID household 204\nHousehold update verified.\nFailure",
+                           "Batch other household 204\nHousehold update verified."):
                 check.reset_mock()
                 with self.assertRaisesRegex(RuntimeError, "Incomplete update"):
                     fn(False, False, wait=True)
                 check.assert_called_once()
+            marker = "Batch ID server 204\nHousehold update verified."
+            with self.assertRaisesRegex(RuntimeError, "Unexpected update targets"):
+                fn(False, False, wait=True)
+            status.assert_not_called()
+
+    def test_reconnect_waits_and_verifies_only_the_named_build_without_installing(self):
+        fn = self.h["follow"]
+        batch = "c" * 12 + "-test_run"
+        log = self.root / f"update-{batch}.log"
+        log.touch(mode=0o600)
+        def finish(_):
+            log.write_text(f"Batch {batch} household 200\nHousehold update verified.\n")
+        worker = Mock(side_effect=["active", "inactive", "inactive", "inactive", "failed", "inactive"])
+        phone, ready = Mock(), Mock()
+        with patch.dict(fn.__globals__, output=worker, run=lambda *_: self.fail("started deployment"),
+                        ready=ready, iphone=phone), patch("time.sleep", side_effect=finish) as sleep:
+            fn(batch)
+            sleep.assert_called_once()
+            phone.assert_called_once_with(200, status_only=True)
+            ready.assert_called_once()
+            self.h["select"](self.h["release"](201))
+            with self.assertRaisesRegex(RuntimeError, "selected build is now 201"):
+                fn(batch)
+            log.write_text(f"Batch {batch} server 201\nHousehold update verified.\n")
+            fn(batch)
+            with self.assertRaisesRegex(RuntimeError, "worker failed"):
+                fn(batch)
+            log.write_text("Household update verified.\n")
+            with self.assertRaisesRegex(RuntimeError, "Incomplete update"):
+                fn(batch)
+            phone.assert_called_once()
+            self.assertEqual(2, ready.call_count)
+
+    def test_reconnect_rejects_paths_and_unsafe_logs_before_waiting(self):
+        fn = self.h["follow"]
+        batch = "b" * 12 + "-log"
+        log = self.root / f"update-{batch}.log"
+        with patch.dict(fn.__globals__, output=lambda *_: self.fail("checked a service")):
+            for name in ("../unsafe", "", batch):
+                with self.assertRaises(RuntimeError):
+                    fn(name)
+            log.symlink_to(self.db)
+            with self.assertRaisesRegex(RuntimeError, "unsafe"):
+                fn(batch)
+            log.unlink()
+            log.touch()
+            log.chmod(0o644)
+            with self.assertRaisesRegex(RuntimeError, "unsafe"):
+                fn(batch)
 
     def test_background_batch_refuses_dirty_or_changed_checkout(self):
         fn = self.h["background_update"]

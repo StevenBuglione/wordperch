@@ -23,6 +23,7 @@ BUILDS = HOME / "releases"
 SNAPS = HOME / "backups"
 CURRENT = HOME / "current"
 UNIT = "wordperch-stable.service"
+UPDATE_UNIT = "wordperch-household-update"
 DB = Path("state/wordperch.sqlite3")
 PACKAGE = "com.wordperch.app"
 # Preserve reader-owned state, including device credentials and offline operation receipts.
@@ -392,6 +393,60 @@ def completion(dry_run):
     return "Dry run complete." if dry_run else "Household update verified."
 
 
+def batch_scope(server_only, dry_run):
+    return "preview" if dry_run else "server" if server_only else "household"
+
+
+def status(check_iphone, expected=None):
+    with maintenance("status"):
+        # A standalone web patch can also be checked with plain status.
+        number = int(CURRENT.resolve(strict=True).name)
+        if check_iphone or expected is not None:
+            number = active_build()
+        require(expected is None or number == expected,
+                f"Batch verified build {expected}, but the selected build is now {number}.")
+        ready()
+        print("Serving", number, json.loads((CURRENT / "release.json").read_text())["commit"])
+        print("Last snapshot", max((p.parent for p in SNAPS.glob("*/manifest.json")),
+              key=lambda p: p.stat().st_mtime, default="none"), flush=True)
+        if check_iphone:
+            iphone(number, status_only=True)
+
+
+def follow(batch, *, expected_scope=None):
+    """Rejoin only the named invocation. Never infer success from a healthy older build."""
+    require(re.fullmatch(r"[0-9a-f]{12}-[a-z0-9_]+", batch), "Invalid batch ID")
+    log = HOME / f"update-{batch}.log"
+    require(log.is_file() and not log.is_symlink() and log.stat().st_uid == os.getuid()
+            and not log.stat().st_mode & 0o077, "Missing or unsafe batch log")
+    if expected_scope is None:
+        print("Waiting for batch", batch, flush=True)
+        while True:
+            state = output("systemctl", "--user", "show", "-p", "ActiveState", "--value",
+                           UPDATE_UNIT + ".service")
+            if state == "inactive":
+                break
+            require(state in ("activating", "active", "deactivating", "reloading", "refreshing"),
+                    f"Background worker {state}. Check the private log {log}")
+            time.sleep(2)
+    with log.open("rb") as stream:
+        stream.seek(max(0, os.fstat(stream.fileno()).st_size - 2048))
+        lines = stream.read().decode("utf-8", "replace").splitlines()
+    receipt = len(lines) >= 2 and re.fullmatch(
+        rf"Batch {re.escape(batch)} (preview|server|household) ([0-9]+)", lines[-2])
+    require(receipt and lines[-1] == completion(receipt[1] == "preview"),
+            f"Incomplete update. Check the private log {log}")
+    scope, number = receipt.groups()
+    require(expected_scope is None or expected_scope == scope, "Unexpected update targets")
+    if scope == "preview":
+        for line in lines:
+            if line.startswith(("Dry run. ", "Would ", "No build or deployment ran.")):
+                print(line)
+    else:
+        status(scope == "household", expected=int(number))
+    print(completion(scope == "preview"), flush=True)
+
+
 def background_update(server_only, dry_run, *, wait=False):
     """Leave the whole batch with the release host if the caller loses its terminal."""
     require(not output("git", "status", "--porcelain", "--untracked-files=no"), "Commit tracked changes first")
@@ -402,33 +457,25 @@ def background_update(server_only, dry_run, *, wait=False):
     # Keep paths and build output out of the journal. Do not forward the caller's whole environment.
     fd, log = tempfile.mkstemp(dir=HOME, prefix="update-" + commit[:12] + "-", suffix=".log")
     os.close(fd)
+    batch = Path(log).stem.removeprefix("update-")
     print("Private log", log, flush=True)
+    print("To reconnect run ./tools/release/household follow", batch, flush=True)
     if wait:
         print("Waiting for the background job at", commit[:12], flush=True)
     inherit = ("PATH", "SSH_AUTH_SOCK", "PLAYWRIGHT_BROWSERS_PATH", "CHROME_BIN", "WORDPERCH_READING_LOAD_SECONDS")
-    run("systemd-run", "--user", "--collect", "--service-type=exec", "--unit=wordperch-household-update",
+    run("systemd-run", "--user", "--collect", "--service-type=exec", "--unit=" + UPDATE_UNIT,
         *(["--wait"] if wait else []),
         f"--working-directory={script.parents[2]}", "--property=UMask=0077",
         f"--property=StandardOutput=append:{log}", "--property=StandardError=inherit",
         "--setenv=GIT_TERMINAL_PROMPT=0", "--setenv=PYTHONUNBUFFERED=1", f"--setenv=WORDPERCH_HOME={HOME}",
-        f"--setenv=WORDPERCH_UPDATE_REVISION={commit}", *("--setenv=" + key for key in inherit if key in os.environ),
+        f"--setenv=WORDPERCH_UPDATE_REVISION={commit}", f"--setenv=WORDPERCH_BATCH={batch}",
+        *("--setenv=" + key for key in inherit if key in os.environ),
         script, "update", *flags)
     if wait:
-        # Check this invocation's final line. A healthy previous release alone is not success.
-        with open(log, "rb") as stream:
-            stream.seek(max(0, os.fstat(stream.fileno()).st_size - 2048))
-            lines = stream.read().decode("utf-8", "replace").splitlines()
-        require(lines and lines[-1] == completion(dry_run), "Incomplete update. Check the private log.")
-        if dry_run:
-            for line in lines:
-                if line.startswith(("Dry run. ", "Would ", "No build or deployment ran.")):
-                    print(line)
-        else:
-            run(script, "status", *([] if server_only else ["--iphone"]))
-        print(completion(dry_run), flush=True)
+        follow(batch, expected_scope=batch_scope(server_only, dry_run))
         return
     print("Started a background " + ("dry run" if dry_run else "update") + " for " + commit[:12] + ".")
-    print("Check progress with tools/release/household status. Starting the job does not confirm completion.")
+    print("Run the follow command above to verify completion.")
 
 
 def update(server_only=False, progress=None, *, dry_run=False):
@@ -477,7 +524,7 @@ def update(server_only=False, progress=None, *, dry_run=False):
         if not server_only:
             report(f"Would check the paired iPhone and install build {number} only if required.")
         report("No build or deployment ran. No Mac, iPhone or TV was contacted.")
-        return
+        return number
     if number > latest:
         report(f"Building and testing {number} at {commit[:12]} from origin/main")
         build(number)
@@ -504,6 +551,7 @@ def update(server_only=False, progress=None, *, dry_run=False):
             print(f"Server {number} is ready. Retry only the phone with tools/release/household push-iphone.",
                   flush=True)
             raise
+    return number
 
 
 def push_tv():
@@ -593,8 +641,9 @@ def main():
     batch.add_argument("--dry-run", action="store_true", help="Check main and show the planned update without building or deploying")
     batch.add_argument("--background", action="store_true", help="Run the batch in the user service manager and print its private log path")
     batch.add_argument("--wait", action="store_true", help="Run in the background service, wait for completion and verify each selected target")
-    status = cmd.add_parser("status", help="Check server and browser health, or show maintenance progress and exit 75")
-    status.add_argument("--iphone", action="store_true", help="Also compare the installed iPhone version without updating")
+    cmd.add_parser("follow", help="Wait for a specific background batch and verify its targets without deploying").add_argument("batch")
+    check = cmd.add_parser("status", help="Check server and browser health, or show maintenance progress and exit 75")
+    check.add_argument("--iphone", action="store_true", help="Also compare the installed iPhone version without updating")
     cmd.add_parser("push-iphone", help="Resume only the paired iPhone update from the active server build")
     for name in ("backup", "daily", "push-tv"):
         cmd.add_parser(name)
@@ -605,8 +654,12 @@ def main():
     arg = parser.parse_args()
     require(HOME.is_dir() and HOME.stat().st_uid == os.getuid() and HOME.stat().st_mode & 0o077 == 0,
             "Use a private, owner-only WordPerch home")
-    if arg.action in ("update", "push-iphone") or (arg.action == "status" and arg.iphone):
+    if arg.action in ("update", "follow", "push-iphone") or (arg.action == "status" and arg.iphone):
         os.chdir(Path(__file__).resolve().parents[2])
+    if arg.action == "follow":
+        return follow(arg.batch)
+    if arg.action == "status":
+        return status(arg.iphone)
     if arg.action == "update" and (arg.background or arg.wait):
         # Only the worker acquires the maintenance lock.
         background_update(arg.server_only, arg.dry_run, wait=arg.wait)
@@ -619,17 +672,8 @@ def main():
     for folder in (SNAPS, BUILDS):
         folder.mkdir(exist_ok=True)
     with maintenance(arg.action) as progress:
-        if arg.action == "status":
-            ready()
-            active = CURRENT.resolve(strict=True)
-            print("Serving", active.name, json.loads((active / "release.json").read_text())["commit"])
-            print("Last snapshot", max((p.parent for p in SNAPS.glob("*/manifest.json")),
-                  key=lambda p: p.stat().st_mtime, default="none"), flush=True)
-            if arg.iphone:
-                iphone(active_build(), status_only=True)
-        elif arg.action == "update":
-            update(arg.server_only, progress, dry_run=arg.dry_run)
-            print(completion(arg.dry_run), flush=True)
+        if arg.action == "update":
+            number = update(arg.server_only, progress, dry_run=arg.dry_run)
         elif arg.action == "push-iphone":
             ready()
             iphone(active_build(), install=True)
@@ -654,6 +698,10 @@ def main():
                     shutil.rmtree(old)
         else:
             backup("manual")
+    if arg.action == "update":
+        if batch := os.environ.get("WORDPERCH_BATCH"):
+            print("Batch", batch, batch_scope(arg.server_only, arg.dry_run), number)
+        print(completion(arg.dry_run), flush=True)
 
 
 if __name__ == "__main__":

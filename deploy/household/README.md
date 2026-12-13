@@ -16,7 +16,9 @@ Use `--wait` to start a transient systemd user service, wait for its exit and ch
 
 Use `./tools/release/household update --background` to return as soon as the service starts. Both service modes print a private log path and keep the worker running if you close the terminal. Use the host's existing startup-without-login configuration for a full logout. A reboot still requires checking status and resuming. The worker verifies the requested commit again after it acquires the maintenance lock. Keep the checkout on that revision until it finishes.
 
-Starting a background job confirms only that systemd accepted it. Follow the printed log and wait for **Household update verified.** Then run `./tools/release/household status --iphone`. If the log stops early, check `systemctl --user is-active wordperch-household-update` before retrying. The service exits after one batch and never schedules future deployments. To test just the background path, use `update --background --dry-run` and look for **Dry run complete.** Add `--server-only` to omit the phone.
+If you disconnect, run the exact `./tools/release/household follow <batch-id>` command printed at startup. It waits for the service to finish and checks the private log for that batch's ID, targets, build and completion message. A real update rechecks the selected build, the served browser files and the phone if included. A preview only shows the plan. The command never starts another deployment. A different active build, missing receipt or failed verification returns a nonzero exit code. The ID also appears in the private filename `update-<batch-id>.log`.
+
+Starting a service confirms only that systemd accepted it. If verification fails, check the private log and use the recovery table below. The service exits after one batch and never schedules future deployments. To rehearse reconnection without updating, run `update --background --dry-run` and the printed `follow` command. Look for **Dry run complete.** Add `--server-only` to the update command to omit the phone.
 
 A temporary checkout builds the exact Git revision in a separate Gradle process. The Android SDK path stays valid after cleanup.
 
