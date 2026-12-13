@@ -26,6 +26,8 @@ UNIT = "wordperch-stable.service"
 UPDATE_UNIT = "wordperch-household-update"
 DB = Path("state/wordperch.sqlite3")
 PACKAGE = "com.wordperch.app"
+# A migration may neither remove a reader's policy nor opt anyone into AI.
+POLICY_TABLES = {"ai_preference", "ai_book_policy", "local_provider_grant"}
 # Preserve reader-owned state, including device credentials and offline operation receipts.
 PROTECTED = {
     "installation", "library_reader", "library_connection", "library_active_source",
@@ -34,7 +36,7 @@ PROTECTED = {
     "reader_note_revision", "saved_study_note", "note_draft", "reader_study", "ai_card_review",
     "ask_history", "legacy_markdown_note", "study_note_revision", "reader_note_absorbed",
     "reader_book_mark", "reader_book_rating", "reader_finish_event", "reader_feedback",
-    "checkpoint_recovery", "ai_preference", "ai_book_policy", "shared_reading", "shared_reading_receipt",
+    "checkpoint_recovery", *POLICY_TABLES, "shared_reading", "shared_reading_receipt",
     "note_operation", "vault_sync_conflict", "vault_sync_file", "server_setting", "plugin_storage",
 }
 
@@ -74,7 +76,7 @@ def readonly(data):
     return closing(sqlite3.connect((data / DB).as_uri() + "?mode=ro", uri=True, timeout=15))
 
 
-def inspect(data, before=None):
+def inspect(data, before=None, *, rehearsal=False):
     require((data / "key.tink").stat().st_size > 0, "Missing installation key")
     with readonly(data) as db:
         require(db.execute("pragma integrity_check").fetchall() == [("ok",)], "SQLite integrity failure")
@@ -84,14 +86,27 @@ def inspect(data, before=None):
                     sha(data / "assets/originals" / (digest + ".epub")) == digest,
                     "Missing or changed original")
         if before:
+            require(sha(data / "key.tink") == sha(before / "key.tink"),
+                    "Upgrade changed the installation key. Review the migration.")
             db.execute("ATTACH DATABASE ? AS previous", ((before / DB).as_uri() + "?mode=ro",))
             tables = {r[0] for r in db.execute("SELECT name FROM previous.sqlite_schema WHERE type='table'")}
+            current = {r[0] for r in db.execute("SELECT name FROM main.sqlite_schema WHERE type='table'")}
             for table in sorted(tables & PROTECTED):
-                fields = ",".join('"' + r[1].replace('"', '""') + '"' for r in
-                                  db.execute(f"PRAGMA previous.table_info({table})"))
+                require(table in current, f"Upgrade removed {table}. Review the migration.")
+                old = [row[1] for row in db.execute(f"PRAGMA previous.table_info({table})")]
+                columns = {row[1] for row in db.execute(f"PRAGMA main.table_info({table})")}
+                require(columns.issuperset(old), f"Upgrade removed fields in {table}. Review the migration.")
+                fields = ",".join('"' + column.replace('"', '""') + '"' for column in old)
                 missing = db.execute(f"SELECT {fields} FROM previous.{table} EXCEPT "
                                      f"SELECT {fields} FROM main.{table} LIMIT 1").fetchone()
                 require(missing is None, f"Upgrade changed existing rows in {table}. Review the migration.")
+            if rehearsal:
+                # No readers are active in this copy. A new row, even in a newly
+                # introduced table, needs review. A live reader may add rows after restart.
+                for table in sorted(current & POLICY_TABLES):
+                    prior = db.execute(f"SELECT count(*) FROM previous.{table}").fetchone()[0] if table in tables else 0
+                    require(db.execute(f"SELECT count(*) FROM main.{table}").fetchone()[0] == prior,
+                            f"Upgrade added policy rows in {table}. Review the migration.")
         return db.execute("SELECT version FROM flyway_schema_history WHERE success = 1 "
                           "ORDER BY installed_rank DESC LIMIT 1").fetchone()[0]
 
@@ -172,7 +187,7 @@ def rehearse(build, snapshot):
         cli = build / "server/bin/wordperch"
         for action in ("create-with-originals", "verify"):
             run(cli, "backup", action, Path(tmp) / "copy", env=env, stdout=subprocess.DEVNULL, timeout=600)
-        schema = inspect(data, snapshot / "data")
+        schema = inspect(data, snapshot / "data", rehearsal=True)
         print(f"Rehearsed schema {schema} and verified retained rows", flush=True)
 
 

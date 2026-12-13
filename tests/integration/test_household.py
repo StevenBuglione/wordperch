@@ -85,6 +85,39 @@ esac
         with self.assertRaisesRegex(RuntimeError, "reader_note"):
             self.h["inspect"](self.root / "data", snap / "data")
 
+    def test_rehearsal_rejects_replaced_key_or_added_policy_before_stopping_service(self):
+        with closing(sqlite3.connect(self.db)) as db:
+            db.executescript("create table ai_book_policy(book, private); insert into ai_book_policy values('one', 1);")
+        for expected, change in (
+                ("installation key", None),
+                ("local_provider_grant", "create table local_provider_grant(reader); insert into local_provider_grant values('new');"),
+                ("ai_book_policy", "insert into ai_book_policy values('two', 0)"),
+                ("ai_book_policy", "update ai_book_policy set private=0"),
+                ("ai_book_policy", "alter table ai_book_policy drop column private"),
+                ("ai_book_policy", "drop table ai_book_policy")):
+            def migration(*args, env, **kwargs):
+                if args[2] != "create-with-originals":
+                    return
+                if change is None:
+                    Path(env["WORDPERCH_KEY_FILE"]).write_text("different fixture key")
+                else:
+                    with closing(sqlite3.connect(Path(env["WORDPERCH_STATE_DIR"]) / self.db.name)) as db:
+                        db.executescript(change)
+
+            service = Mock()
+            with self.subTest(change=change), patch.dict(self.h["promote"].__globals__,
+                    service=service, ready=lambda: None, run=migration):
+                with self.assertRaisesRegex(RuntimeError, expected):
+                    self.h["promote"](201)
+                service.assert_not_called()
+                self.assertEqual("200", (self.root / "current").resolve().name)
+
+    def test_new_live_policy_after_restart_is_allowed(self):
+        snap = self.h["backup"]("manual")
+        with closing(sqlite3.connect(self.db)) as db:
+            db.executescript("create table local_provider_grant(reader); insert into local_provider_grant values('new');")
+        self.h["inspect"](self.root / "data", snap / "data")
+
     def test_restore_retains_newer_edits_and_matches_code_to_data(self):
         snap = self.h["backup"]("manual")
         self.h["select"](self.h["release"](201))
