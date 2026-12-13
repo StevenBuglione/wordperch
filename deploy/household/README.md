@@ -28,7 +28,8 @@ The command serializes maintenance, chooses the next private build number and re
 | Also confirm the configured iPhone has the server's build and version | `./tools/release/household status --iphone` |
 | Update just the server and browser | `./tools/release/household update --server-only` |
 | The server is ready and the phone was locked or unreachable | Unlock or reconnect it, then run `./tools/release/household push-iphone` |
-| The Mac disconnected while compiling | Rerun `update` from the same commit. It waits for the existing archive job. Inspect that revision's private `archive.log` on the Mac if the job stopped. |
+| The Mac disconnected during source transfer or compilation | Rerun `update` from the same commit. It preserves a partial source upload and resends from Git, or waits for an existing signing job. If the signing state is unclear, inspect the private `archive.log` on the Mac. |
+| The iPhone install may have completed before a disconnect | Run `push-iphone`. It verifies the paired phone and skips a matching build even if the Mac no longer has the archive. |
 | The phone already has a higher build or the identity changed | Stop and check the target and signing identity. Preserve the installed app. |
 | Apply the active build to a separately approved TV | `./tools/release/household push-tv` |
 

@@ -392,6 +392,30 @@ esac
             helper["install"]("fixture.app", 201, "0.1.0", "selected")
         self.assertEqual(1, len(installs))
 
+    def test_only_an_interrupted_source_transfer_can_be_restarted_before_signing(self):
+        helper = runpy.run_path(str(ROOT / "tools/release/ios-device.py"))
+        archive = self.root / "WordPerchReleases/fixture-201"
+        with patch.object(Path, "home", return_value=self.root), patch("subprocess.run", side_effect=AssertionError):
+            (archive / "src").mkdir(parents=True)
+            (archive / "src/partial").write_text("incomplete")
+            with self.assertRaisesRegex(RuntimeError, "Incomplete archive"):
+                helper["main"]("install", "fixture", 201, "0.1.0", {})
+            with self.assertRaises(SystemExit) as retry:
+                helper["main"]("check", "fixture", 201, "0.1.0", {})
+            self.assertEqual(42, retry.exception.code)
+            self.assertFalse(archive.exists())
+            partial, = archive.parent.glob("fixture-201.interrupted-*/src/partial")
+            self.assertEqual("incomplete", partial.read_text())
+            archive.mkdir()
+            (archive / "archive.log").write_text("unresolved signing state")
+            with self.assertRaisesRegex(RuntimeError, "Incomplete archive"):
+                helper["main"]("check", "fixture", 201, "0.1.0", {})
+            self.assertTrue((archive / "archive.log").exists())
+            linked = archive.with_name("fixture-202")
+            linked.symlink_to(archive)
+            with self.assertRaisesRegex(RuntimeError, "archive link"):
+                helper["main"]("check", "fixture", 202, "0.1.0", {})
+
     def test_running_signing_job_is_rejoined_and_failed_build_is_preserved(self):
         import plistlib
         from subprocess import CompletedProcess
@@ -449,6 +473,14 @@ esac
 
         with patch.dict(helper["main"].__globals__, device=device), patch.object(Path, "home", side_effect=AssertionError):
             helper["main"]("status", "fixture", 201, "0.1.0", config)
+            helper["main"]("current", "fixture", 201, "0.1.0", config)
+            with self.assertRaises(SystemExit) as behind:
+                helper["main"]("current", "fixture", 202, "0.1.0", config)
+            self.assertEqual(42, behind.exception.code)
+            with self.assertRaisesRegex(RuntimeError, "downgrade"):
+                helper["main"]("current", "fixture", 200, "0.1.0", config)
+            with self.assertRaisesRegex(RuntimeError, "does not match"):
+                helper["main"]("current", "fixture", 201, "0.2.0", config)
             for number, version in [(200, "0.1.0"), (202, "0.1.0"), (201, "0.2.0")]:
                 with self.assertRaisesRegex(RuntimeError, "No changes made"):
                     helper["main"]("status", "fixture", number, version, config)
@@ -475,6 +507,18 @@ esac
             with self.assertRaisesRegex(RuntimeError, "cannot install"):
                 self.h["iphone"](202, status_only=True, install=True)
 
+    def test_phone_only_retry_without_an_archive_skips_signing_when_already_current(self):
+        sha = "a" * 40
+        self.h["stage"](202, sha, self.root / "server", self.root / "web", self.root / "app.apk")
+        self.h["select"](self.h["release"](202))
+        with patch.dict(self.h["iphone"].__globals__, run=lambda *a, **kw: self.fail("unexpected build"),
+                        output=lambda *_: "0.1.0", iphone_config=lambda: dict(mac="tester@mac")), \
+                patch("subprocess.run", side_effect=[subprocess.CompletedProcess([], code)
+                                                     for code in (42, 0)]) as remote:
+            self.h["iphone"](202, install=True)
+            self.assertIn("main('check',", remote.call_args_list[0].kwargs["input"])
+            self.assertIn("main('current',", remote.call_args_list[1].kwargs["input"])
+
     def test_phone_only_retry_archives_the_active_commit_after_checkout_changes(self):
         from subprocess import CompletedProcess
         sha = "a" * 40
@@ -486,6 +530,6 @@ esac
             built.append(opts["env"]["WORDPERCH_ARCHIVE_COMMIT"])
         with patch.dict(self.h["iphone"].__globals__, run=capture, output=lambda *_: "0.1.0",
                         iphone_config=lambda: config), patch("subprocess.run", side_effect=[
-                            CompletedProcess([], code) for code in (42, 0, 0)]):
+                            CompletedProcess([], code) for code in (42, 42, 0, 0)]):
             self.h["iphone"](202, install=True)
         self.assertEqual([sha], built)

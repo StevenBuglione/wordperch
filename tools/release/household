@@ -356,6 +356,10 @@ def iphone(number, *, install=False, status_only=False):
     if install:
         require(CURRENT.resolve() == release(number), "Active server changed. Check the current build.")
     if not remote("check"):
+        # A previous install may have completed even if the connection dropped
+        # and the Mac no longer has its archive. Avoid signing again in that case.
+        if install and remote("current"):
+            return
         # A phone-only retry must always archive the server revision, even if the
         # developer has moved on to a different checkout since promotion.
         run("tools/release/ios-archive", str(number), config["team"], config["mac"],

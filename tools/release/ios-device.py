@@ -76,13 +76,20 @@ def current(target):
     return int(apps[0]["bundleVersion"]), apps[0]["version"]
 
 
-def install(app, number, version, udid):
-    target = paired_phone(udid)
+def prior_build_for_update(target, number, version):
     prior, installed_version = current(target)
     require(prior <= number, "Refusing to downgrade the iPhone")
     if prior == number:
         require(installed_version == version, "The installed version does not match this build number")
         print("iPhone already on build", number)
+        return None
+    return prior
+
+
+def install(app, number, version, udid):
+    target = paired_phone(udid)
+    prior = prior_build_for_update(target, number, version)
+    if prior is None:
         return
     device("device", "install", "app", "--device", target, str(app))
     require(current(target) == (number, version), "Could not confirm the installed version")
@@ -90,14 +97,26 @@ def install(app, number, version, udid):
 
 
 def main(action, commit, number, version, config):
+    if action == "current":
+        if prior_build_for_update(paired_phone(config["udid"]), number, version) is not None:
+            raise SystemExit(42)
+        return
     if action == "status":
         installed = current(paired_phone(config["udid"]))
         print(f"iPhone has build {installed[0]} ({installed[1]})", flush=True)
         require(installed == (number, version), f"Expected server build {number} ({version}). No changes made.")
         return
     directory = Path.home() / "WordPerchReleases" / f"{commit}-{number}"
+    require(not directory.is_symlink(), "Unexpected archive link")
     if action == "check" and not directory.exists():
         raise SystemExit(42)  # No archive yet. The Linux host may start a local signing job.
+    # The serialized uploader creates only src/ before the Mac writes build.plist.
+    # An interrupted transfer has no signing job to rejoin. Never run the partial copy.
+    if action == "check" and all(path.name == "src" and path.is_dir() and not path.is_symlink()
+                                 for path in directory.iterdir()):
+        directory.rename(directory.with_name(directory.name + f".interrupted-{time.time_ns()}"))
+        print("Preserved interrupted source transfer. Resending the same revision.", flush=True)
+        raise SystemExit(42)
     exit_file = directory / "build.exit"
     # A dropped SSH connection does not imply the signing job has failed. Rejoin
     # only the specific job recorded by ios-archive for this revision and build.
