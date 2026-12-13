@@ -792,7 +792,7 @@ def check_activity(wp, page, output, book, database):
         assert not any(word in json.dumps(data) for word in (book, "Mara", "Jory"))
 
     with page.expect_response(endpoint) as opened:
-        page.mouse.click(470, 889)
+        page.get_by_role("button", name="Recent activity").click(force=True)
     read(opened.value, "started")
     page.wait_for_timeout(550)
     page.screenshot(path=str(output / "activity-live.png"))
@@ -807,7 +807,7 @@ def check_activity(wp, page, output, book, database):
     page.wait_for_timeout(800)
     page.route(endpoint, lambda route: route.fulfill(status=503, json={"code": "storage_unavailable"}), times=1)
     with page.expect_response(endpoint) as down:
-        page.mouse.click(470, 889)
+        page.get_by_role("button", name="Recent activity").click(force=True)
     assert down.value.status == 503
     page.wait_for_timeout(550)
     page.screenshot(path=str(output / "activity-unavailable.png"))
@@ -865,7 +865,7 @@ def check_browser(wp, reader, output, book, database, fixture=None):
         if fixture:
             check_activity(wp, page, output, book, database)
         with page.expect_response(lambda r: r.url.endswith("/api/v2/me/intelligence/devices")) as devices:
-            page.mouse.click(480, 395)
+            page.get_by_role("button", name="Personal connections" if fixture else "Try the connector").click(force=True)
         assert devices.value.ok
         page.wait_for_timeout(500)
         page.screenshot(path=str(output / "connector.png"))
@@ -1009,19 +1009,59 @@ def check_accounts(wp, reader, output, connector, env):
             page.wait_for_timeout(1600)
             assert page.url == settings
             page.screenshot(path=str(output / "accounts.png"))
-            for caption, action, y, expected in [
-                    ("account-sign-in", "STATUS", 166, "SIGNED_OUT"),
-                    ("account-connected", "CONNECT", 334, "PLAN"),
-                    ("account-revoked", "REVOKE", 271, "SIGNED_OUT")]:
+            assert attempts == ["STATUS"] * 4, attempts
+            for caption, action, label, expected in [
+                    ("account-sign-in", "STATUS", "ChatGPT ChatGPT plan", "SIGNED_OUT"),
+                    ("account-connected", "CONNECT", "Continue with ChatGPT", "PLAN"),
+                    ("account-revoked", "REVOKE", "Sign out and revoke", "SIGNED_OUT")]:
                 if action == "REVOKE":
                     page.keyboard.press("Escape")
                     page.wait_for_timeout(500)
                 with page.expect_response(bridge + "/account") as reply:
-                    page.mouse.click(180, y)
+                    page.get_by_role("button", name=label).click(force=True)
+                command = reply.value.request.post_data_json
+                assert command["provider"] == "CHATGPT" and command.get("slot", 0) == 0
                 assert reply.value.ok and reply.value.json()["state"] == expected, (action, attempts, reply.value.status)
                 assert attempts[-1] == action
                 page.wait_for_timeout(600)
                 page.screenshot(path=str(output / (caption + ".png")))
+            page.get_by_role("button", name="Model capabilities").click(force=True)
+            page.wait_for_timeout(550)
+            assert "Input only" in page.locator("body").aria_snapshot()
+            page.screenshot(path=str(output / "account-capabilities.png"))
+            page.get_by_role("button", name="Model capabilities").click(force=True)
+            page.wait_for_timeout(500)
+            page.get_by_role("button", name="Switch or add").click(force=True)
+            page.wait_for_timeout(650)
+            page.screenshot(path=str(output / "account-switch.png"))
+            with page.expect_response(bridge + "/account") as switched:
+                page.get_by_role("button", name="Account 2").click(force=True)
+            assert switched.value.ok and switched.value.request.post_data_json["slot"] == 1
+            assert switched.value.request.post_data_json["action"] == "STATUS"
+            page.wait_for_timeout(500)
+            page.screenshot(path=str(output / "account-second.png"))
+            # The second account simulates a slow browser. Cancel once using
+            # the button, then interrupt another attempt by navigating back.
+            for navigate in (False, True):
+                def command(request, action):
+                    return request.url == bridge + "/account" and request.method == "POST" and (
+                        request.post_data_json["action"], request.post_data_json.get("slot", 0)) == (action, 1)
+                with page.expect_response(lambda r: command(r.request, "CONNECT")) as ended:
+                    page.get_by_role("button", name="Continue with ChatGPT").click(force=True)
+                    page.get_by_role("button", name="Cancel", exact=True).wait_for()
+                    page.wait_for_timeout(350)
+                    page.screenshot(path=str(output / "account-pending.png"))
+                    with page.expect_response(lambda r: command(r.request, "CANCEL")) as cancelled:
+                        if navigate:
+                            page.keyboard.press("Escape")
+                        else:
+                            page.get_by_role("button", name="Cancel", exact=True).click(force=True)
+                    assert cancelled.value.ok
+                assert ended.value.ok and ended.value.json()["notice"] == "CANCELLED"
+                page.wait_for_timeout(650)
+                if not navigate:
+                    assert "Sign-in cancelled" in page.locator("body").aria_snapshot()
+                    page.screenshot(path=str(output / "account-cancelled.png"))
             # A subscription opens Claude itself without any auth command or reading data.
             # Intercept the navigation before any external network access.
             outgoing = []
@@ -1030,15 +1070,14 @@ def check_accounts(wp, reader, output, connector, env):
                 outgoing.append((request.url, request.method, request.headers.get("referer"), request.post_data))
                 route.abort()
             context.route("https://claude.ai/**", external)
-            page.keyboard.press("Escape")
-            page.wait_for_timeout(600)
-            page.mouse.click(185, 294)
+            page.get_by_role("button", name="Claude Claude subscription").click(force=True)
             page.wait_for_timeout(600)
             page.screenshot(path=str(output / "account-claude.png"))
-            page.mouse.click(178, 303)
+            page.get_by_role("button", name="Open Claude").click(force=True)
             page.wait_for_timeout(500)
             assert outgoing == [("https://claude.ai/new", "GET", None, None)]
-            assert attempts == ["STATUS", "CONNECT", "REVOKE"] and not errors, (attempts, errors)
+            actions = [a for a in attempts if a != "STATUS"]
+            assert actions == ["CONNECT", "REVOKE", "CONNECT", "CANCEL", "CONNECT", "CANCEL"] and not errors, (attempts, errors)
             storage = page.evaluate("JSON.stringify([localStorage,sessionStorage,history.state])")
             assert ticket not in storage and attachment not in storage
             assert wp.request("me/intelligence/usage", session=reader)[0] == []
@@ -1046,7 +1085,7 @@ def check_accounts(wp, reader, output, connector, env):
     finally:
         host.stdin.close()
         host.wait(timeout=10)
-    print("Personal preview passed • KMP sign-in, simulated session, revoke, no credentials in browser storage")
+    print("Personal preview passed • KMP sign-in, revoke, switching, cancellation, no credentials in browser storage")
 
 
 def wait_for_server(wp, process):

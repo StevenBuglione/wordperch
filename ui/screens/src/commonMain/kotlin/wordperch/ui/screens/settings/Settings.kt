@@ -635,8 +635,10 @@ private fun ProviderSettings(model: AppModel, ui: SettingsUi, connectedAccounts:
         }
         return
     }
-    ProviderList(accounts) { provider ->
-        ui.page = Page(provider.title) { ProviderDetail(model, provider, accounts) { ui.planInfo = true } }
+    ProviderList(accounts) { provider, slot ->
+        ui.page = Page(provider.title) {
+            key(reader.id, accounts) { ProviderDetail(model, provider, accounts, slot) { ui.planInfo = true } }
+        }
     }
 }
 
@@ -724,40 +726,45 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
         }
         return
     }
-    if (!state.pairingAvailable) ProviderSettings(model, ui)
-    val fallback = when (state.localState) {
-        "restricted" -> "Ask the server owner for model access."
-        "offline" -> "The local model is offline. Check that Ollama is running on your server."
-        "unconfigured" -> "Your server owner can connect a local model."
-        else -> null
-    }
-    val disclosure = when {
-        display -> "Change your model preferences in Settings on your phone or computer."
-        fallback != null -> "No model requests will be sent."
-        else -> "Ollama processes selected passages on your WordPerch server. No external account or per-request fee."
-    }
-    Group("On this server", disclosure) {
-        val selected = state.nameOf(prefs.defaultModel)
-        Option("Default model", if (display || saving) Trailing.Value(selected) else Trailing.Next(selected) { choose() },
-            fallback ?: when (prefs.defaultModel) {
-                "source" -> "Use original passages and practice questions from the book."
-                "auto" -> state.models.singleOrNull { it.id == automatic && it.supportsDefault() }
-                    ?.let { "Uses ${it.label} when available." } ?: "Automatic is unavailable. Choose a model or use sources only."
-                else -> "Applies across your devices, including paired TVs."
-            })
-        if (fallback != null) Option("Sources only", Trailing.Action("Check again") { saved = null; load.retry() },
-            "Citations, highlights and practice questions are still available.")
-        if (!display && (fallback == null || prefs.tasks.isNotEmpty())) Option("By feature",
-            Trailing.Next(if (prefs.tasks.isEmpty()) null else prefs.tasks.size.toString()) {
-                ui.page = Page("By feature") { IntelligenceSettings(model, ui, features = true) }
-            })
-    }
-    if (display || model.isTv) {
-        Group("Available on this TV", "Your account details and activity stay private.") {
-            for (item in state.models) Option(item.label, Trailing.Value(if (item.status == "ready") "Ready" else "Offline"))
-            Option("Sources only", Trailing.Value("Always available"), "Read the original passage or practice from the book without a model.")
+    val shared = display || model.isTv
+    val summary = state.defaultSummary()
+    val canChoose = !shared && !saving && (state.models.any { it.supportsDefault() } ||
+        prefs.defaultModel != "source" && prefs.defaultModel != "auto")
+    ModelOverview(summary, if (canChoose) ({ choose() }) else null)
+    if (shared) {
+        Group("Available on this TV", "Change defaults in Intelligence on your phone or computer. Accounts and activity stay private.") {
+            for (item in state.models) Option(item.label, Trailing.Value(when {
+                readingTasks.none(item::supports) -> "Unavailable"
+                else -> "Ready"
+            }))
+            Option("Sources only", Trailing.Value("Always available"), "View passages and practice questions directly from your book.")
         }
         return
+    }
+    val fallback = when (state.localState) {
+        "restricted" -> "Ask the server owner for model access."
+        "offline" -> "The model is offline. You can still use sources."
+        "unconfigured" -> "Your server owner can connect a model."
+        else -> null
+    }
+    val unknown = state.recent.count { it.state == "unknown" }
+    val planUnknown = state.recent.any { it.state == "unknown" && it.destination == "openai" }
+    Group(null, if (planUnknown) "An unconfirmed request may have used your plan. Check usage before trying again."
+        else "Your books and questions stay on this server. Personal accounts are separate.") {
+        if (fallback != null) Option("Server models", Trailing.Action("Check again") { saved = null; load.retry() }, fallback)
+        if (fallback == null || prefs.tasks.isNotEmpty()) Option("By feature",
+            Trailing.Next(if (prefs.tasks.isEmpty()) "Use default" else prefs.tasks.size.toString()) {
+                ui.page = Page("By feature") { IntelligenceSettings(model, ui, features = true) }
+            })
+        Option("Recent activity", Trailing.Next(when {
+            unknown > 0 -> "$unknown unconfirmed"
+            state.recent.isEmpty() -> null
+            else -> state.recent.size.toString()
+        }) {
+            ui.page = Page("Recent activity") {
+                key(model.client, model.session) { RecentActivity(model) }
+            }
+        })
     }
     if (state.pairingAvailable) Group("Personal computer") {
         val title = if (state.planTrialAvailable) "Personal connections" else "Try the connector"
@@ -765,8 +772,8 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
             ui.page = Page(title) { key(client, model.session) { PersonalConnections(model, client, ui, state.planTrialAvailable) } }
         }, if (state.planTrialAvailable) "Link this reader for a one-time ChatGPT trial." else "A private sample with no account or charges.")
     }
-    if (state.pairingAvailable) ProviderSettings(model, ui)
-    if (state.models.isNotEmpty()) Group("Favorites", "Favorites appear first, in the order you add them.") {
+    ProviderSettings(model, ui)
+    if (state.models.any { it.id in prefs.favorites || readingTasks.any(it::supports) }) Group("Favorites", "Favorites appear first, in the order you add them.") {
         if (state.automaticModelId != null && state.models.size > 1) {
             Option("Use favorites for Automatic", Trailing.Toggle(prefs.rankFavorites) {
                 save(prefs.copy(rankFavorites = it))
@@ -779,14 +786,6 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
                 save(prefs.copy(favorites = if (it) prefs.favorites + item.id else prefs.favorites - item.id))
             }, if (item.status == "ready") null else "Offline")
         }
-    }
-    Group("Privacy", "Manage saved questions and clear activity in Voice and Ask.") {
-        Option("External access", Trailing.Value("Off"), "Reading requests stay on your server.")
-        Option("Recent activity", Trailing.Next {
-            ui.page = Page("Recent activity") {
-                key(model.client, model.session) { RecentActivity(model) }
-            }
-        })
     }
 }
 
@@ -808,6 +807,12 @@ private fun RecentActivity(model: AppModel) {
                     usage.refresh()
                 }
             }
+            if (receipts.any { it.destination == "openai" }) Group("ChatGPT plan") {
+                val unknown = receipts.any { it.destination == "openai" && it.state == "unknown" }
+                Option("Manage usage", Trailing.Next { model.platform.openUrl("https://chatgpt.com/settings/usage") },
+                    if (unknown) "A request may have used your plan. WordPerch won’t retry it. Only ChatGPT can confirm usage."
+                    else "Check your plan allowance or credit balance in ChatGPT.")
+            }
             Group(if (receipts.any { it.destination != "local" }) "Study requests" else "On this server",
                 "Your last 20 requests within 30 days. Book text and answers stay out of this list.") {
                 if (receipts.isEmpty()) Option("No recent requests", Trailing.None)
@@ -826,11 +831,9 @@ private fun RecentActivity(model: AppModel) {
                         else -> "Incomplete"
                     })
             }
-            if (receipts.any { it.state == "unknown" }) Group(null) {
-                val plan = receipts.any { it.state == "unknown" && it.destination == "openai" }
-                Option("Outcome unknown", Trailing.None, if (plan)
-                    "A request may have used your ChatGPT plan. Check your usage before trying again. WordPerch won’t retry automatically."
-                else "The server lost confirmation. The model may have run. WordPerch won’t retry automatically.")
+            if (receipts.any { it.state == "unknown" && it.destination != "openai" }) Group(null) {
+                Option("Outcome unknown", Trailing.None,
+                    "The server lost confirmation. The model may have run. WordPerch won’t retry automatically.")
             }
         }
     }

@@ -51,10 +51,15 @@ def check(mode, output):
             require(page.url == settings, "Launch URL was not cleared")
             slug = "chatgpt" if chat else "openrouter"
 
-            def click(y, action):
+            def click(label, action):
+                # Resolve the intended accessible control, independent of row order or viewport.
+                button = page.get_by_role("button", name=label)
+                require(button.count() == 1, "Missing or ambiguous account control")
                 with page.expect_response(bridge + "/account", timeout=220000 if action == "CONNECT" else 20000) as reply:
-                    page.mouse.click(180, y)
-                require(reply.value.ok and reply.value.request.post_data_json["action"] == action,
+                    button.click(force=True)
+                command = reply.value.request.post_data_json
+                require(reply.value.ok and command["action"] == action and command.get("slot", 0) == 0 and
+                        command["provider"] == ("CHATGPT" if chat else "OPENROUTER"),
                         "Unexpected account operation")
                 page.wait_for_timeout(700)
                 page.screenshot(path=str(output / (slug + "-" + action.lower() + ".png")))
@@ -62,9 +67,9 @@ def check(mode, output):
                 report(slug + " " + action + " " + result["state"] + " " + result.get("notice", "NONE"))
                 return result
 
-            require(click(166 if chat else 235, "STATUS")["state"] == "SIGNED_OUT", "Unexpected prior account")
+            require(click("ChatGPT ChatGPT plan" if chat else "OpenRouter Personal credits", "STATUS")["state"] == "SIGNED_OUT", "Unexpected prior account")
             report("Opening the official system browser. Finish sign-in there.")
-            signed = click(334, "CONNECT")
+            signed = click("Continue with ChatGPT" if chat else "Connect OpenRouter", "CONNECT")
             require(signed["state"] == ("PLAN" if chat else "KEY"), "Account authorization not verified")
             if signed.get("notice") == "FIRST_PLAN":
                 page.keyboard.press("Escape")
@@ -78,7 +83,7 @@ def check(mode, output):
                 status = host.stdout.readline().strip()
                 verified = status.startswith("Verified GPT-6.1-Sol")
                 report(status if verified or status.startswith("Stopped ") else "Unverified")
-            ended = click(271, "REVOKE" if chat else "REMOVE")
+            ended = click("Sign out and revoke" if chat else "Remove from this device", "REVOKE" if chat else "REMOVE")
             require(ended["state"] == "SIGNED_OUT" and ended.get("notice") ==
                     ("REVOKED" if chat else "LOCAL_ONLY"), "Cleanup not confirmed")
             storage = page.evaluate("JSON.stringify([localStorage,sessionStorage,history.state])")

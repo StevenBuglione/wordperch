@@ -10,7 +10,7 @@ Open **Settings → Intelligence** or **Settings → Connected accounts** on a s
 
 | Connection | How it works | How to stop access |
 | --- | --- | --- |
-| ChatGPT | Choose a separate numbered slot for each account or workspace. **Continue with ChatGPT** requests plan permission. The first verified plan grant shows a usage explanation. Identity alone gives no plan access. | **Sign out and revoke** ends this renewable session and clears local tokens. The client registration stays on this device for later sign-in. If revocation is unconfirmed, check connected apps in ChatGPT settings. Other sessions are separate. |
+| ChatGPT | Open **Switch or add** and choose a separate account number for each sign-in or workspace. **Continue with ChatGPT** requests plan permission. The first verified plan grant shows a usage explanation. Identity alone gives no plan access. | **Sign out and revoke** ends this renewable session and clears local tokens. The client registration stays on this device for later sign-in. If revocation is unconfirmed, check connected apps in ChatGPT settings. Other sessions are separate. |
 | OpenRouter | **Connect OpenRouter** creates a real personal key. Leave the limit at USD 0.01 with no reset. WordPerch checks the actual restrictions before saving it. This limit belongs to the account preview. | **Remove from this device** erases the local key. **Manage keys** opens [OpenRouter settings](https://openrouter.ai/settings/keys). Disable or delete only the matching new key there, including after an interrupted exchange. [Remote deletion requires a management key](https://openrouter.ai/docs/api/api-reference/api-keys/delete-keys). WordPerch never asks for one. |
 | Claude | **Open Claude** takes you to Claude with no prompt or content. Use your subscription there. [Anthropic restricts third-party Claude.ai login](https://code.claude.com/docs/en/legal-and-compliance). Console has separate billing. | No app credential is issued. |
 | Antigravity | An isolated desktop trial verified sign-in, discovery and one Gemini response. Reader tasks remain disabled. | No app credential is issued. |
@@ -18,6 +18,16 @@ Open **Settings → Intelligence** or **Settings → Connected accounts** on a s
 Use the account controls before removing the app or changing WordPerch profiles. Signing out of WordPerch, closing a browser tab, deleting the local files and ending a provider grant have different effects. A saved plan permission does not prove a session is still valid or authorize a particular model.
 
 The [Notes model preview](provider-lab.md#choose-a-model-in-notes) uses a separate temporary sign-in for the fictional passage. It does not read the ordinary account slots. Closing the launcher discards its sample notebook. Account management in a normal reader still cannot send your notes to a provider.
+
+## Understand your settings
+
+**Default model** shows the effective default and where it runs. Tap it to change the model. **By feature** lists exceptions. A favorite has no effect on automatic selection until you turn on **Use favorites for Automatic**. When the selected model is unavailable, WordPerch keeps the preference. You can use the source passages instead.
+
+**Recent activity** shows the last 20 study requests from the past 30 days. A count marked **unconfirmed** means WordPerch lost the outcome. It does not tell you whether a provider deducted credits. For a ChatGPT request, open **Manage usage** before trying again. The account preview cannot estimate or spend credits on books.
+
+**Personal accounts** reads the connection state on this device. It checks each account without refreshing tokens, listing provider models or sending text. When only a secondary workspace is connected, opening ChatGPT takes you straight to it. An expired or inaccessible connection takes priority for recovery. Select **Switch or add** to manage another one. Always check the selected number before signing out.
+
+**Reading access** reports what the current app can do. Expand **Model capabilities** for the provider's possible inputs and outputs. This list does not authorize reading requests. TV shows the default, available server models and source-only reading. Use your phone or computer for settings and account changes. Personal credentials and recent requests stay off the TV.
 
 ## ChatGPT text and voice permissions
 
@@ -40,6 +50,10 @@ The builder runs `tools/dev/package-personal-desktop` on Linux. It produces a de
 2. Implement the adapter under [shared/accounts](../../../shared/accounts/src/main/kotlin/wordperch/connector). Allowlist endpoints and credential types. Keep HTTP clients, OS storage and the system browser on the device. Add the route to supported devices only after review.
 3. Parse provider model metadata by direction. Recorded audio and live voice are independent. The intersection of route, model, account and qualified task must allow the requested input and output. Missing evidence gives no capability. No personal account in this preview is connected to task execution.
 4. Exercise login, rejection, cancellation, profile changes, revocation, billing and failure cases in [qualification](qualification.md). Run the shared screen catalog, Android builds and the packaged synthetic browser test before opt-in account checks. Never use a private library as test input.
+
+## Dashboard checks
+
+On December 13, 2026, the production Kotlin/Wasm UI in Chromium 156 on Linux used simulated accounts on a disposable library. [The packaged trial](../../../tests/integration/intelligence_demo.py) checked all four status reads, switching workspaces, sign-in, confirmed revocation, explicit cancellation and leaving with Escape during sign-in. It also checked that the Claude link passed no reading material and browser storage contained no test credentials. No provider was contacted. Compose catalog captures covered phone portrait and landscape, tablet, web and the read-only TV summary. Android debug compiled. These checks leave real account persistence, TV handoff and physical input verification open.
 
 ## Live account checks
 

@@ -17,12 +17,15 @@ internal object PersonalLiveLab {
         private val cleanup = if (provider == Provider.CHATGPT) AccountAction.REVOKE else AccountAction.REMOVE
 
         override fun run(command: AccountCommand): AccountResult {
+            // Dashboard status checks must never read a different real profile.
+            if (command.action == AccountAction.STATUS && command != this.command)
+                return AccountResult(AccountState.SIGNED_OUT)
             require(command.copy(action = AccountAction.STATUS) == this.command)
             return accounts.run(command)
         }
 
         fun cleanup() {
-            if (run(command).connected) println("Cleanup " + run(command.copy(action = cleanup)).notice)
+            if (run(command).state != AccountState.SIGNED_OUT) println("Cleanup " + run(command.copy(action = cleanup)).notice)
             check(run(command).state == AccountState.SIGNED_OUT)
         }
 

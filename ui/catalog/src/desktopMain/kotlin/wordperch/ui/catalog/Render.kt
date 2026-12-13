@@ -160,6 +160,10 @@ private val shots = listOf(
     Shot("model-override", clicks = listOf("By feature", "Explain", "Gemma 3")) { it.tour = "settings:Intelligence" },
     Shot("activity", clicks = listOf("Recent activity")) { it.tour = "settings:Intelligence" },
     Shot("account-chatgpt", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
+    Shot("account-expired", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
+    Shot("account-switch", clicks = listOf("ChatGPT", "Account 2 · Switch or add", "Account 1")) { it.tour = "settings:Intelligence" },
+    Shot("account-uncertain", clicks = listOf("ChatGPT", "Sign out and revoke")) { it.tour = "settings:Intelligence" },
+    Shot("account-limits", clicks = listOf("ChatGPT", "Model capabilities")) { it.tour = "settings:Intelligence" },
     Shot("account-signed-in", clicks = listOf("ChatGPT", "Continue with ChatGPT")) { it.tour = "settings:Intelligence" },
     Shot("account-revoked", clicks = listOf("ChatGPT", "Continue with ChatGPT", "Got it", "Sign out and revoke")) { it.tour = "settings:Intelligence" },
     Shot("account-identity", clicks = listOf("ChatGPT", "Continue with ChatGPT")) { it.tour = "settings:Intelligence" },
@@ -229,6 +233,16 @@ internal class FakePlatform(override val device: Device, private val server: Fak
                 if (notes) {
                     check(action == AccountAction.STATUS)
                     return AccountResult(AccountState.PLAN, sample = AccountSample.NOTES_PLAN)
+                }
+                if (provider == Provider.CHATGPT) {
+                    if (action == AccountAction.STATUS && slot == 1) when (preview) {
+                        "account-expired" -> return AccountResult(AccountState.EXPIRED)
+                        "account-switch", "account-uncertain" -> return AccountResult(AccountState.PLAN)
+                    }
+                    if (action == AccountAction.REVOKE && preview == "account-uncertain") {
+                        check(slot == 1)
+                        return AccountResult(AccountState.SIGNED_OUT, Notice.CHECK_CHATGPT)
+                    }
                 }
                 return when (action) {
                     AccountAction.CONNECT -> when {
@@ -562,6 +576,20 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 visible("Decide later")
             }
             "note-later" -> visible("Compare note edits")
+            "account-expired" -> {
+                onAllNodes(androidx.compose.ui.test.hasText("Account 2 · Switch or add")).onFirst().assertExists()
+                onAllNodes(androidx.compose.ui.test.hasText("Sign out and revoke")).onFirst().assertExists()
+                onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertDoesNotExist()
+            }
+            "account-switch" -> {
+                onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertExists()
+                onAllNodes(androidx.compose.ui.test.hasText("Sign out and revoke")).onFirst().assertDoesNotExist()
+            }
+            "account-uncertain" -> {
+                onAllNodes(androidx.compose.ui.test.hasText("Manage usage")).onFirst().assertExists()
+                onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertDoesNotExist()
+            }
+            "account-limits" -> onAllNodes(androidx.compose.ui.test.hasText("Input only")).onFirst().assertExists()
             "account-chatgpt" -> onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertExists()
             "account-claude" -> {
                 visible("Open Claude")
