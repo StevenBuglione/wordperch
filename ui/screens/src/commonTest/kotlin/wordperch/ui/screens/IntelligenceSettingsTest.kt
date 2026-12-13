@@ -8,6 +8,22 @@ import wordperch.study.providers.AccountState.*
 import wordperch.ui.screens.settings.*
 
 class IntelligenceSettingsTest {
+    @Test fun onlyUnconfirmedPlanRequestsRaiseThePlanWarning() {
+        val receipt = ModelReceipt("id", "explain", "Fixture", "openai", "unknown", 0)
+        assertTrue(receipt.needsPlanReview)
+        assertEquals("1970-01-01 00:00 UTC", receipt.planTime())
+        assertEquals("2024-02-29 23:59 UTC", receipt.copy(time = 1709251199L).planTime())
+        assertEquals("Outcome unknown", receipt.outcome())
+        assertFalse(receipt.copy(state = "completed").needsPlanReview)
+        assertFalse(receipt.copy(state = "started").needsPlanReview)
+        for (destination in listOf("notes-sample", "companion-practice", "local", "future")) {
+            assertFalse(receipt.copy(destination = destination).needsPlanReview)
+        }
+        assertEquals("Practice", receipt.copy(destination = "notes-sample").processingLabel())
+        assertEquals("Service unverified", receipt.copy(destination = "future").processingLabel())
+        assertEquals("Incomplete", receipt.copy(state = "future").outcome())
+    }
+
     @Test fun removingAKeyAndLosingAnExchangeBothRequireReviewInsteadOfOfferingSignIn() = runTest {
         val actions = mutableListOf<AccountAction>()
         for (notice in listOf(Notice.CHECK_KEYS, Notice.LOCAL_ONLY)) {

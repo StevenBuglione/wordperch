@@ -943,6 +943,8 @@ def check_activity(wp, page, output, book, database):
     """A status refresh reads only receipts. No prompt or real model is involved."""
     endpoint = wp.origin + "/api/v2/me/intelligence/usage"
     active, uncertain = str(uuid4()), str(uuid4())
+    plan = str(uuid4())
+    recent = [str(uuid4()) for _ in range(21)]
     with closing(sqlite3.connect(database / "wordperch.sqlite3")) as db, db:
         [(owner,)] = db.execute("SELECT id FROM library_reader").fetchall()
         now = int(time.time())
@@ -950,6 +952,10 @@ def check_activity(wp, page, output, book, database):
             (owner, active, book, "study_prompt", "started", now, None),
             (owner, uncertain, book, "chapter_summary", "unknown", now - 3600, now - 3598),
         ])
+        db.execute("""INSERT INTO ai_operation VALUES(?,?,?,'explain','Plan model','openai','unknown',?,?)""",
+                   (owner, plan, book, now - 86400, now - 86399))
+        db.executemany("""INSERT INTO ai_operation VALUES(?,?,?,'recap','Sample model','local','completed',?,?)""",
+                       [(owner, item, book, now - 7200, now - 7199) for item in recent])
 
     # Read the no-store body before delivering it. Chromium can discard the body after delivery.
     snapshots = []
@@ -962,7 +968,8 @@ def check_activity(wp, page, output, book, database):
     def read(response, expected):
         assert response.ok and "no-store" in response.headers.get("cache-control", "")
         data = snapshots[-1]
-        assert [r["state"] for r in data] == [expected, "unknown"]
+        assert [r["state"] for r in data] == [expected, "unknown"] + ["completed"] * 18 + ["unknown"]
+        assert [r["id"] for r in data if r["destination"] == "openai"] == [plan]
         assert not any(word in json.dumps(data) for word in (book, "Mara", "Jory"))
 
     with page.expect_response(endpoint) as opened:
@@ -976,17 +983,42 @@ def check_activity(wp, page, output, book, database):
     read(refreshed.value, "cancelled")
     page.wait_for_timeout(500)
     page.screenshot(path=str(output / "activity-settled.png"))
+    manage = page.get_by_role("button", name="Manage usage")
+    for width, height in [(1440, 900), (820, 1180), (844, 390), (390, 844)]:
+        page.set_viewport_size(dict(width=width, height=height))
+        page.wait_for_timeout(600)
+        manage.wait_for()
+        page.screenshot(path=str(output / f"activity-{width}.png"))
+    outgoing = []
+    def intercept(route):
+        request = route.request
+        outgoing.append((request.url, request.method, request.headers.get("referer", ""), request.post_data))
+        route.abort()
+    page.context.route("https://chatgpt.com/**", intercept)
+    # Follow Compose focus through Back to Manage usage. The accessibility mirror is behind the canvas.
+    for _ in range(2):
+        page.keyboard.press("Tab")
+        page.wait_for_timeout(200)
+    page.screenshot(path=str(output / "activity-focused.png"))
+    with page.context.expect_event("requestfailed", predicate=lambda r: r.url.startswith("https://chatgpt.com/"), timeout=5000):
+        page.keyboard.press("Enter")
+    assert outgoing == [("https://chatgpt.com/settings/usage", "GET", "", None)]
+    page.context.unroute("https://chatgpt.com/**", intercept)
+    page.bring_to_front()
+    page.set_viewport_size(dict(width=1440, height=900))
+    page.wait_for_timeout(600)
     with page.expect_response("**/api/v2/me/intelligence"):
         page.keyboard.press("Escape")
     page.wait_for_timeout(800)
     page.route(endpoint, lambda route: route.fulfill(status=503, json={"code": "storage_unavailable"}), times=1)
     with page.expect_response(endpoint) as down:
-        page.get_by_role("button", name="Recent activity").click(force=True)
+        page.get_by_role("button", name="Recent activity Review usage").click(force=True)
     assert down.value.status == 503
     page.wait_for_timeout(550)
     page.screenshot(path=str(output / "activity-unavailable.png"))
     with closing(sqlite3.connect(database / "wordperch.sqlite3")) as db, db:
-        db.execute("DELETE FROM ai_operation WHERE principal_id=? AND id IN (?,?)", (owner, active, uncertain))
+        db.executemany("DELETE FROM ai_operation WHERE principal_id=? AND id=?",
+                       [(owner, item) for item in (active, uncertain, plan, *recent)])
     with page.expect_response(endpoint) as retry:
         page.mouse.click(989, 223)
     assert retry.value.ok and snapshots[-1] == []

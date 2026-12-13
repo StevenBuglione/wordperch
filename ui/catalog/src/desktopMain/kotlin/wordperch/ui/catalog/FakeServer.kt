@@ -91,6 +91,7 @@ class FakeServer(
     private val sampleCards: Boolean = false,
     private val savedStudy: Boolean = false,
     private val companionFixture: String? = null,
+    private val activityFixture: Boolean = false,
     private val guideFixture: String? = null,
     val noteConflict: Boolean = false,
 ) {
@@ -235,6 +236,10 @@ class FakeServer(
             ModelReceipt("summary", "chapter_summary", "Gemma 3", "local", "unknown", System.currentTimeMillis() / 1000 - 3600),
         ))
     init {
+        if (activityFixture) intelligence = intelligence.copy(recent = intelligence.recent + listOf(
+            ModelReceipt("practice", "explain", "Sample", "notes-sample", "completed", System.currentTimeMillis() / 1000 - 7200),
+            ModelReceipt("plan", "explain", "Sample model", "openai", "unknown", System.currentTimeMillis() / 1000 - 86400),
+        ))
         // Deliberately fictional model names. These numbers exercise layout and selection only.
         if (guideFixture != null) intelligence = intelligence.copy(
             models = intelligence.models.mapIndexed { i, m -> m.copy(label = if (i == 0) "Sample A" else "Sample B") },

@@ -36,7 +36,7 @@ private val Provider.icon get() = when (this) {
 }
 
 @Composable
-private fun Brand(provider: Provider) {
+internal fun Brand(provider: Provider) {
     Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(wp.colors.control), Alignment.Center) {
         WpIconView(provider.icon, 24f, if (provider == Provider.CLAUDE) Color(0xFFD97757) else wp.colors.text1)
     }

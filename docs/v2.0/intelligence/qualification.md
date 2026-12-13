@@ -272,6 +272,18 @@ The provider was simulated. No book, credential or model request went to an exte
 
 **Rollback.** Clear the saved preference and finish sign-out before downgrading. Older strict decoders can reject a record with a new preference. Close the personal launcher or use the ordinary client to disable the preview. No server migration is required.
 
+### Unconfirmed plan requests
+
+In **Settings → Intelligence → Recent activity**, check **Manage usage** before repeating an unconfirmed ChatGPT request. WordPerch shows the model and UTC start time. Only the provider can confirm actual plan usage. Opening this page reads receipts from the reading server. The external usage page opens only after selection.
+
+The [server test](../../../services/server/src/test/kotlin/wordperch/server/IntelligenceAccessTest.kt) covers two readers, a paired display, equal timestamps, overlapping results and the 30-day boundary. Each personal history combines two lists, each capped at 20. One holds the newest requests of any kind. The other holds the newest unconfirmed ChatGPT requests. A request in both appears once. Other readers and paired displays have no access to that history.
+
+On December 13, 2026, the [browser trial](../../../tests/integration/intelligence_demo.py) used 24 synthetic receipts on loopback HTTP. One unconfirmed plan request stayed visible after 23 newer requests. Check the warning, live cancellation, empty retry after a simulated outage and the keyboard path through Back to Manage usage. The intercepted navigation was a GET to the fixed usage page with no query, referring address or body. This test makes no provider request and establishes no entitlement, charge or credit balance.
+
+The packaged trial passed in Chromium 156 on Linux. Separate reduced-motion checks exercised the production Wasm activity screen in Chromium 156 and Playwright WebKit 27.2. The Compose catalog checked the phone list against the bottom inset in both orientations and the Translate sheet against all three exposed edges. Android API 36 Debug checks on Pixel 6 and Pixel Tablet emulators covered the navigation area at standard and 145% font scale. The tablet taskbar could draw buttons above its reported bottom inset. Settings keeps an outer margin on expanded layouts and wraps long category names. Installing the updated Debug build over the previous one retained the tablet reader session. Kotlin compiled for iOS arm64 and the arm64 simulator. Xcode built an unsigned Debug app for the simulator. Physical Apple devices, TalkBack, VoiceOver and live billing still need separate checks.
+
+**Rollback.** Revert the activity view and server query together. No migration, credential change or extra retention is involved. The earlier query can hide an older unconfirmed request once 20 newer entries exist.
+
 ### Native Apple account preview
 
 [#20](https://github.com/StevenBuglione/wordperch/issues/20) and [#27](https://github.com/StevenBuglione/wordperch/issues/27) · Development only. The [Compose account controls](../../../ui/screens/src/commonMain/kotlin/wordperch/ui/screens/settings/AccountSettings.kt) ask the [Kotlin/Native bridge](../../../ui/screens/src/iosMain/kotlin/wordperch/ui/screens/IosAccounts.kt) for account state, notices and model choices. The [iOS host](../../../apps/ios/WordPerch/Accounts) owns the browser, loopback listener and Keychain. No provider URL, credential, account name, passage or provider error travels through the result or to the household server.

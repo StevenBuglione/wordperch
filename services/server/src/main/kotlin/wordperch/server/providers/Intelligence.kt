@@ -140,9 +140,22 @@ internal object Intelligence {
         }
     }
 
+    // A burst of local work must not hide an unconfirmed plan request. Both windows use the
+    // same reader and retention boundary. An overlapping operation is returned only once.
     fun usage(db: Connection, reader: String, now: Long): List<ModelReceipt> =
-        db.prepareStatement("""SELECT id,task,model,destination,state,started_at FROM ai_operation
-            WHERE principal_id=? AND started_at>=? ORDER BY started_at DESC,rowid DESC LIMIT 20""").use {
+        db.prepareStatement("""
+            WITH recent AS (
+                SELECT rowid FROM ai_operation WHERE principal_id=?1 AND started_at>=?2
+                ORDER BY started_at DESC,rowid DESC LIMIT 20
+            ), review AS (
+                SELECT rowid FROM ai_operation WHERE principal_id=?1 AND started_at>=?2
+                    AND destination='openai' AND state='unknown'
+                ORDER BY started_at DESC,rowid DESC LIMIT 20
+            )
+            SELECT id,task,model,destination,state,started_at FROM ai_operation
+            WHERE rowid IN (SELECT rowid FROM recent UNION SELECT rowid FROM review)
+            ORDER BY started_at DESC,rowid DESC
+        """).use {
             it.setString(1, reader); it.setLong(2, now - 30L * 86400)
             it.executeQuery().use { r -> buildList {
                 while (r.next()) add(ModelReceipt(r.getString(1), r.getString(2), r.getString(3), r.getString(4), r.getString(5), r.getLong(6)))

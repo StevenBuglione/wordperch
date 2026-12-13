@@ -124,6 +124,34 @@ class IntelligenceAccessTest {
         IntelligenceFixture(directory.root.toPath()).use { it.test() }
     }
 
+    @Test fun unconfirmedPlanRequestsSurviveNewLocalWorkWithinTheSamePrivateWindow() = scenario {
+        val now = System.currentTimeMillis() / 1000
+        store.transaction { db ->
+            fun receipt(id: String, destination: String, state: String, at: Long, user: String = "one") {
+                Intelligence.record(db, user, "book", "explain", "fixture", at, id, destination = destination)
+                assertTrue(Intelligence.settle(db, user, id, state, at))
+            }
+            repeat(22) { receipt("plan$it", "openai", "unknown", now - 600) }
+            receipt("practice", "notes-sample", "unknown", now - 500)
+            receipt("confirmed", "openai", "completed", now - 400)
+            repeat(23) { receipt("new$it", "local", "completed", now - 300) }
+            receipt("latest", "openai", "unknown", now)
+            receipt("private", "openai", "unknown", now, user = "two")
+            val recent = (22 downTo 4).map { "new$it" }
+            val older = (21 downTo 3).map { "plan$it" }
+            assertEquals(listOf("latest") + recent + older, Intelligence.usage(db, "one", now).map { it.id })
+            val cutoff = now + 30 * 86400L
+            assertEquals("latest", Intelligence.usage(db, "one", cutoff).single().id)
+            assertTrue(Intelligence.usage(db, "one", cutoff + 1).isEmpty())
+        }
+        val receipts = library.modelUsage(reader)
+        assertEquals(39, receipts.size)
+        assertEquals(receipts, library.intelligence(reader, false, models).recent)
+        assertEquals("private", library.modelUsage(other).single().id)
+        assertTrue(library.intelligence(tv, true, models).recent.isEmpty())
+        assertTrue(calls.isEmpty())
+    }
+
     @Test fun ungrantedReaderAndDisplayUseSourcesOnly() = scenario {
         val ask = AskRequest("Where did Mara leave the key?")
         library.askForReader(other, "book", ask, models)

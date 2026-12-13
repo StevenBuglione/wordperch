@@ -357,6 +357,7 @@ fun main(args: Array<String>) {
         holdStudy = shot.key.endsWith("-preparing") || shot.key == "recap-stopped",
         blockedStudy = shot.key == "recap-blocked", shortQuiz = shot.key in setOf("quiz-short", "quiz-results-return", "quiz-recap-return"),
         companionFixture = shot.key.takeIf { it.startsWith("companion-") },
+        activityFixture = shot.key == "activity",
         guideFixture = shot.key.takeIf { it in setOf("model-advice", "model-quality", "model-pin", "model-missing", "model-next-ask") },
         savedStudy = shot.key == "saved-study",
         sampleCards = shot.key.startsWith("cards-"), noteConflict = shot.key in setOf("note-conflict", "note-later"))
@@ -809,7 +810,18 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             "plan-choices" -> visible("Sample B")
             "plan-pending" -> visible("Approve on your computer")
             "plan-answer" -> visible("Mara left the key in Jory’s care by the river.")
-            "activity" -> visible("Explain")
+            "activity" -> {
+                visible("Manage usage")
+                visible("Explain")
+                check(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
+                val list = androidx.compose.ui.test.hasScrollAction() and androidx.compose.ui.test.hasAnyDescendant(
+                    androidx.compose.ui.test.hasText("Manage usage"))
+                val bounds = onAllNodes(list).onFirst().fetchSemanticsNode().boundsInRoot
+                val taskbar = if (minOf(size.width, size.height) >= 600) 40 else 0
+                check(bounds.bottom <= size.height - safeArea(size).getBottom(Density(1f)) - taskbar) {
+                    "Activity scrolls behind the system controls in $name"
+                }
+            }
             "model-advice", "model-quality" -> {
                 val name = if (shot.key == "model-advice") "Sample A" else "Sample B"
                 visible("Use $name")

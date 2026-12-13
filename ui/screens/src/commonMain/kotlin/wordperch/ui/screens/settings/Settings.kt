@@ -7,10 +7,12 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +20,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -70,6 +74,7 @@ import wordperch.client.WordPerchClient
 import wordperch.study.*
 import wordperch.study.providers.AccountSample
 import wordperch.ui.kit.ButtonKind
+import wordperch.ui.kit.LocalSafeInsets
 import wordperch.ui.kit.WpButton
 import wordperch.ui.kit.WpField
 import wordperch.ui.kit.WpIcon
@@ -83,7 +88,6 @@ import wordperch.ui.kit.rememberInteraction
 import wordperch.ui.kit.wp
 import wordperch.ui.kit.wpTap
 import wordperch.ui.screens.AppVersion
-import wordperch.ui.screens.phoneContentInsets
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Failed
 import wordperch.ui.screens.HomeRow
@@ -104,7 +108,6 @@ import wordperch.ui.screens.reader.operationUuid
 import wordperch.ui.screens.reader.pageThemes
 import wordperch.ui.screens.rememberLoad
 import wordperch.ui.screens.setup.ReadingWay
-import wordperch.ui.screens.setup.startedAgo
 import wordperch.ui.screens.shortTyping
 import wordperch.ui.screens.sizeLabel
 import wordperch.ui.screens.study.StudyMotion
@@ -615,13 +618,18 @@ fun SettingsScreen(model: AppModel) {
         (categories.indexOfFirst { norm(it.name) == want }.takeIf { it >= 0 }
             ?: categories.indexOfFirst { norm(it.name).startsWith(want) }.takeIf { it >= 0 })?.let(choose)
     }
-    Box(Modifier.fillMaxSize()) {
-        when {
-            wp.isTv -> TvSettings(categories, chosen ?: 0, { choose(it) }, ui, model.serverName)
-            phone -> Box(Modifier.fillMaxSize().phoneContentInsets()) {
-                PhoneSettings(categories, chosen, choose, name, ui) { model.tab("home") }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (wp.isTv) {
+            TvSettings(categories, chosen ?: 0, { choose(it) }, ui, model.serverName)
+        } else {
+            // A tablet taskbar can draw its buttons above the reported inset. Keep the outer
+            // margin outside both scroll viewports, including after resizing an open phone page.
+            val margin = if (minOf(maxWidth, maxHeight) >= 600.dp) 40.dp else 0.dp
+            Box(Modifier.fillMaxSize().windowInsetsPadding(LocalSafeInsets.current ?: WindowInsets.safeDrawing)
+                .padding(bottom = margin)) {
+                if (phone) PhoneSettings(categories, chosen, choose, name, ui) { model.tab("home") }
+                else TabletSettings(categories, chosen ?: 0, { choose(it) }, name, ui)
             }
-            else -> TabletSettings(categories, chosen ?: 0, { choose(it) }, name, ui)
         }
         Overlays(ui, model, client, tvSession != null)
     }
@@ -765,8 +773,9 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
         else -> null
     }
     val unknown = state.recent.count { it.state == "unknown" }
-    val planUnknown = state.recent.any { it.state == "unknown" && it.destination == "openai" }
+    val planUnknown = state.recent.any { it.needsPlanReview }
     Group(null, if (planUnknown) "An unconfirmed request may have used your plan. Check usage before trying again."
+        else if (state.recent.any { it.destination == "openai" }) "Check Recent activity for requests made with your ChatGPT plan."
         else "Your books and questions stay on this server. Personal accounts are separate.") {
         if (fallback != null) Option("Server models", Trailing.Action("Check again") { saved = null; load.retry() }, fallback)
         if (fallback == null || prefs.tasks.isNotEmpty()) Option("By feature",
@@ -774,6 +783,7 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
                 ui.page = Page("By feature") { IntelligenceSettings(model, ui, features = true) }
             })
         Option("Recent activity", Trailing.Next(when {
+            planUnknown -> "Review usage"
             unknown > 0 -> "$unknown unconfirmed"
             state.recent.isEmpty() -> null
             else -> state.recent.size.toString()
@@ -838,33 +848,24 @@ private fun RecentActivity(model: AppModel) {
                     usage.refresh()
                 }
             }
-            if (receipts.any { it.destination == "openai" }) Group("ChatGPT plan") {
-                val unknown = receipts.any { it.destination == "openai" && it.state == "unknown" }
-                Option("Manage usage", Trailing.Next { model.platform.openUrl("https://chatgpt.com/settings/usage") },
-                    if (unknown) "A request may have used your plan. WordPerch won’t retry it. Only ChatGPT can confirm usage."
-                    else "WordPerch lists requests. ChatGPT reports plan usage and charges.")
+            val (review, recent) = receipts.partition { it.needsPlanReview }
+            if (receipts.any { it.destination == "openai" }) {
+                Group(if (review.isEmpty()) "ChatGPT plan" else "ChatGPT plan · Unconfirmed",
+                    if (review.isEmpty()) null else "WordPerch won’t retry automatically. The last 20 unconfirmed requests stay here for up to 30 days.") {
+                    PlanActivity(review) { model.platform.openUrl("https://chatgpt.com/settings/usage") }
+                }
             }
-            Group(if (receipts.any { it.destination != "local" }) "Study requests" else "On this server",
-                "Your last 20 requests within 30 days. Book text and answers stay out of this list.") {
-                if (receipts.isEmpty()) Option("No recent requests", Trailing.None)
-                for (r in receipts) Option(taskName(r.task), Trailing.Value(startedAgo(r.time)),
-                    r.model + when (r.destination) {
-                        "openai" -> "  ·  ChatGPT plan  ·  "
-                        "notes-sample", "companion-practice" -> "  ·  Practice  ·  "
-                        else -> "  ·  "
-                    } + when (r.state) {
-                        "completed" -> "Completed"
-                        "started" -> "In progress"
-                        "cancelled" -> "Cancelled"
-                        "sources" -> "Sources only"
-                        "unknown" -> "Outcome unknown"
-                        "failed" -> "Failed"
-                        else -> "Incomplete"
-                    })
+            if (recent.isNotEmpty() || receipts.isEmpty()) {
+                val local = recent.all { it.destination == "local" }
+                Group(if (local) "On this server" else "Study requests",
+                    "Up to 20 requests from the last 30 days. Book text and answers are omitted.") {
+                    if (recent.isEmpty()) Option("No recent requests", Trailing.None)
+                    else ActivityRows(recent)
+                }
             }
-            if (receipts.any { it.state == "unknown" && it.destination != "openai" }) Group(null) {
+            if (recent.any { it.state == "unknown" }) Group(null) {
                 Option("Outcome unknown", Trailing.None,
-                    "The server lost confirmation. The model may have run. WordPerch won’t retry automatically.")
+                    "The model may have run. WordPerch won’t retry automatically.")
             }
         }
     }
@@ -1729,11 +1730,12 @@ private fun TabletSettings(categories: List<Category>, chosen: Int, choose: (Int
                 val on = n == chosen
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).semantics { selected = on }
-                        .wpTap(i, { choose(n) }).background(if (on) Color.White.copy(alpha = 0.18f) else Color.Transparent).padding(horizontal = 12.dp),
+                    .wpTap(i, { choose(n) }).background(if (on) Color.White.copy(alpha = 0.18f) else Color.Transparent)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     WpIconView(category.icon, 18f, if (on) c.text1 else c.text2)
-                    WpText(category.name, 16f, if (on) c.text1 else c.text2, weight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+                    WpText(category.name, 16f, if (on) c.text1 else c.text2, weight = if (on) FontWeight.SemiBold else FontWeight.Medium)
                 }
             }
         }
