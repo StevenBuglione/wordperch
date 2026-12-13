@@ -5,6 +5,7 @@ from pathlib import Path
 import runpy
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -145,8 +146,75 @@ esac
         with self.assertRaisesRegex(RuntimeError, "verification"):
             self.h["backup"]("manual")
 
+    def test_status_reports_phase_while_update_keeps_the_lock_and_clears_it_on_failure(self):
+        def check_status():
+            result = subprocess.run([sys.executable, "-I", str(ROOT / "tools/release/household"), "status"],
+                                    env=dict(os.environ, WORDPERCH_HOME=str(self.root)),
+                                    capture_output=True, text=True, timeout=5)
+            self.assertEqual(os.EX_TEMPFAIL, result.returncode, result.stderr)
+            self.assertIn("Selected server build 200", result.stdout)
+            self.assertNotIn("Serving", result.stdout)
+            return result.stdout
+
+        lock = self.root / ".maintenance"
+        with self.assertRaisesRegex(RuntimeError, "signed archive"):
+            with self.h["maintenance"]("update") as progress:
+                progress("Preparing and verifying the signed iPhone archive for build 201")
+                self.assertIn("signed iPhone archive for build 201", check_status())
+                progress("Rechecking")
+                status = check_status()
+                self.assertIn("Rechecking (", status)
+                self.assertNotIn("archive", status)
+                raise RuntimeError("Missing signed archive")
+        self.assertEqual(b"", lock.read_bytes())
+        self.assertEqual(200, self.h["active_build"]())
+        with self.h["maintenance"]("status") as progress:
+            self.assertIsNone(progress)
+
+    def test_browser_gate_uses_private_webkit_and_propagates_failure(self):
+        sources = self.root / "src"
+        browsers = self.root / "playwright-browsers"
+        browsers.mkdir()
+        calls = []
+
+        def run(*args, cwd, env):
+            self.assertEqual(sources, cwd)
+            calls.append((args, env.get("PLAYWRIGHT_BROWSERS_PATH")))
+            if "--chromium" not in args:
+                raise subprocess.CalledProcessError(1, args)
+
+        with patch.dict(self.h["verify_browser_startup"].__globals__, run=run), \
+                patch.dict(os.environ, PLAYWRIGHT_BROWSERS_PATH="/unused"):
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.h["verify_browser_startup"](sources)
+        self.assertIn("--chromium", calls[0][0])
+        self.assertEqual(("tests/integration/browser_startup.py", str(browsers)),
+                         (calls[1][0][-1], calls[1][1]))
+
+    def test_browser_gate_reports_unconfigured_webkit_and_rejects_broken_pin(self):
+        calls = []
+        with patch.dict(self.h["verify_browser_startup"].__globals__, run=lambda *a, **kw: calls.append(a)), \
+                patch.dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=""), patch("builtins.print") as notice:
+            self.h["verify_browser_startup"](self.root)
+            self.assertEqual(1, len(calls))
+            self.assertIn("WebKit startup check skipped", notice.call_args.args[0])
+            (self.root / "playwright-browsers").symlink_to(self.root / "missing")
+            with self.assertRaisesRegex(RuntimeError, "configured Playwright"):
+                self.h["verify_browser_startup"](self.root)
+
+    def test_busy_status_handles_a_legacy_lock_without_editing_it(self):
+        import fcntl
+        with (self.root / ".maintenance").open("a") as legacy:
+            fcntl.flock(legacy, fcntl.LOCK_EX)
+            with self.assertRaises(SystemExit) as busy:
+                with self.h["maintenance"]("status"):
+                    self.fail("status should not probe a busy installation")
+            self.assertEqual(os.EX_TEMPFAIL, busy.exception.code)
+            self.assertEqual(0, os.fstat(legacy.fileno()).st_size)
+
     def test_batch_checks_the_archive_first_then_resumes_without_another_restart(self):
         calls = []
+        phases = []
         def phone(number, install=False):
             calls.append(("install" if install else "check", number))
             if install and calls.count(("install", number)) == 1:
@@ -159,7 +227,10 @@ esac
         with patch.dict(self.h["update"].__globals__, run=lambda *_: None, output=git,
                         iphone_config=lambda: {}, iphone=phone, promote=promote, ready=lambda: None):
             with self.assertRaisesRegex(RuntimeError, "offline"):
-                self.h["update"]()
+                self.h["update"](progress=phases.append)
+            self.assertIn("signed iPhone archive for build 201", phases[1])
+            self.assertIn("promoting server and web build 201", phases[2])
+            self.assertIn("paired iPhone on build 201", phases[3])
             self.assertEqual(201, self.h["active_build"]())
             self.h["update"]()
             self.h["update"](server_only=True)

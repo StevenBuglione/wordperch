@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Promote one tested build on a private WordPerch Linux host. See deploy/household."""
 import argparse
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 import fcntl
 from hashlib import file_digest
@@ -265,6 +265,22 @@ def stage(number, source, server, web, apk):
     release(number)
 
 
+def verify_browser_startup(src):
+    """Smoke-test the built files on synthetic origins before staging a release."""
+    env = os.environ.copy()
+    env.setdefault("CHROME_BIN", shutil.which("chromium") or "chromium")
+    command = ("python3", "-I", "tests/integration/browser_startup.py")
+    run(*command, "--chromium", cwd=src, env=env)
+    browsers = HOME / "playwright-browsers"
+    if browsers.exists() or browsers.is_symlink():
+        require(browsers.is_dir(), "Repair the configured Playwright browsers directory")
+        env["PLAYWRIGHT_BROWSERS_PATH"] = str(browsers)
+    if env.get("PLAYWRIGHT_BROWSERS_PATH"):
+        run(*command, cwd=src, env=env)
+    else:
+        print("WebKit startup check skipped. Configure playwright-browsers on this host.", flush=True)
+
+
 def build(number):
     repo = Path(__file__).resolve().parents[2]
     os.chdir(repo)
@@ -293,9 +309,7 @@ def build(number):
             ":apps:android:assembleHousehold", ":apps:android:lintHousehold", cwd=src)
         run("python3", "-I", "tests/integration/database_backup.py", cwd=src)
         run("tools/verify", "household", cwd=src)
-        env = os.environ.copy()
-        env.setdefault("CHROME_BIN", shutil.which("chromium") or "chromium")
-        run("python3", "-I", "tests/integration/browser_startup.py", "--chromium", cwd=src, env=env)
+        verify_browser_startup(src)
         stage(number, commit, src / "services/server/build/install/wordperch",
               src / "apps/web-kmp/build/dist/wasmJs/productionExecutable",
               src / "apps/android/build/outputs/apk/household/android-household.apk")
@@ -360,8 +374,14 @@ def maintenance_only(previous, commit):
     } for path in changed)
 
 
-def update(server_only=False):
+def update(server_only=False, progress=None):
     """One immutable build per main commit. Retrying after an interruption reuses verified outputs."""
+    def report(message):
+        print(message, flush=True)
+        if progress:
+            progress(message)
+
+    report("Checking the revision on main")
     require(not output("git", "status", "--porcelain", "--untracked-files=no"), "Commit tracked changes first")
     run("git", "fetch", "origin", "main")
     commit = output("git", "rev-parse", "HEAD")
@@ -380,22 +400,25 @@ def update(server_only=False):
         print("Runtime unchanged. Keeping the active release.")
     else:
         number = latest + 1
-        print(f"Building {number} at {commit[:12]} from origin/main", flush=True)
+        report(f"Building and testing {number} at {commit[:12]} from origin/main")
         build(number)
     candidate = release(number)
     require(json.loads((candidate / "release.json").read_text())["commit"] == commit, "Candidate commit changed")
     if current < number:
         if not server_only:
+            report(f"Preparing and verifying the signed iPhone archive for build {number}")
             iphone(number)
         run("git", "fetch", "origin", "main")
         require(output("git", "rev-parse", "origin/main") == commit, "Main advanced. Rerun update.")
-        print("Rehearsing on a copy before promotion", flush=True)
+        report(f"Rehearsing and promoting server and web build {number}")
         promote(number)
     else:
+        report(f"Checking active server and web build {number}")
         require(active_build() == number, "Unexpected active build")
         ready()
         print("Web and server already on build", number)
     if not server_only:
+        report(f"Updating and verifying the paired iPhone on build {number}")
         try:
             iphone(number, install=True)
         except (RuntimeError, subprocess.SubprocessError):
@@ -445,6 +468,41 @@ def push_tv():
     print(f"{model} updated to build {number}, app UID preserved")
 
 
+@contextmanager
+def maintenance(action):
+    # Keep the same inode for flock. Only the holder may update the short phase label.
+    with (HOME / ".maintenance").open("a+b") as lock:
+        if action == "status":
+            try:
+                fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                lock.seek(0)
+                phase = lock.read(128).decode("ascii", "ignore")
+                selected = CURRENT.resolve().name
+                print("Maintenance in progress. Readiness has not been checked.")
+                if phase and phase.isprintable():
+                    elapsed = max(0, int(time.time() - os.fstat(lock.fileno()).st_mtime))
+                    print(f"{phase} ({elapsed // 60}m {elapsed % 60}s)")
+                if selected.isdecimal():
+                    print("Selected server build", selected)
+                raise SystemExit(os.EX_TEMPFAIL)
+            yield None
+            return
+
+        fcntl.flock(lock, fcntl.LOCK_EX)
+
+        def progress(message):
+            lock.truncate(0)
+            lock.write(message.encode("ascii"))
+            lock.flush()
+
+        try:
+            progress("Running " + action)
+            yield progress
+        finally:
+            lock.truncate(0)
+
+
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
@@ -453,7 +511,9 @@ def main():
         cmd.add_parser(name).add_argument("number", type=int)
     batch = cmd.add_parser("update", help="Build main, verify and update the server, browser and paired iPhone")
     batch.add_argument("--server-only", action="store_true", help="Skip the Mac and iPhone")
-    for name in ("status", "backup", "daily", "push-tv", "push-iphone"):
+    cmd.add_parser("status", help="Check server and browser health, or show maintenance progress and exit 75")
+    cmd.add_parser("push-iphone", help="Resume only the paired iPhone update from the active server build")
+    for name in ("backup", "daily", "push-tv"):
         cmd.add_parser(name)
     recovery = cmd.add_parser("restore")
     recovery.add_argument("snapshot")
@@ -471,8 +531,7 @@ def main():
         os.environ["PATH"] = str(java / "bin") + os.pathsep + os.environ["PATH"]
     for folder in (SNAPS, BUILDS):
         folder.mkdir(exist_ok=True)
-    with (HOME / ".maintenance").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with maintenance(arg.action) as progress:
         if arg.action == "status":
             ready()
             active = CURRENT.resolve(strict=True)
@@ -480,7 +539,7 @@ def main():
             print("Last snapshot", max((p.parent for p in SNAPS.glob("*/manifest.json")),
                   key=lambda p: p.stat().st_mtime, default="none"))
         elif arg.action == "update":
-            update(arg.server_only)
+            update(arg.server_only, progress)
         elif arg.action == "push-iphone":
             ready()
             iphone(active_build(), install=True)
