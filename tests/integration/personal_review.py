@@ -1,0 +1,364 @@
+"""Offline KMP reader → signed sample → isolated KMP confirmation → private result.
+
+All runs use the synthetic account. There is intentionally no live option in this test.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+from uuid import uuid4
+from contextlib import contextmanager
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/dev"))
+import reader_approval
+from reader_approval import pending, review_window, preview, PASSAGE
+from playwright.sync_api import sync_playwright
+
+
+def capture(page, folder, name):
+    page.wait_for_timeout(650)
+    if folder:
+        page.screenshot(path=str(folder/(name + ".png")))
+
+
+def check_usage_link(browser, notes=False):
+    """Isolated link fixture. No account, real navigation or system browser is involved."""
+    context = browser.new_context(service_workers="block")
+    try:
+        page = context.new_page()
+        settings = "http://127.0.0.1:9000/reader/#/settings/intelligence"
+        context.route("**/*", lambda r: r.fulfill(content_type="text/html", body="<button>Usage</button>")
+                      if r.request.url == settings.split("#")[0] else r.abort())
+        notebook = settings.replace("settings/intelligence", "notebook")
+        reader_approval.enable_usage_link(page, settings, notebook=notebook if notes else None)
+        with patch.object(reader_approval.subprocess, "Popen") as opened:
+            page.goto(settings)
+            page.evaluate("""url => {
+                document.querySelector('button').onclick = () => window.open(url, '_blank', 'noopener,noreferrer')
+            }""", reader_approval.USAGE)
+            page.get_by_role("button").click()
+            page.wait_for_timeout(250)
+            assert opened.call_count == 1 and opened.call_args.args[0] == ["xdg-open", reader_approval.USAGE]
+            page.goto(settings.replace("intelligence", "privacy"))
+            page.get_by_role("button").click()
+            page.wait_for_timeout(250)
+            assert opened.call_count == 1
+            page.goto(notebook)
+            page.get_by_role("button").click()
+            page.wait_for_timeout(250)
+            assert opened.call_count == (2 if notes else 1)
+    finally:
+        context.close()
+    print("Usage link passed • fixed destination and permitted pages", flush=True)
+
+
+def exercise(browser, mode, folder):
+    with preview(browser, False) as (page, host, wp, reader, device, bridge):
+        assert not host.live
+        assert page.evaluate("typeof window.wordperchUsage === 'undefined'")
+        errors = []
+        page.on("pageerror", lambda err: errors.append(err.name))
+        page.wait_for_timeout(1600)
+        capture(page, folder, "start")
+        with page.expect_response(bridge + "/account") as connected:
+            page.mouse.click(645, 252)
+        assert connected.value.json()["sample"] == "PRACTICE"
+        page.wait_for_timeout(500)
+        capture(page, folder, "catalog")
+        page.mouse.click(606, 185)
+        capture(page, folder, "models")
+        page.mouse.click(620, 432)
+        capture(page, folder, "selected")
+        with page.expect_response("**/api/v2/intelligence/plan-trial") as sent:
+            page.mouse.click(582, 347)
+        assert sent.value.ok
+        body = sent.value.request.post_data_json
+        assert body["kind"] == "chatgpt-fixture"
+        capture(page, folder, "pending")
+        line = host.receive()
+        assert line.startswith("REVIEW ")
+        review = json.loads(line[7:])
+        assert review["model"] == "Sample B" and not review["live"] and review["passage"] == PASSAGE
+        assert pending(wp, reader, device, review)
+        assert page.evaluate("typeof window.wpReview === 'undefined'")
+        host.send("ALLOW " + "B"*43)
+        assert pending(wp, reader, device, review)
+        @contextmanager
+        def interact(browser, request, live, highlight=False):
+            assert not highlight and not live and request == review
+            with review_window(browser, request, live) as prompt:
+                assert not prompt.context.cookies() and prompt.evaluate("!localStorage.length && !sessionStorage.length")
+                prompt.on("pageerror", lambda err: errors.append(err.name))
+                if mode == "allow":
+                    for label,w,h in (("phone",402,874), ("landscape",874,402), ("tablet",1194,834),
+                                      ("desktop",1440,900), ("compact",500,660)):
+                        prompt.set_viewport_size({"width":w,"height":h})
+                        capture(prompt,folder,"review-"+label)
+                    prompt.mouse.click(340,534)
+                elif mode == "decline":
+                    prompt.keyboard.press("Enter")
+                elif mode == "escape":
+                    prompt.keyboard.press("Escape")
+                elif mode == "cancel":
+                    with page.expect_response("**/api/v2/intelligence/operations/*/cancel") as stopped:
+                        page.mouse.click(605,320)
+                    assert stopped.value.ok and not pending(wp, reader, device, review)
+                elif mode == "revoke":
+                    with page.expect_response(bridge + "/account") as revoked:
+                        page.mouse.click(605,393)
+                    assert revoked.value.json()["ended"]
+                prompt.wait_for_timeout(330)
+                if mode == "close":
+                    prompt.close()
+                elif mode not in ("cancel", "revoke"):
+                    answer = prompt.evaluate("window.wpReview.decision")
+                    assert answer is (mode == "allow"), (mode, answer)
+                    prompt.mouse.click(340,534)
+                    assert prompt.evaluate("window.wpReview.decision") is answer
+                yield prompt
+
+        with patch.object(reader_approval, "review_window", interact):
+            reader_approval.prompt(browser, page, host, wp, reader, device, review)
+        # Even a second approval racing cancellation or sign-out must have no effect.
+        host.send("ALLOW " + review["id"])
+        if mode != "revoke":
+            stage = host.receive()
+            assert stage == ("STOPPED" if mode == "cancel" else "FINISHED"), stage
+        page.wait_for_timeout(2200)
+        capture(page, folder, mode)
+        op = wp.request("intelligence/operations/" + body["operation"],session=reader)[0]
+        if mode == "allow":
+            assert op["status"] == "completed" and op["model"] == "Sample B"
+            assert op["answer"] == "Mara left the key in Jory’s care by the river."
+            assert wp.request("intelligence/plan-trial", session=reader, body=body)[0] == op
+        else:
+            assert op["status"] in ("cancelled","declined") and not op.get("answer"), op["status"]
+        assert not errors and wp.request("me/intelligence/usage",session=reader)[0] == []
+        print("Kotlin desktop sample passed •",mode,flush=True)
+
+
+def exercise_notes(browser, mode, folder, *, models=False):
+    """Two distinct pairings. Only the Notes sample starts with a managed model catalog."""
+    passage = PASSAGE if models else reader_approval.HIGHLIGHT
+    destination = "notes-sample" if models else "companion-practice"
+    label = "Sample B" if models else "Practice reader"
+    def rollback(wp, reader, book):
+        settings = wp.request("me/intelligence?book=" + book, session=reader)[0]
+        assert settings.get("pairingAvailable") and not settings.get("highlightChoices")
+        assert not wp.request("me/intelligence/devices", session=reader)[0]
+        path = "books/" + book + "/intelligence/"
+        wp.request(path + "run", body=body, session=reader, status=409)
+        wp.request(path + "prepare", body=dict(original, operationId=str(uuid4())), session=reader, status=409)
+        source = dict(original, choice="source", operationId=str(uuid4()))
+        assert wp.request(path + "prepare", body=source, session=reader)[0]["destination"] == "source"
+        assert wp.request("me/intelligence/usage", session=reader)[0] == usage
+        assert wp.request("notebook", session=reader)[0]["notes"] == entries
+        print("Highlight rollback passed • source reading, note and receipt retained", flush=True)
+
+    with preview(browser, False, highlight=not models, notes=models,
+                 after_disable=rollback if mode == "allow" else None) as session:
+        page, host, wp, reader, device, bridge = session
+        assert not host.live and host.highlight != models and host.notes == models and bool(bridge) == models
+        errors = []
+        page.on("pageerror", lambda err: errors.append(err.name))
+        page.wait_for_timeout(1600)
+        shots = folder if mode == "allow" else None
+        if models:
+            assert page.evaluate("typeof window.wordperchUsage === 'undefined'")
+            capture(page, shots, "start")
+            with page.expect_response(bridge + "/account") as opened:
+                page.mouse.click(645, 274)
+            assert opened.value.ok
+            capture(page, shots, "ready")
+            linked = wp.request("me/intelligence/devices", session=reader)[0]
+            assert len(linked) == 1 and linked[0]["kind"] == "notes-fixture"
+            assert [c["label"] for c in linked[0]["choices"]] == ["Sample A", label]
+            page.mouse.click(673, 230)
+            page.wait_for_url(wp.origin + "/reader/#/notebook")
+        capture(page, shots, "note")
+        with page.expect_response("**/books/*/intelligence/run") as source:
+            page.mouse.click(838, 324)
+        assert source.value.ok
+        capture(page, shots, "explain")
+        if models and mode == "allow":
+            source_ids = source.value.request.post_data_json
+            # Opening a citation and returning must not prepare, run or fall back to legacy study.
+            actions = []
+
+            def track(result):
+                suffix = result.url.split("/")[-1]
+                if suffix == "prepare" and "/intelligence/" not in result.url:
+                    actions.append(("open-book", result.status, None))
+                elif suffix in ("restore", "run", "prepare", "study", "ask"):
+                    actions.append((suffix, result.status, result.request.post_data_json))
+            page.on("response", track)
+            page.mouse.click(720, 631)
+            page.wait_for_url(wp.origin + "/reader/#/reader/*")
+            capture(page, shots, "source-reader")
+            page.go_back()
+            page.wait_for_url(wp.origin + "/reader/#/notebook")
+            capture(page, shots, "source-return")
+            assert actions == [("open-book", 200, None), ("restore", 200, source_ids)], [(a, b) for a, b, _ in actions]
+            page.remove_listener("response", track)
+        page.mouse.click(803, 530)
+        if models:
+            capture(page, shots, "models")
+            page.mouse.click(616, 606)
+            page.wait_for_timeout(380)
+            page.mouse.click(620, 604)
+            page.wait_for_timeout(380)
+            page.mouse.click(729, 604)
+            assert not wp.request("me/intelligence/devices", session=reader)[0][0].get("trial")
+        capture(page, shots, "preview")
+        with page.expect_response("**/books/*/intelligence/prepare") as prepared, \
+                page.expect_response("**/books/*/intelligence/run") as run:
+            page.mouse.click(844, 662 if models else 632)
+        plan = prepared.value.json()
+        assert plan["destination"] == destination and plan["model"] == label and plan["billing"] == "none"
+        assert [x["quote"] for x in plan["preview"]["sources"]] == [passage] and not plan.get("includesNoteBody")
+        original = prepared.value.request.post_data_json
+        assert passage not in prepared.value.request.post_data and "Mara left it with Jory." not in prepared.value.request.post_data
+        if models:
+            assert original["choice"] == plan["modelId"] and original["choice"].startswith("notes-sample:")
+            assert all(c["id"] not in original["choice"] for c in linked[0]["choices"])
+        body = run.value.request.post_data_json
+        assert body == {key: plan[key] for key in ("operationId", "preparationId")}
+        capture(page, shots, "pending")
+        line = host.receive()
+        assert line.startswith("REVIEW ")
+        review = json.loads(line[7:])
+        assert review["passage"] == passage and review["model"] == label
+        assert not review["live"] and pending(wp, reader, device, review)
+        assert page.evaluate("typeof window.wpReview === 'undefined'")
+        assert not wp.request("me/intelligence/usage", session=reader)[0]
+
+        @contextmanager
+        def interact(browser, request, live, highlight=False):
+            assert highlight != models and not live and request == review
+            with review_window(browser, request, live, highlight) as prompt:
+                assert not prompt.context.cookies() and prompt.evaluate("!localStorage.length && !sessionStorage.length")
+                prompt.on("pageerror", lambda err: errors.append(err.name))
+                if mode == "allow":
+                    for label, w, h in (("phone",402,874), ("landscape",874,402), ("tablet",1194,834),
+                                        ("desktop",1440,900), ("compact",500,660)):
+                        prompt.set_viewport_size({"width":w, "height":h})
+                        capture(prompt, shots, "review-"+label)
+                    prompt.mouse.click(340,534)
+                elif mode == "decline":
+                    prompt.keyboard.press("Enter")
+                else:
+                    with page.expect_response("**/intelligence/operations/*/cancel", timeout=7000) as stopped:
+                        page.mouse.click(*((1065, 410) if mode == "cancel" else (645, 323)))
+                    assert stopped.value.ok
+                    assert stopped.value.json()["operation"] == plan["operationId"]
+                    assert not pending(wp, reader, device, review)
+                    # A late click in a stale window must never release this job.
+                    prompt.mouse.click(340,534)
+                prompt.wait_for_timeout(330)
+                assert prompt.evaluate("window.wpReview.decision") is (mode != "decline")
+                yield prompt
+
+        with patch.object(reader_approval, "review_window", interact):
+            reader_approval.prompt(browser, page, host, wp, reader, device, review)
+        stage = host.receive()
+        assert stage in ("FINISHED","STOPPED") and (mode != "allow" or stage == "FINISHED"), stage
+        page.wait_for_timeout(1000)
+        capture(page, folder, mode)
+        op = wp.request("intelligence/operations/" + plan["operationId"], session=reader)[0]
+        usage = wp.request("me/intelligence/usage", session=reader)[0]
+        if mode == "allow":
+            assert op["status"] == "completed" and len(usage) == 1
+            assert usage[0]["destination"] == destination and usage[0]["state"] == "completed"
+            with page.expect_response("**/books/*/intelligence/save") as saved:
+                page.mouse.click(750,623 if models else 643)
+            assert saved.value.ok and saved.value.request.post_data_json["operationId"] == plan["operationId"]
+            note = saved.value.json()["noteId"]
+            entries = wp.request("notebook", session=reader)[0]["notes"]
+            assert len(entries) == 2 and sum(row["id"] == note for row in entries) == 1
+            capture(page, folder, "saved")
+            if models:
+                page.on("response", track)
+
+                def follow(x, y, width, height, label):
+                    actions.clear()
+                    page.mouse.click(x, y)
+                    page.wait_for_url(wp.origin + "/reader/#/reader/*")
+                    page.set_viewport_size({"width": width, "height": height})
+                    capture(page, folder, label)
+                    if width == 390:
+                        page.mouse.click(31, 30)
+                    else:
+                        page.go_back()
+                    page.wait_for_url(wp.origin + "/reader/#/notebook")
+                    capture(page, folder, label + "-return")
+                    expected = [("open-book", 200, None), ("restore", 200, source_ids), ("restore", 200, body)]
+                    assert actions == expected, [(a, b) for a, b, _ in actions]
+
+                follow(610, 623, 390, 844, "citation-phone")
+                page.set_viewport_size({"width": 844, "height": 390})
+                capture(page, folder, "citation-landscape-return")
+                page.set_viewport_size({"width": 390, "height": 844})
+                page.wait_for_timeout(400)
+                assert len(actions) == 3
+                follow(86, 461, 1194, 834, "citation")
+                assert wp.request("me/intelligence/usage", session=reader)[0] == usage
+                assert wp.request("notebook", session=reader)[0]["notes"] == entries
+                page.remove_listener("response", track)
+                with page.expect_response("**/api/v2/me/intelligence/devices") as devices:
+                    page.mouse.click(630, 681)
+                page.wait_for_url(wp.origin + "/reader/#/settings/intelligence")
+            else:
+                page.set_viewport_size({"width":1440, "height":900})
+                with page.expect_response("**/api/v2/me/intelligence"):
+                    page.goto(wp.origin + "/reader/#/settings/intelligence")
+                page.wait_for_timeout(1100)
+                with page.expect_response("**/api/v2/me/intelligence/devices", timeout=6000) as devices:
+                    page.mouse.click(480, 395)
+            # Chromium can discard the no-store body immediately after Compose reads it.
+            assert devices.value.ok and "no-store" in devices.value.headers.get("cache-control", "")
+            device_state = wp.request("me/intelligence/devices", session=reader)[0]
+            assert len(device_state) == 1 and device_state[0]["closed"]
+            assert not device_state[0].get("choices") and not device_state[0].get("trial")
+            capture(page, folder, "ended")
+            if models:
+                with page.expect_response(bridge + "/account") as revoked:
+                    page.mouse.click(674, 286)
+                assert revoked.value.ok and revoked.value.request.post_data_json["action"] == "REVOKE"
+                assert not wp.request("me/intelligence/devices", session=reader)[0]
+                assert wp.request("notebook", session=reader)[0]["notes"] == entries
+                capture(page, folder, "revoked")
+        else:
+            assert op["status"] in ("cancelled", "failed", "declined") and not usage, op["status"]
+        assert not errors
+        print("Notes model selection passed •" if models else "Notes highlight passed •", mode, flush=True)
+
+
+if __name__ == "__main__":
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--screens",type=Path)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--highlight", action="store_true")
+    group.add_argument("--notes", action="store_true")
+    parser.add_argument("--case")
+    args=parser.parse_args()
+    os.umask(0o077)
+    if args.screens:
+        args.screens.mkdir(mode=0o700,parents=True,exist_ok=True)
+    with sync_playwright() as play:
+        browser = play.chromium.launch(executable_path=shutil.which("chromium"),
+            args=["--disable-background-networking","--enable-unsafe-swiftshader"])
+        try:
+            check_usage_link(browser, args.notes)
+            cases = ["allow","decline","cancel","leave"] if args.highlight or args.notes else ["allow","decline","escape","close","cancel","revoke"]
+            if args.case and args.case not in cases:
+                parser.error("Choose one of " + ", ".join(cases))
+            for mode in ([args.case] if args.case else cases):
+                if args.highlight or args.notes:
+                    exercise_notes(browser, mode, args.screens, models=args.notes)
+                else:
+                    exercise(browser, mode, args.screens)
+        finally:
+            browser.close()

@@ -62,6 +62,7 @@ class ReadingLoadTest {
         try {
             // Keeping a connection open gives the workload the same WAL lifecycle as a running service.
             store.dataSource.connection.use { keeper ->
+                val firstSave = Instant.now().epochSecond
                 val started = System.nanoTime()
                 val writers = readers.mapIndexed { index, reader -> pool.submit<Int> {
                     for (step in 1..steps) {
@@ -109,7 +110,11 @@ class ReadingLoadTest {
                     for (reader in readers) assertTrue(checkNotNull(checkpoint(db, reader, edition)).revision in 1..steps)
                 }
                 store.transaction { db ->
-                    for (reader in readers) assertEquals(Checkpoint(href, steps * 2, steps), checkpoint(db, reader, edition))
+                    for (reader in readers) {
+                        val saved = checkNotNull(checkpoint(db, reader, edition))
+                        assertTrue(checkNotNull(saved.savedAt) in firstSave..Instant.now().epochSecond)
+                        assertEquals(Checkpoint(href, steps * 2, steps, savedAt = saved.savedAt), saved)
+                    }
                     db.createStatement().use { sql ->
                         sql.executeQuery("SELECT count(*) FROM study_prompt_job WHERE state='succeeded'").use { rows ->
                             check(rows.next()); assertEquals(steps * 2, rows.getInt(1))

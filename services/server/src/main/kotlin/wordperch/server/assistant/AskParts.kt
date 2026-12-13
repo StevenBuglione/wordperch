@@ -79,9 +79,11 @@ internal fun builtParts(question: String, scope: AskScope): List<AskPart> {
             val met = stats.filter { it.firstChapter == ch }.map { it.name }
             val busiest = stats.filter { (it.perChapter[ch] ?: 0) > 0 }.sortedByDescending { it.perChapter[ch] }.take(3).map { it.name }
             AskEntry("Chapter $ch", listOfNotNull(
-                met.takeIf { it.isNotEmpty() }?.let { "First met: ${it.joinToString(", ")}." },
-                busiest.takeIf { it.isNotEmpty() }?.let { "Most there: ${it.joinToString(", ")}." },
-            ).joinToString(" ").ifEmpty { "No one new." }, ch)
+                met.takeIf { it.isNotEmpty() }?.let { "You first met ${it.joinToString(", ")} here." },
+                busiest.filterNot { it in met }.takeIf { it.isNotEmpty() }?.let {
+                    "${it.joinToString(", ")} ${if (it.size == 1) "appears" else "appear"} again."
+                },
+            ).joinToString(" ").ifEmpty { "No names found on the pages you’ve read here." }, ch)
         }
         parts += AskPart("chapters", "chapters", "Chapter by chapter", so, tabs = listOf(AskTab("Chapters", chapters)))
     }

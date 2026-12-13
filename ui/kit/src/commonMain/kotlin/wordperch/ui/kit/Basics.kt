@@ -1,11 +1,11 @@
 package wordperch.ui.kit
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
@@ -26,24 +26,26 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import wordperch.ui.tokens.Tokens
+import wordperch.ui.tokens.Motion
 
 /** An outline icon from [WpIcons]. */
-class WpIcon(val name: String, private val paths: List<String>) {
+class WpIcon(val name: String, private val paths: List<String>, private val filled: Boolean = false) {
     internal val vector: ImageVector by lazy {
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
             for (path in paths) {
                 addPath(
                     pathData = addPathNodes(path),
-                    stroke = SolidColor(Color.Black),
+                    fill = if (filled) SolidColor(Color.Black) else null,
+                    pathFillType = if (filled) androidx.compose.ui.graphics.PathFillType.EvenOdd else androidx.compose.ui.graphics.PathFillType.NonZero,
+                    stroke = if (filled) null else SolidColor(Color.Black),
                     strokeLineWidth = 2f,
                     strokeLineCap = StrokeCap.Round,
                     strokeLineJoin = StrokeJoin.Round,
@@ -115,7 +117,7 @@ fun WpText(
 }
 
 /** How a control looks right now: focused (remote or keyboard) or pressed (touch). */
-class Interaction(val source: MutableInteractionSource, val focused: Boolean, val pressed: Boolean)
+class Interaction(val source: MutableInteractionSource, val focused: Boolean, val pressed: Boolean, val hovered: Boolean = false)
 
 /**
  * Whether a focused control shows its focus. Always on TV, phones and tablets. A browser turns it
@@ -129,10 +131,11 @@ val LocalFocusVisible = compositionLocalOf { true }
 fun rememberInteraction(source: MutableInteractionSource = remember { MutableInteractionSource() }, keepFocus: Boolean = false): Interaction {
     val focused by source.collectIsFocusedAsState()
     val pressed by source.collectIsPressedAsState()
+    val hovered by source.collectIsHoveredAsState()
     // Read on every pass: read only while focused, a mouse press (which focuses) changed the
     // composition mid-click and the click was lost inside lazy lists on the web.
     val visible = LocalFocusVisible.current
-    return Interaction(source, focused && (keepFocus || visible), pressed)
+    return Interaction(source, focused && (keepFocus || visible), pressed, hovered)
 }
 
 /**
@@ -141,8 +144,14 @@ fun rememberInteraction(source: MutableInteractionSource = remember { MutableInt
  */
 @Composable
 fun Modifier.wpTap(interaction: Interaction, onClick: (() -> Unit)?, role: Role = Role.Button, enabled: Boolean = true): Modifier {
-    val target = if (interaction.focused) wp.sizes.focusScale else 1f
-    val scale by animateFloatAsState(if (wp.reduceMotion) 1f else target, tween(Tokens.motionPressMs))
+    val target = when {
+        interaction.pressed -> if (wp.isTv) 1f else 0.965f
+        interaction.focused -> wp.sizes.focusScale
+        interaction.hovered && !wp.isTv -> 1.035f
+        else -> 1f
+    }
+    val scale by animateFloatAsState(if (wp.reduceMotion) 1f else target, if (wp.reduceMotion) androidx.compose.animation.core.snap()
+        else androidx.compose.animation.core.spring(dampingRatio = Motion.RESPONSIVE, stiffness = if (interaction.pressed) Motion.PRESS else Motion.SELECTION))
     val dim = interaction.pressed && !wp.isTv
     val base = graphicsLayer {
         scaleX = scale

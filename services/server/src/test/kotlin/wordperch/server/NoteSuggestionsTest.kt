@@ -45,6 +45,15 @@ class NoteSuggestionsTest {
     }
 
     @Test
+    fun aCardOnTheSamePassageStaysSeparateFromItsSource() {
+        store().transaction { db ->
+            ReaderNoteStore.change(db, "ada", id(2), "Who waited?\n\nEdda\n\n#flashcard", 2000, expected = 1)
+            val found = NoteSuggestionStore.suggestions(db, "ada", null, 3000)
+            assertTrue(found.none { it.note.id == id(2) || it.other?.id == id(2) })
+        }
+    }
+
+    @Test
     fun editsAreRevisionsAndAnOlderOneCanBeRestored() {
         store().transaction { db ->
             val one = ReaderNoteStore.change(db, "ada", id(1), "Lamps, again and again.", 2000, expected = 1)

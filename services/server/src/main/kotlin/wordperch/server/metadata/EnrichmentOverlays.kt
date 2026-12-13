@@ -139,6 +139,24 @@ internal fun setCuratorGrant(db: Connection, source: String, principal: String, 
             it.setString(1, principal)
             it.executeUpdate()
         }
+        // A later re-grant must never revive a shared request that lost its authority.
+        db.prepareStatement("""
+            UPDATE metadata_job SET state='cancelled', fence=NULL, lease_until=NULL,
+                reason='curator_grant_required', updated_at=?
+            WHERE principal_id=? AND visibility='shared' AND state IN ('queued','running')
+        """).use {
+            it.setLong(1, now)
+            it.setString(2, principal)
+            it.executeUpdate()
+        }
+        db.prepareStatement("""
+            UPDATE metadata_schedule SET paused=1, etag=lower(hex(randomblob(16))), updated_at=?
+            WHERE principal_id=? AND visibility='shared' AND paused=0
+        """).use {
+            it.setLong(1, now)
+            it.setString(2, principal)
+            it.executeUpdate()
+        }
     }
     return CuratorGrant(principal, name, curator)
 }

@@ -336,12 +336,40 @@ internal object ReaderAccountStore {
                 }
             }
         }
+        val intelligence = if (o.ask) buildJsonObject {
+            if (o.book == null) {
+                val pref = wordperch.server.providers.Intelligence.preferences(db, principal)
+                if (pref.revision > 0) put("preferences", Json.parseToJsonElement(Json.encodeToString(pref.settings)))
+            }
+            val books = buildJsonArray {
+                db.prepareStatement("SELECT book_id FROM ai_book_policy WHERE principal_id=? AND private=1").use {
+                    it.setString(1, principal)
+                    it.executeQuery().use { r -> while (r.next()) if (wanted(r.getString(1))) add(kotlinx.serialization.json.JsonPrimitive(titleOf(r.getString(1)))) }
+                }
+            }
+            if (books.isNotEmpty()) put("privateBooks", books)
+            val receipts = buildJsonArray {
+                db.prepareStatement("""SELECT book_id,task,model,destination,state,started_at FROM ai_operation
+                    WHERE principal_id=? AND started_at>=? ORDER BY started_at""").use {
+                    it.setString(1, principal); it.setLong(2, now - 30L * 86400)
+                    it.executeQuery().use { r ->
+                        while (r.next()) if (wanted(r.getString(1))) add(buildJsonObject {
+                            put("book", titleOf(r.getString(1))); put("task", r.getString(2)); put("model", r.getString(3))
+                            put("destination", r.getString(4)); put("state", r.getString(5)); put("startedAt", r.getLong(6))
+                        })
+                    }
+                }
+            }
+            if (receipts.isNotEmpty()) put("requests", receipts)
+        } else null
         val files = buildList {
             if (o.notes) add(Triple("notes.md", "Your highlights and notes, by book, with the passages they belong to.", notes.toString()))
             if (o.reading) {
                 add(Triple("reading.csv", "Where you are in each book, in WordPerch and in Kavita's own reader.", csv.toString()))
                 if (o.book == null) add(Triple("goodreads.csv", "Your finished, current and up-next books, for Goodreads' import.", ReaderArchiveStore.goodreads(db, principal)))
             }
+            if (intelligence != null && intelligence.isNotEmpty())
+                add(Triple("intelligence.json", "Model settings, private books and request history.", intelligence.toString()))
             if (o.ask) add(Triple("ask.json", "The questions you asked and how far each answer was allowed to read. Answers are not kept.",
                 Json { prettyPrint = true }.encodeToString(kotlinx.serialization.json.JsonArray.serializer(), asks)))
             add(Triple("wordperch.json", "Everything WordPerch can put back, with each note's exact place: import it on any WordPerch server from Settings, Your data.", archiveJson))
@@ -419,9 +447,50 @@ internal object ReaderAccountStore {
         }
     }
 
-    /** Forgets one book for a reader: their place, highlights, notes and questions. Kavita keeps its own progress. */
+    private fun removeLegacyReceipts(db: Connection, principal: String, book: String? = null) {
+        db.prepareStatement("""
+            DELETE FROM legacy_note_receipt WHERE note_id IN (
+                SELECT n.id FROM saved_study_note n JOIN reading_edition e ON e.id=n.edition_id
+                WHERE n.principal_id=? AND (? IS NULL OR e.series_id=?))
+        """).use {
+            it.setString(1, principal)
+            it.setString(2, book)
+            it.setString(3, book)
+            it.executeUpdate()
+        }
+    }
+
+    /** Keep the other books in a batch and invalidate any open editor for a changed schedule. */
+    private fun forgetMetadata(db: Connection, principal: String, book: String) {
+        db.prepareStatement("""
+            UPDATE metadata_schedule SET etag=lower(hex(randomblob(16))), updated_at=unixepoch()
+            WHERE principal_id=? AND id IN (SELECT schedule_id FROM metadata_schedule_item WHERE series_id=?)
+        """).use {
+            it.setString(1, principal)
+            it.setString(2, book)
+            it.executeUpdate()
+        }
+        deleteWhere(db, "metadata_schedule_item", "series_id",
+            "AND schedule_id IN (SELECT id FROM metadata_schedule WHERE principal_id=?)", book, principal)
+        deleteWhere(db, "metadata_schedule", "principal_id",
+            "AND NOT EXISTS (SELECT 1 FROM metadata_schedule_item WHERE schedule_id=metadata_schedule.id)", principal)
+        deleteWhere(db, "metadata_job", "principal_id", "AND series_id=?", principal, book)
+        deleteWhere(db, "metadata_batch", "principal_id",
+            "AND NOT EXISTS (SELECT 1 FROM metadata_job WHERE batch_id=metadata_batch.id)", principal)
+        deleteWhere(db, "enrichment_field_revision", "owner_principal_id",
+            "AND audience='private' AND edition_id IN (SELECT id FROM reading_edition WHERE series_id=?)", principal, book)
+    }
+
+    /** Forget private reading data and stop any jobs that could recreate it. Shared results stay published. */
     fun forgetBook(db: Connection, principal: String, book: String) {
         val editions = "AND edition_id IN (SELECT id FROM reading_edition WHERE series_id=?)"
+        forgetMetadata(db, principal, book)
+        removeLegacyReceipts(db, principal, book)
+        for (table in listOf("reading_evidence_writer", "study_prompt_job", "note_search_fts", "assistant_turn",
+                "display_presentation", "dictation_intake", "saved_study_note", "reader_note_revision")) {
+            deleteWhere(db, table, "principal_id", editions, principal, book)
+        }
+        NoteSuggestionStore.forgetBookResults(db, principal, book)
         deleteWhere(db, "reading_checkpoint_receipt", "principal_id", editions, principal, book)
         deleteWhere(db, "reading_checkpoint", "principal_id", editions, principal, book)
         deleteWhere(db, "confirmed_reading_range", "principal_id", editions, principal, book)
@@ -429,29 +498,37 @@ internal object ReaderAccountStore {
         deleteWhere(db, "reader_note_revision", "principal_id", "AND note_id IN (SELECT id FROM reader_note WHERE book_id=?)", principal, book)
         deleteWhere(db, "reader_note_absorbed", "principal_id", "AND into_id IN (SELECT id FROM reader_note WHERE book_id=?)", principal, book)
         deleteWhere(db, "reader_note", "principal_id", "AND book_id=?", principal, book)
+        deleteWhere(db, "voice_bookmark_turn", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "reader_bookmark", "principal_id", "AND book_id=?", principal, book)
+        deleteWhere(db, "ai_operation", "principal_id", "AND book_id=?", principal, book)
+        deleteWhere(db, "ai_book_policy", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "ask_history", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "reader_book_mark", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "reader_book_rating", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "reader_finish_event", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "reader_inbox_item", "principal_id", "AND book_id=?", principal, book)
+        deleteWhere(db, "reader_study", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "note_draft", "principal_id", "AND book_id=?", principal, book)
     }
 
     /** The reader's own records, children first. Shared metadata, the admin's records and Kavita are left alone. */
     private val personal = listOf(
+        "metadata_schedule", "metadata_batch", "metadata_unbound_import", "metadata_import_receipt", "enrichment_curator_grant",
         "reading_checkpoint_receipt", "reading_checkpoint", "confirmed_reading_range", "reader_note", "reader_bookmark", "note_search_fts",
         "saved_study_note", "study_prompt_job", "assistant_turn", "audio_ticket", "dictation_intake", "catalog_progress", "catalog_sync",
         "display_presentation", "display_pairing", "display_device", "legacy_board", "legacy_client_outbox", "legacy_markdown_note",
         "legacy_recording", "vault_sync_conflict", "vault_sync_file", "reading_evidence_writer", "local_provider_grant",
+        "voice_bookmark_turn", "ai_operation", "ai_book_policy", "ai_preference",
         "ask_history", "reader_preference", "reader_book_mark", "reader_book_rating", "push_device",
-        "reader_inbox_item", "reader_finish_event", "note_draft",
+        "reader_inbox_item", "reader_finish_event", "note_draft", "reader_study",
         "reader_note_revision", "reader_note_absorbed", "note_suggestion", "note_operation",
     )
 
     /** Deletes the reader's WordPerch profile and signs them out everywhere. Their Kavita account and books stay. */
     fun deleteProfile(db: Connection, principal: String) {
         db.createStatement().use { it.execute("PRAGMA defer_foreign_keys=ON") }
+        removeLegacyReceipts(db, principal)
+        deleteWhere(db, "enrichment_field_revision", "owner_principal_id", "AND audience='private'", principal)
         for (table in personal) deleteWhere(db, table, "principal_id", "", principal)
         deleteWhere(db, "reader_session", "reader_id", "", principal)
     }

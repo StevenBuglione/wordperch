@@ -1,6 +1,6 @@
 # Surface guides
 
-[Contributor handbook](README.md)
+> V1 reference for migration. For the current Compose apps and web checks, see [WordPerch 2.0](README.md#wordperch-20).
 
 ## Browser, Home Screen and standalone iPhone
 

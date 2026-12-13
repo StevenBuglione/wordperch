@@ -1,5 +1,8 @@
 package wordperch.ui.catalog
 
+import io.ktor.client.engine.mock.toByteArray
+import wordperch.study.*
+import kotlinx.serialization.encodeToString
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -79,13 +82,21 @@ class FakeServer(
     private val covers: File?,
     private val state: ServerState = ServerState.ANSWERS,
     private val signedIn: Boolean = true,
+    private val trial: Boolean = false,
+    private val trialScreen: String? = null,
+    private val practice: String? = null,
+    private val holdStudy: Boolean = false,
+    private val blockedStudy: Boolean = false,
+    private val shortQuiz: Boolean = false,
+    private val sampleCards: Boolean = false,
+    val noteConflict: Boolean = false,
 ) {
     private val inFlight = java.util.concurrent.atomic.AtomicInteger()
     val log = java.util.concurrent.CopyOnWriteArrayList<String>()
     @Volatile private var last = System.currentTimeMillis()
 
     /** True once no request has been open for a moment, so the screen has what it asked for. */
-    fun quiet(): Boolean = inFlight.get() == 0 && System.currentTimeMillis() - last > 400
+    fun quiet(): Boolean = inFlight.get() == waiting.get() && System.currentTimeMillis() - last > 400
 
     private val json = Json { encodeDefaults = true }
 
@@ -106,10 +117,21 @@ class FakeServer(
         put("minutes", b.minutes ?: 600)
     }
 
+    private val review = CardReview("b".repeat(32), 2, 1, 1, true)
     private fun notes() = JsonArray(fixture.notes.mapIndexed { i, n ->
         buildJsonObject {
+            if (n.id == "n3") {
+                put("kind", "note")
+                put("href", "c7.xhtml")
+                put("quote", if (notePlan) sampleSource.quote else "Behind him the door opened.")
+            }
             put("id", n.id); put("title", n.title); put("bookTitle", n.bookTitle); put("chapter", n.chapter)
             put("body", n.body); put("createdAt", 1_765_000_000L - i)
+            if (sampleCards && n.id == "n3") {
+                put("body", "What tells Paul that someone has entered the room?\n\nHe hears the door open behind him.\n\n#flashcard")
+                put("review", json.encodeToJsonElement(CardReview.serializer(), review))
+            }
+            fixture.books.firstOrNull { it.title == n.bookTitle }?.let { put("bookId", it.id) }
         }
     })
 
@@ -127,9 +149,14 @@ class FakeServer(
             put("boards", JsonArray(emptyList()))
             put("reading", JsonArray(fixture.books.filter { it.id != current.id && it.progress in 1..99 }.map { book(it, tv) }))
             fixture.passage?.let { p -> put("passage", buildJsonObject { put("text", p.text); p.chapter?.let { put("chapter", it) } }) }
-            put("catchUp", JsonArray(fixture.catchUp.map { c ->
-                buildJsonObject { put("kind", c.kind); put("title", c.title); put("body", c.body) }
-            }))
+            put("catchUp", buildJsonArray {
+                if (sampleCards) add(buildJsonObject {
+                    put("kind", "cards"); put("title", "1 card due"); put("body", "Review flashcards")
+                })
+                fixture.catchUp.forEach { c ->
+                    add(buildJsonObject { put("kind", c.kind); put("title", c.title); put("body", c.body) })
+                }
+            })
         }
     }
 
@@ -178,6 +205,29 @@ class FakeServer(
     private val chapterText get() = fixture.readerText
     private fun current() = fixture.book(fixture.current)
 
+    private val study = StudyFixture()
+    private val planned = java.util.concurrent.ConcurrentHashMap<String, StudyRequest>()
+    private val completed = java.util.concurrent.ConcurrentHashMap<String, StudyPage>()
+    private val waiting = java.util.concurrent.atomic.AtomicInteger()
+    private var trialResult: DemoResult? = null
+    private val notePlan = practice?.startsWith("highlight-plan-") == true
+    private val target = if (notePlan) HighlightTarget.CHATGPT else HighlightTarget.PRACTICE
+    private val companion = if (notePlan) TrialChoice(target.prefix + "b".repeat(43), "Sample B")
+        else TrialChoice(target.prefix + "a".repeat(43), "Practice reader")
+    private val sampleSource = StudySource(7, "c7.xhtml", 0, HighlightTarget.sampleQuote.length,
+        HighlightTarget.sampleQuote, highlighted = true)
+    private val trialModels = listOf(TrialChoice("a", "Sample A"), TrialChoice("b", "Sample B"))
+    private var intelligence = IntelligenceState(models = listOf(
+        ModelOption("local:qwen", "Qwen 2.5", "Ollama", "local", readingTasks),
+        ModelOption("local:gemma", "Gemma 3", "Ollama", "local", readingTasks),
+    ), localState = "ready", automaticModelId = "local:qwen", settings = IntelligencePreferences(favorites = listOf("local:qwen")),
+        recent = listOf(
+            ModelReceipt("sample", "explain", "Qwen 2.5", "local", "completed", System.currentTimeMillis() / 1000 - 360),
+            ModelReceipt("study", "study_prompt", "Gemma 3", "local", "cancelled", System.currentTimeMillis() / 1000 - 720),
+            ModelReceipt("summary", "chapter_summary", "Gemma 3", "local", "unknown", System.currentTimeMillis() / 1000 - 3600),
+        ))
+    private val privacy = mutableMapOf<String, BookPrivacy>()
+
     fun client(): HttpClient = HttpClient(MockEngine { request ->
         inFlight.incrementAndGet()
         log.add(request.url.encodedPath.removePrefix("/api/v2/"))
@@ -199,11 +249,133 @@ class FakeServer(
         val id = Regex("/(?:books|covers)/([^/]+)").find(path)?.groupValues?.get(1)
         val chapter = current().chapter ?: 1
         return when {
+            noteConflict && path.endsWith("/books/75/notes") -> {
+                val note = wordperch.client.ReaderNote("parallel", "75", "c7.xhtml", 0, 26,
+                    "Behind him the door opened.", "The door opens before he can decide whether to turn around. I want to watch for that pause again.",
+                    7, 10, 15, revision = 2)
+                ok(json.encodeToString(wordperch.client.ReaderNotes(listOf(note))))
+            }
             path.endsWith("/setup/status") -> ok("""{"state":"owner_exists"}""")
             !signedIn && (path.endsWith("/me") || path.endsWith("/api/v2/display")) ->
                 respond("""{"code":"sign_in_required"}""", HttpStatusCode.Unauthorized, type)
             path.endsWith("/me") -> ok("""{"id":"7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11","name":"${fixture.reader}","role":"reader"}""")
             path.endsWith("/api/v2/display") -> ok("""{"id":"d1","name":"${fixture.display}","expiresAt":2000000000}""")
+            notePlan && path.endsWith("/intelligence/devices") ->
+                ok(json.encodeToString(listOf(LinkedDevice("sample", false, "notes-chatgpt-lab", emptyList(), true, trialResult))))
+            trialScreen != null && path.endsWith("/intelligence/devices") -> {
+                val device = LinkedDevice("sample", trialResult == null, "chatgpt-lab",
+                    if (trialResult == null) trialModels else emptyList(), trialResult?.status == "completed", trialResult)
+                ok(json.encodeToString(listOf(device)))
+            }
+            trialScreen != null && path.endsWith("/intelligence/plan-trial") -> {
+                val input = json.decodeFromString<TrialRequest>(request.body.toByteArray().decodeToString())
+                require(input.device == "sample" && input.kind == "chatgpt-lab" && input.model == "b")
+                val done = trialScreen == "plan-answer"
+                val result = DemoResult(input.operation, if (done) "completed" else "pending",
+                    if (done) "Mara left the key in Jory’s care by the river." else null, "Sample B", input.kind)
+                trialResult = result
+                ok(json.encodeToString(result))
+            }
+            trial && path.endsWith("/intelligence/devices") -> ok("[]")
+            trial && path.endsWith("/intelligence/pairings") ->
+                ok(json.encodeToString(LinkCode("SAMPLEONLY42", 2000000000L, "28 51 06")))
+            path.endsWith("/intelligence/usage") -> ok(json.encodeToString(intelligence.recent))
+            path.endsWith("/intelligence") && id != null -> {
+                val input = json.decodeFromString<BookPrivacy>(request.body.toByteArray().decodeToString())
+                val update = input.copy(revision = input.revision + 1)
+                privacy[id] = update
+                ok(json.encodeToString(update))
+            }
+            path.endsWith("/intelligence") -> {
+                if (request.method.value == "PATCH") {
+                    val input = json.decodeFromString<IntelligenceChange>(request.body.toByteArray().decodeToString())
+                    intelligence = intelligence.copy(revision = input.revision + 1, settings = input.settings)
+                }
+                val book = request.url.parameters["book"]?.let(privacy::get)
+                ok(json.encodeToString(intelligence.copy(pairingAvailable = (trial || trialScreen != null) && !tv,
+                    planTrialAvailable = trialScreen != null && !tv, bookRevision = book?.revision ?: 0, bookPrivate = book?.private ?: false,
+                    highlightChoices = if (practice != null && !tv && request.url.parameters["book"] != null)
+                        if (notePlan) listOf(TrialChoice(target.prefix + "a".repeat(43), "Sample A"), companion)
+                        else listOf(companion) else emptyList(),
+                    recent = if (tv) emptyList() else intelligence.recent)))
+            }
+            path.endsWith("/intelligence/prepare") -> {
+                val input = json.decodeFromString<StudyRequest>(request.body.toByteArray().decodeToString())
+                val op = requireNotNull(input.operationId)
+                val choice = input.choice ?: intelligence.settings.selection(input.mode)
+                val local = choice != "source"
+                if (blockedStudy && local) return respond("""{"code":"provider_grant_required"}""", HttpStatusCode.Forbidden, type)
+                planned[op] = input.copy(choice = choice)
+                val sample = StudyFixture().reply(input.copy(choice = "source"))
+                    .copy(preparing = true, session = null, questions = emptyList())
+                if (practice != null && choice == companion.id) {
+                    val source = if (notePlan) sampleSource else sample.sources.last()
+                    val preview = StudyPage("explain", sample.upTo, sources = listOf(source), preparing = true)
+                    return ok(json.encodeToString(PreparedStudy(op, "sample-$op", 2000000000L, "explain",
+                        target.recipient, companion.label, target.destination, target.billing, sample.upTo, 1,
+                        preview = preview, modelId = companion.id, supportsSaving = true)))
+                }
+                val model = if (choice == "local:gemma") "Gemma 3" else "Qwen 2.5"
+                ok(json.encodeToString(PreparedStudy(op, "sample-$op", 2000000000L, input.mode,
+                    if (local) "Ollama" else "WordPerch", model.takeIf { local }, if (local) "local" else "source",
+                    "none", sample.upTo, if (local) input.excerptCount(sample) else 0, preview = sample.takeIf { local },
+                    comparisonAllowed = local && input.compareTo == null && input.mode in setOf("explain", "recap"),
+                    compareTo = input.compareTo,
+                    supportsSaving = true, modelId = (if (choice == "local:gemma") choice else "local:qwen").takeIf { local })))
+            }
+            path.endsWith("/intelligence/save") -> ok(json.encodeToString(SavedParagraph("fixture")))
+            path.endsWith("/intelligence/run") -> {
+                val run = json.decodeFromString<StudyRun>(request.body.toByteArray().decodeToString())
+                val input = checkNotNull(planned.remove(run.operationId))
+                if (practice != null && input.choice == companion.id) {
+                    if (practice.endsWith("-pending")) awaitCancellation()
+                    if (practice == "highlight-plan-limit") {
+                        trialResult = DemoResult(run.operationId, "limit", null, companion.label, "notes-chatgpt-lab")
+                        return respond("""{"code":"intelligence_conflict"}""", HttpStatusCode.Conflict, type)
+                    }
+                    if (notePlan) return ok(json.encodeToString(StudyPage("explain", 7, sources = listOf(sampleSource),
+                        blocks = listOf(StudyBlock("Meaning", listOf(0), "Mara left the key in Jory’s care by the river.", true)))))
+                    if (practice == "highlight-declined")
+                        return respond("""{"code":"intelligence_conflict"}""", HttpStatusCode.Conflict, type)
+                    val sample = study.reply(input)
+                    val point = sample.blocks.first { it.ai && it.kind == "Meaning" }
+                    return ok(json.encodeToString(StudyPage("explain", sample.upTo, sources = listOf(sample.sources.last()),
+                        blocks = listOf(point.copy(sources = listOf(0))))))
+                }
+                if (notePlan) return ok(json.encodeToString(StudyPage("explain", 7, sources = listOf(sampleSource),
+                    blocks = listOf(StudyBlock("Evidence", listOf(0), sampleSource.quote)))))
+                if (holdStudy && input.choice != "source") {
+                    waiting.incrementAndGet()
+                    try { awaitCancellation() } finally { waiting.decrementAndGet() }
+                }
+                val page = if (shortQuiz && input.mode == "quiz")
+                    study.reply(input.copy(count = 1)).copy(requested = input.count) else study.reply(input)
+                completed[run.operationId] = page
+                ok(json.encodeToString(page))
+            }
+            path.endsWith("/intelligence/restore") -> {
+                val ids = json.decodeFromString<StudyRun>(request.body.toByteArray().decodeToString())
+                check(ids.preparationId == "sample-${ids.operationId}")
+                ok(json.encodeToString(checkNotNull(completed[ids.operationId])))
+            }
+            path.contains("/intelligence/operations/") && path.endsWith("/cancel") -> {
+                val op = path.removeSuffix("/cancel").substringAfterLast('/')
+                planned.remove(op)
+                ok(json.encodeToString(StudyOperation(op, "cancelled")))
+            }
+            path.endsWith("/study") -> {
+                val input = json.decodeFromString<StudyRequest>(request.body.toByteArray().decodeToString())
+                val page = study.reply(input)
+                if (input.mode == "grade") completed.replaceAll { _, previous ->
+                    if (previous.mode == "quiz" && previous.session == input.session) page else previous
+                }
+                ok(json.encodeToString(page))
+            }
+            path.endsWith("/notebook/review") -> {
+                val grade = json.decodeFromString<CardGrade>(request.body.toByteArray().decodeToString())
+                ok(json.encodeToString(review.after(grade.recalled, 100)))
+            }
+            path.endsWith("/notebook") -> ok(buildJsonObject { put("notes", notes()) })
             path.endsWith("/home") -> ok(home(tv, request.url.parameters["query"].orEmpty()))
             // Search has its own route: the best match on top, the rest below, from the same fixture books.
             path.endsWith("/search") -> ok(search(tv, request.url.parameters["query"].orEmpty()))
@@ -216,6 +388,7 @@ class FakeServer(
                 put("nextCursor", JsonNull)
             })
             path.endsWith("/cover") || path.contains("/display/covers/") -> respond(cover(fixture.book(id!!)), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
+            path.endsWith("/marks") -> ok("""{"finished":false,"hidden":false,"next":false}""")
             path.endsWith("/detail") -> ok(detail(id!!, tv))
             path.endsWith("/prepare") -> ok("""{"editionId":"e$id","title":"${fixture.book(id!!).title}","sourceSha256":"x","textVersion":"1"}""")
             path.endsWith("/manifest") -> ok(buildJsonObject {

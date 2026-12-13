@@ -15,7 +15,8 @@ import java.sql.Connection
  * the passages don't support it, so the model's own knowledge of the book can't spoil what's ahead.
  * Without a model the answer is the passages themselves: where the subject appears, chapter by chapter.
  */
-@Serializable internal data class AskRequest(val question: String, val previous: String? = null)
+@Serializable internal data class AskRequest(val question: String, val previous: String? = null, val noteId: String? = null,
+    val choice: String? = null, val operationId: String? = null)
 
 @Serializable internal data class AskMoment(
     val chapter: Int,
@@ -52,10 +53,19 @@ import java.sql.Connection
     val empty: String? = null,
     /** Built views: tables, a glossary, charts, a chapter slider, the reader's notes, a quiz. */
     val parts: List<AskPart> = emptyList(),
+    /** OpenUI Lang, limited to the read-only WordPerch components below. */
+    val openUi: String? = null,
+    val components: List<String> = emptyList(),
 )
 
 /** One passage in the reader's scope: a paragraph of the book with where it is. */
 internal data class AskPassage(val chapter: Int, val href: String, val start: Int, val end: Int, val text: String)
+
+/** Offsets refer to the current edition, in UTF-16. A matching phrase elsewhere is not a citation. */
+internal fun AskPassage.cites(path: String, from: Int, to: Int, quote: String): Boolean =
+    href == path && from >= start && to <= end && to > from && to - from == quote.length &&
+        quote.isNotBlank() && !quote.first().isLowSurrogate() && !quote.last().isHighSurrogate() &&
+        text.startsWith(quote, from - start)
 
 internal class AskScope(val upTo: Int?, val passages: List<AskPassage>, val notes: List<ReaderNote>)
 
@@ -65,7 +75,7 @@ private val askStopwords = setOf(
     "they", "them", "their", "has", "have", "had", "been", "into", "out", "can", "could", "would", "should", "will",
     "much", "many", "some", "any", "there", "here", "remind", "explain", "happened", "happen", "book", "story", "so", "far",
     "me", "you", "your", "she", "he", "it", "its", "of", "to", "in", "on", "at", "by", "an", "a", "or", "but", "not", "do",
-    "trust", "still", "just", "really", "one", "which", "between", "relationship",
+    "review", "recall", "summarize", "describe", "compare", "trust", "still", "just", "really", "one", "which", "between", "relationship",
 )
 
 /** The names in a question: capitalized words not opening it, joined when adjacent ("Duncan Idaho"). */
@@ -119,14 +129,24 @@ internal fun askScope(db: Connection, principal: String, editionId: String, book
         for ((start, end) in spans) {
             if (start >= limit || end > text.length || end <= start) continue
             val stop = minOf(end, limit)
-            val body = text.substring(start, stop).trim()
-            if (body.length >= 2) passages.add(AskPassage(here, href, start, stop, body))
+            val raw = text.substring(start, stop)
+            val body = raw.trim()
+            if (body.length >= 2) passages.add(AskPassage(here, href, start + raw.indexOf(body), stop, body))
         }
         if (current) { upTo = here; break }
     }
     // Notes count only where they sit inside what's been read.
     val read = passages.groupBy { it.href }.mapValues { (_, list) -> list.maxOf { it.end } }
-    val inScope = notes.filter { n -> (read[n.href] ?: -1) >= n.end }
+    // The note store trims quotes but preserves the original selection range. Trim only
+    // whitespace from that exact range before comparing it to an excerpt or saving it again.
+    val resources = sections.toMap()
+    val inScope = notes.mapNotNull { n ->
+        if (n.start < 0 || n.end <= n.start || (read[n.href] ?: -1) < n.end) return@mapNotNull null
+        val selected = resources.getValue(n.href).substring(n.start, n.end)
+        if (selected.trim() != n.quote || n.quote.isBlank()) return@mapNotNull null
+        val from = n.start + selected.indexOf(n.quote)
+        n.copy(start = from, end = from + n.quote.length)
+    }
     return AskScope(upTo, passages, inScope)
 }
 
@@ -265,7 +285,7 @@ private fun pronounFor(passages: List<AskPassage>, subject: String?): String {
 }
 
 /** What the model is given and what it must give back. */
-internal class AskBrief(val question: String, val previous: String?, val excerpts: List<String>, val note: String?)
+internal class AskBrief(val question: String, val previous: String?, val excerpts: List<String>)
 
 @Serializable internal data class AskDraftMoment(val excerpt: Int, val label: String)
 @Serializable internal data class AskDraft(
@@ -275,6 +295,17 @@ internal class AskBrief(val question: String, val previous: String?, val excerpt
     val because: String = "",
     val moments: List<AskDraftMoment> = emptyList(),
     val followUps: List<String> = emptyList(),
+    val openUi: String? = null,
+)
+
+/** No free-form model output reaches the renderer. All component data comes from the grounded answer. */
+internal val answerLayouts = listOf(
+    "root = Stack([Summary(), Sources()])",
+    "root = Stack([Trail(), Summary()])",
+    "root = Stack([Recall(), Summary(), Sources()])",
+    "root = Stack([Summary(), Compare()])",
+    "root = Stack([Summary(), Trail(), Practice()])",
+    "root = Stack([Summary(), Sources(), Practice()])",
 )
 
 private val trailingSmallWords = setOf("a", "an", "the", "in", "on", "at", "of", "to", "and", "or", "with", "for", "from", "by", "his", "her", "their", "its")
@@ -323,6 +354,51 @@ internal suspend fun answerQuestion(
             empty = if (name != null) "$name doesn't come up in what you've read, up to Chapter ${scope.upTo}."
             else "Nothing in what you've read answers that yet, up to Chapter ${scope.upTo}.")
     }
+    return composeAnswer(scope, q, previous, subjects, passages, focus, note, write)
+}
+
+/**
+ * A note explanation must address the saved passage, even when the same names appear elsewhere.
+ * Re-read the source in the authorized edition. Never use the editable body or a client-supplied
+ * quotation as evidence. A partly read, missing or unplaced note cannot fall back to a book search.
+ */
+internal suspend fun explainNote(
+    scope: AskScope, noteId: String, question: String, write: (suspend (AskBrief) -> AskDraft?)?,
+): AskAnswer {
+    fun unavailable() = AskAnswer(question, upTo = scope.upTo, title = "Passage unavailable",
+        empty = "Open the passage and read through the highlight to use its context here.")
+    val note = scope.notes.firstOrNull { it.id == noteId && it.placement == null } ?: return unavailable()
+    val at = scope.passages.indexOfFirst { it.chapter <= (scope.upTo ?: 0) && it.cites(note.href, note.start, note.end, note.quote) }
+    if (at < 0) return unavailable()
+    val source = scope.passages[at]
+    val quote = note.quote
+    val selected = AskPassage(source.chapter, source.href, note.start, note.end, quote)
+    val focus = askTerms(quote.take(400)).filter { it.length > 4 }.take(5)
+    val before = scope.passages.take(at)
+    val here = sentenceWith(quote, focus)
+    fun distinct(passage: AskPassage) = passage.text.length >= 30 &&
+        !sentenceWith(passage.text, focus).equals(here, ignoreCase = true)
+    val earlier = before.asReversed().firstOrNull { passage ->
+        passage.chapter != selected.chapter && focus.any { passage.text.contains(it, ignoreCase = true) } && distinct(passage)
+    } ?: before.lastOrNull(::distinct)
+    val evidence = listOfNotNull(selected, earlier)
+    val result = composeAnswer(scope, question, null, emptyList(), evidence, focus, null, write)
+    val moments = evidence.map { p ->
+        val line = if (p === selected && quote.length <= 260) quote else sentenceWith(p.text, focus)
+        val offset = p.text.indexOf(line.removeSuffix("…").take(40)).coerceAtLeast(0)
+        AskMoment(p.chapter, line, line, p.href, p.start + offset, minOf(p.end, p.start + offset + line.removeSuffix("…").length))
+    }.reversed()
+    // This is a direct request for an explanation. Never hide it behind a quiz.
+    val lang = if (moments.size > 1 && "Compare" in result.components) "root = Stack([Summary(), Compare()])"
+        else if (moments.size > 1) "root = Stack([Summary(), Trail()])" else "root = Stack([Summary(), Sources()])"
+    return result.copy(title = "Your passage", openUi = lang, components = ReadingUi.answer(lang),
+        moments = moments, chapters = moments.map { it.chapter }.distinct())
+}
+
+private suspend fun composeAnswer(
+    scope: AskScope, q: String, previous: String?, subjects: List<String>, passages: List<AskPassage>,
+    focus: List<String>, note: ReaderNote?, write: (suspend (AskBrief) -> AskDraft?)?,
+): AskAnswer {
     val excerpts = passages.map { excerptOf(it, focus) }
     val fallbackMoments = passages.distinctBy { it.chapter }.map { p ->
         val line = sentenceWith(p.text, focus)
@@ -341,10 +417,11 @@ internal suspend fun answerQuestion(
     )
     val draft = write?.let {
         try {
-            it(AskBrief(q, previous, excerpts.map { e -> e.first }, note?.let { n -> n.body.ifBlank { n.quote } }))
+            it(AskBrief(q, previous, excerpts.map { e -> e.first }))
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
     } ?: return base
-    val source = excerpts.joinToString("\n") { it.first } + "\n" + (note?.body.orEmpty()) + "\n" + q + "\n" + previous.orEmpty()
+    // The user's premise, a previous turn and private annotations are never evidence.
+    val source = excerpts.joinToString("\n") { it.first }
     // The name asked about is the title; the model's own choice is used only when none was named.
     val title = subjects.firstOrNull() ?: clean(draft.title, 60)?.takeIf { t -> source.contains(t, ignoreCase = true) } ?: base.title
     val facts = draft.facts.mapNotNull { clean(it, 90) }
@@ -362,8 +439,10 @@ internal suspend fun answerQuestion(
     val followUps = draft.followUps.mapNotNull { clean(it, 60) }.filter { it.endsWith("?") }.take(3)
     // A model answer with nothing the passages back up is no better than the passages.
     if (facts.isEmpty() && because == null) return base
+    val components = ReadingUi.answer(draft.openUi)
     return base.copy(
         title = title, subtitle = subtitle, facts = facts, because = because,
+        openUi = draft.openUi?.takeIf { components.isNotEmpty() }, components = components,
         moments = moments.ifEmpty { base.moments }, followUps = followUps.ifEmpty { base.followUps }, written = true,
     )
 }

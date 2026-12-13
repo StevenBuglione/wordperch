@@ -54,4 +54,32 @@ class ReaderLookTest {
         assertEquals(1, sentenceSpan(words, 11))
         assertEquals(60, sentenceSpan(List(100) { "word" }, 0))
     }
+
+    @Test
+    fun focusKeepsTheSourcePositionAcrossWhitespaceAndUnicode() {
+        val page = FocusLine("  First  word.\n\n🌙  Moon rises!   ")
+        assertEquals(2, page.wordAt(15))
+        assertEquals(16, page.start(2))
+        assertEquals(18, page.end(2))
+        assertEquals(3, page.wordAt(18))
+        assertEquals(4, page.wordAt(100))
+        assertEquals("🌙 Moon rises!", page.context(3))
+        assertEquals(0, page.previous(2))
+        assertEquals(2, page.next(0))
+        assertEquals("", FocusLine("  ").context(0))
+        assertEquals(0..1, focusPivot("🌙"))
+        assertEquals(1..2, focusPivot("be\u0301e"))
+    }
+
+    @Test
+    fun focusFontAndVoiceAreOptInAndFollowTheDevice() {
+        val store = MemoryStore()
+        val look = ReaderLook(store, "first")
+        assertFalse(look.focusVoice)
+        assertFalse(look.focusSerif)
+        look.focusVoice(true)
+        look.focusSerif(true)
+        assertTrue(ReaderLook(store, "second").focusVoice)
+        assertTrue(ReaderLook(store, "second").focusSerif)
+    }
 }

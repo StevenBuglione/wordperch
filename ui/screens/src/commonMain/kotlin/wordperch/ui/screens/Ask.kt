@@ -1,8 +1,11 @@
 package wordperch.ui.screens
 
+import androidx.compose.runtime.mutableIntStateOf
+import wordperch.ui.kit.WpAmbientBackdrop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -24,6 +27,7 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,12 +38,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import wordperch.client.AskAnswer
@@ -47,7 +53,9 @@ import wordperch.client.AskMoment
 import wordperch.client.ReaderNoteInput
 import wordperch.ui.kit.ButtonKind
 import wordperch.ui.kit.WpButton
+import wordperch.ui.kit.WpCover
 import wordperch.ui.kit.WpChip
+import wordperch.ui.kit.rememberAmbient
 import wordperch.ui.kit.WpField
 import wordperch.ui.kit.WpIconView
 import wordperch.ui.kit.WpIcons
@@ -74,7 +82,14 @@ internal class AskBook(val id: String, val title: String)
 @Composable
 internal fun AskScreen(model: AppModel, route: Route.Ask) {
     val book = rememberLoad(model.client, route.bookId) {
-        if (route.bookId != null) AskBook(route.bookId, route.title)
+        if (route.bookId != null) {
+            // Deep links can supply only an id. The detail endpoint does not start a reading session.
+            val title = route.title.ifBlank {
+                val api = checkNotNull(model.client)
+                (if (model.isTv) api.displayDetail(route.bookId) else api.bookDetail(route.bookId)).book.title
+            }
+            AskBook(route.bookId, title)
+        }
         else model.loadHome().let { h -> h.featured?.takeIf { it.progressPercent > 0 } ?: h.reading.firstOrNull() }
             ?.let { AskBook(it.id, it.title) }
     }
@@ -96,12 +111,32 @@ internal fun AskScreen(model: AppModel, route: Route.Ask) {
 
 @Composable
 internal fun AskBookScreen(model: AppModel, book: AskBook, first: String?) {
+    var restored by remember(book.id) { mutableStateOf(model.studyReturn?.takeIf {
+        it.book == book.id && it.origin.mode in setOf("recap", "quiz") && it.origin.noteId == null
+    }) }
+    androidx.compose.runtime.SideEffect { if (restored != null && model.studyReturn === restored) model.studyReturn = null }
     var question by remember(book.id) { mutableStateOf(first?.trim()?.ifBlank { null }) }
     var previous by remember(book.id) { mutableStateOf<String?>(null) }
-    val answer = rememberLoad(model.client, book.id, question) {
+    var legacy by remember(book.id, question) { mutableStateOf(false) }
+    var choice by remember(book.id, model.session) { mutableStateOf<String?>(null) }
+    val study = restored?.origin ?: remember(question) { studyIntent(question) }
+    if (study != null && !legacy) {
+        var revision by remember { mutableIntStateOf(0) }
+        AskFrame(model, book.title, study.chapter, scrollKey = "$question.$revision", studyBook = book.id) {
+            StudySurface(model, book, study.copy(choice = choice), restored = restored, resetScroll = { revision++ }, ask = {
+                restored = null
+                previous = question
+                question = it
+            }) { LaunchedEffect(Unit) { legacy = true } }
+        }
+        return
+    }
+    val operation = remember(model.session, book.id, question, choice) { operationUuid() }
+    val answer = rememberLoad(model.client, book.id, question, choice) {
         val q = question ?: return@rememberLoad null
         val c = model.client ?: error("No server")
-        if (model.isTv) c.displayAsk(book.id, q, previous) else c.ask(book.id, q, previous)
+        if (model.isTv) c.displayAsk(book.id, q, previous, choice = choice, operationId = operation)
+        else c.ask(book.id, q, previous, choice = choice, operationId = operation)
     }
     fun ask(next: String) {
         val q = next.trim().take(300)
@@ -110,16 +145,19 @@ internal fun AskBookScreen(model: AppModel, book: AskBook, first: String?) {
         question = q
     }
     val ready = (answer.state as? Load.Ready)?.value
-    AskFrame(model, book.title.ifBlank { ready?.bookTitle.orEmpty() }, ready?.upTo, onAsk = ::ask, followUps = ready?.followUps.orEmpty(),
-        prompt = if (question == null) "Ask about ${book.title.ifBlank { "this book" }}" else null) {
+    val layout = remember(ready) { ready?.let(::answerLayout).orEmpty() }
+    var revealed by remember(ready) { mutableStateOf(AnswerBlock.Recall !in layout) }
+    AskFrame(model, book.title.ifBlank { ready?.bookTitle.orEmpty() }, ready?.upTo, onAsk = ::ask, followUps = if (revealed) ready?.followUps.orEmpty() else emptyList(),
+        scrollKey = question, prompt = if (question == null) "Ask about ${book.title.ifBlank { "this book" }}" else null) { short ->
         when (val state = answer.state) {
             Load.Loading -> { if (question != null) AskQuestion(question!!); AskLoading() }
             is Load.Failed -> WpStateBlock(WpIcons.circleAlert, "Couldn't answer that", state.message,
                 primary = StateAction("Try again", answer.retry))
             is Load.Ready -> {
                 val a = state.value
-                if (a == null) AskStart(model, book, ::ask)
-                else AskAnswerView(model, book, a, ::ask)
+                ModelPicker(model, "ask", choice, { choice = it })
+                if (a == null) AskStart(model, book, short, ::ask)
+                else AskAnswerView(model, book, a, ::ask, layout, revealed) { revealed = true }
             }
         }
     }
@@ -130,40 +168,56 @@ internal fun AskBookScreen(model: AppModel, book: AskBook, first: String?) {
 private fun AskFrame(
     model: AppModel, title: String?, upTo: Int?,
     onAsk: ((String) -> Unit)? = null, followUps: List<String> = emptyList(), prompt: String? = null,
-    content: @Composable ColumnScope.() -> Unit,
+    scrollKey: String? = null, studyBook: String? = null,
+    content: @Composable ColumnScope.(Boolean) -> Unit,
 ) {
     val c = wp.colors
     val tv = wp.isTv
     val phone = wp.isPhone
     val pad = when { tv -> 90; phone -> 20; else -> 40 }
+    val scroll = rememberScrollState()
+    LaunchedEffect(scrollKey) { scroll.scrollTo(0) }
     val where = when {
+        studyBook != null -> if (upTo == null) "Your reading so far" else "Chapter review"
         title.isNullOrBlank() -> if (upTo != null) "Up to Chapter $upTo" else ""
-        upTo == null -> if (phone) title else "Asking about $title"
+        upTo == null -> "Ask"
         phone -> "$title, up to Chapter $upTo"
         else -> "Asking about $title, up to Chapter $upTo"
     }
-    Box(Modifier.fillMaxSize().background(c.canvas)) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(start = pad.dp, end = pad.dp, top = if (tv) 56.dp else 12.dp, bottom = if (tv) 56.dp else 120.dp),
-            verticalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 12.dp),
-        ) {
-            val pane = LocalAskPane.current
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (!tv) CloseButton { pane?.close?.invoke() ?: model.back() }
-                WpText(where, if (tv) 22f else 13f, c.text3, Modifier.weight(1f), maxLines = 1)
-                // Beside the book, Ask can float over the page, dock beside it, or shrink to a bar.
-                if (pane != null) {
-                    if (pane.canDock) WpButton(if (pane.mode == "floating") "Dock" else "Float",
-                        { pane.setMode(if (pane.mode == "floating") "docked" else "floating") }, kind = ButtonKind.DIMMED, compact = true)
-                    WpButton("Minimize", { pane.setMode("bar") }, kind = ButtonKind.DIMMED, compact = true)
-                }
-            }
-            content()
-            // The TV has no field at the bottom: its follow-ups are the questions to try.
-            if (tv && onAsk != null && followUps.isNotEmpty()) TryChips(followUps, onAsk)
+    BoxWithConstraints(Modifier.fillMaxSize().background(c.canvas), contentAlignment = Alignment.TopCenter) {
+        val short = maxHeight < 510.dp
+        if (studyBook != null && model.style.value.ambient && !wp.a11y.solid) {
+            WpAmbientBackdrop(rememberAmbient(rememberCover(model, studyBook)), quiet = true)
         }
-        if (!tv && onAsk != null) FollowUpBar(model, onAsk, followUps, prompt, Modifier.align(Alignment.BottomCenter))
+        val studying = studyBook != null
+        val inset = when {
+            !studying || short || phone -> 0.dp
+            tv -> (maxHeight * 0.055f).coerceAtMost(62.dp)
+            else -> (maxHeight * 0.085f).coerceAtMost(96.dp)
+        }
+        Column(Modifier.widthIn(max = if (tv) 1610.dp else 980.dp).fillMaxSize()) {
+            Column(
+                Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll)
+                    .padding(start = pad.dp, end = pad.dp, top = inset + if (tv) 56.dp else if (short) 4.dp else 12.dp, bottom = if (tv) 56.dp else 18.dp),
+                verticalArrangement = Arrangement.spacedBy(if (short) 6.dp else if (tv) 18.dp else if (studying && !phone) 22.dp else 12.dp),
+            ) {
+                val pane = LocalAskPane.current
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (!tv) CloseButton { pane?.close?.invoke() ?: model.back() }
+                    WpText(where, if (tv) 22f else 13f, c.text3, Modifier.weight(1f), maxLines = 1)
+                    // Beside the book, Ask can float over the page, dock beside it, or shrink to a bar.
+                    if (pane != null) {
+                        if (pane.canDock) WpButton(if (pane.mode == "floating") "Dock" else "Float",
+                            { pane.setMode(if (pane.mode == "floating") "docked" else "floating") }, kind = ButtonKind.DIMMED, compact = true)
+                        WpButton("Minimize", { pane.setMode("bar") }, kind = ButtonKind.DIMMED, compact = true)
+                    }
+                }
+                content(short)
+                // The TV has no field at the bottom: its follow-ups are the questions to try.
+                if (onAsk != null && followUps.isNotEmpty()) TryChips(followUps, onAsk)
+            }
+            if (!tv && onAsk != null) FollowUpBar(model, onAsk, prompt, Modifier.align(Alignment.CenterHorizontally))
+        }
     }
 }
 
@@ -172,7 +226,7 @@ private fun CloseButton(onClick: () -> Unit) {
     val c = wp.colors
     val i = rememberInteraction()
     Box(
-        Modifier.semantics { contentDescription = "Close" }.wpTap(i, onClick).size(40.dp).clip(CircleShape).background(c.glassControl),
+        Modifier.semantics { contentDescription = "Close" }.wpTap(i, onClick).size(44.dp).clip(CircleShape).background(if (i.focused || i.hovered) c.selected else c.glassControl),
         contentAlignment = Alignment.Center,
     ) { WpIconView(WpIcons.x, 18f, c.text1) }
 }
@@ -186,7 +240,7 @@ private fun AskQuestion(question: String) {
 @Composable
 private fun AskLoading() {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        WpText("Reading the pages you've read…", if (wp.isTv) 22f else 14f, wp.colors.text3)
+        WpText("Finding passages…", if (wp.isTv) 22f else 14f, wp.colors.text3)
         WpSkeleton(Modifier.width(220.dp).height(34.dp))
         WpSkeleton(Modifier.fillMaxWidth(0.7f).height(16.dp))
         WpSkeleton(Modifier.fillMaxWidth(0.55f).height(16.dp))
@@ -195,17 +249,71 @@ private fun AskLoading() {
 }
 
 @Composable
-private fun AskStart(model: AppModel, book: AskBook, onAsk: (String) -> Unit) {
+private fun AskStart(model: AppModel, book: AskBook, short: Boolean, onAsk: (String) -> Unit) {
     val c = wp.colors
     val tv = wp.isTv
-    val title = book.title.ifBlank { "this book" }
-    WpText("Ask about $title", if (tv) 52f else 30f, c.text1, Modifier.semantics { heading() }, book = true)
-    WpText("Ask about a character, a place, or something that happened. Answers use only the pages you've read, so nothing ahead is spoiled.",
-        if (tv) 24f else 15f, c.text2, lineHeight = 1.4f)
-    // Built views to start from, and the parts pinned here before.
-    TryChips(listOf("Who are the characters so far?", "Make me a glossary", "Chapter by chapter", "Quiz me", "My notes"), onAsk)
+    val art = rememberAmbient(rememberCover(model, book.id))
+    val tint = if (model.style.value.ambient && !wp.a11y.solid) art?.tint else null
+    val first = remember { FocusRequester() }
+    val choices = remember {
+        listOf(
+            Triple(WpIcons.users, "Characters", "Who are the characters so far?"),
+            Triple(WpIcons.history, "Timeline", "Chapter by chapter"),
+            Triple(WpIcons.bookOpen, "Glossary", "Make me a glossary"),
+            Triple(WpIcons.audioLines, "Mentions", "Chart the most mentioned people"),
+            Triple(WpIcons.circleQuestionMark, "Quiz me", "Quiz me"),
+            Triple(WpIcons.notebookPen, "My notes", "My notes"),
+        )
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val wide = maxWidth >= 520.dp
+        val columns = if (short && maxWidth >= 640.dp) 3 else if (wide) 2 else 1
+        val width = when { short -> 40.dp; tv -> 148.dp; wide -> 116.dp; else -> 74.dp }
+        val gap = if (short) 6.dp else if (tv) 22.dp else 10.dp
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                .background(Brush.horizontalGradient(listOf(tint?.copy(alpha = 0.36f) ?: c.fill1, c.raised)))
+                .padding(if (short) 8.dp else if (tv) 36.dp else if (wide && !short) 28.dp else 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (wide && !short) 28.dp else 16.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                WpCover(book.title, dimensions = DpSize(width, width * 1.5f), radius = 7.dp, lifted = true) {
+                    CoverArt(model, book.id)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(gap)) {
+                    WpText(book.title, if (short) 21f else if (tv) 52f else if (wide) 37f else 23f, c.text1,
+                        Modifier.semantics { heading() }, book = true, maxLines = if (short) 1 else 3)
+                    WpText("Answers stay within the pages you’ve read.", if (tv) 25f else if (wide && !short) 17f else 14f,
+                        c.text2, lineHeight = 1.35f)
+                }
+            }
+            WpButton("Catch me up", { onAsk(CatchUpAsk.RECAP) }, icon = WpIcons.sparkles, compact = short)
+            if (!short) WpText("Explore this book", if (tv) 32f else 20f, c.text1, Modifier.padding(vertical = gap)
+                .semantics { heading() }, weight = FontWeight.SemiBold)
+            choices.chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    for (option in row) {
+                        val (icon, label, question) = option
+                        val i = rememberInteraction()
+                        val ink = if (i.focused) c.textOnPrimary else c.text1
+                        Row(Modifier.weight(1f).then(if (option == choices.first()) Modifier.focusRequester(first) else Modifier)
+                            .clip(RoundedCornerShape(if (tv) 24.dp else 16.dp))
+                            .wpTap(i, { onAsk(question) }, role = Role.Button)
+                            .background(when { i.focused -> c.primary; i.hovered -> c.selected; else -> c.raised })
+                            .padding(horizontal = if (short) 12.dp else if (tv) 28.dp else 18.dp, vertical = if (short) 13.dp else if (tv) 26.dp else if (wide) 22.dp else 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(if (tv) 20.dp else 12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            WpIconView(icon, if (tv) 32f else 21f, ink)
+                            WpText(label, if (short) 15f else if (tv) 28f else 17f, ink, Modifier.weight(1f), weight = FontWeight.Medium)
+                            WpIconView(WpIcons.chevronRight, if (tv) 22f else 16f, ink.copy(alpha = 0.65f))
+                        }
+                    }
+                }
+            }
+        }
+        if (tv) LaunchedEffect(book.id) { first.requestFocus() }
+    }
     if (!tv) {
-        val pins = remember(book.id) { PinnedParts(model.platform.store, book.id) }
+        val pins = remember(book.id) { PinnedParts(model.platform.store, model.noteOwner() + "." + book.id) }
         if (pins.parts.isNotEmpty()) {
             WpText("Pinned", 14f, c.text1, Modifier.padding(top = 8.dp).semantics { heading() }, weight = FontWeight.SemiBold)
             PinnedWorkspace(pins)
@@ -214,17 +322,22 @@ private fun AskStart(model: AppModel, book: AskBook, onAsk: (String) -> Unit) {
 }
 
 @Composable
-private fun AskAnswerView(model: AppModel, book: AskBook, a: AskAnswer, onAsk: (String) -> Unit) {
+private fun AskAnswerView(
+    model: AppModel, book: AskBook, a: AskAnswer, onAsk: (String) -> Unit,
+    layout: List<AnswerBlock>, revealed: Boolean, reveal: () -> Unit,
+) {
     val c = wp.colors
     val tv = wp.isTv
     val wide = !wp.isPhone
-    AskQuestion(a.question)
     // A built view carries its own title; the big one is for a written answer.
     val partsOnly = a.parts.isNotEmpty() && (a.empty != null || (a.facts.isEmpty() && a.moments.isEmpty()))
-    if (!partsOnly) WpText(a.title, if (tv) 64f else if (wide) 44f else 30f, c.text1, Modifier.semantics { heading() }, book = true, maxLines = 2)
+    val echo = a.title.trimEnd('?').equals(a.question.trimEnd('?'), ignoreCase = true)
+    if (!echo && !partsOnly) AskQuestion(a.question)
+    if (!partsOnly) WpText(if (echo) a.question else a.title, if (tv) 52f else if (wide) 38f else 28f, c.text1,
+        Modifier.semantics { heading() }, book = true, maxLines = 3)
     // Built views come first when the question asked for one.
     if (a.parts.isNotEmpty()) {
-        val pins = if (tv) null else remember(book.id) { PinnedParts(model.platform.store, book.id) }
+        val pins = if (tv) null else remember(book.id) { PinnedParts(model.platform.store, model.noteOwner() + "." + book.id) }
         AskParts(a.parts, pins, if (tv) null else onAsk)
         if (a.empty != null || (a.facts.isEmpty() && a.moments.isEmpty())) return
     }
@@ -232,28 +345,31 @@ private fun AskAnswerView(model: AppModel, book: AskBook, a: AskAnswer, onAsk: (
         WpText(a.empty!!, if (tv) 24f else 16f, c.text2, lineHeight = 1.4f)
         return
     }
-    if (wide) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (tv) 48.dp else 32.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) { AnswerFacts(a) }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Moments(model, book, a)
-                a.note?.let { NoteBlock(it.chapter, it.body) }
-            }
+    for (block in layout) when (block) {
+        AnswerBlock.Summary -> {
+            if (a.written || a.facts.isNotEmpty() || block == layout.first()) AnswerFacts(a)
+            a.note?.let { NoteBlock(it.chapter, it.body) }
         }
-    } else {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { AnswerFacts(a) }
-        Moments(model, book, a)
+        AnswerBlock.Sources -> Moments(model, book, a)
+        AnswerBlock.Trail -> EvidenceTrail(a) { readAt(model, book, it) }
+        AnswerBlock.Compare -> CompareEvidence(a) { readAt(model, book, it) }
+        AnswerBlock.Practice -> PracticeAnswer(a)
+        AnswerBlock.Recall -> {
+            RecallEvidence(a, revealed, { readAt(model, book, it) }, reveal)
+            if (!revealed) return
+        }
     }
     AnswerActions(model, book, a)
     Sources(a)
 }
 
 @Composable
-private fun AnswerFacts(a: AskAnswer) {
+internal fun AnswerFacts(a: AskAnswer) {
     val c = wp.colors
     val size = if (wp.isTv) 26f else 16f
     a.subtitle?.let { WpText(it, size, c.text1, weight = FontWeight.SemiBold) }
-    for (f in a.facts) WpText(f, size, c.text1, lineHeight = 1.4f)
+    val lines = a.facts.distinct().filterNot { it.equals(a.because, true) }
+    for (f in lines) WpText(f, size, c.text1, lineHeight = 1.45f)
     a.because?.let { WpText(it, if (wp.isTv) 26f else 17f, c.text2, Modifier.padding(top = 4.dp), book = true, italic = true, lineHeight = 1.45f) }
     // Without a model the answer is the book's own lines, chapter by chapter.
     if (!a.written && a.facts.isEmpty()) WpText("From the book's own words. Set up a reading model on your server for written answers.",
@@ -312,6 +428,7 @@ private fun AnswerActions(model: AppModel, book: AskBook, a: AskAnswer) {
         // A TV has no notebook of its own to write to; it reads the reader's notes but doesn't keep new ones.
         if (!model.isTv) WpButton(saved ?: "Save to notebook", {
             if (saved != null) return@WpButton
+            saved = "Saving…"
             scope.launch {
                 saved = try {
                     val c = model.client ?: error("No server")
@@ -323,19 +440,21 @@ private fun AnswerActions(model: AppModel, book: AskBook, a: AskAnswer) {
                     }
                     c.addNote(book.id, ReaderNoteInput(last.href, last.start, last.end, last.quote.removeSuffix("…"), body))
                     "Saved to notebook"
-                } catch (e: Throwable) { null }
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Throwable) { model.notice = failure(e).message; null }
             }
-        }, icon = if (saved != null) WpIcons.check else WpIcons.bookmark)
+        }, enabled = saved == null, icon = if (saved == "Saved to notebook") WpIcons.check else WpIcons.bookmark)
+        if (!model.isTv && a.written) SaveStudyCard(model, book.id, a, a.question)
         WpButton(lastLabel, { readAt(model, book, last) }, kind = if (model.isTv) ButtonKind.PRIMARY else ButtonKind.SECONDARY, icon = WpIcons.bookOpen)
     }
 }
 
 @Composable
-private fun Sources(a: AskAnswer) {
+internal fun Sources(a: AskAnswer) {
     if (a.chapters.isEmpty()) return
     val chapters = a.chapters.joinToString(", ")
     val from = "From Chapter${if (a.chapters.size == 1) "" else "s"} $chapters${if (a.usedNote) " and your note" else ""}"
-    WpText(from, if (wp.isTv) 20f else 13f, wp.colors.text3)
+    WpText(if (a.written) "AI answer  ·  $from" else from, if (wp.isTv) 20f else 13f, wp.colors.text3)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -343,7 +462,7 @@ private fun Sources(a: AskAnswer) {
 private fun TryChips(followUps: List<String>, onAsk: (String) -> Unit) {
     FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
         itemVerticalAlignment = Alignment.CenterVertically) {
-        WpText("Try:", 22f, wp.colors.text3)
+        WpText("Try", if (wp.isTv) 23f else 15f, wp.colors.text2, weight = FontWeight.SemiBold)
         for (f in followUps) WpChip(f, false, { onAsk(f) })
     }
 }
@@ -351,36 +470,31 @@ private fun TryChips(followUps: List<String>, onAsk: (String) -> Unit) {
 /** The field at the foot of Ask: type a follow-up, or use the microphone where the device can hear. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FollowUpBar(model: AppModel, onAsk: (String) -> Unit, followUps: List<String>, prompt: String?, modifier: Modifier) {
+private fun FollowUpBar(model: AppModel, onAsk: (String) -> Unit, prompt: String?, modifier: Modifier) {
     val c = wp.colors
     val field = rememberTextFieldState()
     val typing = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
-    val phone = wp.isPhone
     Column(
         modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(
             0f to c.canvas.copy(alpha = 0f), 0.35f to c.canvas.copy(alpha = 0.95f), 1f to c.canvas)).padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (!phone && followUps.isNotEmpty()) FlowRow(Modifier.widthIn(max = 720.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (f in followUps) WpChip(f, false, { onAsk(f) })
-        }
         Row(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            WpField(field, prompt ?: if (phone) "Ask a follow-up" else "Ask a follow-up, or use the mic to talk", Modifier.weight(1f).focusRequester(typing), icon = null,
-                onDone = { val q = field.text.toString(); field.clearText(); onAsk(q) }, height = 56.dp, radius = 28.dp,
+            WpField(field, prompt ?: "Ask a follow-up", Modifier.weight(1f).focusRequester(typing), icon = null,
+                onDone = {
+                    val q = field.text.toString().trim()
+                    if (q.length >= 2) { field.clearText(); onAsk(q) }
+                }, height = 56.dp, radius = 28.dp,
                 // With a keyboard at hand (the web), typing goes straight into the question.
                 autoFocus = wp.device == wordperch.ui.tokens.Device.WEB)
-            // Where the device can't listen, the mic opens the keyboard, whose own dictation key can.
-            val i = rememberInteraction()
-            Box(
-                Modifier.semantics { contentDescription = "Ask by voice" }
-                    .wpTap(i, {
-                        if (model.platform.canListen) scope.launch { model.platform.listen()?.let(onAsk) }
-                        else runCatching { typing.requestFocus() }
-                    }).size(56.dp).clip(CircleShape).background(c.glassNav),
-                contentAlignment = Alignment.Center,
-            ) { WpIconView(WpIcons.mic, 22f, c.text1) }
+            val draft = field.text.toString().trim()
+            if (draft.isNotEmpty()) ToolbarButton(WpIcons.arrowRight, "Send question", primary = true) {
+                if (draft.length >= 2) { field.clearText(); onAsk(draft) }
+            } else if (model.platform.canListen) ToolbarButton(WpIcons.mic, "Ask by voice") {
+                scope.launch { model.platform.listen()?.let(onAsk) }
+            }
         }
     }
 }

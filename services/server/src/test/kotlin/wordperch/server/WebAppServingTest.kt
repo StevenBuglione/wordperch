@@ -17,11 +17,28 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.test.assertFailsWith
 
 /** The web app, the Compose browser build, is served at /reader/; /app/ from the trial period leads there. */
 class WebAppServingTest {
     @get:Rule
     val directory = TemporaryFolder()
+
+    @Test
+    fun startupRejectsLegacyOrIncompleteWebBundles() {
+        val root = directory.newFolder().toPath()
+        val config = WebConfig(setOf("https://example.test"), "", root)
+        Files.writeString(root.resolve("index.html"), "<script src='assets/main.js'></script>")
+        assertFailsWith<IllegalArgumentException> { config.requireWasmClient() }
+        Files.writeString(root.resolve("index.html"), "<script src='wordperch.js'></script><!-- sw.js -->")
+        Files.writeString(root.resolve("wordperch.js"), "// loader")
+        Files.writeString(root.resolve("sw.js"), "// worker")
+        assertFailsWith<IllegalArgumentException> { config.requireWasmClient() }
+        Files.writeString(root.resolve("app.wasm"), "broken")
+        assertFailsWith<IllegalArgumentException> { config.requireWasmClient() }
+        Files.write(root.resolve("app.wasm"), byteArrayOf(0, 97, 115, 109, 1, 0, 0, 0))
+        config.requireWasmClient()
+    }
 
     @Test
     fun servesTheWasmAppWithItsTypesCachingAndPrecompressedFiles() = testApplication {
@@ -33,6 +50,7 @@ class WebAppServingTest {
         val gzipped = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(wasm) } }.toByteArray()
         Files.write(web.resolve("6c56c39d16176f79727d.wasm.gz"), gzipped)
         Files.writeString(web.resolve("wordperch.js"), "//")
+        Files.writeString(web.resolve("manifest.webmanifest"), "{}")
         val store = Store(root.resolve("state"), root.resolve("assets"))
         application { wordperch(store, WebConfig(setOf("https://wordperch.example.test"), "", web)) }
         val noRedirects = createClient { followRedirects = false }
@@ -40,6 +58,9 @@ class WebAppServingTest {
         assertEquals("/reader/", noRedirects.get("/reader").headers[HttpHeaders.Location])
         assertEquals("/reader/", noRedirects.get("/app/").headers[HttpHeaders.Location])
         assertEquals("/reader/", noRedirects.get("/").headers[HttpHeaders.Location])
+        val manifest = client.get("/reader/manifest.webmanifest")
+        assertEquals("application/manifest+json", manifest.headers[HttpHeaders.ContentType]?.substringBefore(';'))
+        assertEquals("{}", manifest.bodyAsText())
         val index = client.get("/reader/")
         assertEquals(HttpStatusCode.OK, index.status)
         assertTrue(index.bodyAsText().contains("WordPerch"))

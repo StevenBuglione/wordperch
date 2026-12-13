@@ -63,6 +63,37 @@ internal object NoteSuggestionStore {
     private val json = Json { ignoreUnknownKeys = true }
     private val operationId = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
+    /** A mixed batch must remain idempotent without disclosing a forgotten note on replay. */
+    fun forgetBookResults(db: Connection, principal: String, book: String) {
+        val affected = db.prepareStatement("""
+            SELECT operation_id, result FROM note_operation WHERE principal_id=? AND EXISTS (
+                SELECT 1 FROM json_each(note_operation.result,'$.changed') WHERE json_extract(value,'$.bookId')=?)
+        """).use {
+            it.setString(1, principal)
+            it.setString(2, book)
+            it.executeQuery().use { rows ->
+                buildList {
+                    while (rows.next()) {
+                        val result = json.decodeFromString<SuggestionsAccepted>(rows.getString(2))
+                        val kept = result.copy(changed = result.changed.filterNot { note -> note.bookId == book })
+                        add(rows.getString(1) to json.encodeToString(kept))
+                    }
+                }
+            }
+        }
+        if (affected.isEmpty()) return
+        db.prepareStatement("UPDATE note_operation SET result=? WHERE principal_id=? AND operation_id=?").use {
+            for ((operation, result) in affected) {
+                it.setString(1, result)
+                it.setString(2, principal)
+                it.setString(3, operation)
+                it.addBatch()
+            }
+            it.executeBatch()
+        }
+    }
+
+
     /** Tags in a note's words, as the apps find them: '#' then letters, digits, '_' or '-', not after a word or '&'. */
     fun tags(body: String): Set<String> {
         fun word(c: Char) = c.isLetterOrDigit() || c == '_' || c == '-'
@@ -162,7 +193,12 @@ internal object NoteSuggestionStore {
     }
 
     private fun candidates(db: Connection, principal: String, books: Set<String>?): List<Candidate> {
-        val notes = ReaderNoteStore.placed(db, principal).filter { books == null || it.first.bookId in books }
+        // A flashcard and its source note intentionally share an anchor. Merging them or appending
+        // tags after the form marker would corrupt the two sides of a card or reflection.
+        val notes = ReaderNoteStore.placed(db, principal).filter { (note, _) ->
+            (books == null || note.bookId in books) && !note.body.endsWith("\n\n#flashcard") &&
+                !note.body.endsWith("\n\n#reflection")
+        }
         val out = ArrayList<Candidate>()
         val used = HashSet<String>()
         // Merge: notes on the same passage, or on passages that touch, with nothing but spaces or punctuation between.

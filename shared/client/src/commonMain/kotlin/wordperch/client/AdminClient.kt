@@ -5,6 +5,7 @@ import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.request
+import io.ktor.client.request.parameter
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
@@ -53,10 +54,16 @@ suspend fun WordPerchClient.adminReaders(): AdminReaders = http.get("api/v2/admi
 suspend fun WordPerchClient.inviteReader(upstreamName: String): ReaderInvitation =
     change(HttpMethod.Post, "api/v2/admin/reader-invitations") { json(InviteReaderRequest(upstreamName.trim())) }.expect()
 
-suspend fun WordPerchClient.providerGrants(): List<LocalProviderGrant> = http.get("api/v2/admin/local-provider/grants").expect()
+suspend fun WordPerchClient.adminModels(): List<wordperch.study.ModelOption> = http.get("api/v2/admin/intelligence").expect()
 
-suspend fun WordPerchClient.changeProviderGrant(id: String, update: LocalProviderGrantUpdate): LocalProviderGrant =
-    change(HttpMethod.Put, "api/v2/admin/local-provider/grants/$id") { json(update) }.expect()
+suspend fun WordPerchClient.providerGrants(model: String? = null): List<LocalProviderGrant> =
+    http.get("api/v2/admin/local-provider/grants") { model?.let { parameter("model", it) } }.expect()
+
+suspend fun WordPerchClient.changeProviderGrant(id: String, update: LocalProviderGrantUpdate, model: String? = null): LocalProviderGrant =
+    change(HttpMethod.Put, "api/v2/admin/local-provider/grants/$id") {
+        model?.let { parameter("model", it) }
+        json(update)
+    }.expect()
 
 suspend fun WordPerchClient.adminFeedback(): FeedbackList = http.get("api/v2/admin/feedback").expect()
 

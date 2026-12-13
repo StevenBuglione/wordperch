@@ -1,24 +1,13 @@
 package wordperch.ui.screens
 
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.foundation.border
-import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.foundation.focusable
-import androidx.compose.ui.layout.onGloballyPositioned
-import kotlinx.coroutines.flow.takeWhile
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.positionInParent
-import kotlinx.coroutines.withTimeoutOrNull
+import wordperch.ui.kit.pullToDismiss
+
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,18 +20,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -59,55 +54,66 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import wordperch.client.BlockDescriptor
-import kotlinx.coroutines.delay
 import wordperch.client.Checkpoint
 import wordperch.client.DisplayBookDetail
-import wordperch.client.ReadingManifest
-import wordperch.client.ReaderNote
+import wordperch.client.KeyValueStore
 import wordperch.client.ReaderBookmark
 import wordperch.client.ReaderBookmarkInput
+import wordperch.client.ReaderNote
 import wordperch.client.ReaderNoteInput
+import wordperch.client.ReadingManifest
 import wordperch.client.SaveResult
 import wordperch.client.SectionInfo
 import wordperch.client.WordPerchClient
-import wordperch.client.KeyValueStore
 import wordperch.ui.kit.ButtonKind
 import wordperch.ui.kit.WpBanner
 import wordperch.ui.kit.WpButton
-import wordperch.ui.kit.WpChip
-import wordperch.ui.kit.WpIconButton
 import wordperch.ui.kit.WpIcon
-import wordperch.ui.kit.WpPage
+import wordperch.ui.kit.WpIconButton
 import wordperch.ui.kit.WpIconView
 import wordperch.ui.kit.WpIcons
+import wordperch.ui.kit.WpPage
 import wordperch.ui.kit.WpSheet
-import wordperch.ui.kit.WpStateBlock
+import wordperch.ui.kit.WpSegmented
 import wordperch.ui.kit.WpText
 import wordperch.ui.kit.rememberInteraction
 import wordperch.ui.kit.wp
-import wordperch.ui.kit.wpTap
 import wordperch.ui.kit.wpGlassSource
+import wordperch.ui.kit.wpTap
 
 private class TouchBook(
     val edition: String,
@@ -145,6 +151,7 @@ private class BookMap(detail: DisplayBookDetail?) {
         val bookLeft = if (left != null || after > 0) (left ?: 0) + after else null
         return Place(section, ((start + block.start).toFloat() / total).coerceIn(0f, 1f), left, bookLeft)
     }
+    fun at(fraction: Float) = chapters.lastOrNull { startOf(it.href) <= fraction } ?: chapters.firstOrNull()
     fun startOf(href: String): Float = ((starts[href] ?: 0L).toFloat() / total.coerceAtLeast(1)).coerceIn(0f, 1f)
 }
 
@@ -229,6 +236,10 @@ internal class ReaderLook(private val device: KeyValueStore, book: String? = nul
     var focusWords by mutableIntStateOf(store.get("reader.focusWords")?.toIntOrNull()?.takeIf { it in 1..3 } ?: 1); private set
     var focusPause by mutableStateOf(store.get("reader.focusPause") != "off"); private set
     fun focusWords(v: Int) { focusWords = v; keep.put("reader.focusWords", v.toString()) }
+    var focusSerif by mutableStateOf(store.get("reader.focusFont") == "serif"); private set
+    fun focusSerif(on: Boolean) { focusSerif = on; keep.put("reader.focusFont", if (on) "serif" else "inter") }
+    var focusVoice by mutableStateOf(store.get("reader.focusVoice") == "on"); private set
+    fun focusVoice(on: Boolean) { focusVoice = on; keep.put("reader.focusVoice", if (on) "on" else "off") }
     fun focusPause(on: Boolean) { focusPause = on; keep.put("reader.focusPause", if (on) "on" else "off") }
 
     /** Every book on this device now looks like this one. */
@@ -278,9 +289,13 @@ internal fun TouchReader(model: AppModel, route: Route.Reader) {
         onDispose { if (model.platform.canLockPortrait) model.platform.lockPortrait(false) }
     }
     val theme = look.theme
+    LaunchedEffect(theme.dark) { model.platform.systemBarContrast(!theme.dark) }
     WpPage(if (theme.dark) wordperch.ui.tokens.Mode.DARK else wordperch.ui.tokens.Mode.PAPER, theme.page, theme.ink) {
     // Night keeps the book's artwork faintly behind the page; the other themes are a plain sheet.
     if (theme.page == null) Backdrop(model, route.id, quiet = true) else Box(Modifier.fillMaxSize().background(theme.page))
+    val safe = LocalSafeInsets.current ?: androidx.compose.foundation.layout.WindowInsets.safeDrawing
+    Box(Modifier.fillMaxSize().background(look.theme.page ?: wp.colors.canvas)
+        .then(if (opened.state is Load.Ready) Modifier else Modifier.windowInsetsPadding(safe))) {
     when (val st = opened.state) {
         Load.Loading -> Column(Modifier.fillMaxSize()) {
             TopBar(model, route.title, null, panel = false, onType = null)
@@ -292,6 +307,7 @@ internal fun TouchReader(model: AppModel, route: Route.Reader) {
         }
         is Load.Ready -> TouchPages(model, client, route.id, route.title.ifBlank { st.value.detail?.book?.title.orEmpty() }, st.value, look,
             route.href.takeIf { route !in model.jumpsDone }, route.placing, onReadOn = { model.jumpsDone += route })
+    }
     }
     }
 }
@@ -378,22 +394,30 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     val reader = (model.session as? Session.Reader)?.profile?.id
     // The place (block and paragraph) this device last saved or jumped to; only the reader's own reading saves anew.
     var settled by remember(book) { mutableStateOf(start to startOffset) }
-    val tourPanel = remember { model.tourPanel.also { model.tourPanel = null } }
+    val tourPanel = remember { model.initialPanel(bookId, jump != null || placingNote != null) }
     // A person picked in Search opens in X-Ray, counted up to the reader's place as always.
     val xrayStart = remember { model.openXrayOn.also { model.openXrayOn = null } }
     // Listen and Focus open on their own; other panels open over the controls.
     var controls by remember { mutableStateOf(xrayStart != null || tourPanel != null && tourPanel !in setOf("listen", "focus", "note", "word")) }
     var sheet by remember { mutableStateOf(tourPanel?.takeIf { it != "controls" } ?: xrayStart?.let { "xray" }) }
+    val playback = sheet == "listen" || sheet == "focus"
+    var paused by remember(sheet) { mutableStateOf(false) }
+    // The current source character is independent of the hidden page's scroll position.
+    val cursor = remember(book) { mutableStateOf(settled) }
     // The quote being shared, once the reader has been found to have read up to it.
     var sharing by remember { mutableStateOf<SharedQuote?>(null) }
     // Where the reader was before jumping with the contents or the scrubber, to go back to.
-    var returnTo by remember(book) { mutableStateOf<Int?>(null) }
+    var returnTo by remember(book) { mutableStateOf<Pair<Int, Int>?>(null) }
 
     // The reader's highlights and notes in this book, and the paragraph a long press picked.
-    val notes = remember(book) { androidx.compose.runtime.mutableStateListOf<ReaderNote>() }
-    LaunchedEffect(book) {
-        val mine = runCatching { client.notes(bookId).notes }.getOrNull()
-        notes.clear(); notes.addAll(model.waitingNotes.over(bookId, mine.orEmpty()))
+    val localNotes = model.waitingNotes
+    val notes = remember(book, localNotes) { androidx.compose.runtime.mutableStateListOf<ReaderNote>() }
+    var noteForms by remember(book) { mutableStateOf(defaultForms) }
+    LaunchedEffect(book, localNotes) {
+        val library = runCatching { client.notes(bookId) }.getOrNull()
+        noteForms = studyForms(library?.forms.orEmpty())
+        val mine = library?.notes
+        notes.clear(); notes.addAll(localNotes.over(bookId, mine.orEmpty()))
         // Notes kept on this device go to the server while the book is open, once it answers.
         while (true) { delay(30_000); model.sendWaitingNotes() }
     }
@@ -401,13 +425,30 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     fun put(note: ReaderNote) { notes.removeAll { it.id == note.id }; notes.add(note) }
     // A note to put on the passage the reader long-presses next, and how many notes a new file of the book lost the passage of.
     // A note another device changed while this one edited it: theirs, and the words this device kept.
-    var clash by remember(book) { mutableStateOf<Pair<ReaderNote, String>?>(null) }
+    var clash by remember(book, localNotes) { mutableStateOf<ReaderNote?>(null) }
+    var deferred by remember(book, localNotes) { mutableStateOf<wordperch.client.WaitingNote?>(null) }
+    var resolving by remember(book, localNotes) { mutableStateOf(false) }
+    val pendingClash = localNotes.waiting.firstOrNull { it.bookId == bookId && it.conflict }
+    val currentPending by androidx.compose.runtime.rememberUpdatedState(pendingClash)
+    val comparison = pendingClash?.takeIf { it != deferred && sheet in listOf(null, "page", "controls") && !model.offline }
+    LaunchedEffect(comparison) {
+        clash = null
+        val conflict = comparison ?: return@LaunchedEffect
+        val latest = runCatching { client.notes(bookId).notes.firstOrNull { it.id == conflict.id } }.getOrNull()
+        if (latest != null) clash = latest
+        else deferred = conflict
+    }
+    fun decideLater() {
+        if (!resolving) {
+            deferred = currentPending
+            clash = null
+        }
+    }
     var placing by remember(book) { mutableStateOf(placingNote) }
     // The chapter just finished, while its debrief is on offer.
     var ended by remember(book) { mutableStateOf<Int?>(null) }
     LaunchedEffect(ended) { if (ended != null) { delay(15_000); ended = null } }
     var toPlace by remember(book) { mutableIntStateOf(0) }
-    var laterPlace by remember(book) { mutableStateOf(false) }
     LaunchedEffect(book) { if (placing == null) toPlace = runCatching { client.noteReviews(bookId).size }.getOrDefault(0) }
     /**
      * Saves a new note. When the server can't be reached it's kept on this device and sent later;
@@ -416,12 +457,15 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     fun addNote(input: ReaderNoteInput, saved: String?, done: () -> Unit) {
         val note = input.copy(id = input.id ?: operationUuid())
         scope.launch {
-            runCatching { client.addNote(bookId, note) }
+            runCatching { client.addNote(bookId, note, expectedReader = reader) }
                 .onSuccess { put(it); done(); saved?.let { m -> model.notice = m } }
                 .onFailure { e ->
                     if (!worthRetrying(e)) { model.notice = "Couldn't save your note. ${failure(e).message}"; return@onFailure }
-                    model.waitingNotes.add(bookId, note)
-                    put(model.waitingNotes.over(bookId, emptyList()).first { it.id == note.id })
+                    if (!localNotes.add(bookId, note, attempted = true)) {
+                        model.notice = noteNotSaved
+                        return@onFailure
+                    }
+                    localNotes.over(bookId, emptyList()).firstOrNull { it.id == note.id }?.let(::put)
                     done()
                     model.notice = "Saved on this device. It goes to your server once it's back."
                 }
@@ -429,19 +473,26 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     }
     fun changeNote(old: ReaderNote, body: String, done: () -> Unit) {
         scope.launch {
-            val waiting = model.waitingNotes.waiting.any { it.id == old.id }
-            val result = if (waiting) null else runCatching { client.changeNote(old.id, body, old.revision) }
+            val waiting = localNotes.waiting.any { it.id == old.id }
+            val result = if (waiting) null else runCatching { client.changeNote(old.id, body, old.revision, reader) }
             val e = result?.exceptionOrNull()
             when {
                 result?.isSuccess == true -> { put(result.getOrThrow()); done() }
                 // Another device changed it since: show theirs beside these words, and keep these until the reader chooses.
                 e is wordperch.client.ApiException && e.code == "note_changed" -> {
-                    val theirs = runCatching { client.notes(bookId).notes.firstOrNull { it.id == old.id } }.getOrNull()
-                    if (theirs != null) { put(theirs); clash = theirs to body; done() }
-                    else model.notice = "Couldn't save your note. It changed on another device; open it again."
+                    if (localNotes.keepConflict(bookId, old.id, body, old.revision)) {
+                        deferred = null
+                        put(old.copy(body = body))
+                        done()
+                    } else model.notice = noteNotSaved
                 }
                 result == null || worthRetrying(result.exceptionOrNull()!!) -> {
-                    model.waitingNotes.change(bookId, old.id, body); put(old.copy(body = body)); done()
+                    if (!localNotes.change(bookId, old.id, body, old.revision, old.body)) {
+                        model.notice = noteNotSaved
+                        return@launch
+                    }
+                    put(old.copy(body = body))
+                    done()
                     if (result != null) model.notice = "Saved on this device. It goes to your server once it's back."
                 }
                 else -> model.notice = "Couldn't save your note. ${failure(result.exceptionOrNull()!!).message}"
@@ -450,12 +501,17 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     }
     fun removeNote(old: ReaderNote, done: () -> Unit) {
         scope.launch {
-            val waiting = model.waitingNotes.waiting.any { it.id == old.id }
-            val result = if (waiting) null else runCatching { client.deleteNote(old.id) }
+            val waiting = localNotes.waiting.any { it.id == old.id }
+            val result = if (waiting) null else runCatching { client.deleteNote(old.id, reader) }
             when {
                 result?.isSuccess == true -> { notes.removeAll { it.id == old.id }; done() }
                 result == null || worthRetrying(result.exceptionOrNull()!!) -> {
-                    model.waitingNotes.delete(bookId, old.id); notes.removeAll { it.id == old.id }; done()
+                    if (!localNotes.delete(bookId, old.id, old.body)) {
+                        model.notice = "Couldn’t remove this note. Reopen it to check for changes."
+                        return@launch
+                    }
+                    notes.removeAll { it.id == old.id }
+                    done()
                     if (result != null) model.notice = "Removed on this device. Your server catches up once it's back."
                 }
                 else -> model.notice = "Couldn't remove it. ${failure(result.exceptionOrNull()!!).message}"
@@ -474,7 +530,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     if (tourPanel == "note") LaunchedEffect(texts[blocks.getOrNull(start)?.id]) {
         val block = blocks.getOrNull(start) ?: return@LaunchedEffect
         val text = texts[block.id] ?: return@LaunchedEffect
-        if (picked == null) picked = paragraphs(block, text).let { it.getOrNull(1) ?: it.firstOrNull() }
+        if (picked == null) picked = paragraphAt(paragraphs(block, text), startOffset)
     }
     // A tour that asks for the word sheet picks the first long word of that paragraph.
     if (tourPanel == "word") LaunchedEffect(texts[blocks.getOrNull(start)?.id]) {
@@ -485,16 +541,17 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         if (word == null) { picked = p; word = pickWord(p, at) }
     }
 
-    // Back (or Escape) closes an open sheet, then the controls, before leaving the book.
+    // Reading modes share one route. Only a transient sheet should consume Back.
+    // The playback disposal effect saves its cursor without ever mounting Page on the way out.
     DisposableEffect(book) {
         model.backStep = {
             when {
+                clash != null -> { decideLater(); true }
                 footnote != null -> { closeNote(); true }
                 word != null && sheet == "word" -> { word = null; picked = null; sheet = null; true }
                 picked != null -> { picked = null; word = null; sheet = null; true }
-                sheet != null -> { sheet = null; true }
-                controls -> { controls = false; true }
-                else -> false
+                sheet == "focus" || sheet == "listen" || sheet == null -> false
+                else -> { sheet = null; true }
             }
         }
         onDispose { model.backStep = null }
@@ -519,13 +576,21 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         val down = list.firstVisibleItemScrollOffset
         return tops[b.id]?.lastOrNull { it.second <= down + 8 }?.first ?: b.start
     }
-    val current by remember(book) { derivedStateOf { at() } }
+    fun pagePosition(): Pair<Int, Int> {
+        val index = at()
+        val b = blocks.getOrNull(index) ?: return index to 0
+        val top = offsetAt()
+        val end = if (paged) pageEnd.takeIf { it > top } ?: b.end
+            else tops[b.id]?.firstOrNull { it.first > top }?.first ?: b.end
+        return pageAnchor(index, top, end, settled)
+    }
+    val current by remember(book, paged) { derivedStateOf { at() } }
     val place = map.place(blocks.getOrNull(current), current, blocks.size)
     val chapterLabel = place.section?.chapter?.let { "Chapter $it" }
 
     fun go(index: Int, remember: Boolean, offset: Int = -1) {
         if (index !in blocks.indices) return
-        if (remember) returnTo = current
+        if (remember) returnTo = pagePosition()
         settled = index to (if (offset >= 0) offset else blocks[index].start)
         if (offset >= 0) aim = index to offset
         if (paged) pageAt = index else if (offset < 0) scope.launch { list.scrollToItem(index) }
@@ -582,6 +647,10 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     }
     /** Whether a place saved elsewhere is past what this screen shows, so going there would move the reader on. */
     fun isAhead(cp: Checkpoint): Boolean {
+        if (sheet == "focus" || sheet == "listen") {
+            val (index, offset) = cursor.value
+            return if (blocks.getOrNull(index)?.href == cp.href) cp.offset > offset + 1 else nearestBlock(cp.href, cp.offset) > index
+        }
         val here = blocks.getOrNull(at()) ?: return false
         if (cp.href == here.href) return cp.offset >= endAt()
         return nearestBlock(cp.href, cp.offset) > at()
@@ -604,7 +673,6 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     suspend fun save(index: Int, again: Boolean = true, offset: Int = blocks.getOrNull(index)?.start ?: 0) {
         val block = blocks.getOrNull(index) ?: return
         val at = offset.coerceIn(block.start, maxOf(block.start, block.end - 1))
-        // A saved copy keeps the place here too, so it opens there without the server.
         // A saved copy keeps the place too, marked unsent until the server takes it, so a place read without the
         // server is sent once it's back (AppModel.sendWaitingNotes).
         val keep = model.saved.has(bookId)
@@ -625,6 +693,45 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         }
     }
     val saving = rememberCoroutineScope()
+    val saveLock = remember(book) { kotlinx.coroutines.sync.Mutex() }
+    fun report(index: Int, offset: Int, end: Int) {
+        val b = blocks.getOrNull(index) ?: return
+        cursor.value = index to offset
+        // A reader can catch up before the next pause. A stale prompt must not block checkpoints.
+        moved?.let { cp ->
+            if (!isAhead(cp)) { revision = maxOf(revision, cp.revision); moved = null }
+        }
+        if (end > offset) tracker?.seen(b.href, offset, end.coerceAtMost(b.end))
+    }
+    suspend fun checkpoint() {
+        saveLock.withLock {
+            val (index, offset) = cursor.value
+            if (moved == null && cursor.value != settled) {
+                save(index, offset = offset)
+                settled = index to offset
+            }
+        }
+    }
+    fun playbackChanged(playing: Boolean) {
+        paused = !playing
+        if (!playing) saving.launch { checkpoint() }
+    }
+    if (playback) {
+        LaunchedEffect(book) { while (true) { delay(10_000); checkpoint() } }
+        DisposableEffect(book) { onDispose { model.later { checkpoint() } } }
+    }
+    fun selectMode(mode: ReadMode) {
+        ReadingWay.choose(model, bookId, mode)
+        if (mode == ReadMode.PAGE) {
+            val (index, offset) = cursor.value
+            sheet = null
+            controls = false
+            if (moved == null && cursor.value != settled) {
+                model.later { saveLock.withLock { save(index, offset = offset) } }
+            }
+            go(index, remember = false, offset = offset)
+        } else sheet = if (mode == ReadMode.FOCUS) "focus" else "listen"
+    }
 
     // Another device reading on (the TV, a tablet) is noticed while this one sits open, not only when it saves.
     LaunchedEffect(book, reader) {
@@ -637,18 +744,18 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         }
     }
 
-    LaunchedEffect(tracker, paged) {
+    LaunchedEffect(tracker, paged, playback) {
         val t = tracker ?: return@LaunchedEffect
-        if (paged) return@LaunchedEffect
+        if (paged || playback) return@LaunchedEffect
         snapshotFlow { list.layoutInfo.let { info -> info.visibleItemsInfo.map { Triple(it.index, it.offset, it.size) } to info.viewportEndOffset } }
             .collect { (items, viewEnd) -> seenInList(blocks, items, viewEnd)?.let { (h, a, b) -> t.seen(h, a, b) } }
     }
 
-    LaunchedEffect(book) {
+    LaunchedEffect(book, paged) {
         // Reading on from one chapter into the next offers that chapter's debrief.
         var lastChapter: Int? = null
-        snapshotFlow { at() to offsetAt() }.distinctUntilChanged().debounce(1200).collect { here ->
-            if (here == settled || aim != null) return@collect
+        snapshotFlow { pagePosition() }.distinctUntilChanged().debounce(1200).collect { here ->
+            if (here == settled || aim != null || sheet == "listen" || sheet == "focus") return@collect
             val chapter = blocks.getOrNull(here.first)?.let { map.section(it.href)?.chapter }
             val was = lastChapter
             if (chapter != null) lastChapter = chapter
@@ -656,19 +763,24 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             if (was != null && chapter == was + 1 && returnTo == null && placing == null &&
                 runCatching { client.chapterDebrief(bookId, was).moments.isNotEmpty() }.getOrDefault(false)) ended = was
             // Reading on from where it opened: from now on this reader is at the saved place.
-            if (settled != null && jump != null) onReadOn()
-            settled = here
-            save(here.first, offset = here.second)
+            if (jump != null) onReadOn()
+            saveLock.withLock {
+                if (moved == null && aim == null && sheet != "listen" && sheet != "focus") {
+                    settled = here
+                    save(here.first, offset = here.second)
+                }
+            }
         }
     }
 
     val phone = wp.isPhone
+    val drawer = phone && (sheet == "type" || sheet == "contents")
     val size = wp.sizes.typeReadingSize * look.scale
     val side = when (look.margins) { "narrow" -> if (phone) 16.dp else 24.dp; "wide" -> if (phone) 40.dp else 72.dp; else -> if (phone) 26.dp else 40.dp }
     val measure = when (look.margins) { "narrow" -> 760.dp; "wide" -> 520.dp; else -> if (phone) 680.dp else 600.dp }
     // Ctrl+F (Cmd+F) searches the book, since a browser's own find can't see text drawn on a canvas.
     DisposableEffect(book) {
-        model.onFind = { sheet = "find"; controls = false }
+        model.onFind = { if (sheet == null) { sheet = "find"; controls = false } }
         onDispose { model.onFind = null }
     }
     /** A long press: puts a note that lost its place here, or opens the word or note sheet. */
@@ -686,9 +798,85 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         word = at?.let { pickWord(passage, it) }
         sheet = if (word != null) "word" else "note"
     }
+    // A scrub may settle beyond the other device's checkpoint. Wait for that update first.
+    val canOffer = if (playback) paused else sheet == null && !controls
+    val clear = canOffer && model.closeOverlay == null && clash == null && placing == null
+    var offer by remember(moved, clear) { mutableStateOf(false) }
+    LaunchedEffect(moved, clear) {
+        if (clear && moved != null) { delay(460); offer = true }
+    }
+    val proposal = if (!offer || !clear) null else moved?.let { cp ->
+        PlaceOffer(cp.savedBy, map.section(cp.href)?.chapter, goThere = {
+            val target = nearestBlock(cp.href, cp.offset)
+            if (target >= 0) {
+                revision = maxOf(revision, cp.revision)
+                moved = null
+                cursor.value = target to cp.offset
+                sheet = null
+                controls = false
+                go(target, remember = false, offset = cp.offset)
+            }
+        }, stay = {
+            val (index, offset) = if (playback) cursor.value else pagePosition()
+            revision = maxOf(revision, cp.revision)
+            moved = null
+            model.later { saveLock.withLock {
+                save(index, again = false, offset = offset)
+                settled = index to offset
+            } }
+        })
+    }
+    var removed by remember(book) { mutableStateOf<ReaderBookmark?>(null) }
+    var removing by remember(book) { mutableStateOf(false) }
+    val contents: @Composable ColumnScope.() -> Unit = {
+        removed?.let { b ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                WpText("Bookmark removed", 15f, wp.colors.text2, Modifier.weight(1f))
+                WpButton("Undo", {
+                    removing = true
+                    scope.launch {
+                        try {
+                            val saved = client.addBookmark(bookId, ReaderBookmarkInput(b.href, b.offset, b.excerpt))
+                            marks.removeAll { it.id == saved.id }
+                            marks.add(saved)
+                            removed = null
+                        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (e: Throwable) { model.notice = "Couldn’t restore the bookmark." }
+                        finally { removing = false }
+                    }
+                }, enabled = !removing, compact = true)
+            }
+        }
+
+        ContentsList(map, place.section, marks.sortedWith(compareBy({ map.section(it.href)?.index ?: 0 }, { it.offset })),
+            onBookmark = { b ->
+                sheet = null; controls = false
+                blockOf(b.href, b.offset).takeIf { it >= 0 }?.let { go(it, remember = true, offset = b.offset) }
+            },
+            onRemove = { b ->
+                if (!removing) {
+                    removing = true
+                    scope.launch {
+                        try {
+                            client.deleteBookmark(b.id)
+                            marks.removeAll { it.id == b.id }
+                            removed = b
+                        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (e: Throwable) { model.notice = "Couldn’t remove the bookmark." }
+                        finally { removing = false }
+                    }
+                }
+            },
+        ) { s ->
+            sheet = null; controls = false
+            blocks.indexOfFirst { it.href == s.href }.takeIf { it >= 0 }?.let { go(it, remember = true) }
+        }
+    }
+    val safe = LocalSafeInsets.current ?: androidx.compose.foundation.layout.WindowInsets.safeDrawing
     val glass = wordperch.ui.kit.rememberWpGlass()
-    androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalGlass provides glass) {
-    Box(Modifier.fillMaxSize()) {
+    androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalGlass provides glass, LocalPlaceOffer provides proposal) {
+    Box(Modifier.fillMaxSize().windowInsetsPadding(safe)
+        .then(if (drawer || clash != null) Modifier.clearAndSetSemantics { } else Modifier)) {
         // The page is recorded, with its own background and Night's faint artwork, for the glass controls over it.
         Box(Modifier.fillMaxSize().wpGlassSource(glass).background(look.theme.page ?: c.canvas)) {
             if (look.theme.page == null) Backdrop(model, bookId, quiet = true)
@@ -696,7 +884,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             marked = { h, a, b -> notes.filter { it.placement == null && it.href == h && it.start < b && it.end > a }.map { maxOf(it.start, a) until minOf(it.end, b) } },
             onTap = { controls = !controls; sheet = null },
             onHold = { passage, at -> hold(passage, at) },
-            onNote = { footnote = it; controls = false }, onSeen = { h, a, b -> pageTop = a; pageEnd = b; tracker?.seen(h, a, b) },
+            onNote = { footnote = it; controls = false }, onSeen = { h, a, b -> pageTop = a; pageEnd = b; if (!playback) tracker?.seen(h, a, b) },
             aim = aim?.takeIf { paged }, onAimed = { aim = null }) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 WpText("The end of $title", 15f, c.text3, align = TextAlign.Center)
@@ -752,7 +940,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             }
         }
         // The top bar while reading; with the controls up, the control layer has its own.
-        if (!controls) Box(Modifier.align(Alignment.TopCenter)) {
+        if (!controls && !drawer) Box(Modifier.align(Alignment.TopCenter)) {
             TopBar(model, title, chapterLabel, panel = controls, onType = { sheet = if (sheet == "type") null else "type" },
                 onTitle = { model.open(Route.Book(bookId, title)) }) {
                 if (!phone || controls) Tool(WpIcons.search, "Search in book", { findWords = ""; sheet = if (sheet == "find") null else "find" }, on = sheet == "find")
@@ -761,22 +949,31 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             }
         }
 
-        if (controls) {
-            ReaderControlLayer(ReadMode.PAGE, title, chapterLabel, onBack = { model.back() },
-                onMode = { m -> controls = false; sheet = when (m) { ReadMode.FOCUS -> "focus"; ReadMode.LISTEN -> "listen"; ReadMode.PAGE -> null } },
+        if (controls && !drawer) {
+            ReaderControlLayer(model, ReadMode.PAGE, title, chapterLabel, onBack = { model.back() }, onHide = { controls = false },
+                onMode = { mode ->
+                    cursor.value = aim ?: pagePosition()
+                    controls = false
+                    if (mode != ReadMode.PAGE) selectMode(mode)
+                },
                 fraction = place.fraction, ticks = map.chapters.drop(1).map { map.startOf(it.href) },
                 leftLabel = "${(place.fraction * 100).toInt()}% of the book", rightLabel = timeLeft(place),
-                onScrub = { fraction ->
-                    // Land on the chapter under the finger, at its start.
-                    val target = map.chapters.lastOrNull { map.startOf(it.href) <= fraction } ?: map.chapters.firstOrNull()
-                    target?.let { s -> blocks.indexOfFirst { it.href == s.href }.takeIf { it >= 0 }?.let { go(it, remember = true) } }
-                },
-                settings = pageMenu(look) { sheet = "type"; controls = false },
+                target = if (map.chapters.isEmpty()) null else SeekTarget(
+                    label = { f -> map.at(f)?.chapter?.let { "Chapter $it" } ?: percent(f) },
+                    move = { f -> map.at(f)?.let { s ->
+                        blocks.indexOfFirst { it.href == s.href }.takeIf { it >= 0 }?.let { go(it, remember = true) }
+                    } },
+                ),
+                settings = emptyList(), onDisplay = { sheet = "type" },
+                pendingAction = if (deferred != null && pendingClash == deferred && !model.offline)
+                    PageAction(WpIcons.notebookPen, "Compare note edits") { deferred = null } else null,
                 actions = listOf(
                     PageAction(WpIcons.list, "Contents") { sheet = "contents" },
                     PageAction(WpIcons.mic, "Ask") { model.ask(bookId = model.currentBookId(blocks), title = title) },
                 ),
                 more = listOfNotNull(
+                    if (toPlace > 0) MenuRow(if (toPlace == 1) "Reattach a note" else "Reattach $toPlace notes",
+                        icon = WpIcons.notebookPen) { model.open(Route.PlaceNotes(bookId, title)) } else null,
                     MenuRow("Search in book", icon = WpIcons.search) { findWords = ""; sheet = "find"; controls = false },
                     top?.let { MenuRow(if (here != null) "Remove bookmark" else "Bookmark this page", icon = WpIcons.bookmark, onClick = ::toggleMark) },
                     MenuRow("X-Ray", icon = WpIcons.sparkles) { sheet = "xray" },
@@ -787,10 +984,11 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             QuietFooter(place, Modifier.align(Alignment.BottomCenter))
         }
 
-        returnTo?.let { back ->
+        if (!controls && sheet == null) returnTo?.let { (back, offset) ->
             val where = map.place(blocks.getOrNull(back), back, blocks.size).section?.chapter?.let { "Back to Chapter $it" } ?: "Back to where you were"
-            Box(Modifier.align(Alignment.Center).offset(y = 180.dp)) {
-                WpButton(where, { returnTo = null; go(back, remember = false) }, kind = ButtonKind.SECONDARY, icon = WpIcons.rotateCcw, compact = true)
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp)
+                .pullToDismiss { returnTo = null }.clip(CircleShape).background(c.raised)) {
+                WpButton(where, { returnTo = null; go(back, remember = false, offset = offset) }, kind = ButtonKind.SECONDARY, icon = WpIcons.rotateCcw, compact = true)
             }
         }
 
@@ -801,8 +999,8 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                     ShareQuoteSheet(model, bookId, q) { sheet = null; sharing = null; picked = null }
                 }
             }
-            "type" -> Box(Modifier.align(if (phone) Alignment.BottomCenter else Alignment.TopEnd).padding(top = if (phone) 0.dp else 56.dp, end = if (phone) 0.dp else 24.dp)) {
-                DisplaySheet(look, model.platform)
+            "type" -> if (!phone) Box(Modifier.align(Alignment.TopEnd).padding(top = 56.dp, end = 24.dp)) {
+                WpSheet("Display", Modifier.width(400.dp).heightIn(max = 680.dp)) { DisplayOptions(look, model.platform) }
             }
             "note" -> picked?.let { passage ->
                 Box(Modifier.align(if (phone) Alignment.BottomCenter else Alignment.Center)) {
@@ -810,7 +1008,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                     val people by produceState(emptyList<String>(), bookId) {
                         value = runCatching { client.xray(bookId, "book", null, null, null).entries.filter { it.kind == "person" }.map { it.name } }.getOrDefault(emptyList())
                     }
-                    NoteSheet(existing?.quote ?: passage.text, existing, map.section(passage.href)?.chapter, people = people,
+                    NoteSheet(model, noteForms, existing?.quote ?: passage.text, existing, map.section(passage.href)?.chapter, people = people,
                         tags = notes.flatMap { wordperch.client.noteTags(it.body) }.distinct(),
                         onSave = { body ->
                             val close = { sheet = null; picked = null }
@@ -871,66 +1069,32 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                         addNote(ReaderNoteInput(m.href, m.start, m.end, m.quote.removeSuffix("\u2026"), body, m.chapter), "Saved ${person.name} to your notebook.") {}
                     })
             }
-            "listen" -> ReaderListen(model, client, book.edition, bookId, title, blocks, at(), texts,
-                chapterOf = { href -> map.section(href)?.chapter?.let { "Chapter $it" } },
-                onFocus = { sheet = "focus" }) { reached ->
-                sheet = null
-                if (reached != at()) go(reached, remember = true)
-            }
-            "focus" -> FocusReader(client, book.edition, blocks, at(), texts, look, model.platform.screenReaderOn, title.ifBlank { "Focus" }, chapterLabel,
-                onMode = { m, reached ->
-                    sheet = null
-                    if (reached != at()) go(reached, remember = true)
-                    sheet = if (m == ReadMode.LISTEN) "listen" else null
-                    controls = m == ReadMode.PAGE
-                }) { reached ->
-                sheet = null
-                if (reached != at()) go(reached, remember = true)
-            }
+            "listen" -> ReaderListen(model, client, book.edition, bookId, title, blocks, remember { cursor.value }, texts,
+                chapterOf = { map.section(it)?.chapter }, onPosition = ::report, onPlaying = ::playbackChanged,
+                onFocus = { selectMode(ReadMode.FOCUS) }, onClose = { selectMode(ReadMode.PAGE) })
+            "focus" -> FocusReader(model, client, book.edition, bookId, blocks, remember { cursor.value }, texts,
+                look, model.platform.screenReaderOn, title.ifBlank { "Focus" }, { map.section(it)?.chapter },
+                ::report, ::playbackChanged, ::selectMode)
             "find" -> Box(Modifier.align(if (phone) Alignment.BottomCenter else Alignment.TopEnd).padding(top = if (phone) 0.dp else 56.dp, end = if (phone) 0.dp else 24.dp)) {
                 ReaderSearchSheet(client, book.edition, blocks, texts, { href -> map.section(href)?.chapter?.let { "Chapter $it" } }, initial = findWords, place = current) { at ->
                     sheet = null; controls = false
                     go(at, remember = true)
                 }
             }
-            "contents" -> Box(Modifier.align(if (phone) Alignment.BottomCenter else Alignment.TopEnd).padding(top = if (phone) 0.dp else 56.dp, end = if (phone) 0.dp else 24.dp)) {
-                ContentsSheet(map, place.section, marks.sortedWith(compareBy({ map.section(it.href)?.index ?: 0 }, { it.offset })),
-                    onBookmark = { b ->
-                        sheet = null; controls = false
-                        blockOf(b.href, b.offset).takeIf { it >= 0 }?.let { go(it, remember = true) }
-                    },
-                    onRemove = { b -> scope.launch { runCatching { client.deleteBookmark(b.id) }.onSuccess { marks.removeAll { it.id == b.id } } } },
-                ) { s ->
-                    sheet = null; controls = false
-                    blocks.indexOfFirst { it.href == s.href }.takeIf { it >= 0 }?.let { go(it, remember = true) }
-                }
+            "contents" -> if (!phone) Box(Modifier.align(Alignment.TopEnd).padding(top = 56.dp, end = 24.dp)) {
+                WpSheet("Contents", Modifier.width(380.dp).heightIn(max = 560.dp), content = contents)
             }
         }
 
-        clash?.let { (theirs, mine) ->
-            val c = wp.colors
-            Column(Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 96.dp).widthIn(max = 640.dp)
-                .clip(RoundedCornerShape(20.dp)).background(c.raised).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                WpText("This note changed on another device", 17f, c.text1, weight = FontWeight.SemiBold)
-                WpText("Now", 13f, c.text3, weight = FontWeight.Medium)
-                WpText(theirs.body.ifBlank { "No words, just the highlight." }, 16f, c.text2, maxLines = 5, lineHeight = 1.4f)
-                WpText("Your words on this device", 13f, c.text3, weight = FontWeight.Medium)
-                WpText(mine.ifBlank { "No words, just the highlight." }, 16f, c.text1, maxLines = 5, lineHeight = 1.4f)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton("Use mine", { clash = null; changeNote(theirs, mine) {} }, compact = true)
-                    WpButton("Keep theirs", { clash = null }, kind = ButtonKind.SECONDARY, compact = true)
-                }
-            }
-        }
         placing?.let { id ->
-            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp).pullToDismiss { placing = null; model.back() }, horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 WpBanner("Press and hold the paragraph your note belongs to.", icon = WpIcons.notebookPen)
                 WpButton("Cancel", { placing = null; model.back() }, kind = ButtonKind.SECONDARY)
             }
         }
         ended?.let { n ->
-            if (placing == null && moved == null && clash == null) Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp),
+            if (sheet == null && !controls && placing == null && moved == null && clash == null) Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp).pullToDismiss { ended = null },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 WpBanner("That was Chapter $n.", icon = WpIcons.bookOpen)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -939,34 +1103,33 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                 }
             }
         }
-        if (placing == null && moved == null && ended == null && toPlace > 0 && !laterPlace) {
-            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                WpBanner(if (toPlace == 1) "This book's file changed, and 1 note lost its place." else "This book's file changed, and $toPlace notes lost their place.",
-                    icon = WpIcons.notebookPen)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton("Review", { laterPlace = true; model.open(Route.PlaceNotes(bookId, title)) })
-                    WpButton("Later", { laterPlace = true }, kind = ButtonKind.SECONDARY)
+        if (proposal != null && !playback) {
+            PlaceOfferBar(proposal, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+        }
+    }
+    val serverNote = clash
+    if (serverNote != null && comparison != null && comparison.id == serverNote.id) {
+        val mine = comparison.body.orEmpty()
+        NoteComparison(model, serverNote, mine, resolving, ::decideLater) { mineWins ->
+            if (!resolving) {
+                resolving = true
+                scope.launch {
+                    try {
+                        if (localNotes.resolve(serverNote.id, serverNote.revision.takeIf { mineWins }, comparison)) {
+                            put(if (mineWins) serverNote.copy(body = mine) else serverNote)
+                            clash = null
+                            model.sendWaitingNotes()
+                        } else model.notice = "Couldn’t resolve this version. Check the latest note."
+                    } finally { resolving = false }
                 }
             }
         }
-        moved?.let { cp ->
-            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val where = map.section(cp.href)?.chapter?.let { ", in Chapter $it" }.orEmpty()
-                WpBanner(cp.savedBy?.let { "$it is further on$where." } ?: "You read further on another device$where.",
-                    icon = if (cp.savedBy?.contains("TV", ignoreCase = true) == true) WpIcons.tv else WpIcons.bookOpen)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton("Go there", {
-                        val target = nearestBlock(cp.href, cp.offset)
-                        moved = null
-                        if (target >= 0) go(target, remember = false, offset = cp.offset)
-                    })
-                    // Staying keeps this device's place as the book's place.
-                    WpButton("Stay here", { moved = null; saving.launch { save(at(), again = false, offset = offsetAt()) } }, kind = ButtonKind.SECONDARY)
-                }
-            }
+    }
+    if (phone) {
+        PageDrawer("Display", sheet == "type", { if (sheet == "type") sheet = null }) {
+            DisplayOptions(look, model.platform)
         }
+        PageDrawer("Contents", sheet == "contents", { if (sheet == "contents") sheet = null }, contents)
     }
     }
 }
@@ -1008,89 +1171,15 @@ private fun QuietFooter(place: Place, modifier: Modifier) {
     }
 }
 
-/** The controls a tap brings up: a scrubber marked at each chapter, and the ways out of the page. */
-@Composable
-private fun ControlsPanel(
-    map: BookMap,
-    place: Place,
-    chapter: String?,
-    blocks: List<BlockDescriptor>,
-    modifier: Modifier,
-    onContents: () -> Unit,
-    onBook: () -> Unit,
-    onNotebook: () -> Unit,
-    onAsk: () -> Unit,
-    onScrub: (Float) -> Unit,
-    onXray: () -> Unit,
-    onFocus: () -> Unit,
-    onListen: () -> Unit,
-) {
-    val c = wp.colors
-    var drag by remember { mutableStateOf<Float?>(null) }
-    val shown = drag ?: place.fraction
-    Column(
-        modifier.fillMaxWidth().background(c.canvas).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            BoxWithConstraints(
-                Modifier.fillMaxWidth().height(18.dp).semantics { contentDescription = "Place in book"; stateDescription = "${(shown * 100).toInt()} percent" }
-                    .pointerInput(map) {
-                        detectHorizontalDragGestures(
-                            onDragStart = { drag = (it.x / size.width).coerceIn(0f, 1f) },
-                            onDragEnd = { drag?.let(onScrub); drag = null },
-                            onDragCancel = { drag = null },
-                        ) { change, _ -> drag = (change.position.x / size.width).coerceIn(0f, 1f) }
-                    }
-                    .pointerInput(map) { detectTapGestures { onScrub((it.x / size.width).coerceIn(0f, 1f)) } },
-            ) {
-                val w = maxWidth
-                Track(shown, Modifier.align(Alignment.Center))
-                for (s in map.chapters.drop(1)) {
-                    Box(Modifier.offset(x = w * map.startOf(s.href), y = 4.dp).width(1.dp).height(10.dp).background(c.text1.copy(alpha = 0.2f)))
-                }
-                Box(Modifier.offset(x = w * shown - 8.dp, y = 1.dp).size(16.dp).clip(CircleShape).background(c.text1))
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                val total = map.chapters.size
-                val label = if (drag != null) {
-                    map.chapters.lastOrNull { map.startOf(it.href) <= shown }?.chapter?.let { "Chapter $it" }
-                } else chapter
-                WpText(listOfNotNull(label, total.takeIf { it > 0 }?.let { "of $it" }).joinToString(" "), 13f, c.textOnArt, weight = FontWeight.SemiBold, maxLines = 1)
-                Spacer(Modifier.weight(1f))
-                val times = if (wp.isPhone) listOfNotNull(timeLeft(place)) else listOfNotNull(timeLeft(place), bookLeft(place))
-                WpText(times.joinToString(", ").ifEmpty { "${(shown * 100).toInt()}%" }, 13f, c.text4, maxLines = 1)
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ControlButton(WpIcons.list, "Contents", onContents, Modifier.weight(1f))
-            ControlButton(WpIcons.headphones, "Listen", onListen, Modifier.weight(1f))
-            ControlButton(WpIcons.mic, "Ask", onAsk, Modifier.weight(1f))
-            ControlButton(WpIcons.sparkles, "X-Ray", onXray, Modifier.weight(1f))
-            ControlButton(WpIcons.scanText, "Focus", onFocus, Modifier.weight(1f))
-            ControlButton(WpIcons.notebookPen, if (wp.isPhone) "Notes" else "Notebook", onNotebook, Modifier.weight(1f))
-            if (!wp.isPhone) ControlButton(WpIcons.book, "About the book", onBook, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun ControlButton(icon: WpIcon, label: String, onClick: () -> Unit, modifier: Modifier) {
-    val c = wp.colors
-    val i = rememberInteraction()
-    Column(
-        modifier.wpTap(i, onClick, role = Role.Button).height(62.dp).clip(RoundedCornerShape(16.dp)).background(c.fill1),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-    ) {
-        WpIconView(icon, 20f, c.text2)
-        WpText(label, 12f, c.text2, weight = FontWeight.SemiBold, maxLines = 1)
-    }
-}
-
 /** Focus's compact settings: its pace, how many words at once, lingering at punctuation, and the page's theme. */
 @Composable
-private fun focusMenu(look: ReaderLook): List<MenuRow> = listOf(
+internal fun focusMenu(look: ReaderLook, canSpeak: Boolean): List<MenuRow> = listOfNotNull(
+    MenuRow("Typeface", if (look.focusSerif) "Newsreader" else "Inter", choices = {
+        listOf(MenuChoice("Inter", !look.focusSerif) { look.focusSerif(false) }, MenuChoice("Newsreader", look.focusSerif) { look.focusSerif(true) })
+    }),
+    if (canSpeak) MenuRow("Read aloud", if (look.focusVoice) "On" else "Off", choices = {
+        listOf(MenuChoice("On", look.focusVoice) { look.focusVoice(true) }, MenuChoice("Off", !look.focusVoice) { look.focusVoice(false) })
+    }) else null,
     MenuRow("Speed", "${look.pace} wpm", choices = { look.speeds.map { v -> MenuChoice("$v words a minute", v == look.pace) { look.pace(v) } } }),
     MenuRow("Words at once", look.focusWords.toString(), choices = { (1..3).map { v -> MenuChoice(if (v == 1) "One" else if (v == 2) "Two" else "Three", v == look.focusWords) { look.focusWords(v) } } }),
     MenuRow("Pause at punctuation", if (look.focusPause) "On" else "Off", choices = {
@@ -1101,9 +1190,9 @@ private fun focusMenu(look: ReaderLook): List<MenuRow> = listOf(
 
 /** Page mode's compact settings: the look of the page, each row showing its value; rarer ones are in the full Display sheet. */
 @Composable
-private fun pageMenu(look: ReaderLook, onMore: () -> Unit): List<MenuRow> {
+internal fun pageMenu(look: ReaderLook, onMore: () -> Unit): List<MenuRow> {
     fun pct(v: Float) = "${kotlin.math.round(v * 100).toInt()}%"
-    return listOf(
+    return listOfNotNull(
         MenuRow("Theme", look.theme.label, choices = { pageThemes.map { t -> MenuChoice(t.label, t.id == look.theme.id) { look.theme(t) } } }),
         MenuRow("Text size", pct(look.scale), choices = { scales.map { v -> MenuChoice(pct(v), kotlin.math.abs(v - look.scale) < 0.001f) { look.scale(v) } } }),
         MenuRow("Typeface", if (look.serif) "Newsreader" else "Inter", choices = {
@@ -1119,47 +1208,50 @@ private fun pageMenu(look: ReaderLook, onMore: () -> Unit): List<MenuRow> {
                 MenuChoice("First letter", header = true) +
                 listOf(MenuChoice("Large", look.dropCaps) { look.dropCaps(true) }, MenuChoice("Plain", !look.dropCaps) { look.dropCaps(false) })
         }),
-        MenuRow("Pages or scroll", if (look.layout == "pages") "Pages" else "Scroll", choices = {
+        if (!wp.isTv) MenuRow("Pages or scroll", if (look.layout == "pages") "Pages" else "Scroll", choices = {
             listOf(MenuChoice("Scroll", look.layout == "scroll") { look.layout("scroll") }, MenuChoice("Pages", look.layout == "pages") { look.layout("pages") })
-        }),
+        }) else null,
         MenuRow("More display settings", onClick = onMore),
     )
 }
 
 /** Display: the page's theme, typeface, size, spacing, margins and justification, as the prototype's sheet. */
 @Composable
-private fun DisplaySheet(look: ReaderLook, platform: Platform) {
+private fun ColumnScope.DisplayOptions(look: ReaderLook, platform: Platform) {
     val c = wp.colors
     val at = scales.indexOfFirst { it >= look.scale - 0.001f }.takeIf { it >= 0 } ?: scales.lastIndex
-    // The rows scroll inside a sheet that leaves the page in view, and the last one clears the system's bar.
-    WpSheet("Display", Modifier.then(if (wp.isPhone) Modifier.fillMaxWidth().heightIn(max = 640.dp) else Modifier.width(400.dp).heightIn(max = 680.dp))) {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
-            .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars.only(androidx.compose.foundation.layout.WindowInsetsSides.Bottom)),
-            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    var section by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    val textScroll = rememberScrollState()
+    val layoutScroll = rememberScrollState()
+    WpText("Applies to this book", 13f, c.text2, Modifier.fillMaxWidth().padding(bottom = 8.dp))
+    WpSegmented(listOf("Text", "Layout"), section, { section = it }, Modifier.fillMaxWidth())
+    val scroll = if (section == 0) textScroll else layoutScroll
+    Column(Modifier.weight(1f, fill = false).pageScrollEdges(scroll).verticalScroll(scroll),
+        verticalArrangement = Arrangement.spacedBy(if (LocalShortPhone.current) 10.dp else 16.dp)) {
+        if (section == 0) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (t in pageThemes) ThemeSwatch(t, t.id == look.theme.id, Modifier.weight(1f)) { look.theme(t) }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                WpButton("Smaller", { scales.getOrNull(at - 1)?.let(look::scale) }, kind = ButtonKind.SECONDARY, icon = WpIcons.minus, enabled = at > 0, compact = true)
-                WpText("${(scales[at] * 100).toInt()}%", 15f, c.text2, Modifier.weight(1f), maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.Center)
-                WpButton("Larger", { scales.getOrNull(at + 1)?.let(look::scale) }, kind = ButtonKind.SECONDARY, icon = WpIcons.plus, enabled = at < scales.lastIndex, compact = true)
-            }
+            ReadingStep("Text size", "${(scales[at] * 100).roundToInt()}%",
+                "Smaller", "Larger", at > 0, at < scales.lastIndex,
+                { scales.getOrNull(at - 1)?.let(look::scale) }, { scales.getOrNull(at + 1)?.let(look::scale) })
             Choice("Typeface", listOf("serif" to "Newsreader", "sans" to "Inter"), if (look.serif) "serif" else "sans") { look.serif(it == "serif") }
+        } else {
             Choice("Line spacing", listOf("compact" to "Compact", "normal" to "Normal", "relaxed" to "Relaxed"), look.spacing, look::spacing)
             Choice("Margins", listOf("narrow" to "Narrow", "normal" to "Normal", "wide" to "Wide"), look.margins, look::margins)
             Choice("Alignment", listOf("left" to "Left", "justify" to "Justified"), if (look.justify) "justify" else "left") { look.justify(it == "justify") }
             Choice("First letter", listOf("large" to "Large", "plain" to "Plain"), if (look.dropCaps) "large" else "plain") { look.dropCaps(it == "large") }
             Choice("Layout", listOf("scroll" to "Scroll", "pages" to "Pages"), look.layout, look::layout)
             if (look.layout == "pages" && !wp.isPhone) Choice("Pages", listOf("1" to "One", "2" to "Two side by side"), look.columns.toString()) { look.columns(it.toInt()) }
-            BookLookNote(look)
-            // Brightness and turning belong to the device and the room, so they apply in every book.
-            if (platform.canSetBrightness || platform.canLockPortrait) {
-                androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().height(1.dp).background(wp.colors.hairline))
-                if (platform.canSetBrightness) Brightness(look)
-                if (platform.canLockPortrait) Choice("When you turn the phone", listOf("turn" to "The page turns too", "upright" to "It stays upright"),
-                    if (look.portrait) "upright" else "turn") { look.portrait(it == "upright") }
-                WpText("These apply in every book on this ${if (platform.canLockPortrait) "phone" else "device"}.", 13f, wp.colors.text3, lineHeight = 1.4f)
-            }
+        }
+        if (look.ownLook) BookLookNote(look)
+        // Brightness and turning belong to the device and the room, so they apply in every book.
+        if (platform.canSetBrightness || platform.canLockPortrait) {
+            androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().height(1.dp).background(wp.colors.hairline))
+            if (platform.canSetBrightness) Brightness(look)
+            if (platform.canLockPortrait) Choice("Orientation", listOf("turn" to "Auto-rotate", "upright" to "Portrait"),
+                if (look.portrait) "upright" else "turn") { look.portrait(it == "upright") }
+            WpText("These apply in every book on this ${if (platform.canLockPortrait) "phone" else "device"}.", 13f, wp.colors.text3, lineHeight = 1.4f)
         }
     }
 }
@@ -1169,20 +1261,36 @@ private val brightnessSteps = listOf(0.05f, 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 
 /** The screen's brightness while reading, in steps, or the device's own. */
 @Composable
 private fun Brightness(look: ReaderLook) {
-    val c = wp.colors
     val level = look.brightness
     val at = level?.let { l -> brightnessSteps.indexOfFirst { it >= l - 0.001f }.takeIf { it >= 0 } ?: brightnessSteps.lastIndex }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        WpText("Brightness", 13f, c.text3, weight = FontWeight.SemiBold, maxLines = 1)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            WpButton("Dimmer", { look.brightness(brightnessSteps[((at ?: 6) - 1).coerceAtLeast(0)]) }, kind = ButtonKind.SECONDARY,
-                icon = WpIcons.minus, enabled = at != 0, compact = true)
-            WpText(if (at == null) "Device" else "${(brightnessSteps[at] * 100).toInt()}%", 15f, c.text2, Modifier.weight(1f), maxLines = 1,
-                align = androidx.compose.ui.text.style.TextAlign.Center)
-            WpButton("Brighter", { look.brightness(brightnessSteps[((at ?: 4) + 1).coerceAtMost(brightnessSteps.lastIndex)]) }, kind = ButtonKind.SECONDARY,
-                icon = WpIcons.plus, enabled = at != brightnessSteps.lastIndex, compact = true)
-        }
+        ReadingStep("Brightness", if (at == null) "Device" else "${(brightnessSteps[at] * 100).roundToInt()}%",
+            "Dimmer", "Brighter", at != 0, at != brightnessSteps.lastIndex,
+            { look.brightness(brightnessSteps[((at ?: 6) - 1).coerceAtLeast(0)]) },
+            { look.brightness(brightnessSteps[((at ?: 4) + 1).coerceAtMost(brightnessSteps.lastIndex)]) })
         if (level != null) WpButton("Match the device", { look.brightness(null) }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED, compact = true)
+    }
+}
+
+@Composable
+private fun ReadingStep(
+    title: String, value: String, less: String, more: String, canDecrease: Boolean, canIncrease: Boolean,
+    decrease: () -> Unit, increase: () -> Unit,
+) {
+    val c = wp.colors
+    @Composable fun Step(icon: WpIcon, label: String, enabled: Boolean, action: () -> Unit) {
+        Box(Modifier.size(46.dp).semantics { contentDescription = label }
+            .wpTap(rememberInteraction(), action, enabled = enabled), contentAlignment = Alignment.Center) {
+            WpIconView(icon, 19f, c.text1)
+        }
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        WpText(title, 16f, c.text1, Modifier.weight(1f), weight = FontWeight.Medium)
+        Row(Modifier.clip(CircleShape).background(c.fill2), verticalAlignment = Alignment.CenterVertically) {
+            Step(WpIcons.minus, less, canDecrease, decrease)
+            WpText(value, 15f, c.text1, Modifier.widthIn(min = 62.dp), weight = FontWeight.SemiBold, align = TextAlign.Center)
+            Step(WpIcons.plus, more, canIncrease, increase)
+        }
     }
 }
 
@@ -1190,9 +1298,8 @@ private fun Brightness(look: ReaderLook) {
 private fun Choice(label: String, options: List<Pair<String, String>>, value: String, onPick: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         WpText(label, 13f, wp.colors.text3, weight = FontWeight.SemiBold, maxLines = 1)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((id, name) in options) wordperch.ui.kit.WpChip(name, id == value, { onPick(id) })
-        }
+        WpSegmented(options.map { it.second }, options.indexOfFirst { it.first == value },
+            { onPick(options[it].first) }, Modifier.fillMaxWidth())
     }
 }
 
@@ -1216,46 +1323,53 @@ private fun ThemeSwatch(t: PageTheme, on: Boolean, modifier: Modifier, onClick: 
 /** Highlight a paragraph, or write about it; an existing note can be changed or removed. */
 @Composable
 private fun NoteSheet(
-    quote: String, existing: ReaderNote?, chapter: Int?, onSave: (String) -> Unit, onDelete: (() -> Unit)?, onClose: () -> Unit,
+    model: AppModel, forms: Map<StudyForm, List<StudyField>>, quote: String, existing: ReaderNote?, chapter: Int?, onSave: (String) -> Unit, onDelete: (() -> Unit)?, onClose: () -> Unit,
     onShare: (() -> Unit)? = null, people: List<String> = emptyList(), tags: List<String> = emptyList(),
 ) {
     val c = wp.colors
-    val words = androidx.compose.foundation.text.input.rememberTextFieldState(existing?.body.orEmpty())
+    val editor = rememberStudyEditor(existing?.body.orEmpty())
+    val draft = editor.draft
+    var confirmClose by remember { mutableStateOf(false) }
+    val dismiss = { if (editor.dirty) confirmClose = true else onClose() }
+    DisposableEffect(model, editor) {
+        val guard: () -> Boolean = {
+            if (editor.dirty) { confirmClose = !confirmClose; true } else false
+        }
+        model.closeOverlay = guard
+        onDispose { if (model.closeOverlay === guard) model.closeOverlay = null }
+    }
+    val typing = shortTyping()
     WpSheet(if (existing == null) "Highlight" else if (existing.body.isBlank()) "Your highlight" else "Your note",
-        Modifier.then(if (wp.isPhone) Modifier.fillMaxWidth() else Modifier.width(480.dp))) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+        Modifier.imePadding().then(if (wp.isPhone) Modifier.fillMaxWidth() else Modifier.width(520.dp)), onDismiss = dismiss, editing = typing) {
+        if (confirmClose) {
+            WpText("Discard your changes?", 17f, c.text1, weight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WpButton("Keep editing", { confirmClose = false }, compact = true)
+                WpButton("Discard", onClose, kind = ButtonKind.SECONDARY, compact = true)
+            }
+        }
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (!typing) Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
                 Box(Modifier.width(2.dp).fillMaxHeight().background(c.text4))
                 WpText(quote.ifEmpty { "This passage" }, 16f, c.text2, Modifier.padding(start = 12.dp), book = true, italic = true, maxLines = 5, lineHeight = 24f / 16f)
             }
-            chapter?.let { WpText("Chapter $it", 13f, c.text3, maxLines = 1) }
-            val typing = remember { FocusRequester() }
-            wordperch.ui.kit.WpField(words, "Add your thoughts (optional)", Modifier.fillMaxWidth().focusRequester(typing), icon = null, lines = 6, autoFocus = wp.device == wordperch.ui.tokens.Device.WEB)
-            // @ offers the people met so far, and # the tags already used.
-            val hint = noteSuggestion(words.text.toString(), words.selection.end, people, tags)
-            if (hint != null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                hint.choices.forEach { choice ->
-                    WpChip(choice, false, {
-                        words.edit {
-                            replace(hint.from, hint.to, "$choice ")
-                            selection = androidx.compose.ui.text.TextRange(hint.from + choice.length + 1)
-                        }
-                        // Back to the words, so the reader carries on typing after the name or tag.
-                        runCatching { typing.requestFocus() }
-                    })
-                }
-            } else if (people.isNotEmpty() || tags.isNotEmpty())
-                WpText("Type @ for someone you've met, # to tag.", 13f, c.text3, maxLines = 1)
+            if (!typing) chapter?.let { WpText("Chapter $it", 13f, c.text3, maxLines = 1) }
+            StudyFields(editor, forms, people, tags, autoFocus = wp.device == wordperch.ui.tokens.Device.WEB)
             // Remove and Share sit on their own row, so Cancel and Save always have room, even on a phone.
             if (onDelete != null || onShare != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 onDelete?.let { WpButton("Remove", it, kind = ButtonKind.DIMMED, icon = WpIcons.trash2, compact = true) }
                 onShare?.let { WpButton("Share", it, kind = ButtonKind.DIMMED, icon = WpIcons.share, compact = true) }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                WpButton("Cancel", onClose, kind = ButtonKind.SECONDARY, compact = true)
-                val body = words.text.toString().trim()
-                WpButton(if (existing == null && body.isEmpty()) "Highlight" else "Save note", { onSave(body) }, icon = WpIcons.highlighter, compact = true)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+            WpButton("Cancel", dismiss, kind = ButtonKind.SECONDARY, compact = true)
+            val body = draft.body.trim()
+            val save = when (draft.mode) {
+                StudyForm.Card -> "Save flashcard"
+                StudyForm.Reflection -> "Save reflection"
+                StudyForm.Note -> if (existing == null && body.isEmpty()) "Highlight" else "Save note"
             }
+            WpButton(save, { onSave(body) }, enabled = draft.complete && body.length <= 8000, compact = true)
         }
     }
 }
@@ -1263,186 +1377,252 @@ private fun NoteSheet(
 /** Focus: one word at a time at the reader's pace, from where they are; closing returns to where it stopped. */
 @Composable
 private fun FocusReader(
-    client: WordPerchClient, edition: String, blocks: List<BlockDescriptor>, from: Int, texts: MutableMap<String, String>, look: ReaderLook,
-    sentences: Boolean, book: String, chapter: String?, onMode: (ReadMode, Int) -> Unit, onClose: (Int) -> Unit,
+    model: AppModel, client: WordPerchClient, edition: String, bookId: String, blocks: List<BlockDescriptor>, from: Pair<Int, Int>,
+    texts: MutableMap<String, String>, look: ReaderLook, sentences: Boolean, book: String, chapterOf: (String) -> Int?,
+    report: (Int, Int, Int) -> Unit, onPlaying: (Boolean) -> Unit, onMode: (ReadMode) -> Unit,
 ) {
     val c = wp.colors
-    var at by remember { mutableIntStateOf(from) }
-    var word by remember { mutableIntStateOf(0) }
-    var playing by remember { mutableStateOf(true) }
+    var at by remember { mutableIntStateOf(from.first) }
+    var initial by remember { mutableIntStateOf(from.second) }
+    var playing by remember(bookId) { mutableStateOf(false) }
+    var hideControls by remember { mutableStateOf(false) }
+    LaunchedEffect(playing) { hideControls = false }
+    var countdown by remember { mutableStateOf(model.tourNext) }
+    var seek by remember { mutableIntStateOf(0) }
+    val block = blocks.getOrNull(at) ?: return
+    val chapter = chapterOf(block.href)
     val speeds = look.speeds
     val wpm = look.pace
-    val words = produceState<List<String>?>(null, at) {
-        value = null
-        val block = blocks.getOrNull(at) ?: return@produceState
-        val text = texts[block.id] ?: runCatching { client.block(edition, block.id).text }.getOrNull()?.also { texts[block.id] = it }
-        value = text?.split(Regex("\\s+"))?.filter { it.isNotBlank() }.orEmpty()
-    }.value
-    LaunchedEffect(playing, words, wpm) {
-        val list = words ?: return@LaunchedEffect
-        while (playing) {
-            if (word >= list.size) {
-                if (at + 1 >= blocks.size) { playing = false; break }
-                at += 1; word = 0; break
-            }
-            // With a screen reader on, a sentence at a time, so it is read whole rather than word by word.
-            val step = if (sentences) sentenceSpan(list, word) else look.focusWords
-            val w = list.subList(word, (word + step).coerceAtMost(list.size)).last()
-            // Linger on long words and at the ends of sentences, as a reader does, unless the reader turned it off.
-            val bare = w.trimEnd('\'', '"', '’', '”', ')')
-            val pause = if (!look.focusPause) 1.0 else when { bare.endsWith('.') || bare.endsWith('?') || bare.endsWith('!') -> 2.0; bare.endsWith(',') || bare.endsWith(';') -> 1.5; w.length > 8 -> 1.3; else -> 1.0 }
-            kotlinx.coroutines.delay((60_000.0 / wpm * step * pause).toLong())
-            word += step
+    var failed by remember(at) { mutableStateOf(false) }
+    val text = texts[block.id]
+    LaunchedEffect(at, failed) {
+        if (text == null && !failed) runCatching { client.block(edition, block.id).text }
+            .onSuccess { texts[block.id] = it }.onFailure { failed = true; playing = false }
+    }
+    val line = remember(at, text) { text?.let(::FocusLine) }
+    var word by remember(line) { mutableIntStateOf(line?.wordAt(initial - block.start) ?: 0) }
+    fun jump(target: Int, offset: Int = 0) {
+        initial = offset
+        if (at == target) word = line?.wordAt(initial - block.start) ?: 0
+        at = target
+        seek++
+    }
+    val list = line?.words.orEmpty()
+    val n = word.coerceIn(0, list.lastIndex.coerceAtLeast(0))
+    val shownWords = if (sentences) sentenceSpan(list, n) else if (look.focusVoice) 1 else look.focusWords
+    val current = list.subList(n, (n + shownWords).coerceAtMost(list.size)).joinToString(" ")
+    val sentence = if (playing) "" else line?.context(n).orEmpty()
+    fun back() {
+        if (line == null) return
+        if (n < 3 && line.sentenceStart(n) == 0 && at > 0) {
+            val prev = blocks[at - 1]
+            val previous = texts[prev.id]?.let(::FocusLine)
+            jump(at - 1, prev.start + (previous?.start(previous.sentenceStart(previous.words.lastIndex)) ?: 0))
+        } else { word = line.previous(n); seek++ }
+    }
+    fun ahead() {
+        if (line == null) return
+        val next = line.next(n)
+        if (next < list.size) { word = next; seek++ } else if (at < blocks.lastIndex) jump(at + 1)
+    }
+    var started by remember(bookId) { mutableStateOf(false) }
+    LaunchedEffect(at, line, n, playing, seek) {
+        if (line != null && list.isNotEmpty()) {
+            val start = block.start + line.start(n)
+            // Resolving the first visible word can skip whitespace. A preview must not save that change.
+            if (playing || seek != 0) started = true
+            if (started) report(at, start, if (playing) block.start + line.end((n + shownWords - 1).coerceAtMost(list.lastIndex)) else start)
+            onPlaying(playing)
         }
     }
-    val list = words.orEmpty()
-    val n = word.coerceIn(0, (list.size - 1).coerceAtLeast(0))
-    val shownWords = if (sentences) sentenceSpan(list, n) else look.focusWords
-    val current = if (shownWords == 1) list.getOrNull(n).orEmpty() else list.subList(n, (n + shownWords).coerceAtMost(list.size)).joinToString(" ")
-    // Sentence edges, for the paused context line and for swiping a sentence back or ahead.
-    val ends = { w: String -> w.trimEnd('\'', '"', '’', '”', ')').let { it.endsWith('.') || it.endsWith('?') || it.endsWith('!') } }
-    fun sentenceStart(i: Int): Int { var a = i.coerceIn(0, (list.size - 1).coerceAtLeast(0)); while (a > 0 && !ends(list[a - 1])) a--; return a }
-    fun sentenceEnd(i: Int): Int { var b = i.coerceIn(0, (list.size - 1).coerceAtLeast(0)); while (b < list.size - 1 && !ends(list[b])) b++; return b }
-    fun back() { val a = sentenceStart(n); word = if (n - a < 3 && a > 0) sentenceStart(a - 1) else a }
-    fun ahead() { word = (sentenceEnd(n) + 1).coerceAtMost(list.size) }
-    val sentence = remember(list, n) { if (list.isEmpty()) "" else list.subList(sentenceStart(n), sentenceEnd(n) + 1).joinToString(" ").take(220) }
-    val shown = if (blocks.isEmpty()) 0f else ((at + (if (list.isEmpty()) 0f else n.toFloat() / list.size)) / blocks.size).coerceIn(0f, 1f)
-    val glass = wordperch.ui.kit.rememberWpGlass()
-    BoxWithConstraints(Modifier.fillMaxSize().background(c.canvas)
-        .pointerInput(list) {
-            var dx = 0f
-            detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = { if (dx < -60f) ahead() else if (dx > 60f) back() }) { _, d -> dx += d }
+    FocusClock(line, playing, look, sentences, model.platform.speaker, seek, { word }, { word = it }) {
+        val next = blocks.getOrNull(at + 1)
+        when {
+            next == null -> { playing = false; word = 0.coerceAtLeast(list.lastIndex) }
+            next.href != block.href && chapter != null && chapterOf(next.href) != chapter -> { playing = false; countdown = true }
+            else -> jump(at + 1)
         }
-        .pointerInput(Unit) { detectTapGestures { playing = !playing } }) {
+    }
+    var paceHint by remember { mutableStateOf(false) }
+    LaunchedEffect(paceHint, wpm) { if (paceHint) { delay(1200); paceHint = false } }
+    // A callable reference can compare equal to the one captured before the block loaded.
+    // Keys, swipes and visible buttons must all operate on the same current source position.
+    val transport = remember(line, at, n, playing) {
+        Transport(playing, { failed = false; playing = !playing }, { back() }, { ahead() })
+    }
+    val currentTransport by androidx.compose.runtime.rememberUpdatedState(transport)
+    PlaybackKeys(model, transport.onPlay, transport.onBack, transport.onAhead)
+    val axis = remember(blocks) { ReadingAxis(blocks.map { it.end - it.start }) }
+    val shown = axis.fraction(at, line?.start(n) ?: (initial - block.start))
+    // Look ahead without moving the real cursor, starting the clock or recording a read range.
+    var preview by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    val pending = preview?.let { blocks.getOrNull(it.first) }
+    LaunchedEffect(pending) {
+        if (pending == null || pending.id in texts) return@LaunchedEffect
+        delay(180) // Don't fetch every block passed during a fast swipe.
+        runCatching { client.block(edition, pending.id).text }.onSuccess { texts[pending.id] = it }
+    }
+    val sample = pending?.let { texts[it.id] }
+    val excerpt = remember(sample) { sample?.let(::FocusLine) }
+    val peek = preview?.let { (_, offset) ->
+        excerpt?.let { it.sample(it.wordAt(offset), shownWords) } ?: "…"
+    } ?: if (line == null) "…" else current
+    val remaining = remember(block.href, blocks) { blocks.lastOrNull { it.href == block.href }?.end ?: block.end }
+    val minutes = kotlin.math.ceil((remaining - block.start - (line?.start(n) ?: 0)).coerceAtLeast(0) / (wpm * 6f)).toInt().coerceAtLeast(1)
+    val glass = wordperch.ui.kit.rememberWpGlass()
+    BoxWithConstraints(Modifier.fillMaxSize().readerKeyboard().background(c.canvas)
+        .pointerInput(speeds) {
+            var dx = 0f
+            var dy = 0f
+            var edge = false
+            var speedIndex = 0
+            run {
+                detectDragGestures(onDragStart = {
+                    dx = 0f; dy = 0f
+                    edge = it.x >= size.width - 60.dp.toPx()
+                    speedIndex = speeds.indexOf(look.pace)
+                }, onDragEnd = {
+                    if (kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
+                        if (dx < -48.dp.toPx()) currentTransport.onAhead() else if (dx > 48.dp.toPx()) currentTransport.onBack()
+                    }
+                }) { change, d ->
+                    change.consume()
+                    dx += d.x; dy += d.y
+                    if (edge && kotlin.math.abs(dy) > maxOf(20.dp.toPx(), kotlin.math.abs(dx))) {
+                        val i = (speedIndex - (dy / 42.dp.toPx()).roundToInt()).coerceIn(speeds.indices)
+                        look.pace(speeds[i]); paceHint = true
+                    }
+                }
+            }
+        }
+        .pointerInput(failed) { detectTapGestures {
+            if (hideControls) hideControls = false
+            else { failed = false; playing = !playing }
+        } }) {
         // A short screen: a phone on its side, where the paused sentence would crowd the word.
         val landscape = maxWidth > maxHeight && maxHeight < 560.dp
         // The anchor: one fixed point the word's focus letter always sits on, a little above the middle in portrait.
-        val anchor = androidx.compose.ui.BiasAlignment(0f, if (landscape) -0.08f else -0.14f)
+        val anchor = androidx.compose.ui.BiasAlignment(0f, if (landscape) -0.18f else if (maxHeight < 720.dp) -0.23f else -0.14f)
         val base = when { wp.isPhone && !landscape -> 48f; wp.isPhone -> 52f; else -> 64f }
         Box(Modifier.fillMaxSize().wpGlassSource(glass).background(c.canvas)) {
-        if (sentences) {
-            Column(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 24.dp)) {
-                WpText(current, 26f, c.text1, Modifier.fillMaxWidth().semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
-                    book = true, align = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 1.45f)
-            }
-        } else {
-            // Ticks, word slot and ticks are all fixed heights, so nothing that changes can move the word.
-            Column(Modifier.align(anchor).fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.width(2.dp).height(18.dp).background(c.text4))
-                Box(Modifier.fillMaxWidth().height((base * 1.5f).dp), contentAlignment = Alignment.Center) {
-                    if (look.focusWords > 1) WpText(current, base * 0.75f, c.text1, Modifier.fillMaxWidth(), weight = FontWeight.Medium, maxLines = 1,
-                        align = androidx.compose.ui.text.style.TextAlign.Center)
-                    else PinnedWord(current, base)
+            if (sentences) {
+                Column(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 24.dp)) {
+                    WpText(peek, 26f, c.text1, Modifier.fillMaxWidth().semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+                        book = true, align = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 1.45f)
                 }
-                Box(Modifier.width(2.dp).height(18.dp).background(c.text4))
+            } else {
+                // Ticks, word slot and ticks are all fixed heights, so nothing that changes can move the word.
+                Column(Modifier.align(anchor).fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.width(2.dp).height(18.dp).background(c.text4))
+                    Box(Modifier.fillMaxWidth().height((base * 1.5f).dp), contentAlignment = Alignment.Center) {
+                        PinnedWord(peek, if (shownWords > 1) base * 0.75f else base, look.focusSerif, phrase = shownWords > 1)
+                    }
+                    Box(Modifier.width(2.dp).height(18.dp).background(c.text4))
+                }
             }
-        }
         }
         // Paused: the shared control layer fades in around the word, which stays put, with the sentence for context.
-        androidx.compose.animation.AnimatedVisibility(!playing, Modifier.fillMaxSize(),
-            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
-            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160))) {
+        if (paceHint && playing) WpText("$wpm wpm", 17f, c.text2, Modifier.align(Alignment.TopCenter).padding(top = 22.dp))
+        androidx.compose.animation.AnimatedVisibility(!playing && !countdown && !hideControls, Modifier.fillMaxSize(),
+            enter = androidx.compose.animation.EnterTransition.None,
+            exit = if (wp.reduceMotion) androidx.compose.animation.ExitTransition.None else
+                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(wordperch.ui.tokens.Motion.EXIT))) {
             androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalGlass provides glass) {
-                ReaderControlLayer(ReadMode.FOCUS, book, chapter, onBack = { onClose(at) }, onMode = { m -> if (m != ReadMode.FOCUS) onMode(m, at) },
-                    fraction = shown, ticks = emptyList(), leftLabel = "${(shown * 100).toInt()}% of the book", rightLabel = null,
-                    onScrub = { f -> at = (f * blocks.size).toInt().coerceIn(0, (blocks.size - 1).coerceAtLeast(0)); word = 0 },
-                    settings = focusMenu(look),
-                    transport = Transport(playing, { playing = !playing }, ::back, ::ahead),
-                    speed = "$wpm wpm", onSpeed = { look.pace(speeds.getOrElse(speeds.indexOf(wpm) + 1) { speeds[0] }) },
-                    context = sentence.takeIf { !sentences }, dim = false)
+                ReaderControlLayer(model, ReadMode.FOCUS, book, chapter?.let { "Chapter $it" }, onBack = { model.back() },
+                    onMode = { m -> if (m != ReadMode.FOCUS) onMode(m) },
+                    fraction = shown, ticks = emptyList(), leftLabel = "${(shown * 100).toInt()}% read", rightLabel = "$minutes min left in chapter",
+                    target = SeekTarget(
+                        label = { f ->
+                            val ch = axis.locate(f)?.let { chapterOf(blocks[it.first].href) }
+                            if (ch == null) percent(f) else "Ch. $ch · " + percent(f)
+                        },
+                        move = { f -> axis.locate(f)?.let { (i, delta) -> jump(i, blocks[i].start + delta) } },
+                        preview = { preview = it?.let(axis::locate) },
+                    ),
+                    settings = focusMenu(look, model.platform.speaker != null && !sentences),
+                    note = if (failed) "Couldn’t load this passage. Press Play to retry." else null,
+                    transport = transport,
+                    pace = PaceSteps(speeds.map { "$it wpm" }, speeds.indexOf(wpm).coerceAtLeast(0)) { look.pace(speeds[it]) },
+                    context = sentence.takeIf { !sentences }, onHide = { hideControls = true }, dim = false)
             }
         }
+        if (countdown) NextChapter(model, bookId, book, chapter,
+            onNext = {
+                countdown = false
+                val target = (at + 1..blocks.lastIndex).firstOrNull { blocks[it].href != block.href }
+                if (target != null) { jump(target); playing = true }
+            }, onStay = { countdown = false; word = n })
         // How far through: one gold hairline at the bottom edge, the only thing besides the word while it plays.
-        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp).background(c.fill2)) {
+        if (playing) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp).background(c.fill2)) {
             Box(Modifier.fillMaxWidth(shown).height(2.dp).background(c.position))
         }
     }
 }
 
-/**
- * One word with its focus letter on the centre line: the letters before it end there and the letters after start
- * there, so the eye never moves. A word too long for its half shrinks to fit rather than overflowing.
- */
 @Composable
-internal fun PinnedWord(word: String, base: Float) {
-    val c = wp.colors
-    val pivot = when (word.length) { 0, 1 -> 0; in 2..5 -> 1; in 6..9 -> 2; in 10..13 -> 3; else -> 4 }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Inter's average letter is about 0.6 of its size; size each half so its longer side fits.
-        val side = maxOf(pivot, word.length - pivot - 1) + 0.5f
-        val size = minOf(base, maxWidth.value / 2f / (side * 0.6f))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { WpText(word.take(pivot), size, c.text1, weight = FontWeight.Medium, maxLines = 1) }
-            WpText(word.drop(pivot).take(1), size, c.position, weight = FontWeight.Medium, maxLines = 1)
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { WpText(word.drop(pivot + 1), size, c.text1, weight = FontWeight.Medium, maxLines = 1) }
-        }
-    }
-}
-
-@Composable
-private fun FocusRound(icon: WpIcon, label: String, size: Int, primary: Boolean = false, onClick: () -> Unit) {
-    val c = wp.colors
-    val i = rememberInteraction()
-    Box(Modifier.size(size.dp).clip(CircleShape).background(if (primary) c.text1 else c.fill2)
-        .semantics { contentDescription = label }.wpTap(i, onClick), contentAlignment = Alignment.Center) {
-        WpIconView(icon, if (primary) 30f else 22f, if (primary) c.canvas else c.text1)
-    }
-}
-
-@Composable
-private fun ContentsSheet(
+private fun ColumnScope.ContentsList(
     map: BookMap, current: SectionInfo?, bookmarks: List<ReaderBookmark>, onBookmark: (ReaderBookmark) -> Unit, onRemove: (ReaderBookmark) -> Unit,
     onPick: (SectionInfo) -> Unit,
 ) {
     val c = wp.colors
-    var tab by remember { mutableStateOf("contents") }
-    WpSheet("Contents", Modifier.then(if (wp.isPhone) Modifier.fillMaxWidth().fillMaxHeight(0.7f) else Modifier.width(380.dp).heightIn(max = 560.dp))) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            WpChip("Chapters", tab == "contents", { tab = "contents" })
-            WpChip("Bookmarks", tab == "bookmarks", { tab = "bookmarks" }, count = bookmarks.size.takeIf { it > 0 })
-        }
-        if (tab == "bookmarks") {
-            if (bookmarks.isEmpty()) {
-                WpText("No bookmarks yet. Tap the bookmark at the top of a page to keep your place there.", 15f, c.text3, lineHeight = 1.4f)
-                return@WpSheet
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("contents") }
+    // Reserve the same viewport for both tabs. Keep each list at its own scroll position.
+    val chapter = map.chapters.indexOfFirst { it.href == current?.href }.coerceAtLeast(0)
+    val chapters = rememberLazyListState(initialFirstVisibleItemIndex = (chapter - 1).coerceAtLeast(0))
+    val marks = rememberLazyListState()
+    val viewport = Modifier.fillMaxWidth().weight(1f, fill = false)
+        .height((map.chapters.size.coerceIn(4, 14) * 52).dp)
+    val saved = if (bookmarks.isEmpty()) "Bookmarks" else "Bookmarks (${bookmarks.size})"
+    WpSegmented(listOf("Chapters", saved), if (tab == "contents") 0 else 1,
+        { tab = if (it == 0) "contents" else "bookmarks" }, Modifier.fillMaxWidth())
+    if (wp.isPhone) Spacer(Modifier.height(12.dp))
+    if (tab == "bookmarks") {
+        if (bookmarks.isEmpty()) {
+            Column(viewport.verticalScroll(rememberScrollState()).padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
+                WpIconView(WpIcons.bookmark, 26f, c.text2)
+                WpText("No bookmarks yet", 18f, c.text1, weight = FontWeight.SemiBold)
+                WpText("Choose “Bookmark this page” from the More menu while reading.", 15f, c.text2,
+                    lineHeight = 1.4f, align = TextAlign.Center)
             }
-            LazyColumn(Modifier.fillMaxWidth()) {
-                items(bookmarks, key = { it.id }) { b ->
-                    val i = rememberInteraction()
-                    Row(Modifier.fillMaxWidth().wpTap(i, { onBookmark(b) }, role = Role.Button).clip(RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            WpText(b.chapter?.let { "Chapter $it" } ?: "Bookmark", 15f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
-                            WpText(b.excerpt, 14f, c.text3, book = true, maxLines = 2)
-                        }
-                        WpIconButton(WpIcons.x, "Remove bookmark", { onRemove(b) })
-                    }
-                }
-            }
-            return@WpSheet
+            return
         }
-        if (map.chapters.isEmpty()) {
-            WpText("This book has no chapter list.", 15f, c.text3)
-            return@WpSheet
-        }
-        LazyColumn(Modifier.fillMaxWidth()) {
-            items(map.chapters, key = { it.href }) { s ->
+        LazyColumn(viewport.pageScrollEdges(marks), state = marks) {
+            items(bookmarks, key = { it.id }) { b ->
                 val i = rememberInteraction()
-                val on = s.href == current?.href
-                Row(
-                    Modifier.fillMaxWidth().height(52.dp).wpTap(i, { onPick(s) }, role = Role.Button).clip(RoundedCornerShape(12.dp))
-                        .background(if (on) c.glassControl else Color.Transparent).padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    WpText("Chapter ${s.chapter}", 16f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
-                    Spacer(Modifier.weight(1f))
-                    // Gold marks the reader's place, here as everywhere.
-                    if (on) {
-                        Box(Modifier.padding(end = 8.dp).width(14.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(c.position))
-                        WpText("You're here", 13f, c.text2, Modifier.padding(end = 10.dp), maxLines = 1)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f).wpTap(i, { onBookmark(b) }, role = Role.Button), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        WpText(b.chapter?.let { "Chapter $it" } ?: "Bookmark", 15f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                        WpText(b.excerpt, 14f, c.text3, book = true, maxLines = 2)
                     }
-                    if (s.minutes > 0) WpText("${s.minutes} min", 13f, c.text4, maxLines = 1)
+                    WpIconButton(WpIcons.x, "Remove bookmark", { onRemove(b) })
                 }
+            }
+        }
+        return
+    }
+    if (map.chapters.isEmpty()) {
+        WpText("This book has no chapter list.", 15f, c.text3)
+        return
+    }
+    LazyColumn(viewport.pageScrollEdges(chapters), state = chapters) {
+        items(map.chapters, key = { it.href }) { s ->
+            val i = rememberInteraction()
+            val on = s.href == current?.href
+            Row(
+                Modifier.fillMaxWidth().height(52.dp).wpTap(i, { onPick(s) }, role = Role.Button).clip(RoundedCornerShape(12.dp))
+                    .background(if (on) c.glassControl else Color.Transparent).padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                WpText("Chapter ${s.chapter}", 16f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                Spacer(Modifier.weight(1f))
+                // Gold marks the reader's place, here as everywhere.
+                if (on) {
+                    Box(Modifier.padding(end = 8.dp).width(14.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(c.position))
+                    WpText("You're here", 13f, c.text2, Modifier.padding(end = 10.dp), maxLines = 1)
+                }
+                if (s.minutes > 0) WpText("${s.minutes} min", 13f, c.text4, maxLines = 1)
             }
         }
     }
@@ -1568,36 +1748,38 @@ private fun BlockText(
 /** Listen inside the reader: the chapter the reader is in, from their paragraph; closing returns to where it stopped. */
 @Composable
 private fun ReaderListen(
-    model: AppModel, client: WordPerchClient, edition: String, bookId: String, title: String, blocks: List<BlockDescriptor>, from: Int,
-    texts: MutableMap<String, String>, chapterOf: (String) -> String?, onFocus: () -> Unit, onClose: (Int) -> Unit,
+    model: AppModel, client: WordPerchClient, edition: String, bookId: String, title: String, blocks: List<BlockDescriptor>,
+    from: Pair<Int, Int>, texts: MutableMap<String, String>, chapterOf: (String) -> Int?,
+    onPosition: (Int, Int, Int) -> Unit, onPlaying: (Boolean) -> Unit, onFocus: () -> Unit, onClose: () -> Unit,
 ) {
-    var href by remember { mutableStateOf(blocks.getOrNull(from)?.href) }
-    var startBlock by remember { mutableIntStateOf(from) }
-    // Each paragraph of the chapter, with the block it is in.
-    val loaded by produceState<Pair<ListenChapter, List<Int>>?>(null, href) {
-        val h = href ?: return@produceState
-        val mine = blocks.withIndex().filter { it.value.href == h }
-        val paras = ArrayList<String>(); val owners = ArrayList<Int>()
-        var start = 0
-        for ((i, b) in mine) {
-            val text = texts[b.id] ?: runCatching { client.block(edition, b.id).text }.getOrNull()?.also { texts[b.id] = it } ?: continue
-            if (i == startBlock) start = paras.size
-            for (p in paragraphs(b, text)) { paras.add(p.text); owners.add(i) }
+    var start by remember { mutableStateOf(from) }
+    val href = blocks.getOrNull(start.first)?.href ?: return
+    val next = remember(href) { (start.first + 1..blocks.lastIndex).firstOrNull { blocks[it].href != href } }
+    val loaded by produceState<Pair<ListenChapter, List<Pair<Int, Int>>>?>(null, href) {
+        value = null
+        val paras = ArrayList<String>()
+        val owners = ArrayList<Pair<Int, Int>>()
+        for ((i, b) in blocks.withIndex()) {
+            if (b.href != href) continue
+            val text = texts[b.id] ?: runCatching { client.block(edition, b.id).text }.getOrNull()?.also { texts[b.id] = it }
+            if (text == null) {
+                model.notice = "Couldn’t load this chapter. Try again from the page."
+                onClose()
+                return@produceState
+            }
+            for (p in paragraphs(b, text)) { paras.add(p.text); owners.add(i to p.start) }
         }
-        value = ListenChapter(h, chapterOf(h), paras, start.coerceAtMost((paras.size - 1).coerceAtLeast(0))) to owners
+        val p = owners.indexOfLast { it.second <= start.second }.coerceAtLeast(0)
+        val offset = (start.second - (owners.getOrNull(p)?.second ?: 0)).coerceAtLeast(0)
+        value = ListenChapter(href, chapterOf(href)?.let { "Chapter $it" }, paras, p, offset) to owners
     }
-    var reached by remember { mutableIntStateOf(from) }
     ListenPlayer(model, bookId, title, loaded?.first,
-        onAt = { p -> loaded?.second?.getOrNull(p)?.let { reached = it } },
-        onNext = {
-            val next = blocks.indexOfFirst { b -> b.href != href && blocks.indexOf(b) > reached }
-            if (next < 0) false else { startBlock = next; reached = next; href = blocks[next].href; true }
-        },
-        onFocus = { onClose(reached); onFocus() },
-        onClose = { onClose(reached) })
+        onAt = { p, a, b -> loaded?.second?.getOrNull(p)?.let { (i, base) -> onPosition(i, base + a, base + b) } },
+        hasNext = next != null, onPlaying = onPlaying,
+        onNext = { if (next == null) false else { start = next to blocks[next].start; true } },
+        onFocus = onFocus, onClose = onClose)
 }
 
-/** Whether a word ends a sentence. */
 internal fun endsSentence(w: String): Boolean = w.trimEnd('\'', '"', '’', '”', ')').let { it.endsWith('.') || it.endsWith('?') || it.endsWith('!') }
 
 /** How many words from [from] to the end of its sentence, at most 60: Focus's step when a screen reader reads it. */
@@ -1612,9 +1794,7 @@ internal fun sentenceSpan(list: List<String>, from: Int): Int {
 @Composable
 private fun BookLookNote(look: ReaderLook) {
     val c = wp.colors
-    WpText(if (look.ownLook) "This book has its own look on this device." else "Changes here apply to this book. Reading in Settings sets every other book.",
-        13f, c.text3, lineHeight = 1.4f)
-    if (look.ownLook) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         WpButton("Use for every book", look::useForEveryBook, kind = ButtonKind.SECONDARY, compact = true)
         WpButton("Use default", look::useDefault, kind = ButtonKind.SECONDARY, compact = true)
     }
@@ -1640,7 +1820,7 @@ private fun NotePopover(note: OpenNote, close: () -> Unit) {
         val gap = with(density) { 28.dp.toPx() }
         // Below the number when there's room, otherwise above it.
         val below = y < height * 0.6f
-        val card = Modifier.padding(horizontal = 20.dp).widthIn(max = 460.dp).fillMaxWidth()
+        val card = Modifier.padding(horizontal = 20.dp).widthIn(max = 460.dp).fillMaxWidth().pullToDismiss(close)
             .clip(RoundedCornerShape(18.dp)).background(c.raised).border(1.dp, c.hairline, RoundedCornerShape(18.dp))
             .pointerInput(Unit) { detectTapGestures { } }
             .focusRequester(focus).focusable()

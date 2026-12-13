@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Desktop-only qualification. All launches start a new disposable reader, never the Playground.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$root"
+tools/dev/gradlew --console=plain -PwordperchApproval=true :apps:web-kmp:verifyWebDistribution
+tools/dev/gradlew --console=plain :apps:web-kmp:verifyWebDistribution :apps:connector:test :apps:connector:installDist :services:server:distZip
+target="$root/apps/connector/build/reader-preview"
+mkdir -p "$target"
+nix build --out-link "$target/python" --impure --expr 'let pkgs = (builtins.getFlake "nixpkgs").legacyPackages.${builtins.currentSystem}; in pkgs.python3.withPackages (ps: [ps.playwright])'
+nix build --out-link "$target/jdk" nixpkgs#jdk17
+nix build --out-link "$target/keyring" nixpkgs#libsecret
+for mode in highlight practice chatgpt notes-practice notes-chatgpt; do
+    path="$target/wordperch-$mode"
+    if [[ $mode == notes-practice ]]; then
+        title="WordPerch Notes Model Practice"
+        comment="Choose between simulated models for a sample note"
+    elif [[ $mode == notes-chatgpt ]]; then
+        title="WordPerch Notes with ChatGPT"
+        comment="Review one fictional highlight before using your ChatGPT plan"
+    elif [[ $mode == highlight ]]; then
+        title="WordPerch Notes Practice"
+        comment="Explain a sample highlight on this computer without signing in"
+    elif [[ $mode == practice ]]; then
+        title="WordPerch Explain Practice"
+        comment="Review a sample request without signing in"
+    else
+        title="WordPerch Explain Preview"
+        comment="Try one fictional passage using your ChatGPT plan"
+    fi
+    {
+        printf '#!%s\n' "$(command -v bash)"
+        printf 'cd %q || exit 1\n' "$root"
+        printf 'unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS JDK_JAVA_OPTIONS CLASSPATH\n'
+        printf 'export PATH=%q:%q:$PATH\n' "$target/jdk/bin" "$target/keyring/bin"
+        printf '%q -I tools/dev/reader_approval.py --%s || notify-send "WordPerch" "Preview ended early. Check connected apps if you granted access."\n' "$target/python/bin/python3" "$mode"
+    } >"$path"
+    chmod 755 "$path"
+    cat >"$path.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=$title
+Comment=$comment
+Exec="$path"
+Icon=$root/apps/web-kmp/src/wasmJsMain/resources/brand/app-512.png
+Terminal=false
+Categories=Education;Literature;
+DESKTOP
+    chmod 755 "$path.desktop"
+    echo "$path.desktop"
+done

@@ -1,0 +1,767 @@
+#!/usr/bin/env python3
+"""Opt-in live qualification of WordPerch's existing local Codex App Server voice client.
+
+The personal microphone is available only in the explicit interactive mode after a click.
+The only allowed action is a single bookmark on a new synthetic reader's disposable book.
+"""
+from contextlib import contextmanager
+from pathlib import Path
+from threading import Thread
+from urllib.parse import urlsplit
+import base64
+import json
+import os
+import queue
+import re
+import resource
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools/dev'))
+sys.path.insert(0, str(ROOT / 'tests/integration'))
+from codex_voice_check import sandbox, require
+import intelligence_demo as demo
+
+SAY = "Please add a bookmark here."
+VERIFIED = "Your bookmark is saved."
+PREFIX = "thread/realtime/"
+
+
+def realtime_start(thread, offer):
+    """Single-command voice overlay. Include neither reader content nor a predicted result."""
+    return {
+        "threadId":thread, "version":"v3", "outputModality":"audio",
+        "includeStartupContext":False, "clientManagedHandoffs":True, "delegationAckFiller":False,
+        "flushTranscriptTailOnSessionEnd":False, "backendReasoningStatus":False,
+        "prompt":"You are the voice of the WordPerch reader. The reader speaks English. "
+                 "Hand the reader's complete request to the client. WordPerch alone performs the action. "
+                 "Stay silent until the client supplies the result. Speak only the exact supplied sentence, once. "
+                 "Preserve its wording and noun. End the turn immediately. "
+                 "No greeting, progress report, handoff announcement, extra details or follow-up question.",
+        "transport":{"type":"webrtc","sdp":offer},
+    }
+
+
+def report(message):
+    print(message, flush=True)
+
+
+class UnverifiedReply(RuntimeError):
+    """The server confirmed the write, but the spoken acknowledgment was ambiguous."""
+
+
+class VoiceStopped(RuntimeError):
+    """The reader cancelled the preview before the next operation."""
+
+
+def check_active(cancelled):
+    if cancelled and cancelled():
+        raise VoiceStopped("Voice stopped")
+
+
+class Client:
+    def __init__(self, online):
+        cmd = sandbox()
+        # Same digest-checked executable and empty private tmpfs as the offline test.
+        # Expose DNS, public roots and networking for Codex's own managed sign-in and transport.
+        pos = cmd.index("--clearenv")
+        if online:
+            cmd[pos:pos] = ["--share-net", "--ro-bind", "/etc/hosts", "/etc/hosts",
+                        "--ro-bind", "/etc/resolv.conf", "/etc/resolv.conf",
+                        "--ro-bind", "/etc/ssl/certs/ca-certificates.crt", "/etc/ssl/certs/ca-certificates.crt"]
+        cmd += ["app-server", "--listen", "stdio://", "--disable", "shell_tool",
+                "-c", 'web_search="disabled"', "-c", 'cli_auth_credentials_store="file"',
+                "-c", 'analytics.enabled=false']
+        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.events = queue.Queue(512)
+        self.backlog = []
+        self.number = 0
+        self.login_id = self.thread_id = None
+        self.login_requested = self.login_completed = self.logged_in = self.active = False
+        Thread(target=self._read, daemon=True).start()
+
+    def _read(self):
+        try:
+            while True:
+                raw = self.p.stdout.readline(1048577)
+                if not raw or len(raw) > 1048576:
+                    break
+                self.events.put(json.loads(raw), timeout=3)
+        except Exception:
+            pass
+        finally:
+            self.events.put(None)
+
+    def send(self, packet):
+        self.p.stdin.write(json.dumps(packet).encode() + b"\n")
+        self.p.stdin.flush()
+
+    def wait(self, match, timeout, cancelled=None):
+        check_active(cancelled)
+        end = time.monotonic() + timeout
+        for i, event in enumerate(self.backlog):
+            if match(event):
+                return self.backlog.pop(i)
+        while True:
+            check_active(cancelled)
+            remaining = end - time.monotonic()
+            if remaining <= 0:
+                raise RuntimeError("App Server timed out")
+            try:
+                event = self.events.get(timeout=min(.2, remaining) if cancelled else remaining)
+            except queue.Empty:
+                continue
+            require(event, "App Server exited")
+            method = event.get("method", "")
+            if method and "id" in event:
+                self.send({"id":event["id"], "error":{"code":-32601, "message":"No tools allowed"}})
+                raise RuntimeError("Unexpected tool request denied")
+            if match(event):
+                return event
+            if method == PREFIX + "error":
+                self.fail(event.get("params", {}))
+            if method in (PREFIX + "sdp", "account/login/completed", PREFIX + "closed"):
+                require(len(self.backlog) < 8, "Too many lifecycle events")
+                self.backlog.append(event)
+
+    @staticmethod
+    def fail(error):
+        # Never log raw provider diagnostics, account IDs, URLs, prompts or credentials.
+        text = json.dumps(error).lower()
+        markers = [x for x in ("quota", "rate limit", "unauthorized", "timeout", "403", "401", "429",
+            "400", "500", "502", "503", "unsupported", "not supported", "invalid", "tls", "permission",
+            "unavailable", "experimental", "entitlement", "sign in", "connection", "configuration") if x in text]
+        raise RuntimeError("App Server refused operation (" + ", ".join(markers or ["unclassified"]) + ")")
+
+    def call(self, method, params, timeout=15, cancelled=None):
+        check_active(cancelled)
+        self.number += 1
+        self.send({"method":method, "params":params, "id":self.number})
+        reply = self.wait(lambda event: event.get("id") == self.number and "method" not in event, timeout, cancelled)
+        if "error" in reply:
+            self.fail(reply["error"])
+        return reply["result"]
+
+    def account(self):
+        return self.call("account/read", {"refreshToken": False})["account"]
+
+    def initialize(self):
+        self.call("initialize", {"clientInfo":{"name":"wordperch", "title":"WordPerch", "version":"2.0.0"},
+                                 "capabilities":{"experimentalApi":True}})
+        self.send({"method":"initialized"})
+        require(self.account() is None, "Refused an inherited account")
+        report("Isolated Codex App Server ready. Empty account verified.")
+
+    def login(self, cancelled):
+        check_active(cancelled)
+        self.login_requested = True
+        # Prefer the provider's hosted completion page. The local success page
+        # can include identity claims in its URL. Never inspect either callback.
+        grant = self.call("account/login/start", {"type":"chatgpt", "useHostedLoginSuccessPage":True})
+        require(grant.get("type") == "chatgpt" and grant.get("loginId"), "ChatGPT browser sign-in required")
+        self.login_id = grant["loginId"]
+        check_active(cancelled)
+        url = grant["authUrl"]
+        parsed = urlsplit(url)
+        require(parsed.scheme == "https" and parsed.netloc in ("auth.openai.com","chatgpt.com"),
+                "Unexpected managed sign-in destination")
+        subprocess.Popen(["xdg-open",url], stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        report("Complete the official ChatGPT sign-in in your desktop browser.")
+        event = self.wait(lambda e:e.get("method") == "account/login/completed" and
+                          e["params"].get("loginId") == self.login_id, 280, cancelled)
+        require(event["params"].get("success") is True, "Login cancelled or unsuccessful")
+        self.login_completed = True
+        check_active(cancelled)
+        require((self.account() or {}).get("type") == "chatgpt", "ChatGPT account required")
+        check_active(cancelled)
+        self.logged_in = True
+        report("Managed ChatGPT subscription sign-in confirmed.")
+
+    def start(self, offer, cancelled):
+        require(self.logged_in, "No managed account")
+        thread = self.call("thread/start", {"ephemeral":True, "cwd":"/work", "approvalPolicy":"never",
+            "sandbox":"read-only", "allowProviderModelFallback":False, "dynamicTools":[], "useSearchMcp":False,
+            "baseInstructions":"No tools. No file access. Await verified WordPerch results."}, 30, cancelled)
+        self.thread_id = thread["thread"]["id"]
+        check_active(cancelled)
+        report("Ephemeral thread started. Requesting v3 WebRTC audio.")
+        # The request may have reached Codex even if the user stops before its reply.
+        self.active = True
+        self.call(PREFIX + "start", realtime_start(self.thread_id, offer), 30, cancelled)
+        answer = self.wait(lambda e:e.get("method")==PREFIX+"sdp" and
+                           e["params"].get("threadId")==self.thread_id, 25, cancelled)["params"]["sdp"]
+        require(len(answer)<65536 and "m=audio " in answer and "m=video " not in answer, "Unexpected answer")
+        report("Codex accepted the v3 voice session and returned an audio answer.")
+        return answer
+
+    def speak(self):
+        self.call(PREFIX+"appendSpeech", {"threadId":self.thread_id,"text":VERIFIED})
+
+    def usage(self):
+        # Account-wide figures are irrelevant. Only the ephemeral thread may be inspected.
+        try:
+            response = self.call("account/usage/read", {"threadId": self.thread_id}, 6)
+            usage = response.get("threadUsage") or {}
+            amount = usage.get("estimatedUsageCreditsMicros")
+            if type(amount) is int and amount > 0:
+                report("Thread usage estimate in millionths of a credit " + str(amount))
+                return
+        except Exception:
+            pass
+        report("No positive thread estimate. Actual plan cost unknown.")
+
+    def close(self):
+        stopped = not self.active
+        try:
+            if self.active:
+                try:
+                    self.call(PREFIX+"stop", {"threadId":self.thread_id}, 6)
+                    stopped = True
+                    report("Realtime stop acknowledged.")
+                    self.usage()
+                except Exception:
+                    report("Realtime stop unconfirmed. Closing isolated process.")
+            self.logged_in = False
+            if self.login_requested:
+                cancelled = self.login_completed
+                if self.login_id and not self.login_completed:
+                    try:
+                        result = self.call("account/login/cancel", {"loginId":self.login_id}, 4)
+                        cancelled = result.get("status") == "canceled"
+                    except Exception:
+                        report("Pending sign-in cancellation unconfirmed.")
+                # Also log out if completion raced cancellation. Never infer successful
+                # revocation from removal of the temporary profile alone.
+                self.call("account/logout", {}, 12)
+                require(self.account() is None, "Local logout unconfirmed")
+                require(cancelled, "Sign-in cancellation unconfirmed")
+                report("Managed logout acknowledged. App Server account is empty.")
+            require(stopped, "Realtime stop unconfirmed")
+        finally:
+            try:
+                self.p.stdin.close()
+            except OSError:
+                pass
+            try:
+                self.p.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self.p.kill()
+                self.p.wait()
+
+
+@contextmanager
+def library(voice=False, *, paired=False, highlight=False, notes=False, after_disable=None):
+    require(sum((voice, paired, highlight, notes)) <= 1, "Keep voice, practice and plan trials separate")
+    with tempfile.TemporaryDirectory() as folder, demo.ThreadingHTTPServer(("127.0.0.1",0),demo.Books) as books:
+        tmp = Path(folder)
+        if voice or highlight or notes:
+            books.epub = demo.sample_publication()
+        Thread(target=books.serve_forever,daemon=True).start()
+        with socket.socket() as free:
+            free.bind(("127.0.0.1",0))
+            port = free.getsockname()[1]
+        server = demo.binary(tmp, "services/server", "wordperch")
+        env = dict(HOME=folder, PATH=os.environ["PATH"], LANG="C.UTF-8",
+            WORDPERCH_STATE_DIR=str(tmp/"db"), WORDPERCH_ASSETS_DIR=str(tmp/"assets"),
+            WORDPERCH_PLUGINS_DIR=str(tmp/"plugins"), WORDPERCH_KEY_FILE=str(tmp/"key"),
+            WORDPERCH_WEB_DIR=str(ROOT/"apps/web-kmp/build"/("voiceLab" if voice else "")/"dist/wasmJs/productionExecutable"),
+            WORDPERCH_BIND_ADDRESS="127.0.0.1", WORDPERCH_PORT=str(port), WORDPERCH_LOCAL_PORT=str(port),
+            WORDPERCH_ALLOW_READER_ADMISSION="true", WORDPERCH_ALLOW_PRIVATE_HTTP="true",
+            WORDPERCH_KAVITA_URL="http://127.0.0.1:%d"%books.server_port)
+        if voice:
+            env.update(WORDPERCH_VOICE_TRIAL="1")
+        if highlight:
+            require(not voice and not paired, "Highlight practice must use a separate installation")
+            env.update(WORDPERCH_CONNECTOR_DEMO="1", WORDPERCH_HIGHLIGHT_PRACTICE="1")
+        if notes:
+            env.update(WORDPERCH_CONNECTOR_DEMO="1", WORDPERCH_NOTES_TRIAL="1")
+        if paired:
+            env.update(WORDPERCH_CONNECTOR_DEMO="1", WORDPERCH_PLAN_TRIAL="1")
+        def admin(action):
+            return subprocess.check_output([server,"admin",action],env=env,stderr=subprocess.DEVNULL,text=True).strip()
+        admin("init-key")
+        owner = admin("claim")
+        wp = demo.WordPerch(port)
+        wp.origin = "http://127.0.0.1:%d"%port
+        process = subprocess.Popen([server],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        try:
+            demo.wait_for_server(wp,process)
+            wp.request("setup/claim",body=dict(code=owner,name="Trial"),status=201)
+            _, reader = wp.request("auth/kavita",body={"key":"synthetic-reader"})
+            def open_book(book):
+                return wp.request(f"books/{book}/prepare", method="POST", session=reader)[0]
+            book = demo.synthetic_reading(tmp/"db", note_trial=notes,
+                                          open_book=open_book if voice or highlight or notes else None)
+            yield wp, reader, book
+            if after_disable is not None:
+                # Exercise a feature rollback against the same synthetic library and reader.
+                require(voice or highlight or notes, "Rollback requires an isolated preview")
+                demo.stop(process)
+                if voice:
+                    del env["WORDPERCH_VOICE_TRIAL"]
+                    env["WORDPERCH_WEB_DIR"] = str(ROOT/"apps/web-kmp/build/dist/wasmJs/productionExecutable")
+                else:
+                    del env["WORDPERCH_NOTES_TRIAL" if notes else "WORDPERCH_HIGHLIGHT_PRACTICE"]
+                process = subprocess.Popen([server],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                demo.wait_for_server(wp,process)
+                after_disable(wp, reader, book)
+        finally:
+            demo.stop(process)
+            books.shutdown()
+
+
+def command(text):
+    # Match the entire request, never substrings, instructions, partial dictation or negation.
+    return re.fullmatch(r"please[, ]+add a book ?mark here[.!?]?", text.strip(), re.I) is not None
+
+
+def verify(wp, reader, book):
+    rows = wp.request("books/" + book + "/bookmarks", session=reader)[0]["bookmarks"]
+    require(len(rows) == 1 and rows[0]["href"] == "a.xhtml" and rows[0]["offset"] == 0 and
+            rows[0]["bookId"] == book and rows[0]["excerpt"] == demo.STORY.split(". ", 1)[0] + ".",
+            "Bookmark readback failed")
+    report("Verified one KMP bookmark in WordPerch at the expected location.")
+
+
+def verify_rollback(wp, reader, book):
+    verify(wp, reader, book)
+    saved = wp.request("books/" + book + "/bookmarks", session=reader)[0]["bookmarks"]
+    for action in ("prepare", "commit", "receipt", "cancel"):
+        body = {"readerId":"disabled"} if action == "prepare" else {"operationId":saved[0]["id"]}
+        wp.request(f"books/{book}/intelligence/bookmark/{action}", body=body, session=reader, status=404)
+    require(saved == wp.request("books/" + book + "/bookmarks", session=reader)[0]["bookmarks"],
+            "Rollback changed a reader bookmark")
+    report("Production restart refused all voice actions and preserved the saved bookmark.")
+
+
+def wait(page, expression, seconds=12):
+    page.wait_for_function("wpVoice.phase === 'closed' || (" + expression + ")", timeout=seconds*1000, polling=60)
+    if page.evaluate("wpVoice.phase === 'closed'"):
+        raise VoiceStopped("Voice stopped")
+
+
+def exercise(page, fixture, client, mode, capture, interactive, *, ambiguous=False):
+    offline = mode == "offline"
+    if not interactive:
+        page.mouse.click(185, 317)
+    wait(page, "wpVoice.phase === 'starting'", 120 if interactive else 5)
+    wait(page, "!!wpVoice.offer", 30)
+    offer = page.evaluate("wpVoice.offer")
+    require("m=audio " in offer and "m=video " not in offer and len(offer)<65536, "Invalid offer")
+    if offline:
+        answer = page.evaluate((ROOT/"tests/integration/voice_peer.js").read_text(), offer)
+    else:
+        answer = client.start(offer, lambda: page.is_closed() or
+            not page.evaluate("wpVoice.phase === 'starting' && !document.hidden"))
+        wait(page, "wpVoice.phase === 'starting'")
+    page.evaluate("sdp=>wpVoice.answer(sdp)", answer)
+    wait(page, "wpVoice.ready", 14)
+    if mode != "mic":
+        # A session.started event on the data channel does not confirm that the
+        # audio sender is ready. Wait for a short run of silence before the sample.
+        page.wait_for_function("async () => wpVoice.phase === 'closed' || (await wpVoice.sentPackets()) >= 6",
+                               timeout=5000, polling=100)
+        require(page.evaluate("wpVoice.phase === 'starting'"), "Audio sender unavailable")
+    page.evaluate("wpVoice.event('listening')")
+    report("KMP listening in " + mode + " mode.")
+    capture("listening")
+    overlap = offline and (not ambiguous or ambiguous == "incomplete")
+    if mode != "mic":
+        wait(page, "wpVoice.sampleEnded", 8)
+        sent = page.evaluate("wpVoice.sentPackets()")
+        require(sent > 6, "Sample sender stopped")
+        report("Synthetic utterance finished • outbound audio packets %d" % sent)
+    if offline:
+        page.evaluate("testPartial()")
+        wait(page, "!!wpVoice.partial")
+        require(not page.evaluate("wpVoice.commandText()"), "A partial transcript authorized an action")
+        page.evaluate("wpVoice.event('bookmark')")
+        require(page.evaluate("wpVoice.phase === 'listening' && !wpVoice.confirmed()"), "Premature voice action")
+        wp, reader, book = fixture
+        require(not wp.request("books/" + book + "/bookmarks", session=reader)[0]["bookmarks"],
+                "An incomplete command changed the book")
+        report("Exact words without a completed turn did not release a bookmark.")
+        if overlap:
+            page.evaluate("testProgress()")
+            wait(page, "wpVoice.pendingEarly")
+        page.evaluate("testHear()")
+    try:
+        wait(page, "!!wpVoice.commandText()", 16)
+    except Exception:
+        if mode == "sample":
+            # Only presence signals, never the user's audio, text, or account.
+            state = page.evaluate("({part:!!wpVoice.partial, handoff:!!wpVoice.handoff, final:!!wpVoice.input})")
+            report("Input events • partial %s • client handoff %s • final %s" %
+                   (state["part"], state["handoff"], state["final"]))
+            wp, reader, book = fixture
+            require(not wp.request("books/" + book + "/bookmarks", session=reader)[0]["bookmarks"],
+                    "Unexpected bookmark without a command")
+            report("No bookmark saved.")
+        raise
+    page.wait_for_timeout(380)
+    require(command(page.evaluate("wpVoice.commandText()")), "No matching request")
+    report("Recognized the exact approved command.")
+    page.evaluate("wpVoice.event('bookmark')")
+    if offline:
+        page.evaluate("wpVoice.event('bookmark')")  # duplicate delivery cannot create another write
+    wait(page, "wpVoice.phase === 'saved'")
+    verify(*fixture)
+    if overlap:
+        wait(page, "wpVoice.quiet()")
+        require(page.evaluate("wpVoice.pendingEarly && !wpVoice.reply()"), "Split an early turn at the save")
+        if ambiguous != "incomplete":
+            page.evaluate("testProgressEnd()")
+            wait(page, "wpVoice.heardEarly && !wpVoice.pendingEarly")
+            require(not page.evaluate("wpVoice.reply()"), "Buffered the early audio tail")
+    # Start buffering and request speech only after a complete, quiet boundary.
+    # A timed-out preamble cannot cause a second save or another speech request.
+    end = time.monotonic() + 5
+    while not page.evaluate("wpVoice.reply()"):
+        if page.evaluate("wpVoice.phase === 'closed'"):
+            raise VoiceStopped("Voice stopped")
+        if time.monotonic() >= end:
+            require(not offline or ambiguous == "incomplete", "Missing the expected reply boundary")
+            report("No clean end to early speech. No confirmation requested.")
+            raise UnverifiedReply("Incomplete early turn")
+        page.wait_for_timeout(60)
+    if overlap:
+        require(ambiguous != "incomplete" and page.evaluate(
+            "!wpVoice.voiced && !wpVoice.output && !wpVoice.played && !wpVoice.reply()"),
+            "Early speech entered the confirmation")
+        report("Discarded a complete early turn spanning the save and drained its audio.")
+    if offline:
+        page.evaluate("scenario => testSpeak(scenario)", ambiguous)
+    else:
+        if mode == "sample":
+            report("Early speech • signal %s • final %s" %
+                   tuple(page.evaluate("[wpVoice.heardEarly, wpVoice.finishedEarly]")))
+        wait(page, "wpVoice.phase === 'reply' && !document.hidden")
+        client.speak()
+    # Do not close the peer on the first audio burst or on a partial transcript.
+    # Wait for a completed reply and the end of playout, within the original budget.
+    end = time.monotonic() + (7 if offline else 20)
+    while time.monotonic() < end:
+        state = page.evaluate("""() => ({
+            active: wpVoice.phase === 'reply',
+            spoken: wpVoice.voiced >= 6,
+            quiet: wpVoice.quiet(),
+            pending: wpVoice.output !== wpVoice.finished,
+            conflict: wpVoice.conflict,
+            final: !!wpVoice.finished,
+            question: wpVoice.finished.includes('?'),
+            confirmed: wpVoice.confirmed()
+        })""")
+        if not state["active"]:
+            raise VoiceStopped("Voice stopped")
+        if state["spoken"] and state["quiet"]:
+            if state["confirmed"] or state["question"] or state["conflict"]:
+                break
+        page.wait_for_timeout(120)
+    else:
+        require(state["spoken"] and state["quiet"], "No complete audio reply")
+    stats = page.evaluate("wpVoice.stats()")
+    # Chromium can report zero totalAudioEnergy on the intentionally silent
+    # element. Verify transport counters plus activity on the incoming Web Audio
+    # signal itself, before the processor decides whether it may play.
+    require(len(stats) == 1 and all(x > 0 for x in stats[0][:2]) and state["spoken"] and state["quiet"],
+            "Missing inbound audio")
+    report("Inbound audio verified • packets %d • active audio frames %d" %
+           (stats[0][1], page.evaluate("wpVoice.voiced")))
+    require(page.evaluate("!wpVoice.played && wpVoice.phase==='reply'"), "Unverified audio played")
+    if not state["confirmed"]:
+        if state["conflict"]:
+            report("Conflicting reply transcripts.")
+            if mode == "sample":
+                report("Partial reply • question %s • same prefix without spaces %s • longer than final %s" %
+                       tuple(page.evaluate("wpVoice.disagreement")))
+        elif state["pending"]:
+            report("Transcript still partial at the deadline.")
+        elif not state["final"]:
+            report("No completed assistant transcript.")
+        if mode == "sample" and state["final"]:
+            # Coarse diagnostics for the synthetic command only. No transcript logging.
+            markers = page.evaluate(r"""() => {
+                const text = wpVoice.finished.toLowerCase();
+                return [/\b(bookmark|bookmarked)\b/.test(text), /\b(saved|added|placed|bookmarked)\b/.test(text),
+                    /\b(place|spot|position)\b/.test(text), text.includes('?'),
+                    /\b(not|never|cannot|unable|failed|no)\b/.test(text)];
+            }""")
+            report("Synthetic reply markers • bookmark %s • save %s • place %s • question %s • negative %s" % tuple(markers))
+            # Only a closed set of grammatical roles can leave the synthetic page.
+            # Avoid expanding the acceptance rule on the strength of keyword hits.
+            shape = page.evaluate(r"""() => {
+                const roles = {
+                    intro: 'done sure okay ok great perfect alright absolutely got',
+                    subject: 'i we you',
+                    auxiliary: 've have has is s was been will ll am m',
+                    marker: 'bookmark bookmarks',
+                    save: 'saved added placed set created bookmarked',
+                    pending: 'save add adding saving placing setting',
+                    location: 'place position spot location page book point chapter reading',
+                    modifier: 'now right just already successfully current here there',
+                    relation: 'at on in to for where with as and',
+                    article: 'a the this your it',
+                    negative: 'no not never cannot unable failed didn t couldn',
+                };
+                const tags = Object.entries(roles).flatMap(([role, list]) => list.split(' ').map(w => [w, role]));
+                const map = new Map(tags);
+                const normalized = wpVoice.finished.toLowerCase();
+                const pattern = (normalized.match(/[a-z]+|[.!?]/g) || []).slice(0, 36)
+                    .map(w => map.get(w) || (/[.!?]/.test(w) ? 'end' : 'other'));
+                return [pattern, /[\u00a0\u202f\u2013\u2014]/.test(normalized),
+                    /[^a-z ,.!'’\n\u00a0\u202f\u2013\u2014-]/.test(normalized)];
+            }""")
+            report("Synthetic reply categories • %s • typographic pauses %s • other characters %s" %
+                   (" ".join(shape[0]), shape[1], shape[2]))
+        raise UnverifiedReply("Spoken confirmation wording unverified")
+    report("Positive confirmation verified.")
+    require(page.evaluate("wpVoice.release()"), "Spoken reply changed")
+    require(not page.evaluate("wpVoice.release()"), "Duplicate reply release")
+    capture("speaking")
+    wait(page, "wpVoice.played", 23)
+    report("Verified reply finished playing.")
+    page.evaluate("wpVoice.event('complete')")
+    page.wait_for_timeout(500)
+    require(page.evaluate("wpVoice.phase==='closed'"), "Media teardown failed")
+    capture("saved")
+
+
+def run(mode, output, interactive=False, *, ambiguous=False):
+    from playwright.sync_api import sync_playwright
+    require(not ambiguous or mode == "offline", "Reply fixtures require an offline peer")
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    os.umask(0o077)
+    if output:
+        output.mkdir(mode=0o700, parents=True, exist_ok=True)
+    rollback = verify_rollback if mode == "offline" and not ambiguous else None
+    with tempfile.TemporaryDirectory() as work, library(voice=True, after_disable=rollback) as fixture, sync_playwright() as pw:
+        wp, reader, book = fixture
+        samples = None
+        if mode != "mic":
+            path = Path(work) / "command.wav"
+            subprocess.run(["espeak-ng", "-v", "en-us", "-s", "140", "-w", path, SAY], check=True)
+            samples = base64.b64encode(path.read_bytes()).decode()
+        browser = pw.chromium.launch(headless=not interactive, executable_path=shutil.which("chromium"),
+            args=[*(["--mute-audio"] if not interactive else []), "--disable-background-networking", "--enable-unsafe-swiftshader",
+                  "--autoplay-policy=no-user-gesture-required"])
+        context = browser.new_context(service_workers="block", viewport=dict(width=402, height=874))
+        context.route("**/*", lambda r: r.continue_() if r.request.url.startswith(wp.origin + "/") else r.abort())
+        name, value = reader.split("=", 1)
+        context.add_cookies([dict(name=name, value=value, url=wp.origin, httpOnly=True)])
+        config = dict(origin=wp.origin, book=book, source=mode, sample=samples,
+                      processor=Path(__file__).with_name("codex_voice_reply.js").read_text())
+        script = Path(__file__).with_name("codex_voice_media.js").read_text()
+        init = "(" + script + ")(" + json.dumps(config) + ");"
+        if mode == "offline":
+            # Render the actual sign-in screens without ever starting a managed login.
+            # The launcher's offline App Server has no network. All audio still uses a local peer.
+            init += "if (location.search === '?simulate' && window.wpVoice) window.wpVoice.source = 'sample';"
+        context.add_init_script(init)
+        page = context.new_page()
+        errors, mutations, actions = [], [], []
+        endpoint = wp.origin + "/api/v2/books/" + book + "/intelligence/bookmark/"
+        page.on("request", lambda r: actions.append(r.url[len(endpoint):]) if r.url.startswith(endpoint) else None)
+        page.on("pageerror", lambda e: errors.append(e.name))
+        page.on("request", lambda r: mutations.append(r.method) if r.url.endswith(("/bookmarks", "/intelligence/bookmark/commit")) and r.method!="GET" else None)
+
+        def capture(label):
+            if output and mode != "mic":
+                page.wait_for_timeout(300)
+                page.screenshot(path=str(output / ("voice-" + label + ".png")))
+
+        def open_preview(simulate=False):
+            require(not simulate or mode == "offline", "Account simulation requires an isolated peer")
+            url = wp.origin + "/reader/" + ("?simulate" if simulate else "") + "#/settings/intelligence"
+            if page.url == url:
+                page.reload()
+            else:
+                page.goto(url)
+            page.bring_to_front()
+            page.wait_for_function("window.wpVoice?.mounted", timeout=15000)
+            page.wait_for_timeout(650)
+            require(not errors and not mutations, "KMP startup failed")
+            require(page.evaluate("wpVoice.account==='available' && wpVoice.phase==='ready' && !wpVoice.offer"),
+                    "Unexpected automatic connection")
+
+        def account_layouts():
+            # Repeat account actions with a simulated host. No network login or WebRTC offer.
+            require(mode == "offline", "Layout checks require an offline host")
+            for name, width, height in (("landscape", 874, 402), ("tablet", 1194, 834), ("web", 1440, 900)):
+                tab = context.new_page()
+                try:
+                    tab.set_viewport_size(dict(width=width, height=height))
+                    tab.goto(wp.origin + "/reader/?simulate#/settings/intelligence")
+                    tab.wait_for_function("window.wpVoice?.mounted", timeout=15000)
+                    tab.wait_for_timeout(650)
+                    require(tab.evaluate("wpVoice.account==='available' && !wpVoice.linked() && !wpVoice.offer"),
+                            "Account was linked without a user request")
+                    tab.screenshot(path=str(output / ("voice-account-" + name + ".png")))
+                    tab.mouse.click(543, 323)
+                    wait(tab, "wpVoice.account==='connecting'", 4)
+                    require(tab.evaluate("wpVoice.linked()"), "Simulated login failed")
+                    tab.wait_for_timeout(450)
+                    tab.screenshot(path=str(output / ("voice-connected-" + name + ".png")))
+                    tab.mouse.click(772, 322)
+                    tab.wait_for_function("wpVoice.account==='ending'", timeout=3500)
+                    tab.evaluate("wpVoice.ended(true)")
+                    require(tab.evaluate("wpVoice.account==='ended' && !wpVoice.offer && wpVoice.phase==='closed'"),
+                            "Sign out failed on " + name)
+                finally:
+                    tab.close()
+
+        def request_connection():
+            if not interactive:
+                page.mouse.click(185, 312)
+            wait(page, "wpVoice.account==='connecting'", 240 if interactive else 5)
+            require(page.evaluate("wpVoice.phase==='ready' && !wpVoice.offer"), "Unexpected audio during sign-in")
+
+        def linked():
+            if not page.evaluate("wpVoice.linked()"):
+                raise VoiceStopped("Sign-in cancelled")
+            page.bring_to_front()
+            if not interactive:
+                page.wait_for_timeout(350)
+                require(page.evaluate("wpVoice.account==='connected' && wpVoice.phase==='ready' && !wpVoice.offer"),
+                        "Unexpected audio after sign-in")
+
+        def check_exit(y, confirmed):
+            page.wait_for_timeout(250)
+            page.mouse.click(185, y)
+            page.wait_for_function("wpVoice.phase==='closed' && wpVoice.account==='ending'", timeout=3000)
+            page.evaluate("ok=>wpVoice.ended(ok)", confirmed)
+            require(page.evaluate("""ok=>!wpVoice.linked() && !wpVoice.offer && !wpVoice.commandText() &&
+                        wpVoice.account===(ok ? 'ended' : 'unknown')""", confirmed) and not mutations,
+                    "Late completion or unexpected audio after exit")
+
+        client = Client(online=mode != "offline")
+        try:
+            client.initialize()
+            if mode == "offline" and output and not ambiguous:
+                account_layouts()
+            open_preview(simulate=mode == "offline" and not ambiguous)
+            capture("account")
+            request_connection()
+            capture("connecting")
+            if mode == "offline" and not ambiguous:
+                check_exit(317, True)
+                capture("cancelled")
+                open_preview(simulate=True)
+                request_connection()
+                linked()
+                capture("connected")
+                check_exit(380, False)
+                capture("signout-unconfirmed")
+                require(not actions, "Account transition started a voice operation")
+                report("Verified cancel, late completion rejection and unconfirmed sign-out without audio.")
+                open_preview()
+                request_connection()
+                linked()
+                page.route(endpoint + "prepare", lambda route: route.fulfill(
+                    status=403, content_type="application/json", body='{"code":"remote_provider_consent_required"}'), times=1)
+                page.mouse.click(185, 317)
+                page.wait_for_function("wpVoice.phase==='closed'", timeout=5000)
+                require(actions == ["prepare"] and not page.evaluate("wpVoice.offer") and not mutations,
+                        "Denied action reached audio or saved a bookmark")
+                report("Denied turn stopped before audio and bookmark submission.")
+                actions.clear()
+                open_preview()
+                request_connection()
+                linked()
+                page.mouse.click(185, 317)
+                wait(page, "wpVoice.phase === 'starting'")
+                page.wait_for_timeout(450)
+                page.mouse.click(185, 317)
+                page.wait_for_function("wpVoice.phase==='closed'", timeout=3000)
+                page.evaluate("wpVoice.event('bookmark')")
+                require(not mutations and not page.evaluate("wpVoice.offer"), "Action after stop")
+                page.evaluate("wpVoice.ended(true)")
+                capture("stopped")
+                for _ in range(30):
+                    if len(actions) >= 2:
+                        break
+                    page.wait_for_timeout(100)
+                require(actions == ["prepare", "cancel"], "Stop did not revoke the prepared grant")
+                actions.clear()
+                def drop_after_commit(route):
+                    response = route.fetch(max_redirects=0, max_retries=0)
+                    require(response.status == 200, "Server failed to save the synthetic bookmark")
+                    response.dispose()
+                    route.abort("failed")
+                    report("Dropped the successful commit response.")
+                page.route(endpoint + "commit", drop_after_commit, times=1)
+                open_preview()
+                request_connection()
+            if mode != "offline":
+                client.login(lambda: page.is_closed() or
+                             not page.evaluate("wpVoice.phase==='ready' && wpVoice.account==='connecting'"))
+            linked()
+            capture("ready")
+            try:
+                exercise(page, fixture, client, mode, capture, interactive, ambiguous=ambiguous)
+            except UnverifiedReply:
+                if ambiguous:
+                    require(page.evaluate("wpVoice.conflict") == (ambiguous == "conflict"), "Wrong rejection reason")
+                    require(not page.evaluate("wpVoice.release()"), "Ambiguous audio escaped")
+                page.evaluate("wpVoice.event('failed')")
+                require(page.evaluate("wpVoice.phase === 'closed'"), "Media teardown failed")
+                require(mutations == ["POST"] and not errors, "Unexpected KMP mutation or error")
+                verify(*fixture)
+                capture("unconfirmed")
+                report("Ambiguous reply rejected after a verified bookmark.")
+                if not ambiguous:
+                    raise
+            else:
+                require(not ambiguous, "Unexpected voice confirmation")
+            require(mutations == ["POST"] and not errors, "Unexpected KMP mutation or error")
+            require(actions == ["prepare", "commit", "receipt"], "Unexpected bookmark action requests")
+            report("Verified one grant, one commit and one read-only receipt.")
+            report("Verified KMP voice flow and teardown on Chromium " + browser.version)
+        except VoiceStopped:
+            if not interactive:
+                raise
+            report("Reader stopped the preview.")
+        except Exception:
+            if mode == "offline":
+                known = ("prepare", "commit", "receipt", "cancel")
+                report("Offline diagnostics • %d page errors • actions %s" %
+                       (len(errors), [name for name in actions if name in known]))
+            if not page.is_closed():
+                page.evaluate("window.wpVoice?.event('failed')")
+                capture("failed")
+            raise
+        finally:
+            confirmed = False
+            try:
+                client.close()
+                confirmed = True
+            finally:
+                try:
+                    if not page.is_closed():
+                        page.evaluate("ok=>window.wpVoice?.ended(ok)", confirmed)
+                        capture("signed-out" if confirmed else "signout-failed")
+                        if interactive:
+                            page.wait_for_timeout(9000)
+                finally:
+                    browser.close()
+
+
+if __name__ == "__main__":
+    options = {"--offline":"offline", "--offline-unconfirmed":"offline", "--offline-incomplete":"offline",
+               "--offline-conflict":"offline", "--live-bookmark":"sample", "--try-sample":"sample", "--try-voice":"mic"}
+    require(len(sys.argv) in (2, 3) and sys.argv[1] in options, "Choose a supported voice check")
+    try:
+        run(options[sys.argv[1]], Path(sys.argv[2]) if len(sys.argv)==3 else None,
+            sys.argv[1].startswith("--try-"), ambiguous={"--offline-unconfirmed": "question",
+                "--offline-conflict": "conflict", "--offline-incomplete": "incomplete"}.get(sys.argv[1]))
+    except UnverifiedReply:
+        report("Bookmark saved. Spoken confirmation wording unverified.")
+        sys.exit(3)
+    except Exception as exc:
+        report("Stopped: " + (str(exc) if type(exc) is RuntimeError else type(exc).__name__))
+        sys.exit(1)

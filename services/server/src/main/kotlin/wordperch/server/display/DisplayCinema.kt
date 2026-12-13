@@ -48,7 +48,12 @@ internal data class DisplayCinemaNote(
     val quote: String? = null,
     val bookId: String? = null,
     val href: String? = null,
+    val revision: Int? = null,
+    val review: wordperch.study.CardReview? = null,
 )
+
+@Serializable
+internal data class NotebookPage(val notes: List<DisplayCinemaNote>, val more: Boolean, val forms: Map<String, List<String>> = emptyMap())
 
 /** A reader's highlight or note as the Notebook and the Book page list it. */
 private fun readerNoteCard(n: wordperch.server.library.ReaderNote, bookTitle: String) = DisplayCinemaNote(
@@ -61,7 +66,8 @@ private fun readerNoteCard(n: wordperch.server.library.ReaderNote, bookTitle: St
     kind = if (n.body.isBlank()) "highlight" else "note",
     quote = n.quote,
     bookId = n.bookId,
-    href = "${n.href}#${n.start}",
+    href = if (n.placement == null) "${n.href}#${n.start}" else null,
+    revision = n.revision,
 )
 
 @Serializable
@@ -392,18 +398,23 @@ internal fun loadEditionSummaries(db: Connection, principal: String, seriesIds: 
     return result
 }
 
-internal fun loadDisplayNotes(db: Connection, principal: String, limit: Int = 24): List<DisplayCinemaNote> {
+internal fun loadDisplayNotes(db: Connection, principal: String, limit: Int = 24,
+                              before: Long = Long.MAX_VALUE, afterId: String = "", full: Boolean = false, now: Long = java.time.Instant.now().epochSecond): List<DisplayCinemaNote> {
     val notes = ArrayList<DisplayCinemaNote>()
     db.prepareStatement("""
         SELECT n.id, n.href, n.content, n.created_at, COALESCE(m.fields, '')
         FROM saved_study_note n
         LEFT JOIN edition_metadata m ON m.edition_id = n.edition_id
         WHERE n.principal_id = ?
-        ORDER BY n.created_at DESC
+        AND (n.created_at < ? OR (n.created_at = ? AND n.id > ?))
+        ORDER BY n.created_at DESC, n.id
         LIMIT ?
     """).use { stmt ->
         stmt.setString(1, principal)
-        stmt.setInt(2, limit)
+        stmt.setLong(2, before)
+        stmt.setLong(3, before)
+        stmt.setString(4, afterId)
+        stmt.setInt(5, limit)
         stmt.executeQuery().use { rows ->
             while (rows.next()) {
                 val rawBody = rows.getString(3).trim()
@@ -419,7 +430,7 @@ internal fun loadDisplayNotes(db: Connection, principal: String, limit: Int = 24
                         title = title,
                         bookTitle = bookTitle ?: "Saved study note",
                         chapter = rows.getString(2),
-                        body = rawBody.take(360),
+                        body = if (full) rawBody else rawBody.take(360),
                         createdAt = rows.getLong(4),
                     )
                 )
@@ -430,11 +441,15 @@ internal fun loadDisplayNotes(db: Connection, principal: String, limit: Int = 24
         SELECT id, vault_path, content_markdown, created_at
         FROM legacy_markdown_note
         WHERE principal_id = ? AND status = 'imported'
-        ORDER BY created_at DESC
+        AND (created_at < ? OR (created_at = ? AND id > ?))
+        ORDER BY created_at DESC, id
         LIMIT ?
     """).use { stmt ->
         stmt.setString(1, principal)
-        stmt.setInt(2, limit)
+        stmt.setLong(2, before)
+        stmt.setLong(3, before)
+        stmt.setString(4, afterId)
+        stmt.setInt(5, limit)
         stmt.executeQuery().use { rows ->
             while (rows.next()) {
                 val md = rows.getString(3).trim()
@@ -447,7 +462,7 @@ internal fun loadDisplayNotes(db: Connection, principal: String, limit: Int = 24
                         title = heading.ifEmpty { "Note" }.take(80),
                         bookTitle = "Vault note",
                         chapter = rows.getString(2),
-                        body = md.take(360),
+                        body = if (full) md else md.take(360),
                         createdAt = rows.getLong(4),
                     )
                 )
@@ -455,7 +470,7 @@ internal fun loadDisplayNotes(db: Connection, principal: String, limit: Int = 24
         }
     }
     // The reader's own highlights and notes, with each book's title from the catalog.
-    val own = wordperch.server.library.ReaderNoteStore.recent(db, principal, limit)
+    val own = wordperch.server.library.ReaderNoteStore.recent(db, principal, limit, before, afterId)
     val titles = HashMap<String, String>()
     for (id in own.map { it.bookId }.distinct()) {
         db.prepareStatement("SELECT title FROM catalog_book WHERE book_id=? LIMIT 1").use {
@@ -463,8 +478,11 @@ internal fun loadDisplayNotes(db: Connection, principal: String, limit: Int = 24
             it.executeQuery().use { r -> if (r.next()) titles[id] = r.getString(1) }
         }
     }
-    own.forEach { notes.add(readerNoteCard(it, titles[it.bookId] ?: "A book")) }
-    return notes.sortedByDescending { it.createdAt }.take(limit)
+    val reviews = if (full) wordperch.server.library.CardReviews.page(db, principal, own, now) else emptyMap()
+    own.forEach {
+        notes.add(readerNoteCard(it, titles[it.bookId] ?: "A book").copy(review = reviews[it.id to it.revision]))
+    }
+    return notes.sortedWith(compareByDescending<DisplayCinemaNote> { it.createdAt }.thenBy { it.id }).take(limit)
 }
 
 internal fun loadDisplayBoards(db: Connection, principal: String, limit: Int = 24): List<DisplayCinemaBoard> {

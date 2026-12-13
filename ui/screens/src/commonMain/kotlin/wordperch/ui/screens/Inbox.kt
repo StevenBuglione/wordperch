@@ -137,7 +137,7 @@ fun InboxScreen(model: AppModel) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(
             start = if (tv) 90.dp else if (phone) 20.dp else 40.dp, end = if (tv) 90.dp else if (phone) 20.dp else 40.dp,
-            top = if (tv) 70.dp else if (phone) 2.dp else 80.dp, bottom = if (phone) 140.dp else 60.dp,
+            top = if (tv) 70.dp else if (phone) 2.dp else 80.dp, bottom = if (wp.isPhone) 30.dp else 60.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 14.dp),
     ) {
@@ -167,12 +167,32 @@ fun InboxScreen(model: AppModel) {
                 val groups = shown.groupBy { item ->
                     when { now - item.at < 86_400 -> "Today"; now - item.at < 7 * 86_400 -> "This week"; else -> "Earlier" }
                 }
-                Column(Modifier.then(if (phone) Modifier.fillMaxWidth() else Modifier.widthIn(max = if (tv) 1240.dp else 760.dp)),
-                    verticalArrangement = Arrangement.spacedBy(if (tv) 8.dp else 4.dp)) {
-                    for ((label, items) in groups) {
-                        WpText(label, if (tv) 24f else 13f, c.text3, Modifier.padding(top = if (tv) 10.dp else 6.dp, bottom = 4.dp).semantics { heading() },
-                            weight = FontWeight.SemiBold)
-                        items.forEach { InboxRow(model, it, now) }
+                val split = !phone && !tv && shown.isNotEmpty()
+                var preview by remember(inbox, filter) { mutableStateOf(shown.firstOrNull()) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                    Column(if (split) Modifier.weight(0.44f) else Modifier.widthIn(max = if (tv) 1240.dp else 760.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (tv) 8.dp else 4.dp)) {
+                        for ((label, items) in groups) {
+                            WpText(label, if (tv) 24f else 13f, c.text3, Modifier.padding(top = if (tv) 10.dp else 6.dp, bottom = 4.dp).semantics { heading() },
+                                weight = FontWeight.SemiBold)
+                            items.forEach { item ->
+                                InboxRow(model, item, now, selected = split && preview == item,
+                                    preview = if (split) ({ preview = item }) else null)
+                            }
+                        }
+                    }
+                    if (split) preview?.let { item ->
+                        Column(Modifier.weight(0.56f).widthIn(max = 700.dp).clip(RoundedCornerShape(24.dp)).background(c.raised)
+                            .padding(28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            WpText(ago(item.at, now), 14f, c.text3)
+                            WpText(item.title, 27f, c.text1, weight = FontWeight.SemiBold)
+                            WpText(item.body, 18f, c.text2, lineHeight = 1.45f)
+                            val book = item.bookId
+                            if (item.kind == "draft") WpButton("Finish note", {
+                                model.open(Route.FinishNote(item.id.removePrefix("draft-")))
+                            }, icon = WpIcons.notebookPen)
+                            else if (book != null) WpButton("View book", { model.open(Route.Book(book, "")) }, icon = WpIcons.bookOpen)
+                        }
                     }
                 }
             }
@@ -181,20 +201,22 @@ fun InboxScreen(model: AppModel) {
 }
 
 @Composable
-private fun InboxRow(model: AppModel, item: InboxItem, now: Long, onOpen: () -> Unit = {}) {
+private fun InboxRow(model: AppModel, item: InboxItem, now: Long, selected: Boolean = false,
+                     preview: (() -> Unit)? = null, onOpen: () -> Unit = {}) {
     val c = wp.colors
     val tv = wp.isTv
     val i = rememberInteraction()
     val lit = tv && i.focused
     val book = item.bookId
+    if (preview != null) LaunchedEffect(i.focused, i.hovered) { if (i.focused || i.hovered) preview() }
     // A note started on the TV opens to be finished; other news opens its book.
     val open = if (item.kind == "draft" && !wp.isTv) ({ onOpen(); model.open(Route.FinishNote(item.id.removePrefix("draft-"))) })
         else book?.let { { onOpen(); model.open(Route.Book(it, "")) } }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(if (tv) 20.dp else 12.dp))
-            .then(if (open != null || tv) Modifier.wpTap(i, open ?: {}) else Modifier)
-            .background(if (lit) Color(0xFFF5F5F7) else Color.Transparent)
-            .padding(horizontal = if (tv) 20.dp else 0.dp, vertical = if (tv) 16.dp else 10.dp),
+            .then(if (open != null || tv || preview != null) Modifier.wpTap(i, open ?: preview ?: {}) else Modifier)
+            .background(when { lit -> c.primary; selected -> c.selected; else -> Color.Transparent })
+            .padding(horizontal = if (tv) 20.dp else if (preview != null) 14.dp else 0.dp, vertical = if (tv) 16.dp else 10.dp),
         horizontalArrangement = Arrangement.spacedBy(if (tv) 22.dp else 14.dp), verticalAlignment = Alignment.Top,
     ) {
         val lead = if (tv) 64.dp else 40.dp
@@ -208,15 +230,15 @@ private fun InboxRow(model: AppModel, item: InboxItem, now: Long, onOpen: () -> 
                     if (tv) 30f else 19f, if (lit) Color(0xFF0B0B0C) else c.text1)
             }
         }
+        if (item.unread) Box(Modifier.padding(top = if (tv) 10.dp else 6.dp).size(if (tv) 12.dp else 8.dp).clip(CircleShape)
+            .background(if (lit) Color(0xFF0B0B0C) else c.text1))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (tv) 6.dp else 3.dp)) {
             WpText(item.title, if (tv) 28f else 16f, if (lit) Color(0xFF0B0B0C) else c.text1, weight = FontWeight.SemiBold, maxLines = 2)
             val quoted = (item.kind == "admin" || item.kind == "reply") && item.waitsFor == null
-            WpText(item.body, if (tv) 22f else 14f, if (lit) Color(0x990B0B0C) else c.text2, maxLines = if (item.kind == "reply" && item.waitsFor == null) 6 else 2,
+            WpText(item.body, if (tv) 22f else 14f, if (lit) Color(0x990B0B0C) else c.text2, maxLines = if (preview == null && quoted) Int.MAX_VALUE else 2,
                 book = quoted, italic = item.kind == "admin")
             WpText(ago(item.at, now), if (tv) 20f else 13f, if (lit) Color(0x990B0B0C) else c.text3)
         }
-        if (item.unread) Box(Modifier.padding(top = if (tv) 10.dp else 6.dp).size(if (tv) 12.dp else 8.dp).clip(CircleShape)
-            .background(if (lit) Color(0xFF0B0B0C) else Color.White))
     }
 }
 

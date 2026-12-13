@@ -102,7 +102,10 @@ import kotlinx.serialization.json.JsonElement
     val id: String, val title: String, val bookTitle: String, val chapter: String, val body: String, val createdAt: Long,
     /** "highlight", "note" or "study". */
     val kind: String = "study", val quote: String? = null, val bookId: String? = null, val href: String? = null,
+    val revision: Int? = null,
+    val review: wordperch.study.CardReview? = null,
 )
+@Serializable data class NotebookPage(val notes: List<DisplayNote>, val more: Boolean = false, val forms: Map<String, List<String>> = emptyMap())
 /** A place the reader marked to come back to, with the words it starts on. */
 @Serializable data class ReaderBookmark(
     val id: String, val bookId: String, val href: String, val offset: Int, val excerpt: String, val chapter: Int? = null, val createdAt: Long = 0,
@@ -172,7 +175,8 @@ import kotlinx.serialization.json.JsonElement
 )
 
 /** A note change kept on a device until the server has it: a new note, new words for one, or its removal. */
-@Serializable data class WaitingNote(val kind: String, val bookId: String, val id: String, val input: ReaderNoteInput? = null, val body: String? = null)
+@Serializable data class WaitingNote(val kind: String, val bookId: String, val id: String, val input: ReaderNoteInput? = null, val body: String? = null,
+    val expectedRevision: Int? = null, val conflict: Boolean = false, val attempted: Boolean = false, val operation: String? = null)
 
 /** The `#tags` in a note, lower-cased, in the order written. */
 fun noteTags(body: String): List<String> {
@@ -190,7 +194,7 @@ fun noteTags(body: String): List<String> {
     return found.toList()
 }
 @Serializable data class ReaderNoteChange(val body: String, val expectedRevision: Int? = null)
-@Serializable data class ReaderNotes(val notes: List<ReaderNote>)
+@Serializable data class ReaderNotes(val notes: List<ReaderNote>, val forms: Map<String, List<String>> = emptyMap())
 @Serializable data class DisplayBoard(val id: String, val title: String, val kind: String, val bookTitle: String, val subtitle: String, val createdAt: Long)
 /** A reader's home, the same for a signed-in reader and for the display acting for them. */
 @Serializable data class DisplayHome(
@@ -262,7 +266,8 @@ sealed class ViewNode {
 }
 
 /** A question about one book; [previous] is the question before it, for a follow-up. */
-@Serializable data class AskRequest(val question: String, val previous: String? = null)
+@Serializable data class AskRequest(val question: String, val previous: String? = null, val noteId: String? = null,
+    val choice: String? = null, val operationId: String? = null)
 
 @Serializable data class AskMoment(val chapter: Int, val label: String, val quote: String, val href: String, val start: Int, val end: Int)
 
@@ -286,11 +291,13 @@ sealed class ViewNode {
     val written: Boolean = false,
     val empty: String? = null,
     /** Built views: a table, a glossary, a chart, a chapter slider, the reader's notes, or a quiz. */
-    val parts: List<AskPart> = emptyList()
+    val parts: List<AskPart> = emptyList(),
+    val openUi: String? = null,
+    val components: List<String> = emptyList(),
 )
 
 /** A word picked in a book (F-10): define it, translate it, and find it in what the reader has read. */
-@Serializable data class WordRequest(val word: String, val sentence: String? = null, val translateTo: String? = null, val define: Boolean = true)
+@Serializable data class WordRequest(val word: String, val sentence: String? = null, val translateTo: String? = null, val define: Boolean = true, val choice: String? = null)
 @Serializable data class WordMoment(val chapter: Int, val quote: String, val href: String, val start: Int, val end: Int)
 @Serializable data class WordLookup(
     val word: String,

@@ -90,6 +90,7 @@ import wordperch.client.markFeedback
 import wordperch.client.replyFeedback
 import wordperch.client.previewReplacement
 import wordperch.client.providerGrants
+import wordperch.client.adminModels
 import wordperch.client.removePlugin
 import wordperch.client.serverSettings
 import wordperch.client.setPluginEnabled
@@ -309,8 +310,15 @@ private fun PhonePlaces(page: String, overview: AdminOverview?, serverName: Stri
             }
             WpButton("Back to reading", back, kind = ButtonKind.SECONDARY, compact = true)
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            places.forEach { place -> WpChip(place.label, place.id == page, { go(place.id) }) }
+        var expanded by remember(page) { mutableStateOf(false) }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+            WpButton(adminPageTitle(page), { expanded = !expanded }, Modifier.fillMaxWidth(),
+                icon = if (expanded) WpIcons.x else WpIcons.chevronDown, compact = true, kind = ButtonKind.SECONDARY)
+            if (expanded) Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                places.filter { it.id != page }.forEach { place ->
+                    PlaceRow(place.label, place.icon, false, null) { expanded = false; go(place.id) }
+                }
+            }
         }
     }
 }
@@ -589,7 +597,7 @@ private fun LibrariesPage(model: AppModel, overview: Live<AdminOverview>) {
             horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             WpIconView(WpIcons.plug, 20f, c.text2)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                WpText("Kavita at $origin", 16f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                WpText("Kavita at $origin", 16f, c.text1, weight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Dot(c.text1)
                     WpText(listOfNotNull("Connected", value.books?.let { "${grouped(it)} books" }).joinToString(". "), 14f, c.text3)
@@ -627,10 +635,10 @@ private fun ReplaceLibrary(model: AppModel, replaced: () -> Unit) {
     }
     if (!open) {
         Panel {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                WpText("Use this when you rebuild Kavita or move to a different installation. The review leaves your current library active.",
-                    15f, c.text2, Modifier.weight(1f), lineHeight = 21f / 15f)
-                WpButton("Review a new library source", { open = true; done = null }, kind = ButtonKind.SECONDARY)
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                WpText("If you rebuilt or moved Kavita, review the new connection first. Your current library stays active during review.",
+                    16f, c.text2, lineHeight = 1.4f)
+                WpButton("Review new library", { open = true; done = null }, kind = ButtonKind.SECONDARY)
             }
         }
         Note(done)
@@ -699,10 +707,16 @@ private fun ReadersPage(model: AppModel, ui: AdminUi) {
     }
     if (list == null) { Pending(readers.problem, readers.reload); return }
     SectionLabel("Readers")
-    TableHead("Reader" to 2f, "Status" to 1.4f, "TVs" to 1f)
+    if (!wp.isPhone && list.isNotEmpty()) TableHead("Reader" to 2f, "Status" to 1.4f, "TVs" to 1f)
     if (list.isEmpty()) TableRow { WpText("No readers yet. Invite someone, or sign in to read yourself.", 15f, c.text3) }
     list.forEach { reader ->
-        TableRow {
+        if (wp.isPhone) TableRow {
+            Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                WpText(reader.name, 17f, c.text1, weight = FontWeight.SemiBold)
+                val status = if (!reader.active) "Removed" else if (reader.signedIn) "Signed in" else "Signed out"
+                WpText("$status  ·  ${plural(reader.devices.size, "paired TV", "paired TVs")}", 14f, c.text2)
+            }
+        } else TableRow {
             WpText(reader.name, 15f, c.text1, Modifier.weight(2f), weight = FontWeight.SemiBold, maxLines = 1)
             Row(Modifier.weight(1.4f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Dot(if (!reader.active) c.text4 else if (reader.signedIn) c.text1 else c.text4)
@@ -712,10 +726,15 @@ private fun ReadersPage(model: AppModel, ui: AdminUi) {
         }
     }
     SectionLabel("Paired TVs", Modifier.padding(top = 44.dp))
-    TableHead("Device" to 2f, "Reader" to 1.4f, "Session ends" to 1f)
+    if (!wp.isPhone && devices.isNotEmpty()) TableHead("Device" to 2f, "Reader" to 1.4f, "Session ends" to 1f)
     if (devices.isEmpty()) TableRow { WpText("No TVs paired yet. Open WordPerch on a TV to pair it.", 15f, c.text3) }
     devices.forEach { (device, reader) ->
-        TableRow {
+        if (wp.isPhone) TableRow {
+            Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                WpText(device.name, 17f, c.text1, weight = FontWeight.SemiBold)
+                WpText("$reader  ·  Expires ${dateOf(device.expiresAt)}", 14f, c.text2)
+            }
+        } else TableRow {
             Row(Modifier.weight(2f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 WpIconView(WpIcons.tv, 16f, c.text2)
                 WpText(device.name, 15f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
@@ -802,10 +821,13 @@ private fun BoxScope.InvitePanel(model: AppModel, ui: AdminUi, close: () -> Unit
 private fun AiPage(model: AppModel) {
     val c = wp.colors
     val client = model.client ?: return
-    val grants = rememberLive(client) { client.providerGrants() }
+    val models = rememberLive(client) { client.adminModels() }
+    var selection by remember(client) { mutableStateOf<String?>(null) }
+    val target = selection ?: models.value?.firstOrNull()?.id
+    val grants = rememberLive(client, target) { client.providerGrants(target) }
     val jobs = rememberLive(client) { client.adminJobs() }
     val actions = rememberActions()
-    var list by remember { mutableStateOf<List<LocalProviderGrant>?>(null) }
+    var list by remember(client, target) { mutableStateOf<List<LocalProviderGrant>?>(null) }
     LaunchedEffect(grants.value) { grants.value?.let { list = it } }
     // While anything runs, the table follows it.
     val working = (jobs.value?.running ?: 0) + (jobs.value?.queued ?: 0) > 0
@@ -818,20 +840,29 @@ private fun AiPage(model: AppModel) {
         }
     } ?: "Recaps and X-Ray from your server's own AI model. Nothing it reads leaves your server."
     PageHeader("AI and X-Ray", summary) {
-        WpButton("Refresh", { grants.reload(); jobs.reload() }, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw)
+        WpButton("Refresh", { models.reload(); grants.reload(); jobs.reload() }, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw)
     }
     JobsTable(jobs, actions, client)
     Spacer(Modifier.height(36.dp))
     PrepareBooks(model, onStarted = jobs.reload)
     Spacer(Modifier.height(36.dp))
+    SectionLabel("Local model access")
+    val available = models.value.orEmpty()
+    if (available.isNotEmpty()) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (item in available) WpChip(item.label + if (item.status == "offline") " · Offline" else "",
+                item.id == target, { if (actions.busy == null) selection = item.id })
+        }
+        Spacer(Modifier.height(14.dp))
+    }
     val shown = list
     if (shown == null) { Pending(grants.problem, grants.reload); return }
-    SectionLabel("Local model access")
     TableHead("Reader" to 2f, "May use the model" to 1.3f, "May schedule work" to 1.3f)
     if (shown.isEmpty()) TableRow { WpText("Available after the local model is configured and a reader signs in.", 15f, c.text3) }
     shown.forEach { grant ->
         fun change(update: LocalProviderGrantUpdate) = actions.run(grant.id) {
-            val updated = client.changeProviderGrant(grant.id, update)
+            val updated = client.changeProviderGrant(grant.id, update, target)
             list = list?.map { if (it.id == updated.id) updated else it }
         }
         TableRow {
@@ -877,11 +908,13 @@ private val recipes = mapOf("chapter_summary" to "Recaps")
 @OptIn(kotlin.time.ExperimentalTime::class)
 private fun nowSeconds(): Long = kotlin.time.Clock.System.now().epochSeconds
 
-private fun startedAgo(at: Long): String {
-    val s = (nowSeconds() - at).coerceAtLeast(0)
+internal fun startedAgo(at: Long, now: Long = nowSeconds()): String {
+    val s = (now - at).coerceAtLeast(0)
     return when {
         s < 60 -> "Just now"
+        s < 120 -> "1 minute ago"
         s < 3600 -> "${s / 60} minutes ago"
+        s < 7200 -> "1 hour ago"
         s < 86_400 -> "${s / 3600} hours ago"
         s < 2 * 86_400 -> "Yesterday"
         else -> "${s / 86_400} days ago"
@@ -895,7 +928,7 @@ private fun JobsTable(jobs: Live<wordperch.client.AdminJobs>, actions: Actions, 
     SectionLabel("Jobs")
     val value = jobs.value
     if (value == null) { Pending(jobs.problem, jobs.reload); return }
-    TableHead("Job" to 2.4f, "For" to 1f, "Progress" to 1.6f, "Started" to 1f, "" to 0.8f)
+    if (value.jobs.isNotEmpty()) TableHead("Job" to 2.4f, "For" to 1f, "Progress" to 1.6f, "Started" to 1f, "" to 0.8f)
     if (value.jobs.isEmpty()) TableRow { WpText("No jobs yet. Choose books below to prepare their recaps.", 15f, c.text3) }
     value.jobs.forEach { job ->
         TableRow {
@@ -1106,7 +1139,7 @@ private fun PluginsPage(model: AppModel, overview: Live<AdminOverview>) {
     if (list == null) { Pending(plugins.problem, plugins.reload); return }
     Note(actions.message)
     Column(Modifier.fillMaxWidth().padding(top = if (actions.message != null) 14.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (list.isEmpty()) Panel { WpText("No plugins are installed.", 15f, c.text2) }
+        if (list.isEmpty()) Panel { WpText("No plugins installed. When you add one, you can review its permissions and choose where it appears here.", 15f, c.text2) }
         list.forEach { plugin ->
             PluginCard(plugin, open == plugin.id, removing == plugin.id, actions.busy != null,
                 toggleOpen = { open = if (open == plugin.id) null else plugin.id },
@@ -1241,8 +1274,8 @@ private fun FeedbackPage(model: AppModel) {
     fun mark(item: FeedbackItem, state: String) = actions.run(item.id) {
         try { client.markFeedback(item.id, state) } finally { feedback.reload() }
     }
-    TableHead("Reader" to 1.2f, "Kind" to 1f, "Message" to 3f, "Status" to 1.8f)
-    if (items.isEmpty()) TableRow { WpText("Nothing yet. Readers write from Settings, under About.", 15f, c.text3) }
+    if (items.isNotEmpty()) TableHead("Reader" to 1.2f, "Kind" to 1f, "Message" to 3f, "Status" to 1.8f)
+    if (items.isEmpty()) TableRow { WpText("No reports yet. Readers can send feedback from Help in Settings or from a book’s menu.", 15f, c.text3) }
     items.forEach { item ->
         TableRow {
             Column(Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

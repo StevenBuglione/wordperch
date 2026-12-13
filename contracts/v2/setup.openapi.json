@@ -937,9 +937,41 @@
         }
       }
     },
+    "/api/v2/admin/intelligence": {
+      "get": {
+        "operationId": "adminIntelligence",
+        "responses": {
+          "200": {
+            "description": "Configured household models. No reader activity or personal account information.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModelOption"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v2/admin/local-provider/grants": {
       "get": {
         "operationId": "listProviderGrants",
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Reader grants for the active local model",
@@ -947,35 +979,82 @@
               "application/json": {
                 "schema": {
                   "type": "array",
-                  "items": {"$ref": "#/components/schemas/LocalProviderGrant"}
+                  "items": {
+                    "$ref": "#/components/schemas/LocalProviderGrant"
+                  }
                 }
               }
             }
           },
-          "403": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
         }
       }
     },
     "/api/v2/admin/local-provider/grants/{id}": {
       "put": {
         "operationId": "changeProviderGrant",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LocalProviderGrantUpdate"}}}
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocalProviderGrantUpdate"
+              }
+            }
+          }
         },
         "responses": {
           "200": {
             "description": "Updated reader grant",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LocalProviderGrant"}}}
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalProviderGrant"
+                }
+              }
+            }
           },
-          "400": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "413": {"$ref": "#/components/responses/Error"},
-          "415": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
         }
       }
     },
@@ -1998,7 +2077,10 @@
       },
       "post": {
         "operationId": "readerAddNote",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "X-WordPerch-Reader", "in": "header", "description": "Reject an offline addition if the session now belongs to another reader.", "schema": {"type": "string"}}
+        ],
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderNoteInput"}}}
@@ -2014,6 +2096,255 @@
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/books/{id}/intelligence/bookmark/prepare": {
+      "post": {
+        "operationId": "prepareVoiceBookmark",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceBookmarkStart"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reserve one synthetic bookmark in a loopback voice trial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceBookmarkGrant"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/books/{id}/intelligence/bookmark/commit": {
+      "post": {
+        "operationId": "commitVoiceBookmark",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceBookmarkGrant"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Consume the current grant once and return the saved bookmark",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReaderBookmark"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/books/{id}/intelligence/bookmark/receipt": {
+      "post": {
+        "operationId": "receiptVoiceBookmark",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceBookmarkGrant"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Read the original session’s bookmark receipt without submitting a command",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReaderBookmark"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/books/{id}/intelligence/bookmark/cancel": {
+      "post": {
+        "operationId": "cancelVoiceBookmark",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceBookmarkGrant"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Discard a pending grant and leave a completed bookmark intact"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
         }
       }
     },
@@ -2118,12 +2449,14 @@
     "/api/v2/notes/{note}": {
       "patch": {
         "operationId": "readerChangeNote",
-        "parameters": [{"name": "note", "in": "path", "required": true, "schema": {"type": "string", "minLength": 36, "maxLength": 36}}],
+        "parameters": [{"name": "note", "in": "path", "required": true, "schema": {"type": "string", "minLength": 36, "maxLength": 36}},
+          {"name": "X-WordPerch-Reader", "in": "header", "description": "Reject a queued change if the signed-in reader changed.", "schema": {"type": "string"}}],
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderNoteChange"}}}
         },
         "responses": {
+          "403": {"$ref": "#/components/responses/Error"},
           "200": {
             "description": "The note with its new words",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderNote"}}}
@@ -2137,13 +2470,710 @@
       },
       "delete": {
         "operationId": "readerDeleteNote",
-        "parameters": [{"name": "note", "in": "path", "required": true, "schema": {"type": "string", "minLength": 36, "maxLength": 36}}],
+        "parameters": [{"name": "note", "in": "path", "required": true, "schema": {"type": "string", "minLength": 36, "maxLength": 36}},
+          {"name": "X-WordPerch-Reader", "in": "header", "description": "Reject a queued change if the signed-in reader changed.", "schema": {"type": "string"}}],
         "responses": {
+          "403": {"$ref": "#/components/responses/Error"},
           "204": {"description": "Removed"},
           "401": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/books/{id}/intelligence/prepare": {
+      "post": {
+        "operationId": "readerStudyPrepare",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session-scoped preparation. Requires an operation UUID and Explain, Recap or Quiz. No model dispatch or quiz creation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreparedStudy"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/books/{id}/intelligence/save": {
+      "post": {
+        "operationId": "readerSaveParagraph",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudySave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Id of the private note derived from a completed single-source paragraph. Replaying the save cannot overwrite edits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedParagraph"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/books/{id}/intelligence/restore": {
+      "post": {
+        "operationId": "readerStudyRestore",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudyRun"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recheck a completed explanation, recap or graded quiz in the initiating session. Quiz review uses the latest grades from the same round. Never dispatches or extends expiry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/books/{id}/intelligence/run": {
+      "post": {
+        "operationId": "readerStudyRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudyRun"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Checked snapshots, one StudyPage per line. Replays join the same operation for the initiating session.",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/books/{id}/intelligence/prepare": {
+      "post": {
+        "operationId": "displayStudyPrepare",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session-scoped preparation. Requires an operation UUID and Explain, Recap or Quiz. No model dispatch or quiz creation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreparedStudy"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/books/{id}/intelligence/save": {
+      "post": {
+        "operationId": "displaySaveParagraph",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudySave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Id of the private note derived from a completed single-source paragraph. Replaying the save cannot overwrite edits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedParagraph"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/books/{id}/intelligence/restore": {
+      "post": {
+        "operationId": "displayStudyRestore",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudyRun"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recheck a completed explanation, recap or graded quiz in the initiating session. Quiz review uses the latest grades from the same round. Never dispatches or extends expiry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/books/{id}/intelligence/run": {
+      "post": {
+        "operationId": "displayStudyRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudyRun"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Checked snapshots, one StudyPage per line. Replays join the same operation for the initiating session.",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/intelligence/operations/{id}": {
+      "get": {
+        "operationId": "displayStudyStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current status for the initiating display session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyOperation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/intelligence/operations/{id}/cancel": {
+      "post": {
+        "operationId": "displayStudyCancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cancel only the initiating display session’s own operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyOperation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/books/{id}/study": {
+      "post": {
+        "operationId": "readerStudy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One StudyPage per line. Preparing frames contain verified previews. The final frame replaces them.",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/notebook/review": {
+      "post": {
+        "operationId": "readerGradeCard",
+        "parameters": [{"name": "X-WordPerch-Reader", "in": "header", "description": "Reject a queued change if the signed-in reader changed.", "schema": {"type": "string"}}],
+        "description": "Record a due flashcard once. The same operation returns the latest schedule. No answer text or model request.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardGrade"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current review state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardReview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/notebook": {
+      "get": {
+        "operationId": "readerNotebook",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "afterId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to sixty entries. Supply both cursor fields together to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
         }
       }
     },
@@ -2169,6 +3199,159 @@
         }
       }
     },
+    "/api/v2/display/books/{id}/study": {
+      "post": {
+        "operationId": "displayStudy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer for the paired TV's reader, from the pages they have read",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/notebook/review": {
+      "post": {
+        "operationId": "displayGradeCard",
+        "parameters": [{"name": "X-WordPerch-Display", "in": "header", "description": "Reject a queued change if the signed-in display changed.", "schema": {"type": "string"}}],
+        "description": "Record a due flashcard once. The same operation returns the latest schedule. No answer text or model request.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardGrade"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current review state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardReview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/notebook": {
+      "get": {
+        "operationId": "displayNotebook",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "afterId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to sixty entries. Supply both cursor fields together to continue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v2/display/books/{id}/ask": {
       "post": {
         "operationId": "displayAsk",
@@ -2188,6 +3371,762 @@
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/intelligence": {
+      "get": {
+        "operationId": "readerIntelligence",
+        "parameters": [
+          {
+            "name": "book",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Granted local models, settings and recent usage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntelligenceState"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "changeReaderIntelligence",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntelligenceChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated reader settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntelligenceState"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/intelligence": {
+      "get": {
+        "operationId": "displayIntelligence",
+        "parameters": [
+          {
+            "name": "book",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local choices for the paired reader without account history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntelligenceState"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/me/books/{id}/intelligence": {
+      "put": {
+        "operationId": "changeBookPrivacy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookPrivacy"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated privacy for this book",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookPrivacy"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/me/intelligence/usage": {
+      "get": {
+        "operationId": "readerModelUsage",
+        "responses": {
+          "200": {
+            "description": "The most recent twenty requests for this reader",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModelReceipt"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/intelligence/pairings": {
+      "get": {
+        "operationId": "connectorStatus",
+        "responses": {
+          "200": {
+            "description": "Reader confirmation for the pending device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkCode"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "startConnector",
+        "responses": {
+          "200": {
+            "description": "Two-minute connector code for the signed-in reader",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkCode"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/intelligence/pairings/cancel": {
+      "post": {
+        "operationId": "cancelConnectorPairing",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkCancellation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Link code invalidated"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/intelligence/pairings/confirm": {
+      "post": {
+        "operationId": "confirmConnector",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkConfirmation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirmed device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedDevice"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/me/intelligence/devices": {
+      "get": {
+        "operationId": "connectorDevices",
+        "responses": {
+          "200": {
+            "description": "Private synthetic trial links",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LinkedDevice"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/me/intelligence/devices/{id}": {
+      "delete": {
+        "operationId": "disconnectConnector",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Device disconnected"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/intelligence/runtime/offer": {
+      "post": {
+        "operationId": "connectorOffer",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuntimeLookup"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Synthetic connector protocol. Unavailable unless the local trial is enabled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairOffer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/intelligence/runtime/enroll": {
+      "post": {
+        "operationId": "connectorEnroll",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Enrollment"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Synthetic connector protocol. Unavailable unless the local trial is enabled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/intelligence/runtime/challenge": {
+      "post": {
+        "operationId": "connectorChallenge",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuntimeLookup"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Synthetic connector protocol. Unavailable unless the local trial is enabled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/intelligence/runtime/events": {
+      "post": {
+        "operationId": "connectorEvent",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuntimeEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Synthetic connector protocol. Unavailable unless the local trial is enabled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/intelligence/demo": {
+      "post": {
+        "operationId": "connectorDemo",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Fixed sample only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/intelligence/plan-trial": {
+      "post": {
+        "operationId": "connectorPlanTrial",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Loopback trial only. Request a single fixed example for separate approval on the paired computer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/intelligence/operations/{id}": {
+      "get": {
+        "operationId": "connectorOperation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Study or connector request state for the initiating session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/StudyOperation"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DemoResult"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/intelligence/operations/{id}/cancel": {
+      "post": {
+        "operationId": "cancelConnectorOperation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Study or connector request state for the initiating session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/StudyOperation"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DemoResult"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
         }
       }
     },
@@ -4239,8 +6178,14 @@
       },
       "Error": {
         "type": "object",
-        "required": ["code"],
-        "properties": {"code": {"type": "string"}}
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        }
       },
       "Reader": {
         "type": "object",
@@ -5516,6 +7461,31 @@
           }
         }
       },
+      "VoiceBookmarkStart": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "readerId"
+        ],
+        "properties": {
+          "readerId": {
+            "type": "string"
+          }
+        }
+      },
+      "VoiceBookmarkGrant": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operationId"
+        ],
+        "properties": {
+          "operationId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "ReaderBookmark": {
         "type": "object",
         "required": ["id", "bookId", "href", "offset", "excerpt", "createdAt"],
@@ -5592,21 +7562,1298 @@
       },
       "ReaderNotes": {
         "type": "object",
-        "required": ["notes"],
+        "required": [
+          "notes"
+        ],
+        "properties": {
+          "forms": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReaderNote"
+            }
+          }
+        }
+      },
+      "CardReview": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "revision",
+          "streak",
+          "dueAt",
+          "due"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "streak": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "dueAt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "due": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CardGrade": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reviewId",
+          "revision",
+          "recalled",
+          "operationId"
+        ],
+        "properties": {
+          "reviewId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "recalled": {
+            "type": "boolean"
+          },
+          "operationId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "DisplayCinemaNote": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "bookTitle",
+          "chapter",
+          "body",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "bookTitle": {
+            "type": "string"
+          },
+          "chapter": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bookId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "href": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "review": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CardReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      },
+      "NotebookPage": {
+        "type": "object",
+        "required": [
+          "notes",
+          "more"
+        ],
         "properties": {
           "notes": {
             "type": "array",
-            "items": {"$ref": "#/components/schemas/ReaderNote"}
+            "items": {
+              "$ref": "#/components/schemas/DisplayCinemaNote"
+            }
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "forms": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         }
+      },
+      "PreparedStudy": {
+        "type": "object",
+        "properties": {
+          "supportsSaving": {
+            "type": "boolean",
+            "default": false
+          },
+          "operationId": {
+            "type": "string"
+          },
+          "preparationId": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "integer"
+          },
+          "task": {
+            "type": "string"
+          },
+          "recipient": {
+            "type": "string"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "destination": {
+            "type": "string"
+          },
+          "billing": {
+            "type": "string"
+          },
+          "throughChapter": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "excerpts": {
+            "type": "integer"
+          },
+          "includesNoteBody": {
+            "type": "boolean"
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "preview": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StudyPage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "modelId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cachedModel": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TrialChoice"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Attribution for a cache hit with no new inference."
+          },
+          "comparisonAllowed": {
+            "type": "boolean",
+            "default": false
+          },
+          "compareTo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Completed operation for the same session, book, recipe and passages. Requires an explicit second model."
+          }
+        },
+        "required": [
+          "operationId",
+          "preparationId",
+          "expiresAt",
+          "task",
+          "recipient",
+          "destination",
+          "billing"
+        ],
+        "additionalProperties": false
+      },
+      "StudySave": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operationId",
+          "block",
+          "format"
+        ],
+        "properties": {
+          "operationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "block": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 35
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "note",
+              "card"
+            ]
+          }
+        }
+      },
+      "SavedParagraph": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "noteId"
+        ],
+        "properties": {
+          "noteId": {
+            "type": "string"
+          }
+        }
+      },
+      "StudyRun": {
+        "type": "object",
+        "properties": {
+          "operationId": {
+            "type": "string"
+          },
+          "preparationId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "operationId",
+          "preparationId"
+        ],
+        "additionalProperties": false
+      },
+      "StudyOperation": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "StudyRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Study only confirmed reading. For grade send session, index and numeric picks. Free text stays on the client. A new quiz replaces an active one only with restart.",
+        "properties": {
+          "choice": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operationId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "mode": {
+            "enum": [
+              "explain",
+              "recap",
+              "quiz",
+              "grade",
+              "progress"
+            ]
+          },
+          "chapter": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "depth": {
+            "enum": [
+              "quick",
+              "standard",
+              "deep"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "noteId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lens": {
+            "enum": [
+              "meaning",
+              "simple",
+              "context",
+              "people",
+              "reason",
+              "analogy",
+              "terms"
+            ]
+          },
+          "session": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "index": {
+            "type": "integer"
+          },
+          "picks": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 8
+          },
+          "restart": {
+            "type": "boolean"
+          },
+          "compareTo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Completed operation for the same session, book, recipe and passages. Requires an explicit second model."
+          }
+        }
+      },
+      "StudySource": {
+        "type": "object",
+        "required": [
+          "chapter",
+          "href",
+          "start",
+          "end",
+          "quote"
+        ],
+        "properties": {
+          "chapter": {
+            "type": "integer"
+          },
+          "href": {
+            "type": "string"
+          },
+          "start": {
+            "type": "integer"
+          },
+          "end": {
+            "type": "integer"
+          },
+          "quote": {
+            "type": "string"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "highlighted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StudyBlock": {
+        "type": "object",
+        "required": [
+          "kind",
+          "sources"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "text": {
+            "type": "string"
+          },
+          "ai": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Challenge": {
+        "type": "object",
+        "required": [
+          "kind",
+          "prompt",
+          "options",
+          "correct",
+          "source",
+          "why"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "correct": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "source": {
+            "type": "integer"
+          },
+          "why": {
+            "type": "string"
+          },
+          "ai": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StudyRecord": {
+        "type": "object",
+        "properties": {
+          "complete": {
+            "type": "integer"
+          },
+          "correct": {
+            "type": "integer"
+          },
+          "attempts": {
+            "type": "integer"
+          },
+          "weak": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pending": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        }
+      },
+      "StudyPage": {
+        "type": "object",
+        "required": [
+          "mode"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "upTo": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "chapter": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudySource"
+            }
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudyBlock"
+            }
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Challenge"
+            }
+          },
+          "session": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "boolean"
+            }
+          },
+          "record": {
+            "$ref": "#/components/schemas/StudyRecord"
+          },
+          "preparing": {
+            "type": "boolean"
+          },
+          "cached": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requested": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      },
+      "ModelOption": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "string"
+          },
+          "billing": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "service",
+          "destination",
+          "tasks"
+        ]
+      },
+      "ModelReceipt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "task": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "time": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "task",
+          "model",
+          "destination",
+          "state",
+          "time"
+        ]
+      },
+      "IntelligencePreferences": {
+        "type": "object",
+        "properties": {
+          "defaultModel": {
+            "type": "string"
+          },
+          "tasks": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "favorites": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "localOnly": {
+            "type": "boolean"
+          },
+          "rankFavorites": {
+            "type": "boolean",
+            "default": false,
+            "description": "Use the ordered favorites to rank authorized local models for Automatic."
+          }
+        }
+      },
+      "IntelligenceState": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/IntelligencePreferences"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelOption"
+            }
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelReceipt"
+            }
+          },
+          "localState": {
+            "type": "string"
+          },
+          "bookPrivate": {
+            "type": "boolean"
+          },
+          "bookRevision": {
+            "type": "integer"
+          },
+          "pairingAvailable": {
+            "type": "boolean"
+          },
+          "planTrialAvailable": {
+            "type": "boolean"
+          },
+          "highlightChoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrialChoice"
+            },
+            "description": "One-time companion choices for this reader session and book. Each handle is bound to one model, link, destination and billing source."
+          },
+          "automaticModelId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The authorized model Automatic resolves to before dispatch."
+          }
+        }
+      },
+      "IntelligenceChange": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/IntelligencePreferences"
+          }
+        },
+        "required": [
+          "revision",
+          "settings"
+        ]
+      },
+      "BookPrivacy": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer"
+          },
+          "private": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revision",
+          "private"
+        ]
+      },
+      "LinkCode": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "expires": {
+            "type": "integer"
+          },
+          "confirmation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "demo",
+              "highlight-practice",
+              "notes-fixture",
+              "notes-chatgpt-lab",
+              "chatgpt-fixture",
+              "chatgpt-lab"
+            ],
+            "default": "demo"
+          }
+        },
+        "required": [
+          "code",
+          "expires"
+        ]
+      },
+      "LinkCancellation": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "LinkConfirmation": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "confirmation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "confirmation"
+        ]
+      },
+      "LinkedDevice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "online": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "demo",
+              "highlight-practice",
+              "notes-fixture",
+              "notes-chatgpt-lab",
+              "chatgpt-fixture",
+              "chatgpt-lab"
+            ],
+            "default": "demo"
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrialChoice"
+            }
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "trial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DemoResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "online"
+        ]
+      },
+      "TrialChoice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ]
+      },
+      "TrialRequest": {
+        "type": "object",
+        "properties": {
+          "device": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "chatgpt-fixture",
+              "chatgpt-lab"
+            ]
+          }
+        },
+        "required": [
+          "device",
+          "operation",
+          "model",
+          "kind"
+        ]
+      },
+      "DemoRequest": {
+        "type": "object",
+        "properties": {
+          "device": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "device",
+          "operation"
+        ]
+      },
+      "DemoResult": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "answer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "demo",
+              "highlight-practice",
+              "notes-fixture",
+              "notes-chatgpt-lab",
+              "chatgpt-fixture",
+              "chatgpt-lab"
+            ],
+            "default": "demo"
+          }
+        },
+        "required": [
+          "operation",
+          "status"
+        ]
+      },
+      "RuntimeLookup": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "Binding": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string"
+          },
+          "installation": {
+            "type": "string"
+          },
+          "reader": {
+            "type": "string"
+          },
+          "device": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "origin",
+          "installation",
+          "reader",
+          "device",
+          "key"
+        ]
+      },
+      "PairOffer": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "installation": {
+            "type": "string"
+          },
+          "reader": {
+            "type": "string"
+          },
+          "expires": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "origin",
+          "installation",
+          "reader",
+          "expires"
+        ]
+      },
+      "Enrollment": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "publicKey": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "demo",
+              "highlight-practice",
+              "notes-fixture",
+              "notes-chatgpt-lab",
+              "chatgpt-fixture",
+              "chatgpt-lab"
+            ],
+            "default": "demo"
+          }
+        },
+        "required": [
+          "code",
+          "publicKey",
+          "signature"
+        ]
+      },
+      "PendingTask": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "binding": {
+            "type": "string"
+          },
+          "initiator": {
+            "type": "string"
+          },
+          "session": {
+            "type": "string"
+          },
+          "recipe": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "billing": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "passage": {
+            "type": "string"
+          },
+          "context": {
+            "type": "string"
+          },
+          "expires": {
+            "type": "integer"
+          },
+          "nonce": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "binding",
+          "initiator",
+          "session",
+          "recipe",
+          "model",
+          "destination",
+          "billing",
+          "revision",
+          "passage",
+          "context",
+          "expires",
+          "nonce"
+        ]
+      },
+      "RuntimeEvent": {
+        "type": "object",
+        "properties": {
+          "device": {
+            "type": "string"
+          },
+          "challenge": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "string"
+          },
+          "plan": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "device",
+          "challenge",
+          "action",
+          "signature"
+        ]
+      },
+      "RuntimeReply": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "challenge": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "binding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Binding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PendingTask"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dispatch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
       },
       "AskRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["question"],
+        "required": [
+          "question"
+        ],
         "properties": {
-          "question": {"type": "string", "minLength": 2, "maxLength": 300},
-          "previous": {"type": ["string", "null"], "maxLength": 300, "description": "The question before this one, for a follow-up"}
+          "choice": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operationId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "question": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 300
+          },
+          "noteId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "previous": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 300,
+            "description": "The question before this one, for a follow-up"
+          }
         }
       },
       "AskMoment": {
@@ -5633,38 +8880,106 @@
       "AskAnswer": {
         "type": "object",
         "description": "An answer drawn only from what the reader has read, here or in Kavita's reader, up to Chapter upTo",
-        "required": ["question", "title"],
+        "required": [
+          "question",
+          "title"
+        ],
         "properties": {
-          "question": {"type": "string"},
-          "bookTitle": {"type": "string"},
-          "upTo": {"type": ["integer", "null"]},
-          "title": {"type": "string"},
-          "subtitle": {"type": ["string", "null"]},
+          "question": {
+            "type": "string"
+          },
+          "bookTitle": {
+            "type": "string"
+          },
+          "upTo": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "facts": {
             "type": "array",
-            "items": {"type": "string"}
+            "items": {
+              "type": "string"
+            }
           },
-          "because": {"type": ["string", "null"]},
-          "momentsLabel": {"type": "string"},
+          "because": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "momentsLabel": {
+            "type": "string"
+          },
           "moments": {
             "type": "array",
-            "items": {"$ref": "#/components/schemas/AskMoment"}
+            "items": {
+              "$ref": "#/components/schemas/AskMoment"
+            }
           },
-          "note": {"oneOf": [{"$ref": "#/components/schemas/AskNote"}, {"type": "null"}]},
+          "note": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AskNote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "chapters": {
             "type": "array",
-            "items": {"type": "integer"}
+            "items": {
+              "type": "integer"
+            }
           },
-          "usedNote": {"type": "boolean"},
+          "usedNote": {
+            "type": "boolean"
+          },
           "followUps": {
             "type": "array",
-            "items": {"type": "string"}
+            "items": {
+              "type": "string"
+            }
           },
-          "written": {"type": "boolean", "description": "True when the server's reading model wrote it; false when it is the book's passages alone"},
-          "empty": {"type": ["string", "null"], "description": "Why nothing could be answered, in plain words"},
+          "components": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "openUi": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "written": {
+            "type": "boolean",
+            "description": "True when the server's reading model wrote it; false when it is the book's passages alone"
+          },
+          "empty": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why nothing could be answered, in plain words"
+          },
           "parts": {
             "type": "array",
-            "items": {"$ref": "#/components/schemas/AskPart"}
+            "items": {
+              "$ref": "#/components/schemas/AskPart"
+            }
           }
         }
       },
@@ -5816,12 +9131,34 @@
       },
       "WordRequest": {
         "type": "object",
-        "required": ["word"],
+        "required": [
+          "word"
+        ],
         "properties": {
-          "word": {"type": "string"},
-          "sentence": {"type": ["string", "null"]},
-          "translateTo": {"type": ["string", "null"]},
-          "define": {"type": "boolean"}
+          "choice": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "word": {
+            "type": "string"
+          },
+          "sentence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "translateTo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "define": {
+            "type": "boolean"
+          }
         }
       },
       "WordMoment": {

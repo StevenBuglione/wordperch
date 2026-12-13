@@ -1,0 +1,303 @@
+package wordperch.connector
+
+import com.nimbusds.jose.*
+import com.nimbusds.jose.crypto.RSASSASigner
+import com.nimbusds.jose.jwk.JWKSet
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
+import com.nimbusds.jwt.*
+import java.time.Instant
+import java.util.Date
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import kotlinx.serialization.json.*
+import kotlin.test.*
+import wordperch.study.providers.*
+import wordperch.intelligence.Binding
+import wordperch.intelligence.DeviceKey
+
+internal class TestVault : Vault {
+    val records = mutableMapOf<String, String>()
+    override fun <T> exclusive(block: () -> T) = synchronized(this) { block() }
+    override fun read(slot: String) = records[slot]
+    override fun replace(slot: String, value: String) { records[slot] = value }
+    override fun remove(slot: String) { records.remove(slot) }
+}
+
+class ProviderTest {
+    private val vault = TestVault()
+    private val browser = TestBrowser()
+    private val key = DeviceKey.generate()
+    private val link = Binding("https://household.test", "installation", "reader", "computer", key.publicKey)
+    private val account = Account(link, Route.CHATGPT)
+    private val second = Account(link.copy(reader = "another"), Route.CHATGPT, account.handle)
+    private val router = Account(link, Route.OPENROUTER, account.handle)
+    private val routes = mutableListOf<Endpoint>()
+    private val issued = Instant.now().epochSecond
+    private var clock = issued
+    private var problem = ""
+    private var allowed = true
+    private var limit = "0.25"
+    private var remaining = "0.15"
+    private var keyOverride = ""
+    private var refreshes = 0
+    private var user = "test-subject"
+    private var revoked = ""
+    private var model = "second"
+
+    companion object {
+        private val signing = RSAKeyGenerator(2048).keyID("fixture").generate()
+        private val other = RSAKeyGenerator(2048).keyID("fixture").generate()
+    }
+
+    private fun token(): String {
+        val claims = JWTClaimsSet.Builder()
+            .issuer(if (problem == "issuer") "https://other.test" else ISSUER)
+            .audience(if (problem == "audience") "another-client" else "oaiapp_fixture")
+            .subject(user).claim("email", "unused@example.test")
+            .issueTime(Date.from(Instant.ofEpochSecond(issued - 30)))
+            .expirationTime(Date.from(Instant.ofEpochSecond(if (problem == "expired") issued - 5 else issued + 900)))
+            .claim("nonce", if (problem == "nonce") "stale" else browser.fields.getValue("nonce")).build()
+        return SignedJWT(JWSHeader.Builder(JWSAlgorithm.RS256).keyID("fixture").build(), claims).also {
+            it.sign(RSASSASigner(if (problem == "signature") other else signing))
+        }.serialize()
+    }
+
+    private val transport = Transport { call ->
+        routes += call.endpoint
+        assertFalse(call.toString().contains("fixture-secret"))
+        when (call.endpoint) {
+            Endpoint.KEYS -> JWKSet(signing.toPublicJWK()).toString()
+            Endpoint.TOKEN -> {
+                val fields = query(requireNotNull(call.body))
+                assertEquals("oaiapp_fixture", fields["client_id"])
+                assertEquals(RESOURCE, fields["resource"])
+                if (fields["grant_type"] == "refresh_token") {
+                    assertNull(fields["scope"])
+                    assertEquals("fixture-secret-refresh-$refreshes", fields["refresh_token"])
+                    refreshes++
+                    if (problem == "lost") throw ProviderFailure(Problem.NETWORK)
+                } else {
+                    assertEquals("fixture-code", fields["code"])
+                    assertEquals(browser.fields["redirect_uri"], fields["redirect_uri"])
+                    browser.verify(fields.getValue("code_verifier"))
+                }
+                buildJsonObject {
+                    put("token_type", "Bearer")
+                    put("access_token", "fixture-secret-access-$refreshes")
+                    put("refresh_token", "fixture-secret-refresh-$refreshes")
+                    put("expires_in", 300)
+                    if (refreshes == 0) put("id_token", token())
+                    if (refreshes == 0 || !allowed) put("scope",
+                        if (allowed) "openid chatgpt.tokens.use.direct resource.invoke" else "openid")
+                }.toString()
+            }
+            Endpoint.REVOKE -> {
+                val fields = query(requireNotNull(call.body))
+                assertEquals("refresh_token", fields["token_type_hint"])
+                assertEquals("oaiapp_fixture", fields["client_id"])
+                revoked = fields.getValue("token")
+                if (problem == "offline") throw ProviderFailure(Problem.NETWORK)
+                ""
+            }
+            Endpoint.MODELS -> {
+                assertEquals("fixture-secret-access-$refreshes", call.bearer)
+                if (problem == "quota") throw ProviderFailure(Problem.LIMIT)
+                if (problem == "unauthorized") throw ProviderFailure(Problem.SIGN_IN)
+                """{"models":[{"visibility":"list","slug":"$model","display_name":"Second choice"},
+                    {"visibility":"hide","slug":"internal","display_name":"Hidden"},
+                    {"visibility":"list","slug":"one","display_name":"First choice"}]}"""
+            }
+            Endpoint.ROUTER_EXCHANGE -> {
+                val body = Json.parseToJsonElement(requireNotNull(call.body)).jsonObject
+                assertEquals("fixture-code", body.string("code"))
+                assertEquals("S256", body.string("code_challenge_method"))
+                browser.verify(body.string("code_verifier"))
+                """{"key":"fixture-secret-router"}"""
+            }
+            Endpoint.ROUTER_KEY -> {
+                assertEquals("fixture-secret-router", call.bearer)
+                if (problem == "unauthorized") throw ProviderFailure(Problem.SIGN_IN)
+                """{"data":{"limit":$limit,"limit_remaining":$remaining,"is_management_key":false,
+                    "is_provisioning_key":false,"organization_id":null,"expires_at":null,"limit_reset":null}}"""
+                    .let { if (keyOverride.isBlank()) it else it.replace(keyOverride, "true") }
+            }
+            Endpoint.ROUTER_MODELS -> {
+                assertNull(call.bearer)
+                """{"data":[{"id":"openrouter/auto"},{"id":"test/model:free"},{"id":"test/model","name":"Test",
+                  "architecture":{"input_modalities":["text"],"output_modalities":["text"]},
+                  "pricing":{"prompt":"0.0001","completion":"0.0001"}}]}"""
+            }
+        }
+    }
+    private val chat = ChatGpt(vault, transport) { clock }
+    private val or = OpenRouter(vault, transport) { clock }
+    private fun connect() = chat.connect(account, BrowserLogin(browser))
+    private fun catalog() = chat.catalog(account, setOf("internal", "one", "second"))
+
+    @Test fun identityOnlyCannotDiscoverOrSpendAndOtherReadersCannotUseTheConnection() {
+        allowed = false
+        assertEquals(ChatGpt.Grant.IDENTITY_ONLY, connect())
+        assertEquals(Problem.PLAN, assertFailsWith<ProviderFailure> { catalog() }.problem)
+        assertEquals(Problem.SIGN_IN, assertFailsWith<ProviderFailure> { chat.visibleCount(second) }.problem)
+        assertEquals(listOf(Endpoint.TOKEN, Endpoint.KEYS), routes)
+        assertNull(vault.connection(router))
+        assertFalse(vault.records.values.any { it.contains("unused@example.test") })
+        assertTrue(chat.disconnect(account))
+        assertTrue(vault.records.values.none { it.contains("fixture-secret") })
+    }
+
+    @Test fun rejectsUntrustedIdentitiesAndRevokesWithoutSavingAnyTokens() {
+        for (failure in listOf("issuer", "audience", "signature", "nonce", "expired")) {
+            problem = failure
+            assertEquals(Problem.IDENTITY, assertFailsWith<ProviderFailure> { connect() }.problem)
+            assertNull(vault.connection(account))
+            assertEquals(Endpoint.REVOKE, routes.last())
+        }
+        problem = ""
+        connect()
+        val host = browser.fields["ext_agent_host_id"]
+        assertTrue(chat.disconnect(account))
+        user = "other"
+        assertEquals(Problem.IDENTITY, assertFailsWith<ProviderFailure> { connect() }.problem)
+        assertEquals(host, browser.fields["ext_agent_host_id"])
+        assertNull(vault.connection(account)?.session)
+        assertEquals("test-subject", vault.connection(account)?.registration?.subject)
+    }
+
+    @Test fun scopeLossAndCatalogChangeTakeEffectWithoutFallback() {
+        connect()
+        assertEquals(listOf("second", "one"), catalog().map { it.slug })
+        model = "untested"
+        assertEquals(listOf("First choice"), catalog().map { it.title })
+        problem = "quota"
+        assertEquals(Problem.LIMIT, assertFailsWith<ProviderFailure> { catalog() }.problem)
+        problem = ""
+        allowed = false
+        clock += 260
+        assertEquals(Problem.PLAN, assertFailsWith<ProviderFailure> { catalog() }.problem)
+        assertEquals(3, routes.count { it == Endpoint.MODELS })
+    }
+
+    @Test fun concurrentRefreshRotatesOnceAndOfflineSignOutErases() {
+        connect()
+        val previous = vault.connection(account)!!.revision
+        clock += 260
+        val pool = Executors.newFixedThreadPool(5)
+        try {
+            pool.invokeAll(List(5) { Callable { catalog() } }).forEach { assertEquals(2, it.get().size) }
+        } finally { pool.shutdownNow() }
+        assertEquals(1, refreshes)
+        assertNotEquals(previous, vault.connection(account)!!.revision)
+        problem = "offline"
+        assertFalse(chat.disconnect(account))
+        assertEquals("fixture-secret-refresh-1", revoked)
+        assertNull(vault.connection(account)?.session)
+        assertTrue(vault.records.values.none { it.contains("fixture-secret") })
+    }
+
+    @Test fun interruptedRefreshCannotReplayAndRevokedCatalogCannotRetry() {
+        connect()
+        clock += 260
+        problem = "lost"
+        repeat(2) { assertFailsWith<ProviderFailure> { catalog() } }
+        assertNull(vault.connection(account)?.session)
+        assertEquals(1, refreshes)
+        refreshes = 0
+        problem = "unauthorized"
+        connect()
+        repeat(2) { assertFailsWith<ProviderFailure> { catalog() } }
+        assertEquals(1, routes.count { it == Endpoint.MODELS })
+        assertNull(vault.connection(account)?.session)
+    }
+
+    @Test fun rejectsAlteredUnlimitedResettingOrExhaustedRouterKey() {
+        for (amount in listOf("null", "0.26", "-1", "0", "1e100")) {
+            limit = amount
+            assertFailsWith<ProviderFailure> { or.connect(router, BrowserLogin(browser), 25) }
+            assertNull(vault.connection(router))
+        }
+        limit = "0.25"
+        for (override in listOf("false", "null")) {
+            keyOverride = override
+            assertFailsWith<ProviderFailure> { or.connect(router, BrowserLogin(browser), 25) }
+            assertNull(vault.connection(router))
+        }
+        keyOverride = ""
+        remaining = "0"
+        assertFailsWith<ProviderFailure> { or.connect(router, BrowserLogin(browser), 25) }
+        assertNull(vault.connection(router))
+    }
+
+    @Test fun routerVerifiesActualCapBeforeDiscoveryAndRemovesInvalidKeys() {
+        or.connect(router, BrowserLogin(browser), 25)
+        assertEquals("0.25", browser.fields["limit"])
+        assertTrue(browser.fields.getValue("callback_url").startsWith("http://localhost:"))
+        val list = or.catalog(router, setOf("test/model", "openrouter/auto", "test/model:free"))
+        assertEquals("test/model", list.single().slug)
+        assertTrue(list.single().advertised.accepts(Modality.TEXT, Modality.TEXT))
+        assertFalse(list.single().advertised.accepts(Modality.VOICE, Modality.TEXT))
+        remaining = "0"
+        assertFailsWith<ProviderFailure> { or.catalog(router, setOf("test/model")) }
+        assertEquals(1, routes.count { it == Endpoint.ROUTER_MODELS })
+        assertNull(vault.connection(router))
+        remaining = "0.15"
+        or.connect(router, BrowserLogin(browser), 25)
+        problem = "unauthorized"
+        assertFailsWith<ProviderFailure> { or.balance(router) }
+        assertNull(vault.connection(router))
+        problem = ""
+        or.connect(router, BrowserLogin(browser), 25)
+        or.disconnect(router)
+        assertTrue(vault.records.isEmpty())
+    }
+
+    @Test fun sealedKeyIsBoundAndCorruptionFailsClosed() {
+        vault.seal(link, key)
+        assertEquals(key.publicKey, vault.restore(link).publicKey)
+        assertFails { vault.restore(link.copy(installation = "other")) }
+        vault.records[vault.records.keys.single()] = "corrupt"
+        assertFails { vault.restore(link) }
+    }
+
+    internal fun personal(origin: String, reader: String): PersonalRuntime {
+        limit = "0.01"
+        remaining = "0.01"
+        return PersonalRuntime(origin, reader, vault, browser) { transport }
+    }
+
+    @Test fun personalSignInRevokeAndRegistrationIsolation() {
+        val runtime = personal(link.origin, "reader")
+        fun perform(action: AccountAction, slot: Int = 0) =
+            runtime.run(AccountCommand("reader", Provider.CHATGPT, action, slot))
+        assertEquals(AccountState.SIGNED_OUT, perform(AccountAction.STATUS).state)
+        assertEquals(AccountResult(AccountState.PLAN, Notice.FIRST_PLAN), perform(AccountAction.CONNECT))
+        assertEquals(AccountState.SIGNED_OUT, perform(AccountAction.STATUS, 1).state)
+        assertEquals(AccountState.PLAN, personal(link.origin, "reader").run(
+            AccountCommand("reader", Provider.CHATGPT, AccountAction.STATUS)).state)
+        assertEquals(AccountState.SIGNED_OUT, personal("https://other.test", "reader").run(
+            AccountCommand("reader", Provider.CHATGPT, AccountAction.STATUS)).state)
+        assertFails { runtime.run(AccountCommand("other", Provider.CHATGPT, AccountAction.REVOKE)) }
+        assertFails { runtime.run(AccountCommand("reader", Provider.CLAUDE, AccountAction.CONNECT)) }
+        assertEquals(Notice.FAILED, perform(AccountAction.REMOVE).notice)
+        assertEquals(AccountResult(AccountState.SIGNED_OUT, Notice.REVOKED), perform(AccountAction.REVOKE))
+        assertFalse(vault.records.values.any { it.contains("fixture-secret") })
+        assertEquals(AccountResult(AccountState.PLAN), perform(AccountAction.CONNECT))
+        assertEquals("oaiapp_fixture", browser.fields["client_id"])
+        problem = "offline"
+        assertEquals(AccountResult(AccountState.SIGNED_OUT, Notice.CHECK_CHATGPT), perform(AccountAction.REVOKE))
+        assertFalse(vault.records.values.any { it.contains("fixture-secret") })
+        assertFalse(Endpoint.MODELS in routes)
+    }
+
+    @Test fun personalKeyHasOnlyLocalRemoval() {
+        val runtime = personal(link.origin, "reader")
+        fun perform(action: AccountAction) = runtime.run(AccountCommand("reader", Provider.OPENROUTER, action))
+        assertEquals(AccountState.KEY, perform(AccountAction.CONNECT).state)
+        assertEquals("WordPerch", browser.fields["key_label"])
+        assertEquals("0.01", browser.fields["limit"])
+        assertEquals(Notice.FAILED, perform(AccountAction.REVOKE).notice)
+        assertEquals(AccountResult(AccountState.SIGNED_OUT, Notice.LOCAL_ONLY), perform(AccountAction.REMOVE))
+        assertEquals(listOf(Endpoint.ROUTER_EXCHANGE, Endpoint.ROUTER_KEY), routes)
+        assertTrue(vault.records.isEmpty())
+    }
+}

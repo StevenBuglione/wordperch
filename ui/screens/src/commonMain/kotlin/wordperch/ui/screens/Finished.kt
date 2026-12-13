@@ -111,7 +111,8 @@ fun FinishedScreen(model: AppModel, route: Route.Finished) {
 private fun Finished(model: AppModel, detail: DisplayBookDetail, rating: String?, rate: (String) -> Unit) {
     val c = wp.colors
     val tv = wp.isTv
-    val phone = wp.isPhone
+    val short = LocalShortPhone.current
+    val phone = wp.isPhone && !short
     val book = detail.book
     val next = nextBook(detail)
     // The passage the reader marked last: their own words about the book, or a highlight.
@@ -121,25 +122,25 @@ private fun Finished(model: AppModel, detail: DisplayBookDetail, rating: String?
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(horizontal = if (tv) 0.dp else if (phone) 20.dp else 40.dp, vertical = if (tv) 70.dp else 56.dp),
+                .padding(horizontal = if (tv) 0.dp else if (phone) 20.dp else 40.dp, vertical = if (short) 14.dp else if (tv) 70.dp else 56.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.widthIn(max = if (tv) 1500.dp else if (phone) 600.dp else 980.dp),
-                horizontalArrangement = Arrangement.spacedBy(if (tv) 90.dp else 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (!phone) WpCover(book.title, dimensions = if (tv) DpSize(380.dp, 570.dp) else DpSize(260.dp, 390.dp), radius = 10.dp, lifted = true) {
+                horizontalArrangement = Arrangement.spacedBy(if (short) 32.dp else if (tv) 90.dp else 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!phone) WpCover(book.title, dimensions = if (short) DpSize(138.dp, 207.dp) else if (tv) DpSize(380.dp, 570.dp) else DpSize(260.dp, 390.dp), radius = 10.dp, lifted = true) {
                     CoverArt(model, book.id)
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = if (phone) Alignment.CenterHorizontally else Alignment.Start,
-                    verticalArrangement = Arrangement.spacedBy(if (tv) 22.dp else 14.dp)) {
+                    verticalArrangement = Arrangement.spacedBy(if (short) 6.dp else if (tv) 22.dp else 14.dp)) {
                     if (phone) WpCover(book.title, Modifier.padding(bottom = 10.dp), dimensions = DpSize(140.dp, 210.dp), radius = 6.dp, lifted = true) {
                         CoverArt(model, book.id)
                     }
                     WpText("Finished", if (tv) 24f else 13f, c.text3, weight = FontWeight.SemiBold)
-                    WpText(book.title, if (tv) 72f else if (phone) 34f else 48f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Medium,
+                    WpText(book.title, if (tv) 72f else if (wp.isPhone) 34f else 48f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Medium,
                         book = true, maxLines = 2, lineHeight = 1.05f, align = if (phone) TextAlign.Center else TextAlign.Start, letterSpacing = -1f)
                     book.author?.let { WpText(it, if (tv) 28f else 16f, c.text2, maxLines = 1) }
                     stats(detail).takeIf { it.isNotEmpty() }?.let { WpText(it, if (tv) 22f else 14f, c.text3, maxLines = 1) }
-                    kept?.let { note ->
+                    if (!short) kept?.let { note ->
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (tv) 22.dp else 16.dp)).background(c.fill2)
                             .padding(if (tv) 28.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             WpText(if (note.kind == "note" && note.body.isNotBlank()) "Your last note" else "The last passage you marked",
@@ -169,7 +170,7 @@ private fun Finished(model: AppModel, detail: DisplayBookDetail, rating: String?
                     Row(Modifier.padding(top = 10.dp).then(if (phone) Modifier.fillMaxWidth() else Modifier),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (next != null) {
-                            WpButton("Start ${next.title}", { model.open(Route.Reader(next.id, next.title)) },
+                            WpButton(if (short) "Start next book" else "Start ${next.title}", { model.open(Route.Reader(next.id, next.title)) },
                                 if (phone) Modifier.weight(1f) else Modifier, icon = WpIcons.play, lifted = true)
                         } else {
                             WpButton("Back to Home", { model.reset(Route.Home()) }, if (phone) Modifier.weight(1f) else Modifier, lifted = true)
@@ -180,6 +181,6 @@ private fun Finished(model: AppModel, detail: DisplayBookDetail, rating: String?
             }
         }
         if (!tv) WpIconButton(WpIcons.x, "Close", { model.back() },
-            Modifier.align(Alignment.TopStart).padding(start = if (phone) 14.dp else 32.dp, top = 8.dp))
+            Modifier.align(Alignment.TopStart).padding(start = if (short) 4.dp else if (phone) 14.dp else 32.dp, top = 8.dp))
     }
 }

@@ -135,16 +135,16 @@ private fun SetupFrame(serverName: String, content: @Composable () -> Unit) {
     val phone = wp.isPhone
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.size(1000.dp).offset((-260).dp, (-420).dp).background(Brush.radialGradient(listOf(Color(0x405F4939), Color.Transparent))))
-        Column(Modifier.padding(start = if (phone) 20.dp else 64.dp, top = if (phone) 20.dp else 40.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (!LocalShortPhone.current) Column(Modifier.padding(start = if (phone) 20.dp else 64.dp, top = if (phone) 20.dp else 40.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             WpText("WordPerch Server", 15f, c.text1, weight = FontWeight.SemiBold)
             WpText("Setting up $serverName", 13f, c.text3)
         }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(top = if (phone) 96.dp else 112.dp, bottom = 48.dp, start = 20.dp, end = 20.dp),
+                .padding(top = if (LocalShortPhone.current) 12.dp else if (phone) 96.dp else 112.dp, bottom = 48.dp, start = 20.dp, end = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(22.dp)) { content() }
+            Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (LocalShortPhone.current) 12.dp else 22.dp)) { content() }
         }
     }
 }
@@ -181,10 +181,11 @@ private fun Heading(title: String, body: String) {
 /** A form field with its label above, as the prototype's forms have them. */
 @Composable
 internal fun LabelledField(
-    label: String, state: TextFieldState, placeholder: String, secret: Boolean = false, help: String? = null, onDone: (() -> Unit)? = null,
+    label: String, state: TextFieldState, placeholder: String, secret: Boolean = false, help: String? = null,
+    modifier: Modifier = Modifier, onDone: (() -> Unit)? = null,
 ) {
     val c = wp.colors
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         WpText(label, 13f, c.text2, weight = FontWeight.SemiBold)
         WpField(state, placeholder, Modifier.fillMaxWidth(), icon = null, secret = secret, onDone = onDone, height = 44.dp, radius = 10.dp, textSize = 15f)
         help?.let { WpText(it, 12f, c.text3, lineHeight = 17f / 12f) }
@@ -259,7 +260,7 @@ private fun ClaimStep(model: AppModel, recovering: Boolean, libraryMissing: Bool
     if (!recovering) Steps(0)
     if (recovering) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            WpText("Owner sign-in", 13f, c.text3, weight = FontWeight.SemiBold)
+            if (!LocalShortPhone.current) WpText("Owner sign-in", 13f, c.text3, weight = FontWeight.SemiBold)
             Heading("Sign in as the owner",
                 (if (libraryMissing) "Your server is almost ready: its owner still needs to connect a Kavita library. " else "") +
                     "Run this on the server host for a one-time recovery code:")
@@ -268,11 +269,21 @@ private fun ClaimStep(model: AppModel, recovering: Boolean, libraryMissing: Bool
         Heading("Set up your server", "This browser becomes the server's owner. Run this on the server host for a one-time setup code:")
     }
     Command(if (recovering) RECOVER_COMMAND else CLAIM_COMMAND)
-    LabelledField(if (recovering) "Owner name" else "Your name", name, if (recovering) "The owner's name" else "How readers will see you")
-    LabelledField(if (recovering) "Recovery code" else "Setup code", code, "The 43-character code from the server", secret = true, onDone = { go() },
-        help = "The code works once and expires soon.")
+    val short = LocalShortPhone.current
+    val fields = @Composable { field: Modifier ->
+        LabelledField(if (recovering) "Owner name" else "Your name", name,
+            if (recovering) "The owner's name" else "How readers will see you", modifier = field)
+        LabelledField(if (recovering) "Recovery code" else "Setup code", code,
+            if (short) "43-character code" else "The 43-character code from the server", secret = true, onDone = { go() },
+            help = "The code works once and expires soon.", modifier = field)
+    }
+    if (short) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) { fields(Modifier.weight(1f)) }
+    else fields(Modifier)
     ProblemLine(problem)
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (wp.isPhone && !LocalShortPhone.current && recovering) {
+        WpButton(if (busy) "Checking…" else "Sign in as owner", { go() }, Modifier.fillMaxWidth(), enabled = ready && !busy)
+        WpButton("Back to reading", { leaveSetup(model) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
+    } else Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (recovering) WpButton("Back to reading", { leaveSetup(model) }, kind = ButtonKind.SECONDARY, icon = WpIcons.chevronLeft)
         Spacer(Modifier.weight(1f))
         WpButton(if (busy) "Checking…" else if (recovering) "Sign in as owner" else "Claim this server", { go() }, enabled = ready && !busy)
@@ -351,13 +362,16 @@ private fun ReadyStep(model: AppModel, state: ServerState) {
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         WpIconView(WpIcons.plug, 20f, c.text2)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            WpText(overview?.kavitaOrigin?.let { "Kavita at $it" } ?: "Kavita", 16f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+            WpText(overview?.kavitaOrigin?.let { "Kavita at $it" } ?: "Kavita", 16f, c.text1, weight = FontWeight.SemiBold)
             WpText(listOfNotNull("Connected", overview?.books?.let { "${grouped(it)} books" }, "WordPerch ${overview?.version ?: "2.0"} at $host").joinToString(". "),
                 14f, c.text3, maxLines = 2)
         }
     }
     val reading = model.session != null
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (wp.isPhone && !LocalShortPhone.current) {
+        WpButton(if (reading) "Open the library" else "Sign in to read", { leaveSetup(model) }, Modifier.fillMaxWidth())
+        WpButton("Open server admin", { model.reset(Route.Admin("")) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = WpIcons.server)
+    } else Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         WpButton("Open server admin", { model.reset(Route.Admin("")) }, kind = ButtonKind.SECONDARY, icon = WpIcons.server)
         Spacer(Modifier.weight(1f))
         WpButton(if (reading) "Open the library" else "Sign in to read", { leaveSetup(model) })

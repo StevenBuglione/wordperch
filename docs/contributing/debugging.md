@@ -1,6 +1,6 @@
 # Debugging runbook
 
-[Contributor handbook](README.md)
+> V1 reference for migration. For the current Compose apps and web checks, see [WordPerch 2.0](README.md#wordperch-20).
 
 ## Start with the failure on screen
 

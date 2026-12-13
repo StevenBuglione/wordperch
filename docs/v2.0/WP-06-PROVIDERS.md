@@ -16,7 +16,7 @@ The web reader submits a study question as a job and polls its state. It loads t
 
 The JVM test reopened SQLite while work was claimed. It verified that the expired attempt becomes outcome unknown and cannot publish, and that a cancelled job rejects a late result. The stock Kavita and Ollama probe verified one durable result with a valid citation, an identical submission returning the same job, cross-reader denial and cancellation. Cancellation prevents publication even if inference already began.
 
-## Isolated runtime and official harness probe
+## Historical isolated runtime and official harness probe
 
 The Ollama 0.40.11 fixture repeated stock Kavita reading and durable study-note generation in a Linux network namespace with only loopback and no default route. The preinstalled Qwen2.5 3B blob matched the model pin. The test used a Unix relay to reach only the disposable upstream Kavita endpoint. The aggregate address-only `connect` trace recorded 15 loopback attempts from Ollama and zero public address attempts. Chromium and the other fixture processes together made 585 public IPv4/IPv6 connection attempts, all blocked by the kernel with `ENETUNREACH`. Kavita ran outside the namespace. Its delayed statistics reporting and a release deployment with the browser and upstream separately observed still need checks.
 
@@ -32,11 +32,15 @@ Scheduling a one-time study question was only in the retired React web app (its 
 
 ## Provider registry and official harness decision (ENR-05 / ENR-10)
 
-WordPerch defines a pluggable `ReadingProvider` boundary (`services/server/src/main/kotlin/wordperch/server/Providers.kt`) and exposes reader-scoped availability through `GET /api/v2/providers`. `ProviderRegistry.resolve` enforces strict selection: an implicit default only resolves a configured local provider, never silently falling back from local to remote or across providers, and remote execution requires explicit consent (`remote_provider_consent_required`).
+Use the [current Intelligence setup and rollback](intelligence/implementation.md). Record a [provider decision](intelligence/providers.md#decision-record) for each proposed deployment and task.
+
+The CLI probe below covers technical behavior on one development host. For reader sign-in, shared displays and unattended access, apply the [official account connection plan](03-metadata-harness.md#official-account-connections) before enabling any route. Keep personal subscriptions out of shared server profiles.
+
+WordPerch defines a pluggable `ReadingProvider` boundary in [Providers.kt](../../services/server/src/main/kotlin/wordperch/server/providers/Providers.kt) and exposes reader-scoped availability through `GET /api/v2/providers`. `ProviderRegistry.resolve` enforces strict selection: an implicit default only resolves a configured local provider, never silently falling back from local to remote or across providers, and remote execution requires explicit consent (`remote_provider_consent_required`).
 
 | Candidate | Decision | Rationale and verified properties |
 | --- | --- | --- |
 | **Local Ollama** (`local_ollama`) | **Selected (local default)** | Pinned SHA-256 digest, loopback-only origin, structured JSON schema with bounded exact excerpt enums, verified inside a loopback-only Linux network namespace with zero public egress. |
-| **Direct Official OpenAI Codex CLI** (`official_codex_cli`) | **Selected (opt-in remote harness)** | Smallest maintained surface meeting all WP-06 constraints. Configured via `WORDPERCH_CODEX_CLI_BIN` and `WORDPERCH_CODEX_MODEL` (off by default). `CodexCliProvider` spawns `codex exec --ephemeral --sandbox read-only --skip-git-repo-check --color never --output-schema ... -o ... -` inside a fresh empty temporary directory, supplies source text only on `stdin` (never in argv), kills the full process tree on timeout/cancellation, validates exact unique quotes and UTF-16 boundaries, and deletes its temporary workspace on exit. Verified with deterministic stub harness tests (`ProviderBoundaryTest`) and the local `codex-cli 0.166.0` structured-output probe. |
+| **Official OpenAI Codex CLI** | **Disabled on the server** | The former CLI probe did not qualify a shared login. No server-side registration or inherited CLI account is available. |
 | **T3 Code** | **Deferred** | Requires an additional external control plane (`t3 serve`) and separate telemetry/T3 Connect verification beyond what the direct official CLI already satisfies cleanly. |
 | **Agent Client Protocol (ACP)** | **Deferred** | Adds a second protocol hop and agent-provenance layer without adding required functionality over direct non-interactive schema-constrained CLI execution. |

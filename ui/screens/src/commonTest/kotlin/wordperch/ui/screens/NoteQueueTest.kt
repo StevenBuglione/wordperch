@@ -7,6 +7,7 @@ import wordperch.client.ReaderNote
 import wordperch.client.ReaderNoteInput
 import wordperch.client.noteTags
 import kotlin.test.Test
+import kotlin.test.assertTrue
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
@@ -25,7 +26,8 @@ class NoteQueueTest {
             calls += "add ${input.id} ${input.body}"
             return ReaderNote(input.id!!, bookId, input.href, input.start, input.end, input.quote, input.body, input.chapter, 1, 1)
         }
-        override suspend fun change(id: String, body: String): ReaderNote {
+        override suspend fun change(id: String, body: String, revision: Int?): ReaderNote {
+            if (id == "conflict" && revision != 4) throw ApiException(409, "note_changed")
             if (down) throw IllegalStateException("offline")
             if (id == "refused") throw ApiException(400, "invalid_note")
             calls += "change $id $body"
@@ -67,6 +69,47 @@ class NoteQueueTest {
         queue.add("b", input("n3"))
         assertEquals(1, queue.send(Server(down = false)))
         assertEquals(0, queue.waiting.size)
+    }
+
+    @Test fun offlineChangesAreIsolatedAndConflictsKeepBothVersionsUntilChosen() = runTest {
+        val store = Memory()
+        val legacy = NoteQueue(store)
+        legacy.add("b", input("unassigned"))
+        val reader = NoteQueue(store, "one.reader.a")
+        reader.change("b", "conflict", "my draft", 3)
+        reader.add("b", input("other"))
+        assertTrue(NoteQueue(store, "two.reader.a").waiting.isEmpty())
+        assertTrue(NoteQueue(store, "one.reader.b").waiting.isEmpty())
+        val server = Server(false)
+        reader.send(server) { false }
+        assertTrue(server.calls.isEmpty())
+        reader.send(server)
+        assertEquals("add other ", server.calls.single())
+        val resumed = NoteQueue(store, "one.reader.a")
+        assertTrue(resumed.waiting.single().conflict)
+        assertEquals("my draft", resumed.waiting.single().body)
+        resumed.resolve("conflict", useMineAt = 4)
+        resumed.send(server)
+        assertEquals("change conflict my draft", server.calls.last())
+        assertEquals("unassigned", legacy.waiting.single().id)
+        resumed.recoverFrom(legacy)
+        assertTrue(legacy.waiting.isEmpty())
+        assertEquals("unassigned", resumed.waiting.single().id)
+    }
+
+    @Test fun editingAnInFlightAddKeepsTheNewerWordsAndOtherQueuedWork() = runTest {
+        val queue = NoteQueue(Memory(), "one")
+        queue.add("b", input("first", "initial"))
+        queue.add("b", input("second", "unchanged"))
+        val server = Server(false)
+        queue.send(object : NoteSender by server {
+            override suspend fun add(bookId: String, input: ReaderNoteInput): ReaderNote {
+                if (input.id == "first") queue.change(bookId, "first", "revised", 1)
+                return server.add(bookId, input)
+            }
+        })
+        assertEquals(listOf("add first initial", "add second unchanged", "change first revised"), server.calls)
+        assertTrue(queue.waiting.isEmpty())
     }
 
     @Test

@@ -1,5 +1,7 @@
 package wordperch.server.assistant
 
+import wordperch.study.StudyPage
+import io.ktor.server.response.respondTextWriter
 import wordperch.server.http.*
 import wordperch.server.library.*
 
@@ -63,6 +65,45 @@ internal fun Route.assistantRoutes(ctx: ServerContext) {
     val setup = ctx.setup
     val provider = ctx.provider
     val registry = ctx.registry
+    get("/api/v2/me/intelligence") {
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        call.privateResponse()
+        val token = call.request.cookies[readerCookie]
+        val book = call.request.queryParameters["book"]
+        val state = library.intelligence(token, false, registry.locals, book)
+        val broker = ctx.demo
+        val choices = if (book != null && !state.bookPrivate && broker != null && (broker.highlightPractice || broker.noteTrials)) {
+            withContext(Dispatchers.IO) { broker.highlightRoutes(library.runtimeActor(token, false)).map { it.choice } }
+        } else emptyList()
+        call.respond(state.copy(pairingAvailable = ctx.demo != null, planTrialAvailable = ctx.demo?.planTrials == true,
+            highlightChoices = choices))
+    }
+    get("/api/v2/display/intelligence") {
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        call.privateResponse()
+        call.respond(library.intelligence(call.request.cookies[displayCookie], true, registry.locals, call.request.queryParameters["book"]))
+    }
+    patch("/api/v2/me/intelligence") {
+        if (!call.trustedMutation(config)) return@patch
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val change = call.sourceRequest<wordperch.study.IntelligenceChange>("invalid_preferences", 4096) ?: return@patch
+        call.privateResponse()
+        call.respond(library.intelligence(call.request.cookies[readerCookie], false, registry.locals, change = change).copy(
+            pairingAvailable = ctx.demo != null, planTrialAvailable = ctx.demo?.planTrials == true))
+    }
+    put("/api/v2/me/books/{id}/intelligence") {
+        if (!call.trustedMutation(config)) return@put
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val id = call.parameters["id"] ?: throw ReaderFailure("book_not_found")
+        val change = call.sourceRequest<wordperch.study.BookPrivacy>("invalid_preferences", 1024) ?: return@put
+        call.privateResponse()
+        call.respond(library.bookPrivacy(call.request.cookies[readerCookie], id, change))
+    }
+    get("/api/v2/me/intelligence/usage") {
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        call.privateResponse()
+        call.respond(library.modelUsage(call.request.cookies[readerCookie]))
+    }
     get("/api/v2/reader/local-provider") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         call.privateResponse()
@@ -80,13 +121,20 @@ internal fun Route.assistantRoutes(ctx: ServerContext) {
         call.privateResponse()
         call.respond(library.searchNotesForReader(call.request.cookies[readerCookie], query))
     }
+    post("/api/v2/books/{id}/study") {
+        if (!call.trustedMutation(config)) return@post
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val id = call.parameters["id"] ?: throw ReaderFailure("book_not_found")
+        val input = call.sourceRequest<wordperch.study.StudyRequest>("invalid_question", 4096) ?: return@post
+        call.studyResponse(library.study(call.request.cookies[readerCookie], false, id, input, registry.locals))
+    }
     post("/api/v2/books/{id}/ask") {
         if (!call.trustedMutation(config)) return@post
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         val id = call.parameters["id"] ?: throw ReaderFailure("book_not_found")
         val input = call.sourceRequest<AskRequest>("invalid_question", 4096) ?: return@post
         call.privateResponse()
-        call.respond(library.askForReader(call.request.cookies[readerCookie], id, input, provider))
+        call.respond(library.askForReader(call.request.cookies[readerCookie], id, input, registry.locals))
     }
     post("/api/v2/books/{id}/read-to-place") {
         if (!call.trustedMutation(config)) return@post
@@ -114,7 +162,7 @@ internal fun Route.assistantRoutes(ctx: ServerContext) {
         val id = call.parameters["id"] ?: throw ReaderFailure("book_not_found")
         val q = call.request.queryParameters
         call.privateResponse()
-        call.respond(library.xrayPerson(call.request.cookies[readerCookie], false, id, q["name"].orEmpty(), q["describe"] == "true", provider))
+        call.respond(library.xrayPerson(call.request.cookies[readerCookie], false, id, q["name"].orEmpty(), q["describe"] == "true", registry.locals))
     }
     post("/api/v2/books/{id}/word") {
         if (!call.trustedMutation(config)) return@post
@@ -122,7 +170,7 @@ internal fun Route.assistantRoutes(ctx: ServerContext) {
         val id = call.parameters["id"] ?: throw ReaderFailure("book_not_found")
         val input = call.sourceRequest<WordRequest>("invalid_word", 4096) ?: return@post
         call.privateResponse()
-        call.respond(library.wordForReader(call.request.cookies[readerCookie], id, input, provider, LocalDictionary.at(System.getenv("WORDPERCH_DICTIONARY"))))
+        call.respond(library.wordForReader(call.request.cookies[readerCookie], id, input, registry.locals, LocalDictionary.at(System.getenv("WORDPERCH_DICTIONARY"))))
     }
     post("/api/v2/assistant/turns") {
         if (!call.trustedMutation(config)) return@post
@@ -168,3 +216,24 @@ internal fun Route.assistantRoutes(ctx: ServerContext) {
     }
 }
 
+
+/** Flush the verified reading window immediately. Further frames carry only checked, complete components. */
+internal suspend fun ApplicationCall.studyResponse(stream: StudyStream) {
+    privateResponse()
+    respondTextWriter(ContentType.parse("application/x-ndjson")) {
+        write(Json.encodeToString(stream.first) + "\n")
+        flush()
+        stream.finish?.let { generate ->
+            val page = try {
+                generate { partial ->
+                    write(Json.encodeToString(partial) + "\n")
+                    flush()
+                }
+            } catch (_: ReaderFailure) {
+                StudyPage("error", message = "Your reading position changed. Reopen this review.")
+            }
+            write(Json.encodeToString(page) + "\n")
+            flush()
+        }
+    }
+}

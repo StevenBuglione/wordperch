@@ -1,5 +1,6 @@
 package wordperch.ui.screens
 
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -70,15 +71,19 @@ private fun BackRow(model: AppModel) {
 }
 
 @Composable
-internal fun Page(model: AppModel, content: @Composable () -> Unit) {
+internal fun Page(model: AppModel, footer: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
     val phone = wp.isPhone
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(start = if (phone) 20.dp else 40.dp, end = if (phone) 20.dp else 40.dp, top = if (phone) 2.dp else 40.dp, bottom = 120.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        BackRow(model)
-        Column(Modifier.widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) { content() }
+    val edge = if (phone) 20.dp else 40.dp
+    Column(Modifier.fillMaxSize().imePadding().padding(horizontal = edge)
+        .padding(top = if (phone) 2.dp else 32.dp, bottom = if (phone) 12.dp else 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.widthIn(max = 900.dp).fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            BackRow(model)
+            content()
+        }
+        if (footer != null) Column(Modifier.widthIn(max = 900.dp).fillMaxWidth()) { footer() }
     }
 }
 
@@ -188,8 +193,9 @@ fun NoteSuggestionsScreen(model: AppModel) {
                             NoteFace("After, one note", s.after, false)
                         }
                         "tag" -> {
-                            WpText("Adds #${s.value} to:", 13f, c.text3, weight = FontWeight.Medium)
-                            WpText(s.after.body, 16f, c.text1, maxLines = 6, lineHeight = 1.4f)
+                            NoteFace("Before", s.note, true)
+                            NoteFace("After", s.after, false)
+                            WpText("Added  #${s.value}", 16f, c.text1, weight = FontWeight.SemiBold)
                         }
                         else -> {
                             WpText(s.note.quote, 16f, c.text2, book = true, italic = true, maxLines = 3, lineHeight = 1.4f)
@@ -310,7 +316,24 @@ fun ExportScreen(model: AppModel, route: Route.Export) {
     var oneBook by remember { mutableStateOf(route.bookId != null) }
     val folder = androidx.compose.foundation.text.input.rememberTextFieldState("WordPerch")
     var busy by remember { mutableStateOf(false) }
-    Page(model) {
+    Page(model, footer = {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val target = if (oneBook) route.bookTitle.ifBlank { "This book" } else "Every book"
+            WpText("${format.uppercase()}  ·  $target", 15f, c.text2, Modifier.weight(1f), maxLines = 2)
+            WpButton("Download", {
+                busy = true
+                scope.launch {
+                    val options = wordperch.client.ExportOptions(format, notes, reading, ask, folder.text.toString().trim().ifEmpty { "WordPerch" },
+                        route.bookId?.takeIf { oneBook })
+                    runCatching { model.platform.openUrl(client.exportLink(options)) }
+                        .onSuccess { model.notice = "Your export is downloading." }
+                        .onFailure { model.notice = "Couldn't export. ${failure(it).message}" }
+                    busy = false
+                }
+            }, icon = WpIcons.download, enabled = !busy && (format != "zip" || notes || reading || ask))
+        }
+    }) {
         WpText("Export", if (phone) 30f else 28f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Bold)
         WpText("Everything comes from ${model.serverName}. WordPerch keeps no copy anywhere else.", 16f, c.text2, lineHeight = 1.45f)
         WpText("Format", 13f, c.text3, weight = FontWeight.Medium)
@@ -339,16 +362,5 @@ fun ExportScreen(model: AppModel, route: Route.Export) {
                 ChoiceRow("Every book", "Everything you've read and kept.", !oneBook, true) { oneBook = false }
             }
         }
-        WpButton("Download", {
-            busy = true
-            scope.launch {
-                val options = wordperch.client.ExportOptions(format, notes, reading, ask, folder.text.toString().trim().ifEmpty { "WordPerch" },
-                    route.bookId?.takeIf { oneBook })
-                runCatching { model.platform.openUrl(client.exportLink(options)) }
-                    .onSuccess { model.notice = "Your export is downloading." }
-                    .onFailure { model.notice = "Couldn't export. ${failure(it).message}" }
-                busy = false
-            }
-        }, icon = WpIcons.download, enabled = !busy && (format != "zip" || notes || reading || ask))
     }
 }

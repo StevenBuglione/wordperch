@@ -47,5 +47,9 @@ include(":ui:catalog")
 // The Android app: phone, tablet and Android TV.
 include(":apps:android")
 
-// The same app in a browser (Compose for Web, WebAssembly), served by the server at /app/.
+// The same app in a browser (Compose for Web, WebAssembly), served by the server at /reader/.
 include(":apps:web-kmp")
+
+// Personal runtime and JVM-only device proofs. Neither is a second web UI.
+include(":shared:intelligence")
+include(":apps:connector")

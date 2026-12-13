@@ -1,9 +1,11 @@
 ---
 name: wordperch-tailnet-setup
-description: Set up or troubleshoot a self-hosted Kavita or calibre EPUB catalog for Wordperch on Even G2 and iPhone. Use the shared Even Hub package with Tailscale split DNS and local managed HTTPS, or maintain an existing direct Tailscale Serve deployment.
+description: For legacy WordPerch V1 only. Set up or troubleshoot the original Python gateway for Even G2 and iPhone. Use the shared Even Hub package with Tailscale split DNS and local managed HTTPS, or maintain an existing direct Tailscale Serve deployment.
 ---
 
-# Set up Wordperch on a personal tailnet
+# Set up Wordperch V1 on a personal tailnet
+
+These steps apply only to the legacy Python gateway. For WordPerch 2.0 use the Kotlin server and its bundled Kotlin/Wasm client at `/reader/`. In a repository checkout, see `docs/v2.0/05-install-operations.md` and `docs/contributing/README.md` for 2.0 installation and web builds.
 
 For a **single Even Hub package shared by readers on different tailnets**, use the [shared hostname procedure](references/shared-hostname.md). Every copy of the app uses `https://library.wordperch.internal`. Each reader's tailnet resolves that address to their own gateway. Caddy issues and renews that installation's certificate. The reader must explicitly trust their own gateway's root certificate on the iPhone once. This is a pilot until the installed Even beta and phone-lock behavior are verified. Readers using the shared package skip the per-host packaging steps below.
 

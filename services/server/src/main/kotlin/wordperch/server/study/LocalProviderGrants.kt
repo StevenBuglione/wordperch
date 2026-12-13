@@ -66,5 +66,23 @@ internal fun changeProviderGrant(db: Connection, source: String, principal: Stri
         it.setBoolean(4, update.allowed)
         it.executeUpdate()
     }
+    if (!schedule) {
+        // Revocation is permanent for accepted work. Re-granting never revives a job or a schedule.
+        db.prepareStatement("""
+            UPDATE metadata_job SET state='cancelled',fence=NULL,reason=?,updated_at=?
+            WHERE principal_id=? AND provider_profile=? AND state IN ('queued','running')
+            AND (?=0 OR batch_id IN (SELECT id FROM metadata_batch WHERE schedule_id IS NOT NULL))
+        """).use {
+            it.setString(1, if (update.allowed) "study_schedule_grant_required" else "provider_grant_required")
+            it.setLong(2, now); it.setString(3, principal); it.setString(4, profile)
+            it.setBoolean(5, update.allowed); it.executeUpdate()
+        }
+        db.prepareStatement("""
+            UPDATE metadata_schedule SET paused=1,etag=lower(hex(randomblob(16))),updated_at=?
+            WHERE principal_id=? AND provider_profile=? AND paused=0
+        """).use {
+            it.setLong(1, now); it.setString(2, principal); it.setString(3, profile); it.executeUpdate()
+        }
+    }
     return LocalProviderGrant(principal, name, update.allowed, schedule)
 }

@@ -1,6 +1,42 @@
-# Wordperch contributor handbook
+# WordPerch contributor handbook
 
-Start here when changing Wordperch or diagnosing a report. This handbook describes the implementation inspected at `f9b92ae` on December 7, 2026. It covers the reader, Even G2 and R1, the standalone iPhone app, the separate Perch Gateway, Android TV, and the private library service.
+## WordPerch 2.0
+
+**The sole web application is [`apps/web-kmp`](../../apps/web-kmp).** It compiles the shared Compose Multiplatform UI to Kotlin/Wasm for the reader, setup, admin and Intelligence. The [Kotlin server](../../services/server) serves it at `/reader/`. Old `/app/` links redirect there. Android, Android TV, iPhone and iPad share these screens. See the [system design](../v2.0/10-system-design.md) and [implementation status](../v2.0/IMPLEMENTATION_STATUS.md).
+
+Change shared UI in [screens](../../ui/screens) and [kit](../../ui/kit), and common API access in [the client](../../shared/client). Browser-specific integrations live in the Wasm source sets. Keep the existing web host for browser boot, accessibility and offline support. The root React/Astryx files, npm scripts and Capacitor wrappers are V1 references. Their builds and checks have no role in 2.0 release validation.
+
+For the app icon, platform exports and verification, see the [WordPerch icon guide](../../design/brand/README.md). Keep launcher artwork out of shared screens.
+
+For model access, the optional sample connector and recovery, see [Intelligence operations](../v2.0/intelligence/implementation.md).
+
+Use the repository Gradle wrapper with JDK 17. The commands below use the NixOS workstation wrapper. Elsewhere substitute `./gradlew` and provide your local Android SDK. Gradle manages the browser toolchain.
+
+```sh
+tools/dev/gradlew :apps:web-kmp:verifyWebDistribution
+tools/dev/gradlew :services:server:test --tests '*WebAppServingTest'
+tools/dev/gradlew :shared:client:desktopTest :ui:kit:desktopTest :ui:screens:desktopTest
+tools/dev/gradlew check                          # server, plugin runtime, plugins, client
+tools/dev/gradlew :apps:android:assembleDebug    # one APK for phone, tablet and TV
+tools/dev/gradlew :ui:catalog:render             # every screen for phone, tablet and TV, as PNGs
+tools/dev/gradlew :services:server:installDist :plugins:open-library:jar
+nix shell nixpkgs#jdk17 -c python3 -I tools/dev/stack.py   # Kavita, sample books, a reader, the server
+WORDPERCH_DEV_KAVITA=http://kavita:5000 nix shell nixpkgs#jdk17 -c python3 -I tools/dev/stack.py   # your own Kavita
+```
+
+The verification task builds `apps/web-kmp/build/dist/wasmJs/productionExecutable` and checks its entry page, scripts, WebAssembly modules and compressed assets. On startup, the server rejects a legacy or incomplete web directory. This is the directory the development stack and [Docker image](../../deploy/Dockerfile) serve. Test the production build in a browser for routing, keyboard, accessibility and service-worker changes. For UI iteration use `tools/dev/playground.sh` or [the private Kavita preview](../tv-redesign/premium-reader.md#run-the-playground).
+
+For a read-only container root, supply writable WordPerch data directories. The SQLite JDBC driver extracts and loads a native library at startup. A `noexec` mount at its temporary directory caused an opening-connection failure on Linux amd64. A private tmpfs for the container user at `/tmp` with `rw,exec,nosuid,nodev,mode=0700,uid=10001,gid=10001` passed the isolated startup check. This setting applies only to that dedicated container mount.
+
+With `WORDPERCH_DEV_KAVITA`, the stack starts only the server and writes the owner claim code to `.dev-stack/claim.code`. Claim the server at `/reader/` and paste your Kavita key there yourself: the stack never reads it. A second stack can run beside the first with `WORDPERCH_DEV_PORT` and `WORDPERCH_DEV_STATE` (for example `18791` and `.dev-stack-sample`).
+
+To build your library's sign-in wall into your own builds, run `nix-shell -p imagemagick --run "python3 -I tools/dev/wall.py http://127.0.0.1:18790"`. The covers land in a git-ignored folder and never reach git or CI builds. The web app is at `/reader/`: reader pages at `#/`, server admin at `#/admin` and setup at `#/setup`. It is the Compose UI compiled to WebAssembly; rebuild it with `tools/dev/gradlew :apps:web-kmp:verifyWebDistribution`, and a reload picks it up without restarting the server.
+
+The stack serves `http://127.0.0.1:18790` and keeps its test reader key in the git-ignored `.dev-stack/`. The server trusts only that loopback origin, so connect devices through `adb reverse tcp:18790 tcp:18790`, or for iOS simulators through `ssh -R 18790:127.0.0.1:18790` to the Mac. On macOS, run `xcodegen` in `apps/ios` and build the `WordPerch` scheme. `WordPerchUITests` drives the whole reader flow when given `TEST_RUNNER_WP_SERVER` and `TEST_RUNNER_WP_KEY`. Plugins are managed from the owner's page at `/reader/` and load without a restart.
+
+## Legacy V1 reference
+
+This section describes the V1 implementation inspected at `f9b92ae` on December 7, 2026. It covers the reader, Even G2 and R1, the standalone iPhone app, the separate Perch Gateway, Android TV, and the private library service.
 
 | If you need to… | Start here |
 | --- | --- |
@@ -10,40 +46,6 @@ Start here when changing Wordperch or diagnosing a report. This handbook describ
 | Configure a gateway, AI provider, TV edition, or backup | [Gateway and data operations](gateway.md) |
 | Investigate an actual failure | [Debugging runbook](debugging.md) |
 | Pick tests, verify hardware, package a build, or hand off a change | [Verification and releases](release.md) |
-
-## First 15 minutes
-
-1. Read the repository [agent instructions](../../AGENTS.md). Check your working tree and branch. `wordperch` is the active repository. Historical local checkouts such as `flowread-even` contain earlier experiments and may have uncommitted work.
-2. Use Node 24 and Python 3.10 or newer. Use Python 3.11 or newer for Synology backup and recovery tooling. The checked-in [development environment](../../devenv.nix) provides Node 24 and Python. Run the commands below from the repository root.
-3. Open the phone reader, import a text EPUB you can share, and exercise the user path before changing it. Use the included fictional TV review and glasses fixtures when private device or gateway access is unavailable.
-4. Use the architecture and runbook to identify the responsible boundary. A symptom can originate in the reader, phone host, bridge, firmware, gateway, or TV. Record the build and observed state at each relevant boundary.
-
-```sh
-npm ci
-npm run check
-python3 -m unittest discover -s server
-npm run dev -- --host 127.0.0.1
-```
-
-The phone preview is at [localhost:5173/?phone=1](http://127.0.0.1:5173/?phone=1). The `phone` parameter suppresses the optional Even SDK connection in a normal browser. The default Vite development config listens on all interfaces, so the explicit loopback flag is appropriate for single-machine work. The Even simulator can attach to the same origin without the `phone` parameter.
-
-## WordPerch 2.0 on the `v2.0` branch
-
-2.0 replaces the gateway with a Kotlin server, and the reader apps with one Compose codebase for Android (phone, tablet and TV) and iOS (iPhone and iPad). The web keeps React with Astryx. The [system design](../v2.0/10-system-design.md) maps the modules. The [implementation status](../v2.0/IMPLEMENTATION_STATUS.md) records what has been verified, and on which devices.
-
-```sh
-tools/dev/gradlew check                          # server, plugin runtime, plugins, client
-tools/dev/gradlew :apps:android:assembleDebug    # one APK for phone, tablet and TV
-tools/dev/gradlew :ui:catalog:render             # every screen for phone, tablet and TV, as PNGs
-nix shell nixpkgs#jdk17 -c python3 -I tools/dev/stack.py   # Kavita, sample books, a reader, the server
-WORDPERCH_DEV_KAVITA=http://<kavita>:5000 nix shell nixpkgs#jdk17 -c python3 -I tools/dev/stack.py   # your own Kavita
-```
-
-With `WORDPERCH_DEV_KAVITA`, the stack starts only the server and writes the owner claim code to `.dev-stack/claim.code`. Claim the server at `/reader/` and paste your Kavita key there yourself: the stack never reads it. A second stack can run beside the first with `WORDPERCH_DEV_PORT` and `WORDPERCH_DEV_STATE` (for example `18791` and `.dev-stack-sample`).
-
-To build your library's sign-in wall into your own builds, run `nix-shell -p imagemagick --run "python3 -I tools/dev/wall.py http://127.0.0.1:18790"`. The covers land in a git-ignored folder and never reach git or CI builds. The web app is at `/reader/`: reader pages at `#/`, server admin at `#/admin` and setup at `#/setup`. It is the Compose UI compiled to WebAssembly; rebuild it with `tools/dev/gradlew :apps:web-kmp:wasmJsBrowserDistribution`, and a reload picks it up without restarting the server.
-
-The stack serves `http://127.0.0.1:18790` and keeps its test reader key in the git-ignored `.dev-stack/`. The server trusts only that loopback origin, so connect devices through `adb reverse tcp:18790 tcp:18790`, or for iOS simulators through `ssh -R 18790:127.0.0.1:18790` to the Mac. On macOS, run `xcodegen` in `apps/ios` and build the `WordPerch` scheme. `WordPerchUITests` drives the whole reader flow when given `TEST_RUNNER_WP_SERVER` and `TEST_RUNNER_WP_KEY`. Plugins are managed from the owner's page at `/reader/` and load without a restart.
 
 ## Surface ownership
 
@@ -58,7 +60,7 @@ The stack serves `http://127.0.0.1:18790` and keeps its test reader key in the g
 
 The gateway and the iPhone app called **Perch Gateway** are different processes. In issue reports use **library gateway** for the Python service and **Perch Gateway** for the SwiftUI app. **Even Wordperch** means the package installed through Even Realities.
 
-## Current baseline and gaps
+## V1 baseline and gaps
 
 | Area | Available | Open or limited |
 | --- | --- | --- |

@@ -255,7 +255,7 @@ fun WpField(
                 BasicTextField(
                     state = state, modifier = Modifier.fillMaxWidth().then(select), textStyle = style, keyboardOptions = options,
                     onKeyboardAction = action, interactionSource = i.source,
-                    lineLimits = if (lines > 1) TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = lines) else TextFieldLineLimits.SingleLine,
+                    lineLimits = if (lines > 1) TextFieldLineLimits.MultiLine(minHeightInLines = minOf(3, lines), maxHeightInLines = lines) else TextFieldLineLimits.SingleLine,
                     cursorBrush = caret,
                 )
             }

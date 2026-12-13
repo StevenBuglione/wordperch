@@ -1,6 +1,14 @@
 # Wordperch
 
-The [WordPerch 2.0 implementation plan](docs/v2.0/README.md) on this branch covers the proposed self-hosted architecture, migration from the current reader, and verification through release. The product and setup instructions below describe the existing implementation.
+## WordPerch 2.0
+
+**[Kotlin/Wasm](apps/web-kmp) is the only supported web client.** The browser runs the shared Compose Multiplatform screens for reading, setup and server administration at `/reader/`. Build and verify the production web app from the repository root with `./gradlew :apps:web-kmp:verifyWebDistribution`. On the NixOS workstation use `tools/dev/gradlew` in place of `./gradlew`.
+
+See the [contributor handbook](docs/contributing/README.md#wordperch-20) for the Playground, test commands and local server. The [2.0 plan](docs/v2.0/README.md) and [verification ledger](docs/v2.0/IMPLEMENTATION_STATUS.md) track the work and release evidence.
+
+## Legacy V1 reference
+
+The remaining sections document the original reader, its packaging and the Python gateway for migration purposes. Root npm scripts, Vite, Capacitor and `dist/` belong to V1. Use the Gradle build above for all 2.0 web work.
 
 Wordperch is an EPUB reader for iPhone, Even G2 glasses, and the R1 ring. Read a page on your phone or see one word at a time on your glasses. Import EPUBs or browse and download books from your own Kavita or calibre Content server. Wordperch saves downloaded books and your reading position for offline use.
 

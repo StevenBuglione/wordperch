@@ -34,7 +34,7 @@
         android:label="WordPerch"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:banner="@drawable/tv_banner"
+        android:banner="@mipmap/tv_banner"
         android:theme="@style/Theme.WordPerch"
         android:allowBackup="false"
         android:usesCleartextTraffic="${cleartext}"

@@ -1,5 +1,10 @@
 package wordperch.client
 
+import wordperch.study.*
+import io.ktor.utils.io.readUTF8Line
+import io.ktor.client.plugins.timeout
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.client.request.preparePost
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpTimeout
@@ -27,9 +32,16 @@ import io.ktor.http.takeFrom
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import kotlin.random.Random
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** A failure the server explained, with its machine-readable code. */
 class ApiException(val status: Int, val code: String) : Exception("$status $code")
+
+fun ApiException.missingStudyRoute() =
+    status in setOf(404, 405) && code in setOf("not_found", "http_404", "http_405", "method_not_allowed")
 
 /**
  * Talks to one WordPerch server. Sessions are the same HttpOnly cookies the web reader uses, kept
@@ -97,8 +109,9 @@ class WordPerchClient(
     /** The reader's highlights and notes in a book, in reading order. */
     suspend fun notes(bookId: String): ReaderNotes = http.get("api/v2/books/$bookId/notes").ok()
     /** Saves a note; a TV saves it for the reader it acts for. Sending the same [ReaderNoteInput.id] again returns the same note. */
-    suspend fun addNote(bookId: String, input: ReaderNoteInput, display: Boolean = false): ReaderNote =
+    suspend fun addNote(bookId: String, input: ReaderNoteInput, display: Boolean = false, expectedReader: String? = null): ReaderNote =
         http.post("api/v2/${if (display) "display/" else ""}books/$bookId/notes") {
+            if (expectedReader != null) header("X-WordPerch-Reader", expectedReader)
             mutation(); contentType(ContentType.Application.Json); setBody(input)
         }.ok()
     /** A TV keeps a note it heard for the reader to finish on their phone; [ReaderNoteInput.id] is the note's to be. */
@@ -109,7 +122,8 @@ class WordPerchClient(
     suspend fun noteDrafts(): List<NoteDraft> = http.get("api/v2/note-drafts").ok<NoteDrafts>().drafts
     suspend fun discardNoteDraft(id: String) { http.delete("api/v2/note-drafts/$id") { mutation() }.ok<Unit>() }
     /** New words for a note; with [expectedRevision], refused (note_changed) if another device changed it since. */
-    suspend fun changeNote(id: String, body: String, expectedRevision: Int? = null): ReaderNote = http.patch("api/v2/notes/$id") {
+    suspend fun changeNote(id: String, body: String, expectedRevision: Int? = null, expectedReader: String? = null): ReaderNote = http.patch("api/v2/notes/$id") {
+        if (expectedReader != null) header("X-WordPerch-Reader", expectedReader)
         mutation(); contentType(ContentType.Application.Json); setBody(ReaderNoteChange(body, expectedRevision))
     }.ok()
     suspend fun chapterDebrief(bookId: String, chapter: Int, display: Boolean = false): ChapterDebrief =
@@ -135,7 +149,12 @@ class WordPerchClient(
         mutation(); contentType(ContentType.Application.Json); setBody(place)
     }.ok()
     suspend fun leaveNote(id: String) { http.post("api/v2/notes/$id/leave") { mutation() }.ok<Unit>() }
-    suspend fun deleteNote(id: String) { http.delete("api/v2/notes/$id") { mutation() }.ok<Unit>() }
+    suspend fun deleteNote(id: String, expectedReader: String? = null) {
+        http.delete("api/v2/notes/$id") {
+            if (expectedReader != null) header("X-WordPerch-Reader", expectedReader)
+            mutation()
+        }.ok<Unit>()
+    }
     /** The reader's bookmarks in a book, in reading order; a TV reads them for the reader it acts for. */
     suspend fun bookmarks(bookId: String, display: Boolean = false): List<ReaderBookmark> =
         http.get("api/v2/${if (display) "display/" else ""}books/$bookId/bookmarks").ok<ReaderBookmarks>().bookmarks
@@ -143,18 +162,288 @@ class WordPerchClient(
         http.post("api/v2/${if (display) "display/" else ""}books/$bookId/bookmarks") {
             mutation(); contentType(ContentType.Application.Json); setBody(input)
         }.ok()
+    internal suspend fun prepareVoiceBookmark(bookId: String, reader: String): VoiceBookmarkGrant =
+        http.post("api/v2/books/$bookId/intelligence/bookmark/prepare") {
+            mutation(); contentType(ContentType.Application.Json); setBody(VoiceBookmarkStart(reader))
+        }.ok()
+
+    internal suspend fun voiceBookmark(bookId: String, grant: VoiceBookmarkGrant, commit: Boolean): ReaderBookmark =
+        http.post("api/v2/books/$bookId/intelligence/bookmark/${if (commit) "commit" else "receipt"}") {
+            mutation(); contentType(ContentType.Application.Json); setBody(grant)
+        }.ok()
+
+    internal suspend fun cancelVoiceBookmark(bookId: String, grant: VoiceBookmarkGrant) {
+        http.post("api/v2/books/$bookId/intelligence/bookmark/cancel") {
+            mutation(); contentType(ContentType.Application.Json); setBody(grant)
+        }.ok<Unit>()
+    }
+
     suspend fun deleteBookmark(id: String, display: Boolean = false) {
         http.delete("api/v2/${if (display) "display/" else ""}bookmarks/$id") { mutation() }.ok<Unit>()
     }
     fun coverUrl(id: String): String = "$baseUrl/api/v2/books/$id/cover"
 
-    /** The signed-in reader's home; a paired display uses [displayHome]. */
+    suspend fun gradeCard(display: Boolean, grade: wordperch.study.CardGrade, expectedOwner: String? = null): wordperch.study.CardReview =
+        http.post("api/v2/" + (if (display) "display/" else "") + "notebook/review") {
+            if (expectedOwner != null) header(if (display) "X-WordPerch-Display" else "X-WordPerch-Reader", expectedOwner)
+            mutation(); contentType(ContentType.Application.Json); setBody(grade)
+        }.ok()
+
+    /** A page across books, ordered by the last change and note id. */
+    suspend fun notebook(display: Boolean, after: DisplayNote? = null): NotebookPage =
+        http.get("api/v2/" + (if (display) "display/" else "") + "notebook") {
+            if (after != null) {
+                parameter("before", after.createdAt)
+                parameter("afterId", after.id)
+            }
+        }.ok()
+
     suspend fun home(query: String = ""): DisplayHome =
         http.get("api/v2/home") { if (query.isNotBlank()) parameter("query", query) }.ok()
     suspend fun bookDetail(id: String): DisplayBookDetail = http.get("api/v2/books/$id/detail").ok()
 
-    suspend fun ask(bookId: String, question: String, previous: String? = null): AskAnswer = http.post("api/v2/books/$bookId/ask") {
-        mutation(); contentType(ContentType.Application.Json); setBody(AskRequest(question, previous))
+    suspend fun intelligence(display: Boolean = false, book: String? = null): IntelligenceState =
+        http.get(if (display) "api/v2/display/intelligence" else "api/v2/me/intelligence") {
+            book?.let { parameter("book", it) }
+        }.ok()
+
+    suspend fun changeIntelligence(change: IntelligenceChange): IntelligenceState =
+        http.patch("api/v2/me/intelligence") {
+            mutation(); contentType(ContentType.Application.Json); setBody(change)
+        }.ok()
+
+    suspend fun bookPrivacy(book: String, change: BookPrivacy): BookPrivacy =
+        http.put("api/v2/me/books/$book/intelligence") {
+            mutation(); contentType(ContentType.Application.Json); setBody(change)
+        }.ok()
+
+    suspend fun createLink(): LinkCode = http.post("api/v2/intelligence/pairings") { mutation() }.ok()
+    suspend fun linkStatus(): LinkCode = http.get("api/v2/intelligence/pairings").ok()
+    suspend fun cancelLink(code: String) {
+        http.post("api/v2/intelligence/pairings/cancel") {
+            mutation(); contentType(ContentType.Application.Json); setBody(LinkCancellation(code))
+        }.ok<Unit>()
+    }
+    suspend fun confirmLink(input: LinkConfirmation): LinkedDevice = http.post("api/v2/intelligence/pairings/confirm") {
+        mutation(); contentType(ContentType.Application.Json); setBody(input)
+    }.ok()
+    suspend fun linkedDevices(): List<LinkedDevice> = http.get("api/v2/me/intelligence/devices").ok()
+    suspend fun removeLink(device: String) {
+        http.delete("api/v2/me/intelligence/devices/$device") { mutation() }.ok<Unit>()
+    }
+    suspend fun planTrial(input: TrialRequest): DemoResult = http.post("api/v2/intelligence/plan-trial") {
+        mutation(); contentType(ContentType.Application.Json); setBody(input)
+    }.ok()
+    suspend fun demo(input: DemoRequest): DemoResult = http.post("api/v2/intelligence/demo") {
+        mutation(); contentType(ContentType.Application.Json); setBody(input)
+    }.ok()
+    suspend fun demoStatus(operation: String): DemoResult = http.get("api/v2/intelligence/operations/$operation").ok()
+    suspend fun cancelDemo(operation: String): DemoResult =
+        http.post("api/v2/intelligence/operations/$operation/cancel") { mutation() }.ok()
+
+    suspend fun modelUsage(): List<ModelReceipt> = http.get("api/v2/me/intelligence/usage").ok()
+
+    private fun studyBase(display: Boolean) = if (display) "api/v2/display" else "api/v2"
+    private fun operationPath(id: String, display: Boolean): String {
+        require(id.matches(Regex("[0-9a-fA-F-]{36}")))
+        return "${studyBase(display)}/intelligence/operations/$id"
+    }
+
+    suspend fun prepareStudy(book: String, input: StudyRequest, display: Boolean = false): PreparedStudy =
+        http.post("${studyBase(display)}/books/$book/intelligence/prepare") {
+            mutation(); contentType(ContentType.Application.Json); setBody(input)
+        }.ok()
+
+    /** Retrieval only. In particular, a missing route must never trigger a legacy study request. */
+    suspend fun restoreStudy(
+        book: String, plan: PreparedStudy, display: Boolean = false, quizSession: String? = null,
+    ): StudyPage {
+        val page = http.post("${studyBase(display)}/books/$book/intelligence/restore") {
+            mutation()
+            contentType(ContentType.Application.Json)
+            setBody(StudyRun(plan.operationId, plan.preparationId))
+        }.ok<StudyPage>()
+        val expected = when (plan.task) {
+            "quiz" -> !quizSession.isNullOrBlank() && page.session == quizSession &&
+                page.questions.isNotEmpty() && page.results.isNotEmpty() && page.blocks.isEmpty()
+            "explain", "recap" -> quizSession == null && page.session == null &&
+                page.blocks.isNotEmpty() && page.questions.isEmpty()
+            else -> false
+        }
+        if (!expected || page.mode != plan.task || page.upTo != plan.throughChapter ||
+            page.preparing || !page.valid() || page.message != null) throw ApiException(409, "intelligence_conflict")
+        return page
+    }
+
+    suspend fun saveParagraph(book: String, selection: StudySave, display: Boolean = false): SavedParagraph =
+        http.post("${studyBase(display)}/books/$book/intelligence/save") {
+            mutation(); contentType(ContentType.Application.Json); setBody(selection)
+        }.ok()
+
+    suspend fun studyOperation(id: String, display: Boolean = false): StudyOperation =
+        http.get(operationPath(id, display)).ok()
+
+    suspend fun cancelStudy(id: String, display: Boolean = false): StudyOperation =
+        http.post(operationPath(id, display) + "/cancel") { mutation() }.ok()
+
+    private suspend fun runStudy(book: String, run: StudyRun, display: Boolean, preview: (StudyPage) -> Unit) =
+        http.preparePost("${studyBase(display)}/books/$book/intelligence/run") {
+            mutation()
+            timeout { requestTimeoutMillis = 90_000 }
+            contentType(ContentType.Application.Json)
+            setBody(run)
+        }.execute { it.studyFrames(preview) }
+
+    /** Only old servers with a missing prepare route use the single-step protocol. Once prepared,
+     * never redispatch through another route, even on a lost stream or an expired operation. */
+    suspend fun study(
+        bookId: String, request: StudyRequest, display: Boolean = false,
+        onPrepared: (PreparedStudy) -> Unit = {}, preview: (StudyPage) -> Unit = {},
+    ): StudyPage {
+        if (request.compareTo != null || HighlightTarget.from(request.choice) != null)
+            throw ApiException(409, "intelligence_confirmation_required")
+        return executeStudy(bookId, request, display, onPrepared, preview) { it.automaticFor(request) }
+    }
+
+    /** Never forward text or issue a legacy request. Match the server preview to
+     * the exact highlight displayed before the reader chose Send for approval. */
+    suspend fun explainOnComputer(
+        book: String, note: String, source: StudySource, choice: TrialChoice, operation: String,
+        onPrepared: (PreparedStudy) -> Unit = {},
+    ): StudyPage {
+        val target = HighlightTarget.from(choice.id)
+        if (target == null || !target.accepts(choice) ||
+            target != HighlightTarget.PRACTICE && source.quote != HighlightTarget.sampleQuote)
+            throw ApiException(409, "intelligence_confirmation_required")
+        val request = StudyRequest("explain", noteId = note, choice = choice.id, operationId = operation)
+        var through: Int? = null
+        val result = executeStudy(book, request, false, { through = it.throughChapter; onPrepared(it) }, {}) { plan ->
+            val page = plan.preview
+            plan.operationId == operation && plan.preparationId.isNotBlank() && plan.task == "explain" &&
+                plan.destination == target.destination && plan.recipient == target.recipient &&
+                plan.modelId == choice.id && plan.model == choice.label && plan.billing == target.billing &&
+                !plan.includesNoteBody && plan.excerpts == 1 && plan.needs.isEmpty() && plan.supportsSaving &&
+                plan.compareTo == null && !plan.comparisonAllowed && plan.cachedModel == null &&
+                page == StudyPage("explain", plan.throughChapter, sources = listOf(source), preparing = true) &&
+                page.valid()
+        }
+        return verifiedHighlight(result, through, source)
+    }
+
+    suspend fun restoreHighlight(book: String, plan: PreparedStudy, source: StudySource): StudyPage {
+        val choice = plan.answerModel() ?: throw ApiException(409, "intelligence_conflict")
+        val target = HighlightTarget.from(choice.id)
+        if (target == null || !target.accepts(choice) || plan.destination != target.destination ||
+            plan.recipient != target.recipient || plan.billing != target.billing ||
+            target != HighlightTarget.PRACTICE && source.quote != HighlightTarget.sampleQuote)
+            throw ApiException(409, "intelligence_conflict")
+        return verifiedHighlight(restoreStudy(book, plan), plan.throughChapter, source)
+    }
+
+    private fun verifiedHighlight(result: StudyPage, through: Int?, source: StudySource): StudyPage {
+        val points = result.blocks.filter { it.ai }
+        if (result.mode != "explain" || result.upTo != through || result.chapter != null ||
+            result.sources != listOf(source) || result.preparing || result.cached || result.session != null ||
+            !result.valid() || result.questions.isNotEmpty() || points.size > 1 || points.any {
+                it.kind !in setOf("Meaning", "Detail") || it.sources != listOf(0) || it.text.isBlank() ||
+                    it.text.length > 450 || it.text.any { ch -> ch.isISOControl() || ch.category == CharCategory.FORMAT }
+            })
+            throw ApiException(409, "intelligence_conflict")
+        return result
+    }
+
+    /** Called only by the explicit Compare action. Neither answer is serialized as part of the request. */
+    suspend fun compareStudy(
+        bookId: String, request: StudyRequest, original: PreparedStudy, first: StudyPage,
+        selected: ModelOption, operationId: String, display: Boolean = false,
+        onPrepared: (PreparedStudy) -> Unit = {},
+    ): StudyPage {
+        val next = request.copy(choice = selected.id, operationId = operationId, compareTo = original.operationId)
+        if (!original.comparisonAllowed || request.compareTo != null || request.mode !in setOf("explain", "recap") ||
+            operationId == original.operationId) throw ApiException(409, "intelligence_confirmation_required")
+        val answer = executeStudy(bookId, next, display, onPrepared, {}) { it.approvedComparison(next, original, first, selected) }
+        return verifiedComparison(first, answer)
+    }
+
+    suspend fun restoreComparison(book: String, plan: PreparedStudy, first: StudyPage, display: Boolean): StudyPage =
+        verifiedComparison(first, restoreStudy(book, plan, display))
+
+    private fun verifiedComparison(first: StudyPage, answer: StudyPage): StudyPage {
+        if (answer.mode != first.mode || answer.sources != first.sources || answer.upTo != first.upTo ||
+            answer.chapter != first.chapter || answer.preparing || !answer.valid() || answer.blocks.none { it.ai })
+            throw ApiException(409, "intelligence_conflict")
+        return answer
+    }
+
+    private suspend fun executeStudy(
+        bookId: String, request: StudyRequest, display: Boolean, onPrepared: (PreparedStudy) -> Unit,
+        preview: (StudyPage) -> Unit, approved: (PreparedStudy) -> Boolean,
+    ): StudyPage {
+        if (request.operationId != null && request.mode in setOf("explain", "recap", "quiz")) {
+            val plan = try {
+                prepareStudy(bookId, request, display)
+            } catch (e: ApiException) {
+                if (request.compareTo != null || HighlightTarget.from(request.choice) != null || !e.missingStudyRoute()) throw e
+                null
+            }
+            if (plan != null) {
+                val id = requireNotNull(request.operationId)
+                var finished = false
+                try {
+                    if (!approved(plan)) throw ApiException(409, "intelligence_confirmation_required")
+                    onPrepared(plan)
+                    plan.preview?.let(preview)
+                    val run = StudyRun(id, plan.preparationId)
+                    val page = try {
+                        runStudy(bookId, run, display, preview)
+                    } catch (failure: Exception) {
+                        if (failure !is IncompleteStudy && failure !is kotlinx.io.IOException) throw failure
+                        val current = studyOperation(id, display)
+                        if (current.operation != id || current.status !in setOf("running", "completed")) throw failure
+                        runStudy(bookId, run, display, preview)
+                    }
+                    finished = true
+                    return page
+                } catch (e: ApiException) {
+                    if (e.status == 404 || e.status == 405) throw ApiException(409, "intelligence_conflict")
+                    throw e
+                } finally {
+                    if (!finished) withContext(NonCancellable) {
+                        withTimeoutOrNull(2000) {
+                            try { cancelStudy(id, display) }
+                            catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { /* Expiry also invalidates an unreachable operation. */ }
+                        }
+                    }
+                }
+            }
+        }
+        return http.preparePost("${studyBase(display)}/books/$bookId/study") {
+            mutation()
+            timeout { requestTimeoutMillis = 90_000 }
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }.execute { it.studyFrames(preview) }
+    }
+
+    private class IncompleteStudy : Exception("Study stream closed early")
+
+    private suspend fun HttpResponse.studyFrames(preview: (StudyPage) -> Unit): StudyPage {
+        if (!status.isSuccess()) ok<Unit>()
+        val body = bodyAsChannel()
+        while (true) {
+            val line = body.readUTF8Line(256 * 1024) ?: throw IncompleteStudy()
+            if (line.isBlank()) continue
+            val frame = json.decodeFromString<StudyPage>(line)
+            check(frame.valid())
+            if (!frame.preparing) return frame
+            if (frame.sources.isNotEmpty()) preview(frame)
+        }
+    }
+
+    suspend fun ask(bookId: String, question: String, previous: String? = null, noteId: String? = null,
+        choice: String? = null, operationId: String? = null): AskAnswer = http.post("api/v2/books/$bookId/ask") {
+        mutation(); contentType(ContentType.Application.Json); setBody(AskRequest(question, previous, noteId, choice, operationId))
     }.ok()
     /** X-Ray for this page ([href] from [from] to [to]), this chapter ([href]) or the book so far; a TV reads it for its reader. */
     suspend fun xray(bookId: String, scope: String, href: String? = null, from: Int? = null, to: Int? = null, display: Boolean = false): XrayIndex =
@@ -167,9 +456,9 @@ class WordPerchClient(
             parameter("name", name); if (describe) parameter("describe", "true")
         }.ok()
     /** Defines a word picked in a book, translates it when [translateTo] is set, and finds it in what's been read. */
-    suspend fun lookUpWord(bookId: String, word: String, sentence: String?, translateTo: String? = null, define: Boolean = true): WordLookup =
+    suspend fun lookUpWord(bookId: String, word: String, sentence: String?, translateTo: String? = null, define: Boolean = true, choice: String? = null): WordLookup =
         http.post("api/v2/books/$bookId/word") {
-            mutation(); contentType(ContentType.Application.Json); setBody(WordRequest(word, sentence, translateTo, define))
+            mutation(); contentType(ContentType.Application.Json); setBody(WordRequest(word, sentence, translateTo, define, choice))
         }.ok()
     suspend fun prepare(bookId: String): ReadingCopy = http.post("api/v2/books/$bookId/prepare") { mutation() }.ok()
     suspend fun manifest(edition: String): ReadingManifest = http.get("api/v2/editions/$edition/manifest").ok()
@@ -272,8 +561,9 @@ class WordPerchClient(
     suspend fun displayAuthorDetail(id: Int): AuthorDetail = http.get("api/v2/display/authors/$id").ok()
     suspend fun displaySearch(query: String): SearchResults = http.get("api/v2/display/search") { parameter("query", query) }.ok()
     suspend fun displayCover(bookId: String): ByteArray? = http.get("api/v2/display/covers/$bookId").bytesOrNull()
-    suspend fun displayAsk(bookId: String, question: String, previous: String? = null): AskAnswer = http.post("api/v2/display/books/$bookId/ask") {
-        mutation(); contentType(ContentType.Application.Json); setBody(AskRequest(question, previous))
+    suspend fun displayAsk(bookId: String, question: String, previous: String? = null, noteId: String? = null,
+        choice: String? = null, operationId: String? = null): AskAnswer = http.post("api/v2/display/books/$bookId/ask") {
+        mutation(); contentType(ContentType.Application.Json); setBody(AskRequest(question, previous, noteId, choice, operationId))
     }.ok()
     suspend fun displayOpen(bookId: String): DisplayBookOpen = http.post("api/v2/display/books/$bookId/open") { mutation() }.ok()
     suspend fun displaySection(edition: String, href: String): SectionText =

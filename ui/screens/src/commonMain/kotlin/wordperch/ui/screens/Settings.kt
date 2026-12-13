@@ -1,5 +1,13 @@
 package wordperch.ui.screens
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.key
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.background
@@ -8,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,6 +57,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import wordperch.study.*
+import wordperch.study.providers.AccountSample
 import wordperch.client.AiReadEntry
 import wordperch.client.ApiException
 import wordperch.client.DisplayDevice
@@ -109,6 +120,8 @@ private class SettingsUi {
     var page by mutableStateOf<Page?>(null)
     var pick by mutableStateOf<Pick?>(null)
     var confirm by mutableStateOf<Confirm?>(null)
+    var planInfo by mutableStateOf(false)
+    var planSample by mutableStateOf(false)
     var feedback by mutableStateOf<String?>(null)
     var note by mutableStateOf<String?>(null)
 }
@@ -149,7 +162,7 @@ fun SettingsScreen(model: AppModel) {
     val reader = model.session as? Session.Reader
     val tvSession = model.session as? Session.Display
     val scope = rememberCoroutineScope()
-    val ui = remember { SettingsUi() }
+    val ui = remember(client, model.session) { SettingsUi() }
     val server = remember(client) {
         ServerSide(client, tvSession != null, scope) { prefs ->
             // Alerts follow the account's notification choices: this device re-reads them and tells the server again.
@@ -160,20 +173,6 @@ fun SettingsScreen(model: AppModel) {
         if (client != null && reader != null) devices = runCatching { client.devices() }.getOrNull()
     }
     LaunchedEffect(server) { server.load() }
-    // Back (or Escape) closes what's open first: a sheet, then a phone's section page.
-    val onPhone = wp.isPhone
-    DisposableEffect(ui, onPhone) {
-        model.backStep = {
-            when {
-                ui.pick != null -> { ui.pick = null; true }
-                ui.confirm != null -> { ui.confirm = null; true }
-                ui.feedback != null -> { ui.feedback = null; true }
-                onPhone && ui.page != null -> { ui.page = null; true }
-                else -> false
-            }
-        }
-        onDispose { model.backStep = null }
-    }
     val host = model.server?.substringAfter("://")?.substringBefore('/').orEmpty()
     val look = remember { ReaderLook(store) }
     fun setScale(v: Float) { scale = v; store.put(SCALE_KEY, v.toString()); look.scale(v) }
@@ -182,14 +181,15 @@ fun SettingsScreen(model: AppModel) {
 
     val categories = buildList {
         add(Category("Reading", WpIcons.bookOpen, "${look.pace} words a minute") {
-            Group("Display") {
+            Preview(look, scale)
+            Group("Display", "Defaults on this device. A book with its own display settings keeps them.") {
                 Option("App theme", Trailing.None) { WpSegmented(modes.map { it.second }, modes.indexOfFirst { it.first == model.mode }, { model.setTheme(modes[it].first) }) }
                 Option("Text size", Trailing.None, "How large book text is in the reader.") {
                     WpSegmented(textSizes.map { it.first }, textSizes.indexOf(size), { setScale(textSizes[it].second) })
                 }
                 if (!wp.isTv) {
                     var way by remember { mutableStateOf(ReadingWay.of(model)) }
-                    Option("How you like to read", Trailing.None, "What Home's button does when you open your book.") {
+                    Option("How you like to read", Trailing.None, "Page opens for reading. Focus and Listen wait for Play.") {
                         WpSegmented(ReadingWay.ways.map { it.second }, ReadingWay.ways.indexOfFirst { it.first == way }, {
                             way = ReadingWay.ways[it].first; store.put(ReadingWay.KEY, way)
                         })
@@ -233,9 +233,72 @@ fun SettingsScreen(model: AppModel) {
                 Option("Pause at punctuation", Trailing.Toggle(look.focusPause) { look.focusPause(it) }, "Lingers at commas and the ends of sentences.")
             }
         })
+        add(Category("Personalize", WpIcons.layoutGrid, "Navigation, player and notes") {
+            val style = model.style.value
+            val change = model.style::apply
+            val startOptions = listOf("home" to "Home", "library" to "Library", "notebook" to "Notes")
+            TabPreview(style)
+            Group("Navigation") {
+                Option("Open on", Trailing.Next(startOptions.firstOrNull { it.first == style.start }?.second ?: "Home") {
+                    ui.pick = Pick("Open on", startOptions, style.start) { change(style.copy(start = it)) }
+                })
+                Option("Show labels", Trailing.Toggle(style.labels) { change(style.copy(labels = it)) })
+                Option("Arrange tabs", Trailing.Next { ui.page = Page("Arrange tabs") { ArrangeTabs(model) } })
+                if (wp.isPhone) {
+                    Option("Resume in the tab bar", Trailing.Toggle(style.resume) { change(style.copy(resume = it)) })
+                    if (style.resume) Option("Ask beside Resume", Trailing.Toggle(style.ask) { change(style.copy(ask = it)) })
+                } else {
+                    Option("Series and Authors", Trailing.Toggle(style.libraryTabs) { change(style.copy(libraryTabs = it)) })
+                    Option("Ask shortcut", Trailing.Toggle(style.ask) { change(style.copy(ask = it)) })
+                }
+            }
+            Group("Player") {
+                PlayerPreview(style)
+                Option("Compact controls", Trailing.Toggle(style.compactPlayer) { change(style.copy(compactPlayer = it)) })
+                if (!style.compactPlayer) Option("Show cover", Trailing.Toggle(style.playerArt) { change(style.copy(playerArt = it)) })
+                Option("Sentence when paused", Trailing.Toggle(style.sentence) { change(style.copy(sentence = it)) })
+                Option("Ambient cover colors", Trailing.Toggle(style.ambient) { change(style.copy(ambient = it)) })
+            }
+            Group("Notes") {
+                Option("Sort by", Trailing.Next(style.noteOrder.label) {
+                    ui.pick = Pick("Sort by", NoteOrder.entries.map { it.name to it.label }, style.noteOrder.name) {
+                        change(style.copy(noteOrder = NoteOrder.valueOf(it)))
+                    }
+                })
+                Option("Compact list", Trailing.Toggle(style.compactNotes) { change(style.copy(compactNotes = it)) })
+                Option("Related notes", Trailing.Toggle(style.connections) { change(style.copy(connections = it)) })
+            }
+            Group("On this device") {
+                Option("Reset personalization", Trailing.Next {
+                    ui.confirm = Confirm("Reset personalization?", "Restore navigation, player and note layout defaults on this device. Your notes and pins stay.", "Reset") {
+                        change(Appearance())
+                    }
+                })
+            }
+        })
+        add(Category("Intelligence", WpIcons.sparkles, if (tvSession != null) "On this server" else "Models and privacy") {
+            IntelligenceSettings(model, ui)
+        })
         add(Category("Voice and Ask", WpIcons.mic, null) {
             var rate by remember { mutableStateOf(store.get("listen.rate")?.toFloatOrNull()?.takeIf { it in listenRates } ?: 1.0f) }
-            Group("Listen", "Listen reads with this device's own voices. Choose one in Listen's Voice sheet.") {
+            val speaker = model.platform.speaker
+            var speaking by remember { mutableStateOf(false) }
+            var failed by remember { mutableStateOf(false) }
+            DisposableEffect(speaker) { onDispose { if (speaking) speaker?.stop() } }
+            Group("Listen", "Choose a voice in Listen. You can always type a question in Ask.") {
+                if (speaker == null || speaker.unavailable || failed)
+                    Option("Speech unavailable", Trailing.None, "Check that a voice is installed on this device.")
+                else Option("Voice sample", Trailing.Action(if (speaking) "Stop" else "Play") {
+                    if (speaking) { speaking = false; speaker.stop() }
+                    else {
+                        speaking = true
+                        speaker.speak("The quiet hour before anyone else was awake was the best time to read.",
+                            rate, store.get("listen.voice"), { _, _ -> }) { complete ->
+                            failed = speaking && !complete
+                            speaking = false
+                        }
+                    }
+                })
                 Option("Speed", Trailing.Next(speedLabel(rate)) {
                     ui.pick = Pick("Speed", listenRates.map { "$it" to speedLabel(it) }, "$rate") { store.put("listen.rate", it); rate = it.toFloat() }
                 })
@@ -247,7 +310,7 @@ fun SettingsScreen(model: AppModel) {
                     ui.pick = Pick("Keep Ask history for", keepDays, server["ask.keepDays", "90"]) { server.set("ask.keepDays", it) }
                 })
                 if (reader != null) Option("Clear Ask history", Trailing.Next(data?.let { plural(it.asks, "question") }) {
-                    ui.confirm = Confirm("Clear Ask history?", "The questions you asked are removed from your server. Your notes stay.", "Clear") {
+                    ui.confirm = Confirm("Clear Ask history?", "This removes your questions and completed model activity from your server. Your notes stay.", "Clear") {
                         client?.clearAskHistory(); server.refresh()
                     }
                 })
@@ -260,10 +323,7 @@ fun SettingsScreen(model: AppModel) {
                 Option("Open your Notebook", Trailing.Next { model.tab("notebook") })
             }
             if (reader != null) Group("Take it with you") {
-                Option("Export everything", Trailing.Action("Export") { exportAll(model, client, ui, scope) },
-                    "Notes as Markdown, reading as CSV, Ask as JSON, a Goodreads file, and wordperch.json to put it all back.")
-                if (!wp.isTv) Option("Choose what to export", Trailing.Next { model.open(Route.Export()) },
-                    "Pick the format, the folder for Markdown files, what goes in, and one book or all.")
+                ExportOption(model, client, ui, scope)
                 if (model.platform.canPickFiles) Option("Import a WordPerch export", Trailing.Action("Import") { importAll(model, client, ui, scope) },
                     "Puts back notes, bookmarks, places and marks. Nothing already here changes.")
             }
@@ -274,7 +334,7 @@ fun SettingsScreen(model: AppModel) {
                 Option("Ask", Trailing.Value("Up to your chapter"), "Answers draw only on the pages you have read.")
             }
             Group("Your server's AI") {
-                Option("What your server's AI read", Trailing.Next { ui.page = Page("What your server's AI read") { AiLog(client, tvSession != null) } })
+                Option("What your server's AI read", Trailing.Next { ui.page = Page("What your server's AI read") { AiLog(model, client, tvSession != null) } })
             }
         })
         when (val session = model.session) {
@@ -290,14 +350,19 @@ fun SettingsScreen(model: AppModel) {
                         list == null -> Option("Checking your TVs…", Trailing.None)
                         list.isEmpty() -> Option("No TVs yet", Trailing.None, "Pair one below to show your library on the big screen.")
                         else -> list.forEach { device ->
-                            Option("Remote for ${device.name}", Trailing.Next { model.open(Route.Remote(device.id, device.name)) },
-                                "See what it shows, pause it, turn its page, or save a note there.")
-                            Option(device.name, Trailing.Action("Unpair") {
-                                scope.launch {
-                                    if (runCatching { client?.removeDevice(device.id) }.isSuccess) devices = devices?.filterNot { it.id == device.id }
-                                }
-                            }, "Can show your library and reading position.")
+                            Option(device.name, Trailing.Next("Remote") { model.open(Route.Remote(device.id, device.name)) },
+                                "Paired  ·  Control playback, turn pages or save a note.")
                         }
+                    }
+                }
+                if (!devices.isNullOrEmpty()) Group("Manage access") {
+                    devices.orEmpty().forEach { device ->
+                        Option(device.name, Trailing.Action("Unpair", ButtonKind.DIMMED) {
+                            ui.confirm = Confirm("Unpair ${device.name}?", "This TV will lose access to your library until you pair it again.", "Unpair") {
+                                checkNotNull(client).removeDevice(device.id)
+                                devices = devices?.filterNot { it.id == device.id }
+                            }
+                        })
                     }
                 }
                 Group("Connect a TV") {
@@ -319,11 +384,15 @@ fun SettingsScreen(model: AppModel) {
             null -> Unit
         }
         add(Category("Notifications", WpIcons.bell, "Inbox") {
-            Group("Inbox") {
-                Option("Open your Inbox", Trailing.Next(model.inboxUnread.takeIf { it > 0 }?.let { "$it new" }) { model.tab("inbox") })
-            }
             val alerts = model.alerts
             val here = deviceWord()
+            val delivery = when {
+                !model.platform.canAlert || !alerts.enabled -> "Alerts are off on this $here. Check your Inbox for updates."
+                else -> "Alerts are on for this $here and follow your delivery and quiet hours choices."
+            }
+            Group("Inbox") {
+                Option("Open your Inbox", Trailing.Next(model.inboxUnread.takeIf { it > 0 }?.let { "$it new" }) { model.tab("inbox") }, delivery)
+            }
             Group("What reaches you", "Inbox only keeps news without an alert. Off doesn't keep it at all. The app icon never shows a count.") {
                 for ((kind, label, _) in alerts.kinds) {
                     val key = "notify.$kind"
@@ -409,27 +478,36 @@ fun SettingsScreen(model: AppModel) {
         add(Category("Library and server", WpIcons.server, model.serverName) {
             Group("Server") {
                 Option("Your server", Trailing.Value(model.serverName), "WordPerch on your own server, reading from your Kavita library. At $host.")
-                Option("Use a different server", Trailing.Action("Change", ButtonKind.DIMMED) { model.forgetServer() }, "Signs this device out of the current server.")
                 // Server admin lives in the browser; its owner signs in there with the server's recovery code.
                 if (model.platform.canAdminister) Option("Server admin", Trailing.Next { model.open(Route.Admin()) },
                     "For your server's owner: readers, libraries, plugins and AI.")
             }
             SavedHere(model, ui)
+            Group("Connection") {
+                Option("Use a different server", Trailing.Action("Change", ButtonKind.DIMMED) {
+                    ui.confirm = Confirm("Change server?", "This signs you out of ${model.serverName} on this device. Your library stays on that server.", "Change") {
+                        model.forgetServer()
+                    }
+                }, "Signs this device out of the current server.")
+            }
             PluginSlot(model, "settings")
         })
         add(Category("Privacy", WpIcons.shieldCheck, "What the AI read") {
             YourData(model, client, data, askKeep, server, ui, scope, reader != null)
         })
-        add(Category("Connected accounts", WpIcons.link, "Kavita") {
+        add(Category("Connected accounts", WpIcons.link, if (reader == null) "Kavita" else "Kavita and AI") {
             Group("Your library", "WordPerch adds nothing to Kavita and never changes its files.") {
-                Option("Kavita", Trailing.Value("Connected"), reader?.let { "Signed in as ${it.profile.name}. Your books and Kavita reading progress come from here." }
+                Option("Kavita", Trailing.Value("Connected"), reader?.let { "Signed in as ${it.profile.name.trimEnd('.')}. Your books and Kavita reading progress come from here." }
                     ?: "This TV shows the library of the reader who paired it.")
             }
+            ProviderSettings(model, ui, connectedAccounts = true)
         })
         if (reader != null) add(Category("Account", WpIcons.user, null) {
             Group("Account") {
                 Option(reader.profile.name, Trailing.Action("Sign out", ButtonKind.SECONDARY) { model.signOut() }, "Signed in with your Kavita account.")
-                Option("Delete my profile", Trailing.Next { deleteProfile(model, client, ui) }, "Books stay on the server. Your notes go.", danger = true)
+            }
+            Group("Remove profile", "Deletion removes your WordPerch notes and reading history across devices. Your Kavita account and books stay.") {
+                Option("Delete my profile", Trailing.Next { deleteProfile(model, client, ui) }, "Review what will be deleted.", danger = true)
             }
         })
         // A TV holds no reader sign-in of its own: its Account says whose library it shows, and how to change that.
@@ -441,15 +519,15 @@ fun SettingsScreen(model: AppModel) {
                     "Unpairs this TV, then shows a new code for another reader to approve from their phone.")
             }
         })
-        add(Category("About", WpIcons.circleQuestionMark, "2.0", heading = if (wp.isPhone) "Help" else "Help and what's new") {
+        add(Category("About", WpIcons.circleQuestionMark, "2.0", heading = "Help and about") {
             Group("New in 2.0") {
-                Option("Ask about your book", Trailing.Next { ui.page = Page("New in 2.0") { WhatsNew() } }, "Answers stop at your chapter.")
+                Option("Ask about your book", Trailing.Next { ui.page = Page("New in 2.0") { NewFeatures(model) } }, "Answers stop at your chapter.")
                 // Search in book is on phone, tablet and web; a remote has no good way to type a search.
                 if (!wp.isTv) Option("Search in book", Trailing.Next { ui.page = Page("New in 2.0") { WhatsNew() } }, "Find any words in the book you're reading.")
-                Option("Release notes", Trailing.Next { ui.page = Page("Release notes") { WhatsNew() } }, "What changed in each version.")
+                Option("Release notes", Trailing.Next { ui.page = Page("Release notes") { WhatsNew() } }, "Dated changes by version.")
             }
             Group("Help") {
-                Option("Getting started", Trailing.Next { ui.page = Page("Getting started") { GettingStarted() } }, "About 5 minutes.")
+                Option("Getting started", Trailing.Next { ui.page = Page("Getting started") { GettingStarted(model) } }, "About 5 minutes.")
                 when {
                     wp.isTv -> Option("Your remote", Trailing.Next { ui.page = Page("Your remote") { HowTo(remoteHelp) } })
                     wp.device == wordperch.ui.tokens.Device.WEB -> Option("Keyboard shortcuts", Trailing.Next { ui.page = Page("Keyboard shortcuts") { HowTo(keyHelp) } })
@@ -471,11 +549,30 @@ fun SettingsScreen(model: AppModel) {
     var chosen by remember { mutableStateOf<Int?>(if (phone) null else 0) }
     val name = reader?.profile?.name ?: model.readerName.orEmpty()
     val choose: (Int?) -> Unit = { chosen = it; ui.page = null }
+    // Back (or Escape) closes what's open first: a sheet, then a phone's section page.
+    DisposableEffect(ui, phone) {
+        model.backStep = {
+            when {
+                ui.planInfo -> { ui.planInfo = false; true }
+                ui.pick != null -> { ui.pick = null; true }
+                ui.confirm != null -> { ui.confirm = null; true }
+                ui.feedback != null -> { ui.feedback = null; true }
+                ui.page != null -> { ui.page = null; true }
+                phone && chosen != null -> { choose(null); true }
+                else -> false
+            }
+        }
+        onDispose { model.backStep = null }
+    }
     LaunchedEffect(chosen) { model.settingsSection = chosen?.let { categories.getOrNull(it)?.name } }
     DisposableEffect(Unit) { onDispose { model.settingsSection = null } }
-    LaunchedEffect(Unit) {
-        val asked = model.tourPanel ?: return@LaunchedEffect
-        model.tourPanel = null
+    LaunchedEffect(model.requestedSettingsSection) {
+        val asked = model.requestedSettingsSection ?: return@LaunchedEffect
+        model.requestedSettingsSection = null
+        if (asked.isBlank()) {
+            choose(if (phone) null else 0)
+            return@LaunchedEffect
+        }
         // A section by its name or the start of it ("voice", "Privacy", "xray"), as web addresses and tours give it.
         fun norm(s: String) = s.lowercase().filter { it.isLetter() }
         val want = norm(if (asked.equals("accounts", true)) "connected accounts" else asked)
@@ -489,6 +586,483 @@ fun SettingsScreen(model: AppModel) {
             else -> TabletSettings(categories, chosen ?: 0, { choose(it) }, name, ui)
         }
         Overlays(ui, model, client, tvSession != null)
+    }
+}
+
+/** A private build may supply a local voice preview. Ordinary clients have no voice bridge. */
+val LocalVoicePreview = androidx.compose.runtime.staticCompositionLocalOf<(@Composable (WordPerchClient, String) -> Unit)?> { null }
+
+@Composable
+private fun ProviderSettings(model: AppModel, ui: SettingsUi, connectedAccounts: Boolean = false) {
+    val reader = (model.session as? Session.Reader)?.profile ?: return
+    if (model.isTv) return
+    val accounts = remember(model.server, reader.id, model.platform) {
+        model.server?.let { model.platform.accounts(it, reader.id) }
+    }
+    if (accounts?.sampleOnly == true) {
+        // Never offer normal account slots or unrelated providers in a disposable session.
+        if (connectedAccounts) Group("WordPerch Personal") {
+            Option("Explain preview", Trailing.Next {
+                ui.page = Page("Intelligence") { IntelligenceSettings(model, ui) }
+            }, "Review the sample or end this session.")
+        }
+        return
+    }
+    ProviderList(accounts) { provider ->
+        ui.page = Page(provider.title) { ProviderDetail(model, provider, accounts) { ui.planInfo = true } }
+    }
+}
+
+@Composable
+private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Boolean = false) {
+    val client = model.client ?: return
+    val voice = LocalVoicePreview.current
+    val voiceReader = (model.session as? Session.Reader)?.profile?.id
+    if (voice != null && !features && !model.isTv && voiceReader != null) {
+        key(model.session, client) { voice(client, voiceReader) }
+        return
+    }
+    val display = model.session is Session.Display
+    val scope = rememberCoroutineScope()
+    val load = rememberLoad(client, model.session) { client.intelligence(display) }
+    var saved by remember(client, model.session) { mutableStateOf<IntelligenceState?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    val state = saved ?: (load.state as? Load.Ready)?.value
+    if (state == null) {
+        if (!features && load.state is Load.Failed) ProviderSettings(model, ui)
+        if (load.state is Load.Failed) Group(null) {
+            Option("Models unavailable", Trailing.Action("Retry", run = load.retry), "Check the connection and server version. You can keep reading.")
+        } else wordperch.ui.kit.WpSkeleton(Modifier.fillMaxWidth().height(68.dp))
+        return
+    }
+    val prefs = state.settings
+    if (state.pairingAvailable && !features && !display && !model.isTv) {
+        val owner = (model.session as? Session.Reader)?.profile?.id
+        val desktop = remember(model.server, owner, model.platform) {
+            model.server?.let { server -> owner?.let { model.platform.accounts(server, it) } }
+        }
+        if (desktop?.sampleOnly == true) {
+            key(owner, desktop) {
+                PersonalSample(model, desktop, { ui.planSample = true; ui.planInfo = true }) { mode ->
+                    if (mode == AccountSample.NOTES_PLAN || mode == AccountSample.NOTES_PRACTICE)
+                        NotesConnection(model, mode == AccountSample.NOTES_PLAN)
+                    else PersonalConnections(model, client, ui, trials = true, sample = mode)
+                }
+            }
+            return
+        }
+    }
+    val current by rememberUpdatedState(state)
+    val local = state.models.filter { it.status == "ready" }
+    fun save(update: IntelligencePreferences) {
+        if (saving || update == current.settings || display) return
+        saving = true
+        scope.launch {
+            try {
+                saved = client.changeIntelligence(IntelligenceChange(current.revision, update))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                saved = null
+                load.retry()
+                ui.note = if ((e as? ApiException)?.code == "intelligence_conflict")
+                    "Another device changed these settings. Check the latest choices and try again."
+                else "Couldn’t save your choice. Check your connection and model access."
+            } finally { saving = false }
+        }
+    }
+    fun choose(task: String? = null) {
+        val prefs = current.settings
+        val choices = buildList {
+            if (task != null) add("inherit" to "Use default")
+            add("source" to "Sources only")
+            if (local.isNotEmpty()) add("auto" to "Automatic")
+            for (item in local.sortedBy { prefs.rank(it.id) }) add(item.id to item.label)
+        }
+        ui.pick = Pick(task?.let(::taskName) ?: "Default model", choices,
+            if (task == null) prefs.defaultModel else prefs.tasks[task] ?: "inherit") { id ->
+            save(if (task == null) prefs.copy(defaultModel = id)
+                else prefs.copy(tasks = if (id == "inherit") prefs.tasks - task else prefs.tasks + (task to id)))
+        }
+    }
+    // The parent category leaves composition when a detail page opens. Keep the request scope
+    // and current settings with the page doing the edit, including on narrow displays.
+    if (features) {
+        Group("Model overrides", "Changing the default leaves these choices in place.") {
+            readingTasks.forEach { task ->
+                val label = prefs.tasks[task]?.let(state::nameOf) ?: "Default"
+                Option(taskName(task), if (saving) Trailing.Value(label) else Trailing.Next(label) { choose(task) })
+            }
+        }
+        return
+    }
+    if (!state.pairingAvailable) ProviderSettings(model, ui)
+    val fallback = when (state.localState) {
+        "restricted" -> "Ask the server owner for model access."
+        "offline" -> "The local model is offline. Check that Ollama is running on your server."
+        "unconfigured" -> "Your server owner can connect a local model."
+        else -> null
+    }
+    val disclosure = when {
+        display -> "Change your model preferences in Settings on your phone or computer."
+        fallback != null -> "No model requests will be sent."
+        else -> "Ollama processes selected passages on your WordPerch server. No external account or per-request fee."
+    }
+    Group("On this server", disclosure) {
+        val selected = state.nameOf(prefs.defaultModel)
+        Option("Default model", if (display || saving) Trailing.Value(selected) else Trailing.Next(selected) { choose() },
+            fallback ?: when (prefs.defaultModel) {
+                "source" -> "Use original passages and practice questions from the book."
+                "auto" -> "Uses ${state.automaticModelId?.let(state::nameOf) ?: state.models.firstOrNull()?.label} when available."
+                else -> "Applies across your devices, including paired TVs."
+            })
+        if (fallback != null) Option("Sources only", Trailing.Action("Check again") { saved = null; load.retry() },
+            "Citations, highlights and practice questions are still available.")
+        if (!display && (fallback == null || prefs.tasks.isNotEmpty())) Option("By feature",
+            Trailing.Next(if (prefs.tasks.isEmpty()) null else prefs.tasks.size.toString()) {
+                ui.page = Page("By feature") { IntelligenceSettings(model, ui, features = true) }
+            })
+    }
+    if (display || model.isTv) {
+        Group("Available on this TV", "Your account details and activity stay private.") {
+            for (item in state.models) Option(item.label, Trailing.Value(if (item.status == "ready") "Ready" else "Offline"))
+            Option("Sources only", Trailing.Value("Always available"), "Read the original passage or practice from the book without a model.")
+        }
+        return
+    }
+    if (state.pairingAvailable) Group("Personal computer") {
+        val title = if (state.planTrialAvailable) "Personal connections" else "Try the connector"
+        Option(title, Trailing.Next {
+            ui.page = Page(title) { key(client, model.session) { PersonalConnections(model, client, ui, state.planTrialAvailable) } }
+        }, if (state.planTrialAvailable) "Link this reader for a one-time ChatGPT trial." else "A private sample with no account or charges.")
+    }
+    if (state.pairingAvailable) ProviderSettings(model, ui)
+    if (state.models.isNotEmpty()) Group("Favorites", "Favorites appear first, in the order you add them.") {
+        if (state.automaticModelId != null && state.models.size > 1) {
+            Option("Use favorites for Automatic", Trailing.Toggle(prefs.rankFavorites) {
+                save(prefs.copy(rankFavorites = it))
+            }, "Start with your first authorized favorite. Choices for a specific task still apply.")
+        }
+        for (item in state.models.sortedBy { prefs.rank(it.id) }) {
+            val on = item.id in prefs.favorites
+            Option(item.label, Trailing.Toggle(on) {
+                save(prefs.copy(favorites = if (it) prefs.favorites + item.id else prefs.favorites - item.id))
+            }, if (item.status == "ready") null else "Offline")
+        }
+    }
+    Group("Privacy", "Manage saved questions and clear activity in Voice and Ask.") {
+        Option("External access", Trailing.Value("Off"), "Reading requests stay on your server.")
+        Option("Recent activity", Trailing.Next {
+            ui.page = Page("Recent activity") {
+                key(model.client, model.session) { RecentActivity(model) }
+            }
+        })
+    }
+}
+
+@Composable
+private fun RecentActivity(model: AppModel) {
+    val client = model.client ?: return
+    if (model.session !is Session.Reader || model.isTv) return
+    val usage = rememberLoad(client, model.session) { client.modelUsage() }
+    when (val load = usage.state) {
+        Load.Loading -> wordperch.ui.kit.WpSkeleton(Modifier.fillMaxWidth().height(68.dp))
+        is Load.Failed -> Group(null) {
+            Option("Activity unavailable", Trailing.Action("Retry", run = usage.retry), load.message)
+        }
+        is Load.Ready -> {
+            val receipts = load.value
+            if (receipts.any { it.state == "started" }) LaunchedEffect(Unit) {
+                while (true) {
+                    kotlinx.coroutines.delay(5_000)
+                    usage.refresh()
+                }
+            }
+            Group(if (receipts.any { it.destination != "local" }) "Study requests" else "On this server",
+                "Your last 20 requests within 30 days. Book text and answers stay out of this list.") {
+                if (receipts.isEmpty()) Option("No recent requests", Trailing.None)
+                for (r in receipts) Option(taskName(r.task), Trailing.Value(startedAgo(r.time)),
+                    r.model + when (r.destination) {
+                        "openai" -> "  ·  ChatGPT plan  ·  "
+                        "notes-sample", "companion-practice" -> "  ·  Practice  ·  "
+                        else -> "  ·  "
+                    } + when (r.state) {
+                        "completed" -> "Completed"
+                        "started" -> "In progress"
+                        "cancelled" -> "Cancelled"
+                        "sources" -> "Sources only"
+                        "unknown" -> "Outcome unknown"
+                        "failed" -> "Failed"
+                        else -> "Incomplete"
+                    })
+            }
+            if (receipts.any { it.state == "unknown" }) Group(null) {
+                Option("Outcome unknown", Trailing.None, "The server lost confirmation. The model may have run. WordPerch won’t retry automatically.")
+            }
+        }
+    }
+}
+
+/** Only the fixed fictional sample is available. The optional plan lab runs on a separate
+ * personal connector and requires its own approval. Credentials never enter Settings. */
+@Composable
+private fun PersonalConnections(model: AppModel, client: WordPerchClient, ui: SettingsUi, trials: Boolean,
+                                sample: AccountSample = AccountSample.NONE) {
+    val scope = rememberCoroutineScope()
+    var link by remember(client) { mutableStateOf<LinkCode?>(null) }
+    var devices by remember(client) { mutableStateOf<List<LinkedDevice>>(emptyList()) }
+    var checked by remember(client) { mutableStateOf(false) }
+    var result by remember(client) { mutableStateOf<DemoResult?>(null) }
+    var error by remember(client) { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val pending = result?.takeIf { it.status == "pending" || it.status == "claimed" }
+    fun perform(work: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        error = null
+        scope.launch {
+            try { work() }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Throwable) { error = "Link unavailable. Check your computer and try again." }
+            finally { busy = false }
+        }
+    }
+    fun cancel(active: LinkCode) = perform {
+        try { client.cancelLink(active.code) }
+        finally { if (link?.code == active.code) link = null }
+    }
+    LaunchedEffect(client) {
+        while (true) {
+            val before = devices
+            try {
+                val updated = client.linkedDevices()
+                if (!busy && devices == before) {
+                    devices = updated
+                    checked = true
+                    if (error == "Couldn’t refresh linked computers. Check your connection.") error = null
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Throwable) {
+                error = "Couldn’t refresh linked computers. Check your connection."
+                devices = emptyList()
+            }
+            kotlinx.coroutines.delay(when {
+                devices.any { it.kind != "demo" && !it.closed } -> 1800L
+                trials || devices.any { !it.online } -> 3000L
+                else -> 10000L
+            })
+        }
+    }
+    LaunchedEffect(link?.code) {
+        val code = link?.code ?: return@LaunchedEffect
+        while (link?.code == code) {
+            kotlinx.coroutines.delay(2000)
+            if (link?.code != code) break
+            if (busy) continue
+            try {
+                val update = client.linkStatus()
+                if (!busy && link?.code == code) link = update.takeIf { it.code == code }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Throwable) {
+                if (busy || link?.code != code) continue
+                link = null
+                error = "The link expired or your computer disconnected. Start a new link."
+            }
+        }
+    }
+    LaunchedEffect(pending?.operation) {
+        val id = pending?.operation ?: return@LaunchedEffect
+        while (result?.operation == id) {
+            kotlinx.coroutines.delay(1500)
+            try {
+                val update = client.demoStatus(id)
+                if (result?.operation == id && result?.status in setOf("pending", "claimed")) result = update
+                if (update.status !in setOf("pending", "claimed")) return@LaunchedEffect
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Throwable) {
+                error = "Couldn’t check the request. No new request was sent."
+                return@LaunchedEffect
+            }
+        }
+    }
+    val managed = sample != AccountSample.NONE
+    val personal = devices.filter { trials && when (sample) {
+        AccountSample.NONE -> it.kind in setOf("chatgpt-lab", "chatgpt-fixture")
+        AccountSample.PLAN -> it.kind == "chatgpt-lab"
+        AccountSample.PRACTICE -> it.kind == "chatgpt-fixture"
+        AccountSample.NOTES_PLAN, AccountSample.NOTES_PRACTICE -> false
+    } }
+    if (managed && !checked && error == null) wordperch.ui.kit.WpSkeleton(Modifier.fillMaxWidth().height(122.dp))
+    if (managed && checked && personal.isEmpty() && error == null) WpText(
+        "This device is no longer connected. Close the sample and open WordPerch Personal again.", 15f, wp.colors.text2)
+    for (device in personal) key(device.id) {
+        val active = device.trial
+        val simulation = device.kind == "chatgpt-fixture"
+        var selection by remember { mutableStateOf<TrialChoice?>(null) }
+        val selected = selection?.takeIf { it in device.choices } ?: device.choices.firstOrNull()
+        val progress = active?.status in setOf("pending", "claimed")
+        val group = if (simulation) "Practice • No account or charges" else "ChatGPT • One-time connection"
+        Group(group) {
+            if (active == null && selected != null) {
+                Option("Model", Trailing.Next(selected.label) {
+                    ui.pick = Pick("Choose a model", device.choices.map { it.id to it.label }, selected.id) { chosen ->
+                        selection = device.choices.firstOrNull { it.id == chosen }
+                    }
+                })
+            }
+            when {
+                active == null && selected == null ->
+                    Option(if (device.closed) "Trial ended" else "Waiting for your computer", Trailing.None,
+                        if (device.closed) "Disconnect and link again for a new trial." else "Finish the connection on your computer. Keep the connector open.")
+                else -> Option(when (active?.status) {
+                    "completed" -> "Explanation"
+                    "pending" -> if (managed) "Review in WordPerch Personal" else "Approve on your computer"
+                    "claimed" -> "Preparing your explanation…"
+                    "declined" -> "Declined on your computer"
+                    "cancelled" -> "Request cancelled"
+                    "changed" -> "Account or model changed"
+                    "limit" -> "Plan limit reached"
+                    "failed" -> "No verified response"
+                    null -> "Explain a passage"
+                    else -> "Trial expired"
+                }, Trailing.None) {
+                    val colors = wp.colors
+                    val waiting = active?.status == "pending"
+                    val explanation = active?.answer
+                    StudyMotion(model, active?.status ?: "ready") {
+                        Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            WpText("“Mara left the old iron key with Jory by the river.”",
+                                if (explanation == null) 23f else 17f,
+                                if (explanation == null) colors.text1 else colors.text2, book = true, lineHeight = 1.3f)
+                            if (explanation != null) WpText(explanation, 21f, colors.text1, book = true, lineHeight = 1.32f)
+                            val caption = when {
+                                active == null && simulation -> "Your computer will simulate the request. No book or note is included."
+                                active == null && managed -> "Review this sample before sending it to OpenAI. Uses your ChatGPT plan or credits."
+                                active == null -> "Only this fictional passage goes to OpenAI after you approve on your computer. Uses your ChatGPT plan or credits. The answer returns here through this server."
+                                waiting -> "Check the model and passage on your computer. This request expires in 90 seconds."
+                                active.status == "declined" -> "Nothing was sent to a model."
+                                simulation -> "Simulated on your computer"
+                                active.status == "completed" -> "Using ChatGPT plan • Check the answer against the passage."
+                                active.status == "claimed" -> "Using ChatGPT plan • Cancelling may still use allowance."
+                                else -> "No automatic retry. A sent request may have used plan allowance."
+                            }
+                            WpText(listOfNotNull(active?.model, caption).joinToString("  ·  "), 15f, colors.text2, lineHeight = 1.35f)
+                            if (active == null && selected != null) {
+                                WpButton(if (managed) "Review request" else "Request explanation", {
+                                    perform {
+                                        val response = client.planTrial(TrialRequest(device.id, operationUuid(), selected.id, device.kind))
+                                        if (response.status == "offline") error = "Reconnect your computer to continue."
+                                        else devices = devices.map { if (it.id == device.id) it.copy(trial = response) else it }
+                                    }
+                                }, Modifier.fillMaxWidth(), enabled = !busy, icon = WpIcons.sparkles)
+                            } else if (progress && active != null) {
+                                WpButton("Cancel request", {
+                                    perform {
+                                        val update = client.cancelDemo(active.operation)
+                                        devices = devices.map { if (it.id == device.id) it.copy(trial = update) else it }
+                                    }
+                                }, Modifier.fillMaxWidth(), enabled = !busy, kind = ButtonKind.SECONDARY)
+                            }
+                        }
+                    }
+                }
+            }
+            if (!simulation) Option("Manage usage", Trailing.Next {
+                runCatching { model.platform.openUrl("https://chatgpt.com/settings/usage") }
+                    .onFailure { ui.note = "Open ChatGPT settings to review usage." }
+            })
+            if (!managed) Option("Disconnect", Trailing.Next {
+                val removal = "Removes this link and the trial result."
+                ui.confirm = Confirm("Disconnect computer?", if (simulation) removal else "$removal A sent request can still use plan allowance.", "Disconnect") {
+                    client.removeLink(device.id)
+                    devices = devices.filterNot { it.id == device.id }
+                }
+            }, danger = true)
+        }
+    }
+    val highlights = devices.filter { it.kind == "highlight-practice" }
+    val practiceOnly = highlights.isNotEmpty() && devices.size == highlights.size && !trials
+    if (!managed && (personal.isEmpty() || highlights.isNotEmpty() || devices.any { it.kind == "demo" } || link != null))
+    Group("Personal computer", when {
+        highlights.isNotEmpty() || link?.kind == "highlight-practice" ->
+            "Notes practice sends one selected passage to the linked computer. The answer is simulated. Your note stays private."
+        !trials -> "This trial uses a sample passage and a simulated answer. No account, book data or charges."
+        else -> "Use the connector on this computer. Only the fictional sample is available. A ChatGPT trial requires separate approval before it uses your plan."
+    }) {
+        val active = link
+        when {
+            active == null && practiceOnly -> Unit
+            active == null -> Option("Link a computer", Trailing.Next {
+                perform { link = client.createLink() }
+            }, "Open the WordPerch connector on your computer.")
+            active.confirmation == null -> Option("Enter this code", Trailing.Action("Cancel") { cancel(active) },
+                "Enter it in the connector within two minutes.") {
+                WpText(active.code.chunked(4).joinToString("  "), 26f, wp.colors.text1, weight = FontWeight.SemiBold)
+            }
+            else -> Option("Check both screens", Trailing.None, when (active.kind) {
+                "chatgpt-lab" -> "ChatGPT plan trial. Confirm only on your own computer if both codes match."
+                "chatgpt-fixture" -> "Practice only. Confirm if both codes match."
+                "highlight-practice" -> "Practice with a highlight on your computer. Confirm only if both codes match."
+                else -> "Only confirm if the codes match."
+            }) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    WpText(active.confirmation.orEmpty(), 25f, wp.colors.text1, weight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        WpButton("Confirm", {
+                            perform {
+                                val device = client.confirmLink(LinkConfirmation(active.code, active.confirmation.orEmpty()))
+                                devices = devices + device
+                                link = null
+                            }
+                        }, enabled = !busy)
+                        WpButton("Cancel", { cancel(active) }, enabled = !busy, kind = ButtonKind.SECONDARY)
+                    }
+                }
+            }
+        }
+        for (device in devices.filter { it.kind == "demo" || it.kind == "highlight-practice" }) {
+            val practice = device.kind == "highlight-practice"
+            val name = (if (practice) "Practice reader " else "Computer ") + device.id.takeLast(4)
+            Option(name, when {
+                practice && device.closed -> Trailing.Value("Ended")
+                !device.online -> Trailing.Value("Offline")
+                practice -> Trailing.Value(if (device.trial?.status == "pending") "Waiting" else "Linked")
+                busy || pending != null -> Trailing.None
+                else -> Trailing.Action("Try sample") {
+                    perform { result = client.demo(DemoRequest(device.id, operationUuid())) }
+                }
+            }, when {
+                practice && device.closed -> "Open WordPerch Notes Practice again for another sample."
+                practice && !device.online -> "Reopen WordPerch Notes Practice on your computer."
+                practice -> "In Notes, choose Explain, then My computer. No account or charges."
+                device.online -> "Approve once on the linked computer."
+                else -> "Keep the connector open on your computer. If you closed it, link again."
+            })
+            Option("Disconnect $name", Trailing.Next {
+                ui.confirm = Confirm("Disconnect computer?", "Pending requests will stop.", "Disconnect") {
+                    client.removeLink(device.id)
+                    devices = devices.filterNot { it.id == device.id }
+                    result = null
+                }
+            }, danger = true)
+        }
+    }
+    if (error != null) WpText(error.orEmpty(), 15f, wp.colors.error, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    val sample = result ?: return
+    Group("Explain a sample") {
+        val status = when (sample.status) {
+            "completed" -> "Sample explanation"
+            "declined" -> "Declined on your computer"
+            "cancelled" -> "Request cancelled"
+            "offline" -> "Open the connector and try again"
+            "pending" -> "Approve on your computer"
+            "claimed" -> "Preparing your sample…"
+            else -> "The request expired"
+        }
+        Option(status, if (pending != null) Trailing.Action("Cancel") {
+            perform { result = client.cancelDemo(sample.operation) }
+        } else Trailing.None, sample.answer ?: "Mara left the old iron key with Jory by the river.")
     }
 }
 
@@ -508,7 +1082,22 @@ private fun SavedHere(model: AppModel, ui: SettingsUi) {
         "${plural(saved.entries.size, "book")}, ${sizeLabel(saved.bytes)}. Readable here without your server.") {
         if (saved.entries.isEmpty()) Option("Saved books", Trailing.Value("None"))
         // What was made here without the server and hasn't reached it yet.
-        val notes = model.waitingNotes.waiting.size
+        val queue = model.waitingNotes
+        val legacy = model.unassignedNotes
+        val reader = (model.session as? Session.Reader)?.profile
+        if (reader != null && queue.owner != null && legacy.waiting.isNotEmpty()) {
+            Option("Unassigned changes", Trailing.Action("Review", ButtonKind.SECONDARY) {
+                ui.confirm = Confirm("Recover changes for ${reader.name}?",
+                    "An older version saved notes on this device without recording who wrote them. Recover only your own changes. This will send new notes and removals to this account. Compare edits in each book.",
+                    "Recover my changes") {
+                    if (queue === model.waitingNotes && reader.id == model.client?.me()?.id) {
+                        if (queue.recoverFrom(legacy)) model.sendWaitingNotes()
+                        else ui.note = noteNotSaved
+                    }
+                }
+            }, "These changes stay on this device until you choose to recover them.")
+        }
+        val notes = queue.waiting.size
         val places = saved.unsentPlaces().size
         if (notes + places > 0) Option("Waiting to go to your server", Trailing.Action("Send now", ButtonKind.SECONDARY) { model.sendWaitingNotes() },
             listOfNotNull(notes.takeIf { it > 0 }?.let { plural(it, "note") }, places.takeIf { it > 0 }?.let { plural(it, "reading place") }).joinToString(", "))
@@ -523,6 +1112,14 @@ private fun SavedHere(model: AppModel, ui: SettingsUi) {
 private fun speedLabel(rate: Float) = if (rate == 1.0f) "Normal" else "${rate}×"
 private fun count(n: Int) = n.toString().reversed().chunked(3).joinToString(",").reversed()
 private fun plural(n: Int, word: String) = "${count(n)} $word${if (n == 1) "" else "s"}"
+
+@Composable
+private fun ExportOption(model: AppModel, client: WordPerchClient?, ui: SettingsUi, scope: CoroutineScope) {
+    if (wp.isTv) Option("Export everything", Trailing.Action("Export") { exportAll(model, client, ui, scope) },
+        "Download your notes, reading and Ask history in one ZIP.")
+    else Option("Export your data", Trailing.Next { model.open(Route.Export()) },
+        "Download everything in one ZIP or choose a format and what to include.")
+}
 
 private fun exportAll(model: AppModel, client: WordPerchClient?, ui: SettingsUi, scope: CoroutineScope) {
     val c = client ?: return
@@ -562,7 +1159,7 @@ internal fun importSummary(r: wordperch.client.ImportReport): String {
 private fun deleteProfile(model: AppModel, client: WordPerchClient?, ui: SettingsUi) {
     ui.confirm = Confirm(
         "Delete your profile?",
-        "Your notes, highlights, places, Ask history and paired TVs are removed from your server, and you are signed out everywhere. " +
+        "Your notes, reading history, private summaries, schedules and paired TVs are removed. You’re signed out everywhere. " +
             "Your Kavita account and every book stay as they are.",
         "Delete",
     ) { client?.deleteProfile(); model.signOut() }
@@ -581,10 +1178,7 @@ private fun YourData(
         Option("Ask history", Trailing.Value(data?.let { plural(it.asks, "question") } ?: "…"))
     }
     if (own) Group("Take it with you") {
-        Option("Export everything", Trailing.Action("Export") { exportAll(model, client, ui, scope) },
-            "Notes as Markdown, reading as CSV, Ask as JSON, a Goodreads file, and wordperch.json to put it all back.")
-        if (!wp.isTv) Option("Choose what to export", Trailing.Next { model.open(Route.Export()) },
-            "Pick the format, the folder for Markdown files, what goes in, and one book or all.")
+        ExportOption(model, client, ui, scope)
         if (model.platform.canPickFiles) Option("Import a WordPerch export", Trailing.Action("Import") { importAll(model, client, ui, scope) },
             "Puts back notes, bookmarks, places and marks. Nothing already here changes.")
         else Option("Import a WordPerch export", Trailing.Value("In the web app"), "Choose the file in a browser signed in to ${model.serverName}.")
@@ -595,13 +1189,13 @@ private fun YourData(
         })
         if (own) {
             Option("Forget a book", Trailing.Next { ui.page = Page("Forget a book") { ForgetABook(client, server, ui) } }, "Its position, notes and history.")
-            Option("Delete my profile", Trailing.Next { deleteProfile(model, client, ui) }, "Books stay on the server. Your notes go.", danger = true)
+            Option("Delete my profile", Trailing.Next { deleteProfile(model, client, ui) }, "Review what will be deleted.", danger = true)
         } else {
             Option("Export or delete", Trailing.Value("On your phone"), "A shared TV can't take your data away or remove it.")
         }
     }
     Group("Your server's AI") {
-        Option("What your server's AI read", Trailing.Next { ui.page = Page("What your server's AI read") { AiLog(client, !own) } })
+        Option("What your server's AI read", Trailing.Next { ui.page = Page("What your server's AI read") { AiLog(model, client, !own) } })
     }
 }
 
@@ -609,14 +1203,18 @@ private fun YourData(
 private fun ForgetABook(client: WordPerchClient?, server: ServerSide, ui: SettingsUi) {
     var books by remember { mutableStateOf<List<ShelfBook>?>(null) }
     LaunchedEffect(client) { books = runCatching { client?.shelf(status = "reading")?.books }.getOrNull() ?: emptyList() }
-    val list = books
-    Group(null, "Forgetting a book removes your place, highlights, notes and questions in it from WordPerch. Kavita keeps its own progress.") {
+    val search = rememberTextFieldState()
+    val term = search.text.toString().trim()
+    val list = books?.filter { it.title.contains(term, ignoreCase = true) || it.author.orEmpty().contains(term, ignoreCase = true) }
+    WpText("Forgetting a book removes your place, highlights, notes and questions. Kavita keeps its own progress.", 16f, wp.colors.text2)
+    WpField(search, "Find a started book", Modifier.fillMaxWidth())
+    Group("In progress") {
         when {
             list == null -> Option("Finding the books you've started…", Trailing.None)
-            list.isEmpty() -> Option("No books started yet", Trailing.None)
+            list.isEmpty() -> Option(if (term.isEmpty()) "No books started yet" else "No matching books", Trailing.None)
             else -> list.forEach { book ->
                 Option(book.title, Trailing.Next {
-                    ui.confirm = Confirm("Forget ${book.title}?", "Your place, highlights, notes and questions in this book are removed. The book stays in your library.", "Forget") {
+                    ui.confirm = Confirm("Forget ${book.title}?", "This clears your place, highlights, notes, questions and private summaries. It stops scheduled work for this book. The book stays in your library.", "Forget") {
                         client?.forgetBook(book.id)
                         books = books?.filterNot { it.id == book.id }
                         server.refresh()
@@ -628,7 +1226,7 @@ private fun ForgetABook(client: WordPerchClient?, server: ServerSide, ui: Settin
 }
 
 @Composable
-private fun AiLog(client: WordPerchClient?, display: Boolean) {
+private fun AiLog(model: AppModel, client: WordPerchClient?, display: Boolean) {
     var entries by remember { mutableStateOf<List<AiReadEntry>?>(null) }
     LaunchedEffect(client) { entries = runCatching { client?.aiLog(display)?.entries }.getOrNull() ?: emptyList() }
     val list = entries
@@ -636,7 +1234,12 @@ private fun AiLog(client: WordPerchClient?, display: Boolean) {
         when {
             list == null -> Option("Reading the log…", Trailing.None)
             list.isEmpty() -> Option("Nothing yet", Trailing.None, "When you Ask about a book or your admin builds an X-Ray guide, it shows here.")
-            else -> list.take(100).forEach { e -> Option("${e.feature}: ${e.title}", Trailing.Value(e.read), e.why) }
+            else -> list.take(100).forEach { e ->
+                val name = e.feature.replace('_', ' ').replaceFirstChar { it.uppercase() }
+                val book = e.bookId
+                val link = if (book == null) Trailing.Value(e.read) else Trailing.Next(e.read) { model.open(Route.Book(book, e.title)) }
+                Option("$name  ·  ${e.title}", link, e.why)
+            }
         }
     }
 }
@@ -676,15 +1279,30 @@ private val releases = listOf(
 
 /** The first things to know, in order. */
 @Composable
-private fun GettingStarted() {
+private fun NewFeatures(model: AppModel) {
+    Group("Try in 2.0") {
+        Option("Ask about your book", Trailing.Next { model.voice() }, "Answers stay within your chapter.")
+        Option("Study a passage", Trailing.Next { model.tab("notebook") }, "Review saved passages and make flashcards from explanations.")
+        Option("Pick up a book", Trailing.Next { model.tab("library") }, "Change between Page, Focus and Listen without losing your place.")
+    }
+}
+
+@Composable
+private fun GettingStarted(model: AppModel) {
     Group(null) {
         for ((title, body) in listOf(
-            "1. Pick a book" to "Home shows what you're reading and what's next; Library has everything on your server.",
-            "2. Read your way" to "Turn pages or scroll. The Aa button sets the theme, size, typeface and spacing.",
+            "1. Pick a book" to "Open Library to find any book on your server.",
+            "2. Read your way" to "Turn pages or scroll. Open Display to adjust the theme, size, typeface and spacing.",
             "3. Keep what matters" to "Hold a passage to highlight it or add a note. Notebook gathers them by book.",
             "4. Ask, listen, look up" to "Ask about the book, hear it read aloud, or open X-Ray. None of it goes past your place.",
             "5. Pick up anywhere" to "Your place follows you to your phone, tablet, TV and the web.",
-        )) Option(title, Trailing.None, body)
+        )) Option(title, when (title.first()) {
+            '1' -> Trailing.Next { model.tab("library") }
+            '2' -> model.lastBook?.let { (id, name) -> Trailing.Next { model.open(Route.Reader(id, name)) } } ?: Trailing.None
+            '3' -> Trailing.Next { model.tab("notebook") }
+            '4' -> Trailing.Next { model.voice() }
+            else -> Trailing.Next { model.tab("home") }
+        }, body)
     }
 }
 
@@ -692,7 +1310,8 @@ private val touchHelp = listOf(
     "Tap the page" to "Show or hide the reader's controls.",
     "Hold a passage" to "Highlight it or write a note.",
     "Drag the bar at the bottom" to "Jump through the book.",
-    "Tap Aa" to "Change the theme, size, typeface and spacing.",
+    "Swipe down on a panel" to "Close Display, Contents or a menu. Scroll to the top first.",
+    "Tap Display" to "Change the theme, size, typeface and spacing.",
 )
 private val keyHelp = listOf(
     "Ctrl+F or Cmd+F" to "Search in the book you're reading.",
@@ -822,19 +1441,25 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
     val scope = rememberCoroutineScope()
     ui.note?.let { note ->
         LaunchedEffect(note) { kotlinx.coroutines.delay(maxOf(5000L, note.length * 70L)); if (ui.note == note) ui.note = null }
-        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = if (wp.isPhone) 120.dp else 48.dp, start = 20.dp, end = 20.dp)
+        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = if (wp.isPhone) 30.dp else 48.dp, start = 20.dp, end = 20.dp)
             .clip(RoundedCornerShape(16.dp)).background(c.popover).padding(horizontal = 18.dp, vertical = 12.dp)
             .semantics { liveRegion = LiveRegionMode.Polite }) {
             WpText(note, if (tv) 22f else 14f, c.text1)
         }
     }
-    if (ui.pick == null && ui.confirm == null && ui.feedback == null) return
-    val close = { ui.pick = null; ui.confirm = null; ui.feedback = null }
+    if (ui.pick == null && ui.confirm == null && ui.feedback == null && !ui.planInfo) return
+    val close = { ui.pick = null; ui.confirm = null; ui.feedback = null; ui.planInfo = false }
     Box(Modifier.fillMaxSize().background(c.scrim).wpTap(rememberInteraction(), close.takeUnless { tv }))
     val place = when { wp.isPhone -> Alignment.BottomCenter; tv -> Alignment.CenterEnd; else -> Alignment.Center }
     val frame = when { wp.isPhone -> Modifier.fillMaxWidth(); tv -> Modifier.width(720.dp).fillMaxHeight(); else -> Modifier.width(460.dp) }
-    val sheet = Modifier.fillMaxWidth().then(if (tv) Modifier.fillMaxHeight() else Modifier)
+    val sheet = Modifier.fillMaxWidth().imePadding().then(if (tv) Modifier.fillMaxHeight() else Modifier)
     Box(Modifier.align(place).then(frame)) {
+        if (ui.planInfo) WpSheet("ChatGPT connected", sheet, onDismiss = close) {
+            WpText(if (ui.planSample) "The sample uses your ChatGPT plan or credits only after you choose Allow once in WordPerch Personal. You can manage usage in ChatGPT settings."
+                else "Eligible requests use your ChatGPT plan or credits. You can manage usage in ChatGPT settings. This preview only connects your account.",
+                15f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.45f)
+            WpButton("Got it", close, Modifier.fillMaxWidth())
+        }
         ui.pick?.let { pick ->
             WpSheet(pick.title, sheet) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (tv) 6.dp else 2.dp)) {
@@ -875,19 +1500,22 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
             val text = rememberTextFieldState()
             var share by remember { mutableStateOf(true) }
             var error by remember { mutableStateOf<String?>(null) }
-            WpSheet("Tell your server's admin", sheet) {
-                WpSegmented(listOf("An idea", "A problem"), if (kind == "problem") 1 else 0, { ui.feedback = if (it == 1) "problem" else "idea" }, Modifier.fillMaxWidth())
-                WpField(text, if (kind == "problem") "What happened?" else "What would make WordPerch better?", Modifier.fillMaxWidth(), icon = null, lines = 5)
-                val i = rememberInteraction()
-                Row(Modifier.fillMaxWidth().wpTap(i, { share = !share }).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        WpText("Include device details", if (tv) 24f else 16f, c.text1, weight = FontWeight.Medium)
-                        WpText("The app version and the kind of device. Never your books or notes.", if (tv) 20f else 13f, c.text3)
+            WpSheet("Tell your server's admin", sheet, editing = shortTyping()) {
+                Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (!shortTyping()) WpSegmented(listOf("An idea", "A problem"), if (kind == "problem") 1 else 0, { ui.feedback = if (it == 1) "problem" else "idea" }, Modifier.fillMaxWidth())
+                    WpField(text, if (kind == "problem") "What happened?" else "What would make WordPerch better?", Modifier.fillMaxWidth(), icon = null, lines = 5)
+                    val i = rememberInteraction()
+                    Row(Modifier.fillMaxWidth().wpTap(i, { share = !share }).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            WpText("Include device details", if (tv) 24f else 16f, c.text1, weight = FontWeight.Medium)
+                            WpText("The app version and the kind of device. Never your books or notes.", if (tv) 20f else 13f, c.text3)
+                        }
+                        WpSwitch(share)
                     }
-                    WpSwitch(share)
+                    error?.let { WpText(it, if (tv) 22f else 14f, c.error, Modifier.fillMaxWidth()) }
                 }
-                error?.let { WpText(it, if (tv) 22f else 14f, c.error, Modifier.fillMaxWidth()) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     WpButton("Cancel", { ui.feedback = null }, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
                     WpButton("Send", {
@@ -909,7 +1537,14 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
 @Composable
 private fun PhoneSettings(categories: List<Category>, chosen: Int?, choose: (Int?) -> Unit, name: String, ui: SettingsUi, home: () -> Unit) {
     val c = wp.colors
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 140.dp),
+    val listScroll = rememberScrollState()
+    val detailScroll = key(chosen) { rememberScrollState() }
+    val scroll = when {
+        ui.page != null -> key(ui.page?.title) { rememberScrollState() }
+        chosen != null -> detailScroll
+        else -> listScroll
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         val open = chosen?.let(categories::getOrNull)
         if (open != null) {
@@ -1021,7 +1656,8 @@ private fun TabletSettings(categories: List<Category>, chosen: Int, choose: (Int
                 }
             }
         }
-        Column(Modifier.padding(start = 28.dp, top = 4.dp).width(720.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 60.dp),
+        Column(Modifier.padding(start = 28.dp, top = 4.dp).width(720.dp).fillMaxHeight()
+            .verticalScroll(key(chosen, ui.page?.title) { rememberScrollState() }).padding(bottom = 60.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             val open = categories[chosen.coerceIn(categories.indices)]
             val page = ui.page
@@ -1064,7 +1700,8 @@ private fun TvSettings(categories: List<Category>, chosen: Int, choose: (Int) ->
         }
         WpText("WordPerch 2.0, connected to $serverName", 24f, c.text3, Modifier.padding(start = 90.dp, top = 1000.dp))
         Box(Modifier.padding(start = 720.dp, top = 170.dp).width(1.dp).height(830.dp).background(Color.White.copy(alpha = 0.08f)))
-        Column(Modifier.padding(start = 790.dp, top = 170.dp).width(1040.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 60.dp),
+        Column(Modifier.padding(start = 790.dp, top = 170.dp).width(1040.dp).fillMaxHeight()
+            .verticalScroll(key(chosen, ui.page?.title) { rememberScrollState() }).padding(bottom = 60.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val page = ui.page
             if (page != null) {
@@ -1139,4 +1776,93 @@ internal fun currentYear(): Int {
     val mp = (5 * doy + 2) / 153
     val month = if (mp < 10) mp + 3 else mp - 9
     return (yoe + era * 400 + if (month <= 2) 1 else 0).toInt()
+}
+
+@Composable
+private fun TabPreview(style: Appearance, move: ((Int, Int) -> Unit)? = null) {
+    val c = wp.colors
+    val phone = wp.isPhone
+    val tv = wp.isTv
+    val tabs = style.destinations(phone)
+    val bar = RoundedCornerShape(36.dp)
+    val onMove by rememberUpdatedState(move)
+    var dragging by remember { mutableStateOf<Int?>(null) }
+    var shift by remember { mutableFloatStateOf(0f) }
+    val drag = if (move == null || tv) Modifier else Modifier.pointerInput(tabs.map { it.id }) {
+        try {
+            detectHorizontalDragGestures(
+                onDragStart = { point ->
+                    dragging = (point.x / size.width * tabs.size).toInt().coerceIn(tabs.indices)
+                    shift = 0f
+                },
+                onDragCancel = { dragging = null },
+                onDragEnd = {
+                    dragging?.let { from -> onMove?.invoke(from, (shift * tabs.size / size.width).roundToInt()) }
+                    dragging = null
+                },
+            ) { _, dx ->
+                val step = size.width.toFloat() / tabs.size
+                dragging?.let { shift = (shift + dx).coerceIn(-it * step, (tabs.lastIndex - it) * step) }
+            }
+        } finally {
+            dragging = null
+        }
+    }
+    Row(Modifier.fillMaxWidth().clip(bar).background(c.raised).padding(5.dp).then(drag)) {
+        tabs.forEachIndexed { index, tab ->
+            val active = style.start == tab.id
+            val held = index == dragging
+            Column(Modifier.weight(1f).zIndex(if (held) 1f else 0f).graphicsLayer {
+                translationX = if (held) shift else 0f
+            }.clip(bar).background(if (held || active) c.selected else Color.Transparent)
+                .padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                WpIconView(tab.icon, if (tv) 26f else 20f, if (active) c.text1 else c.text2)
+                if (style.labels) WpText(tab.label, if (tv) 18f else 12f, c.text1, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerPreview(style: Appearance) {
+    val c = wp.colors
+    val size = if (style.compactPlayer) 18f else if (wp.isTv) 34f else 24f
+    Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (style.sentence) WpText("The quiet hour before anyone else was awake…", 16f, c.text2, book = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!style.compactPlayer && style.playerArt) WpIconView(WpIcons.bookOpen, size, c.text2)
+            WpIconView(WpIcons.rotateCcw, size, c.text2)
+            WpIconView(WpIcons.play, size * 1.35f, c.text1)
+            WpIconView(WpIcons.rotateCw, size, c.text2)
+        }
+    }
+}
+
+@Composable
+private fun ArrangeTabs(model: AppModel) {
+    val style = model.style.value
+    val phone = wp.isPhone
+    val tv = wp.isTv
+    val c = wp.colors
+    val tabs = style.destinations(phone)
+    TabPreview(style) { from, delta ->
+        if (delta != 0) model.style.apply(style.moveTab(phone, from, delta))
+    }
+    Group(if (tv) "Tab order" else "Drag a tab above or use the arrows", "The bar updates as you go.") {
+        tabs.forEachIndexed { index, tab ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = if (tv) 24.dp else 14.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                WpIconView(tab.icon, if (tv) 29f else 21f, c.text2)
+                WpText(tab.label, if (tv) 28f else 16f, c.text1, Modifier.weight(1f), weight = FontWeight.Medium)
+                if (index == 0) Spacer(Modifier.size(if (tv) 72.dp else 46.dp))
+                else ToolbarButton(WpIcons.arrowLeft, "Move ${tab.label} left") { model.style.apply(style.moveTab(phone, index, -1)) }
+                if (index == tabs.lastIndex) Spacer(Modifier.size(if (tv) 72.dp else 46.dp))
+                else ToolbarButton(WpIcons.arrowRight, "Move ${tab.label} right") { model.style.apply(style.moveTab(phone, index, 1)) }
+            }
+        }
+    }
+    WpButton("Restore tab order", { model.style.apply(style.copy(order = emptyList())) }, kind = ButtonKind.SECONDARY)
 }

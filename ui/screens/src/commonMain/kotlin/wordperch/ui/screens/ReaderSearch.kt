@@ -103,7 +103,9 @@ internal fun ReaderSearchSheet(
             looking = false
         }
     }
-    WpSheet("Search in book", Modifier.then(if (wp.isPhone) Modifier.fillMaxWidth().fillMaxHeight(0.8f) else Modifier.width(420.dp).height(620.dp))) {
+    val frame = if (wp.isPhone) Modifier.fillMaxWidth() else Modifier.width(420.dp)
+    val results = if (hits.isEmpty()) Modifier else if (wp.isPhone) Modifier.fillMaxHeight(0.8f) else Modifier.height(620.dp)
+    WpSheet("Search in book", frame.then(results)) {
         WpField(query, "Words in this book", Modifier.fillMaxWidth(), icon = WpIcons.search, autoFocus = !wp.isTv)
         val status = when {
             asked.length < 2 -> "Type at least two letters."

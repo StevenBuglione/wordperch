@@ -2,6 +2,7 @@ package wordperch.server.metadata
 
 import wordperch.server.content.*
 import wordperch.server.http.*
+import wordperch.server.study.canUseProvider
 import wordperch.server.library.*
 
 import kotlinx.serialization.Serializable
@@ -131,6 +132,33 @@ internal data class ClaimedMetadataJob(
     val providerProfile: String,
     val fence: String,
 )
+
+/** A queued batch has no authority of its own. Check its exact worker lease and current schedule. */
+internal fun requireMetadataJobAccess(db: Connection, job: ClaimedMetadataJob, now: Long) {
+    val scheduled = db.prepareStatement("""
+        SELECT b.schedule_id, s.id, s.paused
+        FROM metadata_job j JOIN metadata_batch b ON b.id=j.batch_id
+        LEFT JOIN metadata_schedule s ON s.id=b.schedule_id AND s.principal_id=j.principal_id AND s.provider_profile=j.provider_profile
+        WHERE j.id=? AND j.state='running' AND j.fence=? AND j.principal_id=? AND j.provider_profile=?
+          AND j.series_id=? AND j.visibility=? AND j.batch_id=? AND j.recipe=? AND j.language=?
+          AND j.lease_until>? AND j.edition_id IS ? AND j.pinned_source_sha256 IS ?
+          AND b.principal_id=j.principal_id AND b.provider_profile=j.provider_profile
+    """).use {
+        it.setString(1, job.id); it.setString(2, job.fence); it.setString(3, job.principalId); it.setString(4, job.providerProfile)
+        it.setString(5, job.seriesId); it.setString(6, job.visibility)
+        it.setString(7, job.batchId); it.setString(8, job.recipe); it.setString(9, job.language)
+        it.setLong(10, now); it.setString(11, job.editionId); it.setString(12, job.pinnedSourceSha256)
+        it.executeQuery().use { r ->
+            if (!r.next()) throw ReaderFailure("metadata_job_fenced")
+            val scheduled = r.getString(1) != null
+            if (scheduled && (r.getString(2) == null || r.getBoolean(3))) throw ReaderFailure("study_schedule_grant_required")
+            scheduled
+        }
+    }
+    if (!canUseProvider(db, job.principalId, job.providerProfile, scheduled))
+        throw ReaderFailure(if (scheduled) "study_schedule_grant_required" else "provider_grant_required")
+    if (job.visibility == "shared" && !isCurator(db, job.principalId)) throw ReaderFailure("curator_grant_required")
+}
 
 private const val MAX_BATCH_ITEMS = 50
 private val localTimeFormat = Regex("([01]\\d|2[0-3]):[0-5]\\d")
@@ -336,7 +364,8 @@ internal fun retryMetadataJob(db: Connection, principal: String, jobId: String, 
     val current = getMetadataJob(db, principal, jobId)
     if (current.state !in setOf("failed", "partial", "blocked", "cancelled")) throw ReaderFailure("metadata_job_not_retryable")
     db.prepareStatement("""
-        UPDATE metadata_job SET state='queued', attempt=attempt+1, reason=NULL, fence=NULL, lease_until=NULL, updated_at=?
+        UPDATE metadata_job SET state='queued', attempt=attempt+1, reason=NULL, fence=NULL, lease_until=NULL,
+            completed_stages=0, total_stages=1, updated_at=?
         WHERE id=? AND principal_id=?
     """).use {
         it.setLong(1, now)
@@ -347,7 +376,7 @@ internal fun retryMetadataJob(db: Connection, principal: String, jobId: String, 
     return getMetadataJob(db, principal, jobId)
 }
 
-internal fun claimMetadataJob(db: Connection, now: Long): ClaimedMetadataJob? {
+internal fun expireMetadataJobs(db: Connection, now: Long) {
     // Expire abandoned leases as outcome_unknown so explicit retry is required.
     db.prepareStatement("""
         UPDATE metadata_job SET state='blocked', reason='provider_outcome_unknown', fence=NULL, updated_at=?
@@ -357,6 +386,10 @@ internal fun claimMetadataJob(db: Connection, now: Long): ClaimedMetadataJob? {
         it.setLong(2, now)
         it.executeUpdate()
     }
+}
+
+internal fun claimMetadataJob(db: Connection, now: Long): ClaimedMetadataJob? {
+    expireMetadataJobs(db, now)
     val fence = UUID.randomUUID().toString()
     val pending = db.prepareStatement("""
         SELECT id, batch_id, principal_id, series_id, edition_id, pinned_source_sha256,
@@ -388,22 +421,48 @@ internal fun claimMetadataJob(db: Connection, now: Long): ClaimedMetadataJob? {
 internal fun bindMetadataJobEdition(
     db: Connection, job: ClaimedMetadataJob, editionId: String, sourceSha256: String, now: Long,
 ): Boolean {
-    if (job.pinnedSourceSha256 != null && job.pinnedSourceSha256 != sourceSha256) {
+    if ((job.pinnedSourceSha256 != null && job.pinnedSourceSha256 != sourceSha256) ||
+        (job.editionId != null && job.editionId != editionId)) {
         finishMetadataJob(db, job, "blocked", 0, 1, "source_changed_reselect", now)
         return false
     }
-    db.prepareStatement("""
+    return db.prepareStatement("""
         UPDATE metadata_job SET edition_id=?, pinned_source_sha256=?, updated_at=?
-        WHERE id=? AND state='running' AND fence=?
+        WHERE id=? AND state='running' AND fence=? AND lease_until>?
+          AND edition_id IS ? AND pinned_source_sha256 IS ?
     """).use {
         it.setString(1, editionId)
         it.setString(2, sourceSha256)
         it.setLong(3, now)
         it.setString(4, job.id)
         it.setString(5, job.fence)
-        it.executeUpdate()
+        it.setLong(6, now)
+        it.setString(7, job.editionId)
+        it.setString(8, job.pinnedSourceSha256)
+        it.executeUpdate() == 1
     }
-    return true
+}
+
+/** Each chapter is its own dispatch. Only a live worker that committed a chapter can extend its lease. */
+internal fun commitMetadataStage(db: Connection, job: ClaimedMetadataJob, completed: Int, total: Int, now: Long) {
+    require(completed in 1..total)
+    val updated = if (completed == total) {
+        finishMetadataJob(db, job, "succeeded", completed, total, null, now)
+    } else db.prepareStatement("""
+        UPDATE metadata_job SET completed_stages=?, total_stages=?, lease_until=?, updated_at=?
+        WHERE id=? AND state='running' AND fence=? AND lease_until>? AND completed_stages=?
+    """).use {
+        it.setInt(1, completed)
+        it.setInt(2, total)
+        it.setLong(3, now + 90)
+        it.setLong(4, now)
+        it.setString(5, job.id)
+        it.setString(6, job.fence)
+        it.setLong(7, now)
+        it.setInt(8, completed - 1)
+        it.executeUpdate() == 1
+    }
+    if (!updated) throw ReaderFailure("metadata_job_fenced")
 }
 
 internal fun finishMetadataJob(
@@ -583,6 +642,8 @@ internal fun updateMetadataSchedule(
     val current = getMetadataSchedule(db, principal, scheduleId)
     if (current.etag != update.etag) throw ReaderFailure("schedule_changed")
     val newPaused = update.paused ?: current.paused
+    if (!newPaused && current.visibility == "shared" && !isCurator(db, principal))
+        throw ReaderFailure("curator_grant_required")
     val newTime = update.localTime ?: current.localTime
     val newDow = update.dayOfWeek ?: current.dayOfWeek
     val newZone = update.zoneId ?: current.zoneId
@@ -607,6 +668,16 @@ internal fun updateMetadataSchedule(
         it.setString(9, principal)
         it.setString(10, current.etag)
         if (it.executeUpdate() != 1) throw ReaderFailure("schedule_changed")
+    }
+    if (newPaused && !current.paused) db.prepareStatement("""
+        UPDATE metadata_job SET state='cancelled', fence=NULL, lease_until=NULL, updated_at=?
+        WHERE principal_id=? AND state IN ('queued','running')
+          AND batch_id IN (SELECT id FROM metadata_batch WHERE schedule_id=?)
+    """).use {
+        it.setLong(1, now)
+        it.setString(2, principal)
+        it.setString(3, scheduleId)
+        it.executeUpdate()
     }
     return getMetadataSchedule(db, principal, scheduleId)
 }

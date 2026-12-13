@@ -15,6 +15,30 @@ import kotlin.test.assertIs
 class WordPerchClientTest {
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
 
+    @Test fun intelligenceIsScopedAndWritesRequireOrigin() = runTest {
+        val seen = mutableListOf<String>()
+        val engine = MockEngine { request ->
+            seen += request.method.value + " " + request.url.encodedPath
+            if (request.method != HttpMethod.Get) assertEquals("https://books.test", request.headers[HttpHeaders.Origin])
+            val body = when {
+                request.method == HttpMethod.Put -> """{"revision":2,"private":true}"""
+                request.url.encodedPath.endsWith("/usage") -> "[]"
+                else -> """{"revision":1,"localState":"ready","settings":{"defaultModel":"source"}}"""
+            }
+            respond(body, HttpStatusCode.OK, jsonHeaders)
+        }
+        val client = WordPerchClient("https://books.test/wp", engine = HttpClient(engine))
+        val state = client.intelligence()
+        assertEquals("source", state.settings.defaultModel)
+        client.intelligence(true, "test")
+        client.changeIntelligence(wordperch.study.IntelligenceChange(state.revision, state.settings))
+        assertEquals(true, client.bookPrivacy("test", wordperch.study.BookPrivacy(1, true)).private)
+        client.modelUsage()
+        assertEquals(listOf("GET /wp/api/v2/me/intelligence", "GET /wp/api/v2/display/intelligence",
+            "PATCH /wp/api/v2/me/intelligence", "PUT /wp/api/v2/me/books/test/intelligence",
+            "GET /wp/api/v2/me/intelligence/usage"), seen)
+    }
+
     @Test fun signInSendsTheServerOriginAndKeepsTheSession() = runTest {
         val seen = mutableListOf<String>()
         val engine = MockEngine { request ->

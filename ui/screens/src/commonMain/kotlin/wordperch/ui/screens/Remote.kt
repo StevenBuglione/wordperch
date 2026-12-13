@@ -102,7 +102,7 @@ fun RemoteScreen(model: AppModel, route: Route.Remote) {
             WpText(model.backLabel, 17f, c.text1)
         }
         val shown = now
-        Column(Modifier.widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Column(Modifier.widthIn(max = if (LocalShortPhone.current) 800.dp else 560.dp), verticalArrangement = Arrangement.spacedBy(if (LocalShortPhone.current) 8.dp else 18.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 WpIconView(WpIcons.tv, 26f, c.text1)
                 WpText(shown?.device ?: route.name.ifEmpty { "TV" }, if (phone) 30f else 28f, c.text1, Modifier.semantics { heading() },
@@ -120,8 +120,16 @@ fun RemoteScreen(model: AppModel, route: Route.Remote) {
                         shown.mode == "listen" -> "Listening" + if (shown.playing == false) ", paused" else ""
                         else -> "Reading now"
                     }, 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                    if (reading) Reading(model, shown)
-                    if (reading) Controls(shown, ::send)
+                    if (reading && LocalShortPhone.current) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { Reading(model, shown) }
+                            Column(Modifier.weight(1f)) { Controls(shown, ::send) }
+                        }
+                    } else if (reading) {
+                        Reading(model, shown)
+                        Controls(shown, ::send)
+                    }
                     message?.let { WpText(it, 14f, c.text2) }
                     if (reading) {
                         val bookId = shown.bookId!!
@@ -205,14 +213,19 @@ private fun NoteHere(model: AppModel, now: RemoteNow, done: (String) -> Unit) {
         WpField(words, "Your note on this passage", Modifier.fillMaxWidth(), icon = null, lines = 4, autoFocus = true)
         WpButton("Save note", {
             val passage = now.passage ?: return@WpButton
+            val localNotes = model.waitingNotes
+            val reader = (model.session as? Session.Reader)?.profile?.id
             val note = ReaderNoteInput(now.href!!, now.passageStart!!, now.passageEnd!!, passage.take(4000), words.text.toString().trim(),
                 now.chapter?.filter { it.isDigit() }?.toIntOrNull(), operationUuid())
             scope.launch {
-                runCatching { client.addNote(now.bookId!!, note) }
+                runCatching { client.addNote(now.bookId!!, note, expectedReader = reader) }
                     .onSuccess { words.clearText(); done("Saved to your notebook, at the TV's place.") }
                     .onFailure { e ->
                         if (!worthRetrying(e)) { done("Couldn't save your note. ${failure(e).message}"); return@onFailure }
-                        model.waitingNotes.add(now.bookId!!, note)
+                        if (!localNotes.add(now.bookId!!, note, attempted = true)) {
+                            model.notice = noteNotSaved
+                            return@onFailure
+                        }
                         words.clearText(); done("Saved on this device. It goes to your server once it's back.")
                     }
             }

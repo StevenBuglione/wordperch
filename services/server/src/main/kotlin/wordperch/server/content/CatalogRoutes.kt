@@ -2,6 +2,8 @@ package wordperch.server.content
 
 import wordperch.server.http.*
 import wordperch.server.library.*
+import wordperch.study.VoiceBookmarkGrant
+import wordperch.study.VoiceBookmarkStart
 
 import io.ktor.http.ContentType
 import io.ktor.http.Cookie
@@ -100,7 +102,8 @@ internal fun Route.catalogRoutes(ctx: ServerContext) {
             val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
             val input = call.sourceRequest<ReaderNoteInput>("invalid_note", 16_000) ?: return@post
             call.privateResponse()
-            call.respond(HttpStatusCode.Created, library.addNote(call.request.cookies[readerCookie], requireNotNull(call.parameters["id"]), input))
+            call.respond(HttpStatusCode.Created, library.addNote(call.request.cookies[readerCookie], requireNotNull(call.parameters["id"]),
+                input, expectedReader = call.request.headers["X-WordPerch-Reader"]))
         }
     }
     // Notes a replaced book file lost the passage of: the closest spots, and the reader's choice for each.
@@ -136,6 +139,30 @@ internal fun Route.catalogRoutes(ctx: ServerContext) {
         val draft = call.parameters["draft"]?.takeIf { it.length == 36 } ?: throw ReaderFailure("note_not_found")
         library.discardNoteDraft(call.request.cookies[readerCookie], draft)
         call.respond(HttpStatusCode.NoContent)
+    }
+    route("/api/v2/books/{id}/intelligence/bookmark") {
+        fun ApplicationCall.voiceLibrary(): Library {
+            if (!config.voiceTrial) throw ReaderFailure("assistant_turn_not_found")
+            privateResponse()
+            return setup?.active ?: throw ReaderFailure("reader_unavailable")
+        }
+        post("/prepare") {
+            if (!call.trustedMutation(config)) return@post
+            val library = call.voiceLibrary()
+            val start = call.sourceRequest<VoiceBookmarkStart>("invalid_bookmark", 256) ?: return@post
+            call.respond(library.prepareVoiceBookmark(call.request.cookies[readerCookie], requireNotNull(call.parameters["id"]), start))
+        }
+        for (action in listOf("commit", "receipt", "cancel")) post("/" + action) {
+            if (!call.trustedMutation(config)) return@post
+            val library = call.voiceLibrary()
+            val turn = call.sourceRequest<VoiceBookmarkGrant>("invalid_bookmark", 256) ?: return@post
+            val token = call.request.cookies[readerCookie]
+            val book = requireNotNull(call.parameters["id"])
+            if (action == "cancel") {
+                library.cancelVoiceBookmark(token, book, turn)
+                call.respond(HttpStatusCode.NoContent)
+            } else call.respond(library.voiceBookmarkResult(token, book, turn, commit = action == "commit"))
+        }
     }
     route("/api/v2/books/{id}/bookmarks") {
         get {
@@ -200,13 +227,13 @@ internal fun Route.catalogRoutes(ctx: ServerContext) {
             val note = call.parameters["note"]?.takeIf { it.length == 36 } ?: throw ReaderFailure("note_not_found")
             val change = call.sourceRequest<ReaderNoteChange>("invalid_note", 16_000) ?: return@patch
             call.privateResponse()
-            call.respond(library.changeNote(call.request.cookies[readerCookie], note, change))
+            call.respond(library.changeNote(call.request.cookies[readerCookie], note, change, call.request.headers["X-WordPerch-Reader"]))
         }
         delete {
             if (!call.trustedMutation(config)) return@delete
             val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
             val note = call.parameters["note"]?.takeIf { it.length == 36 } ?: throw ReaderFailure("note_not_found")
-            library.deleteNote(call.request.cookies[readerCookie], note)
+            library.deleteNote(call.request.cookies[readerCookie], note, call.request.headers["X-WordPerch-Reader"])
             call.respond(HttpStatusCode.NoContent)
         }
     }
@@ -260,6 +287,19 @@ internal fun Route.catalogRoutes(ctx: ServerContext) {
         val id = call.parameters["id"] ?: error("Book route missing its ID.")
         call.privateResponse()
         call.respond(source.detail(call.request.cookies[readerCookie], id))
+    }
+    post("/api/v2/notebook/review") {
+        if (!call.trustedMutation(config)) return@post
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val grade = call.sourceRequest<wordperch.study.CardGrade>("invalid_card_grade", 512) ?: return@post
+        call.privateResponse()
+        call.respond(library.gradeCard(call.request.cookies[readerCookie], false, grade, call.request.headers["X-WordPerch-Reader"]))
+    }
+    get("/api/v2/notebook") {
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val query = call.request.queryParameters
+        call.privateResponse()
+        call.respond(library.notebook(call.request.cookies[readerCookie], false, query["before"], query["afterId"]))
     }
     get("/api/v2/home") {
         val library = setup?.active

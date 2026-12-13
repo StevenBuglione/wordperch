@@ -1,5 +1,8 @@
 package wordperch.ui.screens
 
+import wordperch.ui.kit.pullToDismiss
+
+import wordperch.ui.tokens.Motion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +25,26 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.DpSize
+import wordperch.ui.kit.GlassTint
+import wordperch.ui.kit.WpCover
+import wordperch.ui.kit.wpGlass
 import wordperch.ui.kit.NavTab
 import wordperch.ui.kit.WpIcons
 import wordperch.ui.kit.WpIconView
@@ -30,101 +53,212 @@ import wordperch.ui.kit.rememberInteraction
 import wordperch.ui.kit.wp
 import wordperch.ui.kit.wpTap
 
-/** The phone's tabs, in the thumb's reach; Settings opens from the avatar. */
-internal val phoneTabs = listOf(
-    NavTab("home", "Home", WpIcons.house),
-    NavTab("library", "Library", WpIcons.bookOpen),
-    NavTab("search", "Search", WpIcons.search),
-    NavTab("notebook", "Notebook", WpIcons.notebookPen),
-)
+/** Keep all primary destinations in a single bar, including Search. */
+internal fun Appearance.destinations(phone: Boolean): List<NavTab> = buildList {
+    add(NavTab("home", "Home", WpIcons.house))
+    add(NavTab("library", "Library", WpIcons.bookOpen))
+    if (!phone && libraryTabs) {
+        add(NavTab("series", "Series", WpIcons.layoutGrid))
+        add(NavTab("authors", "Authors", WpIcons.users))
+    }
+    add(NavTab("notebook", "Notes", WpIcons.notebookPen))
+    add(NavTab("search", "Search", WpIcons.search))
+}.sortedBy { tab -> order.indexOf(tab.id).takeIf { it >= 0 } ?: Int.MAX_VALUE }
 
-/**
- * Tablet, web and TV: search as an icon first, then Home, three ways into the library, and the
- * notebook, the same places as the phone's bar. The microphone closes the pill.
- */
-internal val topTabs = listOf(
-    NavTab("search", "", WpIcons.search),
-    NavTab("home", "Home", WpIcons.house),
-    NavTab("series", "Series", WpIcons.layoutGrid),
-    NavTab("authors", "Authors", WpIcons.users),
-    NavTab("library", "Library", WpIcons.bookOpen),
-    NavTab("notebook", "Notebook", WpIcons.notebookPen),
-)
+/** Preserve hidden destinations when reordering a narrower browser window. */
+internal fun Appearance.moveTab(phone: Boolean, index: Int, direction: Int): Appearance {
+    val visible = destinations(phone)
+    val target = index + direction
+    if (direction == 0 || index !in visible.indices || target !in visible.indices) return this
+    val ids = visible.map { it.id }.toMutableList()
+    ids.add(target, ids.removeAt(index))
+    val ordered = ids.iterator()
+    return copy(order = copy(libraryTabs = true).destinations(false).map {
+        if (it.id in ids) ordered.next() else it.id
+    })
+}
 
-/** The phone's floating tab bar, measured from the prototype: 62 high, a lit pill on the current tab. */
+/** The dock follows the thumb. An optional resume row shares the same glass as the destinations. */
 @Composable
-internal fun PhoneTabBar(selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun BoxScope.PhoneNavigation(model: AppModel, tab: String, safe: WindowInsets, focus: Modifier, show: Boolean, dismiss: () -> Unit) {
     val c = wp.colors
-    Row(
-        modifier.width(298.dp).height(62.dp).clip(RoundedCornerShape(31.dp)).background(c.glassNav).padding(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        for (tab in phoneTabs) {
-            val i = rememberInteraction()
-            val on = tab.id == selected
-            Column(
-                Modifier.weight(1f).height(54.dp).semantics { this.selected = on }.wpTap(i, { onSelect(tab.id) }, role = Role.Tab)
-                    .clip(RoundedCornerShape(27.dp)).background(if (on) c.glassControl else Color.Transparent),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+    val book = model.nowReading
+    val detail = model.route !is Route.Home
+    val style = model.style.value
+    if (LocalShortPhone.current) {
+        val tabs = style.destinations(true)
+        Column(Modifier.align(Alignment.CenterStart).windowInsetsPadding(safe).padding(start = 6.dp)
+            .then(focus).wpGlass(RoundedCornerShape(32.dp)).padding(5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (item in tabs) {
+                val active = item.id == tab
+                val interaction = rememberInteraction()
+                Column(Modifier.width(60.dp).height(if (style.labels) 56.dp else 48.dp)
+                    .semantics { selected = active; if (!style.labels) contentDescription = item.label }
+                    .clip(RoundedCornerShape(26.dp)).wpTap(interaction, { model.tab(item.id) }, role = Role.Tab)
+                    .background(if (active || interaction.focused) c.selected else Color.Transparent),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
+                    WpIconView(item.icon, 21f, if (active) c.text1 else c.text2)
+                    if (style.labels) WpText(item.label, 11f, if (active) c.text1 else c.text2, maxLines = 1)
+                }
+            }
+        }
+        return
+    }
+    val resume = style.resume && !detail && (model.homeScrolled && tab == "home" || tab == "library")
+    LaunchedEffect(model.client, resume) {
+        if (resume && book == null && model.session is Session.Reader) {
+            val home = runCatching { model.client?.home() }.getOrNull() ?: return@LaunchedEffect
+            model.nowReading = home.featured?.takeIf { it.progressPercent in 1..99 } ?: home.reading.firstOrNull()
+            if (model.lastBook == null) model.nowReading?.let { model.lastBook = it.id to it.title }
+        }
+    }
+    BoxWithConstraints(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(if (show) 169.dp else 80.dp).background(
+            Brush.verticalGradient(0f to c.canvas.copy(alpha = 0f), 0.64f to c.canvas.copy(alpha = 0.84f), 0.91f to c.canvas, 1f to c.canvas)))
+        val frame = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(safe).widthIn(max = 464.dp)
+            .fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp).then(focus)
+            .wpGlass(RoundedCornerShape(if (style.labels) 34.dp else 29.dp))
+            .background(c.canvas.copy(alpha = 0.12f), RoundedCornerShape(if (style.labels) 34.dp else 29.dp))
+        val mini: @Composable (Modifier) -> Unit = { area ->
+            if (book != null) {
+                val open = { model.open(Route.Reader(book.id, book.title)) }
+                Row(area.pullToDismiss(dismiss).padding(start = 17.dp, end = 10.dp, top = 9.dp, bottom = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.weight(1f).wpTap(rememberInteraction(), open),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        WpCover(book.title, dimensions = DpSize(32.dp, 48.dp), radius = 5.dp) { CoverArt(model, book.id) }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            WpText(book.title, 15f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                            WpText(positionCaption(book) ?: "Now reading", 12f, c.text2, maxLines = 1)
+                            Box(Modifier.fillMaxWidth().height(2.dp).background(c.fill2)) {
+                                Box(Modifier.fillMaxWidth((book.progressPercent / 100f).coerceIn(0f, 1f)).height(2.dp).background(c.position))
+                            }
+                        }
+                    }
+                    DockButton(WpIcons.play, "Resume " + book.title, open)
+                    if (style.ask) DockButton(if (model.platform.canListen) WpIcons.mic else WpIcons.sparkles, "Ask about " + book.title, { model.lastBook = book.id to book.title; model.voice() })
+                }
+            }
+        }
+        val navigation: @Composable (Modifier) -> Unit = { area ->
+            PhoneTabBar(style, tab, model::tab, area)
+        }
+        Column(frame) {
+            val still = wp.reduceMotion
+            androidx.compose.animation.AnimatedVisibility(show,
+                enter = if (still) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically(expandFrom = Alignment.Bottom) + androidx.compose.animation.fadeIn(),
+                exit = if (still) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically(shrinkTowards = Alignment.Bottom) + androidx.compose.animation.fadeOut()
             ) {
-                WpIconView(tab.icon, 22f, if (on) c.text1 else c.text2)
-                WpText(tab.label, 13f, if (on) c.text1 else c.text2, weight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+                Column {
+                    mini(Modifier.fillMaxWidth())
+                    Box(Modifier.padding(horizontal = 21.dp).fillMaxWidth().height(1.dp).background(c.hairline))
+                }
+            }
+            navigation(Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+internal fun ToolbarButton(icon: wordperch.ui.kit.WpIcon, label: String, primary: Boolean = false, action: () -> Unit) {
+    val i = rememberInteraction()
+    val c = wp.colors
+    val bright = i.focused || primary && !wp.isTv
+    Box(Modifier.size(if (wp.isTv) 72.dp else 46.dp).clip(CircleShape).semantics { contentDescription = label }
+        .wpTap(i, action).background(when { bright -> c.primary; i.hovered -> c.selected; else -> c.control }),
+        contentAlignment = Alignment.Center) {
+        WpIconView(icon, if (wp.isTv) 31f else 21f, if (bright) c.textOnPrimary else c.text1)
+    }
+}
+
+@Composable
+private fun DockButton(icon: wordperch.ui.kit.WpIcon, name: String, action: () -> Unit, on: Boolean = false, size: Int = 48) {
+    val i = rememberInteraction()
+    val c = wp.colors
+    Box(Modifier.size(size.dp).clip(CircleShape).semantics { contentDescription = name }
+        .wpTap(i, action).background(if (on || i.focused) c.selected else Color.Transparent), contentAlignment = Alignment.Center) {
+        PlayerGlyph(icon, 23f, c.text1)
+    }
+}
+
+@Composable
+internal fun PhoneTabBar(style: Appearance, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+    val c = wp.colors
+    var hover by remember { mutableStateOf<Int?>(null) }
+    val phoneTabs = remember(style) { style.destinations(true) }
+    val height = if (style.labels) 54 else 46
+    val active = hover ?: phoneTabs.indexOfFirst { it.id == selected }
+    BoxWithConstraints(modifier.height((height + 10).dp).padding(5.dp)
+        .slideSelection(phoneTabs.size, { hover = it }) { onSelect(phoneTabs[it].id) }) {
+        val cell = maxWidth / phoneTabs.size
+        val x by animateDpAsState(cell * active.coerceAtLeast(0), if (wp.reduceMotion) snap() else spring(Motion.RESPONSIVE, Motion.SELECTION), label = "tab")
+        if (active >= 0) Box(Modifier.offset(x = x).width(cell).height(height.dp).clip(CircleShape).background(c.selected))
+        Row(Modifier.fillMaxWidth()) {
+            for ((index, tab) in phoneTabs.withIndex()) {
+                val i = rememberInteraction()
+                val on = index == active
+                Column(Modifier.weight(1f).height(height.dp).semantics { this.selected = tab.id == selected; if (!style.labels) contentDescription = tab.label }.clip(CircleShape)
+                    .wpTap(i, { onSelect(tab.id) }, role = Role.Tab).background(if (i.focused) c.fill2 else Color.Transparent),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
+                    WpIconView(tab.icon, if (style.labels) 21f else 23f, if (on) c.text1 else c.text2)
+                    if (style.labels) WpText(tab.label, if (cell < 76.dp) 11f else 12f, if (on) c.text1 else c.text2,
+                        weight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+                }
             }
         }
     }
 }
 
-/** The top navigation pill on tablet and TV. On TV the focused tab turns white, as on tvOS. */
+/** Selection remembers the current screen. The brighter focus moves independently on a remote. */
 @Composable
-internal fun TopNav(selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier, onListen: (() -> Unit)? = null) {
+internal fun TopNav(model: AppModel, selected: String, modifier: Modifier = Modifier, compact: Boolean = false, tight: Boolean = false) {
+    val style = model.style.value
     val c = wp.colors
     val tv = wp.isTv
-    val height = if (tv) 64 else 54
-    val inset = if (tv) 6 else 4
-    val tabHeight = height - 2 * inset
-    Row(
-        modifier.height(height.dp).clip(RoundedCornerShape((height / 2).dp)).background(c.glassNav).padding(inset.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (tv) 4.dp else 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // The microphone closes the pill, as in the prototype.
-        for (tab in if (onListen != null) topTabs + NavTab("listen", "", WpIcons.mic) else topTabs) {
-            val i = rememberInteraction()
-            val on = tab.id == selected
-            val lit = tv && i.focused
-            val iconOnly = tab.label.isEmpty()
-            Box(
-                Modifier
+    val h = if (tv) 64.dp else 46.dp
+    val tabs = remember(style, model.platform.canListen) {
+        style.destinations(false) + if (style.ask) listOf(NavTab("listen", "Ask", if (model.platform.canListen) WpIcons.mic else WpIcons.sparkles)) else emptyList()
+    }
+    val sizes = tabs.map {
+        when {
+            it.id == "search" || it.id == "listen" || !style.labels || tight -> if (tv) 86.dp else 48.dp
+            tv -> 148.dp
+            compact -> 80.dp
+            else -> 102.dp
+        }
+    }
+    val active = tabs.indexOfFirst { it.id == selected }
+    val x by animateDpAsState(sizes.take(active.coerceAtLeast(0)).fold(0.dp) { a, b -> a + b },
+        if (wp.reduceMotion) snap() else spring(Motion.RESPONSIVE, Motion.SELECTION), label = "destination")
+    val w by animateDpAsState(sizes.getOrNull(active) ?: h,
+        if (wp.reduceMotion) snap() else spring(Motion.RESPONSIVE, Motion.SELECTION), label = "selection width")
+    Box(modifier.wpGlass(CircleShape).padding(if (tv) 7.dp else 4.dp)) {
+        if (active >= 0) Box(Modifier.offset(x = x).width(w).height(h).background(c.selected, CircleShape))
+        Row {
+            tabs.forEachIndexed { index, tab ->
+                val i = rememberInteraction()
+                val lit = i.focused
+                val icon = sizes[index] <= (if (tv) 86.dp else 48.dp)
+                Box(Modifier.width(sizes[index]).height(h).clip(CircleShape)
                     .semantics {
-                        this.selected = on
-                        if (iconOnly) contentDescription = if (tab.id == "listen") "Ask" else tab.id.replaceFirstChar { it.uppercase() }
+                        if (tab.id != "listen") this.selected = index == active
+                        if (icon) contentDescription = tab.label
                     }
-                    .wpTap(i, { if (tab.id == "listen") onListen?.invoke() else onSelect(tab.id) }, role = if (tab.id == "listen") Role.Button else Role.Tab)
-                    .height(tabHeight.dp)
-                    .then(if (iconOnly) Modifier.width(if (tv) 62.dp else tabHeight.dp) else Modifier)
-                    .clip(RoundedCornerShape((tabHeight / 2).dp))
-                    .background(if (lit) c.primary else if (on) c.selected else Color.Transparent)
-                    .padding(horizontal = if (iconOnly) 0.dp else if (tv) 28.dp else 18.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                val ink = if (lit) c.textOnPrimary else if (on) c.text1 else if (tv) c.text3 else c.text2
-                if (iconOnly) WpIconView(tab.icon, if (tv) 28f else 20f, ink)
-                else WpText(tab.label, if (tv) 26f else 16f, ink, weight = if (on || lit) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+                    .wpTap(i, { if (tab.id == "listen") model.voice() else model.tab(tab.id) },
+                        role = if (tab.id == "listen") Role.Button else Role.Tab)
+                    .background(if (lit) c.primary else if (i.hovered || i.pressed) c.fill1 else Color.Transparent),
+                    contentAlignment = Alignment.Center) {
+                    val ink = if (lit) c.textOnPrimary else if (index == active || i.hovered) c.text1 else c.text2
+                    if (icon) WpIconView(tab.icon, if (tv) 30f else 21f, ink)
+                    else WpText(tab.label, if (tv) 27f else if (compact) 14f else 16f, ink,
+                        weight = if (index == active || lit) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+                }
             }
         }
     }
-}
-
-/** The phone's round microphone beside the tab bar, as in the prototype. */
-@Composable
-internal fun ListenButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val c = wp.colors
-    val i = rememberInteraction()
-    Box(
-        modifier.semantics { contentDescription = "Ask" }.wpTap(i, onClick).size(62.dp).clip(CircleShape).background(c.glassNav),
-        contentAlignment = Alignment.Center,
-    ) { WpIconView(WpIcons.mic, 24f, c.text1) }
 }
 
 /** The reader's initials; opens Settings. */
@@ -132,7 +266,7 @@ internal fun ListenButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 internal fun AccountButton(name: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = wp.colors
     val i = rememberInteraction()
-    val size = when { wp.isTv -> 56; wp.isPhone -> 34; else -> 36 }
+    val size = if (wp.isTv) 56 else 44
     val lit = wp.isTv && i.focused
     val initials = name.split(' ', '-', '.').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }.ifEmpty { "?" }
     Box(
@@ -140,7 +274,8 @@ internal fun AccountButton(name: String, onClick: () -> Unit, modifier: Modifier
             .background(if (lit) c.primary else c.avatar),
         contentAlignment = Alignment.Center,
     ) {
-        WpText(initials, if (wp.isTv) 22f else if (wp.isPhone) 13f else 14f, if (lit) c.textOnPrimary else c.text1,
+        if (initials == "?") WpIconView(WpIcons.userRound, if (wp.isTv) 26f else 20f, if (lit) c.textOnPrimary else c.text1)
+        else WpText(initials, if (wp.isTv) 22f else if (wp.isPhone) 13f else 14f, if (lit) c.textOnPrimary else c.text1,
             weight = if (wp.isTv) FontWeight.Bold else FontWeight.SemiBold)
     }
 }

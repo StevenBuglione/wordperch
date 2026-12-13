@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>WordPerch</title>
+  <defs>
+    <linearGradient id="paper" gradientUnits="userSpaceOnUse" x1="360" y1="307" x2="688" y2="642">
+      <stop offset="0" stop-color="#F7F6F7"/>
+      <stop offset="0.34" stop-color="#FFFFFF"/>
+      <stop offset="0.56" stop-color="#E7E6E8"/>
+      <stop offset="0.73" stop-color="#F0EFF0"/>
+      <stop offset="0.93" stop-color="#D9D8DB"/>
+      <stop offset="1" stop-color="#F8F7F7"/>
+    </linearGradient>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="151" y1="728" x2="871" y2="669">
+      <stop offset="0" stop-color="#CC8730"/>
+      <stop offset="0.13" stop-color="#F4B449"/>
+      <stop offset="0.23" stop-color="#FFF29D"/>
+      <stop offset="0.35" stop-color="#FFD36B"/>
+      <stop offset="0.48" stop-color="#E7AA43"/>
+      <stop offset="0.56" stop-color="#F5C362"/>
+      <stop offset="0.67" stop-color="#ECB04A"/>
+      <stop offset="0.8" stop-color="#FFF199"/>
+      <stop offset="0.91" stop-color="#FFCE62"/>
+      <stop offset="1" stop-color="#D39034"/>
+    </linearGradient>
+  </defs>
+  <path id="bird" fill="url(#paper)" fill-rule="evenodd" d="M280 601 C325 503 429 462 487 406 C538 356 553 301 600 280 C643 259 679 278 709 304 C713 308 743 314 765 320 C704 332 685 369 686 418 C691 509 641 583 549 615 C540 618 537 621 533 635 C524 671 520 708 516 749 C510 708 507 671 498 635 C494 623 489 620 477 620 L422 620 C531 576 611 526 616 425 C582 505 509 529 442 540 C381 549 325 568 280 601 Z M646 320 C646 300 676 300 676 320 C676 341 646 341 646 320 Z"/>
+  <path id="book" fill="url(#gold)" d="M151 728 C223 611 426 605 516 748 C586 613 790 599 871 727 C740 663 567 685 516 774 C469 686 285 662 151 728 Z"/>
+</svg>

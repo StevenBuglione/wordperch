@@ -44,9 +44,10 @@ enum class GlassTint { CLEAR, REGULAR }
 fun Modifier.wpGlass(shape: Shape, tint: GlassTint = GlassTint.REGULAR, lens: Boolean = true): Modifier {
     val glass = LocalGlass.current
     val c = wp.colors
+    if (wp.a11y.solid) return clip(shape).background(c.raised).border(1.dp, c.hairline, shape)
     val fill = when (tint) {
-        GlassTint.CLEAR -> c.canvas.copy(alpha = 0.18f)
-        GlassTint.REGULAR -> c.canvas.copy(alpha = 0.72f)
+        GlassTint.CLEAR -> c.canvas.copy(alpha = 0.48f)
+        GlassTint.REGULAR -> c.raised.copy(alpha = if (wp.isTv) 0.91f else 0.79f)
     }
     if (glass == null) return this.clip(shape).background(c.canvas.copy(alpha = 0.86f)).border(1.dp, Color.White.copy(alpha = 0.08f), shape)
     return this.drawBackdrop(

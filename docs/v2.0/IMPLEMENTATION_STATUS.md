@@ -1,5 +1,9 @@
 # WordPerch 2.0 implementation status
 
+**December 12, 2026 · premium reader branch.** See the [Intelligence implementation record](intelligence/implementation.md) for local permissions, connector scope, preview checks and recovery. Personal provider paths remain disabled in shipped builds. A [separate Linux developer check](intelligence/provider-lab.md) verified one ChatGPT registration, model listing, synthetic explanation and session revocation. The [paired reader trial](intelligence/provider-lab.md#paired-reader-trial) passed with a simulated provider. [Codex live voice](intelligence/providers.md#live-voice-through-codex-app-server) remains experimental and disabled.
+
+> The current [web build and checks](../contributing/README.md#wordperch-20) use Kotlin/Wasm exclusively. Earlier web stack and build results below are historical.
+
 Updated December 11, 2026 (UTC). Work is isolated on `v2.0`. Application baseline `da09aca`, reviewed plan `37bcd50`. Production and the `main` branch have their own release history.
 
 ## Packets and release gates

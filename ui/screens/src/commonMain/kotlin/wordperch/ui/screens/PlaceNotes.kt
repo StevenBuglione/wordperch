@@ -76,8 +76,8 @@ fun PlaceNotesScreen(model: AppModel, route: Route.PlaceNotes) {
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(start = if (phone) 20.dp else 40.dp, end = if (phone) 20.dp else 40.dp, top = if (phone) 2.dp else 40.dp, bottom = 120.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+            .padding(start = if (phone) 20.dp else 40.dp, end = if (phone) 20.dp else 40.dp, top = if (phone) 2.dp else 40.dp, bottom = 30.dp),
+        verticalArrangement = Arrangement.spacedBy(if (LocalShortPhone.current) 6.dp else 18.dp),
     ) {
         val back = rememberInteraction()
         Row(Modifier.height(44.dp).wpTap(back, { model.back() }), horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -100,14 +100,14 @@ fun PlaceNotesScreen(model: AppModel, route: Route.PlaceNotes) {
                         verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         WpText(listOfNotNull(n.chapter?.let { "Chapter $it" }, n.body.takeIf { it.isNotBlank() }?.let { "“${it.take(120)}”" })
                             .joinToString(", ").ifEmpty { "A highlight" }, 15f, c.text1, weight = FontWeight.Medium, maxLines = 2)
-                        if (phone) {
+                        if (phone && !LocalShortPhone.current) {
                             NotePassage("Before", n.quote, true, Modifier.fillMaxWidth())
                             NotePassage("In the new file", r.spot?.text, false, Modifier.fillMaxWidth())
                         } else Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                             NotePassage("Before", n.quote, true, Modifier.weight(1f))
                             NotePassage(r.spot?.chapter?.let { "In the new file, Chapter $it" } ?: "In the new file", r.spot?.text, false, Modifier.weight(1f))
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             val spot = r.spot
                             if (spot != null) WpButton("Use this spot", {
                                 act(n.id, "Your note is on the new passage.") { client.placeNote(n.id, NotePlace(spot.href, spot.start, spot.end)) }

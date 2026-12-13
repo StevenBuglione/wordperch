@@ -115,7 +115,7 @@ fun WpLargeTitle(title: String, modifier: Modifier = Modifier, back: String? = n
 
 /** Kit "Sheet": a bottom sheet on phones, a side panel on TV, a centered panel elsewhere. */
 @Composable
-fun WpSheet(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun WpSheet(title: String, modifier: Modifier = Modifier, onDismiss: (() -> Unit)? = LocalSheetDismiss.current, contentInsets: Modifier = Modifier, editing: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val c = wp.colors
     val m = wp.metrics
     val r = wp.sizes.radiusSheet.dp
@@ -125,12 +125,13 @@ fun WpSheet(title: String, modifier: Modifier = Modifier, content: @Composable C
         else -> RoundedCornerShape(r)
     }
     Column(
-        modifier = modifier.clip(shape).background(c.raised).padding(m.sheetPadding.dp),
-        verticalArrangement = Arrangement.spacedBy(m.sheetGap.dp),
+        modifier = modifier.pullToDismiss(onDismiss).clip(shape).background(c.raised).then(contentInsets)
+            .padding(horizontal = m.sheetPadding.dp, vertical = if (editing) 6.dp else m.sheetPadding.dp),
+        verticalArrangement = Arrangement.spacedBy(if (editing) 6.dp else m.sheetGap.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (wp.isPhone) Box(Modifier.size(36.dp, 5.dp).clip(CircleShape).background(c.control))
-        WpText(title, wp.sizes.typeEchoSize, c.text1, Modifier.fillMaxWidth().semantics { heading() }, weight = FontWeight.SemiBold)
+        if (wp.isPhone && !editing) Box(Modifier.size(36.dp, 5.dp).clip(CircleShape).background(c.control))
+        if (!editing) WpText(title, wp.sizes.typeEchoSize, c.text1, Modifier.fillMaxWidth().semantics { heading() }, weight = FontWeight.SemiBold)
         content()
     }
 }

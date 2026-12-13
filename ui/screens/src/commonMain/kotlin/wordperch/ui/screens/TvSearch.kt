@@ -68,7 +68,7 @@ fun TvSearchScreen(model: AppModel) {
     var filter by remember { mutableStateOf(model.heard.orEmpty()) }
     LaunchedEffect(Unit) { model.heard = null }
     LaunchedEffect(Unit) { snapshotFlow { query }.debounce(350).collect { filter = it.trim() } }
-    val results = rememberLoad(client, filter) { if (filter.isEmpty()) null else model.find(filter) }
+    val results = rememberSearch(model, filter)
     val scope = rememberCoroutineScope()
     val library = rememberLoad(client) { client.displayHome().also { model.readerName = it.readerName } }
     Box(Modifier.fillMaxSize()) {

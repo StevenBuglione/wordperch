@@ -22,6 +22,7 @@ internal class LibrarySetup(
     private val initialOrigin: String?,
     private val caPath: Path? = null,
     private val clock: Clock = Clock.systemUTC(),
+    private val comparisons: Boolean = false,
 ) {
     private val lock = Mutex()
     @Volatile var active: Library? = null
@@ -35,7 +36,7 @@ internal class LibrarySetup(
         val source = existing ?: store.transaction { db ->
             activeSource(db) ?: installSource(db, 1, base.toASCIIString(), null)
         }
-        active = Library(store, source, base, key, admitReaders, assets, pageSize, clock, trust)
+        active = Library(store, source, base, key, admitReaders, assets, pageSize, clock, trust, comparisons)
     }
 
     suspend fun configure(origin: String, key: String): LibraryConfigured = lock.withLock {
@@ -63,7 +64,7 @@ internal class LibrarySetup(
                 current.copy(installId = installId)
             }
         }
-        if (active == null) active = Library(store, saved, upstream, cipher, admitReaders, assets, pageSize, clock, trust)
+        if (active == null) active = Library(store, saved, upstream, cipher, admitReaders, assets, pageSize, clock, trust, comparisons)
         LibraryConfigured(version, true)
     }
 
@@ -108,7 +109,7 @@ internal class LibrarySetup(
                 if (review.activated == current.id) current else finishReplacement(db, current, review, clock.instant().epochSecond)
             }
             val previous = active
-            active = Library(store, switched, upstream, cipher, admitReaders, assets, pageSize, clock, trust)
+            active = Library(store, switched, upstream, cipher, admitReaders, assets, pageSize, clock, trust, comparisons)
             previous?.close()
             switched
         }

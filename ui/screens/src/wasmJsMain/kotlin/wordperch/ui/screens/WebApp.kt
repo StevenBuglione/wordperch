@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -83,7 +84,7 @@ class WebRouter(private val model: AppModel, private val server: String) {
         if (pendingGo > 0) {
             // Our own history.go after the app went back: the entry is now the right depth.
             pendingGo--
-            replaceState(depth, hashFor(model.route))
+            replaceState(depth, hashFor(model.route, model.settingsSection))
             return
         }
         val now = depthOf(model.stack)
@@ -93,7 +94,7 @@ class WebRouter(private val model: AppModel, private val server: String) {
         }
         // Forward, an address typed into the bar, or a link to a hash: open what the entry names.
         val hash = currentHash()
-        val tour = if (hash != hashFor(model.route)) tourFor(hash) else null
+        val tour = if (hash != hashFor(model.route, model.settingsSection)) tourFor(hash) else null
         if (tour != null) {
             val before = model.stack.toList()
             model.tourIsLink = true
@@ -102,7 +103,7 @@ class WebRouter(private val model: AppModel, private val server: String) {
             if (model.stack.toList() != before) { adopt = true; return }
         }
         depth = depthOf(model.stack)
-        replaceState(depth, hashFor(model.route))
+        replaceState(depth, hashFor(model.route, model.settingsSection))
     }
 
     private fun backTo(target: Int) {
@@ -116,8 +117,8 @@ class WebRouter(private val model: AppModel, private val server: String) {
         val now = depthOf(model.stack)
         // A panel that closed, or the app's root: put back the entries the screen still needs.
         depth = target
-        replaceState(depth, if (now > target) hashOfDepth(target) else hashFor(model.route))
-        for (d in target + 1..now) pushState(d, hashFor(model.route))
+        replaceState(depth, if (now > target) hashOfDepth(target) else hashFor(model.route, model.settingsSection))
+        for (d in target + 1..now) pushState(d, hashFor(model.route, model.settingsSection))
         depth = now
     }
 
@@ -248,7 +249,15 @@ fun startWordPerchWeb(mount: (@Composable () -> Unit) -> Unit) {
     inviteFromUrl()?.takeIf { it.isNotBlank() }?.let { model.pendingInvite = it }
     val router = WebRouter(model, web.server)
     router.start()
-    installKeyScrolling { model.route is Route.Reader }
+    installKeyScrolling({ model.route is Route.Reader }) { button ->
+        // The browser can deliver the first key to the document before the canvas has focus.
+        if (model.route !is Route.Reader || model.closeOverlay != null || model.askPane != null) false
+        else model.playbackKey?.invoke(when (button) {
+            1 -> Key.DirectionLeft
+            2 -> Key.DirectionRight
+            else -> Key.Spacebar
+        }) ?: false
+    }
     val focusVisible = mutableStateOf(false)
     onInputKind { keyboard -> focusVisible.value = keyboard }
     onTab { tabWithoutFocus?.invoke() }
@@ -300,7 +309,7 @@ private fun removeSplash(): Unit = js("{ const s = document.getElementById('spla
  * under the middle of the window, and in the reader Space and the up and down arrows do too. Keys
  * typed into a text field are left alone.
  */
-private fun installKeyScrolling(reading: () -> Boolean): Unit = js(
+private fun installKeyScrolling(reading: () -> Boolean, play: (Int) -> Boolean): Unit = js(
     """{
     const canvasOf = (root) => {
         for (const el of root.querySelectorAll('*')) {
@@ -316,6 +325,12 @@ private fun installKeyScrolling(reading: () -> Boolean): Unit = js(
         if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable)) return;
         const page = window.innerHeight * 0.85;
         const inReader = reading();
+        const button = e.key === ' ' ? 0 : e.key === 'ArrowLeft' ? 1 : e.key === 'ArrowRight' ? 2 : -1;
+        if (inReader && button >= 0 && play(button)) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+        }
         let dy = 0;
         if (e.key === 'PageDown') dy = page;
         else if (e.key === 'PageUp') dy = -page;

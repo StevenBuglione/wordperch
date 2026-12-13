@@ -2,6 +2,7 @@ package wordperch.server
 
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
+import wordperch.server.display.loadDisplayNotes
 import wordperch.server.install.Store
 import wordperch.server.library.ReaderFailure
 import wordperch.server.library.ReaderNoteInput
@@ -13,6 +14,29 @@ import kotlin.test.assertTrue
 
 class ReaderNotesTest {
     @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun notebookPagesKeepTiedTimestampsAndSeparateReaders() {
+        val root = folder.root.toPath()
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        store.dataSource.connection.use { db ->
+            val passage = ReaderNoteInput("chapter.xhtml", 0, 4, "Rain", body = "A".repeat(520), chapter = 1)
+            val ids = (0..64).map { i ->
+                ReaderNoteStore.insert(db, "alice", "book", "edition", passage.copy(start = i, end = i + 4), 100).id
+            }
+            ReaderNoteStore.insert(db, "bob", "book", "edition", passage, 300)
+            val updated = ReaderNoteStore.change(db, "alice", ids.last(), "Edited", 200)
+            val first = loadDisplayNotes(db, "alice", 61, full = true)
+            assertEquals(61, first.size)
+            assertEquals(updated.id, first.first().id)
+            assertEquals(updated.revision, first.first().revision)
+            assertEquals(passage.body, first[1].body)
+            val cursor = first[59]
+            val rest = loadDisplayNotes(db, "alice", 61, cursor.createdAt, cursor.id, full = true)
+            assertEquals(first.last(), rest.first())
+            assertEquals(listOf(updated.id) + ids.dropLast(1).sorted(), (first.take(60) + rest).map { it.id })
+        }
+    }
 
     @Test
     fun highlightsAndNotesAreTheReadersOwnAndCanBeChangedAndRemoved() {

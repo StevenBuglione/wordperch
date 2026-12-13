@@ -182,6 +182,7 @@ fun SignInScreen(model: AppModel) {
     val wall = rememberWall(model)
     val c = wp.colors
     val phone = wp.isPhone
+    val short = LocalShortPhone.current
     val store = model.platform.store
     val username = rememberTextFieldState(store.get("signin.username").orEmpty())
     val password = rememberTextFieldState()
@@ -219,7 +220,10 @@ fun SignInScreen(model: AppModel) {
         val top = if (phone) (-54).dp else (-32).dp
         Box(Modifier.fillMaxWidth().height(if (phone) 700.dp else 1000.dp).offset(y = top - (if (phone) 393 else 375).dp)
             .background(Brush.radialGradient(listOf(Color(if (phone) 0x40C79172 else 0x405F4939), Color.Transparent))))
-        if (phone) {
+        if (short) {
+            // Leave the complete form clear of artwork and the keyboard.
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(c.fill1, c.canvas))))
+        } else if (phone) {
             Wall(wall, 3, 5, (-30).dp, top - 20.dp, 88.dp, 132.dp, 6.dp, 30.dp, 6.dp, 6.dp, 1f)
             // Taller than the wall, so no row's lower edge shows below the fade.
             Box(Modifier.fillMaxWidth().height(420.dp).offset(y = top).background(Brush.verticalGradient(
@@ -231,14 +235,15 @@ fun SignInScreen(model: AppModel) {
         }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(top = if (phone) 196.dp else 168.dp, bottom = 40.dp, start = if (phone) 20.dp else 0.dp, end = if (phone) 20.dp else 0.dp),
+                .padding(top = if (short) 10.dp else if (phone) 196.dp else 168.dp, bottom = 40.dp, start = if (phone) 20.dp else 0.dp, end = if (phone) 20.dp else 0.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(Modifier.widthIn(max = if (phone) 362.dp else 400.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                WpText("WordPerch", 15f, c.text2, weight = FontWeight.SemiBold)
+            Column(Modifier.widthIn(max = if (phone) 362.dp else 400.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (short) 9.dp else 18.dp)) {
+                if (!short) WpText("WordPerch", 15f, c.text2, weight = FontWeight.SemiBold)
                 WpText("Sign in to your library", if (phone) 28f else 31f, c.text1, Modifier.semantics { heading() },
                     weight = FontWeight.SemiBold, letterSpacing = -0.5f)
-                if (phone) ServerCard(host) { model.forgetServer() }
+                if (short) WpButton("Change server  ·  $host", { model.forgetServer() }, kind = ButtonKind.SECONDARY, compact = true)
+                else if (phone) ServerCard(host) { model.forgetServer() }
                 else WpText(if (withKey) "Use the API key from your Kavita account settings." else "Sign in with your Kavita account.",
                     16f, c.text3, lineHeight = 23f / 16f)
                 val labels = if (phone) c.text3 else c.text2
@@ -302,7 +307,7 @@ private fun ServerCard(host: String, change: () -> Unit) {
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             WpText(host, 16f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
-            WpText("Your WordPerch server. WordPerch 2.0", 12f, c.text3, maxLines = 1)
+            WpText("WordPerch 2.0", 12f, c.text3, maxLines = 1)
         }
         WpButton("Change", change, kind = ButtonKind.SECONDARY, compact = true)
     }

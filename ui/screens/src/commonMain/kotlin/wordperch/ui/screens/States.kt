@@ -50,22 +50,23 @@ fun Problem(
     val c = wp.colors
     val tv = wp.isTv
     val phone = wp.isPhone
-    val glyph = if (tv) 112.dp else if (phone) 72.dp else 64.dp
-    Box(modifier.fillMaxWidth().padding(top = if (tv) 220.dp else if (phone) 96.dp else 150.dp), contentAlignment = Alignment.TopCenter) {
+    val short = LocalShortPhone.current
+    val glyph = if (short) 42.dp else if (tv) 112.dp else if (phone) 72.dp else 64.dp
+    Box(modifier.fillMaxWidth().padding(top = if (short) 10.dp else if (tv) 220.dp else if (phone) 96.dp else 150.dp), contentAlignment = Alignment.TopCenter) {
         Column(
-            Modifier.widthIn(max = if (tv) 900.dp else if (phone) 362.dp else 520.dp).padding(horizontal = if (phone) 20.dp else 0.dp),
+            Modifier.widthIn(max = if (tv) 900.dp else if (short) 600.dp else if (phone) 362.dp else 520.dp).padding(horizontal = if (phone) 20.dp else 0.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(if (tv) 24.dp else 14.dp),
+            verticalArrangement = Arrangement.spacedBy(if (short) 8.dp else if (tv) 24.dp else 14.dp),
         ) {
             Box(Modifier.size(glyph).clip(CircleShape).background(c.fill1), contentAlignment = Alignment.Center) {
-                WpIconView(icon, if (tv) 48f else 30f, c.text2)
+                WpIconView(icon, if (tv) 48f else if (short) 22f else 30f, c.text2)
             }
             WpText(title, if (tv) 48f else if (phone) 24f else 22f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold,
                 letterSpacing = if (phone) -0.4f else 0f, align = TextAlign.Center)
-            WpText(body, if (tv) 28f else 15f, c.text3, Modifier.widthIn(max = if (tv) 760.dp else if (phone) 320.dp else 400.dp),
+            WpText(body, if (tv) 28f else 15f, c.text3, Modifier.widthIn(max = if (tv) 760.dp else if (short) 520.dp else if (phone) 320.dp else 400.dp),
                 lineHeight = if (tv) 40f / 28f else 21f / 15f, align = TextAlign.Center)
             if (primary != null || secondary != null) {
-                if (phone) {
+                if (phone && !short) {
                     Column(Modifier.fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         primary?.let { WpButton(it.label, it.onClick, Modifier.fillMaxWidth(), icon = it.icon, lifted = true) }
                         secondary?.let { WpButton(it.label, it.onClick, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = it.icon) }
@@ -90,7 +91,7 @@ private fun Bone(width: Dp, height: Dp, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Slab(width: Dp, height: Dp, radius: Dp, modifier: Modifier = Modifier) {
-    Box(modifier.width(width).height(height).clip(RoundedCornerShape(radius)).background(wp.colors.fill1))
+    Box(modifier.width(width).height(height).clip(RoundedCornerShape(radius)).background(wp.colors.fill2))
 }
 
 /** The home's shape while it loads: cover, title, place, actions and the rows below, without content. */
@@ -124,6 +125,26 @@ private fun CardBones(width: Dp?, height: Dp, label: Dp, gap: Dp, pad: Dp, radiu
 
 @Composable
 private fun PhoneHomeSkeleton() {
+    if (LocalShortPhone.current) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Slab(116.dp, 168.dp, 8.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
+                    Bone(160.dp, 26.dp)
+                    Bone(104.dp, 12.dp)
+                    Bone(240.dp, 10.dp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Slab(180.dp, 48.dp, 24.dp)
+                        Slab(104.dp, 48.dp, 24.dp)
+                    }
+                }
+            }
+            Slab(630.dp, 60.dp, 14.dp)
+            Bone(166.dp, 16.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) { repeat(4) { Slab(105.dp, 44.dp, 22.dp) } }
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Slab(150.dp, 225.dp, 8.dp, Modifier.padding(top = 46.dp))
         Column(Modifier.padding(top = 15.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {

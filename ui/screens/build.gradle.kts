@@ -1,6 +1,7 @@
 // The WordPerch app screens, shared by Android (phone, tablet, TV), iPhone and iPad.
 plugins {
     id("wordperch.compose")
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {

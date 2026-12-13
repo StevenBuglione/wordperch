@@ -1,5 +1,13 @@
 package wordperch.ui.screens
 
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +68,13 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
     val display = model.session is Session.Display
     val scope = rememberCoroutineScope()
     var marks by remember { mutableStateOf<BookMarks?>(null) }
+    var privacy by remember(client, bookId) { mutableStateOf<wordperch.study.BookPrivacy?>(null) }
+    var changingPrivacy by remember { mutableStateOf(false) }
+    LaunchedEffect(client, bookId, display) {
+        if (!display) runCatching { client.intelligence(book = bookId) }.getOrNull()?.let {
+            privacy = wordperch.study.BookPrivacy(it.bookRevision, it.bookPrivate)
+        }
+    }
     var reporting by remember { mutableStateOf(false) }
     // The menu's other pages: the reader's lists, or making sure about Start over.
     var page by remember { mutableStateOf<String?>(null) }
@@ -79,7 +94,7 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
     }
     // On a remote the menu takes focus as it opens, on its first row.
     val first = remember { FocusRequester() }
-    LaunchedEffect(marks != null, loadFailed, reporting, page) { if (tv && (marks != null || loadFailed != null) && !reporting) runCatching { first.requestFocus() } }
+    LaunchedEffect(marks != null, loadFailed, reporting, page) { if (tv && (marks != null || loadFailed != null)) runCatching { first.requestFocus() } }
     LaunchedEffect(page) {
         if (page == "lists" && lists == null) runCatching { client.readingLists(bookId) }.onSuccess { lists = it }.onFailure { note = failure(it).message }
     }
@@ -93,118 +108,142 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
     Box(Modifier.fillMaxSize().background(c.scrim).wpTap(rememberInteraction(), onClose.takeUnless { tv }))
     val place = when { wp.isPhone -> Alignment.BottomCenter; tv -> Alignment.CenterEnd; else -> Alignment.Center }
     val frame = when { wp.isPhone -> Modifier.fillMaxWidth(); tv -> Modifier.width(720.dp).fillMaxHeight(); else -> Modifier.width(460.dp) }
-    Box(Modifier.align(place).then(frame)) {
-        WpSheet(when { reporting -> "Report a problem"; page == "lists" -> "Add to list"; page == "over" -> "Start over?"; else -> title }, Modifier.fillMaxWidth().then(if (tv) Modifier.fillMaxHeight() else Modifier)) {
-            val m = marks
-            if (reporting) {
-                val text = rememberTextFieldState()
-                WpText("Only your server's admin sees this. Tell them what's wrong with this book: its cover, its details, missing pages, or text that doesn't read right.",
-                    if (tv) 22f else 14f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.4f)
-                WpField(text, "What's wrong?", Modifier.fillMaxWidth(), icon = null, lines = 4)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton("Cancel", { reporting = false }, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
-                    WpButton("Send", {
-                        scope.launch {
-                            runCatching { client.sendFeedback(FeedbackInput("book", text.text.toString().trim(), bookId), display) }
-                                .onSuccess { reporting = false; note = "Sent. Your server's admin will see it." }
-                                .onFailure { note = failure(it).message }
-                        }
-                    }, Modifier.weight(1f), enabled = text.text.isNotBlank())
-                }
-            } else if (page == "lists") {
-                val all = lists
-                WpText("Your reading lists are kept in Kavita, so its own reader shows them too.", if (tv) 22f else 13f, c.text3, Modifier.fillMaxWidth())
-                if (all == null) WpText("\u2026", 16f, c.text3)
-                else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    all.forEachIndexed { i, l ->
-                        MenuRow(if (l.has) WpIcons.check else WpIcons.list, l.title + if (l.promoted) " (shared)" else "", if (i == 0) Modifier.focusRequester(first) else Modifier) {
+    val safeBottom = if (wp.isPhone) Modifier.windowInsetsPadding(
+        (LocalSafeInsets.current ?: WindowInsets.safeDrawing).only(WindowInsetsSides.Bottom)) else Modifier
+    Box(Modifier.align(place).then(frame).imePadding()) {
+        WpSheet(when { reporting -> "Report a problem"; page == "lists" -> "Add to list"; page == "over" -> "Start over?"; else -> title }, Modifier.fillMaxWidth().then(if (tv) Modifier.fillMaxHeight() else Modifier), contentInsets = safeBottom, editing = shortTyping()) {
+            val scroll = rememberScrollState()
+            LaunchedEffect(page, reporting) { scroll.scrollTo(0) }
+            Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll),
+                verticalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 12.dp)) {
+                val m = marks
+                if (reporting) {
+                    val text = rememberTextFieldState()
+                    if (!shortTyping()) WpText("Only your server's admin sees this. Tell them what's wrong with this book: its cover, its details, missing pages, or text that doesn't read right.",
+                        if (tv) 22f else 14f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.4f)
+                    WpField(text, "What's wrong?", Modifier.fillMaxWidth(), icon = null, lines = 4)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        WpButton("Cancel", { reporting = false }, Modifier.weight(1f).focusRequester(first), kind = ButtonKind.SECONDARY)
+                        WpButton("Send", {
                             scope.launch {
-                                runCatching { if (l.has) client.removeFromList(bookId, l.id) else client.addToList(bookId, listId = l.id) }
-                                    .onSuccess { lists = it; note = if (l.has) "Taken off ${l.title}." else "Added to ${l.title}." }
+                                runCatching { client.sendFeedback(FeedbackInput("book", text.text.toString().trim(), bookId), display) }
+                                    .onSuccess { reporting = false; note = "Sent. Your server's admin will see it." }
                                     .onFailure { note = failure(it).message }
                             }
-                        }
+                        }, Modifier.weight(1f), enabled = text.text.isNotBlank())
                     }
-                    if (all.isEmpty()) WpText("You have no lists yet. Name one to start it.", 15f, c.text2)
-                }
-                val name = rememberTextFieldState()
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    WpField(name, "New list", Modifier.weight(1f), icon = null)
-                    WpButton("Add", {
-                        val t = name.text.toString().trim()
-                        scope.launch {
-                            runCatching { client.addToList(bookId, title = t) }
-                                .onSuccess { lists = it; note = "Added to $t."; name.edit { replace(0, length, "") } }
-                                .onFailure { note = failure(it).message }
-                        }
-                    }, enabled = name.text.isNotBlank(), compact = true)
-                }
-                WpButton("Back", { page = null; note = null }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
-            } else if (page == "over") {
-                WpText("Your place in this book goes back to the start, here and on your other devices. Your notes, highlights and what you've read stay, and Kavita keeps its own place.",
-                    if (tv) 22f else 15f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.4f)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton("Cancel", { page = null }, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
-                    WpButton("Start over", {
-                        scope.launch {
-                            runCatching { client.startOver(bookId, display) }
-                                .onSuccess { page = null; note = "Starting from the beginning."; changed() }
-                                .onFailure { note = failure(it).message }
-                        }
-                    }, Modifier.weight(1f).focusRequester(first), icon = WpIcons.rotateCcw)
-                }
-            } else if (m == null && loadFailed != null) {
-                WpText(loadFailed.orEmpty(), if (tv) 22f else 15f, c.text2, Modifier.fillMaxWidth())
-                WpButton("Try again", { loadFailed = null; attempt++ }, Modifier.fillMaxWidth().focusRequester(first))
-            } else if (m == null) {
-                WpText("…", if (tv) 24f else 16f, c.text3)
-            } else {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (tv) 6.dp else 2.dp)) {
-                    MenuRow(WpIcons.bookmark, if (m.next) "Remove from Up next" else "Add to Up next", Modifier.focusRequester(first)) {
-                        change(next = !m.next, done = if (m.next) "Removed from Up next." else "Added to Up next on Home.")
-                    }
-                    MenuRow(WpIcons.check, if (m.finished) "Mark as not finished" else "Mark as finished") {
-                        if (m.finished) change(finished = false, done = "Back in Continue reading.")
-                        else model.open(Route.Finished(bookId, title))
-                    }
-                    MenuRow(WpIcons.eye, if (m.hidden) "Show on Home" else "Hide from Home") {
-                        change(hidden = !m.hidden, done = if (m.hidden) "Back on Home." else "Hidden from Home. It stays in your library.")
-                    }
-                    // Kavita's lists change only from the reader's own devices, not a shared TV.
-                    if (!display) MenuRow(WpIcons.list, "Add to list") { note = null; page = "lists" }
-                    // Downloads per device: a TV reads from the server and keeps nothing.
-                    if (!display) {
-                        val saving = model.saved.saving[bookId]
-                        when {
-                            saving != null -> MenuRow(WpIcons.download, "Saving to this device, ${(saving * 100).toInt()}%") {}
-                            model.saved.has(bookId) -> MenuRow(WpIcons.download, "Remove from this device") {
-                                model.saved.remove(bookId); note = "Removed from this device. It's still on your server."
-                            }
-                            else -> MenuRow(WpIcons.download, "Save to this device") {
-                                note = "Saving. You can close this menu."
-                                model.saveBook(bookId, title) { why -> note = why ?: "Saved. You can read it here without your server." }
+                } else if (page == "lists") {
+                    val all = lists
+                    WpText("Your reading lists are kept in Kavita, so its own reader shows them too.", if (tv) 22f else 13f, c.text3, Modifier.fillMaxWidth())
+                    if (all == null) WpText("\u2026", 16f, c.text3)
+                    else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        all.forEachIndexed { i, l ->
+                            MenuRow(if (l.has) WpIcons.check else WpIcons.list, l.title + if (l.promoted) " (shared)" else "", if (i == 0) Modifier.focusRequester(first) else Modifier) {
+                                scope.launch {
+                                    runCatching { if (l.has) client.removeFromList(bookId, l.id) else client.addToList(bookId, listId = l.id) }
+                                        .onSuccess { lists = it; note = if (l.has) "Taken off ${l.title}." else "Added to ${l.title}." }
+                                        .onFailure { note = failure(it).message }
+                                }
                             }
                         }
+                        if (all.isEmpty()) WpText("You have no lists yet. Name one to start it.", 15f, c.text2)
                     }
-                    tvsOn.forEach { t ->
-                        MenuRow(WpIcons.tv, "Read on ${t.device}") {
+                    val name = rememberTextFieldState()
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        WpField(name, "New list", Modifier.weight(1f), icon = null)
+                        WpButton("Add", {
+                            val t = name.text.toString().trim()
                             scope.launch {
-                                runCatching { client.remoteCommand(t.deviceId, "open:$bookId") }
-                                    .onSuccess { onClose(); model.open(Route.Remote(t.deviceId, t.device)) }
-                                    .onFailure { e ->
-                                        note = if (e is ApiException && e.code == "display_not_on") "${t.device} is off or asleep. Open WordPerch on it first."
-                                            else failure(e).message
-                                    }
+                                runCatching { client.addToList(bookId, title = t) }
+                                    .onSuccess { lists = it; note = "Added to $t."; name.edit { replace(0, length, "") } }
+                                    .onFailure { note = failure(it).message }
+                            }
+                        }, enabled = name.text.isNotBlank(), compact = true)
+                    }
+                    WpButton("Back", { page = null; note = null }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
+                } else if (page == "over") {
+                    WpText("Reset your reading position on all WordPerch devices? Your notes, highlights, history and Kavita position will stay intact.",
+                        if (tv) 22f else 15f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.4f)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        WpButton("Cancel", { page = null }, Modifier.weight(1f).focusRequester(first), kind = ButtonKind.SECONDARY)
+                        WpButton("Start over", {
+                            scope.launch {
+                                runCatching { client.startOver(bookId, display) }
+                                    .onSuccess { page = null; note = "Starting from the beginning."; changed() }
+                                    .onFailure { note = failure(it).message }
+                            }
+                        }, Modifier.weight(1f), icon = WpIcons.rotateCcw)
+                    }
+                } else if (m == null && loadFailed != null) {
+                    WpText(loadFailed.orEmpty(), if (tv) 22f else 15f, c.text2, Modifier.fillMaxWidth())
+                    WpButton("Try again", { loadFailed = null; attempt++ }, Modifier.fillMaxWidth().focusRequester(first))
+                } else if (m == null) {
+                    WpText("…", if (tv) 24f else 16f, c.text3)
+                } else {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (tv) 6.dp else 2.dp)) {
+                        MenuRow(WpIcons.bookmark, if (m.next) "Remove from Up next" else "Add to Up next", Modifier.focusRequester(first)) {
+                            change(next = !m.next, done = if (m.next) "Removed from Up next." else "Added to Up next on Home.")
+                        }
+                        MenuRow(WpIcons.check, if (m.finished) "Mark as not finished" else "Mark as finished") {
+                            if (m.finished) change(finished = false, done = "Back in Continue reading.")
+                            else model.open(Route.Finished(bookId, title))
+                        }
+                        MenuRow(WpIcons.eye, if (m.hidden) "Show on Home" else "Hide from Home") {
+                            change(hidden = !m.hidden, done = if (m.hidden) "Back on Home." else "Hidden from Home. It stays in your library.")
+                        }
+                        // Kavita's lists change only from the reader's own devices, not a shared TV.
+                        if (!display) MenuRow(WpIcons.list, "Add to list") { note = null; page = "lists" }
+                        // Downloads per device: a TV reads from the server and keeps nothing.
+                        if (!display) {
+                            val saving = model.saved.saving[bookId]
+                            when {
+                                saving != null -> MenuRow(WpIcons.download, "Saving to this device, ${(saving * 100).toInt()}%") {}
+                                model.saved.has(bookId) -> MenuRow(WpIcons.download, "Remove from this device") {
+                                    model.saved.remove(bookId); note = "Removed from this device. It's still on your server."
+                                }
+                                else -> MenuRow(WpIcons.download, "Save to this device") {
+                                    note = "Saving. You can close this menu."
+                                    model.saveBook(bookId, title) { why -> note = why ?: "Saved. You can read it here without your server." }
+                                }
                             }
                         }
+                        tvsOn.forEach { t ->
+                            MenuRow(WpIcons.tv, "Read on ${t.device}") {
+                                scope.launch {
+                                    runCatching { client.remoteCommand(t.deviceId, "open:$bookId") }
+                                        .onSuccess { onClose(); model.open(Route.Remote(t.deviceId, t.device)) }
+                                        .onFailure { e ->
+                                            note = if (e is ApiException && e.code == "display_not_on") "${t.device} is off or asleep. Open WordPerch on it first."
+                                                else failure(e).message
+                                        }
+                                }
+                            }
+                        }
+                        if (!display) privacy?.let { policy ->
+                            MenuRow(WpIcons.shieldCheck, if (policy.private) "Private book  ·  On" else "Keep this book private") {
+                                if (!changingPrivacy) {
+                                    changingPrivacy = true
+                                    scope.launch {
+                                        try {
+                                            privacy = client.bookPrivacy(bookId, policy.copy(private = !policy.private))
+                                            note = if (policy.private) "This book follows your usual privacy settings." else "This book will only use local models or sources."
+                                        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                                        catch (_: Exception) { note = "Couldn’t change privacy. Reopen this menu to refresh." }
+                                        finally { changingPrivacy = false }
+                                    }
+                                }
+                            }
+                        }
+                        MenuRow(WpIcons.rotateCcw, "Start over") { note = null; page = "over" }
+                        if (model.stack.lastOrNull() !is Route.Book) MenuRow(WpIcons.info, "Details") { onClose(); model.open(Route.Book(bookId, title)) }
+                        MenuRow(WpIcons.messageCircle, "Report a problem with this book") { reporting = true }
                     }
-                    MenuRow(WpIcons.rotateCcw, "Start over") { note = null; page = "over" }
-                    if (model.stack.lastOrNull() !is Route.Book) MenuRow(WpIcons.info, "Details") { onClose(); model.open(Route.Book(bookId, title)) }
-                    MenuRow(WpIcons.messageCircle, "Report a problem with this book") { reporting = true }
                 }
-                if (!tv) WpButton("Done", onClose, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
+                note?.let { WpText(it, if (tv) 22f else 14f, c.text2, Modifier.fillMaxWidth()) }
             }
-            note?.let { WpText(it, if (tv) 22f else 14f, c.text2, Modifier.fillMaxWidth()) }
+            if (!tv && !reporting && page == null) {
+                WpButton("Done", onClose, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
+            }
         }
     }
 }

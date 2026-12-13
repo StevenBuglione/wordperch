@@ -1,5 +1,6 @@
 package wordperch.ui.screens
 
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.background
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.verticalScroll
@@ -66,7 +67,31 @@ fun DebriefScreen(model: AppModel, route: Route.Debrief) {
     }
     val keepReading = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(debrief != null) { if (tv && debrief != null) runCatching { keepReading.requestFocus() } }
-    DebriefFrame(model, tv) {
+    val study: @Composable () -> Unit = {
+        WpButton("Recap", { model.ask("Recap chapter ${route.chapter}", route.bookId, route.title) },
+            kind = ButtonKind.SECONDARY, compact = !tv)
+        WpButton("Quiz", { model.ask("Quiz me on chapter ${route.chapter}", route.bookId, route.title) },
+            kind = ButtonKind.SECONDARY, compact = !tv)
+    }
+    val ready = debrief
+    if (ready != null && ready.moments.isEmpty() && ready.met.isEmpty()) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(if (tv) 32.dp else 18.dp, Alignment.CenterVertically)) {
+            if (route.title.isNotBlank()) WpText(route.title, if (tv) 26f else 16f, c.text2)
+            WpText("Chapter ${route.chapter} complete", if (tv) 64f else if (phone) 30f else 42f,
+                c.text1, Modifier.semantics { heading() }, book = true)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { study() }
+            WpButton("Keep reading", { model.back() }, Modifier.focusRequester(keepReading))
+        }
+        return
+    }
+    DebriefFrame(model, tv, footer = {
+        if (ready != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+            study()
+            WpButton("Keep reading", { model.back() }, compact = phone)
+        }
+    }) {
         WpText("Chapter ${route.chapter}", if (tv) 48f else if (phone) 30f else 28f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Bold)
         if (route.title.isNotBlank()) WpText(route.title, 16f, c.text2, book = true)
         val d = debrief
@@ -75,7 +100,7 @@ fun DebriefScreen(model: AppModel, route: Route.Debrief) {
             d == null -> Skeletons(3)
             else -> {
                 if (d.met.isNotEmpty()) WpText("Met in this chapter: ${d.met.joinToString(", ")}.", if (tv) 24f else 16f, c.text2, lineHeight = 1.45f)
-                if (d.moments.isEmpty()) WpText("Nothing to look back on in this chapter yet.", if (tv) 24f else 16f, c.text2)
+                if (d.moments.isEmpty()) WpText("Chapter complete", if (tv) 40f else 24f, c.text1, book = true)
                 for (m in d.moments) Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(wp.sizes.radiusCard.dp)).background(c.fill1).padding(if (tv) 32.dp else 20.dp),
                     verticalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 12.dp),
@@ -97,8 +122,8 @@ fun DebriefScreen(model: AppModel, route: Route.Debrief) {
                             kind = ButtonKind.DIMMED, compact = !tv)
                     }
                 }
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton("Quiz me", { model.ask(CatchUpAsk.QUIZ, route.bookId, route.title) }, kind = ButtonKind.SECONDARY)
+                if (tv) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    study()
                     WpButton("Keep reading", { model.back() }, Modifier.focusRequester(keepReading))
                 }
             }
@@ -108,10 +133,11 @@ fun DebriefScreen(model: AppModel, route: Route.Debrief) {
 
 /** The debrief's page: the shared one on touch screens and the web; on TV, wider margins and no back row, as Back is on the remote. */
 @Composable
-private fun DebriefFrame(model: AppModel, tv: Boolean, content: @Composable () -> Unit) {
-    if (!tv) return Page(model, content)
+private fun DebriefFrame(model: AppModel, tv: Boolean, footer: @Composable () -> Unit, content: @Composable () -> Unit) {
+    if (!tv) return Page(model, footer = footer, content = content)
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 90.dp, vertical = 64.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) { Column(Modifier.widthIn(max = 1200.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) { content() } }
 }

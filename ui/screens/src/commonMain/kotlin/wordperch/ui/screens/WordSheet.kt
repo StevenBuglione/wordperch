@@ -1,5 +1,7 @@
 package wordperch.ui.screens
 
+import wordperch.ui.kit.WpField
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -110,12 +112,11 @@ internal fun WordSheet(
                         13f, c.text3, lineHeight = 1.4f)
                 } else WpText(f.defineReason ?: "No definition for this word.", 15f, c.text2, lineHeight = 1.45f)
                 tab == 1 -> {
-                    WpText("Translate into", 13f, c.text3, weight = FontWeight.SemiBold)
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        languages.forEach { (code, name) ->
-                            WpChip(name, language == code, { language = code; store.put(LANGUAGE_KEY, code) })
-                        }
-                    }
+                    val search = rememberTextFieldState()
+                    val term = search.text.toString().trim()
+                    val options = languages.filter { it.second.contains(term, true) || it.first.equals(term, true) }
+                    WpText(language?.let { code -> "Translate into " + languages.first { it.first == code }.second }
+                        ?: "Choose a language", 15f, c.text2, weight = FontWeight.SemiBold)
                     val t = translated
                     when {
                         language == null -> WpText("Pick a language. This device remembers it.", 15f, c.text2)
@@ -131,6 +132,14 @@ internal fun WordSheet(
                             WpText("Translated by your server's AI, from this word and its sentence only.", 13f, c.text3, lineHeight = 1.4f)
                         }
                         else -> WpText(t.translateReason ?: "This word couldn't be translated.", 15f, c.text2, lineHeight = 1.45f)
+                    }
+                    WpField(search, "Find a language", Modifier.fillMaxWidth())
+                    if (options.isEmpty()) WpText("No matching language", 15f, c.text2)
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        options.forEach { (code, name) ->
+                            WpChip(name, language == code, { language = code; store.put(LANGUAGE_KEY, code) })
+                        }
                     }
                 }
                 f == null -> Skeletons(2)

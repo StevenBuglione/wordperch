@@ -1,6 +1,6 @@
 # Reproduce without private books or devices
 
-[Contributor handbook](README.md)
+> V1 reference for migration. For the current Compose apps and web checks, see [WordPerch 2.0](README.md#wordperch-20).
 
 The examples use a fictional EPUB and separate loopback ports. Run from the repository root on a development machine. Keep the fixture database and browser storage separate from a personal library.
 

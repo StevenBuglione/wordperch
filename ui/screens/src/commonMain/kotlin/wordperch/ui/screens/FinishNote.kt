@@ -1,5 +1,6 @@
 package wordperch.ui.screens
 
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -74,53 +75,35 @@ fun FinishNoteScreen(model: AppModel, draftId: String) {
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(start = if (phone) 20.dp else 40.dp, end = if (phone) 20.dp else 40.dp, top = if (phone) 2.dp else 40.dp, bottom = 120.dp),
+        Modifier.widthIn(max = 680.dp).fillMaxSize().imePadding()
+            .padding(start = if (phone) 20.dp else 40.dp, end = if (phone) 20.dp else 40.dp, top = if (phone) 2.dp else 40.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
+        val typing = shortTyping()
         val back = rememberInteraction()
-        Row(Modifier.height(44.dp).wpTap(back, { model.back() }), horizontalArrangement = Arrangement.spacedBy(4.dp),
+        if (!typing) Row(Modifier.height(44.dp).wpTap(back, { model.back() }), horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             WpIconView(WpIcons.chevronLeft, 20f, c.text1)
             WpText(model.backLabel, 17f, c.text1)
         }
-        Column(Modifier.widthIn(max = 600.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            WpText("Finish your note", if (phone) 30f else 28f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Bold)
+        Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            if (!typing) WpText("Finish your note", if (phone) 30f else 28f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Bold)
             val d = draft
             when {
                 failed != null -> Failed(model, failed!!, { tries++ })
                 gone -> WpText("This note was finished or let go already. Notes you save are in your notebook.", 17f, c.text2)
                 d == null -> Skeletons(3)
                 else -> {
-                    WpText(listOfNotNull("Started on ${d.fromDevice ?: "another device"}", title, d.chapter?.let { "Chapter $it" }).joinToString(", "),
+                    if (!typing) WpText(listOfNotNull("Started on ${d.fromDevice ?: "another device"}", title, d.chapter?.let { "Chapter $it" }).joinToString(", "),
                         15f, c.text3)
                     // The passage, in the book's own type.
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(wp.sizes.radiusCard.dp)).background(c.fill1).padding(20.dp),
+                    if (!typing) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(wp.sizes.radiusCard.dp)).background(c.fill1).padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         WpText("The passage", 13f, c.text3, weight = FontWeight.Medium)
                         WpText(d.quote, 18f, c.text1, book = true, maxLines = 8, lineHeight = 1.5f)
                     }
                     WpField(words, if (d.body.isBlank()) "Write your note" else "Your note", Modifier.fillMaxWidth(), icon = null, lines = 5, autoFocus = d.body.isBlank())
                     problem?.let { WpText(it, 15f, c.text2) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        WpButton("Save note", {
-                            saving = true; problem = null
-                            val note = ReaderNoteInput(d.href, d.start, d.end, d.quote, words.text.toString().trim(), d.chapter, d.id)
-                            scope.launch {
-                                runCatching { client.addNote(d.bookId, note) }
-                                    .onSuccess { model.notice = "Saved to your notebook."; model.back() }
-                                    .onFailure { e ->
-                                        if (worthRetrying(e)) {
-                                            // Kept on this device and sent once the server is back; still the same one note.
-                                            model.waitingNotes.add(d.bookId, note)
-                                            model.notice = "Saved on this device. It goes to your server once it's back."; model.back()
-                                        } else { saving = false; problem = "Couldn't save your note. ${failure(e).message}" }
-                                    }
-                            }
-                        }, enabled = !saving, icon = WpIcons.check)
-                        WpButton("Read there", { model.open(Route.Reader(d.bookId, title ?: "", "${d.href}#${d.start}")) },
-                            kind = ButtonKind.SECONDARY, icon = WpIcons.bookOpen, enabled = !saving)
-                    }
                     WpButton("Let it go", {
                         saving = true
                         scope.launch {
@@ -130,6 +113,34 @@ fun FinishNoteScreen(model: AppModel, draftId: String) {
                         }
                     }, kind = ButtonKind.DIMMED, enabled = !saving, compact = true)
                 }
+            }
+        }
+        val d = draft
+        if (d != null && !gone && failed == null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                WpButton("Save note", {
+                    saving = true; problem = null
+                    val localNotes = model.waitingNotes
+                    val reader = (model.session as? Session.Reader)?.profile?.id
+                    val note = ReaderNoteInput(d.href, d.start, d.end, d.quote, words.text.toString().trim(), d.chapter, d.id)
+                    scope.launch {
+                        runCatching { client.addNote(d.bookId, note, expectedReader = reader) }
+                            .onSuccess { model.notice = "Saved to your notebook."; model.back() }
+                            .onFailure { e ->
+                                if (worthRetrying(e)) {
+                                    // Kept on this device and sent once the server is back; still the same one note.
+                                    if (!localNotes.add(d.bookId, note, attempted = true)) {
+                                        saving = false
+                                        problem = noteNotSaved
+                                        return@onFailure
+                                    }
+                                    model.notice = "Saved on this device. It goes to your server once it's back."; model.back()
+                                } else { saving = false; problem = "Couldn't save your note. ${failure(e).message}" }
+                            }
+                    }
+                }, Modifier.weight(1f), enabled = !saving, icon = WpIcons.check)
+                WpButton("Read there", { model.open(Route.Reader(d.bookId, title ?: "", "${d.href}#${d.start}")) },
+                    modifier = Modifier.weight(1f), kind = ButtonKind.SECONDARY, enabled = !saving)
             }
         }
     }

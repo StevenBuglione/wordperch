@@ -1,5 +1,9 @@
 package wordperch.ui.screens
 
+import wordperch.ui.kit.rememberInteraction
+import wordperch.ui.kit.wpTap
+import wordperch.ui.kit.pullToDismiss
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -19,8 +23,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -45,13 +47,10 @@ import wordperch.ui.tokens.Device
  */
 @Composable
 internal fun ReaderWithAsk(model: AppModel, readerNow: @Composable () -> Unit) {
-    // The page keeps its place as Ask docks, floats or shrinks around it.
-    val current by rememberUpdatedState(readerNow)
-    val reader = remember { movableContentOf { current() } }
     // Leaving the book ends the conversation beside it.
     DisposableEffect(Unit) { onDispose { model.askPane = null } }
     val pane = model.askPane
-    if (pane == null || model.isTv) { reader(); return }
+    if (model.isTv) { readerNow(); return }
     val c = wp.colors
     val device = wp.device
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -62,6 +61,17 @@ internal fun ReaderWithAsk(model: AppModel, readerNow: @Composable () -> Unit) {
             !canDock -> "sheet"
             else -> model.askPaneMode
         }
+        // A single composition slot owns the reader in every layout. Moving the reader
+        // into a new subcomposition here restarts the opening mode and loses its anchor.
+        val docked = pane != null && mode == "docked"
+        val leading = device == Device.TABLET
+        val panelWidth = (maxWidth * 0.37f).coerceIn(340.dp, 440.dp)
+        val inset = if (docked) panelWidth + 1.dp else 0.dp
+        Box(Modifier.fillMaxSize().padding(
+            start = if (leading) inset else 0.dp,
+            end = if (leading) 0.dp else inset,
+        )) { readerNow() }
+        if (pane == null) return@BoxWithConstraints
         val host = AskPaneHost(close = { model.askPane = null }, mode = mode, setMode = model::askPaneMode, canDock = canDock)
         // The conversation moves between the layouts, and stays composed but out of sight while minimised,
         // so docking, floating or shrinking it never loses the answer.
@@ -73,33 +83,27 @@ internal fun ReaderWithAsk(model: AppModel, readerNow: @Composable () -> Unit) {
             }
         }
         val ask: @Composable () -> Unit = { conversation(host) }
-        val edge = Modifier.semantics { paneTitle = "Ask about ${pane.title.ifBlank { "this book" }}" }
+        val edge = Modifier.pullToDismiss { model.askPane = null }.semantics { paneTitle = "Ask about ${pane.title.ifBlank { "this book" }}" }
         when (mode) {
             "docked" -> {
-                val left = device == Device.TABLET
-                Row(Modifier.fillMaxSize()) {
-                    if (left) Box(edge.width(400.dp).fillMaxHeight().background(c.canvas)) { ask() }
-                    if (left) Box(Modifier.width(1.dp).fillMaxHeight().background(c.hairline))
-                    Box(Modifier.weight(1f).fillMaxHeight()) { reader() }
-                    if (!left) Box(Modifier.width(1.dp).fillMaxHeight().background(c.hairline))
-                    if (!left) Box(edge.width(400.dp).fillMaxHeight().background(c.canvas)) { ask() }
+                val side = if (leading) Alignment.CenterStart else Alignment.CenterEnd
+                Box(Modifier.align(side).width(inset).fillMaxHeight().background(c.hairline)) {
+                    Box(edge.align(side).width(panelWidth).fillMaxHeight().background(c.canvas)) { ask() }
                 }
             }
             "floating" -> Box(Modifier.fillMaxSize()) {
-                reader()
                 // Under the reader's header and clear of its controls at the bottom.
                 Box(edge.align(Alignment.TopEnd).padding(top = 80.dp, end = 24.dp).width(420.dp).height((tall - 240.dp).coerceIn(320.dp, 720.dp))
                     .shadow(24.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(c.canvas)
                     .border(1.dp, c.hairline, RoundedCornerShape(20.dp))) { ask() }
             }
             "sheet" -> Box(Modifier.fillMaxSize()) {
-                reader()
+                Box(Modifier.fillMaxSize().background(c.scrim).wpTap(rememberInteraction(), host.close))
                 Box(edge.align(Alignment.BottomCenter).fillMaxWidth().height(tall * 0.72f)
                     .shadow(24.dp, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                     .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(c.canvas)) { ask() }
             }
             else -> Box(Modifier.fillMaxSize()) {
-                reader()
                 Box(Modifier.size(0.dp).clipToBounds().clearAndSetSemantics { }) { ask() }
                 Row(
                     edge.align(Alignment.TopCenter).padding(top = 80.dp, start = 16.dp, end = 16.dp).widthIn(max = 520.dp).fillMaxWidth()

@@ -64,18 +64,27 @@ internal fun Route.studyRoutes(ctx: ServerContext) {
     val setup = ctx.setup
     val provider = ctx.provider
     val registry = ctx.registry
+    get("/api/v2/admin/intelligence") {
+        val owner = call.request.cookies[cookieName]
+        if (withContext(Dispatchers.IO) { store.ownerForSession(owner) } == null) throw ReaderFailure("owner_required")
+        call.privateResponse()
+        call.respond(registry.locals.map { local ->
+            wordperch.study.ModelOption(local.choiceId, local.model, "Ollama", "local", wordperch.study.readingTasks,
+                status = if (local.status().ready) "ready" else "offline")
+        })
+    }
     route("/api/v2/admin/local-provider/grants") {
         get {
             val owner = call.request.cookies[cookieName]
             if (withContext(Dispatchers.IO) { store.ownerForSession(owner) } == null) throw ReaderFailure("owner_required")
             val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
             call.privateResponse()
-            call.respond(provider?.let { library.manageProviderGrants(owner, it) }.orEmpty())
+            call.respond(registry.localChoice(call.request.queryParameters["model"])?.let { library.manageProviderGrants(owner, it) }.orEmpty())
         }
         put("/{id}") {
             val owner = call.sourceOwner(store, config) ?: return@put
             val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
-            val local = provider ?: throw ReaderFailure("local_provider_unavailable")
+            val local = registry.localChoice(call.request.queryParameters["model"]) ?: throw ReaderFailure("local_provider_unavailable")
             val id = call.parameters["id"]?.takeIf(uuidFormat::matches) ?: throw ReaderFailure("provider_reader_not_found")
             val input = call.sourceRequest<LocalProviderGrantUpdate>("invalid_reading_batch") ?: return@put
             call.privateResponse()

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,6 +44,7 @@ import wordperch.client.KeyValueStore
 import wordperch.ui.kit.ButtonKind
 import wordperch.ui.kit.WpButton
 import wordperch.ui.kit.WpChip
+import wordperch.ui.kit.WpIcons
 import wordperch.ui.kit.WpText
 import wordperch.ui.kit.rememberInteraction
 import wordperch.ui.kit.wp
@@ -69,10 +71,18 @@ internal class PinnedParts(private val store: KeyValueStore, private val bookId:
 internal fun AskParts(parts: List<AskPart>, pins: PinnedParts?, onAsk: ((String) -> Unit)?) {
     // The answer's parts as the reader arranges them: duplicates and removals last while the answer is open.
     var shown by remember(parts) { mutableStateOf(parts.mapIndexed { i, p -> "$i" to p }) }
-    for ((key, part) in shown) {
-        AskPartCard(part, pins, onRefine = onAsk?.let { ask -> { how: String -> ask("${part.title}: $how") } },
-            onRemove = { shown = shown.filterNot { it.first == key } },
-            onDuplicate = { val at = shown.indexOfFirst { it.first == key }; shown = shown.toMutableList().apply { add(at + 1, "$key+${shown.size}" to part) } })
+    var nextKey by remember(parts) { mutableIntStateOf(parts.size) }
+    for ((id, part) in shown) androidx.compose.runtime.key(id, part) {
+        AskPartCard(part, pins, onRefine = onAsk?.let { ask -> { how: String -> ask("${part.title} $how") } },
+            onRemove = { shown = shown.filterNot { it.first == id } },
+            onDuplicate = {
+                val at = shown.indexOfFirst { it.first == id }
+                if (at >= 0) shown = shown.toMutableList().apply { add(at + 1, (nextKey++).toString() to part) }
+            })
+    }
+    if (shown.isEmpty() && parts.isNotEmpty()) {
+        WpButton("Restore views", { shown = parts.mapIndexed { i, part -> i.toString() to part } },
+            kind = ButtonKind.SECONDARY, icon = WpIcons.rotateCcw, compact = true)
     }
 }
 
@@ -82,12 +92,20 @@ internal fun AskPartCard(part: AskPart, pins: PinnedParts?, onRemove: (() -> Uni
     val c = wp.colors
     val tv = wp.isTv
     var refining by remember(part.id) { mutableStateOf(false) }
+    var more by remember(part.id) { mutableStateOf(false) }
     Column(modifier.clip(RoundedCornerShape(16.dp)).background(c.raised).border(1.dp, c.hairline, RoundedCornerShape(16.dp))
-        .padding(if (tv) 24.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        .padding(if (tv) 30.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                WpText(part.title, if (tv) 26f else 17f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+                WpText(part.title, if (tv) 32f else 20f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
                 part.caption?.let { WpText(it, if (tv) 18f else 13f, c.text3) }
+            }
+            if (!tv && pins != null) {
+                val on = pins.pinned(part)
+                ToolbarButton(if (on) WpIcons.bookmark else WpIcons.bookmarkPlus,
+                    if (on) "Unpin view" else "Pin to this book", primary = on) {
+                    if (on) pins.unpin(part) else pins.pin(part)
+                }
             }
         }
         when (part.kind) {
@@ -103,14 +121,23 @@ internal fun AskPartCard(part: AskPart, pins: PinnedParts?, onRemove: (() -> Uni
             else -> WpText("This part can't be shown here.", 14f, c.text3)
         }
         if (refining && onRefine != null) RefineRow(part, onRefine) { refining = false }
-        if (!tv && (pins != null || onDuplicate != null || onRemove != null || onRefine != null)) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            onRefine?.let { WpButton(if (refining) "Cancel" else "Refine", { refining = !refining }, kind = ButtonKind.DIMMED, compact = true) }
-            pins?.let { p ->
-                val on = p.pinned(part)
-                WpButton(if (on) "Unpin" else "Pin", { if (on) p.unpin(part) else p.pin(part) }, kind = ButtonKind.DIMMED, compact = true)
+        if (!tv && (onDuplicate != null || onRemove != null || onRefine != null)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                if (onRefine != null) WpButton(if (refining) "Cancel" else "Refine", {
+                    refining = !refining
+                    more = false
+                }, icon = if (refining) WpIcons.x else WpIcons.sparkles, kind = ButtonKind.SECONDARY, compact = true)
+                Box(Modifier.weight(1f))
+                if (onDuplicate != null || onRemove != null) ToolbarButton(WpIcons.ellipsis, "View options", primary = more) {
+                    more = !more
+                    refining = false
+                }
             }
-            onDuplicate?.let { WpButton("Duplicate", it, kind = ButtonKind.DIMMED, compact = true) }
-            onRemove?.let { WpButton("Remove", it, kind = ButtonKind.DIMMED, compact = true) }
+            if (more) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                onDuplicate?.let { WpButton("Duplicate", { more = false; it() }, kind = ButtonKind.DIMMED, compact = true) }
+                onRemove?.let { WpButton("Remove", it, kind = ButtonKind.DIMMED, compact = true) }
+            }
         }
     }
 }
@@ -132,8 +159,11 @@ private fun PartTable(part: AskPart) {
         part.columns.forEachIndexed { i, name ->
             val tap = rememberInteraction()
             Box(Modifier.weight(if (i == 0) 1.6f else 1f).wpTap(tap, { if (by == i) down = !down else { by = i; down = numeric(i) } }, role = Role.Button)
-                .semantics { contentDescription = "Sort by $name" }) {
-                WpText(name + if (by == i) (if (down) " ↓" else " ↑") else "", if (tv) 18f else 13f, if (tap.focused) c.text1 else c.text3, weight = FontWeight.SemiBold)
+                .heightIn(min = if (tv) 62.dp else 44.dp).clip(RoundedCornerShape(10.dp))
+                .background(when { tap.focused -> c.primary; tap.hovered -> c.selected; else -> c.raised })
+                .semantics { contentDescription = "Sort by $name" }, contentAlignment = Alignment.CenterStart) {
+                WpText(name + if (by == i) (if (down) " ↓" else " ↑") else "", if (tv) 21f else 13f,
+                    if (tap.focused) c.textOnPrimary else if (by == i) c.text1 else c.text2, weight = FontWeight.SemiBold)
             }
         }
     }
@@ -146,7 +176,7 @@ private fun PartTable(part: AskPart) {
 private fun PartGlossary(part: AskPart) {
     val c = wp.colors
     var tab by remember(part) { mutableIntStateOf(0) }
-    if (part.tabs.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (part.tabs.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         part.tabs.forEachIndexed { i, t -> WpChip(t.name, tab == i, { tab = i }, count = t.entries.size) }
     }
     for (e in part.tabs.getOrNull(tab)?.entries.orEmpty()) Column(Modifier.padding(vertical = 3.dp)) {
@@ -170,6 +200,9 @@ private fun PartChart(part: AskPart) {
     }
 }
 
+private fun chapterIndex(x: Float, width: Int, count: Int): Int =
+    (x / width.coerceAtLeast(1) * (count - 1) + 0.5f).toInt().coerceIn(0, count - 1)
+
 /** A chapter slider: drag along it, or step with the buttons or arrow keys. */
 @Composable
 private fun PartChapters(part: AskPart) {
@@ -178,18 +211,20 @@ private fun PartChapters(part: AskPart) {
     if (entries.isEmpty()) return
     var at by remember(part) { mutableIntStateOf(entries.lastIndex) }
     val e = entries[at]
-    WpText(e.term, if (wp.isTv) 22f else 16f, c.text1, weight = FontWeight.SemiBold)
-    WpText(e.detail, if (wp.isTv) 20f else 15f, c.text2, lineHeight = 1.4f)
-    BoxWithConstraints(Modifier.fillMaxWidth().height(28.dp).semantics { contentDescription = "${e.term} of ${entries.size}" }
+    WpText(e.term, if (wp.isTv) 36f else 26f, c.text1, Modifier.padding(top = 8.dp), book = true)
+    WpText(e.detail, if (wp.isTv) 24f else 17f, c.text2, lineHeight = 1.4f)
+    if (entries.size == 1) return
+    val fraction = at / (entries.size - 1f)
+    BoxWithConstraints(Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "${e.term} of ${entries.size}" }
         .pointerInput(entries.size) {
-            detectTapGestures { p -> at = ((p.x / size.width) * entries.size).toInt().coerceIn(0, entries.lastIndex) }
+            detectTapGestures { p -> at = chapterIndex(p.x, size.width, entries.size) }
         }
         .pointerInput(entries.size) {
-            detectHorizontalDragGestures { change, _ -> at = ((change.position.x / size.width) * entries.size).toInt().coerceIn(0, entries.lastIndex) }
+            detectHorizontalDragGestures { change, _ -> at = chapterIndex(change.position.x, size.width, entries.size) }
         }, contentAlignment = Alignment.CenterStart) {
         Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.hairline))
-        Box(Modifier.width(maxWidth * ((at + 1f) / entries.size)).height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.text2))
-        Box(Modifier.offset(x = (maxWidth - 18.dp) * (if (entries.size > 1) at / (entries.size - 1f) else 1f)).size(18.dp).clip(CircleShape).background(c.text1))
+        Box(Modifier.width(maxWidth * fraction).height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.text2))
+        Box(Modifier.offset(x = (maxWidth - 18.dp) * fraction).size(18.dp).clip(CircleShape).background(c.text1))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         WpButton("Earlier", { if (at > 0) at-- }, kind = ButtonKind.DIMMED, compact = true, enabled = at > 0)

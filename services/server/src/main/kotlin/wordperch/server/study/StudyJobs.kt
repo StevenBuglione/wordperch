@@ -108,14 +108,7 @@ internal fun cancelStudyJob(db: Connection, user: String, edition: String, id: S
 }
 
 internal fun claimStudyJob(db: Connection, now: Long): StudyWork? {
-    pruneStudyJobs(db, now)
-    db.prepareStatement("""
-        UPDATE study_prompt_job SET state='failed',reason='provider_outcome_unknown',fence=NULL
-        WHERE state='running' AND lease_until<=?
-    """).use {
-        it.setLong(1, now)
-        it.executeUpdate()
-    }
+    expireStudyJobs(db, now)
     val fence = UUID.randomUUID().toString()
     val pending = db.prepareStatement("""
         SELECT id,edition_id,href,profile,owner_session,principal_id,scheduled_at FROM study_prompt_job
@@ -130,16 +123,48 @@ internal fun claimStudyJob(db: Connection, now: Long): StudyWork? {
             else null
         }
     } ?: return null
-    db.prepareStatement("UPDATE study_prompt_job SET state='running',fence=?,lease_until=? WHERE id=?").use {
+    db.prepareStatement("UPDATE study_prompt_job SET state='running',fence=?,lease_until=? WHERE id=? AND state='queued'").use {
         it.setString(1, fence)
         it.setLong(2, now + 60)
         it.setString(3, pending.id)
-        it.executeUpdate()
+        if (it.executeUpdate() != 1) return null
     }
     return pending
 }
 
-internal fun completeStudyJob(db: Connection, work: StudyWork, result: StudyPrompt?, reason: String?, now: Long) {
+internal fun expireStudyJobs(db: Connection, now: Long) {
+    pruneStudyJobs(db, now)
+    db.prepareStatement("""
+        UPDATE study_prompt_job SET state='failed',reason='provider_outcome_unknown',fence=NULL
+        WHERE state='running' AND lease_until<=?
+    """).use {
+        it.setLong(1, now)
+        it.executeUpdate()
+    }
+}
+
+/** Losing a claim invalidates both admission to the provider and publication of its reply. */
+internal fun requireStudyWork(db: Connection, work: StudyWork, now: Long) {
+    db.prepareStatement("""
+        SELECT 1 FROM study_prompt_job
+        WHERE id=? AND principal_id=? AND owner_session=? AND edition_id=? AND href=? AND profile=?
+          AND scheduled_at IS ? AND fence=? AND state='running' AND lease_until>? AND expires_at>?
+    """).use {
+        it.setString(1, work.id)
+        it.setString(2, work.reader)
+        it.setBytes(3, work.session)
+        it.setString(4, work.edition)
+        it.setString(5, work.href)
+        it.setString(6, work.profile)
+        it.setObject(7, work.scheduledAt)
+        it.setString(8, work.fence)
+        it.setLong(9, now)
+        it.setLong(10, now)
+        it.executeQuery().use { rows -> if (!rows.next()) throw ReaderFailure("study_job_fenced") }
+    }
+}
+
+internal fun completeStudyJob(db: Connection, work: StudyWork, result: StudyPrompt?, reason: String?, now: Long): Boolean =
     db.prepareStatement("""
         UPDATE study_prompt_job SET state=?,result=?,reason=?,fence=NULL
         WHERE id=? AND state='running' AND fence=? AND lease_until>? AND expires_at>?
@@ -151,9 +176,8 @@ internal fun completeStudyJob(db: Connection, work: StudyWork, result: StudyProm
         it.setString(5, work.fence)
         it.setLong(6, now)
         it.setLong(7, now)
-        it.executeUpdate()
+        it.executeUpdate() == 1
     }
-}
 
 private fun pruneStudyJobs(db: Connection, now: Long) {
     db.prepareStatement("DELETE FROM study_prompt_job WHERE expires_at<=?").use {

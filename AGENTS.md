@@ -4,40 +4,19 @@ Project-specific guidance for AI coding agents.
 
 For 2.0 work on this branch, start with the [WordPerch 2.0 implementation plan](docs/v2.0/README.md).
 
+For WordPerch Intelligence, read the [current implementation and verification record](docs/v2.0/intelligence/implementation.md) before the [Intelligence plan](docs/v2.0/11-intelligence.md). Keep personal providers disabled until the account, distribution and task pass their [qualification checks](docs/v2.0/intelligence/qualification.md). Run experiments with synthetic material outside the private Kavita Playground.
+
 For the reader and UI redesign (Focus · Listen · Page, Liquid Glass controls), start with the [UI lockdown handoff](docs/tv-redesign/ux-lockdown-handoff.md): what's built, what's left, and how to test live in the Playground. It maps the agreed design to ordered work packets, migration responsibilities and release gates.
 
 Read the [contributor handbook](docs/contributing/README.md) to find the active runtime, authoritative state, debug commands, and relevant acceptance checks. Treat older audits and approved plans as design history unless the current code and verification ledger confirm the behavior. State the tested transport, build and hardware when handing off a user-facing change.
 
-<!-- ASTRYX:START -->
-Astryx v0.7.19 · 174 components
-CLI: run every command as `npx astryx <cmd>` (shown below as `astryx ...`).
+## WordPerch 2.0 UI and web ownership
 
-SETUP (once, in app entry e.g. main.tsx) — without these, components render unstyled:
-  import "@astryxdesign/core/reset.css";
-  import "@astryxdesign/core/astryx.css";
+The only supported web client is [`apps/web-kmp`](apps/web-kmp), built with Kotlin/Wasm and Compose Multiplatform. This includes the reader, setup, administration and Intelligence. The server serves it at `/reader/`. Use this rule whenever an older plan, audit or generated instruction disagrees.
 
-WORKFLOW — start every page from a template, never from scratch:
-1. `astryx build "<idea>"` — names the template to scaffold from and the parts it lacks.
-2. `astryx template <name> <path>` — scaffold it; keep its frame, gap and padding; replace the content.
-3. `astryx component <Name>` to read props before using one; `astryx template <Block>` prints a block example to read for a part it lacks. Astryx names differ from other libraries: buttons, badges, tokens and tabs take their text in `label` (Text, Heading and Link take children), booleans start with `is` or `has` (`isOpen`, `isDisabled`), and every input takes `value` and `onChange`.
-Changing an existing page? Keep it: skip step 2 and add components inside its sections; read a block example when it helps.
-Before you deliver a build, run `astryx doctor --built <dir>`; don't deliver it if it fails.
-When asked to share a page as one file, run `astryx experimental export <page.tsx>`: the file opens anywhere and its controls work; `--reverse` gets the source back.
+- Implement shared screens in `ui/screens`, reusable controls in `ui/kit`, design tokens in `ui/tokens` and client behavior in `shared/client`. The browser, Android phone/tablet/TV and iPhone/iPad share the Compose UI. Keep browser integration in the Wasm source sets and web host.
+- Use `ui/catalog` for the desktop Playground and screenshot review. Verify browser-specific behavior in the production Wasm build as well.
+- The root V1 React, Astryx, Vite and Capacitor sources are legacy migration references. Do not extend them, restore a second web client, run their UI tools or use their output as a 2.0 release check. Root `dist/` is never a 2.0 web artifact.
+- Build and check the browser distribution with `./gradlew :apps:web-kmp:verifyWebDistribution`. Use `tools/dev/gradlew` on the NixOS workstation. For shared UI changes run `:ui:kit:desktopTest`, `:ui:screens:desktopTest` and the relevant [Playground checks](docs/tv-redesign/ux-lockdown-handoff.md).
 
-RULES:
-- No <div> — components handle all layout and spacing.
-- Read `astryx docs layout` before changing a template's frame.
-- Dense data = rows (Table, List/Item), not Card-wrapped lists. Badge = counts only.
-- Style with component props first, then tokens (var(--color-*|--spacing-*|--radius-*)). No raw hex/px. No StyleX/Tailwind compiler here — don't use xstyle/utility classes directly. Some templates use StyleX and need a compiler plugin; see `astryx docs styling-overview`.
-- Palettes and custom colors go through the theme, never :root overrides; so does a denser or roomier app, never gap and padding changes page by page. A change to one kind of part (the sidebar, its selected item, the gaps in a form) is a theme change too, not props on one page. Run `astryx theme add <slug>` to import; in code, extend an imported theme to customize it; `theme eject <slug>` only forks source. See `astryx docs theme`.
-- SELF-CHECK: re-read the file; replace any raw <div>/<span>, imported .css/@apply, or hardcoded #hex/px with the component or a token.
-
-`astryx help` lists every command. Key ones beyond the workflow:
-  search "<query>"   find any component / hook / doc / template
-  discover <words>   integrations you could add
-  docs <topic>       getting-started, principles, tokens, theme … (`astryx docs` lists all)
-  docs cli           commands and API reference
-  docs authoring     build an integration package, and every field it holds
-  upgrade --from <old version> --apply   run after a dependency bump
-To remove this block, run `astryx init --remove-agents`, which removes it from the agent files at the project root and in the folder you run it in; from any other file it leaves, delete everything from ASTRYX:START to ASTRYX:END.
-<!-- ASTRYX:END -->
+See [the contributor guide](docs/contributing/README.md#wordperch-20) for the production output, local server and other platform checks.

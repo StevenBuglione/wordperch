@@ -1,19 +1,19 @@
 # Verification and releases
 
-[Contributor handbook](README.md)
+> V1 reference for migration. For the current Compose apps and web checks, see [WordPerch 2.0](README.md#wordperch-20).
 
 ## Verification ladder
 
 | Level | Check | What it proves |
 | --- | --- | --- |
-| Shared code | `npm run check`, `npx --no-install astryx doctor --built dist` and `python3 -m unittest discover -s server` | Unit contracts, TypeScript/Vite build and gateway functionality on disposable data. Read `.github/workflows/ci.yml` for the current CI matrix. |
+| Shared code | `npm run check` and `python3 -m unittest discover -s server` | Unit contracts, TypeScript/Vite build and gateway functionality on disposable data. |
 | Phone browser | `npm run dev -- --host 127.0.0.1`, open `/?phone=1` | Import, navigation, offline local data, phone settings and visual states. |
 | Even simulator | Run `npm run simulate` against the Vite origin; use example or production entry as appropriate | Frame/layout, SDK calls in simulator, focus and input. It does not prove Bluetooth throughput, device rendering or iOS background execution. |
 | Android emulator | Compile the APK, install, run `.MainActivity` via test proxy or independent gateway | Native host, WebView integration, D-pad and focus restoration, navigation, direct data paths and rendering. Use `.DesignReviewActivity` only for design review. |
 | iOS Simulator and signing | Build both Xcode schemes; test launch and packaging | Native compilation and app integration. Hardware tradeoffs need G2, ring and iPhone. Device install additionally checks signing and provisioning. |
 | Physical hardware | Record installed versions and test Sony, G2, R1, iPhone and AirPods through the requested path | Real display, independent private networking, lock state, audible output, device latency and end-to-end experience. |
 
-The primary suites cluster in [src](../../src) and [server](../../server). Start with adjacent tests for the subsystem, then run the full suites. Use `git diff --check`. Run the documented Android compile and relevant iOS build for changes to their wrappers or shared payload. Astryx checks the phone surfaces; it cannot validate couch-distance TV focus or the 576 × 288 glasses display. Mention known unrelated warnings when they affect verification.
+The primary suites cluster in [src](../../src) and [server](../../server). Start with adjacent tests for the subsystem, then run the full suites. Use `git diff --check`. Run the documented Android compile and relevant iOS build for changes to their wrappers or shared payload. Mention known unrelated warnings when they affect verification.
 
 ## High-value acceptance walkthroughs
 

@@ -1,6 +1,12 @@
 package wordperch.ui.kit
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import wordperch.ui.tokens.Motion
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -120,6 +126,8 @@ fun WpCover(
     dimensions: DpSize? = null,
     radius: Dp? = null,
     lifted: Boolean = false,
+    /** Move the cover art independently of the focus target during a navigation transition. */
+    motion: Modifier = Modifier,
     image: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val m = wp.metrics
@@ -138,6 +146,7 @@ fun WpCover(
         modifier = modifier
             .semantics { contentDescription = title }
             .wpTap(i, onClick)
+            .then(motion)
             .width(width.dp)
             .height(height.dp)
             .then(if (lifted) Modifier.shadow((width * 0.08f).coerceAtMost(40f).dp, shape, ambientColor = Color.Black, spotColor = Color.Black) else Modifier)
@@ -147,6 +156,32 @@ fun WpCover(
     ) {
         WpText(title, titleSize, c.text2, Modifier.align(Alignment.BottomStart).padding(inset.dp).clearAndSetSemantics { }, book = true, maxLines = 5, lineHeight = 1.15f)
         if (image != null) Box(Modifier.fillMaxSize(), content = image)
+        if (onClick != null && !wp.a11y.solid) {
+            val shine by animateFloatAsState(when {
+                i.focused -> 1f
+                i.hovered -> 0.65f
+                else -> 0f
+            }, if (wp.reduceMotion) snap() else tween(Motion.FOCUS))
+            Canvas(Modifier.fillMaxSize()) {
+                val amount = shine
+                if (amount > 0f) drawRect(Brush.radialGradient(
+                    listOf(Color.White.copy(alpha = 0.26f * amount), Color.White.copy(alpha = 0f)),
+                    center = Offset(this.size.width * (0.12f + amount * 0.56f), -this.size.height * 0.24f),
+                    radius = this.size.width * 1.16f,
+                ))
+            }
+        }
+        // A thin crease and a reflected edge give a lifted cover the weight of a bound book.
+        if (lifted && width >= 90f && !wp.a11y.solid) {
+            val light = androidx.compose.ui.graphics.Color.White
+            val shade = androidx.compose.ui.graphics.Color.Black
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(
+                0f to shade.copy(alpha = 0.24f), 0.012f to light.copy(alpha = 0.18f),
+                0.028f to shade.copy(alpha = 0.03f), 0.042f to shade.copy(alpha = 0.18f),
+                0.054f to light.copy(alpha = 0.10f), 0.09f to light.copy(alpha = 0f),
+                0.985f to light.copy(alpha = 0f), 1f to shade.copy(alpha = 0.16f)
+            )).border(1.dp, light.copy(alpha = 0.12f), shape))
+        }
     }
 }
 

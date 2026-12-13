@@ -8,7 +8,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -50,7 +54,7 @@ internal class Catalog(
 
     /** Starts a sync for this reader unless one is running or the last finished within [freshSeconds]. */
     fun refresh(principal: String, key: String, libraries: Set<Int>, restricted: Boolean, freshSeconds: Long = 15 * 60) {
-        if (running[principal]?.isActive == true) return
+        if (!scope.isActive || running[principal]?.isActive == true) return
         val last = syncState(principal)
         val now = clock.instant().epochSecond
         // After an upgrade that reads books differently, the first request syncs at once rather than after the wait.
@@ -66,6 +70,8 @@ internal class Catalog(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // A transport can report an interrupted request as an ordinary I/O failure.
+                coroutineContext.ensureActive()
                 val reason = (e as? KavitaFailure)?.reason ?: e.javaClass.simpleName
                 log.warn("Catalog sync stopped: {}", reason)
                 // The last finished sync, if any, keeps answering; a failed one leaves it alone.
@@ -482,7 +488,10 @@ internal class Catalog(
 
     private fun update(principal: String, block: (Connection) -> Unit) = store.transaction { db -> block(db) }
 
-    override fun close() { scope.cancel() }
+    override fun close() {
+        // No background refresh may outlive its database or the Kavita client.
+        runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+    }
 
     companion object {
         /** Raised when the way books are read from Kavita changes, so the next sync reads every series again. */

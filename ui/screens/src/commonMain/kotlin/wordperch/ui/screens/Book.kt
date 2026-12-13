@@ -1,12 +1,21 @@
 package wordperch.ui.screens
 
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
-import androidx.compose.ui.unit.Dp
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import wordperch.ui.kit.LocalGlass
+import wordperch.ui.kit.rememberWpGlass
+import wordperch.ui.kit.wpGlassSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,6 +53,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import wordperch.client.DisplayBookDetail
@@ -67,9 +78,11 @@ fun BookScreen(model: AppModel, route: Route.Book) {
     val detail = rememberLoad(route.id, client) { if (model.isTv) client.displayDetail(route.id) else client.bookDetail(route.id) }
     Backdrop(model, route.id)
     when (val st = detail.state) {
-        Load.Loading -> Column(Modifier.fillMaxSize().padding(top = pageTop())) { Skeletons(4) }
+        Load.Loading -> LoadingBook(model, route)
         is Load.Failed -> Column(Modifier.fillMaxSize()) {
-            BackButton(model, Modifier.padding(start = wp.sizes.spaceMarginX.dp, top = 8.dp))
+            Box(Modifier.padding(start = wp.sizes.spaceMarginX.dp, top = 8.dp)) {
+                GlassCircle(WpIcons.chevronLeft, "Back", { model.back() })
+            }
             Failed(model, st, detail.retry, Modifier.fillMaxWidth())
         }
         is Load.Ready -> Box(Modifier.fillMaxSize()) {
@@ -80,6 +93,52 @@ fun BookScreen(model: AppModel, route: Route.Book) {
             }
             if (model.bookMenu == route.id) BookMenu(model, route.id, st.value.book.title, { model.bookMenu = null }, detail.refresh)
         }
+    }
+}
+
+private val phoneArt = DpSize(148.dp, 210.dp)
+private val phoneWideArt = DpSize(136.dp, 194.dp)
+private val tvArt = DpSize(360.dp, 512.dp)
+private fun tabletArt(narrow: Boolean) = if (narrow) DpSize(180.dp, 256.dp) else DpSize(264.dp, 375.dp)
+
+/** Give the moving artwork a target on the very first layout, even when the detail request
+ * takes longer than the transition. Only metadata needs to wait for the network. */
+@Composable
+private fun LoadingBook(model: AppModel, route: Route.Book) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val phone = wp.isPhone
+    val wide = phone && maxHeight < 540.dp && maxWidth > 520.dp
+    val narrow = maxWidth < 900.dp
+    val tv = wp.isTv
+    val art = when {
+        tv -> tvArt
+        wide -> phoneWideArt
+        phone -> phoneArt
+        else -> tabletArt(narrow)
+    }
+    val wideStart = maxOf(78.dp, (maxWidth - art.width - 354.dp) / 2)
+    val position = when {
+        tv -> Modifier.align(Alignment.TopEnd).padding(top = 96.dp, end = 210.dp)
+        wide -> Modifier.padding(start = wideStart, top = 16.dp)
+        phone -> Modifier.align(Alignment.TopCenter).padding(top = 22.dp)
+        else -> Modifier.align(Alignment.TopEnd).padding(top = 48.dp, end = 40.dp)
+    }
+    WpCover(route.title, position.bookMotion(model, route.id), dimensions = art,
+        radius = if (phone) 6.dp else 11.dp, lifted = true) { CoverArt(model, route.id) }
+    val text = when {
+        tv -> Modifier.padding(start = 90.dp, end = art.width + 272.dp, top = 96.dp)
+        wide -> Modifier.padding(start = wideStart + art.width + 24.dp, end = 28.dp, top = 28.dp)
+        phone -> Modifier.padding(horizontal = 20.dp).padding(top = art.height + 40.dp)
+        else -> Modifier.padding(start = 40.dp, end = art.width + 74.dp, top = 86.dp)
+    }
+    Column(text.fillMaxWidth(), horizontalAlignment = if (phone && !wide) Alignment.CenterHorizontally else Alignment.Start) {
+        if (route.title.isNotBlank()) WpText(route.title, when { tv -> 86f; wide -> 34f; phone -> 40f; else -> if (narrow) 43f else 66f },
+            wp.colors.text1, weight = FontWeight.Medium, book = true, maxLines = 2, lineHeight = 1f,
+            align = if (phone && !wide) TextAlign.Center else TextAlign.Start)
+        Spacer(Modifier.height(16.dp))
+        Skeletons(2)
+    }
+    if (!tv) Box(Modifier.padding(horizontal = if (phone) 16.dp else 40.dp, vertical = if (phone) 6.dp else 16.dp)) {
+        GlassCircle(WpIcons.chevronLeft, "Back to " + model.backLabel, { model.back() })
     }
 }
 
@@ -159,33 +218,10 @@ private fun progress(detail: DisplayBookDetail): String? {
     return listOfNotNull("${b.progressPercent}% read", left).joinToString(", ")
 }
 
-private fun resumeLabel(detail: DisplayBookDetail): String = when {
-    !detail.canRead -> "Can't open"
-    detail.book.progressPercent <= 0 -> "Start reading"
-    detail.book.chapter != null -> "Resume Chapter ${detail.book.chapter}"
-    else -> "Continue reading"
-}
-
-@Composable
-private fun BackButton(model: AppModel, modifier: Modifier = Modifier, label: String? = null) {
-    val c = wp.colors
-    val i = rememberInteraction()
-    if (label == null) {
-        Box(
-            modifier.semantics { contentDescription = "Back" }.wpTap(i, { model.back() }).size(40.dp).clip(CircleShape).background(c.control),
-            contentAlignment = Alignment.Center,
-        ) { WpIconView(WpIcons.chevronLeft, 22f, c.text1) }
-    } else {
-        Row(
-            modifier.semantics { contentDescription = "Back to $label" }.wpTap(i, { model.back() }).clip(CircleShape)
-                .background(if (i.focused) c.selected else Color.Transparent).padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            WpIconView(WpIcons.chevronLeft, 20f, c.text1)
-            WpText(label, 15f, c.text1, weight = FontWeight.Medium)
-        }
-    }
+private fun resumeLabel(model: AppModel, detail: DisplayBookDetail): String = when {
+    !detail.canRead -> "Can’t open"
+    detail.book.progressPercent <= 0 -> if (model.isTv) readLabel(model, detail.book) else "Start"
+    else -> if (model.isTv) readLabel(model, detail.book) else "Resume"
 }
 
 /** Notes in the whole book: the chapter counts cover all of them, the list only the latest. */
@@ -215,7 +251,7 @@ private fun BookSeriesStrip(model: AppModel, detail: DisplayBookDetail, modifier
     val tv = wp.isTv
     Column(modifier, verticalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 10.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = inset, end = inset), verticalAlignment = Alignment.CenterVertically) {
-            WpText("${series.name}, ${series.books.size} books", if (tv) 26f else 15f, wp.colors.text2, Modifier.weight(1f), weight = FontWeight.SemiBold, maxLines = 1)
+            WpText("${series.name}, " + if (series.books.size == 1) "1 book" else "${series.books.size} books", if (tv) 26f else 15f, wp.colors.text2, Modifier.weight(1f), weight = FontWeight.SemiBold, maxLines = 1)
             WpButton("See series", { model.open(Route.Shelf("series", series.id, series.name)) }, kind = ButtonKind.SECONDARY, compact = true)
         }
         BookStrip(model, series.books, numbered = true, current = detail.book.id, inset = inset)
@@ -255,50 +291,138 @@ private fun NotesCount(count: Int, color: Color) {
     }
 }
 
+/** Let the cover recede and hand off to a single-line title. Scroll never moves the back target. */
+@Composable
+private fun BookScroll(
+    model: AppModel, detail: DisplayBookDetail,
+    content: @Composable ColumnScope.(cover: Modifier, heading: Modifier, landscape: Boolean) -> Unit,
+) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val landscape = wp.isPhone && maxHeight < 540.dp && maxWidth > 520.dp
+    val scroll = rememberScrollState()
+    val phone = wp.isPhone
+    val still = wp.reduceMotion
+    val c = wp.colors
+    val glass = rememberWpGlass()
+    val density = LocalDensity.current
+    val titleY = with(density) { (when { landscape -> 32.dp; phone -> 250.dp; else -> 86.dp }).toPx() }
+    val fade = with(density) { 48.dp.toPx() }
+    var titleHeight by remember { mutableIntStateOf(0) }
+    val titleThreshold = (titleY + titleHeight - fade * 1.4f).coerceAtLeast(fade / 3)
+    val pastTitle by remember(scroll, titleThreshold) {
+        derivedStateOf { scroll.value > titleThreshold }
+    }
+    val cover = if (still) Modifier else Modifier.graphicsLayer {
+        val amount = (scroll.value / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f)
+        translationY = amount * size.height * 0.09f
+        scaleX = 1f - amount * 0.09f
+        scaleY = scaleX
+        alpha = 1f - amount * amount
+    }
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().wpGlassSource(glass).verticalScroll(scroll)
+            .padding(bottom = if (wp.isPhone) 30.dp else 48.dp)) {
+            content(cover, Modifier.onSizeChanged { titleHeight = it.height }, landscape)
+        }
+        CompositionLocalProvider(LocalGlass provides glass) {
+            Canvas(Modifier.fillMaxWidth().height(if (phone) 88.dp else 110.dp)) {
+                // Continue into the safe insets so the top edge doesn't stop at a camera cutout.
+                val bleed = 100.dp.toPx()
+                val opacity = (scroll.value / fade).coerceIn(0f, 1f)
+                if (opacity > 0f) drawRect(
+                    Brush.verticalGradient(0f to c.canvas, 0.47f to c.canvas.copy(alpha = 0.94f),
+                        1f to c.canvas.copy(alpha = 0f), endY = size.height),
+                    topLeft = androidx.compose.ui.geometry.Offset(-bleed, -bleed),
+                    size = androidx.compose.ui.geometry.Size(size.width + 2 * bleed, size.height + bleed),
+                    alpha = opacity,
+                )
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = if (phone) 16.dp else 40.dp, vertical = if (phone) 6.dp else 16.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GlassCircle(WpIcons.chevronLeft, "Back to " + model.backLabel, { model.back() })
+                WpText(detail.book.title, if (phone) 17f else 21f, c.text1,
+                    Modifier.weight(1f).clearAndSetSemantics { }.graphicsLayer {
+                        val shown = ((scroll.value - titleThreshold) / fade).coerceIn(0f, 1f)
+                        alpha = shown
+                        if (!still) translationY = (1f - shown) * 10.dp.toPx()
+                    }, weight = FontWeight.SemiBold, maxLines = 1, align = TextAlign.Center)
+                if (pastTitle) GlassCircle(WpIcons.ellipsis, "More", { model.bookMenu = detail.book.id })
+                else Spacer(Modifier.size(44.dp))
+            }
+        }
+    }
+}
+
 @Composable
 private fun PhoneBook(model: AppModel, detail: DisplayBookDetail, reload: () -> Unit) {
     val c = wp.colors
     val book = detail.book
     var tab by remember { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 48.dp)) {
-        Box(Modifier.fillMaxWidth().height(232.dp)) {
-            BackButton(model, Modifier.padding(start = 20.dp, top = 5.dp))
-            WpCover(book.title, Modifier.align(Alignment.TopCenter).padding(top = 22.dp), dimensions = DpSize(140.dp, 210.dp), radius = 6.dp, lifted = true) {
-                CoverArt(model, book.id)
+    BookScroll(model, detail) { artwork, headingSize, landscape ->
+        val first = beforeYouBegin(detail)
+        val metadata: @Composable () -> Unit = {
+            Column(horizontalAlignment = if (landscape) Alignment.Start else Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (first) WpText("Before you begin", 13f, c.text3, weight = FontWeight.SemiBold)
+                WpText(book.title, if (landscape) 34f else 40f, c.text1, headingSize.semantics { heading() },
+                    weight = FontWeight.Medium, book = true, maxLines = 2, lineHeight = 1f,
+                    letterSpacing = -1f, align = if (landscape) TextAlign.Start else TextAlign.Center)
+                (book.author ?: detail.about?.writers?.firstOrNull())?.let { WpText(it, 15f, c.textOnArt, weight = FontWeight.Medium, maxLines = 1) }
+                progress(detail)?.let { WpProgressLine(book.progressPercent / 100f, it, track = 80f, size = 13f, color = c.text3Soft) }
             }
         }
-        Column(Modifier.fillMaxWidth().padding(top = 18.dp, start = 20.dp, end = 20.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (beforeYouBegin(detail)) WpText("Before you begin", 13f, c.text3, weight = FontWeight.SemiBold)
-            WpText(book.title, 40f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Medium, book = true, maxLines = 2, lineHeight = 1f,
-                letterSpacing = -1f, align = TextAlign.Center)
-            (book.author ?: detail.about?.writers?.firstOrNull())?.let { WpText(it, 15f, c.textOnArt, weight = FontWeight.Medium, maxLines = 1) }
-            progress(detail)?.let { WpProgressLine(book.progressPercent / 100f, it, track = 80f, size = 13f, color = c.text3Soft) }
-        }
-        if (beforeYouBegin(detail)) BeforeYouBegin(detail, Modifier.fillMaxWidth().padding(top = 24.dp, start = 20.dp, end = 20.dp))
-        Row(Modifier.fillMaxWidth().padding(top = if (beforeYouBegin(detail)) 16.dp else 35.dp, start = 20.dp, end = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            WpButton(resumeLabel(detail), { model.open(Route.Reader(book.id, book.title)) }, Modifier.weight(1f), icon = WpIcons.play,
-                lifted = true, enabled = detail.canRead)
-            if (detail.canRead) WpIconButton(WpIcons.headphones, "Listen", { model.listen(book.id, book.title) })
-            WpIconButton(WpIcons.ellipsis, "More", { model.bookMenu = book.id })
-            if (book.progressPercent > 0 && detail.canRead) {
-                WpIconButton(WpIcons.rotateCcw, "Start over", { model.startOver(book.id, book.title, firstHref(detail)) })
+        val actions: @Composable (Modifier) -> Unit = { modifier ->
+            Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                WpButton(resumeLabel(model, detail), { model.open(Route.Reader(book.id, book.title)) },
+                    Modifier.weight(1f), icon = wayIcon(model, book), lifted = true, enabled = detail.canRead)
+                if (detail.canRead && ReadingWay.forBook(model, book.id) != "listen") {
+                    WpIconButton(WpIcons.headphones, "Listen", { model.listen(book.id, book.title) })
+                }
+                WpIconButton(WpIcons.ellipsis, "More", { model.bookMenu = book.id })
             }
         }
-        BookSeriesStrip(model, detail, Modifier.padding(top = 24.dp), inset = 20.dp)
-        Box(Modifier.padding(top = 20.dp, start = 20.dp)) { BookTabs(detail, tab, { tab = it }, details = true) }
-        Column(Modifier.padding(top = 18.dp, start = 20.dp, end = 20.dp)) {
-            when (tab) {
-                0 -> window(detail).ifEmpty { NoChapters(); emptyList() }.forEach { s -> ChapterRow(model, detail, s) }
-                1 -> BookNotes(detail)
-                else -> AboutText(detail)
+        if (tab != 0) {
+            Row(Modifier.fillMaxWidth().padding(start = 76.dp, top = 10.dp, end = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                WpCover(book.title, artwork.bookMotion(model, book.id), dimensions = DpSize(38.dp, 54.dp),
+                    radius = 4.dp, onClick = { tab = 0 }) { CoverArt(model, book.id) }
+                WpText(book.title, 20f, c.text1, headingSize.weight(1f), book = true, maxLines = 2)
+                WpIconButton(WpIcons.ellipsis, "More", { model.bookMenu = book.id })
+            }
+        } else if (landscape) {
+            Row(Modifier.fillMaxWidth().padding(start = 78.dp, end = 28.dp, top = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally)) {
+                WpCover(book.title, artwork.bookMotion(model, book.id), dimensions = phoneWideArt,
+                    radius = 6.dp, lifted = true) { CoverArt(model, book.id) }
+                Column(Modifier.widthIn(max = 430.dp).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    metadata()
+                    actions(Modifier.widthIn(max = 380.dp).fillMaxWidth())
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxWidth().padding(top = 22.dp, start = 20.dp, end = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                WpCover(book.title, artwork.bookMotion(model, book.id), dimensions = phoneArt,
+                    radius = 6.dp, lifted = true) { CoverArt(model, book.id) }
+                metadata()
             }
         }
-        PluginSlot(model, "book_detail", book.id, Modifier.padding(20.dp).widthIn(max = 720.dp))
+        if (first && tab == 0) BeforeYouBegin(detail, Modifier.fillMaxWidth().padding(top = 24.dp, start = 20.dp, end = 20.dp))
+        if (!landscape && tab == 0) actions(Modifier.fillMaxWidth().padding(top = if (first) 16.dp else 24.dp, start = 20.dp, end = 20.dp))
+        model.coverPositions.Sections(book.id) {
+            if (tab == 0) BookSeriesStrip(model, detail, Modifier.padding(top = 24.dp), inset = 20.dp)
+            Box(Modifier.padding(top = 20.dp, start = 20.dp)) { BookTabs(detail, tab, { tab = it }, details = true) }
+            Column(Modifier.padding(top = 18.dp, start = 20.dp, end = 20.dp)) {
+                when (tab) {
+                    0 -> window(detail).ifEmpty { NoChapters(); emptyList() }.forEach { s -> ChapterRow(model, detail, s) }
+                    1 -> BookNotes(model, detail)
+                    else -> AboutText(detail)
+                }
+            }
+            PluginSlot(model, "book_detail", book.id, Modifier.padding(20.dp).widthIn(max = 720.dp))
+        }
     }
 }
 
-private fun firstHref(detail: DisplayBookDetail) = detail.sections.firstOrNull { it.chapter != null }?.href ?: detail.sections.firstOrNull()?.href
 
 @Composable
 private fun ChapterRow(model: AppModel, detail: DisplayBookDetail, s: SectionInfo) {
@@ -321,12 +445,12 @@ private fun ChapterRow(model: AppModel, detail: DisplayBookDetail, s: SectionInf
 }
 
 @Composable
-private fun BookNotes(detail: DisplayBookDetail) {
+private fun BookNotes(model: AppModel, detail: DisplayBookDetail) {
     if (detail.notes.isEmpty()) {
         WpText("Notes you keep while reading this book gather here.", if (wp.isTv) 24f else 15f, wp.colors.text3)
         return
     }
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { detail.notes.forEach { NoteQuote(it, Modifier.widthIn(max = 760.dp)) } }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { detail.notes.forEach { NoteQuote(it, Modifier.widthIn(max = 760.dp), passageOf(model, it)) } }
 }
 
 @Composable
@@ -369,40 +493,43 @@ private fun TabletBook(model: AppModel, detail: DisplayBookDetail, reload: () ->
     val c = wp.colors
     val book = detail.book
     var tab by remember { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 48.dp)) {
-        Box(Modifier.fillMaxWidth().height(466.dp)) {
-            BackButton(model, Modifier.padding(start = 40.dp, top = 16.dp), label = model.backLabel)
-            WpCover(book.title, Modifier.align(Alignment.TopEnd).padding(top = 48.dp, end = 40.dp), dimensions = DpSize(250.dp, 375.dp), radius = 11.dp,
+    BookScroll(model, detail) { artwork, headingSize, _ ->
+        BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 432.dp)) {
+            val narrow = maxWidth < 900.dp
+            val cover = tabletArt(narrow)
+            WpCover(book.title, Modifier.align(Alignment.TopEnd).padding(top = 48.dp, end = 40.dp).then(artwork).bookMotion(model, book.id), dimensions = cover, radius = 11.dp,
                 lifted = true) { CoverArt(model, book.id) }
-            Column(Modifier.padding(start = 40.dp, top = 78.dp).width(600.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(start = 40.dp, top = 86.dp, end = cover.width + 74.dp).widthIn(max = 670.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (beforeYouBegin(detail)) WpText("Before you begin", 14f, c.text3, weight = FontWeight.SemiBold)
-                WpText(book.title, 66f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Medium, book = true, maxLines = 2, lineHeight = 1f,
+                WpText(book.title, if (narrow) 43f else 66f, c.text1, headingSize.semantics { heading() }, weight = FontWeight.Medium, book = true, maxLines = 2, lineHeight = 1f,
                     letterSpacing = -2f)
                 byline(detail)?.let { WpText(it, 19f, c.text1, weight = FontWeight.Medium, maxLines = 1) }
                 facts(detail)?.let { WpText(it, 15f, c.text3Soft, maxLines = 1) }
-                detail.about?.summary?.let { WpText(it, 16f, c.textOnArt, Modifier.width(520.dp), maxLines = if (beforeYouBegin(detail)) 3 else 4, lineHeight = 1.5f) }
+                if (tab != 2) detail.about?.summary?.let { WpText(it, 16f, c.textOnArt, Modifier.width(520.dp), maxLines = if (beforeYouBegin(detail)) 3 else 4, lineHeight = 1.5f) }
                 if (beforeYouBegin(detail)) BeforeYouBegin(detail, Modifier.padding(top = 4.dp), compact = true)
-                Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton(resumeLabel(detail), { model.open(Route.Reader(book.id, book.title)) }, icon = WpIcons.play, lifted = true, enabled = detail.canRead)
-                    if (detail.canRead) WpButton("Listen", { model.listen(book.id, book.title) }, kind = ButtonKind.SECONDARY, icon = WpIcons.headphones)
-                    if (book.progressPercent > 0 && detail.canRead) {
-                        WpButton("Start over", { model.startOver(book.id, book.title, firstHref(detail)) }, kind = ButtonKind.SECONDARY, icon = WpIcons.rotateCcw)
-                    }
+                androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    WpButton(if (narrow || !detail.canRead) resumeLabel(model, detail) else readLabel(model, book),
+                        { model.open(Route.Reader(book.id, book.title)) }, icon = wayIcon(model, book), lifted = true, enabled = detail.canRead)
+                    if (detail.canRead && ReadingWay.forBook(model, book.id) != "listen")
+                        WpIconButton(WpIcons.headphones, "Listen", { model.listen(book.id, book.title) })
                     WpIconButton(WpIcons.ellipsis, "More", { model.bookMenu = book.id })
                 }
                 progress(detail)?.let { WpProgressLine(book.progressPercent / 100f, it, track = 110f, gap = 12f, size = 13f, color = c.text3Soft) }
             }
         }
-        BookSeriesStrip(model, detail, Modifier.padding(top = 28.dp), inset = 40.dp)
-        Box(Modifier.padding(top = 32.dp, start = 40.dp)) { BookTabs(detail, tab, { tab = it }, details = true) }
-        Box(Modifier.padding(top = 22.dp)) {
-            when (tab) {
-                0 -> ChapterCards(model, detail)
-                1 -> Box(Modifier.padding(horizontal = 40.dp)) { BookNotes(detail) }
-                else -> Box(Modifier.padding(horizontal = 40.dp)) { AboutText(detail) }
+        model.coverPositions.Sections(book.id) {
+            if (tab == 0) BookSeriesStrip(model, detail, Modifier.padding(top = 28.dp), inset = 40.dp)
+            Box(Modifier.padding(top = 32.dp, start = 40.dp)) { BookTabs(detail, tab, { tab = it }, details = true) }
+            Box(Modifier.padding(top = 22.dp)) {
+                when (tab) {
+                    0 -> ChapterCards(model, detail)
+                    1 -> Box(Modifier.padding(horizontal = 40.dp)) { BookNotes(model, detail) }
+                    else -> Box(Modifier.padding(horizontal = 40.dp)) { AboutText(detail) }
+                }
             }
+            PluginSlot(model, "book_detail", book.id, Modifier.padding(40.dp).widthIn(max = 720.dp))
         }
-        PluginSlot(model, "book_detail", book.id, Modifier.padding(40.dp).widthIn(max = 720.dp))
     }
 }
 
@@ -477,11 +604,11 @@ private fun TvBook(model: AppModel, detail: DisplayBookDetail, reload: () -> Uni
     val spec = remember(density) { with(density) { TvScrollSpec(60.dp.toPx(), 60.dp.toPx()) } }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 60.dp)) {
-        Box(Modifier.fillMaxWidth().height(690.dp)) {
-            WpCover(book.title, Modifier.align(Alignment.TopEnd).padding(top = 96.dp, end = 210.dp), dimensions = DpSize(360.dp, 512.dp), radius = 10.dp,
+        Box(Modifier.fillMaxWidth().heightIn(min = 690.dp)) {
+            WpCover(book.title, Modifier.align(Alignment.TopEnd).padding(top = 96.dp, end = 210.dp).bookMotion(model, book.id), dimensions = tvArt, radius = 10.dp,
                 lifted = true) { CoverArt(model, book.id) }
             Column(Modifier.padding(start = 90.dp, top = 96.dp).width(1100.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                WpText(book.title, 120f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold, book = true, maxLines = 1, lineHeight = 1f,
+                WpText(book.title, if (book.title.length > 20) 86f else 112f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold, book = true, maxLines = 2, lineHeight = 1f,
                     letterSpacing = -2f)
                 byline(detail)?.let { WpText(it, 30f, c.textOnArt, weight = FontWeight.Medium, maxLines = 1) }
                 facts(detail)?.let { WpText(it, 24f, c.text3, maxLines = 1) }
@@ -489,10 +616,9 @@ private fun TvBook(model: AppModel, detail: DisplayBookDetail, reload: () -> Uni
                 if (beforeYouBegin(detail)) BeforeYouBegin(detail, Modifier.padding(top = 4.dp), compact = true)
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     if (detail.canRead) {
-                        WpButton(resumeLabel(detail), { model.open(Route.Reader(book.id, book.title)) }, Modifier.focusRequester(focus), icon = WpIcons.play, lifted = true)
-                        WpButton("Listen", { model.listen(book.id, book.title) }, kind = ButtonKind.SECONDARY, icon = WpIcons.headphones)
-                        if (book.progressPercent > 0) WpButton("Start over", { model.startOver(book.id, book.title, firstHref(detail)) }, kind = ButtonKind.SECONDARY,
-                            icon = WpIcons.rotateCcw)
+                        WpButton(resumeLabel(model, detail), { model.open(Route.Reader(book.id, book.title)) }, Modifier.focusRequester(focus), icon = wayIcon(model, book), lifted = true)
+                        if (ReadingWay.forBook(model, book.id) != "listen")
+                            WpButton("Listen", { model.listen(book.id, book.title) }, kind = ButtonKind.SECONDARY, icon = WpIcons.headphones)
                         WpButton("More", { model.bookMenu = book.id }, kind = ButtonKind.SECONDARY, icon = WpIcons.ellipsis)
                     } else {
                         WpText("Your library account can't open books for reading. Ask the owner to allow downloads.", 24f, c.text3)
@@ -501,27 +627,29 @@ private fun TvBook(model: AppModel, detail: DisplayBookDetail, reload: () -> Uni
                 progress(detail)?.let { WpProgressLine(book.progressPercent / 100f, it, track = 220f, gap = 16f, size = 24f, color = c.text3) }
             }
         }
-        Column(Modifier.padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            BookSeriesStrip(model, detail, inset = 90.dp)
-            Row(Modifier.padding(start = 90.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TvSection("Chapters", chapterCount(detail), tab == 0) { tab = 0 }
-                TvSection("Notebook", noteCount(detail), tab == 1) { tab = 1 }
-                if (detail.enrichments.isNotEmpty()) TvSection("Book guide", detail.enrichments.size, tab == 2) { tab = 2 }
-            }
-            when (tab) {
-                0 -> ChapterCards(model, detail)
-                1 -> Box(Modifier.padding(horizontal = 90.dp)) { BookNotes(detail) }
-                else -> LazyRow(contentPadding = PaddingValues(horizontal = 90.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                    items(detail.enrichments) { item ->
-                        WpCard(Modifier.width(520.dp), label = item.category) {
-                            WpText(item.title, 26f, c.text1, weight = FontWeight.SemiBold, maxLines = 2)
-                            WpText(item.valueText, 26f, c.text2, book = true, maxLines = 6, lineHeight = 1.4f)
+        model.coverPositions.Sections(book.id) {
+            Column(Modifier.padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                BookSeriesStrip(model, detail, inset = 90.dp)
+                Row(Modifier.padding(start = 90.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TvSection("Chapters", chapterCount(detail), tab == 0) { tab = 0 }
+                    TvSection("Notebook", noteCount(detail), tab == 1) { tab = 1 }
+                    if (detail.enrichments.isNotEmpty()) TvSection("Book guide", detail.enrichments.size, tab == 2) { tab = 2 }
+                }
+                when (tab) {
+                    0 -> ChapterCards(model, detail)
+                    1 -> Box(Modifier.padding(horizontal = 90.dp)) { BookNotes(model, detail) }
+                    else -> LazyRow(contentPadding = PaddingValues(horizontal = 90.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                        items(detail.enrichments) { item ->
+                            WpCard(Modifier.width(520.dp), label = item.category) {
+                                WpText(item.title, 26f, c.text1, weight = FontWeight.SemiBold, maxLines = 2)
+                                WpText(item.valueText, 26f, c.text2, book = true, maxLines = 6, lineHeight = 1.4f)
+                            }
                         }
                     }
                 }
             }
+            PluginSlot(model, "book_detail", book.id, Modifier.padding(90.dp).width(880.dp))
         }
-        PluginSlot(model, "book_detail", book.id, Modifier.padding(90.dp).width(880.dp))
     }
     }
 }
@@ -543,7 +671,7 @@ private fun TvSection(label: String, count: Int?, selected: Boolean, onClick: ()
     }
 }
 
-/** Opens the reader at the reader's place with Listen already playing. */
+/** Opens the reader at the reader's place in Listen, ready for Play. */
 private fun AppModel.listen(id: String, title: String) {
     tourPanel = "listen"
     open(Route.Reader(id, title))

@@ -1,5 +1,11 @@
 package wordperch.server.library
 
+import wordperch.study.*
+import wordperch.server.intelligence.RuntimeBroker
+import wordperch.intelligence.HighlightPractice
+import wordperch.server.intelligence.StudyOperations
+import wordperch.server.intelligence.StudyPlan
+import wordperch.server.intelligence.staleStudy
 import wordperch.server.assistant.*
 import wordperch.server.content.*
 import wordperch.server.display.*
@@ -77,6 +83,7 @@ internal class Library(
     private val pageSize: Int = 30,
     private val clock: Clock = Clock.systemUTC(),
     trust: SSLContext? = null,
+    private val comparisons: Boolean = false,
 ) : AutoCloseable {
     private val connection = source.id
     private val kavita = Kavita(base, trust)
@@ -947,10 +954,39 @@ internal class Library(
                     it.executeQuery().use { rows ->
                         if (!rows.next()) throw ReaderFailure("sign_in_required")
                         val device = DisplayDevice(rows.getString(1), rows.getString(2), rows.getLong(3))
-                        val grant = Grant(rows.getString(4), rows.getInt(5), rows.getString(6), rows.getBytes(7), null, rows.getString(8))
+                        val grant = Grant(rows.getString(4), rows.getInt(5), rows.getString(6), rows.getBytes(7), null, rows.getString(8), verifier(token))
                         device to grant
                     }
                 }
+            }
+        }
+    }
+
+    suspend fun gradeCard(token: String?, display: Boolean, input: CardGrade, expectedOwner: String? = null): CardReview {
+        val pairing = if (display) displayGrant(token) else null
+        val who = pairing?.second ?: grant(token)
+        if (expectedOwner != null && expectedOwner != (pairing?.first?.id ?: who.id))
+            throw ReaderFailure("checkpoint_reader_changed")
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, who)) throw ReaderFailure("sign_in_required")
+                CardReviews.apply(db, who.id, input, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    /** Read notes without reloading Kavita or preparing an edition. Tie-break on id when edits share a second. */
+    suspend fun notebook(token: String?, display: Boolean, before: String?, afterId: String?): NotebookPage {
+        val who = if (display) displayGrant(token).second else grant(token)
+        val until = before?.toLongOrNull() ?: Long.MAX_VALUE
+        if ((before == null) != (afterId == null) || (before != null && before.toLongOrNull() == null) ||
+            afterId != null && afterId.length !in 1..256) throw ReaderFailure("invalid_catalog_query")
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, who)) throw ReaderFailure("sign_in_required")
+                val rows = loadDisplayNotes(db, who.id, 61, until, afterId.orEmpty(), full = true, now = clock.instant().epochSecond)
+                NotebookPage(rows.take(60), rows.size > 60,
+                    if (!display && before == null) wordperch.server.assistant.ReadingUi.forms else emptyMap())
             }
         }
     }
@@ -1078,7 +1114,8 @@ internal class Library(
                     presentation = presentation,
                     reading = reading.filter { it.id != featured?.id },
                     upNext = upNext.filter { it.id != featured?.id },
-                    catchUp = catchUp,
+                    catchUp = catchUp + listOfNotNull(CardReviews.dueCount(db, grant.id, clock.instant().epochSecond)
+                        .takeIf { it > 0 }?.let { DisplayCatchUp("cards", if (it == 1) "1 card due" else "$it cards due", "Review flashcards") }),
                     passage = featured?.let { summaries[it.id] }?.takeIf { it.hasCheckpoint && it.sectionHref == featured.sectionHref }?.let { s ->
                         passageAt(db, s.editionId, s.sectionHref!!, s.offset)?.let { DisplayPassage(it, s.position?.chapter) }
                     },
@@ -1152,7 +1189,7 @@ internal class Library(
         return withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db ->
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
-                ReaderNotes(ReaderNoteStore.forBook(db, grant.id, id))
+                ReaderNotes(ReaderNoteStore.forBook(db, grant.id, id), wordperch.server.assistant.ReadingUi.forms)
             }
         }
     }
@@ -1164,9 +1201,11 @@ internal class Library(
             it.setString(1, edition); it.setString(2, href); it.executeQuery().use { r -> if (r.next()) r.getString(1).orEmpty().length else null }
         }
 
-    suspend fun addNote(token: String?, id: String, input: ReaderNoteInput, display: Boolean = false): ReaderNote {
+    suspend fun addNote(token: String?, id: String, input: ReaderNoteInput, display: Boolean = false,
+                        expectedReader: String? = null): ReaderNote {
         ReaderNoteStore.validate(input)
         val grant = if (display) displayGrant(token).second else grant(token)
+        if (expectedReader != null && expectedReader != grant.id) throw ReaderFailure("checkpoint_reader_changed")
         withBook(grant, id) { _, _, _, _ -> }
         val edition = withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db -> loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId }
@@ -1267,8 +1306,9 @@ internal class Library(
         }
     }
 
-    suspend fun changeNote(token: String?, note: String, change: ReaderNoteChange): ReaderNote {
+    suspend fun changeNote(token: String?, note: String, change: ReaderNoteChange, expectedReader: String? = null): ReaderNote {
         val grant = grant(token)
+        if (expectedReader != null && expectedReader != grant.id) throw ReaderFailure("checkpoint_reader_changed")
         return withContext(Dispatchers.IO) {
             store.transaction { db ->
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
@@ -1335,13 +1375,48 @@ internal class Library(
         }
     }
 
-    suspend fun deleteNote(token: String?, note: String) {
+    suspend fun deleteNote(token: String?, note: String, expectedReader: String? = null) {
         val grant = grant(token)
+        if (expectedReader != null && expectedReader != grant.id) throw ReaderFailure("checkpoint_reader_changed")
         withContext(Dispatchers.IO) {
             store.transaction { db ->
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
                 ReaderNoteStore.delete(db, grant.id, note)
             }
+        }
+    }
+
+    private val voiceBookmarks = VoiceBookmarks(sharedBoot)
+
+    private suspend fun <T> withVoiceBook(token: String?, book: String, action: (Connection, Grant, Long) -> T): T {
+        val grant = grant(token)
+        withBook(grant, book) { _, _, _, account ->
+            if (!account.canDownload()) throw ReaderFailure("book_not_found")
+        }
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                action(db, grant, clock.instant().epochSecond)
+            }
+        }
+    }
+
+    suspend fun prepareVoiceBookmark(token: String?, book: String, start: VoiceBookmarkStart) =
+        withVoiceBook(token, book) { db, grant, now ->
+            if (start.readerId != grant.id) throw ReaderFailure("checkpoint_reader_changed")
+            voiceBookmarks.prepare(db, grant.id, grant.session, book, now)
+        }
+
+    suspend fun voiceBookmarkResult(token: String?, book: String, turn: VoiceBookmarkGrant, commit: Boolean) =
+        withVoiceBook(token, book) { db, grant, now ->
+            voiceBookmarks.result(db, grant.id, grant.session, book, turn.operationId, now, commit)
+        }
+
+    suspend fun cancelVoiceBookmark(token: String?, book: String, turn: VoiceBookmarkGrant) {
+        // Cancellation does not depend on a healthy upstream.
+        val grant = grant(token)
+        withContext(Dispatchers.IO) {
+            store.transaction { db -> voiceBookmarks.cancel(db, grant.id, grant.session, book, turn.operationId) }
         }
     }
 
@@ -1787,18 +1862,118 @@ internal class Library(
 
     /** Ask about one book, from a reader's own session. */
     suspend fun askForReader(token: String?, id: String, input: wordperch.server.assistant.AskRequest,
-                             provider: wordperch.server.providers.LocalReadingProvider?): wordperch.server.assistant.AskAnswer =
+                             provider: List<LocalReadingProvider>): wordperch.server.assistant.AskAnswer =
         ask(grant(token), id, input, provider)
 
     /** Ask about one book from a paired TV, for the reader it belongs to. */
     suspend fun askForDisplay(token: String?, id: String, input: wordperch.server.assistant.AskRequest,
-                              provider: wordperch.server.providers.LocalReadingProvider?): wordperch.server.assistant.AskAnswer =
+                              provider: List<LocalReadingProvider>): wordperch.server.assistant.AskAnswer =
         ask(displayGrant(token).second, id, input, provider)
 
+    private suspend fun modelChoice(grant: Grant, book: String, task: String, provider: List<LocalReadingProvider>,
+                                    requested: String? = null) = withContext(Dispatchers.IO) {
+        store.dataSource.connection.use { db ->
+            if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+            Intelligence.resolve(db, grant.id, book, task, provider, requested)
+        }
+    }
+
+    private fun requireChoice(db: Connection, grant: Grant, book: String, choice: LocalChoice?) {
+        if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+        if (choice != null) Intelligence.check(db, grant.id, book, choice)
+    }
+
+    /** Save the result and settle its receipt together under a fresh library access check. */
+    private class Publication<T>(val edition: String, val save: (Connection, T) -> Unit)
+
+    // Check at the actual dispatch boundary, after waiting for admission and verifying the digest.
+    // Never hold a transaction across inference. A cancelled operation cannot publish a late reply.
+    private suspend fun <T> runLocal(
+        grant: Grant, book: String, task: String, choice: LocalChoice,
+        evidence: (Connection) -> Unit, operationId: String? = null,
+        ticket: StudyOperations.Ticket? = null,
+        publication: Publication<T>? = null,
+        generate: suspend (LocalReadingProvider, suspend () -> Unit) -> T,
+    ): T {
+        check(ticket == null || publication == null)
+        val operation = operationId ?: java.util.UUID.randomUUID().toString()
+        if (!uuidFormat.matches(operation)) throw ReaderFailure("invalid_question")
+        var state = "failed"
+        var started = false
+        var committed = false
+        try {
+            val result = generate(choice.provider) {
+                withBook(grant, book) { _, _, _, account ->
+                    if (publication != null && !account.canDownload()) throw ReaderFailure("download_denied")
+                }
+                withContext(Dispatchers.IO) {
+                    store.transaction { db ->
+                        requireChoice(db, grant, book, choice)
+                        evidence(db)
+                        Intelligence.record(db, grant.id, book, task, choice.provider.model, clock.instant().epochSecond, operation)
+                    }
+                    started = true
+                    ticket?.dispatched = true
+                }
+            }
+            if (publication != null) {
+                withEdition(grant, publication.edition) { db, _ ->
+                    requireChoice(db, grant, book, choice)
+                    evidence(db)
+                    publication.save(db, result)
+                    if (!Intelligence.settle(db, grant.id, operation, "completed", clock.instant().epochSecond))
+                        throw ReaderFailure("intelligence_conflict")
+                }
+                committed = true
+            } else withContext(Dispatchers.IO) {
+                store.dataSource.connection.use { db ->
+                    requireChoice(db, grant, book, choice)
+                    evidence(db)
+                }
+            }
+            state = "completed"
+            return result
+        } catch (failure: ReaderFailure) {
+            state = when (failure.reason) {
+                "local_provider_unavailable", "provider_outcome_unknown" -> "unknown"
+                "study_job_fenced", "metadata_job_fenced", "study_schedule_grant_required",
+                "provider_grant_required", "curator_grant_required" -> "cancelled"
+                else -> "failed"
+            }
+            throw failure
+        } catch (e: CancellationException) {
+            state = "cancelled"
+            throw e
+        } finally {
+            if (started && !committed && ticket == null) withContext(NonCancellable + Dispatchers.IO) {
+                store.transaction { db -> Intelligence.settle(db, grant.id, operation, state, clock.instant().epochSecond) }
+            }
+        }
+    }
+
+    private fun checkScope(db: Connection, grant: Grant, book: String, expected: AskScope, note: String? = null) {
+        val edition = loadEditionSummaries(db, grant.id, listOf(book))[book]?.editionId ?: throw ReaderFailure("invalid_question")
+        val now = askScope(db, grant.id, edition, book, confirmedReach(db, grant.id, edition).place())
+        if (now.passages != expected.passages || now.upTo != expected.upTo ||
+            note != null && now.notes.find { it.id == note } != expected.notes.find { it.id == note })
+            throw ReaderFailure("invalid_question")
+    }
+
+    private fun writer(grant: Grant, book: String, task: String, choice: LocalChoice?, scope: AskScope, note: String? = null, operation: String? = null):
+        (suspend (AskBrief) -> AskDraft?)? = choice?.let {
+        { brief ->
+            runLocal(grant, book, task, it, { db -> checkScope(db, grant, book, scope, note) }, operation) { p, authorize ->
+                val excerpts = if (note == null) brief.excerpts else brief.excerpts.take(1)
+                p.answer(AskBrief(brief.question, brief.previous, excerpts), authorize)
+            }
+        }
+    }
+
     private suspend fun ask(grant: Grant, id: String, input: wordperch.server.assistant.AskRequest,
-                            provider: wordperch.server.providers.LocalReadingProvider?): wordperch.server.assistant.AskAnswer {
+                            provider: List<LocalReadingProvider>): wordperch.server.assistant.AskAnswer {
         val question = input.question.trim()
         val previous = input.previous?.trim()?.takeIf { it.isNotEmpty() }
+        if (input.noteId != null && input.noteId.length !in 1..256) throw ReaderFailure("invalid_question")
         if (question.length !in 2..300 || question.any(Char::isISOControl) ||
             (previous != null && (previous.length > 300 || previous.any(Char::isISOControl)))) throw ReaderFailure("invalid_question")
         val title = withBook(grant, id) { _, row, _, _ -> row.name }
@@ -1812,21 +1987,445 @@ internal class Library(
             }
         }
         // A question for a table, a glossary, a chart or a quiz gets that built view; it's made from the book alone.
-        val parts = withContext(Dispatchers.Default) { wordperch.server.assistant.builtParts(question, scope) }
-        val answer = (if (parts.isNotEmpty()) {
+        val parts = if (input.noteId == null) withContext(Dispatchers.Default) {
+            wordperch.server.assistant.builtParts(question, scope)
+        } else emptyList()
+        val task = if (input.noteId != null) "explain" else "ask"
+        val choice = if (parts.isEmpty()) modelChoice(grant, id, task, provider, input.choice) else null
+        val write = writer(grant, id, task, choice, scope, input.noteId, input.operationId)
+        val answer = (if (input.noteId != null) {
+            wordperch.server.assistant.explainNote(scope, input.noteId, question, write)
+        } else if (parts.isNotEmpty()) {
             val text = wordperch.server.assistant.answerQuestion(scope, question, previous, null)
             if (text.empty != null) wordperch.server.assistant.AskAnswer(question, upTo = scope.upTo, title = parts.first().title)
             else text
-        } else wordperch.server.assistant.answerQuestion(scope, question, previous, provider?.let { p -> { brief -> p.answer(brief) } }))
+        } else wordperch.server.assistant.answerQuestion(scope, question, previous, write))
             .copy(bookTitle = title, parts = parts)
+        if (choice != null) withBook(grant, id) { _, _, _, _ -> Unit }
         // Ask history keeps the question and how far the answer could read, for Your data and the AI log.
         withContext(Dispatchers.IO) {
-            store.transaction { db -> ReaderAccountStore.recordAsk(db, grant.id, id, question, answer.upTo, clock.instant().epochSecond) }
+            store.transaction { db ->
+                requireChoice(db, grant, id, choice)
+                checkScope(db, grant, id, scope, input.noteId)
+                ReaderAccountStore.recordAsk(db, grant.id, id, question, answer.upTo, clock.instant().epochSecond)
+            }
         }
         return answer
     }
 
     /** The reader's scope in one book: what they've read, for Ask, X-Ray and Define. */
+    // No account text in the cache key. Include the exact evidence, edition, user, model and requested lens.
+    private class CachedStudy(val reader: String, val book: String, val draft: StudyDraft)
+    private val studyCache = object : LinkedHashMap<String, CachedStudy>(24, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedStudy>?) = size > 48
+    }
+
+    private fun clearStudyMemory(reader: String, book: String? = null): List<String> {
+        val removed = studyOperations.invalidate(reader, book)
+        synchronized(studyCache) {
+            studyCache.values.removeIf { it.reader == reader && (book == null || book == it.book) }
+        }
+        return removed
+    }
+
+    private val studyOperations = StudyOperations(clock)
+
+    private fun Grant.studySession() = studyOperations.seal(id, if (displayVerifier == null) "reader" else "display",
+        Base64.getEncoder().encodeToString(requireNotNull(displayVerifier ?: sessionVerifier)))
+
+    suspend fun prepareStudy(token: String?, display: Boolean, id: String, input: StudyRequest,
+                             providers: List<LocalReadingProvider>, broker: RuntimeBroker? = null): PreparedStudy {
+        if (!uuidFormat.matches(input.operationId.orEmpty()) || input.mode !in setOf("quiz", "explain", "recap") ||
+            input.session != null || input.picks.isNotEmpty() || input.index != 0 || input.choice.orEmpty().length > 256)
+            throw ReaderFailure("invalid_question")
+        val grant = if (display) displayGrant(token).second else grant(token)
+        val plan = planStudy(grant, id, input, providers, broker)
+        return studyOperations.prepare(grant.id, grant.studySession(), id, input, plan)
+    }
+
+    suspend fun studyOperation(token: String?, display: Boolean, id: String, cancel: Boolean): StudyOperation? =
+        account(token, display) { _, g -> g.id to g.studySession() }.let { (reader, session) ->
+            studyOperations.lookup(reader, session, id)?.status(cancel)
+        }
+
+    suspend fun saveParagraph(token: String?, display: Boolean, id: String, input: StudySave): SavedParagraph {
+        if (!uuidFormat.matches(input.operationId)) staleStudy()
+        val grant = if (display) displayGrant(token).second else grant(token)
+        val ticket = studyOperations.lookup(grant.id, grant.studySession(), input.operationId, id) ?: staleStudy()
+        val page = ticket.completed()
+        withBook(grant, id) { _, _, _, _ -> Unit }
+        return withContext(Dispatchers.IO) {
+            ticket.save(input) { previous ->
+                store.transaction { db ->
+                    requireChoice(db, grant, id, ticket.choice)
+                    val edition = loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId ?: staleStudy()
+                    if (edition != ticket.edition) staleStudy()
+                    val reading = askScope(db, grant.id, edition, id, confirmedReach(db, grant.id, edition).place())
+                    if (!page.authorized(reading)) staleStudy()
+                    if (ticket.companionChoice != null &&
+                        verifiedHighlight(db, grant, id, edition, ticket.request).second != ticket.proof) staleStudy()
+                    saveStudyParagraph(db, grant.id, id, edition, page, input, previous, clock.instant().epochSecond)
+                }
+            }
+        }
+    }
+
+    private suspend fun studyTicket(token: String?, display: Boolean, id: String, run: StudyRun): Pair<Grant, StudyOperations.Ticket> {
+        if (!uuidFormat.matches(run.operationId) || !uuidFormat.matches(run.preparationId)) staleStudy()
+        val grant = if (display) displayGrant(token).second else grant(token)
+        val ticket = studyOperations.lookup(grant.id, grant.studySession(), run.operationId, id, run.preparationId)
+            ?: staleStudy()
+        ticket.ensureLive()
+        return grant to ticket
+    }
+
+    /** Reading a citation must never join a running request, start a provider or renew a ticket. */
+    suspend fun restoreStudy(token: String?, display: Boolean, id: String, run: StudyRun,
+                             providers: List<LocalReadingProvider>, broker: RuntimeBroker? = null): StudyPage {
+        val (grant, ticket) = studyTicket(token, display, id, run)
+        val page = ticket.completed()
+        if (page.preparing || page.mode != ticket.request.mode) staleStudy()
+        if (page.mode == "quiz" && page.session != null) {
+            // A quiz can advance on another device. Restore the authoritative
+            // grades without running a recipe, resuming a different quiz or
+            // changing the normal replay fence for a completed operation.
+            val current = recheckStudy(grant, ticket, page, reviewQuiz = true)
+            ticket.ensureLive()
+            return current
+        }
+        if (page.mode !in setOf("explain", "recap")) staleStudy()
+        recheckStudy(grant, ticket, page)
+        // Rebuild authorization only. Never call plan.start or ticket.execute on this path.
+        val plan = planStudy(grant, id, ticket.request, providers, broker)
+        if (plan.proof != ticket.proof || plan.companionChoice != ticket.companionChoice) staleStudy()
+        ticket.ensureLive()
+        return page
+    }
+
+    private suspend fun recheckStudy(
+        grant: Grant, ticket: StudyOperations.Ticket, page: StudyPage, reviewQuiz: Boolean = false,
+    ): StudyPage {
+        val id = ticket.book
+        val input = ticket.request
+        withBook(grant, id) { _, _, _, _ -> Unit }
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                requireChoice(db, grant, id, ticket.choice)
+                val edition = loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId ?: staleStudy()
+                if (edition != ticket.edition) staleStudy()
+                val reading = askScope(db, grant.id, edition, id, confirmedReach(db, grant.id, edition).place())
+                if (!page.authorized(reading) || page.session == null && page.upTo != reading.upTo) staleStudy()
+                if (page.session != null) {
+                    val history = loadStudy(db, grant.id, id, edition)
+                    val active = history.active
+                    if (reviewQuiz && active == null && history.lastSession == page.session) {
+                        val grades = ticket.finalGrades ?: staleStudy()
+                        if (grades.size != page.questions.size || grades.take(page.results.size) != page.results) staleStudy()
+                        return@use page.copy(results = grades, record = history.record)
+                    }
+                    if (active == null || active.session != page.session || active.sources != page.sources ||
+                        active.questions != page.questions || active.results.take(page.results.size) != page.results) staleStudy()
+                    if (reviewQuiz) {
+                        if (active.results.isEmpty()) staleStudy()
+                        return@use active
+                    }
+                    if (active.results != page.results) staleStudy()
+                } else if (ticket.companionChoice != null) {
+                    if (verifiedHighlight(db, grant, id, edition, input).second != ticket.proof) staleStudy()
+                } else if (page.sources != studySources(reading, input)) staleStudy()
+                page
+            }
+        }
+    }
+
+    suspend fun runStudy(token: String?, display: Boolean, id: String, run: StudyRun,
+                         providers: List<LocalReadingProvider>, broker: RuntimeBroker? = null): StudyStream {
+        val (grant, ticket) = studyTicket(token, display, id, run)
+        val input = ticket.request
+        val plan = planStudy(grant, id, input, providers, broker)
+        ticket.checkPlan(plan)
+
+        // No original passage is returned to a follower before it passes reauthorization.
+        return StudyStream(StudyPage(input.mode, preparing = true)) { emit ->
+            ticket.execute(plan, emit, { recheckStudy(grant, ticket, it) }) { state ->
+                if (ticket.dispatched) withContext(Dispatchers.IO) {
+                    store.transaction { db ->
+                        Intelligence.settle(db, grant.id, run.operationId, state, clock.instant().epochSecond)
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun study(token: String?, display: Boolean, id: String, input: StudyRequest,
+                      provider: List<LocalReadingProvider>): StudyStream {
+        val grant = if (display) displayGrant(token).second else grant(token)
+        if (input.compareTo != null || HighlightTarget.from(input.choice) != null) staleStudy()
+        return planStudy(grant, id, input, provider).start(null)
+    }
+
+    /** Select exactly the placed highlight. Prior passages, note drafts, and workbook
+     * metadata are never part of the outbound packet or visible to the companion. */
+    private fun verifiedHighlight(db: Connection, grant: Grant, book: String, edition: String,
+                                  input: StudyRequest): Pair<StudyPage, String> {
+        if (!stillCurrent(db, grant) || grant.displayVerifier != null ||
+            loadEditionSummaries(db, grant.id, listOf(book))[book]?.editionId != edition) staleStudy()
+        val policy = Intelligence.privacy(db, grant.id, book)
+        if (policy.private) staleStudy()
+        val reach = confirmedReach(db, grant.id, edition)
+        val reading = askScope(db, grant.id, edition, book, reach.place())
+        val note = reading.notes.singleOrNull { it.id == input.noteId && it.placement == null } ?: staleStudy()
+        val source = studySources(reading, input).lastOrNull() ?: staleStudy()
+        if (source.href != note.href || source.start != note.start || source.end != note.end ||
+            source.quote != note.quote || !HighlightPractice.validPassage(source.quote)) staleStudy()
+        val page = StudyPage("explain", reading.upTo, sources = listOf(source), preparing = true)
+        if (!page.valid() || !page.authorized(reading)) staleStudy()
+        val target = HighlightTarget.from(input.choice) ?: staleStudy()
+        val practice = target == HighlightTarget.PRACTICE
+        if (!practice && source.quote != wordperch.intelligence.Qualification.fixtureText) staleStudy()
+        val recipe = if (practice) HighlightPractice.recipe else wordperch.intelligence.NoteTrial.recipe
+        val proof = studyOperations.seal(recipe, target.destination, target.billing, grant.studySession(),
+            book, edition, Json.encodeToString(input), Json.encodeToString(page), note.revision.toString(),
+            reach.index.toString(), reach.offset.toString(),
+            policy.revision.toString(), Intelligence.preferences(db, grant.id).revision.toString())
+        return page to proof
+    }
+
+    private suspend fun planHighlight(grant: Grant, book: String, input: StudyRequest, broker: RuntimeBroker): StudyPlan {
+        val operation = input.operationId ?: staleStudy()
+        if (grant.displayVerifier != null || input.noteId == null ||
+            input != StudyRequest("explain", noteId = input.noteId, choice = input.choice, operationId = operation)) staleStudy()
+        val who = grant.actor()
+        val route = withContext(Dispatchers.IO) { broker.highlightRoute(who, operation, input.choice) } ?: staleStudy()
+        if (input.choice != route.choice.id) staleStudy()
+        val (edition, preview, proof) = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                val edition = loadEditionSummaries(db, grant.id, listOf(book))[book]?.editionId ?: staleStudy()
+                val (preview, proof) = verifiedHighlight(db, grant, book, edition, input)
+                Triple(edition, preview, proof)
+            }
+        }
+        fun validate(db: Connection) {
+            if (verifiedHighlight(db, grant, book, edition, input).second != proof) staleStudy()
+        }
+        return StudyPlan(preview, edition, proof, dispatch = true, companionChoice = route.choice) { active ->
+            val ticket = active ?: staleStudy()
+            StudyStream(preview) {
+                val passage = preview.sources.single().quote
+                val result = broker.explain(who, route, operation, proof, passage) { release ->
+                    ticket.ensureLive()
+                    withBook(grant, book) { _, _, _, _ -> Unit }
+                    withContext(Dispatchers.IO) {
+                        if (release) ticket.reserve {
+                            store.transaction { db ->
+                                validate(db)
+                                Intelligence.record(db, grant.id, book, "explain", route.choice.label,
+                                    clock.instant().epochSecond, operation, destination = route.target.destination)
+                            }
+                        } else store.dataSource.connection.use(::validate)
+                    }
+                    ticket.ensureLive()
+                }
+                val draft = StudyDraft(listOf(StudyLine(0, "Meaning", result, answer = result)))
+                withBook(grant, book) { _, _, _, _ -> Unit }
+                withContext(Dispatchers.IO) {
+                    broker.publishHighlight(who, operation, route) {
+                        ticket.publish {
+                            store.transaction { db ->
+                                validate(db)
+                                val ready = buildStudyPage(input, preview.upTo, preview.sources, draft, StudyRecord())
+                                val state = if (ready.blocks.any { it.ai }) "completed" else "sources"
+                                if (!ticket.dispatched || !ready.valid() || !Intelligence.settle(db, grant.id,
+                                        operation, state, clock.instant().epochSecond)) staleStudy()
+                                ready
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun planStudy(grant: Grant, id: String, input: StudyRequest,
+                                  provider: List<LocalReadingProvider>, broker: RuntimeBroker? = null): StudyPlan {
+        if (input.mode !in setOf("recap", "quiz", "explain", "grade", "progress") ||
+            input.depth !in setOf("quick", "standard", "deep") || input.lens !in lenses ||
+            input.count !in 1..10 || input.noteId?.length?.let { it !in 1..256 } == true ||
+            (input.mode == "explain" && input.noteId == null) || input.picks.size > 8 ||
+            (input.chapter != null && input.chapter < 1)) throw ReaderFailure("invalid_question")
+        withBook(grant, id) { _, _, _, _ -> Unit }
+        if (HighlightTarget.from(input.choice) != null)
+            return planHighlight(grant, id, input, broker ?: staleStudy())
+        // Only an explicit, second model may reuse a completed answer's scope. Answers
+        // themselves never enter the prompt, the request body or the proof of the new run.
+        val original = input.compareTo?.let { anchor ->
+            if (!comparisons || input.mode !in setOf("explain", "recap") || !uuidFormat.matches(anchor) ||
+                input.choice?.startsWith("local:") != true || anchor == input.operationId) staleStudy()
+            val first = studyOperations.lookup(grant.id, grant.studySession(), anchor, id) ?: staleStudy()
+            if (!first.comparisonAllowed || first.choice == null || first.choice.provider.choiceId == input.choice ||
+                first.request.copy(choice = input.choice, operationId = input.operationId, compareTo = anchor) != input)
+                staleStudy()
+            first
+        }
+        val existing = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db -> loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId }
+        }
+        if (existing == null && input.mode == "progress") return StudyPlan(StudyPage("progress"), "", "")
+        val edition = existing ?: prepareForGrant(grant, id).editionId
+        fun immediate(page: StudyPage) = StudyPlan(page, edition, studyOperations.seal(
+            "deterministic", edition, id, grant.id, Json.encodeToString(input), Json.encodeToString(page)))
+        fun current(db: Connection) {
+            if (!stillCurrent(db, grant) || loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId != edition)
+                throw ReaderFailure("sign_in_required")
+        }
+        fun scope(db: Connection) = askScope(db, grant.id, edition, id, confirmedReach(db, grant.id, edition).place())
+        val history = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db -> current(db); loadStudy(db, grant.id, id, edition) }
+        }
+        if (input.mode == "progress") return immediate(StudyPage("progress", record = history.summary()))
+        if (input.mode == "grade") return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                current(db)
+                val state = loadStudy(db, grant.id, id, edition)
+                if (state.active == null && state.lastSession != null && input.session == state.lastSession)
+                    return@transaction immediate(StudyPage("progress", record = state.summary(), message = "Quiz already completed."))
+                val (next, page) = state.answer(input)
+                if (!page.authorized(scope(db))) throw ReaderFailure("invalid_question")
+                saveStudy(db, grant.id, id, edition, next)
+                immediate(page)
+            }.also { studyOperations.finishQuiz(grant.id, id, edition, it.preview) }
+        }
+        val reading = withContext(Dispatchers.IO) { store.dataSource.connection.use { db -> current(db); scope(db) } }
+        val quiz = input.mode == "quiz"
+        if (quiz && !input.restart) {
+            history.active?.takeIf { it.authorized(reading) }?.let { active ->
+                // One active quiz per edition. Never replace a different scope without a choice.
+                val different = input.noteId != null || input.chapter != null && input.chapter != active.chapter
+                return immediate(active.copy(mode = if (different) "resume" else "quiz", record = history.summary(), cached = true))
+            }
+        }
+        val sources = withContext(Dispatchers.Default) { studySources(reading, input) }
+        val preview = buildStudyPage(input, reading.upTo, sources, null, history.summary(), history.record.complete)
+        if (original != null) {
+            val prior = original.completed()
+            if (prior.blocks.none { it.ai } || prior.sources != sources || prior.upTo != reading.upTo ||
+                original.edition != edition || sources.isEmpty() || input.sourceOnlyQuestion(sources) != null)
+                staleStudy()
+        }
+        if (sources.isEmpty()) {
+            val ahead = withContext(Dispatchers.IO) {
+                store.dataSource.connection.use { db -> current(db); placeAhead(db, grant.id, edition) }
+            }
+            return immediate(if (ahead) preview.copy(mode = "catchUp") else preview)
+        }
+        if (input.sourceOnlyQuestion(sources) != null) return immediate(preview)
+        val choice = modelChoice(grant, id, input.mode, provider, input.choice)
+        fun checkOriginal(db: Connection) {
+            if (original == null) return
+            original.ensureLive()
+            requireChoice(db, grant, id, original.choice)
+            if (choice == null || Intelligence.privacy(db, grant.id, id).private) staleStudy()
+        }
+        val allowComparison = if (original != null) {
+            withContext(Dispatchers.IO) { store.dataSource.connection.use(::checkOriginal) }
+            false
+        } else comparisons && !quiz && choice != null && withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                !Intelligence.privacy(db, grant.id, id).private && provider.any {
+                    it.choiceId != choice.provider.choiceId && canUseProvider(db, grant.id, it.profile)
+                }
+            }
+        }
+        fun validate(db: Connection, ticket: StudyOperations.Ticket?) {
+            checkOriginal(db)
+            ticket?.ensureLive()
+            current(db)
+            requireChoice(db, grant, id, choice)
+            val currentReading = scope(db)
+            if (currentReading.upTo != reading.upTo || studySources(currentReading, input) != sources)
+                throw ReaderFailure("invalid_question")
+            if (ticket != null && quiz && loadStudy(db, grant.id, id, edition).revision != history.revision)
+                staleStudy()
+        }
+        val key = studyOperations.seal(
+            "study-v1", grant.id, id, edition, choice?.provider?.profile.orEmpty(), choice?.generation.orEmpty(),
+            choice?.preferences.toString(), choice?.book.toString(), reading.upTo.toString(),
+            Json.encodeToString(input.copy(operationId = null, compareTo = null)), Json.encodeToString(sources),
+            if (quiz) Json.encodeToString(history.record.weak) else "",
+        )
+        val proof = studyOperations.seal(key, if (quiz) history.revision.toString() else "", input.operationId.orEmpty(), input.compareTo.orEmpty())
+        val cached = if (choice == null || input.restart) null else synchronized(studyCache) { studyCache[key]?.draft }
+        suspend fun finish(ticket: StudyOperations.Ticket?, emit: suspend (StudyPage) -> Unit = {}): StudyPage {
+            var shown = 0
+            val draft = cached ?: try {
+                choice?.let {
+                    runLocal(grant, id, input.mode, it, { db -> validate(db, ticket) }, input.operationId, ticket) { local, authorize ->
+                        local.study(input, sources, history.record.weak, authorize = authorize) { partial ->
+                            val frame = buildStudyPage(input, reading.upTo, sources, partial, history.summary(), history.record.complete)
+                            val count = frame.blocks.count { it.ai }
+                            if (count > shown) {
+                                withBook(grant, id) { _, _, _, _ -> Unit }
+                                withContext(Dispatchers.IO) {
+                                    store.dataSource.connection.use { db ->
+                                        validate(db, ticket)
+                                        if (!frame.authorized(scope(db))) throw ReaderFailure("invalid_question")
+                                    }
+                                }
+                                ticket?.ensureLive()
+                                emit(frame.copy(preparing = true))
+                                shown = count
+                            }
+                        }
+                    }
+                }
+            } catch (failure: ReaderFailure) {
+                if (ticket != null && failure.reason !in setOf("local_provider_busy", "local_provider_unavailable")) throw failure
+                null
+            }
+            val ready = if (draft == null) preview else buildStudyPage(input, reading.upTo, sources, draft, history.summary(), history.record.complete)
+            val accepted = ready.blocks.any { it.ai } || ready.questions.any { it.ai }
+            val page = ready.copy(cached = cached != null)
+            if (choice != null) withBook(grant, id) { _, _, _, _ -> Unit }
+            return withContext(Dispatchers.IO) {
+                fun commit(): StudyPage = store.transaction { db ->
+                    validate(db, ticket)
+                    val now = scope(db)
+                    if (!page.authorized(now) || (input.noteId != null && studySources(now, input) != sources))
+                        throw ReaderFailure("invalid_question")
+                    if (ticket?.dispatched == true)
+                        Intelligence.settle(db, grant.id, ticket.request.operationId!!,
+                            if (accepted) "completed" else "sources", clock.instant().epochSecond)
+                    if (choice != null && cached == null) ReaderAccountStore.recordAsk(db, grant.id, id,
+                        when (input.mode) { "quiz" -> "Quiz me"; "explain" -> "Explain a highlight"; else -> "Recap my reading" },
+                        input.chapter ?: reading.upTo, clock.instant().epochSecond)
+                    if (!quiz || page.questions.isEmpty()) return@transaction page
+                    val latest = loadStudy(db, grant.id, id, edition)
+                    // A slower generation must never overwrite a newer answer or session.
+                    if (latest.revision != history.revision) {
+                        return@transaction latest.active?.takeIf { it.authorized(now) }
+                            ?: StudyPage("progress", record = latest.summary(), message = "Your quiz changed on another device.")
+                    }
+                    val fresh = page.copy(session = java.util.UUID.randomUUID().toString(), record = latest.record)
+                    saveStudy(db, grant.id, id, edition, latest.copy(active = fresh, revision = latest.revision + 1))
+                    fresh
+                }
+                fun publish(): StudyPage {
+                    val published = commit()
+                    if (accepted && draft != null) synchronized(studyCache) {
+                        studyCache[key] = CachedStudy(grant.id, id, draft)
+                    }
+                    return published
+                }
+                if (ticket == null) publish() else ticket.publish(::publish)
+            }
+        }
+        val dispatch = cached == null && choice != null
+        val first = if (dispatch) preview.copy(preparing = true, questions = emptyList()) else preview
+        return StudyPlan(first, edition, proof, choice, dispatch, allowComparison) { ticket ->
+            if (dispatch) StudyStream(first) { emit -> finish(ticket, emit) } else StudyStream(finish(ticket))
+        }
+    }
+
     private suspend fun readScope(grant: Grant, id: String): wordperch.server.assistant.AskScope {
         withBook(grant, id) { _, row, _, _ -> row.name }
         val edition = withContext(Dispatchers.IO) {
@@ -1877,21 +2476,27 @@ internal class Library(
 
     /** One person or place in X-Ray, and, when [describe] is set, who they are so far from the server's model. */
     suspend fun xrayPerson(token: String?, display: Boolean, id: String, name: String, describe: Boolean,
-                           provider: wordperch.server.providers.LocalReadingProvider?): wordperch.server.assistant.XrayPerson {
+                           provider: List<LocalReadingProvider>): wordperch.server.assistant.XrayPerson {
         val clean = name.trim()
         if (clean.length !in 2..80 || clean.any(Char::isISOControl)) throw ReaderFailure("invalid_xray")
         val grant = if (display) displayGrant(token).second else grant(token)
         val scope = readScope(grant, id)
         val person = withContext(Dispatchers.Default) { wordperch.server.assistant.xrayPerson(scope, clean) }
         if (!describe || person.total == 0) return person
+        val choice = modelChoice(grant, id, "xray", provider)
         val about = wordperch.server.assistant.answerQuestion(scope, if (person.kind == "place") "What is $clean?" else "Who is $clean?", null,
-            provider?.let { p -> { brief -> p.answer(brief) } })
+            writer(grant, id, "xray", choice, scope))
+        if (choice != null) withBook(grant, id) { _, _, _, _ -> Unit }
+        withContext(Dispatchers.IO) { store.dataSource.connection.use { db ->
+            requireChoice(db, grant, id, choice)
+            checkScope(db, grant, id, scope)
+        } }
         return person.copy(about = about.takeIf { it.empty == null })
     }
 
     /** Define and Translate a word the reader picked in a book (F-10). */
     suspend fun wordForReader(token: String?, id: String, input: wordperch.server.assistant.WordRequest,
-                              provider: wordperch.server.providers.LocalReadingProvider?,
+                              provider: List<LocalReadingProvider>,
                               dictionary: wordperch.server.assistant.LocalDictionary?): wordperch.server.assistant.WordLookup {
         val grant = grant(token)
         if (input.word.length > 80 || (input.sentence?.length ?: 0) > 2000 || (input.translateTo?.length ?: 0) > 8) throw ReaderFailure("invalid_word")
@@ -1899,15 +2504,25 @@ internal class Library(
         val edition = withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db -> loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId }
         } ?: prepareForGrant(grant, id).editionId
-        val live = kavitaLive(grant, id)
         val scope = withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db ->
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
                 wordperch.server.assistant.askScope(db, grant.id, edition, id, confirmedReach(db, grant.id, edition).place())
             }
         }
-        return wordperch.server.assistant.lookUpWord(scope, input, dictionary,
-            provider?.let { p -> { w, s, l -> p.word(w, s, l) } })
+        val choice = modelChoice(grant, id, "word", provider, input.choice)
+        val result = wordperch.server.assistant.lookUpWord(scope, input, dictionary,
+            choice?.let { model -> { w, s, l ->
+                runLocal(grant, id, "word", model, { db -> checkScope(db, grant, id, scope) }) { p, authorize ->
+                    p.word(w, s, l, authorize)
+                }
+            } })
+        if (choice != null) withBook(grant, id) { _, _, _, _ -> Unit }
+        withContext(Dispatchers.IO) { store.dataSource.connection.use { db ->
+            requireChoice(db, grant, id, choice)
+            checkScope(db, grant, id, scope)
+        } }
+        return result
     }
 
     // Settings: what the server keeps for a reader, on any of their devices. A paired TV acts for its reader.
@@ -1923,6 +2538,64 @@ internal class Library(
             }
         }
     }
+
+    suspend fun runtimeActor(token: String?, display: Boolean): wordperch.server.intelligence.RuntimeBroker.Actor =
+        account(token, display) { _, g -> g.actor() }
+
+    private fun Grant.actor(): RuntimeBroker.Actor {
+        val verifier = requireNotNull(sessionVerifier ?: displayVerifier)
+        return RuntimeBroker.Actor(id, Base64.getEncoder().encodeToString(verifier), displayVerifier != null) {
+            store.dataSource.connection.use { db -> stillCurrent(db, this) }
+        }
+    }
+
+    suspend fun intelligence(token: String?, display: Boolean, providers: List<LocalReadingProvider>,
+                             book: String? = null, change: IntelligenceChange? = null): IntelligenceState {
+        if (display && change != null) throw ReaderFailure("sign_in_required")
+        val who = if (display) displayGrant(token).second else grant(token)
+        if (book != null) withBook(who, book) { _, _, _, _ -> Unit }
+        fun permitted(db: Connection) = providers.filter { canUseProvider(db, who.id, it.profile) }
+        val allowed = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, who)) throw ReaderFailure("sign_in_required")
+                permitted(db)
+            }
+        }
+        // Discovery never sends text or starts a generation. Recheck the session after a slow probe.
+        val available = coroutineScope { allowed.map { async { it to it.status().ready } }.awaitAll().toMap() }
+        return account(token, display, write = change != null) { db, g ->
+            if (g.id != who.id) throw ReaderFailure("sign_in_required")
+            val models = permitted(db).map { provider ->
+                ModelOption(provider.choiceId, provider.model, "Ollama", "local", readingTasks,
+                    status = if (available[provider] == true) "ready" else "offline")
+            }
+            if (change != null) Intelligence.update(db, g.id, change, models.map { it.id }.toSet())
+            val prefs = Intelligence.preferences(db, g.id)
+            val policy = book?.let { Intelligence.privacy(db, g.id, it) }
+            val state = when {
+                providers.isEmpty() -> "unconfigured"
+                models.isEmpty() -> "restricted"
+                models.none { it.status == "ready" } -> "offline"
+                else -> "ready"
+            }
+            IntelligenceState(prefs.revision, if (display) prefs.settings.copy(favorites = emptyList()) else prefs.settings,
+                models, if (display) emptyList() else Intelligence.usage(db, g.id, clock.instant().epochSecond), state,
+                policy?.private == true, policy?.revision ?: 0,
+                automaticModelId = Intelligence.ranked(prefs.settings, permitted(db)).firstOrNull()?.choiceId)
+        }
+    }
+
+    suspend fun bookPrivacy(token: String?, book: String, change: BookPrivacy): BookPrivacy {
+        val who = grant(token)
+        withBook(who, book) { _, _, _, _ -> Unit }
+        return account(token, false, write = true) { db, g ->
+            if (g.id != who.id) throw ReaderFailure("sign_in_required")
+            Intelligence.setPrivacy(db, g.id, book, change)
+            Intelligence.privacy(db, g.id, book)
+        }
+    }
+
+    suspend fun modelUsage(token: String?) = account(token, false) { db, g -> Intelligence.usage(db, g.id, clock.instant().epochSecond) }
 
     suspend fun reorderUpNext(token: String?, books: List<String>, display: Boolean = false) {
         if (books.size > 200 || books.any { it.length !in 1..64 }) throw ReaderFailure("invalid_preferences")
@@ -2180,18 +2853,33 @@ internal class Library(
     suspend fun forgetBook(token: String?, id: String) {
         val grant = grant(token)
         withBook(grant, id) { _, _, _, _ -> }
-        account(token, false, write = true) { db, g -> ReaderAccountStore.forgetBook(db, g.id, id) }
+        clearStudyMemory(grant.id, id)
+        account(token, false, write = true) { db, g ->
+            ReaderAccountStore.forgetBook(db, g.id, id)
+        }
     }
 
-    suspend fun clearAskHistory(token: String?) =
+    suspend fun clearAskHistory(token: String?) {
+        val removed = clearStudyMemory(grant(token).id)
         account(token, false, write = true) { db, g ->
+            db.prepareStatement("DELETE FROM ai_operation WHERE principal_id=? AND id=?").use { statement ->
+                for (operation in removed) {
+                    statement.setString(1, g.id); statement.setString(2, operation); statement.addBatch()
+                }
+                if (removed.isNotEmpty()) statement.executeBatch()
+            }
+            db.prepareStatement("DELETE FROM ai_operation WHERE principal_id=? AND finished_at IS NOT NULL").use { it.setString(1, g.id); it.executeUpdate() }
+            db.prepareStatement("DELETE FROM voice_bookmark_turn WHERE principal_id=?").use { it.setString(1, g.id); it.executeUpdate() }
             db.prepareStatement("DELETE FROM ask_history WHERE principal_id=?").use { it.setString(1, g.id); it.executeUpdate() }
             Unit
         }
+    }
 
     /** Deletes the reader's WordPerch profile. Their Kavita account, its progress and every book stay as they are. */
-    suspend fun deleteProfile(token: String?) =
+    suspend fun deleteProfile(token: String?) {
+        clearStudyMemory(grant(token).id)
         account(token, false, write = true) { db, g -> ReaderAccountStore.deleteProfile(db, g.id) }
+    }
 
     suspend fun sendFeedback(token: String?, input: FeedbackInput, display: Boolean = false): FeedbackItem {
         input.bookId?.let { b -> if (display) displayGrant(token) else withBook(grant(token), b) { _, _, _, _ -> } }
@@ -2271,23 +2959,40 @@ internal class Library(
         }
     }
 
-    suspend fun runStudyWork(work: StudyWork, provider: LocalReadingProvider): StudyPrompt {
+    suspend fun runStudyWork(work: StudyWork, provider: LocalReadingProvider) {
         if (work.profile != provider.profile) throw ReaderFailure("study_profile_changed")
         val grant = if (work.scheduledAt == null) grantForDigest(work.session) else grantForSchedule(work.reader)
-        return generateStudyPrompt(grant, work.edition, work.href, provider, scheduled = work.scheduledAt != null)
+        if (grant.id != work.reader) throw ReaderFailure("study_job_fenced")
+        generateStudyPrompt(grant, work.edition, work.href, provider, work)
     }
 
     private suspend fun generateStudyPrompt(grant: Grant, edition: String, href: String, provider: LocalReadingProvider,
-                                            scheduled: Boolean = false): StudyPrompt {
-        val source = withEdition(grant, edition) { db, user ->
+                                            work: StudyWork? = null): StudyPrompt {
+        val scheduled = work?.scheduledAt != null
+        val (book, source, choice) = withEdition(grant, edition) { db, user ->
+            if (work != null) requireStudyWork(db, work, studyJobTime())
             requireStudyGrant(db, user, provider.profile, scheduled)
-            studySource(db, user, edition, href)
+            val book = db.prepareStatement("SELECT series_id FROM reading_edition WHERE id=?").use {
+                it.setString(1, edition)
+                it.executeQuery().use { r -> if (r.next()) r.getString(1) else throw ReaderFailure("book_not_found") }
+            }
+            val choice = Intelligence.resolve(db, user, book, "study_prompt", listOf(provider), provider.choiceId)
+                ?: throw ReaderFailure("provider_grant_required")
+            Triple(book, studySource(db, user, edition, href), choice)
         }
-        val prompt = provider.studyPrompt(href, source)
-        withEdition(grant, edition) { db, user ->
-            requireStudyGrant(db, user, provider.profile, scheduled)
+        fun validate(db: Connection) {
+            if (work != null) requireStudyWork(db, work, studyJobTime())
+            requireStudyGrant(db, grant.id, provider.profile, scheduled)
+            if (newestEdition(db, book) != edition) throw ReaderFailure("source_changed_reselect")
+            if (studySource(db, grant.id, edition, href) != source) throw ReaderFailure("study_prompt_needs_reading")
         }
-        return prompt
+        val publication = Publication<StudyPrompt>(edition) { db, result ->
+            if (work != null && !completeStudyJob(db, work, result, null, studyJobTime()))
+                throw ReaderFailure("study_job_fenced")
+        }
+        return runLocal(grant, book, "study_prompt", choice, ::validate, work?.id, publication = publication) { local, authorize ->
+            local.authorizedPrompt(href, source, authorize)
+        }
     }
 
     private fun requireStudyGrant(db: Connection, reader: String, profile: String, scheduled: Boolean) {
@@ -2338,6 +3043,7 @@ internal class Library(
     ): MetadataBatchStatus {
         val grant = grant(token)
         val chosen = registry.resolve(request.providerId, request.remoteConsent)
+        if (chosen !is LocalReadingProvider) throw ReaderFailure("provider_unavailable")
         for (item in request.items.distinctBy { it.seriesId }) {
             withBook(grant, item.seriesId) { _, _, _, account ->
                 if (!account.canDownload()) throw ReaderFailure("download_denied")
@@ -2407,6 +3113,7 @@ internal class Library(
     ): MetadataScheduleView {
         val grant = grant(token)
         val chosen = registry.resolve(request.providerId, request.remoteConsent)
+        if (chosen !is LocalReadingProvider) throw ReaderFailure("provider_unavailable")
         for (item in request.items.distinctBy { it.seriesId }) {
             withBook(grant, item.seriesId) { _, _, _, account ->
                 if (!account.canDownload()) throw ReaderFailure("download_denied")
@@ -2450,6 +3157,8 @@ internal class Library(
         return withContext(Dispatchers.IO) {
             store.transaction { db ->
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val schedule = getMetadataSchedule(db, grant.id, scheduleId)
+                if (update.paused == false) requireStudyGrant(db, grant.id, schedule.providerProfile, scheduled = true)
                 updateMetadataSchedule(db, grant.id, scheduleId, update, clock.instant().epochSecond)
             }
         }
@@ -2468,7 +3177,7 @@ internal class Library(
     suspend fun runMetadataJobWork(job: ClaimedMetadataJob, registry: ProviderRegistry) {
         val now = clock.instant().epochSecond
         val chosen = registry.byProfile(job.providerProfile)
-        if (chosen == null) {
+        if (chosen !is LocalReadingProvider) {
             withContext(Dispatchers.IO) {
                 store.transaction { db -> finishMetadataJob(db, job, "blocked", 0, 1, "provider_not_found", now) }
             }
@@ -2482,16 +3191,30 @@ internal class Library(
             }
             return
         }
+        var completed = 0
+        var total = 1
         try {
+            fun validate(db: Connection, claim: ClaimedMetadataJob = job) {
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                requireMetadataJobAccess(db, claim, clock.instant().epochSecond)
+            }
+            val choice = withContext(Dispatchers.IO) {
+                store.dataSource.connection.use { db ->
+                    validate(db)
+                    Intelligence.resolve(db, grant.id, job.seriesId, "chapter_summary", listOf(chosen), chosen.choiceId)
+                        ?: throw ReaderFailure("provider_grant_required")
+                }
+            }
             val copy = prepareForGrant(grant, job.seriesId)
             val bound = withContext(Dispatchers.IO) {
                 store.transaction { db ->
-                    if (!canUseProvider(db, grant.id, chosen.profile)) throw ReaderFailure("provider_grant_required")
-                    if (job.visibility == "shared" && !isCurator(db, grant.id)) throw ReaderFailure("curator_grant_required")
+                    validate(db)
+                    requireChoice(db, grant, job.seriesId, choice)
                     bindMetadataJobEdition(db, job, copy.editionId, copy.sourceSha256, clock.instant().epochSecond)
                 }
             }
             if (!bound) return
+            val claim = job.copy(editionId = copy.editionId, pinnedSourceSha256 = copy.sourceSha256)
 
             val resources = withContext(Dispatchers.IO) {
                 store.dataSource.connection.use { db ->
@@ -2509,7 +3232,10 @@ internal class Library(
                             buildList {
                                 while (rs.next()) {
                                     val text = rs.getString(3)
-                                    if (text.isNotBlank()) add(Triple(rs.getString(1), rs.getInt(2), text))
+                                    if (text.isBlank()) continue
+                                    val end = text.length.coerceAtMost(800)
+                                    val safe = if (wordperch.reader.validOffsets(text, 0, end)) end else end - 1
+                                    if (safe >= 12) add(Triple(rs.getString(1), rs.getInt(2), text.substring(0, safe)))
                                 }
                             }
                         }
@@ -2523,30 +3249,21 @@ internal class Library(
                 return
             }
 
-            var completed = 0
-            for ((href, spineIndex, text) in resources) {
-                val sliceEnd = text.length.coerceAtMost(800)
-                val safeEnd = if (wordperch.reader.validOffsets(text, 0, sliceEnd)) sliceEnd else sliceEnd - 1
-                if (safeEnd < 12) continue
-                val slice = text.substring(0, safeEnd)
-                val generated = chosen.chapterSummary(href, slice, job.language)
-                // Revalidate live upstream access and provider grant before publishing each stage.
-                withEdition(grant, copy.editionId) { db, user ->
-                    if (!canUseProvider(db, user, chosen.profile)) throw ReaderFailure("provider_grant_required")
-                    if (job.visibility == "shared" && !isCurator(db, user)) throw ReaderFailure("curator_grant_required")
-                    val stillFenced = db.prepareStatement(
-                        "SELECT 1 FROM metadata_job WHERE id=? AND state='running' AND fence=?"
-                    ).use {
-                        it.setString(1, job.id)
-                        it.setString(2, job.fence)
-                        it.executeQuery().use { rs -> rs.next() }
-                    }
-                    if (!stillFenced) throw ReaderFailure("metadata_job_fenced")
+            total = resources.size
+            for ((href, spineIndex, slice) in resources) {
+                fun validateChapter(db: Connection) {
+                    validate(db, claim)
+                    if (newestEdition(db, job.seriesId) != copy.editionId ||
+                        spineIndexForHref(db, copy.editionId, href) != spineIndex ||
+                        !evidenceText(db, copy.editionId, href).startsWith(slice))
+                        throw ReaderFailure("source_changed_reselect")
+                }
+                val publication = Publication<ChapterSummaryOutput>(copy.editionId) { db, generated ->
                     publishEnrichmentRevision(
                         db = db,
                         edition = copy.editionId,
                         audience = job.visibility,
-                        ownerPrincipal = user,
+                        ownerPrincipal = grant.id,
                         fieldKey = "chapter/${href.lowercase().replace(Regex("[^a-z0-9_./-]"), "_")}/summary",
                         origin = "generated",
                         valueText = generated.summary,
@@ -2556,30 +3273,39 @@ internal class Library(
                         quoteEnd = generated.end,
                         maxInputSpineIndex = spineIndex,
                         maxInputHref = href,
-                        maxInputEndUtf16 = safeEnd,
+                        maxInputEndUtf16 = slice.length,
                         language = job.language,
                         recipe = job.recipe,
                         providerProfile = chosen.profile,
                         protected = false,
-                        editorPrincipal = user,
+                        editorPrincipal = grant.id,
                         now = clock.instant().epochSecond,
                     )
+                    commitMetadataStage(db, claim, completed + 1, total, clock.instant().epochSecond)
+                }
+                // Re-entering this attempt cannot dispatch the same stage twice. An explicit retry
+                // receives a new fence. Keep the worker's actual fence out of the activity response.
+                val operation = UUID.nameUUIDFromBytes("chapter:${claim.fence}:$completed".encodeToByteArray()).toString()
+                runLocal(grant, job.seriesId, "chapter_summary", choice, ::validateChapter, operation,
+                    publication = publication) { local, authorize ->
+                    local.authorizedSummary(href, slice, job.language, authorize)
                 }
                 completed++
             }
-            withContext(Dispatchers.IO) {
-                store.transaction { db ->
-                    finishMetadataJob(db, job, "succeeded", completed, resources.size, null, clock.instant().epochSecond)
-                }
-            }
         } catch (failure: ReaderFailure) {
-            val state = if (failure.reason in setOf("provider_grant_required", "curator_grant_required", "download_denied", "source_changed_reselect")) "blocked" else "failed"
+            if (failure.reason == "intelligence_conflict") return
+            val state = when (failure.reason) {
+                "provider_grant_required", "study_schedule_grant_required", "curator_grant_required",
+                "download_denied", "source_changed_reselect" -> "blocked"
+                else -> if (completed > 0) "partial" else "failed"
+            }
             withContext(Dispatchers.IO) {
-                store.transaction { db -> finishMetadataJob(db, job, state, 0, 1, failure.reason, clock.instant().epochSecond) }
+                store.transaction { db -> finishMetadataJob(db, job, state, completed, total, failure.reason, clock.instant().epochSecond) }
             }
         } catch (_: KavitaFailure) {
             withContext(Dispatchers.IO) {
-                store.transaction { db -> finishMetadataJob(db, job, "failed", 0, 1, "library_unavailable", clock.instant().epochSecond) }
+                store.transaction { db -> finishMetadataJob(db, job,
+                    if (completed > 0) "partial" else "failed", completed, total, "library_unavailable", clock.instant().epochSecond) }
             }
         }
     }
@@ -2697,7 +3423,8 @@ internal class Library(
     private fun stillCurrent(db: Connection, grant: Grant): Boolean = db.prepareStatement("""
         SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
         WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND a.connection_id=? AND
-        (? IS NULL OR EXISTS(SELECT 1 FROM reader_session s WHERE s.reader_id=r.id AND s.verifier=? AND s.expiry>?))
+        (? IS NULL OR EXISTS(SELECT 1 FROM reader_session s WHERE s.reader_id=r.id AND s.verifier=? AND s.expiry>?)) AND
+        (? IS NULL OR EXISTS(SELECT 1 FROM display_device d WHERE d.principal_id=r.id AND d.verifier=? AND d.expires_at>?))
     """).use {
         it.setString(1, grant.id)
         it.setBytes(2, grant.encryptedKey)
@@ -2705,6 +3432,9 @@ internal class Library(
         it.setBytes(4, grant.sessionVerifier)
         it.setBytes(5, grant.sessionVerifier)
         it.setLong(6, clock.instant().epochSecond)
+        it.setBytes(7, grant.displayVerifier)
+        it.setBytes(8, grant.displayVerifier)
+        it.setLong(9, clock.instant().epochSecond)
         it.executeQuery().use { rows -> rows.next() }
     }
 
@@ -2733,12 +3463,15 @@ internal class Library(
     suspend fun signOut(token: String?) {
         if (token == null) return
         withContext(Dispatchers.IO) {
-            store.transaction { db ->
-                db.prepareStatement("DELETE FROM reader_session WHERE verifier=?").use {
-                    it.setBytes(1, verifier(token))
-                    it.executeUpdate()
+            val hash = verifier(token)
+            val reader = store.transaction { db ->
+                db.prepareStatement("DELETE FROM reader_session WHERE verifier=? RETURNING reader_id").use {
+                    it.setBytes(1, hash)
+                    it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
                 }
             }
+            if (reader != null) studyOperations.invalidate(reader, session = studyOperations.seal(
+                reader, "reader", Base64.getEncoder().encodeToString(hash)))
         }
     }
 
@@ -2793,11 +3526,13 @@ internal class Library(
     private data class ExistingReader(val id: String, val created: String?, val encryptedKey: ByteArray)
     private data class Grant(
         val id: String, val upstreamId: Int, val name: String, val encryptedKey: ByteArray, val sessionVerifier: ByteArray?, val created: String?,
+        val displayVerifier: ByteArray? = null,
     ) {
         val session: ByteArray get() = checkNotNull(sessionVerifier)
     }
 
     override fun close() {
+        studyOperations.close()
         catalog.close()
         kavita.close()
     }

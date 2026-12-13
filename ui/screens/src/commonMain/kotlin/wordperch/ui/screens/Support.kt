@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -66,6 +67,7 @@ fun failure(e: Throwable): Load.Failed = when (e) {
 /** Covers cached in memory for this run, so scrolling back does not fetch them again. */
 class CoverCache(private val limit: Int = 160) {
     private val images = LinkedHashMap<String, ImageBitmap?>()
+    fun peek(key: String?) = key?.let(images::get)
 
     @OptIn(ExperimentalResourceApi::class)
     suspend fun get(key: String, fetch: suspend () -> ByteArray?): ImageBitmap? {
@@ -83,7 +85,8 @@ class CoverCache(private val limit: Int = 160) {
 @Composable
 fun rememberCover(model: AppModel, bookId: String?): ImageBitmap? {
     val client = model.client
-    val image by produceState<ImageBitmap?>(null, bookId, client) {
+    val image by produceState<ImageBitmap?>(model.covers.peek(bookId), bookId, client) {
+        value = model.covers.peek(bookId)
         if (bookId == null || client == null) return@produceState
         value = model.covers.get(bookId) { if (model.isTv) client.displayCover(bookId) else client.cover(bookId) }
     }
@@ -93,15 +96,32 @@ fun rememberCover(model: AppModel, bookId: String?): ImageBitmap? {
 /** A cover image that fills its box once it arrives; the kit's typeset cover shows until then. */
 @Composable
 fun BoxScope.CoverArt(model: AppModel, bookId: String) {
-    rememberCover(model, bookId)?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    rememberCover(model, bookId)?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
 }
 
-/** Shows [bookId]'s artwork behind the whole screen, edge to edge, while this screen is shown. */
+/** A shelf and its destination can coexist during navigation. Each owns its own artwork. */
+internal class ScreenArt {
+    var book by mutableStateOf<String?>(null)
+    var quiet by mutableStateOf(false)
+    var owner: Any? = null
+}
+
+internal val LocalScreenArt = staticCompositionLocalOf<ScreenArt?> { null }
+
 @Composable
 fun Backdrop(model: AppModel, bookId: String?, quiet: Boolean = false) {
-    DisposableEffect(bookId, quiet) {
-        model.backdrop = bookId
-        model.backdropQuiet = quiet
-        onDispose { if (model.backdrop == bookId) { model.backdrop = null; model.backdropQuiet = false } }
+    val art = LocalScreenArt.current ?: return
+    if (!model.style.value.ambient) return
+    DisposableEffect(art, bookId, quiet) {
+        val owner = Any()
+        art.owner = owner
+        art.book = bookId
+        art.quiet = quiet
+        onDispose {
+            if (art.owner === owner) {
+                art.owner = null
+                art.book = null
+            }
+        }
     }
 }

@@ -1,5 +1,7 @@
 # UI lockdown: handoff
 
+> For the subsequent work on `codex/premium-reader`, see [Shared player and library review](premium-reader.md). It covers the current controls, live Kavita preview and device checks. The list below records the starting point on `ux-lockdown`.
+
 Branch `ux-lockdown`, 2026-12-11. This is the working state of the reader redesign and how to keep going. The design itself, with the reasoning, is in [the proposal](ux-lockdown-proposal.md); section numbers below (R1, A, N…) refer to it.
 
 ## The direction, in short

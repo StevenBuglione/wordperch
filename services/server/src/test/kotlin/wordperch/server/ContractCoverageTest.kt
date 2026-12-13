@@ -79,7 +79,7 @@ class ContractCoverageTest {
         val schemas = (Json.parseToJsonElement(file.readText()).jsonObject["components"] as JsonObject)["schemas"] as JsonObject
         val sources = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "services/server/src/main/kotlin") }.first { it.isDirectory }
         val packages = sources.walk().filter { it.isDirectory }.map { it.relativeTo(sources).path.replace(File.separatorChar, '.') }
-            .filter { it.startsWith("wordperch") }.toList() + "wordperch.plugin.host" + "wordperch.plugin.api"
+            .filter { it.startsWith("wordperch") }.toList() + "wordperch.plugin.host" + "wordperch.plugin.api" + "wordperch.study" + "wordperch.intelligence"
         val problems = ArrayList<String>()
         var checked = 0
         for ((name, schema) in schemas) {

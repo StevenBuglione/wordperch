@@ -47,7 +47,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        val transparent = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = transparent, navigationBarStyle = transparent)
         val model = (application as WordPerchApplication).model
         (model.platform as? AndroidPlatform)?.speech = speech
         (model.platform as? AndroidPlatform)?.askAlerts = askAlerts

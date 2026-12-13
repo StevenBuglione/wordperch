@@ -44,14 +44,12 @@ Use the fictional Harbor EPUB in [local reproduction](../contributing/local-repr
 
 ## Test entry points
 
-**Baseline commands available now**, from the repository root on the pinned toolchains. The [current CI](../../.github/workflows/ci.yml) contains separate Linux, Android and macOS jobs. Its push filter at the inspected commit runs on `main`; WP-00 must add equivalent coverage for v2. Use the [client chapter](04-clients-devices.md) for both Xcode targets and package builds.
+**Current 2.0 web checks.** Run these from the repository root. The [CI workflow](../../.github/workflows/ci.yml) builds the shared Compose application for Kotlin/Wasm. The [client chapter](04-clients-devices.md) covers native builds. The V1 npm build, root `dist/` and legacy wrapper builds are outside 2.0 qualification.
 
 ```sh
-npm ci
-npm run check
-npx --no-install astryx doctor --built dist
-python3 -m unittest discover -s server
-gradle -p android-tv :app:assembleDebug
+./gradlew :apps:web-kmp:verifyWebDistribution
+./gradlew :shared:client:desktopTest :ui:kit:desktopTest :ui:screens:desktopTest
+./gradlew :services:server:test --tests '*WebAppServingTest' --tests '*ContractCoverageTest'
 ```
 
 **Target v2 verification commands** below are interfaces the assigned packets must implement. These commands will not work on the planning commit. Keep them executable from a clean checkout and have CI call exactly the documented entry points. Commit the Gradle wrapper, lock versions, document prerequisites, use a unique Compose project and disposable local volumes for every test run, and preserve failure logs without secrets. Reject a test invocation that resolves to an existing non-test project.
@@ -59,8 +57,7 @@ gradle -p android-tv :app:assembleDebug
 ```sh
 # Fast PR checks (WP-00–04)
 ./gradlew check
-npm run check
-npm run test:contracts
+./gradlew :apps:web-kmp:verifyWebDistribution
 ./ops/verify fixture-parity
 # Integration checks on Docker workers (WP-02–10)
 ./ops/verify install --library managed --ingress sidecar

@@ -2,6 +2,8 @@
 !apps/
 !apps/web-kmp/
 !apps/web-kmp/**
+!apps/connector/
+!apps/connector/**
 !apps/android/
 !apps/android/**
 !services/

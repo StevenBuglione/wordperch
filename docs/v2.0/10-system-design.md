@@ -37,7 +37,9 @@ flowchart TB
   end
   api["plugin/api · the only WordPerch code a plugin sees"]
   plugins["plugins/* · JARs in the plugins folder"]
-  web --> http
+  web --> ui
+  web --> client
+  client --> http
   android --> client
   ios --> client
   client --> core
@@ -103,7 +105,7 @@ The server is a JVM so it can load and unload code while it runs. Plugins are ho
 
 ## The native apps
 
-One Compose codebase draws every native screen. Android phones, tablets and TVs run it as `apps/android`. iPhone and iPad run it in a SwiftUI host, `apps/ios`. The web keeps its own React + Astryx pages, because the web is also the owner's admin surface.
+One Compose codebase draws every native screen. Android phones, tablets and TVs run it as `apps/android`. iPhone and iPad run it in a SwiftUI host, `apps/ios`. The browser host `apps/web-kmp` renders the shared reader, setup and owner administration screens using Compose for Kotlin/Wasm.
 
 | Module | Holds | Depends on |
 |---|---|---|

@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Developer packaging step. The reader launches WordPerch Personal from the desktop.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$root"
+port="${WORDPERCH_PERSONAL_PORT:-18792}"
+[[ $port =~ ^[1-9][0-9]{0,4}$ ]] && (( port <= 65535 )) || { echo 'Invalid local reader port.' >&2; exit 2; }
+if [[ -e /etc/NIXOS && -z "${WP_PACKAGE_SHELL:-}" ]]; then
+    exec env WP_PACKAGE_SHELL=1 nix shell nixpkgs#jdk17 nixpkgs#libsecret nixpkgs#xdg-utils -c "$root/tools/dev/package-personal-desktop" "$@"
+fi
+if [[ -e /etc/NIXOS ]]; then gradle=tools/dev/gradlew; else gradle=./gradlew; fi
+"$gradle" --console=plain :apps:connector:installDist :apps:web-kmp:verifyWebDistribution
+target="$root/apps/connector/build/personal"
+mkdir -p "$target"
+# Use paths from this build machine, never host credentials, user shell profiles or an ambient CLI session.
+java=$(command -v java)
+secret=$(command -v secret-tool)
+opener=$(command -v xdg-open)
+{
+    printf '#!%s\n' "$(command -v bash)"
+    printf 'export PATH=%q:%q:$PATH\n' "$(dirname "$secret")" "$(dirname "$opener")"
+    printf 'unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS JDK_JAVA_OPTIONS\n'
+    printf 'exec %q -cp %q wordperch.connector.MainKt --personal-preview %s\n' "$java" \
+        "$root/apps/connector/build/install/wordperch-connector/lib/*" "$port"
+} > "$target/wordperch-personal"
+chmod 755 "$target/wordperch-personal"
+cat >"$target/wordperch-personal.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=WordPerch Personal
+Comment=Manage AI accounts on this computer
+Exec="$target/wordperch-personal"
+Icon=$root/apps/web-kmp/src/wasmJsMain/resources/brand/app-512.png
+Terminal=false
+Categories=Education;Literature;
+DESKTOP
+chmod 755 "$target/wordperch-personal.desktop"
+echo "$target/wordperch-personal.desktop"

@@ -1,0 +1,107 @@
+package wordperch.connector
+
+import java.util.concurrent.atomic.AtomicReference
+import wordperch.intelligence.Binding
+import wordperch.intelligence.checkedOrigin
+import wordperch.intelligence.digest
+import wordperch.study.providers.*
+
+/** Account management only. A capability here does not authorize any inference transport. */
+internal fun interface AccountHandler { fun run(command: AccountCommand): AccountResult }
+
+internal fun personalScope(origin: String, reader: String) =
+    Binding(checkedOrigin(origin.trimEnd('/')), "personal-v1", reader, "local", "accounts")
+
+internal fun personalAccount(scope: Binding, command: AccountCommand): Account {
+    val route = when (command.provider) {
+        Provider.CHATGPT -> Route.CHATGPT
+        Provider.OPENROUTER -> Route.OPENROUTER
+        else -> error("Not supported")
+    }
+    return Account(scope, route, digest("personal-account-v1", route.name, command.slot.toString()))
+}
+
+internal class PersonalRuntime(
+    private val scope: Binding, private val reader: String, private val vault: Vault,
+    private val browser: Browser, private val transport: (Route) -> Transport,
+) : AccountHandler {
+    constructor(origin: String, reader: String, vault: Vault, browser: Browser, transport: (Route) -> Transport) :
+        this(personalScope(origin, reader), reader, vault, browser, transport)
+
+    init {
+        require(scope == personalScope(scope.origin, reader) ||
+            scope.reader == digest("reader", scope.installation, reader))
+    }
+    private class Attempt(val request: AccountCommand, val login: BrowserLogin) {
+        @Volatile var cancelled = false
+    }
+    private val current = AtomicReference<Attempt?>()
+
+    private fun state(account: Account): AccountState {
+        val connection = vault.exclusive { vault.connection(account) }
+        val session = connection?.session ?: return AccountState.SIGNED_OUT
+        return when {
+            account.route == Route.OPENROUTER -> AccountState.KEY
+            session.plan -> AccountState.PLAN
+            else -> AccountState.IDENTITY
+        }
+    }
+
+    override fun run(command: AccountCommand): AccountResult {
+        require(command.reader == reader)
+        val account = personalAccount(scope, command)
+        val action = command.action
+        fun result(notice: Notice) = AccountResult(runCatching { state(account) }.getOrDefault(AccountState.UNKNOWN), notice)
+        if (action == AccountAction.STATUS) return result(Notice.NONE)
+        if (action == AccountAction.CANCEL) {
+            current.get()?.takeIf { it.request == command.copy(action = AccountAction.CONNECT) }?.apply {
+                cancelled = true
+                login.close()
+            }
+            return result(Notice.CANCELLED)
+        }
+        val attempt = Attempt(command, BrowserLogin(browser, keyLabel = "WordPerch"))
+        if (!current.compareAndSet(null, attempt)) return result(Notice.BUSY)
+        val chat = account.route == Route.CHATGPT
+        return try {
+            val http = transport(account.route)
+            val previous = vault.exclusive { vault.connection(account) }
+            val notice = when {
+                action == AccountAction.CONNECT && previous?.session != null -> Notice.NONE
+                action == AccountAction.CONNECT && chat -> {
+                    val grant = ChatGpt(vault, http).connect(account, attempt.login)
+                    if (grant == ChatGpt.Grant.PLAN && previous == null) Notice.FIRST_PLAN else Notice.NONE
+                }
+                action == AccountAction.CONNECT -> {
+                    OpenRouter(vault, http).connect(account, attempt.login, limitCents = 1)
+                    Notice.NONE
+                }
+                action == AccountAction.REVOKE && chat && previous?.session != null ->
+                    if (ChatGpt(vault, http).disconnect(account)) Notice.REVOKED else Notice.CHECK_CHATGPT
+                action == AccountAction.REMOVE && !chat -> {
+                    OpenRouter(vault, http).disconnect(account)
+                    Notice.LOCAL_ONLY
+                }
+                else -> Notice.FAILED
+            }
+            // Cancel can race an exchange already in flight. Undo only the new grant.
+            if (action == AccountAction.CONNECT && previous?.session == null && attempt.cancelled) {
+                if (chat) result(if (ChatGpt(vault, http).disconnect(account)) Notice.REVOKED else Notice.CHECK_CHATGPT)
+                else {
+                    OpenRouter(vault, http).disconnect(account)
+                    result(Notice.LOCAL_ONLY)
+                }
+            } else result(notice)
+        } catch (e: Exception) {
+            result(when {
+                !chat && action == AccountAction.CONNECT -> Notice.CHECK_KEYS
+                (e as? ProviderFailure)?.problem == Problem.REVOKE -> Notice.CHECK_CHATGPT
+                attempt.cancelled -> Notice.CANCELLED
+                else -> Notice.FAILED
+            })
+        } finally {
+            attempt.login.close()
+            current.compareAndSet(attempt, null)
+        }
+    }
+}

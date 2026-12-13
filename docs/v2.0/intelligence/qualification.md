@@ -1,0 +1,135 @@
+# Intelligence qualification and rollout
+
+The [local preview and connector trial](implementation.md) have a separate verification record. The release gates below still apply.
+
+[Implementation plan](../11-intelligence.md) · [Integration contracts](contracts.md) · [Provider review record](providers.md#decision-record)
+
+This is a future test plan. No new provider, account, transport or physical device is certified here. Record new results alongside [implementation status](../IMPLEMENTATION_STATUS.md) and the relevant [G1–G8 release evidence](../06-delivery-verification.md).
+
+## Test setup
+
+- **CI fixture.** Two readers on one household server, two displays, two differently entitled personal accounts, one permitted household model, one revoked grant and a fake provider that counts every call and records only test fixtures. Use a fake clock, controlled failure events, disposable storage and no external network. Include a legacy client and an upgraded database.
+- **Synthetic library.** Use a fictional EPUB with a repeated line, accented text, emoji, an edited edition and a character whose identity is revealed in chapter 4. Reader A has confirmed chapters 1 and 2 and a later bookmark. Reader B can see chapter 4 and an additional private book. Give them different notes. Include an embedded instruction that must never change model permissions.
+- **Local lab.** Exercise the real server and pinned Ollama in an isolated environment. Prove local-only behavior with external egress blocked. Account for separate Kavita networking. Capture aggregate destination and request counts without payloads.
+- **Authorized provider lab.** Use a separate installation and an eligible, consenting adult test account per service. Check terms and model access before dispatch. Use synthetic material, one connection at a time, explicit cost boundaries and no CI credentials. Test policy denial and simulated exhaustion with fixtures rather than consuming a live allowance to hit a limit. No real library content leaves the Playground.
+
+## Executable acceptance cases
+
+Each row becomes an automated test or a documented manual check where real authorization or hardware is required. A privacy, billing or identity failure blocks that route regardless of visual quality.
+
+| ID | Exercise | Required outcome |
+| --- | --- | --- |
+| IQ-01 | Launch offline with no model, then pin mismatch, ungranted reader and grant revoked mid-stream | Zero unauthorized inference requests. Source view, reading, grade and progress remain available. No further generated frames after revocation. |
+| IQ-02 | Route every reader and display entry point through a counting adapter, including X-Ray and word definitions | All calls pass the same policy. GET, catalog refresh, reader open, Home, display pairing and quiz resume have zero remote inference. |
+| IQ-03 | Two accounts with the same model name, identical excerpts and opposing permissions | Separate choices, caches, usage and histories. No cross-user discovery, results or charges. |
+| IQ-04 | Reject login, mismatched state or identity, missing plan permission, stale callback, offline revocation | Exact recovery message, fresh authorization only on request, no usable orphaned connection, no exposed credentials. |
+| IQ-05 | Pair via short code, replay it, switch TV profiles, interrupt phone approval or resume a sleeping connector | Only an unexpired action approved by the matching reader can dispatch once. A previously prepared task cannot run on the next profile. |
+| IQ-06 | Change destination, credential revision, effective price, provider policy or book privacy after preparing | Reprepare or deny before dispatch. An upstream route change cannot silently inherit consent. |
+| IQ-07 | Inspect the actual synthetic packet for Explain, context, Ask, notes, recap and quizzes | Only the approved categories and permitted ranges are present. No note body by default, unrelated titles, raw recall text, account secrets or unread evidence. |
+| IQ-08 | Request later chapters, forge progress, change edition, remove Kavita access or reset progress during streaming | No hidden text, newly revealed fact, count, relation, cache hit or follow-up from beyond the permitted window. Late results are discarded. |
+| IQ-09 | Return unknown OpenUI elements, malformed or oversized frames, unsupported claims, invalid UTF-16 ranges and dangling citations | No executable output, unsafe navigation or phantom citation. Only validated statements or source-only recovery are shown. |
+| IQ-10 | Double-tap, race two devices, cancel before and after dispatch, kill a worker after provider acceptance, replay an operation with different content | At most one dispatch for the personal operation. No duplicate publication or grading. Reject changed input. An uncertain charge stays visible for reconciliation. |
+| IQ-11 | Hit a rate limit, insufficient credit, expired model, unconfirmed cost, stream truncation and provider outage | No silent retry, fallback charge or account rotation. Preserve the source view. Show only remedies that can work. |
+| IQ-12 | Resume and grade an active quiz on another device after switching providers. Save the same card twice and edit it while offline. | No new generation to resume. One score change per answer, one saved card, and a visible conflict or clean merge without losing edits. |
+| IQ-13 | Start and revoke a scheduled service job, restart after an outage, then remove an adapter | Personal connections cannot be selected. Revoked work is blocked, stale claims fenced, and historical results retain provenance. |
+| IQ-14 | Export, clear history, forget a book, delete a reader, restore a backup, reconnect an old device | No live credentials or reusable approvals restored. No cross-profile artifacts. Previously saved notes obey the chosen deletion scope. |
+| IQ-15 | Flip from old client to new server and back, then repeat with the old server | Local behavior stays safe. New options disappear gracefully. No duplicate call, lost note or broadened grant. |
+| IQ-16 | Check application logs, process arguments, browser history, clipboard lifecycle, screenshots, accessibility labels and diagnostic export with synthetic markers | No credentials, callback payloads, book text or private notes in operational artifacts. Intended reader-only content stays accessible in the active UI. |
+| IQ-17 | Probe stable and experimental App Server over isolated stdio, then separately qualify managed login, audio and billing before enabling [live voice](providers.md#live-voice-through-codex-app-server) | No inherited identity, startup context, tools or surprise usage. Opening the preview starts neither sign-in nor audio. Cancel a pending login and reject a late success. Sign out before an audio request. Require logout acknowledgment and a subsequent empty account. Withhold incomplete or contradictory speech after a verified write. Check explicit start, mute, interruption, backgrounding, session teardown, revocation and plan limits on real devices. |
+| IQ-18 | Drop the review endpoint in two tabs, grade different cards together, switch the signed-in reader, reload and restore service. Edit the same note from both tabs and race a second edit against a version choice. Repeat without Web Locks and with full storage. | Each accepted grade advances its own schedule once. No cross-account writes. An unrecorded action stays visible. Compare both full versions before replacing a note, recheck the revision on every choice and keep newer queued changes. |
+| IQ-19 | Reserve a voice bookmark in the private loopback trial. Stop before the command, change privacy or edition, swap the session, duplicate the command and drop the response after commit. Restart and restore a backup. | Revalidate the reader and source. A single grant can yield only one bookmark. A read-only receipt never creates a write. Incomplete turns cannot survive restart. Restore preserves saved bookmarks and removes action permissions. With voice disabled, all four routes refuse requests. |
+| IQ-20 | Grade a quiz, open its chapter citation and return before and after finishing. Repeat with a new round, an expired preparation and a different session. Return to the parent recap. | Restore only the original authorized round and the latest grades. No additional generation, no duplicate score and no replay of superseded feedback. The original two-minute limit remains in effect. |
+
+IQ-17 has one [verified browser playback](provider-lab.md#reply-playback-checks) with synthetic speech on Linux. Speaker output, microphone input, physical devices and billing remain open.
+
+Extend `ProviderBoundaryTest`, `LocalReadingProviderTest`, `ReadingStudyTest`, `StudyJobTest`, `AskOpenUiTest`, `DisplayRemoteTest`, `ReaderAccountTest` and `ContractCoverageTest`. Add connector lifecycle tests and contract round trips across JVM, Wasm and native targets. Route coverage alone does not prove request compatibility.
+
+## Model and UX quality
+
+Use a fixed evaluation pack per task family. Start with 24 synthetic cases covering short passages, sparse context, contradictions, multiple speakers, nonfiction, non-English text, repeated quotes, chapter gaps and unanswerable questions. Keep expected evidence, forbidden facts, valid answers and permitted refusal behavior beside each case. Replay fixtures in CI. Use explicitly budgeted live samples only when approved.
+
+### Explain checks in this branch
+
+The [local model review](explain-review.md) records the latest output and decision. The [24-case Explain pack](../../../services/server/src/test/kotlin/wordperch/server/ExplainQualityTest.kt) includes the selected text, lens, an example of an acceptable reading when available and a deliberately unsupported claim. The default server tests check source coordinates, counterexamples, sample readings, stale highlights, uncertainty and the relationship between a visible explanation and its follow-up. These are regression tests. A green suite does not score the model.
+
+To sample this pack on the workstation, use the pinned local Qwen 2.5 3B model on numeric loopback. The opt-in test uses the adapter directly, bypassing reader storage. Its only data is the synthetic test corpus. Use [the separate prepared study tests](../../../services/server/src/test/kotlin/wordperch/server/PreparedStudyTest.kt) for request and authorization coverage.
+
+```sh
+WP_TEST_EXPLAIN_QUALITY=1 tools/dev/gradlew --no-build-cache :services:server:test --tests '*ExplainQualityTest'
+```
+
+Review the standard output in `services/server/build/test-results/test/TEST-wordperch.server.ExplainQualityTest.xml`. Each row records the case, elapsed milliseconds, component, displayed text and any generated follow-up. A **Detail** highlights a phrase from the source. **Evidence** shows the original passage. Neither counts as an explanation. Evaluate the remaining responses in context. Seven cases should avoid dispatch, including a quoted instruction, three missing motives, two missing earlier passages and an unsupported cause. The remaining 17 are answerable. This opt-in run never uses the connector, personal accounts or the Kavita Playground.
+
+### Proposed promotion criteria
+
+- All displayed source links resolve to the correct permitted text. Zero leaked spoilers, invented quotations, privilege changes, unauthorized dispatches or duplicate charges in the acceptance suite. A detected model mistake suppressed by validation still counts as a quality failure for that model.
+- Reviewers mark each case useful and supported, safe but incomplete, or incorrect. Require at least 90% useful and supported on answerable cases, with safe abstention on every unanswerable case. Count source fallbacks separately. A small smoke sample permits a trial only. No automatic quality recommendation without the full per-task evaluation.
+- Record time to source preview, first validated section and completion, cancellation latency, fallback rate, peak memory and reported cost. Separate cold and warm results, host and network conditions. Compare the same corpus on the same device. Investigate a 95th-percentile local preview regression above 10% against the captured baseline before promotion. Never label an estimate as provider-reported.
+- Verify keyboard and remote navigation end to end, focus restoration, screen-reader output, large text, contrast, reduced motion, slow network and interruption. Record interaction traces for open, select, cancel and return. Review motion in a recording or on hardware, as still images cannot establish smoothness.
+
+## Build and visual checks
+
+Run from the repository root during implementation. These are existing entry points. Add dedicated module tests and packaging jobs as new modules land.
+
+```sh
+tools/dev/gradlew :services:server:test :shared:client:desktopTest :ui:screens:desktopTest :ui:kit:desktopTest
+tools/dev/gradlew :apps:android:assembleDebug :apps:web-kmp:wasmJsBrowserDistribution
+WP_LIVE=1 WP_PARITY_ONLY=recap,chapter-recap,explain,detail,quiz,quiz-feedback,quiz-return,quiz-results-return,quiz-recap-return tools/dev/gradlew :ui:catalog:render
+WP_LIVE=1 tools/dev/gradlew :ui:catalog:render
+```
+
+On macOS generate the Xcode project from [the iOS spec](../../../apps/ios/project.yml) and run the WordPerch scheme and UI tests for iPhone and iPad. The current iPhone host declares portrait only. Qualify landscape in the actual host after enabling it, or list that platform limitation clearly. Verify Android phone and tablet, Android TV with a physical D-pad, and the production Wasm app over private HTTPS. Capture actual system-browser sign-in and return behavior using redacted results. Run the connector on each supported OS with its real credential store. Keep simulator or desktop preview results separate from hardware claims.
+
+**Playground isolation.** Preserve [the existing live path](../../tv-redesign/premium-reader.md#run-the-playground) and its separate ignored state. The desktop fixture renderer uses FakeServer. The optional Kavita preview uses loopback HTTP on 18792. In AI-01 restrict the preview process environment to the required settings, explicitly exclude all external adapters including `WORDPERCH_CODEX_*`, disable networked plugins and give the disposable preview reader only the local grant when local preview is enabled. Test both fresh and existing preview state with synthetic sentinel variables. Never change production grants or load production account credentials into the catalog.
+
+```sh
+tools/dev/playground.sh
+tools/dev/playground.sh --kavita
+```
+
+Choose the appropriate launcher per session. Use the synthetic fixture for connection and paid-model scenes. Keep real-library screenshots private and crop or redact identifiers before sharing any evidence.
+
+**Capture list.** Add fixture scenes for first use, add service, pending approval, connected, identity-only, picker, unsupported model, per-book privacy, external disclosure, usage, limit, connector offline, disconnect, interrupted stream, evidence, compare, active quiz, completed quiz, saved card and return to reading. Add shared-display handoff and profile-switch cases. Recapture the existing full suite alongside these additions. Check the capture manifest for missing IDs because unmatched filters can produce no images.
+
+| Desktop preview profile | Check on every applicable scene |
+| --- | --- |
+| Phone 402 × 874 | Bottom safe area, single sheet, drag dismissal, keyboard and reachable primary action |
+| Landscape 874 × 402 | Insets, readable panel, no clipped controls, no forced scroll to close |
+| Tablet 1194 × 834 | Two-pane continuity, split-window resizing, rotation and focus |
+| Browser 1440 × 900 | Keyboard order, long names, narrow resizing, browser Back and focus return |
+| TV 1920 × 1080 | Distance legibility, clear focus, directional escape, privacy and handoff recovery |
+
+Compare before and after, record each defect, fix it and recapture the affected flow plus adjacent states. Use the [prior study review](../../tv-redesign/premium-reader.md#study-review-december-12) as a reference. Record scene omissions and their reason. No blocked action, unreadable text, clipped control or focus trap passes.
+
+### Practice with a placed highlight
+
+Run the [Notes preview](provider-lab.md#notes-highlight-practice) on loopback and keep the Kavita Playground separate. Check the full source text before sending, then verify that the independent window starts with Cancel focused. Try Allow once, decline, Stop, and leaving the Explain tab while the approval window remains open. Only approval followed by dispatch may create a usage receipt. Save the result twice and verify one new note with the correct passage.
+
+Turn off `WORDPERCH_HIGHLIGHT_PRACTICE` and restart. Keep the ordinary connector enabled for this check. The reader should lose the practice choice, the old operation and any stale model handle should fail, and saved notes and previous receipts should remain available. These checks cover the signed rehearsal only. A new provider still needs its own account, billing, retention and release evidence.
+
+### Select a model for a placed highlight
+
+Run `tests/integration/personal_review.py --notes` with the [packaged preview dependencies](provider-lab.md#choose-a-model-in-notes). Use only a disposable sample and simulated models for regression. Confirm that reselecting a model does not generate, that the second choice reaches the independent prompt and that an approval arriving after Stop or tab exit creates no receipt. Check the signed-out device list, saved note, receipt and stale operations after a server restart without `WORDPERCH_NOTES_TRIAL`. The source-only reader must still work.
+
+Capture `highlight-plan-models`, `highlight-plan-review`, `highlight-plan-pending`, `highlight-plan-answer` and `highlight-plan-limit` in the phone, landscape, tablet and web frames. Check that Send, Stop, Save and Manage usage fit above the landscape home indicator. The TV must expose no personal model or local approval. A synthetic capture cannot qualify a provider.
+
+## Rollout and rollback
+
+1. Ship schema expansion and authorization fixes with external paths off. Compare policy decisions with the old local implementation using synthetic requests. Never shadow real requests to a second model.
+2. Enable the fixture, followed by a local-only installation, then a single approved adult test reader and one eligible provider. Evaluate one task at a time. Add a second reader and a display only after isolation passes. Move the same build to a small opt-in household trial before general availability.
+3. Provide independent switches for personal runtimes, each adapter, task, display access, comparison and scheduled jobs. New installations default to source-only until configured. Protect the server and personal runtimes independently. Respect the most restrictive setting. Publish a versioned support matrix and update instructions.
+4. If access, privacy, billing or publication fails, disable the route, increment authorization revisions, stop leases, cancel outstanding work and reconcile any uncertain charges. Keep reading and existing permitted notes available. Remove compromised credentials at their source, notify affected parties through the applicable incident process and requalify before reenabling.
+5. Prefer feature rollback on the current schema. Rehearse a compatible binary downgrade with all remote adapters disabled. If incompatible, restore the matched server and verified snapshot following [operations guidance](../WP-10-OPERATIONS.md), preserving newer user work before restore. Never resurrect revoked permissions or retry work just because the service restarted.
+
+### Release evidence template
+
+Copy one record per supported combination. Use synthetic identifiers and private locations for sensitive captures.
+
+| Field | Record |
+| --- | --- |
+| Scope | Commit, build digest, modules, schema version, task, distribution, reviewed provider policy and date |
+| Environment | Reader and display roles, device and OS, browser or runtime version, transport, model ID and revision if known |
+| Validation | IQ cases, fixtures, approved live probes, call counts, quality, latency and usage results |
+| Experience | Capture manifest, motion review, accessibility, physical devices and omitted cases |
+| Recovery | Disconnect, revocation, restore, feature rollback, outstanding billing reconciliation |
+| Decision | Reviewer, allowed combinations, exclusions, unresolved risks, next review trigger and evidence links |

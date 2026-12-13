@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Run a developer-only login check outside the server, Playground, CI and shipped connector.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+if [[ ${1:-} == desktop ]]; then
+    shift
+    exec python3 -I tools/dev/intelligence_desktop_lab.py "$@"
+fi
+if [[ $# == 1 && ( $1 == claude-console || $1 == antigravity ) ]]; then
+    exec python3 -I tools/dev/intelligence_harness_lab.py "$1"
+fi
+if [[ $# == 2 && $1 == chatgpt-reader && $2 =~ ^http://127[.]0[.]0[.]1:[0-9]{1,5}$ ]]; then
+    :
+elif [[ $# != 1 || ( $1 != chatgpt && $1 != chatgpt-explain && $1 != openrouter ) ]]; then
+    echo "Usage: tools/dev/intelligence-lab chatgpt|chatgpt-explain|openrouter|claude-console|antigravity or chatgpt-reader http://127.0.0.1:PORT or desktop <sign-in checks...>" >&2
+    exit 2
+fi
+[[ -t 0 && -t 1 ]] || { echo 'Run interactively on your own Linux desktop.' >&2; exit 2; }
+unset JAVA_TOOL_OPTIONS JDK_JAVA_OPTIONS _JAVA_OPTIONS CLASSPATH
+if [[ -e /etc/NIXOS ]]; then
+    wrapper=tools/dev/gradlew
+    runtime=(nix shell nixpkgs#jdk17 nixpkgs#libsecret -c java)
+else
+    wrapper=./gradlew
+    runtime=(java)
+fi
+"$wrapper" --quiet :apps:connector:installDist :apps:connector:testClasses
+exec "${runtime[@]}" -XX:-HeapDumpOnOutOfMemoryError -XX:-CreateCoredumpOnCrash \
+  -cp 'apps/connector/build/classes/kotlin/test:apps/connector/build/install/wordperch-connector/lib/*' \
+  wordperch.connector.ProviderLab "$@"

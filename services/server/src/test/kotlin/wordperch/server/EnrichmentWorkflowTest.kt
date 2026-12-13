@@ -410,4 +410,83 @@ class EnrichmentWorkflowTest {
             store2.transaction { db -> importEnrichmentBundle(db, "alice", evilZip, "private", dryRun = true, operationId = null, now = 301) }
         }.reason)
     }
+
+    @Test fun scheduledAccessIsFencedAtDispatchAndAfterRevocation() {
+        val (store, source) = seedStore()
+        val now = ZonedDateTime.parse("2026-05-01T08:00:00Z").toEpochSecond()
+        fun rights(schedule: Boolean) = store.transaction { db ->
+            changeProviderGrant(db, source, "alice", "local@pin", LocalProviderGrantUpdate(true, schedule), now)
+        }
+        rights(true)
+        val schedule = store.transaction { db ->
+            createMetadataSchedule(db, "alice", CreateMetadataScheduleRequest(
+                items = listOf(MetadataSelectionItem("series-a"), MetadataSelectionItem("series-b")),
+                rule = "daily", localTime = "09:00", zoneId = "UTC", consent = true,
+            ), "local@pin", now)
+        }
+        val batch = store.transaction { dispatchDueMetadataSchedules(it, now + 3601) }.single()
+        val active = store.transaction { claimMetadataJob(it, now + 3602) }!!
+        store.transaction { requireMetadataJobAccess(it, active, now + 3602) }
+        rights(false)
+        assertTrue(store.transaction { canUseProvider(it, "alice", active.providerProfile) })
+        assertTrue(store.transaction { getMetadataSchedule(it, "alice", schedule.id).paused })
+        assertTrue(store.transaction { getMetadataBatch(it, "alice", batch.id).jobs.all { job -> job.state == "cancelled" } })
+        rights(true)
+        assertFailsWith<ReaderFailure> { store.transaction { requireMetadataJobAccess(it, active, now + 3602) } }
+        assertNull(store.transaction { claimMetadataJob(it, now + 3603) })
+    }
+
+    @Test fun anExpiredOrChangedClaimCannotBindPublishOrExtendItsOwnLease() {
+        val (store, source) = seedStore()
+        store.transaction { db ->
+            changeProviderGrant(db, source, "alice", "local@pin", LocalProviderGrantUpdate(true), 100)
+            createMetadataBatch(db, "alice", CreateMetadataBatchRequest(
+                operationId = "expired", items = listOf(MetadataSelectionItem("series-b")), consent = true,
+            ), "local@pin", 100)
+            val claim = checkNotNull(claimMetadataJob(db, 100))
+            requireMetadataJobAccess(db, claim, 189)
+            assertFailsWith<ReaderFailure> { requireMetadataJobAccess(db, claim.copy(language = "de"), 189) }
+            assertFailsWith<ReaderFailure> { requireMetadataJobAccess(db, claim, 190) }
+            assertFalse(bindMetadataJobEdition(db, claim, "edition-a", "b".repeat(64), 190))
+            assertFailsWith<ReaderFailure> { commitMetadataStage(db, claim, 1, 2, 190) }
+            assertNull(getMetadataJob(db, "alice", claim.id).editionId)
+            expireMetadataJobs(db, 190)
+            assertEquals("provider_outcome_unknown", getMetadataJob(db, "alice", claim.id).reason)
+        }
+    }
+
+    @Test fun sharedRevocationAndPauseCannotResurrectInFlightClaimsOrCancelPrivateWork() {
+        val (store, source) = seedStore()
+        store.transaction { db ->
+            val now = ZonedDateTime.parse("2026-05-01T08:00:00Z").toEpochSecond()
+            changeProviderGrant(db, source, "alice", "local@pin", LocalProviderGrantUpdate(true, true), now)
+            setCuratorGrant(db, source, "alice", true, now)
+            fun scheduled(visibility: String) = createMetadataSchedule(db, "alice", CreateMetadataScheduleRequest(
+                items = listOf(MetadataSelectionItem("series-a")), visibility = visibility,
+                rule = "daily", localTime = "09:00", zoneId = "UTC", consent = true,
+            ), "local@pin", now)
+            val shared = scheduled("shared")
+            val personal = scheduled("private")
+            val due = now + 3601
+            assertEquals(2, dispatchDueMetadataSchedules(db, due).size)
+            val claims = List(2) { checkNotNull(claimMetadataJob(db, due)) }
+            val sharedJob = claims.single { it.visibility == "shared" }
+            val privateJob = claims.single { it.visibility == "private" }
+            setCuratorGrant(db, source, "alice", false, due)
+            val paused = getMetadataSchedule(db, "alice", shared.id)
+            assertTrue(paused.paused)
+            assertFailsWith<ReaderFailure> {
+                updateMetadataSchedule(db, "alice", shared.id, UpdateMetadataScheduleRequest(paused.etag, false), due)
+            }
+            setCuratorGrant(db, source, "alice", true, due)
+            updateMetadataSchedule(db, "alice", shared.id, UpdateMetadataScheduleRequest(paused.etag, false), due)
+            assertFailsWith<ReaderFailure> { requireMetadataJobAccess(db, sharedJob, due) }
+            requireMetadataJobAccess(db, privateJob, due)
+            val etag = getMetadataSchedule(db, "alice", personal.id).etag
+            val stopped = updateMetadataSchedule(db, "alice", personal.id, UpdateMetadataScheduleRequest(etag, true), due)
+            updateMetadataSchedule(db, "alice", personal.id, UpdateMetadataScheduleRequest(stopped.etag, false), due)
+            assertFailsWith<ReaderFailure> { requireMetadataJobAccess(db, privateJob, due) }
+            assertTrue(claims.all { getMetadataJob(db, "alice", it.id).state == "cancelled" })
+        }
+    }
 }

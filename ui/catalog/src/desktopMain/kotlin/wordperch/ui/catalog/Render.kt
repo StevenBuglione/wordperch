@@ -1,5 +1,9 @@
 package wordperch.ui.catalog
 
+import wordperch.study.providers.*
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,20 +17,24 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
@@ -34,9 +42,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
+import java.io.File
+import javax.imageio.ImageIO
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -73,11 +81,8 @@ import wordperch.ui.kit.wp
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Platform
 import wordperch.ui.screens.Route
-import wordperch.ui.screens.WordPerchApp
 import wordperch.ui.tokens.Device
 import wordperch.ui.tokens.Mode
-import java.io.File
-import javax.imageio.ImageIO
 
 /** A board size from the prototype, in points; screens render at 1× to compare with its PNG exports. */
 private class Size(val width: Int, val height: Int)
@@ -119,33 +124,141 @@ private class Shot(
     val steps: (AppModel) -> Unit = {},
 )
 
+private val highlightPreview = listOf("Explain", "My computer")
+private val highlightSend = highlightPreview + "Send for approval"
+private val noteModels = listOf("Explain", "ChatGPT")
+private val notePlan = noteModels + "Sample B"
+private val noteSend = notePlan + "Send for approval"
+
 private val shots = listOf(
     Shot("home"),
     Shot("library") { it.tab("library") },
     Shot("search", type = mapOf("phone" to "dun", "tablet" to "dun", "tv" to "andy")) { it.tab("search") },
     Shot("notebook") { it.tab("notebook") },
+    Shot("note-review", clicks = listOf("Review notes")) { it.tab("notebook") },
+    Shot("cards-home"),
+    Shot("cards-due") { it.tab("notebook") },
+    Shot("cards-prompt", clicks = listOf("1 card due")),
+    Shot("cards-answer", clicks = listOf("Review due flashcards", "Reveal answer")) { it.tab("notebook") },
+    Shot("cards-done", clicks = listOf("Review due flashcards", "Reveal answer", "Got it  ·  3 days")) { it.tab("notebook") },
+    Shot("note-options", clicks = listOf("Note options")) { it.tab("notebook") },
+    Shot("personalize") { it.tour = "settings:Personalize" },
     Shot("book") { it.open(Route.Book("75", "Dune")) },
-    Shot("reader") { it.open(Route.Reader("75", "Dune")) },
-    Shot("reader-controls", tap = 0.5f to 0.45f) { it.open(Route.Reader("75", "Dune")) },
+    Shot("book-confirm", clicks = listOf("Start over")) { it.tour = "book:75:menu" },
+    Shot("book-report", clicks = listOf("Report a problem with this book")) { it.tour = "book:75:menu" },
+    Shot("ask-return", clicks = listOf("Ask")) { it.tour = "reader:75:controls" },
+    Shot("note-conflict") { it.tour = "reader:75:controls" },
+    Shot("note-later", clicks = listOf("Decide later")) { it.tour = "reader:75:controls" },
+    Shot("passage-note", type = mapOf("phone" to "Read this again", "tablet" to "Read this again", "web" to "Read this again")) { it.tour = "reader:75:note" },
+    Shot("reader") { it.tour = "reader:75:page" },
+    Shot("reader-controls", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
+    Shot("connector", clicks = listOf("Try the connector", "Link a computer")) { it.tour = "settings:Intelligence" },
+    Shot("plan-ready", clicks = listOf("Personal connections")) { it.tour = "settings:Intelligence" },
+    Shot("plan-choices", clicks = listOf("Personal connections", "Model")) { it.tour = "settings:Intelligence" },
+    Shot("plan-pending", clicks = listOf("Personal connections", "Model", "Sample B", "Request explanation")) { it.tour = "settings:Intelligence" },
+    Shot("plan-answer", clicks = listOf("Personal connections", "Model", "Sample B", "Request explanation")) { it.tour = "settings:Intelligence" },
+    Shot("model-override", clicks = listOf("By feature", "Explain", "Gemma 3")) { it.tour = "settings:Intelligence" },
+    Shot("activity", clicks = listOf("Recent activity")) { it.tour = "settings:Intelligence" },
+    Shot("account-chatgpt", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
+    Shot("account-signed-in", clicks = listOf("ChatGPT", "Continue with ChatGPT")) { it.tour = "settings:Intelligence" },
+    Shot("account-revoked", clicks = listOf("ChatGPT", "Continue with ChatGPT", "Got it", "Sign out and revoke")) { it.tour = "settings:Intelligence" },
+    Shot("account-identity", clicks = listOf("ChatGPT", "Continue with ChatGPT")) { it.tour = "settings:Intelligence" },
+    Shot("account-router", clicks = listOf("OpenRouter")) { it.tour = "settings:Intelligence" },
+    Shot("account-removed", clicks = listOf("OpenRouter", "Connect OpenRouter", "Remove from this device")) { it.tour = "settings:Intelligence" },
+    Shot("account-claude", clicks = listOf("Claude")) { it.tour = "settings:Intelligence" },
+    Shot("account-google", clicks = listOf("Antigravity")) { it.tour = "settings:Intelligence" },
+    Shot("intelligence") { it.tour = "settings:Intelligence" },
     Shot("settings") { it.tab("settings") },
     Shot("sign-in", signedIn = false),
     Shot("errors", state = ServerState.UNREACHABLE),
     Shot("loading", state = ServerState.SLOW),
     // The reader's modes, for the live review.
-    Shot("focus") { it.tour = "reader:75:focus" },
-    Shot("focus-paused", tap = 0.5f to 0.5f) { it.tour = "reader:75:focus" },
+    Shot("focus", clicks = listOf("Play")) { it.tour = "reader:75:focus" },
+    Shot("focus-paused") { it.tour = "reader:75:focus" },
     Shot("listen") { it.tour = "reader:75:listen" },
-    Shot("page-menu", tap = 0.5f to 0.45f, clicks = listOf("Display")) { it.open(Route.Reader("75", "Dune")) },
-    Shot("page-menu-layout", tap = 0.5f to 0.45f, clicks = listOf("Display", "Layout")) { it.open(Route.Reader("75", "Dune")) },
-    Shot("page-more", tap = 0.5f to 0.45f, clicks = listOf("More")) { it.open(Route.Reader("75", "Dune")) },
-    Shot("focus-menu", tap = 0.5f to 0.5f, clicks = listOf("Settings")) { it.tour = "reader:75:focus" },
+    Shot("page-display") { it.tour = "reader:75:type" },
+    Shot("page-contents") { it.tour = "reader:75:contents" },
+    Shot("page-menu", tap = 0.5f to 0.45f, clicks = listOf("Display")) { it.tour = "reader:75:page" },
+    Shot("page-menu-layout", tap = 0.5f to 0.45f, clicks = listOf("Display", "Layout")) { it.tour = "reader:75:page" },
+    Shot("page-more", tap = 0.5f to 0.45f, clicks = listOf("More")) { it.tour = "reader:75:page" },
+    Shot("focus-menu", clicks = listOf("Settings")) { it.tour = "reader:75:focus" },
+    Shot("next-chapter") { it.tour = "reader:75:next" },
+    Shot("highlight-plan-models", clicks = noteModels) { it.tab("notebook") },
+    Shot("highlight-plan-review", clicks = notePlan) { it.tab("notebook") },
+    Shot("highlight-plan-pending", clicks = noteSend) { it.tab("notebook") },
+    Shot("highlight-plan-answer", clicks = noteSend) { it.tab("notebook") },
+    Shot("highlight-plan-limit", clicks = noteSend) { it.tab("notebook") },
+    Shot("highlight-confirm", clicks = highlightPreview) { it.tab("notebook") },
+    Shot("highlight-pending", clicks = highlightSend) { it.tab("notebook") },
+    Shot("highlight-answer", clicks = highlightSend) { it.tab("notebook") },
+    Shot("highlight-declined", clicks = highlightSend) { it.tab("notebook") },
+    Shot("highlight-saved", clicks = highlightSend + "Save to Notes") { it.tab("notebook") },
+    Shot("compare-pick", clicks = listOf("Compare")) { it.tour = "ask:75:Recap" },
+    Shot("compare-recap", clicks = listOf("Compare", "Compare with Gemma 3")) { it.tour = "ask:75:Recap" },
+    Shot("compare-explain", clicks = listOf("Explain", "Compare", "Compare with Gemma 3")) { it.tab("notebook") },
+    Shot("model-picker", clicks = listOf("Qwen 2.5")) { it.tour = "ask:75:Recap" },
+    Shot("recap-preparing") { it.tour = "ask:75:Recap" },
+    Shot("recap-stopped", clicks = listOf("Stop")) { it.tour = "ask:75:Recap" },
+    Shot("recap-blocked") { it.tour = "ask:75:Recap" },
+    Shot("quiz-short") { it.tour = "ask:75:Quiz me" },
+    Shot("quiz-preparing") { it.tour = "ask:75:Quiz me" },
+    Shot("explain-preparing", clicks = listOf("Explain")) { it.tab("notebook") },
+    Shot("recap") { it.tour = "ask:75:Recap" },
+    Shot("chapter-recap") { it.tour = "ask:75:Recap chapter 4" },
+    Shot("explain-saved", clicks = listOf("Explain", "Save explanation")) { it.tab("notebook") },
+    Shot("explain", clicks = listOf("Explain")) { it.tab("notebook") },
+    Shot("detail", clicks = listOf("Explain", "Terms")) { it.tab("notebook") },
+    Shot("quiz") { it.tour = "ask:75:Quiz me" },
+    Shot("quiz-feedback", clicks = listOf("His voice")) { it.tour = "ask:75:Quiz me" },
+    Shot("quiz-return") { it.tour = "ask:75:Quiz me" },
+    Shot("quiz-results-return") { it.tour = "ask:75:Quiz me" },
+    Shot("quiz-recap-return") { it.tour = "ask:75:Recap" },
     Shot("chapter-end") { it.tour = "debrief:75:4" },
 )
 
-internal class FakePlatform(override val device: Device, private val server: FakeServer) : Platform {
+internal class FakePlatform(override val device: Device, private val server: FakeServer, private val preview: String = "") : Platform {
+    override fun accounts(server: String, reader: String): PersonalAccounts? {
+        val notes = preview.startsWith("highlight-plan-")
+        if (!(notes || preview.startsWith("account-") || preview == "intelligence")) return null
+        check(device != Device.TV)
+        return object : PersonalAccounts {
+            override val sampleOnly = notes
+            override val supported = if (notes) setOf(Provider.CHATGPT) else setOf(Provider.CHATGPT, Provider.OPENROUTER)
+            override suspend fun perform(provider: Provider, action: AccountAction, slot: Int): AccountResult {
+                check(provider in supported)
+                if (notes) {
+                    check(action == AccountAction.STATUS)
+                    return AccountResult(AccountState.PLAN, sample = AccountSample.NOTES_PLAN)
+                }
+                return when (action) {
+                    AccountAction.CONNECT -> when {
+                        provider == Provider.OPENROUTER -> AccountResult(AccountState.KEY)
+                        preview == "account-identity" -> AccountResult(AccountState.IDENTITY)
+                        else -> AccountResult(AccountState.PLAN, Notice.FIRST_PLAN)
+                    }
+                    AccountAction.REMOVE -> AccountResult(AccountState.SIGNED_OUT, Notice.LOCAL_ONLY)
+                    AccountAction.REVOKE -> AccountResult(AccountState.SIGNED_OUT, Notice.REVOKED)
+                    else -> AccountResult(AccountState.SIGNED_OUT)
+                }
+            }
+        }
+    }
+
     // A device that has been set up: past its first-run Welcome, as the prototype boards show it.
-    override val store = MemoryStore().also { it.put("server", "https://books.example.com"); it.put("welcomed", "1") }
+    override val store = MemoryStore().also {
+        it.put("server", "https://books.example.com")
+        it.put("welcomed", "1")
+        if (server.noteConflict) {
+            val edit = wordperch.client.WaitingNote("change", "75", "parallel",
+                body = "He knows someone is there just by the sound. A small detail that changes the tension in the room.",
+                expectedRevision = 1, conflict = true)
+            it.put("notes.waiting.https://books.example.com.reader.7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11",
+                kotlinx.serialization.json.Json.encodeToString(listOf(edit)))
+        }
+    }
+    override val speaker = PreviewSpeaker()
     override val deviceName = "Living room TV"
+    override val canExport = false
     override fun openUrl(url: String) = Unit
     override fun client(server: String, cookies: StoredCookies) = WordPerchClient(server, cookies, this.server.client())
 }
@@ -159,14 +272,28 @@ fun main(args: Array<String>) {
     val fixture = Fixture.load(File(args.getOrNull(1) ?: "design/fixtures/sample.json"))
     val covers = args.getOrNull(2)?.let(::File)?.takeIf { it.isDirectory }
     val only = System.getenv("WP_PARITY_ONLY")?.split(',')?.toSet()
+    val sample = fixture.copy(
+        notes = listOf(FixtureNote("n3", "Who has the iron key?", "By the River", "Chapter 7",
+            "Who has the iron key?\n\nMara left it with Jory.\n\n#flashcard")),
+        books = fixture.books.map { if (it.id == fixture.current) it.copy(title = "By the River") else it },
+    )
+    fun serverFor(shot: Shot) = FakeServer(
+        if (shot.key.startsWith("highlight-plan-")) sample else fixture,
+        covers.takeUnless { shot.key.startsWith("highlight-plan-") }, shot.state, shot.signedIn,
+        practice = shot.key.takeIf { it.startsWith("highlight-") },
+        trial = shot.key == "connector", trialScreen = shot.key.takeIf { it.startsWith("plan-") },
+        holdStudy = shot.key.endsWith("-preparing") || shot.key == "recap-stopped",
+        blockedStudy = shot.key == "recap-blocked", shortQuiz = shot.key in setOf("quiz-short", "quiz-results-return", "quiz-recap-return"),
+        sampleCards = shot.key.startsWith("cards-"), noteConflict = shot.key in setOf("note-conflict", "note-later"))
     // The live review: only the shots asked for, in every frame including phone landscape and the web.
     if (System.getenv("WP_LIVE") != null) {
         for ((frame, ds) in liveFrames) {
             val (device, size) = ds
             for (shot in shots) {
-                if (only != null && shot.key !in only) continue
-                val server = FakeServer(fixture, covers, shot.state, shot.signedIn)
-                renderScreen(out, "$frame-${shot.key}", size, server, shot) { scope -> AppModel(FakePlatform(device, server), scope) }
+                if (only != null && shot.key !in only && "$frame-${shot.key}" !in only) continue
+                if (device == Device.TV && (shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "model-override", "activity"))) continue
+                val server = serverFor(shot)
+                renderScreen(out, "$frame-${shot.key}", size, server, shot) { scope -> AppModel(FakePlatform(device, server, shot.key), scope) }
             }
         }
         kotlin.system.exitProcess(0)
@@ -176,8 +303,9 @@ fun main(args: Array<String>) {
         for (shot in shots) {
             val name = "${device.name.lowercase()}-${shot.key}"
             if (only != null && shot.key !in only && name !in only) continue
-            val server = FakeServer(fixture, covers, shot.state, shot.signedIn)
-            renderScreen(out, name, size, server, shot) { scope -> AppModel(FakePlatform(device, server), scope) }
+            if (device == Device.TV && (shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "model-override", "activity"))) continue
+            val server = serverFor(shot)
+            renderScreen(out, name, size, server, shot) { scope -> AppModel(FakePlatform(device, server, shot.key), scope) }
         }
     }
     kotlin.system.exitProcess(0)
@@ -191,7 +319,9 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         setContent {
             val scope = androidx.compose.runtime.rememberCoroutineScope()
             val model = androidx.compose.runtime.remember { make(scope).also { made = it } }
-            androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.screens.LocalSafeInsets provides safeArea(size)) { WordPerchApp(model) }
+            androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.screens.LocalSafeInsets provides safeArea(size)) {
+                PreviewApp(model)
+            }
         }
         val model = made!!
         waitUntil(timeoutMillis = 20_000) { !model.starting || shot.state == ServerState.SLOW }
@@ -206,13 +336,15 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         runOnUiThread {
             // Re-post the launch route from the UI thread: in this harness the first route change,
             // made while starting, does not always schedule a redraw.
-            model.stack.add(model.stack.removeAt(model.stack.lastIndex))
+            androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
+                model.stack.add(model.stack.removeAt(model.stack.lastIndex))
+            }
             shot.steps(model)
         }
         // Screens load through coroutines that run as the test clock moves: advance it until the
         // fake server has been quiet for a while, so requests finished and covers decoded.
         var calm = 0
-        val deadline = System.currentTimeMillis() + 20_000
+        val deadline = System.currentTimeMillis() + (if (model.isTv) 5500 else 20_000)
         while (System.currentTimeMillis() < deadline && calm < 12) {
             // The model writes state from background coroutines; publish those writes to the UI.
             androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
@@ -222,12 +354,12 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             calm = if (server.quiet()) calm + 1 else 0
         }
         // Lazy lists lay out items that arrived late on a later frame: publish and draw a few more before capturing.
-        repeat(6) {
+        repeat(if (model.isTv) 2 else 6) {
             androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-            mainClock.advanceTimeBy(250)
+            mainClock.advanceTimeBy(if (model.isTv) 120 else 250)
             waitForIdle()
         }
-        val device = when (size.width) { 402, 874 -> "phone"; 1194 -> "tablet"; else -> "tv" }
+        val device = when (size.width) { 402, 874 -> "phone"; 1194 -> "tablet"; 1440 -> "web"; else -> "tv" }
         shot.type[device]?.let { text ->
             // Through the accessibility action, as voice input would: it works on fields that only
             // take text that way (the TV's letter-grid search) as well as on ordinary ones.
@@ -245,15 +377,231 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             mainClock.advanceTimeBy(1500)
             waitForIdle()
         }
+        // Entering either playback mode waits for an explicit Play action.
+        if (shot.key in setOf("focus", "focus-paused", "focus-menu", "listen")) {
+            onAllNodes(androidx.compose.ui.test.hasContentDescription("Play")).onFirst().assertExists()
+        }
         shot.tap?.let { (fx, fy) ->
-            onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * fx, height * fy)) }
-            mainClock.advanceTimeBy(1000)
+            if (model.isTv) onRoot().performKeyInput { pressKey(Key.Enter) }
+            else onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * fx, height * fy)) }
+            mainClock.advanceTimeBy(if (model.isTv) 380 else 1000)
             waitForIdle()
         }
-        for (label in shot.clicks) {
-            onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or androidx.compose.ui.test.hasText(label)).onFirst().performClick()
-            mainClock.advanceTimeBy(1000)
+        if (device == "phone" && (shot.key.startsWith("highlight-") || shot.key in setOf("explain", "detail", "explain-preparing", "explain-saved", "compare-explain"))) {
+            val title = if (shot.key.startsWith("highlight-plan-")) "Who has the iron key?"
+                else "Why does Paul trust Duncan without testing him?"
+            onAllNodes(androidx.compose.ui.test.hasText(title)).onFirst().performClick()
+            mainClock.advanceTimeBy(800)
             waitForIdle()
+        }
+        if (shot.key == "quiz-short") {
+            onAllNodes(androidx.compose.ui.test.hasText("1 question")).onFirst().assertIsDisplayed()
+            onAllNodes(androidx.compose.ui.test.hasContentDescription("Up to 5 questions")).onFirst().assertDoesNotExist()
+        }
+        if (shot.key in setOf("quiz", "quiz-short") && model.isTv) {
+            onAllNodes(androidx.compose.ui.test.hasText("His voice")).onFirst().assertIsFocused()
+        }
+        for (label in shot.clicks) {
+            if (model.isTv && label == "Compare with Gemma 3") {
+                onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().assertIsFocused()
+                onRoot().performKeyInput { pressKey(Key.Enter) }
+            } else if (label == "Save explanation" || shot.key.startsWith("highlight-") && label != "Explain") {
+                val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
+                row.performScrollTo()
+                mainClock.advanceTimeBy(500)
+                row.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
+            } else if (shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key in setOf("book-confirm", "book-report", "activity", "connector", "model-override")) {
+                val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
+                if (label !in listOf("Gemma 3", "Sample B", "Got it")) row.performScrollTo()
+                mainClock.advanceTimeBy(600)
+                row.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
+            } else if (model.isTv && label in setOf("Display", "Layout", "More", "Settings")) {
+                val (key, steps) = when (label) {
+                    "Display" -> Key.DirectionRight to 4
+                    "More" -> Key.DirectionRight to 3
+                    "Layout" -> Key.DirectionDown to 3
+                    else -> Key.DirectionRight to 3
+                }
+                repeat(steps) {
+                    onRoot().performKeyInput { pressKey(key) }
+                    mainClock.advanceTimeBy(80)
+                }
+                onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or androidx.compose.ui.test.hasText(label))
+                    .onFirst().assertIsFocused()
+                onRoot().performKeyInput { pressKey(Key.Enter) }
+            } else onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or androidx.compose.ui.test.hasText(label)).onFirst().performClick()
+            mainClock.advanceTimeBy(if (model.isTv) 300 else 1000)
+            waitForIdle()
+            if (shot.key.startsWith("compare-") || shot.key.startsWith("highlight-")) {
+                Thread.sleep(100)
+                androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                mainClock.advanceTimeBy(270)
+                waitForIdle()
+            } else if (shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key in setOf("activity", "connector", "model-override", "recap-stopped", "explain-preparing", "cards-prompt", "cards-done", "explain-saved")) {
+                repeat(8) {
+                    Thread.sleep(40)
+                    androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                    mainClock.advanceTimeBy(100)
+                    waitForIdle()
+                }
+            }
+        }
+        fun visible(label: String) = onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or
+            androidx.compose.ui.test.hasText(label)).onFirst().assertIsDisplayed()
+        if (shot.key in setOf("quiz-return", "quiz-results-return", "quiz-recap-return")) {
+            val fromStory = shot.key == "quiz-recap-return"
+            val results = shot.key != "quiz-return"
+            fun settle() {
+                repeat(if (model.isTv) 4 else 8) {
+                    Thread.sleep(40)
+                    androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                    mainClock.advanceTimeBy(if (model.isTv) 70 else 125)
+                    waitForIdle()
+                }
+            }
+            fun choose(label: String) {
+                val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
+                row.performScrollTo()
+                mainClock.advanceTimeBy(if (model.isTv) 80 else 400)
+                row.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
+                settle()
+            }
+            if (fromStory) choose("Quiz me")
+            choose("His voice")
+            if (results) choose("See results")
+            choose("Chapter 7")
+            check(model.route is Route.Reader)
+            runOnUiThread { check(model.back()) }
+            settle()
+            val focus = if (results) "Done" else "Next question"
+            if (model.isTv) onAllNodes(androidx.compose.ui.test.hasText(focus)).onFirst().assertIsFocused()
+            onAllNodes(androidx.compose.ui.test.hasText(if (results) "0 of 1" else "Worth another look")).onFirst().assertExists()
+            if (fromStory) {
+                choose("Done")
+                onAllNodes(androidx.compose.ui.test.hasText("Quiz me")).onFirst().assertExists()
+            }
+            val expected = if (fromStory) 2 else 1
+            for (action in listOf("prepare", "run", "restore")) {
+                check(server.log.count { it.endsWith("/intelligence/$action") } == expected) { server.log }
+            }
+        }
+        if (shot.key.startsWith("highlight-")) {
+            val stage = when (shot.key) {
+                "highlight-plan-models" -> "Choose a model"
+                "highlight-plan-limit" -> "Plan limit reached"
+                "highlight-confirm", "highlight-plan-review" -> "Explain this highlight?"
+                "highlight-pending", "highlight-plan-pending" -> "Waiting for approval"
+                "highlight-answer", "highlight-plan-answer" -> "Your explanation"
+                "highlight-declined" -> "Request ended"
+                else -> "Saved to Notes"
+            }
+            visible(stage)
+            if (size.width == 874) {
+                val action = when (shot.key) {
+                    "highlight-plan-models" -> "Sample B"
+                    "highlight-plan-limit" -> "Manage usage"
+                    "highlight-confirm", "highlight-plan-review" -> "Send for approval"
+                    "highlight-pending", "highlight-plan-pending" -> "Stop"
+                    "highlight-answer", "highlight-plan-answer" -> "Save to Notes"
+                    "highlight-saved" -> "Saved to Notes"
+                    else -> "Done"
+                }
+                val bounds = onAllNodes(androidx.compose.ui.test.hasText(action)).onFirst().fetchSemanticsNode().boundsInRoot
+                check(bounds.bottom <= size.height - 21 && bounds.top >= 0) { "$action is outside the landscape safe area" }
+            }
+            check(server.log.count { it.endsWith("intelligence/run") } == if ("Send for approval" in shot.clicks) 2 else 1)
+            check(server.log.count { it.endsWith("intelligence/save") } == if (shot.key == "highlight-saved") 1 else 0)
+        }
+        if (shot.key == "explain" && model.isTv)
+            onAllNodes(androidx.compose.ui.test.hasText("My computer")).onFirst().assertDoesNotExist()
+        if (shot.key == "compare-pick") onAllNodes(androidx.compose.ui.test.hasText("Compare with Gemma 3")).onFirst().assertExists()
+        if (shot.key == "compare-recap" || shot.key == "compare-explain") {
+            onAllNodes(androidx.compose.ui.test.hasText("Gemma 3")).onFirst().assertExists()
+            onAllNodes(androidx.compose.ui.test.hasText("Qwen 2.5")).onFirst().assertExists()
+            onAllNodes(androidx.compose.ui.test.hasText("No charge", substring = true)).onFirst().assertExists()
+            if (model.isTv) onAllNodes(androidx.compose.ui.test.hasText("Done")).onFirst().assertIsFocused()
+        }
+        if (shot.key == "explain-saved") {
+            visible("Saved to Notes")
+            check(server.log.count { it.endsWith("intelligence/save") } == 1)
+            check(server.log.count { it.endsWith("intelligence/run") } == 1)
+        }
+        if (shot.key.startsWith("cards-")) {
+            val label = when (shot.key) {
+                "cards-home" -> "1 card due"
+                "cards-prompt" -> "Reveal answer"
+                "cards-answer" -> "Got it  ·  3 days"
+                "cards-done" -> "Done"
+                else -> "Review due flashcards"
+            }
+            visible(label)
+            if (shot.key == "cards-done") {
+                check(server.log.count { it.endsWith("notebook/review") } == 1)
+                visible("One card reviewed. Your next review is scheduled.")
+            }
+            if (shot.key == "cards-prompt") {
+                check(server.log.none { it.endsWith("/intelligence/run") })
+                onAllNodes(androidx.compose.ui.test.hasText("He hears the door open behind him.")).onFirst().assertDoesNotExist()
+            }
+            if (model.isTv && shot.key !in setOf("cards-due", "cards-home"))
+                onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().assertIsFocused()
+        }
+        if (shot.key in setOf("explain-preparing", "quiz-preparing", "recap-preparing")) {
+            val stop = onAllNodes(androidx.compose.ui.test.hasText("Stop")).onFirst().assertIsDisplayed()
+            if (model.isTv) stop.assertIsFocused()
+        }
+        if (shot.key == "recap-stopped") {
+            onAllNodes(androidx.compose.ui.test.hasText("From your reading")).onFirst().assertIsDisplayed()
+            check(server.log.any { it.endsWith("/cancel") })
+        }
+        if (shot.key == "recap-blocked") onAllNodes(androidx.compose.ui.test.hasText("Use passages")).onFirst().assertIsDisplayed()
+        when (shot.key) {
+            "note-conflict" -> {
+                visible("Keep mine")
+                visible("Keep synced")
+                visible("Decide later")
+            }
+            "note-later" -> visible("Compare note edits")
+            "account-chatgpt" -> onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertExists()
+            "account-claude" -> {
+                visible("Open Claude")
+                onAllNodes(androidx.compose.ui.test.hasText("Sign out and revoke")).onFirst().assertDoesNotExist()
+            }
+            "account-signed-in", "account-identity" -> onAllNodes(androidx.compose.ui.test.hasText("Sign out and revoke")).onFirst().assertExists()
+            "account-revoked" -> onAllNodes(androidx.compose.ui.test.hasText("Signed out. ChatGPT confirmed revocation of this session.")).onFirst().assertExists()
+            "account-removed" -> onAllNodes(androidx.compose.ui.test.hasText("Manage keys")).onFirst().assertExists()
+            "connector" -> visible("Check both screens")
+            "plan-ready" -> visible("Model")
+            "plan-choices" -> visible("Sample B")
+            "plan-pending" -> visible("Approve on your computer")
+            "plan-answer" -> visible("Mara left the key in Jory’s care by the river.")
+            "activity" -> visible("Explain")
+            "model-override" -> {
+                visible("Gemma 3")
+                check(server.log.count { it.endsWith("me/intelligence") } >= 3)
+            }
+            "ask-return" -> {
+                visible("Minimize")
+                runOnUiThread { model.back() }
+                mainClock.advanceTimeBy(800)
+                waitForIdle()
+                visible("Contents")
+                visible("More")
+                onAllNodes(androidx.compose.ui.test.hasContentDescription("Play")).onFirst().assertDoesNotExist()
+            }
+            "book-confirm", "book-report" -> {
+                visible("Cancel")
+                visible(if (shot.key == "book-confirm") "Start over" else "Send")
+                onAllNodes(androidx.compose.ui.test.hasText("Library")).onFirst().assertDoesNotExist()
+            }
+            "passage-note" -> if (!model.isTv) {
+                visible("Cancel")
+                visible("Save note")
+            }
+            "page-menu", "page-menu-layout" -> if (device == "phone") {
+                visible("Close Display")
+                visible(if (shot.key == "page-menu") "Text size" else "Margins")
+            }
         }
         if (System.getenv("WP_PARITY_TREE") != null) println(onRoot(useUnmergedTree = true).printToString(6))
         val image = onRoot().captureToImage().toAwtImage()
@@ -261,6 +609,30 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         val texts = ArrayList<kotlinx.serialization.json.JsonObject>()
         collectTexts(onRoot(useUnmergedTree = true).fetchSemanticsNode(), texts)
         File(out, "$name.json").writeText(JsonArray(texts).toString())
+        if (device == "phone" && shot.key in setOf("page-display", "page-contents", "page-menu", "page-menu-layout")) {
+            val panel = if (shot.key == "page-contents") "Contents" else "Display"
+            fun shown(label: String) = onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or androidx.compose.ui.test.hasText(label))
+                .fetchSemanticsNodes().isNotEmpty()
+            check(shown("Close $panel") && !shown("More")) { "$panel must isolate the reader controls" }
+            // Tap where the reader mode switch would be. The same point is outside a landscape panel.
+            if (shot.key.startsWith("page-menu")) {
+                onAllNodes(androidx.compose.ui.test.hasText(panel)).onFirst().performTouchInput {
+                    swipe(center, center + androidx.compose.ui.geometry.Offset(0f, 210f), 290)
+                }
+            } else onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.32f, height * 0.11f)) }
+            mainClock.advanceTimeBy(500)
+            waitForIdle()
+            check(!shown("Close $panel") && shown("Contents") && shown("More")) {
+                "Dismissal should close only $panel and return to Page"
+            }
+        }
+        if (shot.key in setOf("focus", "focus-paused", "listen")) {
+            runOnUiThread {
+                check(model.back() && model.route is wordperch.ui.screens.Route.Home) {
+                    "One Back should leave playback. Landed on ${model.route}"
+                }
+            }
+        }
         println("rendered $name (${texts.size} texts) route=${model.route} starting=${model.starting} requests=${server.log}")
     }
 }

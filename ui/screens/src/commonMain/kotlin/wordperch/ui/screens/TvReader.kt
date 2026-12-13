@@ -1,7 +1,5 @@
 package wordperch.ui.screens
 
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -11,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,10 +25,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,8 +47,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -62,24 +59,28 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import wordperch.client.DisplayBookDetail
 import wordperch.client.DisplayBookOpen
 import wordperch.client.Enrichment
 import wordperch.client.ReaderBookmark
-import wordperch.ui.kit.WpChip
-import wordperch.client.XrayPerson
-import wordperch.client.XrayIndex
 import wordperch.client.ReaderBookmarkInput
 import wordperch.client.WordPerchClient
+import wordperch.client.XrayIndex
+import wordperch.client.XrayPerson
 import wordperch.ui.kit.ButtonKind
+import wordperch.ui.kit.LocalGlass
 import wordperch.ui.kit.WpButton
+import wordperch.ui.kit.WpChip
 import wordperch.ui.kit.WpIconView
 import wordperch.ui.kit.WpIcons
 import wordperch.ui.kit.WpPage
 import wordperch.ui.kit.WpStateBlock
 import wordperch.ui.kit.WpText
 import wordperch.ui.kit.rememberInteraction
+import wordperch.ui.kit.rememberWpGlass
 import wordperch.ui.kit.wp
+import wordperch.ui.kit.wpGlassSource
 import wordperch.ui.kit.wpTap
 import wordperch.ui.tokens.Mode
 
@@ -109,8 +110,9 @@ internal fun TvReader(model: AppModel, route: Route.Reader) {
     val opened = rememberLoad(route.id, route.href, client) {
         val open = client.displayOpen(route.id)
         val target = route.href?.substringBefore('#')
-        val book = if (target == null || target == open.href) open
-        else client.displaySection(open.editionId, target).let { open.copy(href = it.href, offset = route.href.orEmpty().substringAfter('#', "0").toIntOrNull() ?: 0, text = it.text, sha256 = it.sha256) }
+        val offset = route.href?.substringAfter('#', "0")?.toIntOrNull() ?: 0
+        val book = if (target == null) open else if (target == open.href) open.copy(offset = offset)
+        else client.displaySection(open.editionId, target).let { open.copy(href = it.href, offset = offset, text = it.text, sha256 = it.sha256) }
         TvBook(book, runCatching { client.displayDetail(route.id) }.getOrNull())
     }
     val look = remember(route.id) { ReaderLook(model.platform.store, route.id) }
@@ -120,14 +122,14 @@ internal fun TvReader(model: AppModel, route: Route.Reader) {
         when (val st = opened.state) {
             Load.Loading -> Box(Modifier.fillMaxSize().padding(wp.sizes.spaceMarginX.dp)) { Skeletons(5) }
             is Load.Failed -> Failed(model, st, opened.retry, Modifier.fillMaxSize())
-            is Load.Ready -> TvPages(model, client, route.id, st.value, look)
+            is Load.Ready -> TvPages(model, client, route.id, st.value, look, route.href != null)
         }
     }
 }
 
 @OptIn(FlowPreview::class)
 @Composable
-private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, book: TvBook, look: ReaderLook) {
+private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, book: TvBook, look: ReaderLook, passage: Boolean) {
     val open = book.open
     val c = wp.colors
     var href by remember(open) { mutableStateOf(open.href) }
@@ -147,11 +149,32 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
     val chapter = "Chapter ${numberOf(index)}"
     var busy by remember { mutableStateOf(false) }
     // Which panel is open over the page: controls, contents, type (Display), focus or xray.
-    var panel by remember { mutableStateOf(model.tourPanel.also { model.tourPanel = null } ?: model.openXrayOn?.let { "xray" }) }
+    var panel by remember { mutableStateOf(model.initialPanel(bookId, passage) ?: model.openXrayOn?.let { "xray" }) }
     // The person or place open in X-Ray, if any; Back returns to the list.
     var xrayName by remember { mutableStateOf(model.openXrayOn.also { model.openXrayOn = null }) }
-    // Where Focus reached, so Back from it returns the page there.
-    var focusAt by remember { mutableIntStateOf(-1) }
+    // The current word or phrase, also used when Page is selected explicitly.
+    var focusAt by remember { mutableIntStateOf(first) }
+    val focusOffset = remember { mutableIntStateOf(open.offset) }
+    val playback = panel == "listen" || panel == "focus"
+    val checkpoint = remember { arrayOfNulls<() -> Unit>(1) }
+    fun selectMode(mode: ReadMode) {
+        ReadingWay.choose(model, bookId, mode)
+        if (panel != "focus" && panel != "listen") {
+            if (focusAt != list.firstVisibleItemIndex) {
+                focusAt = list.firstVisibleItemIndex
+                focusOffset.intValue = paras.getOrNull(focusAt)?.offset ?: 0
+            }
+        } else checkpoint[0]?.invoke()
+        when (mode) {
+            ReadMode.PAGE -> {
+                panel = null
+                val target = focusAt
+                if (target >= 0) scope.launch { list.scrollToItem(target.coerceAtMost(paras.lastIndex.coerceAtLeast(0))) }
+            }
+            ReadMode.FOCUS -> panel = "focus"
+            ReadMode.LISTEN -> panel = "listen"
+        }
+    }
     // The reader's bookmarks in this book, which the phone and web share.
     val marks = remember(open) { androidx.compose.runtime.mutableStateListOf<ReaderBookmark>() }
     LaunchedEffect(open) { runCatching { client.bookmarks(bookId, display = true) }.onSuccess { marks.clear(); marks.addAll(it) } }
@@ -164,12 +187,8 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                 null -> stayHere[0]?.invoke() ?: false
                 "controls" -> { panel = null; true }
                 "xray" -> { if (xrayName != null) xrayName = null else panel = "controls"; true }
-                "focus", "listen" -> {
-                    panel = null
-                    val to = focusAt
-                    if (to >= 0) scope.launch { list.scrollToItem(to.coerceIn(0, (paras.size - 1).coerceAtLeast(0))) }
-                    true
-                }
+                // The disposal checkpoint below also covers exiting during active playback.
+                "focus", "listen" -> false
                 else -> { panel = "controls"; true }
             }
         }
@@ -183,7 +202,8 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
         chapterMarks = null
         chapterMarks = runCatching { client.markup(open.editionId, href, display = true).marks }.getOrNull()
     }
-    LaunchedEffect(open, href) {
+    LaunchedEffect(open, href, playback) {
+        if (playback) return@LaunchedEffect
         snapshotFlow { list.layoutInfo.let { info -> info.visibleItemsInfo.map { Triple(it.index, it.offset, it.size) } to info.viewportEndOffset } }
             .collect { (items, viewEnd) ->
                 val top = items.firstOrNull()?.let { paras.getOrNull(it.first) } ?: return@collect
@@ -200,7 +220,7 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
     fun ahead(cp: wordperch.client.Checkpoint): Boolean {
         val there = open.sections.indexOfFirst { it.href == cp.href }
         val here = open.sections.indexOfFirst { it.href == href }
-        val shown = paras.getOrNull(list.firstVisibleItemIndex)?.offset ?: 0
+        val shown = if (panel == "focus" || panel == "listen") focusOffset.intValue else paras.getOrNull(list.firstVisibleItemIndex)?.offset ?: 0
         return there > here || (there == here && cp.offset > shown + 400)
     }
     suspend fun save(at: String, offset: Int) {
@@ -219,10 +239,31 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
             }
         }
     }
-    LaunchedEffect(open, href) {
+    val lock = remember { kotlinx.coroutines.sync.Mutex() }
+    var saved by remember { mutableStateOf(open.href to open.offset) }
+    suspend fun persist() {
+        lock.withLock {
+            val place = href to focusOffset.intValue
+            if (place != saved && further == null) { save(place.first, place.second); saved = place }
+        }
+    }
+    checkpoint[0] = { scope.launch { persist() } }
+    if (playback) {
+        LaunchedEffect(open) { while (true) { delay(10_000); persist() } }
+        DisposableEffect(open) { onDispose { model.later { persist() } } }
+    }
+    fun report(at: Int, a: Int, b: Int) {
+        val p = paras.getOrNull(at) ?: return
+        focusAt = at
+        focusOffset.intValue = p.offset + a
+        if (b > a) tracker.seen(href, p.offset + a, p.offset + b)
+    }
+    LaunchedEffect(open, href, playback) {
+        if (playback) return@LaunchedEffect
         snapshotFlow { list.firstVisibleItemIndex }.distinctUntilChanged().drop(1).debounce(1500).collect { i ->
             val p = paras.getOrNull(i) ?: return@collect
-            save(href, p.offset)
+            focusAt = i; focusOffset.intValue = p.offset
+            persist()
         }
     }
     // Back with the offer showing stays here: this place becomes the saved one.
@@ -247,7 +288,7 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
     // What the TV shows, for the reader's phone: the book and the page's top paragraph, or where Focus or
     // Listen has got to, and whether it is playing. Back on Home it says so.
     var playing by remember { mutableStateOf<Boolean?>(null) }
-    val top = paras.getOrNull(if (panel == "focus" || panel == "listen") focusAt.coerceAtLeast(list.firstVisibleItemIndex) else list.firstVisibleItemIndex)
+    val top = paras.getOrNull(if (panel == "focus" || panel == "listen") focusAt.takeIf { it >= 0 } ?: list.firstVisibleItemIndex else list.firstVisibleItemIndex)
     val mode = when (panel) { "focus" -> "focus"; "listen" -> "listen"; else -> "pages" }
     LaunchedEffect(href, top?.offset, mode, playing, chapter) {
         model.tvNow.showing = wordperch.client.DisplayNowInput(mode, bookId, open.editionId, open.title, chapter, href, top?.offset ?: 0,
@@ -263,8 +304,13 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
             href = s.href
             paras = paragraphs(s.text)
             val at = if (atEnd) paras.size - 1 else paras.indexOfLast { it.offset <= offset }
-            list.scrollToItem(at.coerceAtLeast(0))
-            save(s.href, paras.getOrNull(at.coerceAtLeast(0))?.offset ?: 0)
+            focusAt = at.coerceAtLeast(0)
+            focusOffset.intValue = paras.getOrNull(focusAt)?.offset ?: 0
+            if (!playback) list.scrollToItem(focusAt)
+            persist()
+        }.onFailure {
+            if (it is kotlinx.coroutines.CancellationException) throw it
+            model.notice = "Couldn’t open this section. Please try again."
         }
         busy = false
     }
@@ -295,35 +341,37 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
     val gap = (size * 0.8f).dp
 
     // How far through the book, counted in characters across its sections.
-    val total = open.sections.sumOf { it.length }.coerceAtLeast(1)
+    val axis = remember(open.sections) { ReadingAxis(open.sections.map { it.length }) }
+    val total = axis.total.coerceAtLeast(1)
     val before = open.sections.take(index).sumOf { it.length }
     val here = paras.getOrNull(list.firstVisibleItemIndex)?.offset ?: 0
     val progress = ((before + here).toFloat() / total).coerceIn(0f, 1f)
     val left = section?.let { s -> if (s.length > 0 && s.minutes > 0) (s.minutes * (1f - here.toFloat() / s.length)).toInt().coerceAtLeast(1) else null }
 
-    // Listen starts at the page's top paragraph; a chapter it moves on to starts at the beginning.
-    val listenFrom = remember(panel == "listen") { href to list.firstVisibleItemIndex }
-    if (panel == "listen") {
-        // Listen reads the chapter on the page, and moves to the next chapter at its end.
-        val texts = remember(paras) { paras.map { it.text } }
-        ListenPlayer(model, bookId, open.title, ListenChapter(href, chapter, texts, if (href == listenFrom.first) listenFrom.second else 0),
-            onAt = { focusAt = it },
-            onNext = {
-                val next = open.sections.drop(index + 1).firstOrNull { it.length > 0 }
-                if (next == null) false else { scope.launch { go(next.href); focusAt = 0 }; true }
-            },
-            onFocus = { panel = "focus" },
-            onClose = { model.backStep?.invoke() },
-            remote = model.tvNow.commands, onPlaying = { playing = it })
-        return
+    val next = open.sections.drop(index + 1).firstOrNull { it.length > 0 }
+    suspend fun advance(): Boolean {
+        val target = next ?: return false
+        go(target.href)
+        return href == target.href
     }
-    if (panel == "focus") {
-        TvFocus(look, model.platform.screenReaderOn, "${open.title}, $chapter", paras, list.firstVisibleItemIndex, model.tvNow.commands, { playing = it },
-            onNext = {
-                // At the end of a chapter Focus reads on into the next, as Listen does; the book's end stops it.
-                val next = open.sections.drop(index + 1).firstOrNull { it.length > 0 }
-                if (next == null) false else { scope.launch { go(next.href) }; true }
-            }) { focusAt = it }
+    fun onPlaying(active: Boolean) {
+        playing = active
+        if (!active) scope.launch { persist() }
+    }
+    if (playback) {
+        val start = remember(panel, href) {
+            focusAt to (focusOffset.intValue - (paras.getOrNull(focusAt)?.offset ?: 0)).coerceAtLeast(0)
+        }
+        if (panel == "listen") {
+            val texts = remember(paras) { paras.map { it.text } }
+            ListenPlayer(model, bookId, open.title, ListenChapter(href, chapter, texts, start.first, start.second),
+                onAt = ::report, hasNext = next != null, onNext = ::advance,
+                onFocus = { selectMode(ReadMode.FOCUS) }, onClose = { selectMode(ReadMode.PAGE) },
+                remote = model.tvNow.commands, onPlaying = ::onPlaying)
+        } else {
+            TvFocus(model, look, model.platform.screenReaderOn, bookId, open.title, chapter, ::selectMode,
+                href, paras, start, model.tvNow.commands, ::onPlaying, next != null, ::advance, ::report)
+        }
         return
     }
 
@@ -343,9 +391,10 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
         ended = null
     }
 
+    val glass = rememberWpGlass()
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().focusRequester(pageFocus).focusable().onKeyEvent { event ->
+            Modifier.fillMaxSize().wpGlassSource(glass).focusRequester(pageFocus).onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown || panel != null) return@onKeyEvent false
                 when (event.key) {
                     Key.DirectionDown, Key.DirectionRight, Key.PageDown, Key.MediaFastForward, Key.Spacebar -> { turn(true); true }
@@ -363,7 +412,7 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                     Key.Menu -> { panel = "controls"; true }
                     else -> false
                 }
-            },
+            }.focusable(panel == null),
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = wp.sizes.spaceMarginX.dp, vertical = 36.dp), verticalAlignment = Alignment.CenterVertically) {
                 WpText("${open.title}, $chapter", wp.sizes.typeSmallSize, c.text3, Modifier.weight(1f), maxLines = 1)
@@ -407,14 +456,30 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
             }
         }
         // The page dims behind the controls so the remote's focus reads clearly.
-        if (panel != null) Box(Modifier.fillMaxSize().background(c.canvas.copy(alpha = 0.62f)))
-        if (panel == "controls" || panel == "xray") Box(Modifier.fillMaxSize().background(Wash.of(c.canvas)))
+        if (panel != null) Box(Modifier.fillMaxSize().background(c.canvas.copy(alpha = if (panel == "controls") 0.74f else 0.62f)))
+        if (panel == "xray") Box(Modifier.fillMaxSize().background(Wash.of(c.canvas)))
         when (panel) {
-            "controls" -> TvControls(chapter, chapters, progress, left, left?.let { l -> l + open.sections.drop(index + 1).sumOf { it.minutes } },
-                onPanel = { if (it == "ask") { panel = null; model.ask(bookId = bookId, title = open.title) } else panel = it },
-                canListen = model.platform.canListen, focusWords = look.focusWords,
-                onBook = { panel = null; model.open(Route.Book(bookId, open.title)) },
-                modifier = Modifier.align(Alignment.BottomStart))
+            "controls" -> CompositionLocalProvider(LocalGlass provides glass) {
+                RemotePlayer(model, ReadMode.PAGE, open.title, "$chapter of $chapters", ::selectMode,
+                    progress, null, left?.let { "$it min left in chapter" },
+                    target = if (axis.total == 0) null else SeekTarget(
+                        label = { f -> axis.locate(f)?.let { "Chapter " + numberOf(it.first) + " · " + percent(f) } ?: percent(f) },
+                        move = { f -> axis.locate(f)?.let { (i, delta) ->
+                            scope.launch { go(open.sections[i].href, offset = delta) }
+                        } },
+                    ),
+                    settings = pageMenu(look) { panel = "type" },
+                    actions = listOf(
+                        PageAction(WpIcons.list, "Contents") { panel = "contents" },
+                        PageAction(WpIcons.mic, "Ask") { panel = null; model.ask(bookId = bookId, title = open.title) },
+                        PageAction(WpIcons.sparkles, "X-Ray") { panel = "xray" },
+                    ),
+                    more = listOf(
+                        MenuRow("Bookmarks", icon = WpIcons.bookmark) { panel = "bookmarks" },
+                        MenuRow(if (model.platform.canListen) "Speak a note" else "Note", icon = WpIcons.notebookPen) { panel = "note" },
+                        MenuRow("About the book", icon = WpIcons.book) { panel = null; model.open(Route.Book(bookId, open.title)) },
+                    ))
+            }
             "contents" -> TvContents(open, href, ::numberOf, Modifier.align(Alignment.TopStart)) { s -> panel = null; scope.launch { go(s.href) } }
             "bookmarks" -> {
                 val top = paras.getOrNull(list.firstVisibleItemIndex)
@@ -462,41 +527,6 @@ private object Wash {
     fun of(canvas: Color) = androidx.compose.ui.graphics.Brush.verticalGradient(
         0f to Color.Transparent, 0.4f to canvas.copy(alpha = 0.5f), 0.62f to canvas.copy(alpha = 0.94f), 1f to canvas,
     )
-}
-
-/** The bar Select opens: where you are in the book, then what you can do. */
-@Composable
-private fun TvControls(
-    chapter: String, chapters: Int, progress: Float, left: Int?, bookLeft: Int?,
-    onPanel: (String) -> Unit, onBook: () -> Unit, modifier: Modifier, canListen: Boolean = false, focusWords: Int = 1,
-) {
-    val c = wp.colors
-    val first = remember { FocusRequester() }
-    Column(modifier.fillMaxWidth().padding(horizontal = wp.sizes.spaceMarginX.dp, vertical = 60.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(c.fill2)) {
-            Box(Modifier.fillMaxWidth(progress).height(6.dp).background(c.position))
-        }
-        Row(Modifier.fillMaxWidth()) {
-            WpText("$chapter of $chapters", wp.sizes.typeSmallSize, c.text2, Modifier.weight(1f), maxLines = 1)
-            WpText(listOfNotNull(left?.let { "$it min left in chapter" }, bookLeft?.let { m ->
-                (if (m < 60) "$m min" else if (m % 60 == 0) "${m / 60} h" else "${m / 60} h ${m % 60} m") + " left in the book" })
-                .joinToString(", ").ifEmpty { "${(progress * 100).toInt()}% of the book" }, wp.sizes.typeSmallSize, c.text3, maxLines = 1)
-        }
-        // The row scrolls with the remote's focus, so every control stays whole however many there are.
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            WpButton("Contents", { onPanel("contents") }, Modifier.focusRequester(first), kind = ButtonKind.SECONDARY, icon = WpIcons.list)
-            WpButton("Bookmarks", { onPanel("bookmarks") }, kind = ButtonKind.SECONDARY, icon = WpIcons.bookmark)
-            WpButton(if (canListen) "Speak a note" else "Note", { onPanel("note") }, kind = ButtonKind.SECONDARY, icon = WpIcons.notebookPen)
-            WpButton("Listen", { onPanel("listen") }, kind = ButtonKind.SECONDARY, icon = WpIcons.headphones)
-            WpButton("Ask", { onPanel("ask") }, kind = ButtonKind.SECONDARY, icon = WpIcons.mic)
-            WpButton(if (focusWords == 1) "One word at a time" else "A few words at a time", { onPanel("focus") }, kind = ButtonKind.SECONDARY, icon = WpIcons.scanText)
-            WpButton("X-Ray", { onPanel("xray") }, kind = ButtonKind.SECONDARY, icon = WpIcons.sparkles)
-            WpButton("Display", { onPanel("type") }, kind = ButtonKind.SECONDARY, icon = WpIcons.type)
-            WpButton("About the book", onBook, kind = ButtonKind.SECONDARY, icon = WpIcons.book)
-        }
-        WpText("Back returns to the page.", wp.sizes.typeFootnoteSize, c.text4, maxLines = 1)
-    }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
 }
 
 /** The reader's bookmarks, with marking this page first; Select on a bookmark goes there. */
@@ -746,97 +776,126 @@ private fun TvXrayCard(title: String, kind: String, body: String, modifier: Modi
 /** Focus on TV: one word at a time at the reader's pace. Select pauses; left and right go a sentence; up and down set the pace. */
 @Composable
 private fun TvFocus(
-    look: ReaderLook, sentences: Boolean, where: String, paras: List<Para>, from: Int, remote: kotlinx.coroutines.flow.Flow<String>, onPlaying: (Boolean) -> Unit,
-    onNext: () -> Boolean, onAt: (Int) -> Unit,
+    model: AppModel, look: ReaderLook, sentences: Boolean, bookId: String, title: String, chapter: String, choose: (ReadMode) -> Unit,
+    href: String, paras: List<Para>, from: Pair<Int, Int>, remote: kotlinx.coroutines.flow.Flow<String>, onPlaying: (Boolean) -> Unit,
+    hasNext: Boolean, onNext: suspend () -> Boolean, onAt: (Int, Int, Int) -> Unit,
 ) {
     val c = wp.colors
     val focus = remember { FocusRequester() }
-    // Starts at the page's paragraph; a chapter it reads on into starts at its beginning.
-    val first = remember { paras }
-    var at by remember(paras) { mutableIntStateOf(if (paras === first) from.coerceAtLeast(0) else 0) }
-    var word by remember(paras) { mutableIntStateOf(0) }
-    var playing by remember { mutableStateOf(true) }
-    LaunchedEffect(at) { onAt(at) }
-    LaunchedEffect(playing) { onPlaying(playing) }
-    // The reader's phone pauses and plays, as Select does.
-    LaunchedEffect(Unit) { remote.collect { a -> when (a) { "pause" -> playing = false; "play" -> playing = true } } }
-    val list = remember(at) { paras.getOrNull(at)?.text?.split(Regex("\\s+"))?.filter { it.isNotBlank() }.orEmpty() }
+    val scope = rememberCoroutineScope()
+    var at by remember(href) { mutableIntStateOf(from.first) }
+    val line = remember(href, at) { FocusLine(paras.getOrNull(at)?.text.orEmpty()) }
+    val list = line.words
+    var word by remember(href) { mutableIntStateOf(line.wordAt(from.second)) }
+    var seek by remember { mutableIntStateOf(0) }
+    var playing by remember(bookId) { mutableStateOf(false) }
+    var countdown by remember { mutableStateOf(model.tourNext) }
     val wpm = look.pace
-    LaunchedEffect(playing, list, wpm) {
-        while (playing) {
-            if (word >= list.size) {
-                if (at + 1 >= paras.size) { if (!onNext()) playing = false; break }
-                at += 1; word = 0; break
-            }
-            // Words at a time as set in Settings; with a screen reader on, a sentence at a time.
-            val step = if (sentences) sentenceSpan(list, word) else look.focusWords
-            val w = list.subList(word, (word + step).coerceAtMost(list.size)).last()
-            val bare = w.trimEnd('\'', '"', '’', '”', ')')
-            val pause = if (!look.focusPause) 1.0 else when { bare.endsWith('.') || bare.endsWith('?') || bare.endsWith('!') -> 2.0; bare.endsWith(',') || bare.endsWith(';') -> 1.5; w.length > 8 -> 1.3; else -> 1.0 }
-            delay((60_000.0 / wpm * step * pause).toLong())
-            word += step
-        }
+    val n = word.coerceIn(0, list.lastIndex.coerceAtLeast(0))
+    val shownWords = if (sentences) sentenceSpan(list, n) else if (look.focusVoice) 1 else look.focusWords
+    val current = list.subList(n, (n + shownWords).coerceAtMost(list.size)).joinToString(" ")
+    val sentence = if (playing) "" else line.context(n)
+    var started by remember(bookId) { mutableStateOf(false) }
+    LaunchedEffect(href, at, n, playing, seek) {
+        if (playing || seek != 0) started = true
+        if (!started) return@LaunchedEffect
+        val start = line.start(n)
+        onAt(at, start, if (playing) line.end(n + shownWords - 1) else start)
     }
-    val n = word.coerceIn(0, (list.size - 1).coerceAtLeast(0))
-    val shownWords = if (sentences) sentenceSpan(list, n) else look.focusWords
-    val current = if (shownWords == 1) list.getOrNull(n).orEmpty() else list.subList(n, (n + shownWords).coerceAtMost(list.size)).joinToString(" ")
-    val ends = { w: String -> w.trimEnd('\'', '"', '’', '”', ')').let { it.endsWith('.') || it.endsWith('?') || it.endsWith('!') } }
-    fun sentenceStart(i: Int): Int { var x = i.coerceIn(0, (list.size - 1).coerceAtLeast(0)); while (x > 0 && !ends(list[x - 1])) x--; return x }
-    fun sentenceEnd(i: Int): Int { var x = i.coerceIn(0, (list.size - 1).coerceAtLeast(0)); while (x < list.size - 1 && !ends(list[x])) x++; return x }
-    val sentence = remember(list, n) { if (list.isEmpty()) "" else list.subList(sentenceStart(n), sentenceEnd(n) + 1).joinToString(" ").take(260) }
+    LaunchedEffect(playing) { onPlaying(playing) }
+    LaunchedEffect(remote) { remote.collect { a ->
+        if (countdown) countdown = false
+        when (a) { "pause" -> playing = false; "play" -> playing = true }
+    } }
+    FocusClock(line, playing, look, sentences, model.platform.speaker, seek, { word }, { word = it }) {
+        if (at < paras.lastIndex) { at++; word = 0 }
+        else { playing = false; countdown = hasNext; word = n }
+    }
     // The pace shows for a moment when up or down changes it, then the screen is the word again.
     var paceShown by remember { mutableStateOf(false) }
-    LaunchedEffect(wpm) { paceShown = true; delay(1500); paceShown = false }
+    val initialPace = remember { wpm }
+    LaunchedEffect(wpm) { if (wpm != initialPace || paceShown) { paceShown = true; delay(1500); paceShown = false } }
     // How far through the chapter.
-    val shown = if (paras.isEmpty()) 0f else ((at + (if (list.isEmpty()) 0f else n.toFloat() / list.size)) / paras.size).coerceIn(0f, 1f)
-    Box(
-        Modifier.fillMaxSize().background(c.canvas).focusRequester(focus).focusable().onKeyEvent { e ->
-            if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
-            when (e.key) {
-                Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.MediaPlayPause, Key.Spacebar -> { playing = !playing; true }
-                // A sentence back (or the one before, right at a sentence's start) and a sentence ahead.
-                Key.DirectionLeft, Key.MediaRewind -> { val s0 = sentenceStart(n); word = if (n - s0 < 3 && s0 > 0) sentenceStart(s0 - 1) else s0; true }
-                Key.DirectionRight, Key.MediaFastForward -> { word = (sentenceEnd(n) + 1).coerceAtMost(list.size); true }
-                Key.DirectionUp -> { look.pace(look.speeds.getOrElse(look.speeds.indexOf(wpm) + 1) { look.speeds.last() }); true }
-                Key.DirectionDown -> { look.pace(look.speeds.getOrElse(look.speeds.indexOf(wpm) - 1) { look.speeds.first() }); true }
-                else -> false
-            }
-        },
-    ) {
-        val fade = { v: Boolean -> if (v) 1f else 0f }
-        val chrome by androidx.compose.animation.core.animateFloatAsState(fade(!playing), androidx.compose.animation.core.tween(if (playing) 160 else 240), label = "chrome")
-        val pace by androidx.compose.animation.core.animateFloatAsState(fade(!playing || paceShown), androidx.compose.animation.core.tween(200), label = "pace")
-        Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = wp.sizes.spaceMarginX.dp, vertical = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-            WpText(where, wp.sizes.typeSmallSize, c.text3, Modifier.weight(1f).graphicsLayer { alpha = chrome }, maxLines = 1)
-            Row(Modifier.graphicsLayer { alpha = pace }.clip(RoundedCornerShape(50)).background(c.fill2).padding(horizontal = 20.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                WpText(if (playing) "$wpm words a minute" else "Paused \u00b7 $wpm words a minute", 20f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
-            }
+    val count = remember(paras) { paras.lastOrNull()?.let { it.offset + it.text.length } ?: 0 }
+    val left = count - (paras.getOrNull(at)?.offset ?: 0) - line.start(n)
+    val minutes = kotlin.math.ceil(left / (wpm * 6f)).toInt().coerceAtLeast(1)
+    val shown = if (count == 0) 0f else (count - left).toFloat() / count
+    fun destination(f: Float): Pair<Int, Int> {
+        val dest = (f * count).toInt().coerceIn(0, count - 1)
+        val i = paras.indexOfLast { it.offset <= dest }.coerceAtLeast(0)
+        return i to FocusLine(paras[i].text).wordAt(dest - paras[i].offset)
+    }
+    var preview by remember(href, playing) { mutableStateOf<Pair<Int, Int>?>(null) }
+    val passage = remember(preview, paras) { preview?.let { FocusLine(paras[it.first].text) } }
+    val sampleIndex = preview?.second ?: 0
+    val peek = passage?.sample(sampleIndex, shownWords)
+    val context = passage?.context(sampleIndex) ?: sentence
+    fun back() {
+        if (n < 3 && line.sentenceStart(n) == 0 && at > 0) {
+            at--
+            val previous = FocusLine(paras[at].text)
+            word = previous.sentenceStart(previous.words.lastIndex)
+        } else word = line.previous(n)
+        seek++
+    }
+    fun ahead() {
+        val next = line.next(n)
+        if (next < list.size) word = next else if (at < paras.lastIndex) { at++; word = 0 }
+        seek++
+    }
+    val glass = rememberWpGlass()
+    Box(Modifier.fillMaxSize().wpGlassSource(glass).background(c.canvas).focusRequester(focus).onKeyEvent { e ->
+        if (!playing || e.type != KeyEventType.KeyDown) return@onKeyEvent false
+        when (e.key) {
+            Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.MediaPlayPause, Key.Spacebar -> { playing = false; true }
+            Key.DirectionLeft, Key.MediaRewind -> { back(); true }
+            Key.DirectionRight, Key.MediaFastForward -> { ahead(); true }
+            Key.DirectionUp -> { look.pace(look.speeds.getOrElse(look.speeds.indexOf(wpm) + 1) { look.speeds.last() }); true }
+            Key.DirectionDown -> { look.pace(look.speeds.getOrElse(look.speeds.indexOf(wpm) - 1) { look.speeds.first() }); true }
+            else -> false
         }
-        if (sentences) WpText(current, 44f, c.text1, Modifier.align(Alignment.Center).padding(horizontal = 160.dp).fillMaxWidth()
+    }.focusable(playing)) {
+        if (paceShown && playing) WpText("$wpm wpm", 25f, c.text2, Modifier.align(Alignment.TopCenter).padding(top = 70.dp))
+        if (sentences) WpText(peek ?: current, 44f, c.text1, Modifier.align(Alignment.Center).padding(horizontal = 160.dp).fillMaxWidth()
             .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }, book = true, align = TextAlign.Center, lineHeight = 1.4f)
         // The word on its fixed point: ticks, slot and ticks are fixed heights, so nothing that changes can move it.
         if (!sentences) Column(Modifier.align(androidx.compose.ui.BiasAlignment(0f, -0.1f)).fillMaxWidth().padding(horizontal = 120.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.width(3.dp).height(36.dp).background(c.text4))
             Box(Modifier.fillMaxWidth().height(168.dp), contentAlignment = Alignment.Center) {
-                if (shownWords > 1) WpText(current, if (shownWords == 3) 80f else 96f, c.text1, Modifier.fillMaxWidth(), weight = FontWeight.Medium, maxLines = 1, align = TextAlign.Center)
-                else PinnedWord(current, 112f)
+                val size = when (shownWords) { 3 -> 80f; 2 -> 96f; else -> 112f }
+                PinnedWord(peek ?: current, size, look.focusSerif, phrase = shownWords > 1)
             }
             Box(Modifier.width(3.dp).height(36.dp).background(c.text4))
         }
-        // Paused: the sentence for context and what the remote does, under the word, which stays put.
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().graphicsLayer { alpha = chrome }.padding(horizontal = wp.sizes.spaceMarginX.dp, vertical = 64.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(36.dp)) {
-            if (!sentences) WpText(sentence, 30f, c.text3, Modifier.widthIn(max = 1200.dp), book = true, italic = true, align = TextAlign.Center, lineHeight = 1.45f, maxLines = 3)
-            WpText("Select plays. Left and right go a sentence. Up and down change the pace. Back returns to the page.",
-                wp.sizes.typeFootnoteSize, c.text4, maxLines = 1)
-        }
+        if (!playing && !sentences && model.style.value.sentence) WpText(context, 34f, c.text2,
+            Modifier.align(androidx.compose.ui.BiasAlignment(0f, 0.255f)).widthIn(max = 1220.dp),
+            book = true, italic = true, align = TextAlign.Center, lineHeight = 1.4f, maxLines = 2)
         // One gold hairline along the bottom edge: the only thing besides the word while it plays.
-        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(c.fill2)) {
+        if (playing) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(c.fill2)) {
             Box(Modifier.fillMaxWidth(shown).height(4.dp).background(c.position))
         }
     }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    if (countdown) NextChapter(model, bookId, title, chapter.removePrefix("Chapter ").toIntOrNull(),
+        onNext = { scope.launch { playing = onNext(); countdown = false } }, onStay = { countdown = false })
+    else androidx.compose.animation.AnimatedVisibility(!playing, enter = androidx.compose.animation.EnterTransition.None,
+        exit = if (wp.reduceMotion) androidx.compose.animation.ExitTransition.None else
+            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(wordperch.ui.tokens.Motion.EXIT))) {
+        CompositionLocalProvider(LocalGlass provides glass) {
+            RemotePlayer(model, ReadMode.FOCUS, title, chapter, choose, shown, "${(shown * 100).toInt()}% of chapter",
+                "$minutes min left", focusMenu(look, model.platform.speaker != null && !sentences), Transport(false, { playing = true }, ::back, ::ahead),
+                "$wpm wpm", { look.pace(look.speeds.getOrElse(look.speeds.indexOf(wpm) + 1) { look.speeds.first() }) },
+                target = if (count <= 0) null else SeekTarget(
+                    label = { percent(it) + " of chapter" },
+                    move = { f ->
+                        val (i, n) = destination(f)
+                        at = i
+                        word = n
+                        seek++
+                    },
+                    preview = { preview = it?.let(::destination) },
+                ))
+        }
+    }
+    LaunchedEffect(playing) { if (playing) focus.requestFocus() }
 }
-

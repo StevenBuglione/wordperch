@@ -6,7 +6,7 @@ starts the packaged WordPerch server on a fixed loopback port, connects the libr
 and approves the Open Library plugin. Devices reach it through `adb reverse` or an SSH tunnel,
 so their requests come from the server's own loopback origin.
 
-  ./gradlew :services:server:installDist :plugins:open-library:jar
+  ./gradlew :services:server:installDist :plugins:open-library:jar :apps:web-kmp:verifyWebDistribution
   python3 -I tools/dev/stack.py            # runs until Ctrl-C, then removes everything
 
 With WORDPERCH_DEV_KAVITA=<origin> it starts only the server, for a Kavita you already run. The owner
@@ -212,10 +212,12 @@ def main():
     executable = ROOT / "services/server/build/install/wordperch/bin/wordperch"
     plugin = next((ROOT / "plugins/open-library/build/libs").glob("open-library*.jar"), None)
     if not executable.exists() or plugin is None:
-        sys.exit("Build first: ./gradlew :services:server:installDist :plugins:open-library:jar")
+        sys.exit("Build first: ./gradlew :services:server:installDist :plugins:open-library:jar :apps:web-kmp:verifyWebDistribution")
     if sys.argv[1:] == ["recover"]:
         # A one-time owner code for this stack, to sign in as the owner at /reader/#/setup.
         sys.exit(subprocess.run([str(executable), "admin", "recover"], env=server_env()).returncode)
+    if not (Path(server_env()["WORDPERCH_WEB_DIR"]) / "wordperch.js").is_file():
+        sys.exit("Build the reader with ./gradlew :apps:web-kmp:verifyWebDistribution")
     kavita = os.environ.get("WORDPERCH_DEV_KAVITA", "").strip().rstrip("/")
     if kavita:
         # Keep the state of an earlier run against the same Kavita, so readers stay signed in.

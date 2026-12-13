@@ -33,8 +33,33 @@ class WebPlatform : Platform {
 
     /** The server that served this page: the browser's own origin plus any base path before /app/. */
     val server: String = apiBase()
+    private val personal = attachAccounts()
+    override fun accounts(server: String, reader: String) = personal?.takeIf { server == this.server }?.forReader(reader)
 
-    override val store: KeyValueStore = object : KeyValueStore {
+    override val store: KeyValueStore = object : SharedQueueStore {
+        override suspend fun <T> withQueueLock(action: () -> T): T = suspendCancellableCoroutine { pending ->
+            withBrowserQueueLock({ if (pending.isActive) pending.resumeWith(runCatching(action)) },
+                { if (pending.isActive) pending.resumeWith(Result.failure(QueueUnavailable())) })
+        }
+        override fun readQueue(key: String): String? = queueGet("wordperch.$key")
+        override suspend fun <T> sendInTurn(kind: String, send: suspend () -> T): T {
+            var release: (() -> Unit)? = null
+            try {
+                suspendCancellableCoroutine<Unit> { pending ->
+                    queueTurn(kind, { unlock ->
+                        if (!pending.isActive) unlock() else {
+                            release = unlock
+                            pending.resume(Unit)
+                        }
+                    }, { if (pending.isActive) pending.resumeWith(Result.failure(QueueUnavailable())) })
+                }
+                return send()
+            } finally { release?.invoke() }
+        }
+        override fun watchQueues(changed: (String) -> Unit): () -> Unit {
+            val unsubscribe = watchStorage(changed)
+            return { unsubscribe() }
+        }
         // The server is the one this page came from; it is never typed or forgotten here.
         override fun get(key: String) = if (key == "server") server else storageGet("wordperch.$key")
         override fun put(key: String, value: String) { if (key != "server") storagePut("wordperch.$key", value) }
@@ -131,6 +156,101 @@ private fun apiBase(): String = js(
     return location.origin + (at > 0 ? path.substring(0, at) : '');
 }""",
 )
+
+// A lock prevents concurrent callbacks, but a second renderer can still see an older localStorage
+// snapshot. Write the sequence after the queue, and verify it before the next read/modify/write.
+// The same IndexedDB store coordinates secure tabs and tabs without Web Locks. It holds one number,
+// never account identifiers, grades or note text.
+private fun withBrowserQueueLock(work: () -> Unit, unavailable: () -> Unit): Unit = js("""{
+    const marker = "wordperch.offline.sequence";
+    const acquire = () => new Promise((resolve, reject) => {
+        const open = indexedDB.open("wordperch.offline.lock", 1);
+        open.onupgradeneeded = () => open.result.createObjectStore("lock");
+        let cancelled = false;
+        open.onerror = open.onblocked = () => { cancelled = true; reject(); };
+        open.onsuccess = () => {
+            const db = open.result;
+            if (cancelled) { db.close(); return; }
+            const enter = attempt => {
+                try {
+                    const tx = db.transaction("lock", "readwrite");
+                    const store = tx.objectStore("lock");
+                    const read = store.get("sequence");
+                    let stale = false;
+                    tx.onabort = () => { db.close(); reject(); };
+                    tx.oncomplete = () => {
+                        if (stale && attempt < 8) {
+                            setTimeout(() => enter(attempt + 1), Math.min(64, 1 << attempt));
+                            return;
+                        }
+                        db.close();
+                        if (stale) reject();
+                        else resolve();
+                    };
+                    read.onsuccess = () => {
+                        try {
+                            const committed = read.result || 0;
+                            const visible = Number(localStorage.getItem(marker));
+                            if (!Number.isSafeInteger(visible) || !Number.isSafeInteger(committed)) {
+                                tx.abort();
+                                return;
+                            }
+                            if (visible < committed) {
+                                stale = true;
+                                return;
+                            }
+                            // Reserve a fixed-width slot before invoking the synchronous mutation.
+                            // A tab closed after writing its marker can be ahead of the database.
+                            if (visible === 0) localStorage.setItem(marker, "0000000000000000");
+                            const next = visible + 1;
+                            store.put(next, "sequence");
+                            work();
+                            localStorage.setItem(marker, String(next).padStart(16, "0"));
+                        } catch (error) { tx.abort(); }
+                    };
+                } catch (error) { db.close(); reject(); }
+            };
+            enter(0);
+        };
+    });
+    try {
+        const access = navigator.locks && navigator.locks.request
+            ? navigator.locks.request("wordperch.offline", acquire)
+            : acquire();
+        access.catch(() => unavailable());
+    } catch (error) { unavailable(); }
+}""")
+
+private fun queueGet(key: String): String? = js("localStorage.getItem(key)")
+private fun queueTurn(kind: String, granted: (() -> Unit) -> Unit, failed: () -> Unit): Unit = js("""{
+    try {
+        if (!navigator.locks || !navigator.locks.request) {
+            granted(() => {});
+            return;
+        }
+        navigator.locks.request("wordperch.send." + kind, () => new Promise(resolve => {
+            granted(() => resolve());
+        })).catch(() => failed());
+    } catch (e) { failed(); }
+}""")
+
+private fun watchStorage(changed: (String) -> Unit): () -> Unit = js("""{
+    const update = event => {
+        if (event.key === null) changed("");
+        else if (/^wordperch[.](cards|notes)[.]waiting([.]|$)/.test(event.key)) {
+            changed(event.key.slice("wordperch.".length));
+        }
+    };
+    const resume = () => changed("");
+    window.addEventListener("storage", update);
+    window.addEventListener("online", resume);
+    window.addEventListener("pageshow", resume);
+    return () => {
+        window.removeEventListener("storage", update);
+        window.removeEventListener("online", resume);
+        window.removeEventListener("pageshow", resume);
+    };
+}""")
 
 private fun storageGet(key: String): String? = js("{ try { return localStorage.getItem(key); } catch (e) { return null; } }")
 private fun storagePut(key: String, value: String): Unit = js("{ try { localStorage.setItem(key, value); } catch (e) {} }")

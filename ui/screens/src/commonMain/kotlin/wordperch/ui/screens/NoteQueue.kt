@@ -1,13 +1,6 @@
 package wordperch.ui.screens
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 import wordperch.client.ApiException
 import wordperch.client.KeyValueStore
 import wordperch.client.ReaderNote
@@ -15,17 +8,20 @@ import wordperch.client.ReaderNoteInput
 import wordperch.client.WaitingNote
 
 
+internal const val noteNotSaved = "Couldn’t save this change. Check device storage and try again."
+
 /** What the queue can send: the client's note calls. */
 internal interface NoteSender {
     suspend fun add(bookId: String, input: ReaderNoteInput): ReaderNote
-    suspend fun change(id: String, body: String): ReaderNote
+    suspend fun change(id: String, body: String, revision: Int?): ReaderNote
     suspend fun delete(id: String)
 }
 
 /** Whether a failed save may work later: the server or the connection was away, not the note refused. */
 internal fun worthRetrying(e: Throwable): Boolean = when (e) {
+    is CancellationException -> throw e
     is ApiException -> e.status >= 500 || e.code.startsWith("http_") ||
-        e.code in setOf("sign_in_required", "reader_session_expired", "upstream_unavailable", "reader_unavailable")
+        e.code in setOf("checkpoint_reader_changed", "sign_in_required", "reader_session_expired", "upstream_unavailable", "reader_unavailable")
     else -> true
 }
 
@@ -34,33 +30,80 @@ internal fun worthRetrying(e: Throwable): Boolean = when (e) {
  * A note has the id the device chose, so sending it twice keeps it once. Changing or removing a
  * note that hasn't been sent yet changes the waiting note instead of queueing a second step.
  */
-internal class NoteQueue(private val store: KeyValueStore) {
-    private val json = Json { ignoreUnknownKeys = true }
-    private val lock = Mutex()
-    var waiting by mutableStateOf(load())
-        private set
+internal class NoteQueue(private val store: KeyValueStore, val owner: String? = null) {
+    internal val storage = QueueStorage(store, owner?.let { "notes.waiting.$it" } ?: "notes.waiting", WaitingNote.serializer())
+    val waiting get() = storage.items
+    fun refresh() { runCatching { storage.refresh() } }
 
-    private fun load() = store.get("notes.waiting")
-        ?.let { runCatching { json.decodeFromString(ListSerializer(WaitingNote.serializer()), it) }.getOrNull() }.orEmpty()
+    suspend fun add(bookId: String, input: ReaderNoteInput, attempted: Boolean = false) = storage.access {
+        val id = checkNotNull(input.id)
+        val existing = waiting.firstOrNull { it.id == id }
+        if (existing != null) return@access existing.kind == "add" && existing.bookId == bookId && existing.input == input
+        storage.save(waiting + WaitingNote("add", bookId, id, input, attempted = attempted, operation = operationUuid()))
+        true
+    } ?: false
 
-    private fun save(list: List<WaitingNote>) {
-        waiting = list
-        store.put("notes.waiting", json.encodeToString(ListSerializer(WaitingNote.serializer()), list))
-    }
+    /** Move only explicitly claimed changes. A legacy queue has no provable reader.
+     * Write and verify the destination before clearing the original. */
+    suspend fun recoverFrom(legacy: NoteQueue) = storage.access {
+        require(owner != null && legacy.owner == null && store === legacy.store)
+        legacy.storage.refresh()
+        val known = waiting.map { it.id }.toSet()
+        val claimed = legacy.waiting.filterNot { it.id in known }
+        storage.save(waiting + claimed.map {
+            if (it.kind == "change" && it.expectedRevision == null) it.copy(conflict = true) else it
+        })
+        legacy.storage.save(legacy.waiting - claimed.toSet())
+        true
+    } ?: false
 
-    fun add(bookId: String, input: ReaderNoteInput) { save(waiting + WaitingNote("add", bookId, checkNotNull(input.id), input)) }
+    /** A conflict is durable before we dismiss the editor. No retry until a version is chosen. */
+    suspend fun keepConflict(bookId: String, id: String, body: String, revision: Int) = storage.access {
+        storage.save(waiting + WaitingNote("change", bookId, id, body = body, expectedRevision = revision,
+            conflict = true, operation = operationUuid()))
+        true
+    } ?: false
 
-    fun change(bookId: String, id: String, body: String) {
-        val queued = waiting.firstOrNull { it.kind == "add" && it.id == id }
-        if (queued != null) save(waiting.map { if (it === queued) it.copy(input = it.input?.copy(body = body)) else it })
-        else save(waiting.filterNot { it.kind == "change" && it.id == id } + WaitingNote("change", bookId, id, body = body))
-    }
+    suspend fun resolve(id: String, useMineAt: Int? = null, expected: WaitingNote? = null) = storage.access {
+        val target = waiting.firstOrNull { it.id == id && it.conflict } ?: return@access false
+        if (expected != null && target != expected) return@access false
+        storage.save(waiting.mapNotNull {
+            if (it != target) it
+            else useMineAt?.let { revision -> it.copy(conflict = false, expectedRevision = revision, operation = operationUuid()) }
+        })
+        true
+    } ?: false
 
-    fun delete(bookId: String, id: String) {
-        val unsent = waiting.any { it.kind == "add" && it.id == id }
+    suspend fun change(bookId: String, id: String, body: String, revision: Int? = null, previousBody: String? = null) =
+        storage.access {
+            val latest = waiting.lastOrNull { it.id == id }
+            if (latest?.kind == "delete") return@access false
+            val sameDraft = previousBody == null || previousBody == (latest?.input?.body ?: latest?.body)
+            // Once sent, the server may have created the note even if the response was lost.
+            // Retain the original create and send later edits against its first revision.
+            if (latest?.kind == "add" && !latest.attempted && sameDraft) {
+                val revised = latest.copy(input = checkNotNull(latest.input).copy(body = body), operation = operationUuid())
+                storage.save(waiting.map { if (it == latest) revised else it })
+            } else {
+                // Two offline edits from the same base both survive. The server accepts one
+                // and returns note_changed for the other, leaving the reader a choice.
+                val replace = latest?.takeIf { sameDraft && it.kind == "change" && !it.attempted && !it.conflict }
+                val before = if (replace == null) waiting else waiting - replace
+                storage.save(before + WaitingNote("change", bookId, id, body = body,
+                    expectedRevision = replace?.expectedRevision ?: revision, operation = operationUuid()))
+            }
+            true
+        } ?: false
+
+    suspend fun delete(bookId: String, id: String, previousBody: String? = null) = storage.access {
+        val latest = waiting.lastOrNull { it.id == id }
+        if (latest != null && latest.kind != "delete" && previousBody != null &&
+            previousBody != (latest.input?.body ?: latest.body)) return@access false
+        val unsent = waiting.any { it.kind == "add" && it.id == id && !it.attempted }
         val rest = waiting.filterNot { it.id == id }
-        save(if (unsent) rest else rest + WaitingNote("delete", bookId, id))
-    }
+        storage.save(if (unsent) rest else rest + WaitingNote("delete", bookId, id, operation = operationUuid()))
+        true
+    } ?: false
 
     /** The book's notes as the reader left them: the server's, with what's still waiting applied. */
     fun over(bookId: String, notes: List<ReaderNote>): List<ReaderNote> {
@@ -77,34 +120,56 @@ internal class NoteQueue(private val store: KeyValueStore) {
      * Sends what's waiting, oldest first, and stops at the first that can't go yet. Returns how many
      * the server refused outright; those are dropped, since sending them again can't work.
      */
-    suspend fun send(to: NoteSender): Int = lock.withLock {
+    suspend fun send(to: NoteSender, active: () -> Boolean = { true }): Int = storage.drain {
         var refused = 0
-        while (true) {
-            val next = waiting.firstOrNull() ?: break
+        while (active()) {
+            val next = storage.access {
+                if (!active()) return@access null
+                val blocked = waiting.filter { it.conflict }.mapTo(mutableSetOf()) { it.id }
+                val ready = waiting.firstOrNull { it.id !in blocked } ?: return@access null
+                if (ready.attempted) ready else {
+                    val started = ready.copy(attempted = true, operation = ready.operation ?: operationUuid())
+                    storage.save(waiting.map { if (it == ready) started else it })
+                    started
+                }
+            } ?: break
+            if (!active()) break
+            var conflict = false
+            var rejected = false
             try {
                 when (next.kind) {
                     "add" -> to.add(next.bookId, checkNotNull(next.input))
-                    "change" -> to.change(next.id, next.body.orEmpty())
-                    else -> to.delete(next.id)
+                    "change" -> to.change(next.id, next.body.orEmpty(), next.expectedRevision)
+                    "delete" -> to.delete(next.id)
+                    else -> throw ApiException(400, "invalid_note")
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                // A removal of a note already gone has done its job.
+                if (!active() || worthRetrying(e)) break
+                conflict = next.kind == "change" && e is ApiException && e.code == "note_changed"
                 val gone = e is ApiException && e.code == "note_not_found" && next.kind == "delete"
-                if (worthRetrying(e)) break
-                if (!gone) refused++
+                rejected = !gone && !conflict
             }
-            save(waiting.drop(1))
+            // Match the exact mutation, never the entire old queue or just the note id.
+            if (!active() || storage.access {
+                    if (!active()) return@access false
+                    if (next in waiting) {
+                        storage.save(if (conflict) waiting.map { if (it == next) it.copy(conflict = true) else it }
+                            else waiting - next)
+                        if (rejected) refused++
+                    }
+                    true
+                } != true) break
         }
         refused
     }
 }
 
-internal fun wordperch.client.WordPerchClient.noteSender() = object : NoteSender {
-    override suspend fun add(bookId: String, input: ReaderNoteInput) = addNote(bookId, input)
-    override suspend fun change(id: String, body: String) = changeNote(id, body)
-    override suspend fun delete(id: String) = deleteNote(id)
+internal fun wordperch.client.WordPerchClient.noteSender(reader: String) = object : NoteSender {
+    override suspend fun add(bookId: String, input: ReaderNoteInput) = addNote(bookId, input, expectedReader = reader)
+    override suspend fun change(id: String, body: String, revision: Int?) = changeNote(id, body, revision, reader)
+    override suspend fun delete(id: String) = deleteNote(id, reader)
 }
 
 /** What the reader is typing after `@` or `#`, and what to offer for it. */

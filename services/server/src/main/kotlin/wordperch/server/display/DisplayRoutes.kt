@@ -1,5 +1,6 @@
 package wordperch.server.display
 
+import wordperch.server.assistant.studyResponse
 import wordperch.server.http.*
 import wordperch.server.library.*
 import wordperch.server.content.shelfAsk
@@ -136,6 +137,19 @@ internal fun Route.displayRoutes(ctx: ServerContext) {
         call.privateResponse()
         if (reading == null) call.respond(HttpStatusCode.NoContent) else call.respond(reading)
     }
+    post("/api/v2/display/notebook/review") {
+        if (!call.trustedMutation(config)) return@post
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val grade = call.sourceRequest<wordperch.study.CardGrade>("invalid_card_grade", 512) ?: return@post
+        call.privateResponse()
+        call.respond(library.gradeCard(call.request.cookies[displayCookie], true, grade, call.request.headers["X-WordPerch-Display"]))
+    }
+    get("/api/v2/display/notebook") {
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val query = call.request.queryParameters
+        call.privateResponse()
+        call.respond(library.notebook(call.request.cookies[displayCookie], true, query["before"], query["afterId"]))
+    }
     get("/api/v2/display/home") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches)
@@ -245,6 +259,15 @@ internal fun Route.displayRoutes(ctx: ServerContext) {
         library.deleteBookmark(token, bookmark, display = true)
         call.respond(HttpStatusCode.NoContent)
     }
+    post("/api/v2/display/books/{id}/study") {
+        if (!call.trustedMutation(ctx.config)) return@post
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches)
+            ?: throw ReaderFailure("sign_in_required")
+        val id = call.parameters["id"] ?: throw ReaderFailure("book_not_found")
+        val input = call.sourceRequest<wordperch.study.StudyRequest>("invalid_question", 4096) ?: return@post
+        call.studyResponse(library.study(token, true, id, input, ctx.registry.locals))
+    }
     post("/api/v2/display/books/{id}/ask") {
         if (!call.trustedMutation(ctx.config)) return@post
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
@@ -253,7 +276,7 @@ internal fun Route.displayRoutes(ctx: ServerContext) {
         val id = call.parameters["id"] ?: throw ReaderFailure("book_not_found")
         val input = call.sourceRequest<wordperch.server.assistant.AskRequest>("invalid_question", 4096) ?: return@post
         call.privateResponse()
-        call.respond(library.askForDisplay(token, id, input, ctx.provider))
+        call.respond(library.askForDisplay(token, id, input, ctx.registry.locals))
     }
     post("/api/v2/display/books/{id}/read-to-place") {
         if (!call.trustedMutation(config)) return@post
@@ -289,7 +312,7 @@ internal fun Route.displayRoutes(ctx: ServerContext) {
         val id = call.parameters["id"] ?: throw ReaderFailure("book_not_found")
         val q = call.request.queryParameters
         call.privateResponse()
-        call.respond(library.xrayPerson(token, true, id, q["name"].orEmpty(), q["describe"] == "true", ctx.provider))
+        call.respond(library.xrayPerson(token, true, id, q["name"].orEmpty(), q["describe"] == "true", ctx.registry.locals))
     }
     get("/api/v2/display/books/{id}/detail") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")

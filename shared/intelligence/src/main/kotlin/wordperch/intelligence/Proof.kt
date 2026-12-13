@@ -1,0 +1,140 @@
+package wordperch.intelligence
+
+import java.net.URI
+import java.security.KeyFactory
+import java.security.KeyPair
+import java.security.KeyPairGenerator
+import java.security.Signature
+import java.security.spec.PKCS8EncodedKeySpec
+import java.security.spec.X509EncodedKeySpec
+import kotlinx.serialization.Serializable
+
+/** Private material stays in the runtime. No serialization, logging or account attributes. */
+class DeviceKey private constructor(private val pair: KeyPair) {
+    val publicKey = encode(pair.public.encoded)
+    fun sign(statement: String): String = Signature.getInstance("Ed25519").run {
+        initSign(pair.private)
+        update(bytes("proof", statement))
+        encode(sign())
+    }
+
+    fun sealTo(store: (ByteArray) -> Unit) {
+        val material = bytes(publicKey, encode(pair.private.encoded))
+        try { store(material) } finally { material.fill(0) }
+    }
+
+    companion object {
+        fun generate() = DeviceKey(KeyPairGenerator.getInstance("Ed25519").generateKeyPair())
+        fun restore(material: ByteArray): DeviceKey {
+            require(material.size in 1..512)
+            val input = java.io.DataInputStream(material.inputStream())
+            fun next(): String = input.readNBytes(input.readInt().also { require(it in 1..256) }).decodeToString()
+            require(next() == "wordperch-device-v1")
+            val factory = KeyFactory.getInstance("Ed25519")
+            val key = DeviceKey(KeyPair(factory.generatePublic(X509EncodedKeySpec(decode(next()))),
+                factory.generatePrivate(PKCS8EncodedKeySpec(decode(next())))))
+            require(input.available() == 0 && verifies(key.publicKey, "check", key.sign("check")))
+            return key
+        }
+
+        fun verifies(publicKey: String, statement: String, proof: String): Boolean = try {
+            Signature.getInstance("Ed25519").run {
+                initVerify(KeyFactory.getInstance("Ed25519").generatePublic(X509EncodedKeySpec(decode(publicKey))))
+                update(bytes("proof", statement))
+                verify(decode(proof))
+            }
+        } catch (_: Exception) { false }
+    }
+}
+
+@Serializable
+data class PairOffer(val code: String, val origin: String, val installation: String, val reader: String, val expires: Long) {
+    override fun toString() = "PairOffer(redacted)"
+    fun enrollment(key: String, kind: String = "demo"): String {
+        val base = digest("enroll", code, checkedOrigin(origin), installation, reader, expires.toString(), key)
+        return if (kind == "demo") base else digest("trial-enroll", kind, base)
+    }
+    fun confirmation(key: String, kind: String = "demo"): String =
+        digest("confirm", enrollment(key, kind)).take(10).chunked(5).joinToString(" ")
+}
+
+@Serializable
+data class Enrollment(val code: String, val publicKey: String, val signature: String, val kind: String = "demo") {
+    override fun toString() = "Enrollment(redacted)"
+}
+
+@Serializable
+data class RuntimeEvent(
+    val device: String, val challenge: String, val action: String, val signature: String,
+    val plan: String = "", val result: String = "",
+) {
+    override fun toString() = "RuntimeEvent(redacted)"
+    fun statement(binding: Binding) = digest("event", binding.fingerprint(), device, challenge, action, plan, result)
+}
+
+@Serializable
+data class PendingTask(
+    val id: String, val binding: String, val initiator: String, val session: String, val recipe: String,
+    val model: String, val destination: String, val billing: String, val revision: String,
+    val passage: String, val context: String, val expires: Long, val nonce: String,
+) {
+    fun fingerprint() = digest("task", id, binding, initiator, session, recipe, model, destination, billing,
+        revision, passage, context, expires.toString(), nonce)
+    override fun toString() = "PendingTask(redacted)"
+}
+
+@Serializable
+data class RuntimeReply(
+    val status: String, val challenge: String? = null, val binding: Binding? = null,
+    val task: PendingTask? = null, val dispatch: String? = null,
+) {
+    override fun toString() = "RuntimeReply(redacted)"
+}
+
+/** A release may narrow this list further. Configuration can never add a remote destination. */
+object Qualification {
+    const val recipe = "explain-v1"
+    const val fixtureModel = "wordperch-fixture"
+    const val fixtureText = "Mara left the old iron key with Jory by the river."
+    const val fixtureAnswer = "Mara left Jory with the iron key by the river."
+    fun approved(task: PendingTask): Boolean = task.recipe == recipe && task.model == fixtureModel &&
+        task.destination == "synthetic" && task.billing == "none" && task.passage == fixtureText &&
+        task.context == "demo" && task.revision == "1"
+}
+
+/** The enrollment kind separates the network-free fixture from an explicitly authorized
+ * desktop experiment. Neither enrollment grants general access to a model or to book text. */
+object PlanTrial {
+    const val live = "chatgpt-lab"
+    const val fixture = "chatgpt-fixture"
+    fun supported(kind: String) = kind == live || kind == fixture
+    fun origin(origin: String) = runCatching {
+        val uri = URI(checkedOrigin(origin))
+        uri.host == "127.0.0.1" && uri.scheme == "http" && uri.port in 1..65535 && uri.rawPath.isEmpty()
+    }.getOrDefault(false)
+    fun destination(kind: String) = if (kind == live) "openai" else "synthetic"
+    fun billing(kind: String) = if (kind == live) "chatgpt-plan" else "none"
+
+    fun accepts(task: PendingTask, kind: String, revision: String, models: Set<String>): Boolean =
+        supported(kind) && task.initiator == "Reader" && task.recipe == Qualification.recipe &&
+            task.model in models && task.destination == destination(kind) && task.billing == billing(kind) &&
+            task.revision == revision && task.passage == Qualification.fixtureText && task.context == kind
+
+    fun validLabel(label: String): Boolean = label.length in 1..100 && label == label.trim() &&
+        label.all { it.isLetterOrDigit() || it in " ._-+():/" } && "://" !in label && label.any(Char::isLetter)
+
+    fun validAnswer(text: String): Boolean {
+        if (text.length !in 10..360 || text.any { it.code !in 32..126 && it !in "’‘“”–—" }) return false
+        val words = Regex("[A-Za-z]+").findAll(text).map { it.value.lowercase() }.toList()
+        return words.containsAll(listOf("mara", "jory", "key", "river")) &&
+            words.indexOf("mara") < words.indexOf("jory") && "://" !in text &&
+            CustodyEvidence.preserved(Qualification.fixtureText, text) &&
+            words.none { it in setOf("never", "not", "no", "nobody", "nothing") } &&
+            text.none { it.isDigit() } && "n't" !in text && "n’t" !in text
+    }
+}
+
+@Serializable
+data class RuntimeLookup(val id: String) {
+    override fun toString() = "RuntimeLookup(redacted)"
+}

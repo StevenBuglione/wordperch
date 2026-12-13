@@ -46,11 +46,11 @@ Platform status was checked in December 2026:
 | Android TV | The same, with the TV focus system (Compose focus plus `androidx.tv` where it helps). Replaces the WebView renderer. | One focus model, real D-pad behavior, and no bundled web assets. |
 | iPhone and iPad | The same, hosted in a SwiftUI shell. Swift owns the keychain, audio session, Bluetooth (Perch) and system extensions. | Compose is Stable on iOS. The existing Swift device code stays. |
 | Apple TV (tvOS) | SwiftUI, using generated Swift tokens and shared Kotlin logic. Kotlin/Native has tvOS targets for non-UI code. | Compose doesn't support tvOS officially. Revisit if it does. A community tvOS port may be prototyped, but never shipped on it alone. |
-| Web reader and admin | **Stays on the DOM** (the existing React and Astryx stack), styled by generated tokens. It is held to the same component contract and the same goldens. | A reader needs native text selection, browser find, screen readers and zoom. Compose for web is Beta and draws to a canvas. Revisit when it is Stable and passes C4. |
+| Web reader, setup and admin | Compose Multiplatform compiled to Kotlin/Wasm by `apps/web-kmp`. | Use the shared kit and verify keyboard access, text selection, find, screen readers and zoom in the browser. |
 | System surfaces: widgets, Live Activities, Top Shelf, CarPlay, Siri, watchOS, Android Auto, Wear OS, media notifications | Each platform's own framework: WidgetKit, ActivityKit, TVServices, CarPlay templates, App Intents, SwiftUI for watchOS, Car App Library, Compose for Wear OS, MediaSession. | These must use the system's templates. They take tokens, not components. |
 | Glasses | The existing Even and Mentra adapters, with monochrome tokens. | Hardware display. Unchanged. |
 
-**Result:** one Kotlin component kit drives five product targets. The web and Apple's system surfaces consume the same tokens and the same goldens. Every renderer is checked against the same Pencil exports.
+The same Kotlin components render on the web, Android, Android TV, iPhone and iPad. Check each against the same Pencil exports.
 
 **Changes made to the plan for D-0:**
 - **README:** the UI commitment.
@@ -62,7 +62,7 @@ Platform status was checked in December 2026:
   - C5, which now requires screen goldens and focus tests before the device run.
 - **Chapter 06:** WP-05 builds the production Compose TV UI on WP-12's kit.
 
-The existing Capacitor and WebView hosts stay in service until each Compose host reaches parity.
+V1 Capacitor and WebView builds remain historical references.
 
 ## Architecture
 
@@ -76,9 +76,9 @@ flowchart LR
     K --> G["Generators"]
     G --> KT["ui/tokens (Kotlin)"]
     G --> SW["Swift tokens"]
-    G --> CSS["CSS and Astryx theme"]
     KT --> KIT["ui/kit (Compose)"] --> SCR["ui/screens (Compose)"]
     SCR --> A["Android, Android TV, iPhone, iPad"]
+    SCR --> W["Web · apps/web-kmp · Kotlin/Wasm"]
     K --> V2["Verification: tokens, geometry, pixels, behavior"]
     KIT --> V2
     SCR --> V2
@@ -158,7 +158,7 @@ Pencil files can't be read in CI, so the design enters git through one deliberat
 
 | Module | Responsibility |
 |---|---|
-| `ui/tokens` (KMP) | Generated from `tokens.json`: `WpColors`, `WpType`, `WpShape`, `WpSpace`, `WpMotion`, per `mode` and `device`. Also generates Swift tokens (tvOS and system surfaces) and CSS variables plus an Astryx theme extension (web). Never edited by hand. |
+| `ui/tokens` (KMP) | Generated from `tokens.json`: `WpColors`, `WpType`, `WpShape`, `WpSpace`, `WpMotion`, per `mode` and `device`. Also generates Swift tokens (tvOS and system surfaces). Never edited by hand. |
 | `ui/kit` (Compose Multiplatform) | One composable per kit component with the same name, props and states. `WpTheme(mode, device)` provides the tokens through composition locals. The fonts (Inter, Newsreader, Literata, Atkinson Hyperlegible) are bundled at pinned versions with their licenses. |
 | `ui/screens` | Stateless screens that take a `UiState` and emit intents. One per inventory row, adapted by device class and window size. They hold no network or storage code. |
 | `ui/fixtures` | Screen states built from `design/fixtures/sample.json`, used by previews, goldens and the catalog app. |
@@ -180,7 +180,7 @@ Pencil files can't be read in CI, so the design enters git through one deliberat
 | **Pixels** | A screenshot of each component variant and screen at the golden size vs its Pencil PNG, using a perceptual difference (SSIM) with a diff image saved. | Components ≥ 0.99, screens ≥ 0.97. Any change needs a reviewed golden update. | Every PR (Roborazzi on desktop and Android). iOS and TV on the device workers. |
 | **Behavior** | Focus order (from component metadata and per-screen order), D-pad paths, accessibility semantics (roles, labels from the label template), 200% text scale, a right-to-left pseudo-locale (mirrored geometry: x′ = W − x − w for mirrored layers), reduce motion. | As specified. | Every PR for the JVM checks. Device runs per the C-series gates. |
 
-- **Web:** Playwright renders the same components and screens at the same sizes and runs the geometry and pixel checks against the same `design/kit` goldens. The web is the second renderer of one kit, not a separate design.
+- **Web** — Use the production Kotlin/Wasm build at the same viewport sizes for browser interaction and visual checks against the shared `design/kit` goldens.
 - **tvOS and system surfaces:** they use token tests and screen goldens rendered by XCTest snapshot tests on the macOS worker, compared with the same pixel tolerance.
 - **Parity report:** CI publishes, per screen and device:
   - design PNG, built PNG and diff
@@ -210,11 +210,11 @@ These phases run inside WP-12 in [product features](08-product-features.md), and
 | Phase | Work | Exit |
 |---|---|---|
 | **K0 • Decide and probe** | Record D-0. Run four probes:<ul><li>A Compose TV screen with D-pad focus on a real Android TV.</li><li>Newsreader and Inter rendered by Compose on iOS and Android, compared to Pencil.</li><li>A tvOS SwiftUI screen using generated tokens.</li><li>One Button carried end to end: Pencil variant → export → token generation → `WpButton` → all four checks.</li></ul> | The Button passes token, geometry, pixel and focus checks on desktop and Android. Each probe has a decision record with its numbers. |
-| **K1 • Tokens** | Define the variables with `mode` and `device` axes. Bind the existing 10 components and the TV kit to them. Write the generators for Kotlin, Swift and CSS/Astryx. | `tokens.json` round-trips. A changed variable produces a one-line diff in each generated file. **Design half done December 9, 2026** (see K1 results below). The generators wait for development. |
+| **K1 • Tokens** | Define the variables with `mode` and `device` axes. Bind the existing 10 components and the TV kit to them. Write the generators for Kotlin and Swift. | `tokens.json` round-trips. A changed variable produces a one-line diff in each generated file. **Design half done December 9, 2026** (see K1 results below). The generators wait for development. |
 | **K2 • Kit components** | Build the Kit page (about 30 components with variants and metadata) and their composables. Move the scripts into `design/pencil/scripts/`. Ship the catalog app. | Every variant passes all four checks. The kit lint passes on the Kit page. **Design half done December 9, 2026:** 19 components and 106 variants, goldens and `components.json` (see K2 results). Sidebar, Orb, Ask parts and TV Tile remain. |
 | **K3 • Screens in Pencil** | Rebuild the 38 inventory rows × 4 devices from instances on a Screens page, with fixture data. Archive the script-drawn boards on their own page; don't delete them. | Every inventory cell exports with `layout.json`. The review page shows the rebuilt boards unchanged in look. |
-| **K4 • Screens in Compose** | Build the 2.0 core screens from kit composables on Android, Android TV and iPhone. | Every 2.0 core cell passes its screen golden and behavior checks. The Built column is green for those cells. |
-| **K5 • Platform hosts** | Production hosts: Android TV (replacing the WebView), iPhone and iPad, Android phone. Then tvOS in SwiftUI and the system surfaces. | Physical C-series evidence per platform, as chapter 04 requires. |
+| **K4 • Screens in Compose** | Build the 2.0 core screens from kit composables on Android, Android TV, iPhone, iPad and Kotlin/Wasm. | Every 2.0 core cell passes its screen golden and behavior checks. The Built column is green for those cells. |
+| **K5 • Platform hosts** | Qualify the production Kotlin/Wasm, Android TV, Android phone, iPhone and iPad hosts. Then tvOS in SwiftUI and the system surfaces. | Physical C-series evidence per platform, as chapter 04 requires. |
 | **K6 • Keep it honest** | Run the parity report on every PR, re-export on every design change, review drift weekly. | No unresolved drift older than one release. |
 
 ## K1 results
@@ -338,7 +338,7 @@ A gap caused by a missing feature is left as a gap. The screen doesn't get place
 
 | Risk | Mitigation |
 |---|---|
-| Compose for web stays Beta, and canvas rendering hurts reading accessibility. | The web stays on the DOM and is checked against the same goldens. Revisit at Stable. |
+| Canvas rendering can affect reading accessibility. | Test the production browser with keyboard, zoom and assistive technology. Address gaps in the shared controls or Wasm host. |
 | tvOS isn't supported by Compose. | SwiftUI for Apple TV with generated tokens and shared logic. The goldens keep it honest. |
 | Font metrics differ between Pencil and each platform. | Pin the font files. Tolerate ±2 dp on text box heights in the geometry check. Keep the pixel thresholds per class. |
 | The export depends on Pencil's tools, and `.pen` is encrypted. | Commit everything the build needs to `design/kit/`. CI never needs Pencil. Keep the export script in git and record its version in the manifest. |

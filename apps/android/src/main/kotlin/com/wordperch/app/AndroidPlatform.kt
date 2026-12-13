@@ -40,6 +40,11 @@ class AndroidPlatform(private val context: Context) : Platform {
         override fun remove(key: String) = prefs.edit().remove(key).apply()
     }
 
+    override fun accounts(server: String, reader: String): wordperch.study.providers.PersonalAccounts? =
+        if (!BuildConfig.DEBUG || device == Device.TV) null else runCatching {
+            wordperch.connector.AndroidAccounts(context.applicationContext, server, reader)
+        }.getOrNull()
+
     override val deviceName: String =
         Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() }?.take(64)
             ?: "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(64)
@@ -52,6 +57,14 @@ class AndroidPlatform(private val context: Context) : Platform {
     private val tv = context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
     private val phone = context.resources.configuration.smallestScreenWidthDp < 600
     override val canSetBrightness: Boolean get() = !tv
+    override fun systemBarContrast(lightBackground: Boolean) {
+        val activity = window ?: return
+        val window = activity.window
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = lightBackground
+            isAppearanceLightNavigationBars = lightBackground
+        }
+    }
     override fun screenBrightness(level: Float?) {
         val a = window ?: return
         a.runOnUiThread {

@@ -1,0 +1,88 @@
+package wordperch.ui.screens
+
+import kotlin.test.*
+import wordperch.client.AskAnswer
+import wordperch.client.AskMoment
+import wordperch.client.BlockDescriptor
+import wordperch.client.DisplayNote
+import wordperch.client.MemoryStore
+
+class NotebookTest {
+    @Test
+    fun draggingATabInsertsItWithoutMovingHiddenDestinations() {
+        val style = Appearance()
+        val moved = style.moveTab(true, 0, 3)
+        assertEquals(listOf("library", "notebook", "series", "authors", "search", "home"), moved.order)
+        assertEquals(style.destinations(true).map { it.id }, moved.moveTab(true, 3, -3).destinations(true).map { it.id })
+        assertEquals(style, style.moveTab(false, 1, 0))
+        assertEquals(style, style.moveTab(true, 0, 4))
+    }
+
+    private val a = DisplayNote("a", "Chapter 10", "The Keeper", "Chapter 10", "Where is Iris? #light", 20, "note", "The storm came.", "1")
+    private val b = DisplayNote("b", "Chapter 2", "The Keeper", "Chapter 2", "A storm again #lightning", 22, "note", "Morning.", "1")
+    private val c = a.copy(id = "c", bookId = "2", body = "Map #light", quote = null, createdAt = 23)
+    private val d = b.copy(id = "d", bookId = "3", body = "", quote = "A storm again", kind = "highlight")
+    private val index = NoteIndex(listOf(a, b, c, d))
+
+    @Test fun exactTagAndFullTextSearchStayInsideTheBook() {
+        assertEquals(listOf(a), index.filter("keeper STORM #light", "1", "all", emptySet(), NoteOrder.RECENT))
+        assertEquals(listOf(b, a), index.filter("", "1", "all", emptySet(), NoteOrder.CHAPTER))
+        assertEquals(listOf(c), index.filter("", null, "pinned", setOf("c"), NoteOrder.RECENT))
+        assertEquals(NoteKind.QUESTION, a.category)
+        assertEquals(NoteKind.HIGHLIGHT, d.category)
+        assertEquals(listOf(a), index.filter("", null, "QUESTION", emptySet(), NoteOrder.BOOK))
+    }
+
+    @Test fun crossBookConnectionsRequireAnExplicitSharedTag() {
+        val matches = index.related(a)
+        assertEquals(c to "#light", matches.first())
+        assertTrue(matches.any { it.first == b && "storm" in it.second })
+        assertFalse(matches.any { it.first == d })
+    }
+
+    @Test fun savedParagraphUsesAbsoluteOffsetsAndHandlesWhitespace() {
+        val text = "First\n\nSecond line\n\nLast"
+        val lines = paragraphs(BlockDescriptor("b", "c", 0, 60, 60 + text.length, ""), text)
+        assertEquals("First", paragraphAt(lines, -1)?.text)
+        assertEquals("Second line", paragraphAt(lines, 66)?.text)
+        assertEquals(67, paragraphAt(lines, 70)?.start)
+        assertEquals("Last", paragraphAt(lines, 999)?.text)
+        assertNull(paragraphAt(emptyList(), 0))
+    }
+
+    @Test fun reviewRevealsOnlySavedContent() {
+        assertEquals("Where is Iris?" to a.quote, recallPrompt(a))
+        val (prompt, source) = recallPrompt(d)
+        assertTrue("_____" in prompt)
+        assertEquals(d.quote, source)
+    }
+
+    @Test fun pinsAreIsolatedAndDeviceSettingsRoundTrip() {
+        val store = MemoryStore()
+        NotePins(store, "one").toggle("a")
+        assertTrue("a" in NotePins(store, "one").ids)
+        assertTrue(NotePins(store, "two").ids.isEmpty())
+        val style = Appearance(labels = false, order = listOf("search", "home", "notebook", "library"), compactPlayer = true,
+            compactNotes = true, noteOrder = NoteOrder.CHAPTER, start = "notebook")
+        Personalization(store).apply(style)
+        assertEquals(style, Personalization(store).value)
+        assertEquals(listOf("search", "home", "notebook", "library"), style.destinations(true).map { it.id })
+        val reordered = style.moveTab(true, 0, 1)
+        assertEquals(listOf("home", "search", "notebook", "library"), reordered.destinations(true).map { it.id })
+        assertEquals(6, reordered.destinations(false).distinctBy { it.id }.size)
+        assertEquals(reordered, reordered.moveTab(true, 0, -1))
+        store.put("appearance.v1", "{bad")
+        assertEquals(Appearance(), Personalization(store).value)
+    }
+
+    @Test fun onlyKnownOpenUiComponentsReceiveGroundedData() {
+        val source = AskMoment(1, "Storm", "The storm came", "chapter", 0, 14)
+        val answer = AskAnswer("Where?", title = "Iris", moments = listOf(source), written = true)
+        fun layout(lang: String) = answerLayout(answer.copy(openUi = lang))
+        assertEquals(AnswerBlock.Trail, layout("root = Stack([Trail(), Summary()])").first())
+        assertEquals(AnswerBlock.Recall, layout("root = Stack([Recall(), Summary(), Sources()])").first())
+        val fallback = listOf(AnswerBlock.Summary, AnswerBlock.Sources)
+        assertEquals(fallback, layout("root = Stack([Unknown(), Trail()])"))
+        assertEquals(fallback, answerLayout(answer.copy(openUi = "root = Stack([Trail(), Summary()])", moments = emptyList())))
+    }
+}

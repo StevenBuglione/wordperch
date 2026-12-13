@@ -3,6 +3,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -17,7 +18,7 @@ android {
         versionCode = 200
         versionName = "2.0.0"
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     buildTypes {
         // Debug builds may reach a development server over plain HTTP; release builds are HTTPS only.
         debug { manifestPlaceholders["cleartext"] = "true" }
@@ -37,6 +38,13 @@ kotlin { jvmToolchain(17) }
 
 dependencies {
     implementation(project(":ui:screens"))
+    implementation(libs.nimbus.oauth)
+    implementation(libs.okhttp)
     implementation(libs.androidx.activity.compose)
     testImplementation(kotlin("test-junit"))
+}
+
+android.sourceSets.named("main") {
+    kotlin.srcDir("../../shared/accounts/src/main/kotlin")
+    kotlin.srcDir("../../shared/intelligence/src/binding/kotlin")
 }

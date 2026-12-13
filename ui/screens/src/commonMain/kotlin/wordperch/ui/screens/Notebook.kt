@@ -37,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.debounce
 import wordperch.client.DisplayBook
 import wordperch.client.DisplayHome
@@ -97,14 +96,27 @@ internal fun NoteQuote(note: DisplayNote, modifier: Modifier = Modifier, onOpen:
 /** What a search found: books, series and authors from the server's catalog, and the reader's notes. */
 internal class Found(val results: wordperch.client.SearchResults, val notes: List<DisplayNote>)
 
-internal suspend fun AppModel.find(query: String): Found = kotlinx.coroutines.coroutineScope {
-    val c = client ?: error("No server")
-    val catalog = async { if (isTv) c.displaySearch(query) else c.search(query) }
-    val home = async { runCatching { loadHome(query) }.getOrNull() }
-    val notes = home.await()?.notes.orEmpty().filter { n ->
-        listOfNotNull(n.title, n.body, n.bookTitle, n.quote).any { it.contains(query, ignoreCase = true) }
+/** Keep a single index per search session. A slow or offline notebook never delays book matches. */
+@Composable
+internal fun rememberSearch(model: AppModel, query: String): Loaded<Found?> {
+    val client = checkNotNull(model.client)
+    val owner = model.noteOwner()
+    val notes = rememberLoad(client, owner) { NoteIndex(model.loadNotebook().notes) }
+    val catalog = rememberLoad(client, owner, query) {
+        if (query.isEmpty()) null else if (model.isTv) client.displaySearch(query) else client.search(query)
     }
-    Found(catalog.await(), notes)
+    val index = (notes.state as? Load.Ready)?.value
+    val matches = remember(index, query) {
+        if (query.isBlank()) emptyList() else index?.filter(query, null, "all", emptySet(), NoteOrder.RECENT).orEmpty()
+    }
+    val state = remember(catalog.state, matches) {
+        when (val result = catalog.state) {
+            Load.Loading -> Load.Loading
+            is Load.Failed -> result
+            is Load.Ready -> Load.Ready(result.value?.let { Found(it, matches) })
+        }
+    }
+    return Loaded(state, { catalog.retry(); if (notes.state is Load.Failed) notes.retry() })
 }
 
 /** Search across the library and the reader's notes. */
@@ -115,9 +127,10 @@ fun SearchScreen(model: AppModel) {
     var filter by remember { mutableStateOf(model.heard.orEmpty()) }
     LaunchedEffect(Unit) { model.heard = null }
     LaunchedEffect(query) { snapshotFlow { query.text.toString() }.debounce(250).collect { filter = it.trim() } }
-    val results = rememberLoad(model.client, filter) { if (filter.isEmpty()) null else model.find(filter) }
+    val results = rememberSearch(model, filter)
     val margin = wp.sizes.spaceMarginX.dp
-    var scope by remember { mutableStateOf("top") }
+    val wide = !wp.isPhone && !wp.isTv
+    var scope by remember(filter) { mutableStateOf("top") }
     // Searches that found something, newest first, kept on this device.
     var recent by remember { mutableStateOf(RecentSearches.read(model)) }
     LaunchedEffect(results.state) {
@@ -127,7 +140,7 @@ fun SearchScreen(model: AppModel) {
     }
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = pageTop() + 4.dp, bottom = 140.dp),
+        contentPadding = PaddingValues(top = pageTop() + 4.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item { WpField(query, "Books, series, authors and notes", Modifier.padding(horizontal = margin).fillMaxWidth()) }
@@ -162,7 +175,18 @@ fun SearchScreen(model: AppModel) {
                         }
                     }
                 } else if (f == null) item {
-                    WpStateBlock(WpIcons.search, "Search your library", "Find a book, a series or an author, or a line from your notes.", Modifier.fillMaxWidth())
+                    val active = model.lastBook
+                    if (active != null && active.second.isNotBlank()) {
+                        Column(Modifier.padding(horizontal = margin), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SectionLabel("Current book", 0.dp)
+                            WpButton(active.second, { model.open(Route.Book(active.first, active.second)) },
+                                kind = ButtonKind.SECONDARY, icon = WpIcons.bookOpen)
+                            WpButton("Ask about this book", { model.ask(null, active.first, active.second) },
+                                kind = ButtonKind.DIMMED, icon = WpIcons.sparkles)
+                        }
+                    } else WpStateBlock(WpIcons.search, "Search your library",
+                        "Try an author’s last name or a line from your notes.", Modifier.fillMaxWidth(),
+                        primary = StateAction("Browse library", { model.tab("library") }, WpIcons.library))
                 } else {
                     val r = f.results
                     val nothing = r.books.isEmpty() && r.series.isEmpty() && r.authors.isEmpty() && r.people.isEmpty() && f.notes.isEmpty()
@@ -179,7 +203,22 @@ fun SearchScreen(model: AppModel) {
                     }
                     val top = scope == "top"
                     val best = r.top ?: r.books.firstOrNull()
-                    if (top && best != null) {
+                    val paired = wide && top && best != null && f.notes.isNotEmpty()
+                    if (paired && best != null) item {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                SectionLabel("Top result", 0.dp)
+                                BookResult(model, best)
+                                AskRow(filter, Modifier) { askAbout(model, filter) }
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                SectionLabel("In your notes", 0.dp)
+                                for (n in f.notes.take(3)) {
+                                    NoteQuote(n, Modifier, passageOf(model, n) ?: n.bookId?.let { id -> { model.open(Route.Book(id, n.bookTitle)) } })
+                                }
+                            }
+                        }
+                    } else if (top && best != null) {
                         item { SectionLabel("Top result", margin) }
                         item { BookResult(model, best, Modifier.padding(horizontal = margin)) }
                     }
@@ -192,7 +231,7 @@ fun SearchScreen(model: AppModel) {
                             }
                         }
                     }
-                    if ((top || scope == "notes") && f.notes.isNotEmpty()) {
+                    if (!paired && (top || scope == "notes") && f.notes.isNotEmpty()) {
                         item { SectionLabel("In your notes", margin) }
                         items(if (top) f.notes.take(3) else f.notes, key = { "n" + it.id }) { n ->
                             NoteQuote(n, Modifier.padding(horizontal = margin), passageOf(model, n) ?: n.bookId?.let { id -> { model.open(Route.Book(id, n.bookTitle)) } })
@@ -223,7 +262,7 @@ fun SearchScreen(model: AppModel) {
                         }
                     }
                     // After the results, Ask: about the words searched, in the book being read, up to where the reader is.
-                    if (top && !nothing) item { AskRow(filter, Modifier.padding(horizontal = margin)) { askAbout(model, filter) } }
+                    if (top && !nothing && !paired) item { AskRow(filter, Modifier.padding(horizontal = margin)) { askAbout(model, filter) } }
                 }
             }
         }

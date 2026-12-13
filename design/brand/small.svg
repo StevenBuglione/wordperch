@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>WordPerch</title>
+  <defs>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="151" y1="728" x2="871" y2="669">
+      <stop offset="0" stop-color="#CC8730"/>
+      <stop offset="0.13" stop-color="#F4B449"/>
+      <stop offset="0.23" stop-color="#FFF29D"/>
+      <stop offset="0.35" stop-color="#FFD36B"/>
+      <stop offset="0.48" stop-color="#E7AA43"/>
+      <stop offset="0.56" stop-color="#F5C362"/>
+      <stop offset="0.67" stop-color="#ECB04A"/>
+      <stop offset="0.8" stop-color="#FFF199"/>
+      <stop offset="0.91" stop-color="#FFCE62"/>
+      <stop offset="1" stop-color="#D39034"/>
+    </linearGradient>
+  </defs>
+  <path id="field" fill="#000000" d="M0 0L1024 0L1024 1024L0 1024Z"/>
+  <path id="bird" fill="#FFFFFF" fill-rule="evenodd" d="M236 593C308 448 454 427 524 301C564 233 633 209 690 231C714 240 730 256 746 272L832 297C743 319 725 360 726 425C726 505 680 576 586 612Q558 624 552 658L521 763L511 763L480 658Q475 632 455 632L393 632C532 557 611 498 618 376C569 486 482 499 401 516C335 530 272 562 236 593Z M634 299C634 253 704 253 704 299C704 345 634 345 634 299Z"/>
+  <path id="book" fill="url(#gold)" d="M96 787C169 634 389 583 516 751C621 587 841 618 928 786C759 686 584 718 516 835C442 712 275 688 96 787Z"/>
+</svg>

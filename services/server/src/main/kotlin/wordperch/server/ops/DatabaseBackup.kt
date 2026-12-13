@@ -85,11 +85,24 @@ internal fun restoreDatabaseBackup(source: Path, destination: Path): DatabaseBac
             db.createStatement().use { sql ->
                 sql.execute("PRAGMA defer_foreign_keys=ON")
                 for (table in listOf("admin_session", "bootstrap_challenge", "library_replacement_review",
-                    "shared_reading_receipt", "shared_reading",
+                    "shared_reading_receipt", "shared_reading", "voice_bookmark_turn",
                     "display_command_receipt", "display_reader_session", "display_device", "display_pairing",
-                    "reading_evidence_writer", "reader_session")) {
+                    "reading_evidence_writer", "reader_session", "local_provider_grant")) {
                     if (sql.executeQuery("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='$table'").use { it.next() })
                         sql.executeUpdate("DELETE FROM $table")
+                }
+                if (sql.executeQuery("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='ai_operation'").use { it.next() }) {
+                    sql.executeUpdate("UPDATE ai_operation SET state='unknown',finished_at=unixepoch() WHERE finished_at IS NULL")
+                }
+                // Keep the reader's review dates, but never replay grades queued against the pre-restore library.
+                if (sql.executeQuery("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='ai_card_review'").use { it.next() }) {
+                    sql.executeUpdate("DELETE FROM ai_card_action")
+                    sql.executeUpdate("UPDATE ai_card_review SET id=lower(hex(randomblob(16)))")
+                }
+                // A snapshot may predate activity receipts. V26 already had schedules and jobs.
+                if (sql.executeQuery("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='metadata_schedule'").use { it.next() }) {
+                    sql.executeUpdate("UPDATE metadata_schedule SET paused=1,etag=lower(hex(randomblob(16)))")
+                    sql.executeUpdate("UPDATE metadata_job SET state='blocked',fence=NULL,reason='restored_work_requires_review' WHERE state IN ('queued','running')")
                 }
                 if (sql.executeQuery("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='study_prompt_job'").use { it.next() }) {
                     sql.executeUpdate("""

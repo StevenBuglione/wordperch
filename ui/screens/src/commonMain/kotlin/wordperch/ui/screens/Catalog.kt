@@ -142,7 +142,7 @@ private fun SeriesList(model: AppModel, load: SeriesLoad, selected: Int?, onChoo
     val shown = matching.filter { filter == "all" || it.status == filter }
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = if (wp.isPhone) PaddingValues(start = wp.sizes.spaceMarginX.dp, end = wp.sizes.spaceMarginX.dp, top = pageTop(), bottom = 140.dp)
+        contentPadding = if (wp.isPhone) PaddingValues(start = wp.sizes.spaceMarginX.dp, end = wp.sizes.spaceMarginX.dp, top = pageTop(), bottom = 32.dp)
         else PaddingValues(bottom = 60.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -151,9 +151,7 @@ private fun SeriesList(model: AppModel, load: SeriesLoad, selected: Int?, onChoo
             WpField(search, if (all.isEmpty()) "Search series" else "Search ${count(all.size)} series", Modifier.fillMaxWidth().padding(bottom = 12.dp))
         }
         item {
-            // The chips wrap in a narrow list rather than hide "Finished" past its edge.
-            androidx.compose.foundation.layout.FlowRow(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(bottom = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((id, label) in states) {
                     val n = if (id == "all") matching.size else matching.count { it.status == id }
                     WpChip(label, filter == id, { filter = id }, count = n.takeIf { all.isNotEmpty() && (id == "all" || id == "reading") })
@@ -187,7 +185,7 @@ private fun seriesMeta(s: SeriesGroup): String {
     return when (s.status) {
         "finished" -> "Finished all $books"
         "reading" -> if (s.read > 0) "${s.read} of $books read" else "$books books, reading"
-        else -> listOfNotNull("$books books", s.author).joinToString(", ")
+        else -> listOfNotNull(if (books == 1) "1 book" else "$books books", s.author).joinToString(", ")
     }
 }
 
@@ -213,7 +211,7 @@ internal fun SeriesDetailPane(model: AppModel, id: Int, modifier: Modifier = Mod
         Column(verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 6.dp)) {
             WpText(detail.name, if (tv) 64f else if (wp.isPhone) 30f else 36f, c.text1, Modifier.semantics { heading() }, book = true, maxLines = 2)
             val years = listOfNotNull(detail.firstYear, detail.lastYear).distinct().joinToString("–")
-            val line = listOfNotNull(detail.author, "${detail.books.size} books in your library", years.ifEmpty { null }).joinToString(". ") +
+            val line = listOfNotNull(detail.author, if (detail.books.size == 1) "1 book in your library" else "${detail.books.size} books in your library", years.ifEmpty { null }).joinToString(". ") +
                 if (detail.read > 0) ". You finished ${detail.read}." else "."
             WpText(line, if (tv) 26f else 15f, c.text2, maxLines = 2)
             if (reading != null) {
@@ -225,11 +223,11 @@ internal fun SeriesDetailPane(model: AppModel, id: Int, modifier: Modifier = Mod
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (next != null) {
                 val verb = if (next.status == "reading") "Continue" else "Start"
-                WpButton("$verb ${next.title}", { model.open(Route.Book(next.id, next.title)) }, icon = WpIcons.play)
+                WpButton(if (wp.isPhone) verb else "$verb ${next.title}", { model.open(Route.Book(next.id, next.title)) }, icon = WpIcons.play)
             }
             // Ask is about one book; for a series it asks from the book the reader is in, so it knows how far they are.
             val about = reading ?: next ?: detail.books.firstOrNull()
-            if (about != null) WpButton("Ask about the series", {
+            if (about != null) WpButton(if (wp.isPhone) "Ask" else "Ask about the series", {
                 model.ask("Tell me about the ${detail.name} series so far, without spoilers past where I am.", about.id, about.title)
             }, kind = ButtonKind.SECONDARY, icon = WpIcons.messageCircle)
             else detail.authorId?.let { aid ->
@@ -302,7 +300,7 @@ private fun AuthorList(model: AppModel, state: Load<List<Author>>, retry: () -> 
     val shown = matching.filter { filter == "all" || it.status == filter }
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = if (wp.isPhone) PaddingValues(start = wp.sizes.spaceMarginX.dp, end = wp.sizes.spaceMarginX.dp, top = pageTop(), bottom = 140.dp)
+        contentPadding = if (wp.isPhone) PaddingValues(start = wp.sizes.spaceMarginX.dp, end = wp.sizes.spaceMarginX.dp, top = pageTop(), bottom = 32.dp)
         else PaddingValues(bottom = 60.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -377,8 +375,8 @@ internal fun AuthorDetailPane(model: AppModel, id: Int, modifier: Modifier = Mod
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (next != null) {
                 val verb = when (next.status) { "reading" -> "Continue"; "finished" -> "Read again"; else -> "Start" }
-                WpButton("$verb ${next.title}", { model.open(Route.Book(next.id, next.title)) }, icon = WpIcons.play)
-                WpButton("Ask about ${detail.name}", { model.ask("What should I know about ${detail.name}'s books?", next.id, next.title) },
+                WpButton(if (wp.isPhone) verb else "$verb ${next.title}", { model.open(Route.Book(next.id, next.title)) }, icon = WpIcons.play)
+                WpButton(if (wp.isPhone) "Ask" else "Ask about ${detail.name}", { model.ask("What should I know about ${detail.name}'s books?", next.id, next.title) },
                     kind = ButtonKind.SECONDARY, icon = WpIcons.messageCircle)
             }
         }
@@ -419,8 +417,8 @@ fun CatalogPage(model: AppModel, route: Route.Shelf) {
     Column(Modifier.fillMaxSize().padding(start = margin, end = margin, top = pageTop())) {
         WpLargeTitle("", back = if (route.kind == "author") "Authors" else "Series", onBack = { model.back() })
         Box(Modifier.weight(1f).padding(top = 8.dp)) {
-            if (route.kind == "author") AuthorDetailPane(model, route.id, Modifier.fillMaxSize().padding(bottom = if (wp.isPhone) 120.dp else 40.dp))
-            else SeriesDetailPane(model, route.id, Modifier.fillMaxSize().padding(bottom = if (wp.isPhone) 120.dp else 40.dp))
+            if (route.kind == "author") AuthorDetailPane(model, route.id, Modifier.fillMaxSize().padding(bottom = if (wp.isPhone) 30.dp else 40.dp))
+            else SeriesDetailPane(model, route.id, Modifier.fillMaxSize().padding(bottom = if (wp.isPhone) 30.dp else 40.dp))
         }
     }
 }
@@ -468,7 +466,7 @@ private fun SectionHeading(text: String, action: String? = null, onAction: (() -
 @Composable
 private fun ReadingLine(label: String, value: String) {
     val tv = wp.isTv
-    Row(Modifier.fillMaxWidth().widthIn(max = if (tv) 640.dp else 420.dp).padding(vertical = if (tv) 8.dp else 6.dp),
+    Row(Modifier.widthIn(max = if (tv) 640.dp else 420.dp).fillMaxWidth().padding(vertical = if (tv) 8.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         WpText(label, if (tv) 24f else 15f, wp.colors.text1, Modifier.weight(1f))
         WpText(value, if (tv) 24f else 15f, wp.colors.text3)

@@ -32,6 +32,7 @@ class CatalogTest {
         val series = ConcurrentHashMap<Int, String>()
         val details = ConcurrentHashMap<Int, String>()
         val detailCalls = AtomicInteger()
+        val listingStarted = java.util.concurrent.CountDownLatch(1)
         /** How long each listing waits, in turn, and how long every series detail waits: for racing syncs. */
         val listDelays = java.util.concurrent.ConcurrentLinkedQueue<Long>()
         @Volatile var detailDelay = 0L
@@ -42,6 +43,7 @@ class CatalogTest {
                 exchange.requestBody.readBytes()
                 val reply = when (exchange.requestURI.path) {
                     "/api/Series/v2" -> {
+                        listingStarted.countDown()
                         listDelays.poll()?.let { Thread.sleep(it) }
                         exchange.responseHeaders.add("Pagination", """{"currentPage":1,"itemsPerPage":200,"totalItems":${series.size},"totalPages":1}""")
                         series.toSortedMap().values.joinToString(",", "[", "]")
@@ -102,6 +104,45 @@ class CatalogTest {
         assertEquals(null, Catalog.genreName("#genre"))
         assertEquals(null, Catalog.genreName("Genre"))
         assertEquals("Science fiction", Catalog.genreName(" science fiction "))
+    }
+
+    @Test
+    fun shutdownDrainsAnActiveRefreshBeforeTheDatabaseCloses() {
+        val root = folder.root.toPath()
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        val kavita = FakeKavita().apply { listDelays.add(500L) }
+        val (server, base) = kavita.start()
+        try {
+            val source = store.transaction { db ->
+                val src = installSource(db, 1, base.toString(), null)
+                db.createStatement().use {
+                    it.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('alice','${src.id}',1,'Alice',X'00',1)")
+                }
+                src
+            }
+            Kavita(base).use { client ->
+                val catalog = Catalog(store, client, source.id, Clock.systemUTC())
+                catalog.use {
+                    it.refresh("alice", "kv-key", setOf(1), false)
+                    assertTrue(kavita.listingStarted.await(4, java.util.concurrent.TimeUnit.SECONDS))
+                }
+                // Even an enqueued reader request after shutdown must not restart the worker.
+                catalog.refresh("alice", "kv-key", setOf(1), false, 0)
+                runBlocking { catalog.awaitSync("alice") }
+                store.transaction { db ->
+                    db.createStatement().use { sql ->
+                        sql.executeQuery("SELECT failure,finished_at FROM catalog_sync WHERE principal_id='alice'").use {
+                            assertTrue(it.next())
+                            assertNull(it.getString(1))
+                            assertNull(it.getObject(2))
+                        }
+                    }
+                }
+            }
+        } finally {
+            server.stop(0)
+            (server.executor as java.util.concurrent.ExecutorService).shutdownNow()
+        }
     }
 
     @Test

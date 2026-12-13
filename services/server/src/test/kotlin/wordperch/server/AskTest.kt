@@ -59,6 +59,17 @@ class AskTest {
         assertEquals(listOf(2, 6), answer.moments.map { it.chapter })
     } }
 
+    @Test fun layoutIsBoundToGroundedContentAndCannotAddActions() { runBlocking {
+        val layout = "root = Stack([Trail(), Summary()])"
+        suspend fun ask(lang: String, text: String) = answerQuestion(scope, "Who is Duncan Idaho again?", null) {
+            AskDraft(title = "Duncan Idaho", facts = listOf(text), openUi = lang)
+        }
+        assertEquals(layout, ask(layout, "Taught Paul to fight since childhood").openUi)
+        assertEquals(null, ask("root = Stack([Mutation()])", "Taught Paul to fight since childhood").openUi)
+        assertEquals(null, ask(layout, "Unknown details from unwritten chapters").openUi)
+        assertEquals(emptyList<String>(), askSubjects("Review the chapter"))
+    } }
+
     @Test fun dropsLinesThatEchoThePromptOrEndInABrokenWord() { runBlocking {
         val answer = answerQuestion(scope, "Who is Duncan Idaho again?", null) {
             AskDraft(

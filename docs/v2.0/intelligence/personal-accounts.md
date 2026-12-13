@@ -1,0 +1,52 @@
+# Personal accounts in WordPerch
+
+This preview connects accounts on a personal device. It makes no model requests. Keep using a disposable library for qualification. The [separate developer checks](provider-lab.md) are never a step in the reader's sign-in.
+
+For an end-to-end sample on a private Linux computer, the [desktop Explain preview](provider-lab.md#desktop-explain-preview) has its own shortcuts, temporary reader and one-time review window. Practice is free. The ChatGPT shortcut can send one fixed fictional sentence after approval. Both close without changing your library.
+
+## What a reader sees
+
+Open **Settings → Intelligence** or **Settings → Connected accounts** on a supported device. Choose a provider. Sign in through the provider's own browser page, then return to WordPerch. There is no authorization code to copy into WordPerch.
+
+| Connection | How it works | How to stop access |
+| --- | --- | --- |
+| ChatGPT | Choose a separate numbered slot for each account or workspace. **Continue with ChatGPT** requests plan permission. The first verified plan grant shows a usage explanation. Identity alone gives no plan access. | **Sign out and revoke** ends this renewable session and clears local tokens. The client registration stays on this device for later sign-in. If revocation is unconfirmed, check connected apps in ChatGPT settings. Other sessions are separate. |
+| OpenRouter | **Connect OpenRouter** creates a real personal key. Leave the limit at USD 0.01 with no reset. WordPerch checks the actual restrictions before saving it. This limit belongs to the account preview. | **Remove from this device** erases the local key. **Manage keys** opens [OpenRouter settings](https://openrouter.ai/settings/keys). Disable or delete only the matching new key there, including after an interrupted exchange. [Remote deletion requires a management key](https://openrouter.ai/docs/api/api-reference/api-keys/delete-keys). WordPerch never asks for one. |
+| Claude | **Open Claude** takes you to Claude with no prompt or content. Use your subscription there. [Anthropic restricts third-party Claude.ai login](https://code.claude.com/docs/en/legal-and-compliance). Console has separate billing. | No app credential is issued. |
+| Antigravity | An isolated desktop trial verified sign-in, discovery and one Gemini response. Reader tasks remain disabled. | No app credential is issued. |
+
+Use the account controls before removing the app or changing WordPerch profiles. Signing out of WordPerch, closing a browser tab, deleting the local files and ending a provider grant have different effects. A saved plan permission does not prove a session is still valid or authorize a particular model.
+
+The [Notes model preview](provider-lab.md#choose-a-model-in-notes) uses a separate temporary sign-in for the fictional passage. It does not read the ordinary account slots. Closing the launcher discards its sample notebook. Account management in a normal reader still cannot send your notes to a provider.
+
+## ChatGPT text and voice permissions
+
+Use [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) in an eligible open-source personal deployment. Keep [Responses](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) as the protocol for qualified reading tasks. The [Codex App Server configuration](https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server) can use the same grant and sends requests to Responses. WordPerch does not need a second login, a personal Codex profile, a shell or access to the reader's files. It does not launch Codex for this preview.
+
+The [current limits](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations) allow image input on eligible models. This connection cannot supply image generation, transcription or live voice. The [separate private voice build](provider-lab.md#live-kotlin-voice-preview) uses its own official managed Codex login. It does not reuse this grant. The normal account screen describes only the direct text route. Follow [OpenAI's terms](https://openai.com/policies/sign-in-with-chatgpt-terms/) and recheck deployment eligibility, privacy notices and user consent before distribution.
+
+## Device boundaries
+
+- **Android debug preview.** Phone and tablet use the system browser, a temporary IPv4 loopback callback and a local AES-GCM vault. The key stays in Android Keystore. Records are bound to their slot and kept out of backups. A TV never opens the manager. Android release builds do not expose the preview.
+- **Local Linux desktop preview.** Open **WordPerch Personal** to start the existing Kotlin/Wasm reader on this computer. A private JVM process opens the browser, runs the account adapters and uses Secret Service. It serves no HTML. It accepts a single local reader origin on IPv4 loopback. A one-use fragment is removed before routing and exchanged for a tab capability held only in memory. After two minutes unclaimed, twenty minutes idle or four hours total, open the launcher again. Reloading or switching readers also requires reopening it. Only use this preview with your own trusted local WordPerch installation on a private desktop. The local app trusts the first reader ID presented by that tab. This is not sufficient proof for paid work, shared machines or remote account access.
+- **Other clients.** A normal browser tab, the iOS app and release builds can review provider details. They cannot acquire or revoke a login on another device. No credential travels through the household server. No automatic browser, server-side or paid API fallback is enabled.
+- **Data.** The OS browser sees the provider authorization request. Sign-in processes the provider's account identity locally. ChatGPT stores the validated issuer-specific registration and current tokens in separate per-reader slots, using a stable host ID. OpenRouter saves only the verified key and its constraints. Book text, usage credentials and raw errors are excluded from the account command protocol. The server cannot invoke provider generation through this channel.
+
+## Packaging and adding providers
+
+The builder runs `tools/dev/package-personal-desktop` on Linux. It produces a desktop entry under `apps/connector/build/personal` tied to this checkout, its Java runtime, libsecret and system opener. Set `WORDPERCH_PERSONAL_PORT` at build time for a local reader port other than 18792. Deploy the matching production Wasm directory at `/reader/`. The launcher neither starts a household server nor changes the reader's login. A future installer needs to include and update these dependencies. This workstation build is not a portable installer.
+
+1. Add a distinct authorization route and capability ceiling in [Providers.kt](../../../shared/study/src/commonMain/kotlin/wordperch/study/providers/Providers.kt) and a local, licensed mark in [ProviderIcons.kt](../../../ui/kit/src/commonMain/kotlin/wordperch/ui/kit/ProviderIcons.kt). Describe the account type and the exact removal behavior.
+2. Implement the adapter under [shared/accounts](../../../shared/accounts/src/main/kotlin/wordperch/connector). Allowlist endpoints and credential types. Keep HTTP clients, OS storage and the system browser on the device. Add the route to supported devices only after review.
+3. Parse provider model metadata by direction. Recorded audio and live voice are independent. The intersection of route, model, account and qualified task must allow the requested input and output. Missing evidence gives no capability. No personal account in this preview is connected to task execution.
+4. Exercise login, rejection, cancellation, profile changes, revocation, billing and failure cases in [qualification](qualification.md). Run the shared screen catalog, Android builds and the packaged synthetic browser test before opt-in account checks. Never use a private library as test input.
+
+## Live account checks
+
+On December 12, 2026 the production Kotlin/Wasm account UI in Chromium 156 on Linux started real browser sign-ins from a 402 × 874 viewport. An isolated test host used the same desktop bridge and account runtime. Its vault retained the existing registration but held all renewable sessions and keys only in process memory. This check does not establish persistent credential recovery after restarting the packaged app.
+
+* ChatGPT returned plan permission, nine model choices and a verified GPT-6.1-Sol response to a single fictional sentence through a separate one-shot test pipe. **Sign out and revoke** returned a confirmed revocation. The website itself cannot ask the account bridge to run generation.
+* OpenRouter verified the personal key, a non-resetting USD 0.01 limit and available credit. **Remove from this device** returned local removal. The operator separately disabled the new key at OpenRouter and verified zero usage. No upstream request was made.
+* A disposable API 36 x86-64 Android emulator exercised the v2.0.0 debug screens, the browser intent and cancellation. Its only browser handler was a WebView test shell. No real account was entered or authorized there. Release Android, native iOS, physical microphones and device-specific account storage remain unqualified.
+
+The WordPerch callback now replaces the query string in the current browser entry with the callback path. The provider-managed Codex success screen is outside this handler. Close completed sign-in tabs and avoid sharing their URLs or including them in diagnostics.

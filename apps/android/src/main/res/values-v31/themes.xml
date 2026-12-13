@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.WordPerch" parent="BaseTheme.WordPerch">
+        <!-- Keep the launcher artwork out of the system launch screen on Android 12+. -->
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+</resources>

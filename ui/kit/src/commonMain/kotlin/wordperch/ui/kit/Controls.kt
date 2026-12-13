@@ -1,5 +1,14 @@
 package wordperch.ui.kit
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.LayoutDirection
+import wordperch.ui.tokens.Motion
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusProperties
@@ -53,7 +62,7 @@ fun WpButton(
     val m = wp.metrics
     val c = wp.colors
     val i = rememberInteraction()
-    val lit = kind == ButtonKind.PRIMARY || (wp.isTv && i.focused)
+    val lit = if (wp.isTv) i.focused else kind == ButtonKind.PRIMARY
     val fill = if (lit) c.primary else c.control
     val ink = when {
         lit -> c.textOnPrimary
@@ -182,6 +191,7 @@ fun WpSwitch(checked: Boolean, modifier: Modifier = Modifier) {
  */
 @Composable
 fun WpSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    if (options.isEmpty()) return
     val m = wp.metrics
     val c = wp.colors
     // A remote or keyboard moving onto the control lands on the chosen option, not just the nearest one.
@@ -197,7 +207,7 @@ fun WpSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, m
                 .wpTap(i, { onSelect(index) }, role = Role.Tab)
                 .height(m.segmentHeight.dp)
                 .clip(RoundedCornerShape(m.segmentRadius.dp))
-                .background(if (lit) c.primary else if (on) c.selected else Color.Transparent)
+                .background(if (lit) c.primary else if (i.hovered) c.fill1 else Color.Transparent)
                 .padding(horizontal = padX),
             contentAlignment = Alignment.Center,
         ) {
@@ -220,24 +230,45 @@ fun WpSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, m
         // Labels at their widest (selected weight), to know how much room the padding has.
         val labels = subcompose("labels") {
             options.forEach { WpText(it, wp.sizes.typeLabelSize, c.text1, weight = FontWeight.SemiBold, maxLines = 1) }
-        }.sumOf { it.measure(Constraints()).width }
+        }.map { it.measure(Constraints()).width }
         val full = m.segmentPadX.dp.roundToPx()
-        val padX = if (!constraints.hasBoundedWidth || options.isEmpty()) full
-            else ((constraints.maxWidth - labels - gap * (options.size - 1)) / (2 * options.size)).coerceIn(6.dp.roundToPx(), full)
-        val placeables = subcompose("segments") {
-            options.forEachIndexed { index, option -> segment(index, option, padX.toDp()) }
-        }.let { parts ->
-            var room = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
-            parts.map { part ->
-                part.measure(Constraints(maxWidth = room.coerceAtLeast(0), maxHeight = constraints.maxHeight)).also {
-                    room -= it.width + gap
-                }
+        val gaps = gap * (options.size - 1)
+        val width = (labels.sum() + full * 2 * options.size + gaps).coerceIn(constraints.minWidth, constraints.maxWidth)
+        val available = (width - gaps).coerceAtLeast(0)
+        val equal = available / options.size >= labels.max() + 4.dp.roundToPx()
+        val spare = (available - labels.sum()).coerceAtLeast(0)
+        val widths = IntArray(options.size) { i ->
+            when {
+                equal -> available / options.size
+                spare > 0 -> labels[i] + spare / options.size
+                else -> (available.toLong() * labels[i] / labels.sum().coerceAtLeast(1)).toInt()
             }
         }
-        val width = (placeables.sumOf { it.width } + gap * (placeables.size - 1).coerceAtLeast(0))
-            .coerceIn(constraints.minWidth, if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE)
-        val height = constraints.maxHeight.takeIf { constraints.hasBoundedHeight } ?: (placeables.maxOfOrNull { it.height } ?: 0)
+        widths[widths.lastIndex] += available - widths.sum()
+        val padX = (spare / (2 * options.size)).coerceAtMost(full)
+        val placeables = subcompose("segments") {
+            options.forEachIndexed { index, option ->
+                val pad = minOf(padX, ((widths[index] - labels[index]) / 2).coerceAtLeast(0))
+                segment(index, option, pad.toDp())
+            }
+        }.mapIndexed { i, part ->
+            part.measure(Constraints(minWidth = widths[i], maxWidth = widths[i], maxHeight = constraints.maxHeight))
+        }
+        val height = constraints.maxHeight.takeIf { constraints.hasBoundedHeight } ?: placeables.maxOf { it.height }
+        val selection = selected.takeIf { it in options.indices }?.let { index ->
+            val target = widths.take(index).sum() + gap * index
+            subcompose("selection") {
+                val spec = if (wp.reduceMotion) snap<Float>() else spring(Motion.SETTLE, Motion.SELECTION)
+                val left = animateFloatAsState(target.toFloat(), spec)
+                val span = animateFloatAsState(widths[index].toFloat(), spec)
+                Canvas(Modifier) {
+                    val x = if (layoutDirection == LayoutDirection.Ltr) left.value else size.width - left.value - span.value
+                    drawRoundRect(c.selected, Offset(x, 0f), Size(span.value, size.height), CornerRadius(size.height / 2f))
+                }
+            }.single().measure(Constraints.fixed(width, height))
+        }
         layout(width, height) {
+            selection?.place(0, 0)
             var x = 0
             placeables.forEach { it.placeRelative(x, (height - it.height) / 2); x += it.width + gap }
         }

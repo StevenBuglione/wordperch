@@ -1,0 +1,39 @@
+package wordperch.ui.screens
+
+import kotlin.test.*
+import wordperch.study.*
+
+class StudyIntentTest {
+    @Test fun activityNamesAndElapsedTimesDescribeTheActualRequest() {
+        assertEquals("Study question", taskName("study_prompt"))
+        assertEquals("Chapter summary", taskName("chapter_summary"))
+        assertEquals("Just now", startedAgo(60, 59))
+        assertEquals("1 minute ago", startedAgo(0, 119))
+        assertEquals("2 minutes ago", startedAgo(0, 120))
+        assertEquals("1 hour ago", startedAgo(0, 3600))
+        assertEquals("2 hours ago", startedAgo(0, 7200))
+        assertEquals("Yesterday", startedAgo(0, 86_400))
+    }
+
+    @Test fun catchUpAndChapterActionsPreserveScope() {
+        assertEquals(StudyRequest("recap"), studyIntent(CatchUpAsk.RECAP))
+        assertEquals(StudyRequest("quiz"), studyIntent(CatchUpAsk.QUIZ))
+        assertEquals(StudyRequest("quiz", 12, count = 3), studyIntent("Quiz me on chapter 12"))
+        assertEquals(StudyRequest("recap", 8), studyIntent("Recap chapter 8"))
+        assertEquals("deep", studyIntent("Give me a deep recap")?.depth)
+        assertNull(studyIntent("Who ran the quiz?"))
+        assertNull(studyIntent(CatchUpAsk.CAST))
+    }
+
+    @Test fun invalidComponentsCannotSelectSourcesOrAnswers() {
+        val ref = StudySource(2, "c2", 12, 32, "The tide was rising.")
+        val item = Challenge("Choice", "What rose?", listOf("Sea", "Moon"), listOf(0), 0, ref.quote)
+        val page = StudyPage("quiz", 2, sources = listOf(ref), questions = listOf(item))
+        assertTrue(page.valid())
+        assertFalse(page.copy(upTo = 1).valid())
+        assertFalse(page.copy(chapter = 1).valid())
+        assertFalse(page.copy(questions = listOf(item.copy(correct = listOf(2)))).valid())
+        assertFalse(page.copy(blocks = listOf(StudyBlock("Delete", listOf(0)))).valid())
+        assertFalse(page.copy(blocks = listOf(StudyBlock("Timeline", listOf(1)))).valid())
+    }
+}

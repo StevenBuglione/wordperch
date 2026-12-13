@@ -44,7 +44,7 @@ internal data class NoteDraft(
 internal data class NoteDrafts(val drafts: List<NoteDraft>)
 
 @Serializable
-internal data class ReaderNotes(val notes: List<ReaderNote>)
+internal data class ReaderNotes(val notes: List<ReaderNote>, val forms: Map<String, List<String>> = emptyMap())
 
 /** A note of the reader's, newest first, across books or for one. */
 internal object ReaderNoteStore {
@@ -117,9 +117,14 @@ internal object ReaderNoteStore {
             it.executeQuery().use { r -> buildList { while (r.next()) add(r.note()) } }
         }
 
-    fun recent(db: Connection, principal: String, limit: Int): List<ReaderNote> =
-        db.prepareStatement("SELECT $COLUMNS FROM reader_note WHERE principal_id=? ORDER BY updated_at DESC LIMIT ?").use {
-            it.setString(1, principal); it.setInt(2, limit)
+    fun recent(db: Connection, principal: String, limit: Int, before: Long = Long.MAX_VALUE, afterId: String = ""): List<ReaderNote> =
+        db.prepareStatement("""SELECT $COLUMNS FROM reader_note WHERE principal_id=?
+            AND (updated_at < ? OR (updated_at = ? AND id > ?)) ORDER BY updated_at DESC, id LIMIT ?""").use {
+            it.setString(1, principal)
+            it.setLong(2, before)
+            it.setLong(3, before)
+            it.setString(4, afterId)
+            it.setInt(5, limit)
             it.executeQuery().use { r -> buildList { while (r.next()) add(r.note()) } }
         }
 

@@ -6,6 +6,7 @@ plugins {
 
 kotlin {
     sourceSets {
+        commonMain { kotlin.srcDir("../study/src/commonMain/kotlin") }
         commonMain.dependencies {
             api(libs.ktor.client.core)
             implementation(libs.ktor.client.content)

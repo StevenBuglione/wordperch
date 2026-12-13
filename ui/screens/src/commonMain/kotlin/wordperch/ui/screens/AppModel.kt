@@ -42,6 +42,9 @@ interface Platform {
     val store: KeyValueStore
     /** How this device names itself to the server, for example "Living room TV". */
     val deviceName: String
+    /** Personal sign-in is supplied by the device. There is no server fallback. */
+    fun accounts(server: String, reader: String): wordperch.study.providers.PersonalAccounts? = null
+    val canExport: Boolean get() = true
     fun openUrl(url: String)
     /** Hands words to the system's share sheet: SHARED, COPIED where only the clipboard is there, or NONE (a TV). */
     fun share(text: String): Shared = Shared.NONE
@@ -61,6 +64,7 @@ interface Platform {
     val canSetBrightness: Boolean get() = false
     /** The screen's brightness while reading, 0.05 to 1; null gives it back to the device. */
     fun screenBrightness(level: Float?) {}
+    fun systemBarContrast(lightBackground: Boolean) {}
     /** Whether the reader can hold the screen upright while reading (phones, F-07). */
     val canLockPortrait: Boolean get() = false
     fun lockPortrait(on: Boolean) {}
@@ -150,13 +154,78 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     fun later(block: suspend () -> Unit) { scope.launch { runCatching { block() } } }
 
     private val store = platform.store
+    internal val style = Personalization(store)
+    internal var hideNavigation by mutableStateOf(false)
     private val cookies = StoredCookies(store)
     /** Books saved on this device for reading without the server. */
     val saved = SavedBooks(store, platform.files)
     /** Which news this device may alert for, and when it stays quiet. */
     val alerts = DeviceAlerts(platform)
     /** Notes made while the server couldn't be reached, sent when it can. */
-    internal val waitingNotes = NoteQueue(store)
+    internal val unassignedNotes = NoteQueue(store)
+    private var privateNotes: NoteQueue? = null
+    internal val waitingNotes: NoteQueue get() {
+        val owner = when {
+            session is Session.Reader -> noteOwner()
+            session == null && offline -> store.get("notes.lastReader")?.takeIf { it.startsWith("$server.reader.") }
+            else -> null
+        } ?: return unassignedNotes
+        return privateNotes?.takeIf { it.owner == owner } ?: NoteQueue(store, owner).also { privateNotes = it }
+    }
+    private var reviews: CardQueue? = null
+    internal val cardQueue: CardQueue get() {
+        val owner = noteOwner()
+        return reviews?.takeIf { it.owner == owner } ?: CardQueue(store, owner).also { reviews = it }
+    }
+    /** Storage events from another tab only invalidate the matching reader's local snapshot. */
+    internal fun queueChanged(key: String) {
+        if (key.isEmpty() || key == unassignedNotes.storage.key) unassignedNotes.refresh()
+        val reader = session ?: return
+        val owner = noteOwner()
+        if (reader is Session.Reader && (key.isEmpty() || key == "notes.waiting.$owner")) {
+            val queue = waitingNotes
+            queue.refresh()
+            if (queue.waiting.any { !it.conflict }) sendWaitingNotes()
+        }
+        if (key.isEmpty() || key == "cards.waiting.$owner") {
+            cardQueue.refresh()
+            syncReviews()
+        }
+    }
+    private var reviewSync: kotlinx.coroutines.Job? = null
+    internal fun syncReviews() {
+        val api = client ?: return
+        val actor = session ?: return
+        val queue = cardQueue
+        if (queue.waiting.isEmpty() || reviewSync?.isActive == true) return
+        reviewSync = scope.launch {
+            fun active() = session === actor && client === api && noteOwner() == queue.owner
+            var wait = 2_000L
+            while (active() && queue.waiting.isNotEmpty()) {
+                val conflicts = queue.conflicts
+                val expected = when (actor) {
+                    is Session.Display -> actor.device.id
+                    is Session.Reader -> actor.profile.id
+                }
+                try {
+                    queue.send(::active) { api.gradeCard(actor is Session.Display, it, expected) }
+                } catch (_: QueueUnavailable) {
+                    if (active()) notice = "Reviews are waiting for access to device storage."
+                    break
+                }
+                if (active() && conflicts != queue.conflicts)
+                    notice = "A card changed on another device. We kept the latest version."
+                if (queue.waiting.isEmpty()) break
+                kotlinx.coroutines.delay(wait)
+                wait = (wait * 2).coerceAtMost(30_000L)
+            }
+        }
+    }
+    internal var openDueCards by mutableStateOf(false)
+    internal fun reviewDueCards() {
+        tab("notebook")
+        openDueCards = true
+    }
 
     /** Sends the notes waiting on this device, and says if the server turned any down; then the places read here offline. */
     fun sendWaitingNotes() {
@@ -166,8 +235,17 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
             // Opened without the server, the app has no reader yet: find out who this is now that it may answer.
             if (session == null && offline) runCatching { c.me() }.getOrNull()?.let { session = Session.Reader(it); offline = false }
             val reader = (session as? Session.Reader)?.profile?.id ?: return@launch
-            if (waitingNotes.waiting.isNotEmpty()) {
-                val refused = runCatching { waitingNotes.send(c.noteSender()) }.getOrDefault(0)
+            val queue = waitingNotes
+            fun active() = client === c && session is Session.Reader && noteOwner() == queue.owner
+            if (!active()) return@launch
+            if (queue.waiting.any { !it.conflict }) {
+                val prior = queue.waiting.filter { it.conflict }.toSet()
+                if (runCatching { c.me().id }.getOrNull() != reader || !active()) return@launch
+                val refused = runCatching { queue.send(c.noteSender(reader), ::active) }.getOrDefault(0)
+                if (!active()) return@launch
+                val openBook = (route as? Route.Reader)?.id
+                if (queue.waiting.any { it.conflict && it !in prior && it.bookId != openBook })
+                    notice = "A note changed elsewhere. Open its book to compare edits."
                 if (refused > 0) notice = if (refused == 1) "Your server turned down a note saved on this device." else "Your server turned down $refused notes saved on this device."
             }
             runCatching { saved.sendPlaces(c, reader, platform.deviceName) }
@@ -178,18 +256,25 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         private set
     var client: WordPerchClient? by mutableStateOf(server?.let { clientFor(it) })
         private set
-    var session: Session? by mutableStateOf(null)
-        private set
+    private var currentSession: Session? by mutableStateOf(null)
+    var session: Session?
+        get() = currentSession
+        private set(value) {
+            if (currentSession == value) return
+            reviewSync?.cancel()
+            reviewSync = null
+            openDueCards = false
+            studyReturn = null
+            currentSession = value
+            if (value is Session.Reader) store.put("notes.lastReader", noteOwner()) else store.remove("notes.lastReader")
+            if (value != null) syncReviews()
+        }
     var mode: Mode by mutableStateOf(store.get("mode")?.let { runCatching { Mode.valueOf(it) }.getOrNull() } ?: Mode.DARK)
         private set
     var starting by mutableStateOf(true)
         private set
     var offline by mutableStateOf(false)
         private set
-    /** The book whose artwork fills the screen behind the current page, if any. */
-    var backdrop: String? by mutableStateOf(null)
-    /** Whether [backdrop] is a faint wash behind a shelf rather than a book's hero. */
-    var backdropQuiet: Boolean by mutableStateOf(false)
     /** The reader this app shows, once the server has said; a paired TV learns it from the home and keeps it for next time. */
     private var shownName: String? by mutableStateOf(store.get("readerName"))
     var readerName: String?
@@ -251,11 +336,27 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     }
     /** Set by a tab that opens the library on its books in progress, read once by the library. */
     internal var libraryReading = false
+    internal var libraryOrigin: LibraryOrigin? = null
     /** Words heard by the microphone, for the search screen to start with. */
     var heard: String? by mutableStateOf(null)
 
     /** The book last opened, for Ask from the navigation to be about. */
-    var lastBook: Pair<String, String>? = null
+    var lastBook: Pair<String, String>? by mutableStateOf(null)
+    internal var nowReading by mutableStateOf<wordperch.client.DisplayBook?>(null)
+    internal var homeScrolled by mutableStateOf(false)
+    internal var playbackKey: ((androidx.compose.ui.input.key.Key) -> Boolean)? = null
+    internal var closeOverlay by mutableStateOf<(() -> Boolean)?>(null)
+
+    /** Direct passage links always open on the page. Casual opens resume the chosen mode. */
+    internal fun initialPanel(id: String, passage: Boolean): String? {
+        val requested = tourPanel
+        tourPanel = null
+        tourNext = requested == "next"
+        if (requested == "paused" || tourNext) return "focus"
+        if (requested != null) return requested.takeUnless { it == "page" }
+        if (passage || openXrayOn != null) return null
+        return ReadingWay.forBook(this, id).takeUnless { it == "read" }
+    }
 
     /**
      * The navigation's microphone: Ask about the book being read. Where the device can hear, it
@@ -314,9 +415,6 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     val stack = mutableStateListOf<Route>(Route.Connect)
     val route: Route get() = stack.last()
 
-    init {
-        scope.launch { resume() }
-    }
 
     /** On launch, picks up the saved server and session, or starts at the first step. */
     suspend fun resume() {
@@ -332,7 +430,8 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
             session = if (isTv) Session.Display(c.display()) else Session.Reader(c.me())
             offline = false
             if (isTv) watchPairing(c)
-            reset(Route.Home())
+            val start = style.value.start.takeIf { !needsWelcome() && it in setOf("notebook", "library") }
+            reset(Route.Home(start ?: "home"))
             showWantedInbox()
             syncAlerts()
             sendWaitingNotes()
@@ -395,6 +494,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         }
         if (status.state == "claim_required") return "This server isn't set up yet. Finish setup in a browser first."
         cookies.clear()
+        store.remove("notes.lastReader")
         store.put("server", normalized)
         server = normalized
         client = candidate
@@ -437,13 +537,21 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         reset(Route.Home())
     }
 
+    /** Leaving a sign-in screen releases its pending browser listener, even on a profile change. */
+    internal fun cancelSignIn(accounts: wordperch.study.providers.PersonalAccounts,
+        provider: wordperch.study.providers.Provider, slot: Int) {
+        scope.launch { runCatching { accounts.perform(provider, wordperch.study.providers.AccountAction.CANCEL, slot) } }
+    }
+
     fun signOut() {
         val c = client
         scope.launch {
             if (!isTv && c != null) alerts.forget(c)
             runCatching { if (isTv) c?.unpair() else c?.signOut() }
+            store.remove("notes.lastReader")
             cookies.clear()
             session = null
+            nowReading = null; lastBook = null
             readerName = null
             reset(if (isTv) Route.Pair else Route.SignIn)
         }
@@ -452,8 +560,10 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     fun forgetServer() {
         scope.launch {
             cookies.clear()
+            store.remove("notes.lastReader")
             store.remove("server")
             server = null
+            nowReading = null; lastBook = null
             client = null
             session = null
             reset(Route.Connect)
@@ -503,7 +613,16 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
      */
     val jumpsDone = HashSet<Route.Reader>()
 
+    internal val coverPositions = CoverPositions()
+
+    // A warm local session can finish synchronously and reset the route immediately.
+    init { scope.launch { resume() } }
+
+    internal var studyReturn: StudyReturn? = null
+
     fun open(next: Route) {
+        studyReturn = null
+        coverPositions.navigate(route, next)
         bookMenu = null
         if (next is Route.Reader) {
             lastBook = next.id to next.title.ifEmpty { lastBook?.takeIf { it.first == next.id }?.second.orEmpty() }
@@ -527,9 +646,12 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     private fun ownerTour(spec: String) = spec == "setup" || spec == "admin" || spec.startsWith("admin:")
 
     /** The reader panel a tour asked for ("controls", "contents" or "type"), taken once by the reader. */
+    internal var tourNext = false
     var tourPanel: String? = null
     /** The Settings section open now, by name, so a browser's address can name it ("#/settings/accessibility"). */
     var settingsSection: String? by mutableStateOf(null)
+    /** A second web link can arrive while the Settings tab is already open. */
+    internal var requestedSettingsSection: String? by mutableStateOf(null)
 
     private fun applyTour() {
         val parts = tour?.split(":") ?: return
@@ -545,7 +667,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
             "reader" -> {
                 reset(Route.Home())
                 // "reader:<id>:sleep" opens Listen with its sleep timer up.
-                tourPanel = parts.getOrNull(2)?.let { if (it == "sleep") { tourSleep = true; "listen" } else it }
+                tourPanel = parts.getOrNull(2)?.let { if (it == "sleep") { tourSleep = true; "listen" } else it } ?: "page"
                 // "reader:<id>:at:<href>#<offset>" opens the book at that place.
                 if (parts.getOrNull(2) == "at") { tourPanel = null; open(Route.Reader(parts[1], "", parts.getOrNull(3))) }
                 else open(Route.Reader(parts[1], ""))
@@ -559,7 +681,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
             // "ask:<book>:<question>" opens Ask about a book, already asking.
             "ask" -> { reset(Route.Home()); open(Route.Ask(parts[1].ifBlank { null }, "", parts.drop(2).joinToString(":").ifBlank { null })) }
             // "settings:Privacy" opens Settings at one of its sections.
-            "settings" -> { tourPanel = parts.getOrNull(1); tab("settings") }
+            "settings" -> { requestedSettingsSection = parts.getOrNull(1).orEmpty(); tab("settings") }
             // A tour only looks: it leaves the reader's marks alone.
             "finished" -> { reset(Route.Home()); open(Route.Finished(parts[1], "", mark = false)) }
             // "remote:<tv>" opens the phone's remote for one of the reader's TVs.
@@ -587,6 +709,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     }
 
     fun tab(id: String) {
+        openDueCards = false
         // A phone's tab bar has no Series or Authors: they are pages under the library.
         if (platform.device == Device.PHONE && (id == "series" || id == "authors")) {
             reset(Route.Home("library"))
@@ -597,6 +720,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     }
 
     /** A screen's own first Back step, such as closing an open panel; returns true when it took the press. */
+    internal var closeModelChoices: (() -> Unit)? = null
     var backStep: (() -> Boolean)? = null
 
     /** An invitation code the owner's link carried (`?invite=`), filled into sign-in. */
@@ -620,10 +744,12 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     var tvInbox by mutableStateOf(false)
 
     fun back(): Boolean {
+        closeModelChoices?.let { it(); return true }
         // Back (or Menu on a remote) closes an open book menu or the TV's Inbox first.
         if (bookMenu != null) { bookMenu = null; return true }
         if (askPane != null) { askPane = null; return true }
         if (tvInbox) { tvInbox = false; return true }
+        if (closeOverlay?.invoke() == true) return true
         if (backStep?.invoke() == true) return true
         if (stack.size <= 1) {
             val current = route
@@ -633,13 +759,27 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
             }
             return false
         }
+        // Library and Home rebuild the resume row from the latest checkpoint on return.
+        if (route is Route.Reader) nowReading = null
+        coverPositions.navigate(route, stack[stack.lastIndex - 1])
+        if (route !is Route.Reader) studyReturn = null
         stack.removeAt(stack.lastIndex)
+        val previous = studyReturn
+        val reader = route as? Route.Reader
+        if (reader != null && previous?.book == reader.id && previous.origin.mode in setOf("recap", "quiz"))
+            askPane = AskPane(reader.id, reader.title, null)
         return true
     }
 
     fun reset(to: Route) {
-        stack.clear()
-        stack.add(to)
+        studyReturn = null
+        coverPositions.cancel()
+        libraryOrigin = null
+        // Startup can finish between composition frames. Never publish an empty back stack.
+        androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
+            stack.clear()
+            stack.add(to)
+        }
         val pending = tour
         if (pending != null && ((to is Route.Home && session != null) || ownerTour(pending))) applyTour()
     }

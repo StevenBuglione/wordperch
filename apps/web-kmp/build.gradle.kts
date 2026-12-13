@@ -1,7 +1,7 @@
 // The WordPerch app in a browser: the same Compose screens as the phone, tablet and TV apps,
 // compiled to WebAssembly. The server serves the built files at /reader/ (WORDPERCH_WEB_DIR).
 //
-//   ./gradlew :apps:web-kmp:wasmJsBrowserDistribution    # build/dist/wasmJs/productionExecutable
+//   ./gradlew :apps:web-kmp:verifyWebDistribution    # build/dist/wasmJs/productionExecutable
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import java.util.zip.GZIPOutputStream
 
@@ -10,6 +10,13 @@ plugins {
     id("org.jetbrains.compose")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// A separate local executable keeps experimental voice out of the distributed reader.
+val voiceLab = providers.gradleProperty("wordperchVoiceLab").orNull == "true"
+val approval = providers.gradleProperty("wordperchApproval").orNull == "true"
+require(!voiceLab || !approval)
+if (voiceLab) layout.buildDirectory.set(layout.projectDirectory.dir("build/voiceLab"))
+if (approval) layout.buildDirectory.set(layout.projectDirectory.dir("build/approval"))
 
 kotlin {
     @OptIn(ExperimentalWasmDsl::class)
@@ -21,6 +28,8 @@ kotlin {
         binaries.executable()
     }
     sourceSets {
+        if (voiceLab) wasmJsMain.get().kotlin.setSrcDirs(listOf("src/voiceLab/kotlin"))
+        if (approval) wasmJsMain.get().kotlin.setSrcDirs(listOf("src/approval/kotlin"))
         wasmJsMain.dependencies {
             implementation(project(":ui:screens"))
             implementation(libs.compose.runtime)
@@ -35,6 +44,42 @@ tasks.named("wasmJsBrowserDistribution") {
     doLast {
         outputs.files.asFileTree.matching { include("**/*.wasm", "**/*.js", "**/*.ttf") }.forEach { file ->
             GZIPOutputStream(file.resolveSibling(file.name + ".gz").outputStream()).use { out -> file.inputStream().use { it.copyTo(out) } }
+        }
+    }
+}
+
+// Validate the directory that Docker and the local server serve at /reader/.
+tasks.register("verifyWebDistribution") {
+    group = "verification"
+    description = "Build and verify the production Compose browser distribution."
+    dependsOn("wasmJsBrowserDistribution")
+    val distribution = layout.buildDirectory.dir("dist/wasmJs/productionExecutable")
+    inputs.dir(distribution)
+    doLast {
+        val root = distribution.get().asFile
+        val index = root.resolve("index.html").readText()
+        val loader = root.resolve("wordperch.js")
+        val worker = root.resolve("sw.js")
+        for (script in listOf(loader, worker)) {
+            check(script.length() > 0 && script.name in index) { "Missing or unreferenced script: ${script.name}" }
+        }
+        val manifest = root.resolve("manifest.webmanifest")
+        check(manifest.name in index && manifest.isFile)
+        for (asset in listOf("tab-16", "tab-32", "apple-touch-icon", "app-192", "app-512", "maskable-512")) {
+            val path = "brand/$asset.png"
+            check(root.resolve(path).length() > 0 && (path in index || path in manifest.readText())) { "Missing web icon: $path" }
+        }
+        val wasm = root.listFiles().orEmpty().filter { it.extension == "wasm" }
+        check(wasm.isNotEmpty()) { "No WebAssembly modules in $root" }
+        check(("wpReview" in loader.readText()) == approval)
+        check(("wpVoice" in loader.readText()) == voiceLab)
+        for (module in wasm) {
+            val header = module.inputStream().use { it.readNBytes(8) }
+            check(header.contentEquals(byteArrayOf(0, 97, 115, 109, 1, 0, 0, 0))) { "Invalid WebAssembly module: ${module.name}" }
+        }
+        for (asset in wasm + loader) {
+            val compressed = asset.resolveSibling(asset.name + ".gz")
+            check(compressed.length() > 0) { "Missing compressed web asset: ${compressed.name}" }
         }
     }
 }

@@ -42,7 +42,8 @@ internal object ReaderBookmarkStore {
             it.executeQuery().use { r -> buildList { while (r.next()) add(r.bookmark()) } }
         }
 
-    fun insert(db: Connection, principal: String, book: String, edition: String, input: ReaderBookmarkInput, chapter: Int?, now: Long): ReaderBookmark {
+    fun insert(db: Connection, principal: String, book: String, edition: String, input: ReaderBookmarkInput, chapter: Int?, now: Long,
+               id: String = java.util.UUID.randomUUID().toString()): ReaderBookmark {
         db.prepareStatement("SELECT $COLUMNS FROM reader_bookmark WHERE principal_id=? AND book_id=? AND href=? AND utf16_offset=?").use {
             it.setString(1, principal); it.setString(2, book); it.setString(3, input.href); it.setInt(4, input.offset)
             it.executeQuery().use { r -> if (r.next()) return r.bookmark() }
@@ -51,7 +52,6 @@ internal object ReaderBookmarkStore {
             it.setString(1, principal); it.setString(2, book); it.executeQuery().use { r -> r.next(); r.getInt(1) }
         }
         if (count >= MAX_PER_BOOK) throw ReaderFailure("too_many_bookmarks")
-        val id = java.util.UUID.randomUUID().toString()
         val excerpt = input.excerpt.replace(Regex("\\s+"), " ").trim()
         db.prepareStatement("""
             INSERT INTO reader_bookmark(id, principal_id, book_id, edition_id, href, utf16_offset, excerpt, chapter, created_at) VALUES(?,?,?,?,?,?,?,?,?)

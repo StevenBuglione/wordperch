@@ -20,6 +20,7 @@ import java.nio.file.Path
     val translateTo: String? = null,
     /** False when only the translation is wanted, as when the reader picks another language. */
     val define: Boolean = true,
+    val choice: String? = null,
 )
 
 @Serializable internal data class WordMoment(val chapter: Int, val quote: String, val href: String, val start: Int, val end: Int)

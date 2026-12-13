@@ -16,6 +16,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.toPixelMap
@@ -67,9 +70,9 @@ private class AmbientLayout(
 private class Rect4(val x: Float, val y: Float, val w: Float, val h: Float)
 
 private fun layout(device: Device) = when (device) {
-    Device.PHONE -> AmbientLayout(402f, Rect4(145.7f, -218.5f, 301.5f, 361.8f), 17.dp, 0.38f, Offset(100.5f, 153f), Size(201f, 546f), 393f, 481f)
+    Device.PHONE -> AmbientLayout(402f, Rect4(-76f, -258f, 554f, 680f), 42.dp, 0.48f, Offset(158f, 148f), Size(270f, 460f), 195f, 332f)
     Device.TV -> AmbientLayout(1920f, Rect4(-200f, -700f, 2320f, 2320f), 70.dp, 0.7f, null, null, null, 0f)
-    else -> AmbientLayout(1194f, Rect4(432.8f, -208.5f, 895.5f, 1074.6f), 50.dp, 0.3f, Offset(298.5f, 146f), Size(597f, 521f), 375f, 459f)
+    else -> AmbientLayout(1194f, Rect4(120f, -416f, 1300f, 1150f), 76.dp, 0.43f, Offset(298.5f, 146f), Size(597f, 521f), 375f, 459f)
 }
 
 /**
@@ -86,8 +89,22 @@ fun WpAmbientBackdrop(ambient: Ambient?, modifier: Modifier = Modifier, quiet: B
         val k = maxWidth.value / spec.board
         // A quiet page on a phone or tablet (the reader) keeps only the glow: no art behind the text.
         if (ambient != null && (!quiet || tvShelf)) {
-            Canvas(Modifier.fillMaxSize().blur(spec.blur * k, BlurredEdgeTreatment.Unbounded)) {
-                val px = density
+            // Only the soft artwork needs a blur pass. Filter a smaller layer, then expand it
+            // under the full-resolution gradient, type and animated cover.
+            val divisor = 6
+            Canvas(Modifier.fillMaxSize().layout { measurable, limits ->
+                val w = limits.maxWidth
+                val h = limits.maxHeight
+                val small = measurable.measure(Constraints.fixed((w + divisor - 1) / divisor, (h + divisor - 1) / divisor))
+                layout(w, h) {
+                    small.placeWithLayer(0, 0) {
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        scaleX = divisor.toFloat()
+                        scaleY = divisor.toFloat()
+                    }
+                }
+            }.blur(spec.blur * k / divisor, BlurredEdgeTreatment.Unbounded)) {
+                val px = density / divisor
                 drawImage(
                     ambient.image,
                     dstOffset = IntOffset((spec.art.x * k * px).toInt(), (spec.art.y * px).toInt()),
@@ -103,11 +120,10 @@ fun WpAmbientBackdrop(ambient: Ambient?, modifier: Modifier = Modifier, quiet: B
             if (quiet && !tvShelf) {
                 // Nothing more: the reader's page stays plain below the glow.
             } else if (spec.fadeTop != null) {
-                val top = spec.fadeTop * px
+                val top = (spec.fadeTop * px).coerceAtMost(size.height)
                 val bottom = top + spec.fadeHeight * px
-                drawRect(Brush.verticalGradient(0f to canvas.copy(alpha = 0f), 1f to canvas.copy(alpha = 0.9f), startY = top, endY = bottom),
+                drawRect(Brush.verticalGradient(0f to canvas.copy(alpha = 0f), 1f to canvas, startY = top, endY = bottom),
                     Offset(0f, top), Size(size.width, size.height - top))
-                if (size.height > bottom) drawRect(canvas.copy(alpha = 0.9f), Offset(0f, bottom), Size(size.width, size.height - bottom))
             } else if (tvShelf) {
                 drawRect(Brush.verticalGradient(0f to canvas.copy(alpha = 0.4f), 0.55f to canvas, 1f to canvas, startY = 0f, endY = 1080f * px))
                 if (size.height > 1080f * px) drawRect(canvas, Offset(0f, 1080f * px), Size(size.width, size.height - 1080f * px))
