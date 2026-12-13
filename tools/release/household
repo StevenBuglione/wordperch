@@ -4,7 +4,8 @@ import argparse
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 import fcntl
-from hashlib import file_digest
+from hashlib import file_digest, sha256
+from http.client import HTTPException, HTTPSConnection
 import json
 import os
 from pathlib import Path
@@ -208,15 +209,47 @@ def service(action):
     run("systemctl", "--user", action, UNIT, timeout=120)
 
 
+def browser_files():
+    web = CURRENT / "web"
+    paths = {"reader/": web / "index.html", "reader/wordperch.js": web / "wordperch.js"}
+    for asset in [*web.glob("*.wasm"), web / "sw.js", web / "manifest.webmanifest"]:
+        if asset.is_file():
+            paths["reader/" + asset.name] = asset
+    return paths
+
+
+def verify_private_reader():
+    """Check the configured Tailscale Serve path without credentials, proxies or redirects."""
+    config = HOME / "server.env"
+    if not config.exists() and not config.is_symlink():
+        return
+    require(config.is_file() and not config.is_symlink() and config.stat().st_uid == os.getuid()
+            and not config.stat().st_mode & 0o077, "Use a private, owner-only server.env")
+    # Read a literal assignment only. Never source shell code or forward its other settings.
+    values = re.findall(r"(?m)^[ \t]*(?:export[ \t]+)?WORDPERCH_PUBLIC_ORIGIN=(.*)$", config.read_text())
+    if not values or ".ts.net" not in values[-1].lower():
+        return
+    match = re.fullmatch(r"""(['"]?)https://(?P<host>[a-z0-9-]+\.[a-z0-9-]+\.ts\.net)"""
+                         r"(?::(?P<port>[0-9]{1,5}))?/?\1(?:[ \t]+#.*)?", values[-1].strip(), re.IGNORECASE)
+    require(match and 0 < int(match["port"] or 443) <= 65535, "Check the literal Tailscale HTTPS origin in server.env")
+    try:
+        with closing(HTTPSConnection(match["host"], int(match["port"] or 443), timeout=8)) as connection:
+            for path, asset in browser_files().items():
+                connection.request("GET", "/" + path, headers={"Cache-Control": "no-cache"})
+                with connection.getresponse() as response:
+                    require(response.status == 200, f"Private HTTPS returned {response.status} for {path}")
+                    body = response.read(asset.stat().st_size + 1)
+                    require(sha256(body).hexdigest() == sha(asset), "Private HTTPS served different bytes for " + path)
+    except (OSError, HTTPException):
+        raise HouseholdError("Private HTTPS check failed. Check Tailscale Serve and rerun household status.") from None
+    print("Private HTTPS reader matches the selected build.", flush=True)
+
+
 def ready():
     opener = build_opener(ProxyHandler({}))
     for _ in range(60):
         try:
-            web = CURRENT / "web"
-            paths = {"health/ready": None, "reader/": web / "index.html", "reader/wordperch.js": web / "wordperch.js"}
-            for asset in [*web.glob("*.wasm"), web / "sw.js", web / "manifest.webmanifest"]:
-                if asset.is_file():
-                    paths["reader/" + asset.name] = asset
+            paths = {"health/ready": None, **browser_files()}
             for path, expected in paths.items():
                 with opener.open("http://127.0.0.1:18790/" + path, timeout=5) as resp:
                     require(resp.status == 200, "Unexpected server response")
@@ -495,10 +528,13 @@ def patch_web(rollback, report):
         try:
             select(target)
             ready()
+            verify_private_reader()
         except BaseException:
             select(prior)
             ready()
             raise
+    else:
+        verify_private_reader()
     print("Verified browser", target.parent.name[:12] if target != base else "from the original package",
           "on server build", number)
 
@@ -531,6 +567,7 @@ def status(check_iphone, expected=None):
         require(expected is None or number == expected,
                 f"Batch verified build {expected}, but the selected build is now {number}.")
         ready()
+        verify_private_reader()
         info = json.loads((CURRENT / "release.json").read_text())
         print("Serving", number, info["commit"])
         if "webPatch" in info:
@@ -671,6 +708,7 @@ def update(server_only=False, progress=None, *, dry_run=False):
         require(active_build() == number, "Unexpected active build")
         ready()
         print("Web and server already on build", number)
+    verify_private_reader()
     if not server_only:
         report(f"Updating and verifying the paired iPhone on build {number}")
         try:
@@ -808,6 +846,7 @@ def main():
             patch_web(arg.rollback, progress)
         elif arg.action == "push-iphone":
             ready()
+            verify_private_reader()
             iphone(active_build(), install=True)
         elif arg.action == "ship":
             build(arg.number)

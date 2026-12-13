@@ -275,6 +275,11 @@ esac
             self.h["patch_web"](False, lambda _: None)
         self.assertEqual(3, ready.call_count)
         self.assertEqual(previous, (self.root / "current").resolve())
+        https = Mock(side_effect=RuntimeError("HTTPS failed"))
+        with self.browser_job(revision, Mock()), patch.dict(self.h["patch_web"].__globals__, verify_private_reader=https):
+            with self.assertRaisesRegex(RuntimeError, "HTTPS failed"):
+                self.h["patch_web"](False, lambda _: None)
+        self.assertEqual(previous, (self.root / "current").resolve())
 
     def test_web_patch_requires_ui_changes_and_refuses_server_or_shared_contract_edits(self):
         for changes in ["docs/readme.md", "ui/screens/src/a.kt\nservices/server/src/api.kt",
@@ -761,6 +766,86 @@ esac
         with patch.dict(self.h["ready"].__globals__, build_opener=lambda *_: opener):
             with self.assertRaisesRegex(RuntimeError, "Served bytes differ"):
                 self.h["ready"]()
+
+    def test_private_https_checks_the_same_reader_files_without_sending_account_data(self):
+        from io import BytesIO
+        check = self.h["verify_private_reader"]
+        config = self.root / "server.env"
+        config.write_text("export WORDPERCH_PUBLIC_ORIGIN='https://reader.example.ts.net:8443/'\n"
+                          "SECRET=private-value\n")
+        config.chmod(0o600)
+        connection = Mock()
+        paths = []
+        def request(method, path, **kwargs):
+            self.assertEqual("GET", method)
+            self.assertEqual({"headers": {"Cache-Control": "no-cache"}}, kwargs)
+            paths.append(path)
+        def response():
+            path = paths[-1].removeprefix("/reader/") or "index.html"
+            reply = BytesIO((self.root / "current/web" / path).read_bytes())
+            reply.status = 200
+            return reply
+        connection.request.side_effect = request
+        connection.getresponse.side_effect = response
+        dial = Mock(return_value=connection)
+        with patch.dict(check.__globals__, HTTPSConnection=dial), patch("builtins.print") as output:
+            check()
+            dial.assert_called_once_with("reader.example.ts.net", 8443, timeout=8)
+            self.assertEqual(["/reader/", "/reader/wordperch.js", "/reader/reader.wasm"], paths)
+            self.assertNotIn("ts.net", str(output.call_args_list))
+            self.assertNotIn("private-value", str(output.call_args_list))
+            connection.close.assert_called_once()
+
+    def test_private_https_rejects_redirects_stale_content_and_connection_failures(self):
+        from io import BytesIO
+        check = self.h["verify_private_reader"]
+        config = self.root / "server.env"
+        config.write_text("WORDPERCH_PUBLIC_ORIGIN=https://reader.example.ts.net")
+        config.chmod(0o600)
+        for status, reason in [(302, "returned 302"), (200, "different bytes"), (None, "check failed")]:
+            with self.subTest(status=status):
+                connection = Mock()
+                reply = BytesIO(b"stale")
+                reply.status = status
+                connection.getresponse.return_value = reply
+                if not status:
+                    connection.getresponse.side_effect = OSError("reader.example.ts.net")
+                with patch.dict(check.__globals__, HTTPSConnection=Mock(return_value=connection)):
+                    with self.assertRaisesRegex(RuntimeError, reason) as error:
+                        check()
+                self.assertNotIn("ts.net", str(error.exception))
+                self.assertEqual(1, connection.request.call_count)
+                connection.close.assert_called_once()
+
+    def test_private_https_never_evaluates_a_shell_command_or_follows_an_arbitrary_host(self):
+        check = self.h["verify_private_reader"]
+        config = self.root / "server.env"
+        dial = Mock()
+        with patch.dict(check.__globals__, HTTPSConnection=dial):
+            check()
+            config.write_text("WORDPERCH_PUBLIC_ORIGIN=https://example.org")
+            config.chmod(0o600)
+            check()
+            for url in ("http://reader.example.ts.net", "https://reader.example.ts.net@elsewhere.test",
+                        "https://reader.example.ts.net:99999", "https://$(hostname).example.ts.net"):
+                config.write_text("WORDPERCH_PUBLIC_ORIGIN=" + url)
+                with self.assertRaisesRegex(RuntimeError, "literal Tailscale"):
+                    check()
+            dial.assert_not_called()
+
+    def test_failed_https_delivery_blocks_phone_install_and_final_success(self):
+        self.h["select"](self.h["release"](201))
+        phone = Mock()
+        failed = Mock(side_effect=RuntimeError("HTTPS failed"))
+        with patch.dict(self.h["update"].__globals__, output=lambda *a: "" if a[1] == "status" else "fixture",
+                        run=Mock(), iphone_config=Mock(), iphone=phone, ready=Mock(), verify_private_reader=failed):
+            self.h["update"](dry_run=True)
+            failed.assert_not_called()
+            with self.assertRaisesRegex(RuntimeError, "HTTPS failed"):
+                self.h["update"]()
+            with self.assertRaisesRegex(RuntimeError, "HTTPS failed"):
+                self.h["status"](True)
+            phone.assert_not_called()
 
     def test_maintenance_changes_skip_a_deployment_but_runtime_deletions_count(self):
         fn = self.h["maintenance_only"]

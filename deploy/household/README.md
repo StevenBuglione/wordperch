@@ -24,11 +24,17 @@ Starting a service confirms only that systemd accepted it. If verification fails
 
 A temporary checkout builds the exact Git revision in a separate Gradle process. The Android SDK path stays valid after cleanup.
 
+On a Mac with limited memory, finish simulator runs before starting the signed iPhone archive. Running both together can slow Kotlin compilation substantially. Check the current batch with `status` or reconnect with `follow` if the terminal closes.
+
 To see the plan first, run `./tools/release/household update --dry-run`. It fetches `origin/main`, checks the checkout, local configuration and active server, and reports whether it would build, reuse a staged package or keep the current version. It skips builds, signing, backups, restarts and device connections. Add `--server-only` to preview a browser and server update alone. A dry run cannot confirm the phone is reachable. Use `status --iphone` for that.
 
 Before promotion and again on an iPhone retry, the updater rejects simulator archives, the Xcode debug library and the known ChatGPT preview Keychain identifier in the app executable. If one is detected, keep the current installation and build a clean Release archive without the preview flag.
 
 The updater also inspects the browser bundle for the voice and approval preview markers. It rejects both private previews before staging a release or web patch and checks the files again when reusing an existing package. If this fails, keep the current reader running. Check the Gradle properties and rebuild the regular reader with both preview flags off. Never edit the staged manifest to force an update.
+
+On a host with a literal Tailscale HTTPS address in the private `server.env`, the updater checks the reader files through Tailscale Serve as well as on loopback. It compares the page, JavaScript, Wasm modules, service worker and manifest with the selected build before installing on iPhone and during `status`. It sends no account information and refuses redirects. A dry run stays local to the reader host for these checks. A matching response verifies the files delivered to a fresh client. An existing Safari tab can still need a reload.
+
+If the HTTPS check fails after a server update, the new server can already be serving readers. Leave the database in place. Check the private hostname, certificate, port and Serve target. Run `./tools/release/household status` again, then `./tools/release/household push-iphone` if the phone is behind. A browser-only patch switches back to its previous files on delivery failure.
 
 Run `./tools/release/household status` from another terminal to check progress. While maintenance holds the lock, it returns immediately with the selected server build and, when available, the current step and elapsed time. Exit code 75 means the health check is pending. Once maintenance finishes, the same command verifies the running server and browser files. Plain `status` checks the server and web reader only. Use `status --iphone` to include the paired phone, or look for the separate iPhone version check in the update output.
 
