@@ -962,9 +962,13 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         }
         }
 
-        // A bookmark marks the paragraph at the top of the screen; on a marked page it takes the mark away.
+        // A bookmark marks the paragraph at the top of the screen (Pages: the page's first line), not the start of
+        // its reading block, which can be several pages back. A page showing a bookmark takes the mark away.
         val top = blocks.getOrNull(current)
-        val here = top?.let { b -> marks.firstOrNull { it.href == b.href && it.offset >= b.start && it.offset < b.end } }
+        val shown by remember(book, paged) { derivedStateOf { offsetAt() to endAt() } }
+        val here = top?.let { b ->
+            marks.firstOrNull { it.href == b.href && it.offset >= shown.first && it.offset < maxOf(shown.second, shown.first + 1) }
+        }
         fun toggleMark() {
             if (top == null) return
             scope.launch {
@@ -972,8 +976,10 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                     .onSuccess { marks.removeAll { it.id == here.id }; model.notice = "Bookmark removed." }
                     .onFailure { model.notice = "Couldn't remove the bookmark. ${failure(it).message}" }
                 else {
-                    val words = texts[top.id]?.replace(Regex("\\s+"), " ")?.trim()?.take(140)?.ifBlank { null } ?: chapterLabel ?: title
-                    runCatching { client.addBookmark(bookId, ReaderBookmarkInput(top.href, top.start, words)) }
+                    val offset = shown.first.coerceIn(top.start, maxOf(top.start, top.end - 1))
+                    val words = texts[top.id]?.let { it.substring((offset - top.start).coerceIn(0, it.length)) }
+                        ?.replace(Regex("\\s+"), " ")?.trim()?.take(140)?.ifBlank { null } ?: chapterLabel ?: title
+                    runCatching { client.addBookmark(bookId, ReaderBookmarkInput(top.href, offset, words)) }
                         .onSuccess { saved -> marks.removeAll { it.id == saved.id }; marks.add(saved); model.notice = "Bookmarked. It's in Contents, under Bookmarks." }
                         .onFailure { model.notice = "Couldn't add the bookmark. ${failure(it).message}" }
                 }
