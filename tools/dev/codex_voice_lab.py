@@ -28,6 +28,7 @@ from codex_voice_check import APP_VERSION, sandbox, require
 import intelligence_demo as demo
 
 SAY = "Please add a bookmark here."
+CANCEL = "Please cancel that."
 VERIFIED = "Your bookmark is saved."
 PREFIX = "thread/realtime/"
 
@@ -366,7 +367,7 @@ def press(page, label):
     page.get_by_role("button", name=label, exact=True).click(force=True, timeout=4500)
 
 
-def exercise(page, fixture, client, mode, capture, interactive, *, ambiguous=False, interrupt=False, lost_receipt=False):
+def exercise(page, fixture, client, mode, capture, interactive, *, ambiguous=False, interrupt=False, lost_receipt=False, withdraw=False):
     offline = mode == "offline"
     if not interactive:
         press(page, "Try sample")
@@ -391,14 +392,14 @@ def exercise(page, fixture, client, mode, capture, interactive, *, ambiguous=Fal
     page.evaluate("wpVoice.event('listening')")
     report("KMP listening in " + mode + " mode.")
     capture("listening")
-    overlap = offline and (not ambiguous or ambiguous == "incomplete")
+    overlap = offline and not withdraw and (not ambiguous or ambiguous == "incomplete")
     if mode != "mic":
         wait(page, "wpVoice.sampleEnded", 8)
         sent = page.evaluate("wpVoice.sentPackets()")
         require(sent > 6, "Sample sender stopped")
         report("Synthetic utterance finished • outbound audio packets %d" % sent)
     if offline:
-        page.evaluate("testPartial()")
+        page.evaluate("text=>testPartial(text)", CANCEL if withdraw else SAY)
         wait(page, "!!wpVoice.partial")
         require(not page.evaluate("wpVoice.commandText()"), "A partial transcript authorized an action")
         page.evaluate("wpVoice.event('bookmark')")
@@ -410,7 +411,7 @@ def exercise(page, fixture, client, mode, capture, interactive, *, ambiguous=Fal
         if overlap:
             page.evaluate("testProgress()")
             wait(page, "wpVoice.pendingEarly")
-        page.evaluate("testHear()")
+        page.evaluate("text=>testHear(text)", CANCEL if withdraw else SAY)
     try:
         wait(page, "!!wpVoice.commandText()", 16)
     except Exception:
@@ -425,7 +426,22 @@ def exercise(page, fixture, client, mode, capture, interactive, *, ambiguous=Fal
             report("No bookmark saved.")
         raise
     page.wait_for_timeout(380)
-    require(command(page.evaluate("wpVoice.commandText()")), "No matching request")
+    if not command(page.evaluate("wpVoice.commandText()")):
+        # Kotlin distinguishes a withdrawal from an unsupported utterance.
+        # Neither may reach the write path, even if a save event arrives later.
+        page.evaluate("wpVoice.event('withdraw')")
+        page.wait_for_function("wpVoice.phase === 'closed'", timeout=5000)
+        page.evaluate("wpVoice.event('bookmark')")
+        if withdraw:
+            page.get_by_text("Cancelled • No bookmark added", exact=False).first.wait_for(timeout=4500)
+            require(not page.evaluate("wpVoice.played || wpVoice.offer || wpVoice.commandText()"),
+                    "Media remained open after withdrawal")
+            capture("withdrawn")
+            return
+        if interactive:
+            raise VoiceStopped("No save requested")
+        raise RuntimeError("No matching request")
+    require(not withdraw, "Withdrawal transcribed as a save")
     report("Recognized the exact approved command.")
     page.evaluate("wpVoice.event('bookmark')")
     if offline:
@@ -636,7 +652,9 @@ def check_recovery(page, fixture, endpoint, actions, capture, lost_undo):
     report("Verified read-only recovery, a single scoped undo and no late speech or write.")
 
 
-def run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, silent=False, recovery=False, lost_undo=False):
+def run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, silent=False, recovery=False, lost_undo=False, withdraw=False):
+    require(not withdraw or mode == "offline" and not (interactive or ambiguous or interrupt or silent or recovery),
+            "Spoken cancellation fixtures require an isolated peer")
     require(not lost_undo or recovery, "Lost undo needs a recovery fixture")
     require(not recovery or mode == "offline" and not (interactive or ambiguous or interrupt or silent),
             "Recovery fixtures require an isolated peer")
@@ -645,18 +663,18 @@ def run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, si
     require(not (ambiguous or interrupt) or mode == "offline", "Reply fixtures require an offline peer")
     require(not (ambiguous and interrupt), "Use one reply scenario at a time")
     from playwright.sync_api import Error, sync_playwright
-    full = mode == "offline" and not ambiguous and not interrupt and not silent and not recovery
+    full = mode == "offline" and not ambiguous and not interrupt and not silent and not recovery and not withdraw
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     os.umask(0o077)
     if output:
         output.mkdir(mode=0o700, parents=True, exist_ok=True)
-    rollback = verify_rollback if mode == "offline" and not ambiguous and not recovery else None
+    rollback = verify_rollback if mode == "offline" and not ambiguous and not recovery and not withdraw else None
     with tempfile.TemporaryDirectory() as work, library(voice=True, after_disable=rollback) as fixture, sync_playwright() as pw:
         wp, reader, book = fixture
         samples = None
         if mode != "mic":
             path = Path(work) / "command.wav"
-            subprocess.run(["espeak-ng", "-v", "en-us", "-s", "140", "-w", path, SAY], check=True)
+            subprocess.run(["espeak-ng", "-v", "en-us", "-s", "140", "-w", path, CANCEL if withdraw else SAY], check=True)
             samples = base64.b64encode(path.read_bytes()).decode()
         browser = pw.chromium.launch(headless=not interactive, executable_path=shutil.which("chromium"),
             args=[*(["--mute-audio"] if not interactive else []), "--disable-background-networking", "--enable-unsafe-swiftshader",
@@ -876,7 +894,14 @@ def run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, si
                 page.route(endpoint + "receipt", lambda route: route.abort(), times=1)
             try:
                 exercise(page, fixture, client, mode, capture, interactive, ambiguous=ambiguous,
-                         interrupt=interrupt, lost_receipt=recovery)
+                         interrupt=interrupt, lost_receipt=recovery, withdraw=withdraw)
+                if withdraw:
+                    require(actions == ["prepare", "cancel"] and not mutations and not errors,
+                            "Spoken withdrawal wrote a bookmark or retained its grant")
+                    require(not wp.request("books/" + book + "/bookmarks", session=reader)[0]["bookmarks"],
+                            "Spoken withdrawal changed the book")
+                    report("Verified synthetic withdrawal, closed media, one revoked grant and zero writes.")
+                    return
             except UnverifiedReply:
                 if ambiguous:
                     require(page.evaluate("wpVoice.conflict") == (ambiguous == "conflict"), "Wrong rejection reason")
@@ -950,13 +975,14 @@ def run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, si
 
 if __name__ == "__main__":
     options = {"--offline":"offline", "--offline-screen":"offline", "--offline-interrupt":"offline", "--offline-unconfirmed":"offline", "--offline-incomplete":"offline",
-               "--offline-recovery":"offline", "--offline-undo-loss":"offline",
+               "--offline-recovery":"offline", "--offline-undo-loss":"offline", "--offline-cancel":"offline",
                "--offline-conflict":"offline", "--live-bookmark":"sample", "--try-sample":"sample", "--try-voice":"mic"}
     require(len(sys.argv) in (2, 3) and sys.argv[1] in options, "Choose a supported voice check")
     try:
         run(options[sys.argv[1]], Path(sys.argv[2]) if len(sys.argv)==3 else None,
             sys.argv[1].startswith("--try-"), silent=sys.argv[1] == "--offline-screen", interrupt=sys.argv[1] == "--offline-interrupt",
             recovery=sys.argv[1] in ("--offline-recovery", "--offline-undo-loss"), lost_undo=sys.argv[1] == "--offline-undo-loss",
+            withdraw=sys.argv[1] == "--offline-cancel",
             ambiguous={"--offline-unconfirmed": "question",
                 "--offline-conflict": "conflict", "--offline-incomplete": "incomplete"}.get(sys.argv[1]))
     except UnverifiedReply:

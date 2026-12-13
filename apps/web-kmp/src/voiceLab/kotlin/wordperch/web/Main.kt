@@ -95,6 +95,7 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
     var retry by remember(turn) { mutableStateOf(false) }
     var expired by remember(turn) { mutableStateOf(false) }
     var interrupted by remember { mutableStateOf(false) }
+    var withdrawn by remember { mutableStateOf(false) }
     val active = phase in setOf(Phase.STARTING, Phase.LISTENING, Phase.SAVING, Phase.REPLY, Phase.SPEAKING)
     fun closeTurn() {
         turn.stop()
@@ -146,6 +147,10 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
                     }
                 }
                 event == "listening" && phase == Phase.STARTING -> phase = Phase.LISTENING
+                event == "withdraw" && phase == Phase.LISTENING -> {
+                    withdrawn = turn.withdraw(command)
+                    end(if (withdrawn) Phase.STOPPED else Phase.FAILED)
+                }
                 event == "bookmark" && phase == Phase.LISTENING -> {
                     phase = Phase.SAVING
                     // The server retains a completed receipt for two minutes. Start
@@ -265,12 +270,13 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
                 else -> "Try a bookmark in The Lantern"
             }
             Phase.STARTING -> "Connecting to your voice session…"
-            Phase.LISTENING -> if (mode == "mic") "Listening… Say “Please add a bookmark here.”" else "Listening to the sample…"
+            Phase.LISTENING -> if (mode == "mic") "Say “Please add a bookmark here” or “Cancel”" else "Listening to the sample…"
             Phase.SAVING -> "Saving your place…"
             Phase.REPLY -> if (spoken) "Bookmark saved • Checking reply…" else "Bookmark saved in The Lantern"
             Phase.SPEAKING -> "Bookmark saved • Playing reply"
             Phase.COMPLETE -> "Bookmark saved in The Lantern"
             Phase.STOPPED -> when {
+                withdrawn -> "Cancelled • No bookmark added"
                 interrupted -> "Reply stopped • Bookmark saved"
                 pendingReceipt -> "Voice stopped • Save unconfirmed"
                 else -> "Voice stopped"
@@ -305,6 +311,7 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
             phase == Phase.FAILED && saved && !spoken -> "Your bookmark was verified. The connection ended."
             phase == Phase.FAILED && saved -> "WordPerch checked your bookmark. We couldn’t verify the spoken reply. No need to repeat the command."
             phase == Phase.FAILED -> "The sample has ended. No automatic retry was made."
+            withdrawn -> "Voice stopped. Your reading place is unchanged."
             phase == Phase.STOPPED -> "The voice session ended. The sample book closes with this preview."
             phase == Phase.COMPLETE -> "Session ended. This sample book and its bookmark disappear when you close the preview."
             phase == Phase.REPLY -> if (spoken) "Your place is saved. You can stop without waiting for a spoken reply."

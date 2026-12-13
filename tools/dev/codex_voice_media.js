@@ -102,11 +102,11 @@
         event(name) {
             if (probe.phase === 'closed') return;
             let command = '';
-            if (name === 'bookmark') {
+            if (name === 'bookmark' || name === 'withdraw') {
                 command = probe.commandText();
                 if (!command || document.hidden) return;
                 stopInput();
-                probe.phase = 'saving';
+                probe.phase = name === 'bookmark' ? 'saving' : 'withdrawing';
             } else if (name === 'listening') {
                 if (probe.phase !== 'starting' || !probe.ready || document.hidden) return;
                 probe.phase = 'listening';

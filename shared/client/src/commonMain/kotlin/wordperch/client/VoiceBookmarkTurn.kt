@@ -26,6 +26,14 @@ class VoiceBookmarkTurn(
 
     fun stop() { state = State.CLOSED }
 
+    /** Consume a spoken withdrawal only while the original one-use grant is
+     * pending. A late "cancel" must never turn into an undo of a finished write. */
+    fun withdraw(completedCommand: String): Boolean {
+        if (state != State.READY || !withdrawal(completedCommand)) return false
+        stop()
+        return true
+    }
+
     /** Closing the media session is synchronous. The server independently expires
      * outstanding permission if cancellation cannot reach it. */
     suspend fun cancelPending() {
@@ -143,6 +151,9 @@ class VoiceBookmarkTurn(
     internal companion object {
         private val operation = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
         private val request = Regex("please,? +add a book ?mark here[.!?]?")
+        private val cancel = Regex("(?:please,? +)?(?:cancel(?: +that)?|stop|never ?mind|don['’]t +add +a +book ?mark(?: +here)?)[.!?]?")
+        fun withdrawal(text: String): Boolean =
+            text.length <= 160 && cancel.matches(text.trim().lowercase())
         // A spoken pause can be transcribed with an en/em dash or nonbreaking
         // space. Permit those separators explicitly, never general punctuation,
         // formatting controls, substitutions or additional words.

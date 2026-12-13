@@ -26,6 +26,15 @@ class VoiceBookmarkTurnTest {
             assertFalse(VoiceBookmarkTurn.command(phrase), phrase)
     }
 
+    @Test fun withdrawalIsSeparateFromSaveAndNeverMeansUndo() {
+        for (text in listOf("Cancel", "Stop!", "Please cancel that.", "Never mind.", "Don’t add a bookmark here.")) {
+            assertTrue(VoiceBookmarkTurn.withdrawal(text))
+            assertFalse(VoiceBookmarkTurn.command(text))
+        }
+        for (text in listOf("Undo", "Cancel and $command", command, "Stop reading", "Do not stop", "Never", ""))
+            assertFalse(VoiceBookmarkTurn.withdrawal(text))
+    }
+
     @Test fun speechMustConfirmOnlyTheApprovedAction() {
         for (phrase in listOf("Your bookmark is saved.", "Done, your bookmark saved.", "Done, I’ve saved the bookmark.",
             "Sure, adding it now.Done, your bookmark saved.", "Bookmark added.", "Done, saved right here.",
@@ -126,7 +135,7 @@ class VoiceBookmarkTurnTest {
 
     private suspend fun verifyReadback() {
         for (scenario in listOf("ok", "lost", "fetch", "mismatch", "stop", "interrupt", "wrong place", "changed",
-                "missing", "negated", "denied", "stale", "bad excerpt", "stopped during recovery")) {
+                "missing", "negated", "denied", "stale", "bad excerpt", "stopped during recovery", "withdrawn")) {
             lateinit var turn: VoiceBookmarkTurn
             val requests = mutableListOf<String>()
             val http = HttpClient(MockEngine { req ->
@@ -168,9 +177,15 @@ class VoiceBookmarkTurnTest {
             })
             turn = VoiceBookmarkTurn(WordPerchClient("https://example.test", engine = http), "alice", "book", place)
             assertFalse(turn.save(command))
+            assertFalse(turn.withdraw("Cancel"))
             assertFalse(turn.acceptsReply("Your place is saved."))
             assertEquals(scenario !in setOf("stop", "mismatch"), turn.prepare())
             assertFalse(turn.prepare())
+            if (scenario == "withdrawn") {
+                assertTrue(turn.withdraw("Cancel"))
+                assertFalse(turn.withdraw("Stop"))
+                turn.cancelPending()
+            }
             val verified = scenario in setOf("ok", "lost", "fetch")
             val result = runCatching { turn.save(if (scenario == "negated") "Don't $command" else command) }
             if (scenario in setOf("denied", "missing")) assertIs<ApiException>(result.exceptionOrNull())
@@ -178,13 +193,14 @@ class VoiceBookmarkTurnTest {
             assertFalse(turn.save(command))
             assertFalse(turn.acceptsReply("Your place is not saved."))
             assertEquals(verified, turn.acceptsReply("Your place is saved."))
+            assertFalse(turn.withdraw("Cancel"))
             assertFalse(turn.undo())
             turn.stop()
             turn.cancelPending()
             assertFalse(turn.acceptsReply("Bookmark saved."))
             assertEquals(when (scenario) {
                 "mismatch" -> listOf("prepare")
-                "stop", "negated" -> listOf("prepare", "cancel")
+                "stop", "negated", "withdrawn" -> listOf("prepare", "cancel")
                 "denied", "interrupt", "wrong place" -> listOf("prepare", "commit", "cancel")
                 "ok", "lost", "fetch" -> listOf("prepare", "commit", "receipt")
                 else -> listOf("prepare", "commit", "receipt", "cancel")

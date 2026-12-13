@@ -92,6 +92,25 @@ test('an old final or client handoff cannot authorize a future listening window'
     }
 });
 
+test('withdrawal consumes the turn and never opens a write or reply window', async () => {
+    const {voice, events, send, turn, quiet} = await fixture();
+    voice.event('listening');
+    const cancel = 'Please cancel that.';
+    send({type:'input_transcript.added', item:{text:cancel}});
+    voice.event('withdraw');
+    assert.equal(voice.phase, 'listening');
+    turn('user', cancel);
+    voice.event('withdraw');
+    voice.event('withdraw');
+    voice.event('bookmark');
+    voice.saved();
+    quiet();
+    assert.equal(voice.phase, 'withdrawing');
+    assert.equal(voice.reply(), false);
+    assert.deepEqual(events.filter(([name]) => ['bookmark','withdraw'].includes(name)), [['withdraw', cancel]]);
+    voice.close();
+});
+
 test('only a matching late final can follow a synthetic handoff', async () => {
     for (const suffix of ['', ' Actually, cancel.', ' 取消', '?']) {
         const {voice, send, turn, quiet} = await fixture();

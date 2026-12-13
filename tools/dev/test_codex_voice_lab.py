@@ -12,6 +12,9 @@ class OfflineRecovery(unittest.TestCase):
     def test_injected_failures_and_automated_undo_are_offline_only(self):
         for mode, options in [
             ("mic", dict(recovery=True)),
+            ("mic", dict(withdraw=True)),
+            ("sample", dict(withdraw=True)),
+            ("offline", dict(withdraw=True, recovery=True)),
             ("sample", dict(recovery=True, lost_undo=True)),
             ("offline", dict(recovery=True, interactive=True)),
             ("offline", dict(lost_undo=True)),

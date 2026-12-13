@@ -36,8 +36,8 @@ async offer => {
                     transcript:scenario === 'question' ? 'Done, I’ve saved the bookmark. Anything else?' : 'Done — I’ve saved a\u00a0bookmark.'}}), 350);
             }, 3100);
         };
-        window.testPartial = () => send({type:'input_transcript.added', item:{text:'Please add a bookmark here.'}});
-        window.testHear = () => send({type:'turn.done', turn:{role:'user',transcript:'Please add a bookmark here.'}});
+        window.testPartial = (text = 'Please add a bookmark here.') => send({type:'input_transcript.added', item:{text}});
+        window.testHear = (transcript = 'Please add a bookmark here.') => send({type:'turn.done', turn:{role:'user',transcript}});
     };
     await peer.setRemoteDescription({type:'offer',sdp:offer});
     await peer.setLocalDescription(await peer.createAnswer());
