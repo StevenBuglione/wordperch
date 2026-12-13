@@ -1,0 +1,9 @@
+[Unit]
+Description=Loopback endpoint for an existing private HTTPS forward
+
+[Socket]
+ListenStream=127.0.0.1:18796
+NoDelay=true
+
+[Install]
+WantedBy=sockets.target

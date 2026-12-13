@@ -1,0 +1,367 @@
+#!/usr/bin/env python3
+"""Promote one tested build on a private WordPerch Linux host. See deploy/household."""
+import argparse
+from contextlib import closing
+from datetime import datetime, timezone
+import fcntl
+from hashlib import file_digest
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import sqlite3
+import subprocess
+import tarfile
+import tempfile
+import time
+from urllib.request import ProxyHandler, build_opener
+
+HOME = Path(os.environ.get("WORDPERCH_HOME", Path.home() / "wordperch-stable")).resolve()
+LIVE = HOME / "data"
+BUILDS = HOME / "releases"
+SNAPS = HOME / "backups"
+CURRENT = HOME / "current"
+UNIT = "wordperch-stable.service"
+DB = Path("state/wordperch.sqlite3")
+PACKAGE = "com.wordperch.app"
+# Preserve reader-owned state, including device credentials and offline operation receipts.
+PROTECTED = {
+    "installation", "library_reader", "library_connection", "library_active_source",
+    "reader_session", "display_device", "reader_preference", "reading_edition", "reading_checkpoint",
+    "reading_checkpoint_receipt", "reader_bookmark", "confirmed_reading_range", "reader_note",
+    "reader_note_revision", "saved_study_note", "note_draft", "reader_study", "ai_card_review",
+    "ask_history", "legacy_markdown_note", "study_note_revision", "reader_note_absorbed",
+    "reader_book_mark", "reader_book_rating", "reader_finish_event", "reader_feedback",
+    "checkpoint_recovery", "ai_preference", "ai_book_policy", "shared_reading", "shared_reading_receipt",
+    "note_operation", "vault_sync_conflict", "vault_sync_file", "server_setting", "plugin_storage",
+}
+
+
+def require(ok, message):
+    if not ok:
+        raise RuntimeError(message)
+
+
+def run(*args, **kw):
+    return subprocess.run(args, check=True, **kw)
+
+
+def output(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+
+def sha(path):
+    with path.open("rb") as f:
+        return file_digest(f, "sha256").hexdigest()
+
+
+def files(tree):
+    inventory = {}
+    for path in sorted(tree.rglob("*")):
+        require(not path.is_symlink(), "Unexpected link in " + str(tree))
+        if path.is_file():
+            inventory[str(path.relative_to(tree))] = sha(path)
+    return inventory
+
+
+def readonly(data):
+    return closing(sqlite3.connect((data / DB).as_uri() + "?mode=ro", uri=True, timeout=15))
+
+
+def inspect(data, before=None):
+    require((data / "key.tink").stat().st_size > 0, "Missing installation key")
+    with readonly(data) as db:
+        require(db.execute("pragma integrity_check").fetchall() == [("ok",)], "SQLite integrity failure")
+        require(not db.execute("pragma foreign_key_check").fetchone(), "Broken references")
+        for digest, in db.execute("SELECT DISTINCT source_sha256 FROM reading_edition"):
+            require(re.fullmatch("[a-f0-9]{64}", digest) and
+                    sha(data / "assets/originals" / (digest + ".epub")) == digest,
+                    "Missing or changed original")
+        if before:
+            db.execute("ATTACH DATABASE ? AS previous", ((before / DB).as_uri() + "?mode=ro",))
+            tables = {r[0] for r in db.execute("SELECT name FROM previous.sqlite_schema WHERE type='table'")}
+            for table in sorted(tables & PROTECTED):
+                fields = ",".join('"' + r[1].replace('"', '""') + '"' for r in
+                                  db.execute(f"PRAGMA previous.table_info({table})"))
+                missing = db.execute(f"SELECT {fields} FROM previous.{table} EXCEPT "
+                                     f"SELECT {fields} FROM main.{table} LIMIT 1").fetchone()
+                require(missing is None, f"Upgrade changed existing rows in {table}. Review the migration.")
+        return db.execute("SELECT version FROM flyway_schema_history WHERE success = 1 "
+                          "ORDER BY installed_rank DESC LIMIT 1").fetchone()[0]
+
+
+def backup(reason):
+    name = reason + "-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    dest = SNAPS / name
+    with tempfile.TemporaryDirectory(dir=SNAPS) as temp:
+        tmp = Path(temp)
+        data = tmp / "data"
+        (data / "state").mkdir(parents=True)
+        with readonly(LIVE) as source, closing(sqlite3.connect(data / DB)) as copy:
+            source.backup(copy)
+        for folder in ("assets", "plugins"):
+            shutil.copytree(LIVE / folder, data / folder, symlinks=True)
+        shutil.copy2(LIVE / "key.tink", data / "key.tink")
+        info = dict(build=CURRENT.resolve(strict=True).name, schema=inspect(data), files=files(data))
+        (tmp / "manifest.json").write_text(json.dumps(info, sort_keys=True))
+        verify(tmp)
+        tmp.rename(dest)
+    print(f"Verified snapshot {name} (schema {info['schema']})", flush=True)
+    return dest
+
+
+def verify(snapshot):
+    info = json.loads((snapshot / "manifest.json").read_text())
+    require(info["files"] == files(snapshot / "data"), "Snapshot checksum mismatch")
+    require(info["schema"] == inspect(snapshot / "data"), "Snapshot schema mismatch")
+    return info["build"]
+
+
+def release(number):
+    build = BUILDS / str(number)
+    require(build.is_dir() and not build.is_symlink(), "No such build")
+    info = json.loads((build / "release.json").read_text())
+    expected = info["files"]
+    actual = files(build)
+    actual.pop("release.json")
+    require(actual == expected and info["build"] == number, "Release verification failed")
+    return build
+
+
+def select(build):
+    link = HOME / ".next"
+    link.unlink(missing_ok=True)
+    link.symlink_to(build)
+    link.replace(CURRENT)
+
+
+def rehearse(build, snapshot):
+    verify(snapshot)
+    with tempfile.TemporaryDirectory(dir=HOME) as tmp:
+        data = Path(tmp) / "trial"
+        shutil.copytree(snapshot / "data", data)
+        env = dict(PATH=os.environ["PATH"], HOME=str(Path.home()), JAVA_HOME=str(HOME / "jdk/lib/openjdk"),
+                   WORDPERCH_STATE_DIR=str(data / "state"), WORDPERCH_ASSETS_DIR=str(data / "assets"),
+                   WORDPERCH_KEY_FILE=str(data / "key.tink"), WORDPERCH_PLUGINS_DIR=str(data / "plugins"))
+        cli = build / "server/bin/wordperch"
+        for action in ("create-with-originals", "verify"):
+            run(cli, "backup", action, Path(tmp) / "copy", env=env, stdout=subprocess.DEVNULL, timeout=600)
+        schema = inspect(data, snapshot / "data")
+        print(f"Rehearsed schema {schema} and verified retained rows", flush=True)
+
+
+def service(action):
+    run("systemctl", "--user", action, UNIT, timeout=120)
+
+
+def ready():
+    opener = build_opener(ProxyHandler({}))
+    for _ in range(60):
+        try:
+            paths = ["health/ready", "reader/", "reader/wordperch.js"]
+            if (CURRENT / "web/manifest.webmanifest").is_file():
+                paths.append("reader/manifest.webmanifest")
+            for path in paths:
+                with opener.open("http://127.0.0.1:18790/" + path, timeout=2) as resp:
+                    require(resp.status == 200 and resp.read(1), "Unexpected server response")
+            return
+        except OSError:
+            time.sleep(1)
+    raise RuntimeError("Readiness failed. Check the service before allowing more writes.")
+
+
+def promote(number):
+    build = release(number)
+    require(number > int(CURRENT.resolve(strict=True).name), "Use a higher build number")
+    ready()
+    rehearse(build, backup("trial"))
+    service("stop")
+    try:
+        frozen = backup("before-" + str(number))
+        select(build)
+    finally:
+        service("start")
+    # Once a build can take writes, never silently revert to an earlier database.
+    ready()
+    inspect(LIVE, frozen / "data")
+    print(f"Web and server ready on build {number}")
+
+
+def restore(name, damaged=False):
+    snapshot = SNAPS / name
+    require(name == snapshot.name and snapshot.resolve().parent == SNAPS and not snapshot.is_symlink(),
+            "Select a local snapshot by name")
+    build = release(int(verify(snapshot)))
+    with tempfile.TemporaryDirectory(dir=HOME) as work:
+        new = Path(work) / "data"
+        shutil.copytree(snapshot / "data", new)
+        require(files(new) == json.loads((snapshot / "manifest.json").read_text())["files"], "Bad restore copy")
+        service("stop")
+        try:
+            if damaged:
+                # A broken database cannot produce a verified backup. Preserve the entire tree as-is.
+                retained = HOME / datetime.now(timezone.utc).strftime("retained-damaged-%Y%m%dT%H%M%S%fZ")
+            else:
+                saved = backup("before-restore")
+                retained = HOME / ("retained-" + saved.name)
+            require(not retained.exists(), "Recovery directory already exists")
+            LIVE.rename(retained)
+            try:
+                new.rename(LIVE)
+                select(build)
+            except BaseException:
+                if LIVE.exists():
+                    LIVE.rename(new)
+                retained.rename(LIVE)
+                raise
+        finally:
+            service("start")
+    ready()
+    print("Restored. Later changes remain in", retained)
+
+
+def stage(number, source, server, web, apk):
+    dest = BUILDS / str(number)
+    require(not dest.exists(), "Build number already used")
+    with tempfile.TemporaryDirectory(dir=BUILDS) as temp:
+        path = Path(temp)
+        for name, folder in (("server", server), ("web", web)):
+            shutil.copytree(folder, path / name, symlinks=True)
+        shutil.copy2(apk, path / "wordperch.apk")
+        require((path / "server/bin/wordperch").is_file() and (path / "web/index.html").is_file(),
+                "Incomplete build")
+        (path / "release.json").write_text(json.dumps(dict(build=number, commit=source, files=files(path)),
+                                                     sort_keys=True))
+        path.rename(dest)
+    release(number)
+
+
+def build(number):
+    repo = Path(__file__).resolve().parents[2]
+    os.chdir(repo)
+    require(not output("git", "status", "--porcelain", "--untracked-files=no"), "Commit tracked changes first")
+    run("git", "fetch", "origin", "main")
+    require(number > int(CURRENT.resolve(strict=True).name) and not (BUILDS / str(number)).exists(),
+            "Choose a new build number")
+    commit = output("git", "rev-parse", "HEAD")
+    require(commit == output("git", "rev-parse", "origin/main"), "Check out the tested main commit first")
+    # A pinned SDK and Playwright environment keep deployments independent of development builds.
+    if (HOME / "python/bin/python3").is_file():
+        os.environ["PATH"] = str(HOME / "python/bin") + os.pathsep + os.environ["PATH"]
+    os.environ.setdefault("WORDPERCH_READING_LOAD_SECONDS", "30")
+    run("python3", "-c", "from playwright.sync_api import sync_playwright")
+    # Build without local library artwork, private captures or stale outputs.
+    with tempfile.TemporaryDirectory(dir=HOME) as tmp:
+        src = Path(tmp)
+        archive = src / "source.tar"
+        run("git", "archive", "--format=tar", "-o", archive, commit)
+        with tarfile.open(archive) as tar:
+            tar.extractall(src, filter="data")
+        (src / ".android-sdk").symlink_to(HOME / "android-sdk")
+        run("tools/dev/gradlew", "--console=plain", f"-PwordperchBuild={number}", "check",
+            ":services:server:installDist", ":apps:web-kmp:verifyWebDistribution",
+            ":apps:android:assembleHousehold", ":apps:android:lintHousehold", cwd=src)
+        run("python3", "-I", "tests/integration/database_backup.py", cwd=src)
+        run("tools/verify", "household", cwd=src)
+        stage(number, commit, src / "services/server/build/install/wordperch",
+              src / "apps/web-kmp/build/dist/wasmJs/productionExecutable",
+              src / "apps/android/build/outputs/apk/household/android-household.apk")
+
+
+def push_tv():
+    number = int(CURRENT.resolve(strict=True).name)
+    apk = release(number) / "wordperch.apk"
+    sdk = HOME / "android-sdk/libexec/android-sdk"
+    tools = sdk / "build-tools/36.0.0"
+    serial = (HOME / "tv-address").read_text().strip()
+    adb = [sdk / "platform-tools/adb", "-s", serial]
+    require(output(*adb, "get-state") == "device", "Paired TV unavailable")
+    model = output(*adb, "shell", "getprop", "ro.product.model")
+    require("BRAVIA" in model.upper(), "Expected the paired BRAVIA")
+    require("tcp:18790 tcp:18790" in output(*adb, "reverse", "--list"), "TV tunnel unavailable")
+
+    def package_state():
+        details = output(*adb, "shell", "dumpsys", "package", PACKAGE)
+        return tuple(int(re.search(r"\b" + field + r"=(\d+)", details)[1])
+                     for field in ("versionCode", "userId"))
+
+    def signer(file):
+        info = output(tools / "apksigner", "verify", "--print-certs", file)
+        return re.search(r"certificate SHA-256 digest: ([0-9a-f]{64})", info)[1]
+
+    installed, uid = package_state()
+    info = output(tools / "aapt", "dump", "badging", apk)
+    require(f"package: name='{PACKAGE}' versionCode='{number}'" in info and
+            "application-debuggable" not in info, "Wrong or debuggable APK")
+    remote = output(*adb, "shell", "pm", "path", PACKAGE).splitlines()[0].removeprefix("package:")
+    with tempfile.TemporaryDirectory(dir=HOME) as folder:
+        old = Path(folder) / "installed.apk"
+        run(*adb, "pull", remote, old, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=90)
+        require(signer(old) == signer(apk), "Signer mismatch. Do not uninstall.")
+        if sha(old) == sha(apk):
+            print("TV already current")
+            return
+    require(installed < number, "Use a higher build number")
+    run(*adb, "install", "-r", apk, timeout=180)
+    require(package_state() == (number, uid), "Unexpected package identity after installation")
+    path = output(*adb, "shell", "pm", "path", PACKAGE).splitlines()[0].removeprefix("package:")
+    require(output(*adb, "shell", "sha256sum", path).split()[0] == sha(apk), "Installed APK hash mismatch")
+    print(f"{model} updated to build {number}, app UID preserved")
+
+
+def main():
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(description=__doc__)
+    cmd = parser.add_subparsers(dest="action", required=True)
+    for name in ("build", "promote", "rehearse", "ship"):
+        cmd.add_parser(name).add_argument("number", type=int)
+    for name in ("status", "backup", "daily", "push-tv"):
+        cmd.add_parser(name)
+    recovery = cmd.add_parser("restore")
+    recovery.add_argument("snapshot")
+    recovery.add_argument("--damaged", action="store_true",
+                          help="Preserve a damaged live directory that cannot be backed up")
+    arg = parser.parse_args()
+    require(HOME.is_dir() and HOME.stat().st_uid == os.getuid() and HOME.stat().st_mode & 0o077 == 0,
+            "Use a private, owner-only WordPerch home")
+    if arg.action in ("ship", "build", "push-tv"):
+        java = HOME / "jdk/lib/openjdk"
+        require((java / "bin/java").is_file(), "Missing pinned Java runtime")
+        os.environ["JAVA_HOME"] = str(java)
+        os.environ["PATH"] = str(java / "bin") + os.pathsep + os.environ["PATH"]
+    for folder in (SNAPS, BUILDS):
+        folder.mkdir(exist_ok=True)
+    with (HOME / ".maintenance").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if arg.action == "status":
+            ready()
+            active = CURRENT.resolve(strict=True)
+            print("Serving", active.name, json.loads((active / "release.json").read_text())["commit"])
+            print("Last snapshot", max((p.parent for p in SNAPS.glob("*/manifest.json")),
+                  key=lambda p: p.stat().st_mtime, default="none"))
+        elif arg.action == "ship":
+            build(arg.number)
+            promote(arg.number)
+            push_tv()
+        elif arg.action == "build":
+            build(arg.number)
+        elif arg.action == "promote":
+            promote(arg.number)
+        elif arg.action == "rehearse":
+            rehearse(release(arg.number), backup("trial"))
+        elif arg.action == "push-tv":
+            push_tv()
+        elif arg.action == "restore":
+            restore(arg.snapshot, arg.damaged)
+        elif arg.action == "daily":
+            backup("daily")
+            for old in sorted(SNAPS.glob("daily-????????T????????????Z"))[:-14]:
+                if not old.is_symlink() and (old / "manifest.json").is_file():
+                    shutil.rmtree(old)
+        else:
+            backup("manual")
+
+
+if __name__ == "__main__":
+    main()

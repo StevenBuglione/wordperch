@@ -1,0 +1,13 @@
+[Unit]
+Description=Keep the paired BRAVIA connected to WordPerch
+After=wordperch-stable.service
+
+[Service]
+Type=exec
+ExecStart=%h/wordperch-stable/link-tv
+Restart=always
+RestartSec=10
+UMask=0077
+
+[Install]
+WantedBy=default.target

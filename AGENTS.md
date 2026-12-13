@@ -13,6 +13,8 @@ After each completed task, **commit and push all work for that task to GitHub** 
 3. Commit with a descriptive message and push the current branch to `origin`. For a new branch, use `git push -u origin HEAD`. Respect the requested destination branch and preserve remote history. Never force-push to resolve a rejected update.
 4. Verify that the remote branch points to the published commit and check the working tree. Report the branch, commit, checks and any work left local. If publication fails, preserve the local commit and explain what prevented the push.
 
+Keep Git publication separate from [household releases](deploy/household/README.md). Promote only an explicitly requested stable build. Preserve the live database, key, client identities and private origin. Never use the reading installation to test development features.
+
 For WordPerch Intelligence, read the [current implementation and verification record](docs/v2.0/intelligence/implementation.md) before the [Intelligence plan](docs/v2.0/11-intelligence.md). Keep personal providers disabled until the account, distribution and task pass their [qualification checks](docs/v2.0/intelligence/qualification.md). Run experiments with synthetic material outside the private Kavita Playground.
 
 For reader changes, start with the [UI handoff](docs/tv-redesign/ux-lockdown-handoff.md) and [Compose packages](ui/screens/README.md). For APIs, storage and recovery, see the [server map](services/server/README.md). Use the [verification record](docs/v2.0/IMPLEMENTATION_STATUS.md) and current code to check claims from older plans. Report the build, transport and hardware when handing off a user-facing change.

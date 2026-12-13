@@ -1,0 +1,7 @@
+[Unit]
+Description=Forward private requests unchanged to the WordPerch server
+After=wordperch-stable.service
+
+[Service]
+ExecStart=/run/current-system/sw/lib/systemd/systemd-socket-proxyd 127.0.0.1:18790
+NoNewPrivileges=true

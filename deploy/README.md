@@ -2,6 +2,8 @@
 
 This checkout builds a development image with the browser owner-setup page. See the [implementation status](../docs/v2.0/IMPLEMENTATION_STATUS.md) before using it with a library you depend on.
 
+For an existing private installation, see [household releases, device updates and recovery](household/README.md).
+
 ## Start and claim
 
 Run these commands from the repository root with Docker Engine and Compose v2. Compose reads [the base configuration](../compose.yaml) by default. Optional overrides live in this directory. Pass the base file first so relative paths resolve from the repository root.

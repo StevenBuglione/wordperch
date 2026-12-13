@@ -1,0 +1,17 @@
+[Unit]
+Description=WordPerch household reader
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=exec
+WorkingDirectory=%h/wordperch-stable
+ExecStart=%h/wordperch-stable/start
+UMask=0077
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=60
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

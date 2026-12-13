@@ -1,0 +1,9 @@
+[Unit]
+Description=Verified WordPerch household snapshot
+After=wordperch-stable.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=%h/wordperch-stable/household daily
+NoNewPrivileges=true

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Restore the existing local tunnel after sleep. Never pair or install an APK here.
+set -eu
+cd "$HOME/wordperch-stable"
+tv=$(cat tv-address)
+adb=$PWD/android-sdk/libexec/android-sdk/platform-tools/adb
+while true; do
+    if ! timeout 12 "$adb" -s "$tv" get-state 2>/dev/null | grep -qx device; then
+        timeout 15 "$adb" connect "$tv" >/dev/null 2>&1 || true
+    fi
+    if ! timeout 10 "$adb" -s "$tv" reverse --list 2>/dev/null | grep -q 'tcp:18790 tcp:18790'; then
+        timeout 10 "$adb" -s "$tv" reverse --no-rebind tcp:18790 tcp:18790 >/dev/null 2>&1 || true
+    fi
+    sleep 20
+done

@@ -1,0 +1,45 @@
+#!/bin/bash
+# No Apple upload or provisioning updates. Sign using profiles already installed on the Mac.
+set -euo pipefail
+umask 077
+if [[ $# -lt 2 || $# -gt 3 || ! $1 =~ ^[1-9][0-9]{0,8}$ || ! $2 =~ ^[A-Z0-9]{10}$ ]]; then
+    echo "Usage: tools/release/ios-archive BUILD_NUMBER TEAM_ID [user@mac]" >&2
+    exit 2
+fi
+cd "$(dirname "$0")/../.."
+if [[ ${3:-} == --extracted ]]; then
+    out="$(cd .. && pwd)"
+    [[ $out == "$HOME/WordPerchReleases/"* && $PWD == "$out/src" ]] || exit 1
+else
+    revision=$(git rev-parse HEAD)
+    folder="WordPerchReleases/$revision-$1"
+    sources() {
+        git archive "$revision" -- apps build-logic build.gradle.kts gradle gradle.properties gradlew \
+            kotlin-js-store plugins services settings.gradle.kts settings-gradle.lockfile shared ui tools/release/ios-archive
+    }
+    if [[ $# == 3 ]]; then
+        [[ $3 =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.@-]+$ ]] || exit 2
+        ssh -o BatchMode=yes "$3" "umask 077; mkdir -p WordPerchReleases && mkdir '$folder' '$folder/src'"
+        sources | ssh -o BatchMode=yes "$3" "cd '$folder/src' && umask 077 && tar -xf -"
+        exec ssh -o BatchMode=yes "$3" "cd '$folder/src' && exec bash tools/release/ios-archive $1 $2 --extracted"
+    fi
+    [[ $(uname -s) = Darwin ]] || { echo "Specify the Mac SSH host." >&2; exit 1; }
+    out="$HOME/$folder"
+    mkdir -p "$HOME/WordPerchReleases"
+    mkdir "$out" "$out/src"
+    sources | tar -xf - -C "$out/src"
+fi
+export PATH="$HOME/WordPerchReleases/bin:/opt/homebrew/bin:$PATH"
+JAVA_HOME=$(/usr/libexec/java_home -v 17)
+export JAVA_HOME
+cd "$out/src/apps/ios"
+xcodegen generate
+xcodebuild -project WordPerch.xcodeproj -scheme WordPerch -configuration Release \
+    -destination 'generic/platform=iOS' -archivePath "$out/WordPerch.xcarchive" \
+    -derivedDataPath "$out/DerivedData" DEVELOPMENT_TEAM="$2" CURRENT_PROJECT_VERSION="$1" \
+    CODE_SIGN_STYLE=Automatic archive
+app="$out/WordPerch.xcarchive/Products/Applications/WordPerch.app"
+codesign --verify --deep --strict "$app"
+test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" = com.wordperch.app
+test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$app/Info.plist")" = "$1"
+printf 'Verified locally: %s\n' "$out/WordPerch.xcarchive"

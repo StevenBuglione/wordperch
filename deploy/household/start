@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -eu
+cd "$HOME/wordperch-stable"
+# shellcheck source=/dev/null
+. ./server.env
+export JAVA_HOME="$PWD/jdk/lib/openjdk"
+export WORDPERCH_STATE_DIR="$PWD/data/state" WORDPERCH_ASSETS_DIR="$PWD/data/assets"
+export WORDPERCH_KEY_FILE="$PWD/data/key.tink" WORDPERCH_PLUGINS_DIR="$PWD/data/plugins"
+export WORDPERCH_WEB_DIR="$PWD/current/web"
+export WORDPERCH_BIND_ADDRESS=127.0.0.1 WORDPERCH_PORT=18790 WORDPERCH_LOCAL_PORT=18790
+# Never silently initialize a new library when storage is unavailable.
+test -s "$WORDPERCH_STATE_DIR/wordperch.sqlite3"
+test -s "$WORDPERCH_KEY_FILE"
+exec "$PWD/current/server/bin/wordperch"
