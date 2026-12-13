@@ -158,6 +158,21 @@ Use the packaged builds and [commands](implementation.md#verification). Keep acc
 
 December 13 fixture review used production Kotlin/Wasm on loopback HTTP in Chromium 156 on Linux. A second session reopened a saved explanation after disconnect, followed its highlighted passage, reopened a recap and continued the original quiz. Finishing elsewhere made the stale shortcut return a conflict without another model call. The Compose catalog caught TV focus selecting the first row instead of the requested note. The corrected check verifies the detail heading in all five frames and the focused row on TV. These tests used simulated input and accounts. Physical paired hardware remains outstanding.
 
+### Paired Android TV study
+
+Use a Linux host with hardware virtualization, Java, Python 3, Android SDK command-line tools, platform tools, the emulator and the `system-images;android-36;android-tv;x86_64` image. Set `ANDROID_HOME` to that SDK or use the repository SDK link. The [paired display test](../../../tests/integration/tv_study.py) creates its own TV and synthetic library. It accepts no target serial or server address. Use a new directory outside the repository for optional screenshots.
+
+```sh
+tools/dev/gradlew :apps:android:assembleDebug :services:server:distZip :apps:web-kmp:verifyWebDistribution
+python3 -I tests/integration/tv_study.py --screens "$(mktemp -d)/tv"
+```
+
+With a remote, select **Saved explanation**, move to **Read passage**, open it and press Back twice. The first Back should reveal the explanation heading with the note selected. The second should focus **Saved explanation**. Select again without moving. Check focus after **Saved recap** and **Resume quiz** too. Once another screen completes the quiz, Back should land on the book with no replacement round. Check the original session, one grade per question and unchanged usage. Never collect pairing codes in screenshots.
+
+December 13, 2026 · Android 0.1.0 debug build 200, Android TV API 36 x86_64 emulator at 1920 × 1080 on Linux, ADB reverse over loopback HTTP to the packaged Kotlin server. The display paired by short code. A separate synthetic reader session started a quiz and answered the first three questions. The TV resumed question four of five twice. The reader finished the round while the display was open and later revised the explanation without changing the shortcut label. The emulator returned to the matching shortcut when it was unchanged and to the book after each change. The original session recorded five grades and one completion, with no new usage and no provider calls.
+
+The test reads Android focus and visible text, then sends remote keys and checks the result. The cited paragraph in the middle of the synthetic chapter appeared first. Opening the book normally still began at its original position. Repeat on physical hardware with a real remote and assistive navigation before qualifying a living room display. The emulator and server are temporary. Focus history exists only in memory and clears on account change. Reverting the UI change requires no data migration or new pairing.
+
 ### Independent browser profiles
 
 Run [IQ-18](../../../tests/integration/review_profiles.py) after building the [server, browser and packaged preview dependencies](implementation.md#verification). This test needs Linux user and network namespaces, iproute2, Chromium with unpacked extension support and Python 3.12 or newer with Playwright. It creates two disposable browser profiles. A temporary extension with no requested permissions discards one tab inside its own profile. Never reuse an existing profile.

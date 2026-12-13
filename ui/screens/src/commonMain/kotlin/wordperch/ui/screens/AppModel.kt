@@ -17,6 +17,7 @@ import wordperch.client.identity
 import wordperch.ui.kit.WpAccess
 import wordperch.ui.screens.library.CoverPositions
 import wordperch.ui.screens.library.LibraryOrigin
+import wordperch.ui.screens.library.TvStudyOrigin
 import wordperch.ui.screens.notebook.NoteQueue
 import wordperch.ui.screens.notebook.NotebookShortcut
 import wordperch.ui.screens.notebook.noteOwner
@@ -236,6 +237,8 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         }
     }
     internal var notebookShortcut by mutableStateOf<NotebookShortcut?>(null)
+    // Only carried back to the TV's Home screen. Never serialize this or retain a UI requester.
+    internal var tvStudyOrigin: TvStudyOrigin? = null
     internal fun openNotebook(shortcut: NotebookShortcut) {
         tab("notebook")
         notebookShortcut = shortcut
@@ -278,6 +281,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
             reviewSync?.cancel()
             reviewSync = null
             notebookShortcut = null
+            tvStudyOrigin = null
             studyReturn = null
             currentSession = value
             if (value is Session.Reader) store.put("notes.lastReader", noteOwner()) else store.remove("notes.lastReader")
@@ -766,7 +770,9 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         if (stack.size <= 1) {
             val current = route
             if (current is Route.Home && current.tab != "home") {
+                val origin = tvStudyOrigin.takeIf { current.tab == "notebook" }
                 reset(Route.Home())
+                tvStudyOrigin = origin
                 return true
             }
             return false
@@ -785,6 +791,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
 
     fun reset(to: Route) {
         studyReturn = null
+        tvStudyOrigin = null
         coverPositions.cancel()
         libraryOrigin = null
         // Startup can finish between composition frames. Never publish an empty back stack.

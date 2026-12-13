@@ -3,6 +3,7 @@ package wordperch.ui.screens.notebook
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -149,7 +150,9 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
         val motion = remember(n.id, tab) { Animatable(if (still) 1f else 0f) }
         LaunchedEffect(motion, still) { if (still) motion.snapTo(1f) else motion.animateTo(1f, tween(190)) }
         key(n.id, tab) {
-            val scroll = rememberScrollState()
+            // Back from a passage puts TV focus on the note row. Present its text from
+            // the beginning rather than restoring the old scroll to the action buttons.
+            val scroll = if (tv && tab == "Note") remember { ScrollState(0) } else rememberScrollState()
             val scope = rememberCoroutineScope()
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).graphicsLayer {
                 alpha = motion.value

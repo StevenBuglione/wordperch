@@ -121,8 +121,13 @@ internal object CatchUpAsk {
     const val QUIZ = "Quiz me: five quick questions on what I've read so far."
 }
 
+/** Identifies the original shortcut even if another device changed the row's order. */
+internal data class TvStudyOrigin(val book: String, val kind: String, val saved: NotebookShortcut.Saved?)
+
 /** Compact shortcuts for the book in progress. The cover and Details always lead to the book. */
-private class CatchUpCard(val kind: String, val title: String, val open: () -> Unit)
+private class CatchUpCard(val kind: String, val title: String, val open: () -> Unit, val saved: NotebookShortcut.Saved? = null) {
+    fun origin(book: String) = TvStudyOrigin(book, kind, saved)
+}
 
 private fun catchUpCards(model: AppModel, home: DisplayHome, book: DisplayBook, history: StudyRecord?): List<CatchUpCard> {
     val built = home.catchUp.associateBy { it.kind }
@@ -130,10 +135,10 @@ private fun catchUpCards(model: AppModel, home: DisplayHome, book: DisplayBook, 
     fun ask(q: String) = { model.ask(q, book.id, book.title) }
     val active = history?.takeIf { it.total > it.pending }
     return buildList {
-        if (active != null) add(CatchUpCard("quiz", "Resume quiz  ·  ${active.pending + 1}/${active.total}", ask(CatchUpAsk.RESUME)))
-        built["cards"]?.let { add(CatchUpCard("cards", it.title) { model.openNotebook(NotebookShortcut.Due) }) }
+        if (active != null) add(CatchUpCard("resume", "Resume quiz  ·  ${active.pending + 1}/${active.total}", ask(CatchUpAsk.RESUME)))
+        built["cards"]?.let { add(CatchUpCard("cards", it.title, { model.openNotebook(NotebookShortcut.Due) })) }
         for (saved in recentStudy(home.notes, book.id)) {
-            add(CatchUpCard(saved.study.name, saved.study.shortcut) { model.openNotebook(saved) })
+            add(CatchUpCard(saved.study.name, saved.study.shortcut, { model.openNotebook(saved) }, saved))
         }
         if (started || "recap" in built) add(CatchUpCard("recap", "Recap", ask(CatchUpAsk.RECAP)))
         if (started || "cast" in built) add(CatchUpCard("cast", "Who’s who", ask(CatchUpAsk.CAST)))
@@ -141,7 +146,7 @@ private fun catchUpCards(model: AppModel, home: DisplayHome, book: DisplayBook, 
             val label = if (history?.weak.isNullOrEmpty()) "Quick quiz" else "Practice again"
             add(CatchUpCard("quiz", label, ask(CatchUpAsk.QUIZ)))
         }
-        built["notes"]?.let { add(CatchUpCard("notes", it.title) { model.tab("notebook") }) }
+        built["notes"]?.let { add(CatchUpCard("notes", it.title, { model.tab("notebook") })) }
     }
 }
 
@@ -366,12 +371,28 @@ private fun openYourWay(model: AppModel, book: DisplayBook) {
 }
 
 @Composable
-private fun CatchUpRow(model: AppModel, home: DisplayHome, book: DisplayBook, modifier: Modifier = Modifier) {
+private fun CatchUpRow(model: AppModel, home: DisplayHome, book: DisplayBook, modifier: Modifier = Modifier,
+                       origin: TvStudyOrigin? = null, fallback: FocusRequester? = null) {
     val progress = rememberLoad(model.client, book.id) {
         checkNotNull(model.client).study(book.id, wordperch.study.StudyRequest("progress"), model.isTv).record
     }
     val history = (progress.state as? Load.Ready)?.value
     val cards = catchUpCards(model, home, book, history)
+    val target = if (origin == null) null else cards.singleOrNull { it.origin(book.id) == origin }
+    val previous = remember { FocusRequester() }
+    if (origin != null && fallback != null) {
+        // An unfinished round arrives separately. Never focus a replacement "Quick quiz"
+        // or a changed note, and never steal focus when a slow response finally comes back.
+        val waiting = origin.kind == "resume" && progress.state is Load.Loading
+        var handled by remember(origin) { mutableStateOf(false) }
+        LaunchedEffect(waiting) {
+            if (handled) return@LaunchedEffect
+            if (waiting) kotlinx.coroutines.delay(500)
+            handled = true
+            if (target == null || !runCatching { previous.requestFocus() }.getOrDefault(false))
+                runCatching { fallback.requestFocus() }
+        }
+    }
     if (cards.isEmpty()) return
     val margin = wp.sizes.spaceMarginX.dp
     val tv = wp.isTv
@@ -388,13 +409,17 @@ private fun CatchUpRow(model: AppModel, home: DisplayHome, book: DisplayBook, mo
                 val ink = if (focus.focused) c.textOnPrimary else c.text1
                 val icon = when (card.kind) {
                     "cast" -> WpIcons.users
-                    "quiz" -> WpIcons.sparkles
+                    "quiz", "resume" -> WpIcons.sparkles
                     "notes" -> WpIcons.notebookPen
                     SavedStudy.Explanation.name, SavedStudy.Recap.name -> WpIcons.bookmark
                     "cards" -> WpIcons.circleCheck
                     else -> WpIcons.history
                 }
-                Row(Modifier.wpTap(focus, card.open).clip(RoundedCornerShape(50))
+                val destination = if (card === target) Modifier.focusRequester(previous) else Modifier
+                Row(destination.wpTap(focus, {
+                    card.open()
+                    if (tv) model.tvStudyOrigin = card.origin(book.id)
+                }).clip(RoundedCornerShape(50))
                     .background(if (focus.focused) c.primary else c.fill1)
                     .height(if (tv) 82.dp else 48.dp).padding(horizontal = if (tv) 30.dp else 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 9.dp),
@@ -503,7 +528,14 @@ private fun TvHomeContent(model: AppModel, home: DisplayHome, search: Boolean) {
     val featured = home.featured
     val first = remember { FocusRequester() }
     val hero = !search && featured != null
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    val origin = remember {
+        model.tvStudyOrigin?.takeIf { hero && it.book == featured.id && home.books.isNotEmpty() &&
+            model.homeRows.any { row -> row.id == "catchup" && row.shown } }
+    }
+    LaunchedEffect(Unit) {
+        model.tvStudyOrigin = null
+        if (origin == null) runCatching { first.requestFocus() }
+    }
     if (hero) TvHero(model, home, featured, first)
     if (home.books.isEmpty()) {
         WpStateBlock(WpIcons.library, if (search) "No matches" else "No books yet",
@@ -514,7 +546,10 @@ private fun TvHomeContent(model: AppModel, home: DisplayHome, search: Boolean) {
     val rows = if (search) listOf(HomeRow("recent")) else model.homeRows.filter { it.shown }
     var above = hero
     for (row in rows) when (row.id) {
-        "catchup" -> if (featured != null && !search) { CatchUpRow(model, home, featured, Modifier.padding(top = 46.dp)); above = true }
+        "catchup" -> if (featured != null && !search) {
+            CatchUpRow(model, home, featured, Modifier.padding(top = 46.dp), origin, first)
+            above = true
+        }
         "also" -> {
             val reading = alsoReading(home)
             if (reading.isNotEmpty()) TvRail(if (above) 60.dp else 0.dp, "Also reading") {

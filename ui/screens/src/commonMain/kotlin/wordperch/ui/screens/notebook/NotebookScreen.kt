@@ -1,6 +1,8 @@
 package wordperch.ui.screens.notebook
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,6 +19,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -33,6 +36,7 @@ import wordperch.ui.screens.Route
 import wordperch.ui.screens.Session
 import wordperch.ui.screens.Skeletons
 import wordperch.ui.screens.ToolbarButton
+import wordperch.ui.screens.library.TvScrollSpec
 import wordperch.ui.screens.library.loadHome
 import wordperch.ui.screens.library.pageTop
 import wordperch.ui.screens.rememberLoad
@@ -59,6 +63,7 @@ internal fun passageOf(model: AppModel, note: DisplayNote): (() -> Unit)? {
     return { model.open(Route.Reader(id, note.bookTitle, href)) }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
     val c = wp.colors
@@ -174,7 +179,12 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
         }
         val detail: @Composable (DisplayNote) -> Unit = { note ->
             val compact = LocalShortPhone.current || (!tv && short && maxWidth >= 520.dp)
-            CompositionLocalProvider(LocalShortPhone provides compact) {
+            // Android TV normally brings controls towards the centre. Keep the passage
+            // still when the focused action and its focus ring already fit in this pane.
+            val density = LocalDensity.current
+            val spec = if (tv) remember(density) { with(density) { TvScrollSpec(24.dp.toPx(), 24.dp.toPx()) } }
+                       else LocalBringIntoViewSpec.current
+            CompositionLocalProvider(LocalShortPhone provides compact, LocalBringIntoViewSpec provides spec) {
                 NoteDetail(model, index, note, pins, split, refresh = { selectedId = note.id; reload() },
                     onBack = { expanded = false }, onEdit = { panel = "edit" },
                     onTag = { tag -> clear(); search.setTextAndPlaceCursorAtEnd("#$tag"); expanded = false },

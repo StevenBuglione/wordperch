@@ -18,6 +18,7 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 import time
 from uuid import uuid4
+from xml.sax.saxutils import escape
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -30,7 +31,7 @@ STORY = ("Mara left the old iron key with Jory by the river. "
          "Jory promised Mara he would keep the lantern lit until morning.")
 
 
-def sample_publication():
+def sample_publication(paragraphs=(STORY,)):
     """Keep a single set of bytes for the lifetime of the disposable Kavita edition."""
     buf = BytesIO()
     with ZipFile(buf, "w") as book:
@@ -42,8 +43,9 @@ def sample_publication():
             <dc:language>en</dc:language><dc:title>The Lantern</dc:title></metadata>
             <manifest><item id="story" href="a.xhtml" media-type="application/xhtml+xml"/></manifest>
             <spine><itemref idref="story"/></spine></package>""")
+        body = "".join(f"<p>{escape(text)}</p>" for text in paragraphs)
         book.writestr("a.xhtml", f"""<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter 1</title></head>
-            <body><p>{STORY}</p></body></html>""")
+            <body>{body}</body></html>""")
     return buf.getvalue()
 
 
@@ -439,10 +441,11 @@ def exercise_link(wp, reader, connector, env):
         os.close(slave)
 
 
-def synthetic_reading(state, *, note_trial=False, open_book=None):
+def synthetic_reading(state, *, note_trial=False, open_book=None, in_context=False):
     """Seed only this test's new, single-reader database with one confirmed passage."""
     book, edition = str(uuid4()), str(uuid4())
     text = STORY
+    start, chapter = 0, text
     quote = text.split(". ", 1)[0] + "." if note_trial else text
     body = ("Who has the iron key?\n\nMara left it with Jory.\n\n#flashcard" if note_trial else
             "Who agreed to keep the lantern lit?\n\nJory promised to keep it lit until morning.\n\n#flashcard")
@@ -457,15 +460,23 @@ def synthetic_reading(state, *, note_trial=False, open_book=None):
                          VALUES(?,1,1,?,1,'The Lantern','lantern','2026-01-01')""", (source,book))
             db.commit()
             edition = open_book(book)["editionId"]
-            assert db.execute("SELECT href, text FROM reading_resource WHERE edition_id=?", (edition,)).fetchall() == [("a.xhtml", text)]
+            [(href, chapter)] = db.execute("SELECT href, text FROM reading_resource WHERE edition_id=?", (edition,)).fetchall()
+            assert href == "a.xhtml"
+            if in_context:
+                assert chapter.count(text) == 1
+                start = chapter.index(text)
+                assert start > 0 and start + len(text) < len(chapter)
+            else:
+                assert chapter == text
         else:
             db.execute("INSERT INTO reading_edition VALUES(?,?,'source','text-v1')", (edition, book))
             db.execute("INSERT INTO reading_resource VALUES(?,'a.xhtml',?,'hash')", (edition, text))
             db.execute("INSERT INTO reading_block VALUES(?,'b','a.xhtml',0,0,?,'hash')", (edition, len(text)))
-        db.execute("INSERT INTO confirmed_reading_range VALUES(?,?,'a.xhtml',0,?)", (reader, edition, len(text)))
+        db.execute("INSERT INTO confirmed_reading_range VALUES(?,?,'a.xhtml',0,?)", (reader, edition, len(chapter)))
         db.execute("""INSERT INTO reader_note(id, principal_id, book_id, edition_id, href,
             start_offset, end_offset, quote, body, chapter, created_at, updated_at)
-            VALUES(?,?,?,?,'a.xhtml',0,?,?,?,1,1,1)""", (str(uuid4()), reader, book, edition, len(quote), quote, body))
+            VALUES(?,?,?,?,'a.xhtml',?,?,?,?,1,1,1)""",
+                   (str(uuid4()), reader, book, edition, start, start + len(quote), quote, body))
     return book
 
 
