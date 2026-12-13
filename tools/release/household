@@ -159,6 +159,18 @@ def release(number):
     return verify_release(number, BUILDS / str(number))
 
 
+def verify_production_web(web):
+    """Check the actual bundle even on a retry, when Gradle no longer runs."""
+    loader = web / "wordperch.js"
+    require((web / "index.html").is_file() and loader.is_file() and loader.stat().st_size
+            and any(p.is_file() and p.stat().st_size for p in web.glob("*.wasm")),
+            "Incomplete browser distribution")
+    bundle = loader.read_bytes()
+    # Keep these markers aligned with :apps:web-kmp:verifyWebDistribution.
+    require(b"wpVoice" not in bundle and b"wpReview" not in bundle,
+            "Private preview detected. Build the regular web reader before updating.")
+
+
 def verify_release(number, build):
     require(build.is_dir() and not build.is_symlink(), "No such build")
     info = json.loads((build / "release.json").read_text())
@@ -166,6 +178,7 @@ def verify_release(number, build):
     actual = files(build)
     actual.pop("release.json")
     require(actual == expected and info["build"] == number, "Release verification failed")
+    verify_production_web(build / "web")
     return build
 
 
@@ -277,10 +290,10 @@ def stage(number, source, server, web, apk):
         for name, folder in (("server", server), ("web", web)):
             shutil.copytree(folder, path / name, symlinks=True)
         shutil.copy2(apk, path / "wordperch.apk")
-        require((path / "server/bin/wordperch").is_file() and (path / "web/index.html").is_file(),
-                "Incomplete build")
+        require((path / "server/bin/wordperch").is_file(), "Incomplete build")
         (path / "release.json").write_text(json.dumps(dict(build=number, commit=source, files=files(path)),
                                                      sort_keys=True))
+        verify_production_web(path / "web")
         path.rename(dest)
     release(number)
 
@@ -433,8 +446,6 @@ def stage_web(number, source, web):
     parent.mkdir(parents=True, exist_ok=True)
     base = release(number)
     info = json.loads((base / "release.json").read_text())
-    require((web / "index.html").is_file() and (web / "wordperch.js").is_file()
-            and any(web.glob("*.wasm")), "Incomplete browser distribution")
     with tempfile.TemporaryDirectory(dir=parent) as tmp:
         path = Path(tmp)
         shutil.copytree(base / "server", path / "server")
@@ -442,6 +453,7 @@ def stage_web(number, source, web):
         shutil.copytree(web, path / "web", symlinks=True)
         info.update(webPatch=source, files=files(path))
         (path / "release.json").write_text(json.dumps(info, sort_keys=True))
+        verify_production_web(path / "web")
         path.rename(parent / str(number))
     return verify_web_patch(number, source)
 

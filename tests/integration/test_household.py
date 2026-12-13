@@ -27,6 +27,8 @@ class HouseholdTest(unittest.TestCase):
         (self.root / "data/key.tink").write_text("synthetic fixture only")
         (self.root / "server/bin/wordperch").write_text("fixture")
         (self.root / "web/index.html").write_text("fixture")
+        (self.root / "web/wordperch.js").write_text("reader")
+        (self.root / "web/reader.wasm").write_bytes(b"wasm")
         (self.root / "app.apk").write_text("fixture")
         self.db = self.root / "data" / self.h["DB"]
         with closing(sqlite3.connect(self.db)) as conn:
@@ -78,6 +80,34 @@ esac
         with self.assertRaisesRegex(RuntimeError, "verification"):
             self.h["promote"](201)
         self.assertEqual("200", (self.root / "current").resolve().name)
+
+    def test_previews_are_rejected_before_staging_a_release_or_browser_patch(self):
+        web = self.browser_candidate()
+        revision = "a" * 40
+        for marker in ("wpVoice", "wpReview"):
+            with self.subTest(marker=marker):
+                (web / "wordperch.js").write_text("window." + marker + " = {}")
+                with self.assertRaisesRegex(RuntimeError, "Private preview"):
+                    self.h["stage"](202, revision, self.root / "server", web, self.root / "app.apk")
+                with self.assertRaisesRegex(RuntimeError, "Private preview"):
+                    self.h["stage_web"](200, revision, web)
+                self.assertFalse((self.root / "releases/202").exists())
+                self.assertFalse((self.root / "web-patches" / revision / "200").exists())
+                self.assertEqual(200, self.h["active_build"]())
+
+    def test_retry_rejects_a_checksummed_preview_from_an_older_updater(self):
+        candidate = self.h["release"](201)
+        (candidate / "web/wordperch.js").write_bytes(b"window.wpVoice={}")
+        manifest = candidate / "release.json"
+        info = json.loads(manifest.read_text())
+        info["files"]["web/wordperch.js"] = self.h["sha"](candidate / "web/wordperch.js")
+        manifest.write_text(json.dumps(info))
+        with patch.dict(self.h["promote"].__globals__, service=Mock(), backup=Mock()) as scope:
+            with self.assertRaisesRegex(RuntimeError, "Private preview"):
+                self.h["promote"](201)
+            scope["service"].assert_not_called()
+            scope["backup"].assert_not_called()
+        self.assertEqual(200, self.h["active_build"]())
 
     def test_guard_detects_changed_note_even_if_row_count_is_unchanged(self):
         snap = self.h["backup"]("manual")
