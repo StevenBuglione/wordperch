@@ -295,12 +295,32 @@ esac
                 self.h["verify_browser_startup"](self.root)
         self.assertEqual("tests/integration/note_suggestions.py", run.call_args.args[-1])
 
+    def test_citation_failure_blocks_staging_in_either_engine(self):
+        (self.root / "playwright-browsers").mkdir()
+        for webkit in (False, True):
+            calls = []
+
+            def check(*args, cwd, env):
+                if "--citation-only" in args:
+                    self.assertEqual(self.root, cwd)
+                    self.assertIn("tests/integration/study_home.py", args)
+                    calls.append("--webkit" in args)
+                    if calls[-1] == webkit:
+                        raise subprocess.CalledProcessError(1, args)
+
+            with patch.dict(self.h["verify_browser_startup"].__globals__, run=check):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    self.h["verify_browser_startup"](self.root)
+            self.assertEqual([False, True] if webkit else [False], calls)
+
     def test_browser_gate_reports_unconfigured_webkit_and_rejects_broken_pin(self):
         calls = []
         with patch.dict(self.h["verify_browser_startup"].__globals__, run=lambda *a, **kw: calls.append(a)), \
                 patch.dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=""), patch("builtins.print") as notice:
             self.h["verify_browser_startup"](self.root)
-            self.assertEqual(1, len(calls))
+            self.assertEqual(2, len(calls))
+            self.assertEqual("--citation-only", calls[-1][-1])
+            self.assertNotIn("--webkit", calls[-1])
             self.assertIn("WebKit startup check skipped", notice.call_args.args[0])
             (self.root / "playwright-browsers").symlink_to(self.root / "missing")
             with self.assertRaisesRegex(RuntimeError, "configured Playwright"):
@@ -682,7 +702,8 @@ esac
     def test_maintenance_changes_skip_a_deployment_but_runtime_deletions_count(self):
         fn = self.h["maintenance_only"]
         files = ["docs/notes.md", "tools/release/household", "tools/release/ios-device.py",
-                 "tests/integration/intelligence_demo.py"]
+                 "tests/integration/intelligence_demo.py", "tests/integration/study_home.py",
+                 "apps/ios/WordPerchUITests/ReaderFlowTests.swift"]
         with patch.dict(fn.__globals__, output=lambda *_: "\n".join(files)):
             self.assertTrue(fn("a" * 40, "b" * 40))
             files.append("ui/screens/src/commonMain/Old.kt")

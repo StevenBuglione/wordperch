@@ -285,6 +285,12 @@ def verify_browser_startup(src):
         run("python3", "-I", "tests/integration/note_suggestions.py", cwd=src, env=env)
     else:
         print("WebKit startup check skipped. Configure playwright-browsers on this host.", flush=True)
+    # A healthy first paint does not prove that opening a citation preserves
+    # progress. Exercise the packaged server on a throwaway book before staging.
+    citation = ("python3", "-I", "tests/integration/study_home.py", "--citation-only")
+    run(*citation, cwd=src, env=env)
+    if env.get("PLAYWRIGHT_BROWSERS_PATH"):
+        run(*citation, "--webkit", cwd=src, env=env)
 
 
 @contextmanager
@@ -475,9 +481,8 @@ def maintenance_only(previous, commit):
     if not re.fullmatch("[0-9a-f]{40}", previous):
         return False
     changed = output("git", "diff", "--name-only", "--no-renames", previous, commit, "--").splitlines()
-    return all(path.startswith("docs/") or path in {
-        "AGENTS.md", "README.md", "deploy/household/README.md", "tests/integration/test_household.py",
-        "tests/integration/intelligence_demo.py",
+    return all(path.startswith(("docs/", "tests/integration/", "apps/ios/WordPerchUITests/")) or path in {
+        "AGENTS.md", "README.md", "deploy/household/README.md",
         "tools/release/household", "tools/release/ios-device.py", "tools/release/ios-archive",
     } for path in changed)
 

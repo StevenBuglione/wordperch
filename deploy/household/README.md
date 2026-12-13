@@ -30,7 +30,7 @@ Before promotion and again on an iPhone retry, the updater rejects simulator arc
 
 Run `./tools/release/household status` from another terminal to check progress. While maintenance holds the lock, it returns immediately with the selected server build and, when available, the current step and elapsed time. Exit code 75 means the health check is pending. Once maintenance finishes, the same command verifies the running server and browser files. Plain `status` checks the server and web reader only. Use `status --iphone` to include the paired phone, or look for the separate iPhone version check in the update output.
 
-The command serializes maintenance, chooses the next private build number and reuses a verified package on a retry. It verifies the signed iPhone archive on the Mac before switching the server. It checks the active server and browser files, then installs in place on the **one configured iPhone** and reads the installed version back. Rerunning the same commit skips an already active server and a matching installed version. Changes confined to documentation and the household release scripts keep the active build. The TV, the Playground, GitHub releases and TestFlight are separate.
+The command serializes maintenance, chooses the next private build number and reuses a verified package on a retry. It verifies the signed iPhone archive on the Mac before switching the server. It checks the active server and browser files, then installs in place on the **one configured iPhone** and reads the installed version back. Rerunning the same commit skips an already active server and a matching installed version. Changes confined to documentation, integration tests, iOS UI tests and the household release scripts keep the active build. The TV, the Playground, GitHub releases and TestFlight are separate.
 
 | Situation | Command |
 | --- | --- |
@@ -52,6 +52,8 @@ If the installed app lookup fails without a lock warning, the Mac waits two seco
 Before staging a new package the updater tests first paint, graphics failure, recovery and retry in Chromium. To include the WebKit check for iPhone, place the Playwright browser directory matching the release Python environment at `~/wordperch-stable/playwright-browsers`. A link to a pinned installation works. Other hosts can set `PLAYWRIGHT_BROWSERS_PATH` instead. The private directory takes precedence. A broken link or a failed configured check stops the build. Without either path the command reports the skipped WebKit check. The tests use a synthetic origin and require no reading account. A WebKit pass still needs separate confirmation in Safari on iOS.
 
 When WebKit is configured, the updater also opens the packaged reader with Reduce Motion on phone and tablet viewports in both engines. It checks the pixels under the merge action before and after **Skip**. A disposable server verifies that skipping a suggestion preserves the notes and usage history.
+
+Both a full build and a web patch check a saved citation in Chromium and, when configured, WebKit. On a portrait tablet the last paragraphs of a book cannot always scroll to the top. The check opens a passage, waits through autosave and returns to the same explanation. Any change to the temporary library’s checkpoint, notes, quiz or usage stops staging. To repeat just this check on built files, run `python3 -I tests/integration/study_home.py --citation-only` and repeat with `--webkit` in the release environment.
 
 ### Repair only the browser
 
