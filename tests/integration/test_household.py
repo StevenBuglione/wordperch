@@ -213,6 +213,44 @@ esac
             self.assertEqual(os.EX_TEMPFAIL, busy.exception.code)
             self.assertEqual(0, os.fstat(legacy.fileno()).st_size)
 
+    def test_background_batch_pins_source_and_honors_dry_run_without_inheriting_secrets(self):
+        revision = "a" * 40
+        fn = self.h["background_update"]
+        def git(*args):
+            return "" if args[1] == "status" else revision
+        with patch.dict(fn.__globals__, output=git), patch.dict(os.environ, SECRET_FOR_TEST="never-forward"), \
+                patch("subprocess.run") as start:
+            fn(server_only=True, dry_run=True)
+            command, = start.call_args.args
+            self.assertEqual(("systemd-run", "--user", "--collect"), command[:3])
+            self.assertEqual(("update", "--server-only", "--dry-run"), command[-3:])
+            self.assertNotIn("--background", command)
+            self.assertNotIn("never-forward", str(command))
+            self.assertIn("--setenv=WORDPERCH_UPDATE_REVISION=" + revision, command)
+            self.assertIn("--setenv=WORDPERCH_HOME=" + str(self.root), command)
+            log, = self.root.glob("update-*.log")
+            self.assertEqual(0o600, log.stat().st_mode & 0o777)
+            self.assertIn("--property=StandardOutput=append:" + str(log), command)
+            fn(server_only=False, dry_run=False)
+            command, = start.call_args.args
+            self.assertEqual("update", command[-1])
+            self.assertNotIn("--dry-run", command)
+            self.assertNotIn("--server-only", command)
+            self.assertEqual(2, len(list(self.root.glob("update-*.log"))))
+
+    def test_background_batch_refuses_dirty_or_changed_checkout(self):
+        fn = self.h["background_update"]
+        with patch.dict(fn.__globals__, output=lambda *_: "dirty"), patch("subprocess.run") as start:
+            with self.assertRaisesRegex(RuntimeError, "Commit tracked changes"):
+                fn(server_only=False, dry_run=False)
+            start.assert_not_called()
+        def git(*args):
+            return "" if args[1] == "status" else "b" * 40
+        with patch.dict(os.environ, WORDPERCH_UPDATE_REVISION="a" * 40), \
+                patch.dict(fn.__globals__, output=git, run=lambda *_: None, iphone_config=lambda: self.fail("device")):
+            with self.assertRaisesRegex(RuntimeError, "checkout changed"):
+                self.h["update"]()
+
     def test_dry_run_selects_new_staged_and_active_builds_without_distribution(self):
         def unexpected(*args, **kwargs):
             self.fail("Dry run tried to build, contact a device or change the server")
@@ -452,7 +490,8 @@ esac
 
     def test_maintenance_changes_skip_a_deployment_but_runtime_deletions_count(self):
         fn = self.h["maintenance_only"]
-        files = ["docs/notes.md", "tools/release/household", "tools/release/ios-device.py"]
+        files = ["docs/notes.md", "tools/release/household", "tools/release/ios-device.py",
+                 "tests/integration/intelligence_demo.py"]
         with patch.dict(fn.__globals__, output=lambda *_: "\n".join(files)):
             self.assertTrue(fn("a" * 40, "b" * 40))
             files.append("ui/screens/src/commonMain/Old.kt")

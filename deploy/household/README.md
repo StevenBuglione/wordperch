@@ -12,6 +12,10 @@ Batch finished changes on the configured Linux host. Use a clean checkout of the
 ./tools/release/household update
 ```
 
+For long builds or an SSH session, use `./tools/release/household update --background`. This runs the same batch as a transient systemd user service. It survives closing the terminal and prints the path to a private log. Use the host's existing startup-without-login configuration for a full logout. A reboot still requires checking status and resuming. The worker verifies the requested commit again after it acquires the maintenance lock. Keep the checkout on that revision until it finishes.
+
+Starting a background job confirms only that systemd accepted it. Follow the printed log and wait for **Household update verified.** Then run `./tools/release/household status --iphone`. If the log stops early, check `systemctl --user is-active wordperch-household-update` before retrying. The service exits after one batch and never schedules future deployments. To test just the background path, use `update --background --dry-run` and look for **Dry run complete.** Add `--server-only` to omit the phone.
+
 A temporary checkout builds the exact Git revision in a separate Gradle process. The Android SDK path stays valid after cleanup.
 
 To see the plan first, run `./tools/release/household update --dry-run`. It fetches `origin/main`, checks the checkout, local configuration and active server, and reports whether it would build, reuse a staged package or keep the current version. It skips builds, signing, backups, restarts and device connections. Add `--server-only` to preview a browser and server update alone. A dry run cannot confirm the phone is reachable. Use `status --iphone` for that.

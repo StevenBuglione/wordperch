@@ -383,8 +383,31 @@ def maintenance_only(previous, commit):
     changed = output("git", "diff", "--name-only", "--no-renames", previous, commit, "--").splitlines()
     return all(path.startswith("docs/") or path in {
         "AGENTS.md", "README.md", "deploy/household/README.md", "tests/integration/test_household.py",
+        "tests/integration/intelligence_demo.py",
         "tools/release/household", "tools/release/ios-device.py", "tools/release/ios-archive",
     } for path in changed)
+
+
+def background_update(server_only, dry_run):
+    """Leave the whole batch with the release host if the caller loses its terminal."""
+    require(not output("git", "status", "--porcelain", "--untracked-files=no"), "Commit tracked changes first")
+    commit = output("git", "rev-parse", "HEAD")
+    require(re.fullmatch("[0-9a-f]{40}", commit), "Expected a release commit")
+    script = Path(__file__).resolve()
+    flags = (["--server-only"] if server_only else []) + (["--dry-run"] if dry_run else [])
+    # Keep paths and build output out of the journal. Do not forward the caller's whole environment.
+    fd, log = tempfile.mkstemp(dir=HOME, prefix="update-" + commit[:12] + "-", suffix=".log")
+    os.close(fd)
+    inherit = ("PATH", "SSH_AUTH_SOCK", "PLAYWRIGHT_BROWSERS_PATH", "CHROME_BIN", "WORDPERCH_READING_LOAD_SECONDS")
+    run("systemd-run", "--user", "--collect", "--service-type=exec", "--unit=wordperch-household-update",
+        f"--working-directory={script.parents[2]}", "--property=UMask=0077",
+        f"--property=StandardOutput=append:{log}", "--property=StandardError=inherit",
+        "--setenv=GIT_TERMINAL_PROMPT=0", "--setenv=PYTHONUNBUFFERED=1", f"--setenv=WORDPERCH_HOME={HOME}",
+        f"--setenv=WORDPERCH_UPDATE_REVISION={commit}", *("--setenv=" + key for key in inherit if key in os.environ),
+        script, "update", *flags)
+    print("Started a background " + ("dry run" if dry_run else "update") + " for " + commit[:12] + ".")
+    print("Private log", log)
+    print("Check progress with tools/release/household status. Starting the job does not confirm completion.")
 
 
 def update(server_only=False, progress=None, *, dry_run=False):
@@ -398,6 +421,8 @@ def update(server_only=False, progress=None, *, dry_run=False):
     require(not output("git", "status", "--porcelain", "--untracked-files=no"), "Commit tracked changes first")
     run("git", "fetch", "origin", "main")
     commit = output("git", "rev-parse", "HEAD")
+    require(commit == os.environ.get("WORDPERCH_UPDATE_REVISION", commit),
+            "The checkout changed after the background update was requested. Review main and rerun.")
     require(commit == output("git", "rev-parse", "origin/main"), "Update from the tested origin/main commit")
     if not server_only:
         iphone_config()
@@ -545,6 +570,7 @@ def main():
     batch = cmd.add_parser("update", help="Build main, verify and update the server, browser and paired iPhone")
     batch.add_argument("--server-only", action="store_true", help="Skip the Mac and iPhone")
     batch.add_argument("--dry-run", action="store_true", help="Check main and show the planned update without building or deploying")
+    batch.add_argument("--background", action="store_true", help="Run the batch in the user service manager and print its private log path")
     status = cmd.add_parser("status", help="Check server and browser health, or show maintenance progress and exit 75")
     status.add_argument("--iphone", action="store_true", help="Also compare the installed iPhone version without updating")
     cmd.add_parser("push-iphone", help="Resume only the paired iPhone update from the active server build")
@@ -559,6 +585,10 @@ def main():
             "Use a private, owner-only WordPerch home")
     if arg.action in ("update", "push-iphone") or (arg.action == "status" and arg.iphone):
         os.chdir(Path(__file__).resolve().parents[2])
+    if arg.action == "update" and arg.background:
+        # Only the worker acquires the maintenance lock.
+        background_update(arg.server_only, arg.dry_run)
+        return
     if arg.action in ("ship", "build", "push-tv", "update"):
         java = HOME / "jdk/lib/openjdk"
         require((java / "bin/java").is_file(), "Missing pinned Java runtime")
@@ -577,6 +607,7 @@ def main():
                 iphone(active_build(), status_only=True)
         elif arg.action == "update":
             update(arg.server_only, progress, dry_run=arg.dry_run)
+            print("Dry run complete." if arg.dry_run else "Household update verified.", flush=True)
         elif arg.action == "push-iphone":
             ready()
             iphone(active_build(), install=True)
