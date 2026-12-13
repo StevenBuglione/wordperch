@@ -1,0 +1,56 @@
+"""Check that the development stack stays off the household reader's port."""
+from pathlib import Path
+import runpy
+import socket
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class DevStackPortTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.stack = runpy.run_path(str(ROOT / "tools/dev/stack.py"))
+
+    def free_port(self):
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            return probe.getsockname()[1]
+
+    def test_default_port_is_not_the_household_port(self):
+        source = (ROOT / "tools/dev/stack.py").read_text()
+        self.assertIn('os.environ.get("WORDPERCH_DEV_PORT", "18791")', source)
+        self.assertEqual(self.stack["HOUSEHOLD_PORT"], 18790)
+        # The Playground preview and the personal desktop package use 18792.
+        self.assertNotIn('"18792"', source)
+
+    def test_refuses_household_port_when_household_is_configured(self):
+        port_problem = self.stack["port_problem"]
+        household = self.stack["HOUSEHOLD_PORT"]
+        with tempfile.TemporaryDirectory() as home:
+            # No household installation on this computer: the port is judged like any other.
+            self.assertNotIn("household", port_problem(household, Path(home)) or "")
+            for marker in ("start", "server.env"):
+                with self.subTest(marker=marker):
+                    path = Path(home) / marker
+                    path.write_text("")
+                    problem = port_problem(household, Path(home))
+                    self.assertIn("household reader", problem)
+                    self.assertIn("WORDPERCH_DEV_PORT", problem)
+                    path.unlink()
+
+    def test_refuses_a_port_in_use_and_accepts_a_free_one(self):
+        port_problem = self.stack["port_problem"]
+        with tempfile.TemporaryDirectory() as home:
+            self.assertIsNone(port_problem(self.free_port(), Path(home)))
+            with socket.socket() as busy:
+                busy.bind(("127.0.0.1", 0))
+                busy.listen()
+                problem = port_problem(busy.getsockname()[1], Path(home))
+            self.assertIn("already in use", problem)
+            self.assertIn("WORDPERCH_DEV_PORT", problem)
+
+
+if __name__ == "__main__":
+    unittest.main()

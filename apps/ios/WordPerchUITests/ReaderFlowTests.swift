@@ -3,7 +3,7 @@ import XCTest
 /// Walks the real app against a running server: connect, sign in, home, library, book, reader and
 /// settings. Run with a development stack (tools/dev/stack.py) reachable at WP_SERVER:
 ///
-///   TEST_RUNNER_WP_SERVER=http://127.0.0.1:18790 TEST_RUNNER_WP_KEY=… xcodebuild test …
+///   TEST_RUNNER_WP_SERVER=http://127.0.0.1:18791 TEST_RUNNER_WP_KEY=… xcodebuild test …
 ///
 /// Each step keeps a screenshot in the test result.
 final class ReaderFlowTests: XCTestCase {

@@ -2,7 +2,7 @@
 """Run a disposable WordPerch development stack: stock Kavita plus the real server.
 
 Starts the pinned Kavita image with a small library of original sample books, creates a reader,
-starts the packaged WordPerch server on a fixed loopback port, connects the library, and installs
+starts the packaged WordPerch server on loopback port 18791 (WORDPERCH_DEV_PORT), connects the library, and installs
 and approves the Open Library plugin. Devices reach it through `adb reverse` or an SSH tunnel,
 so their requests come from the server's own loopback origin.
 
@@ -21,6 +21,7 @@ import json
 import os
 import shutil
 import signal
+import socket
 import struct
 import subprocess
 import sys
@@ -38,7 +39,24 @@ import kavita_contract as fixture  # noqa: E402
 
 # A second stack can run beside the first with its own port and state, e.g. WORDPERCH_DEV_STATE=.dev-stack-sample.
 STATE = ROOT / os.environ.get("WORDPERCH_DEV_STATE", ".dev-stack")
-PORT = int(os.environ.get("WORDPERCH_DEV_PORT", "18790"))
+PORT = int(os.environ.get("WORDPERCH_DEV_PORT", "18791"))
+# The household installation serves the reader and the paired TV's `adb reverse` tunnel on this port.
+# Development never takes it, even while the household server is stopped for an update.
+HOUSEHOLD_PORT = 18790
+HOUSEHOLD = Path(os.environ.get("WORDPERCH_HOME", Path.home() / "wordperch-stable"))
+
+
+def port_problem(port, household=HOUSEHOLD):
+    """Why a development server must not start on [port], or None when the port is free to use."""
+    if port == HOUSEHOLD_PORT and ((household / "start").exists() or (household / "server.env").exists()):
+        return (f"Port {port} belongs to the household reader on this computer. "
+                "Set WORDPERCH_DEV_PORT to another port, such as 18791.")
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        try:
+            probe.bind(("127.0.0.1", port))
+        except OSError:
+            return f"Port {port} is already in use. Stop that server or set WORDPERCH_DEV_PORT to another port."
+    return None
 
 # Original sample books written for this stack: titles, authors and text are not real works.
 SAMPLES = [
@@ -210,6 +228,10 @@ def external(executable, kavita):
 
 
 def main():
+    # Recovering an owner code starts no server, so it needs no port.
+    problem = None if sys.argv[1:] == ["recover"] else port_problem(PORT)
+    if problem:
+        sys.exit(problem)
     executable = ROOT / "services/server/build/install/wordperch/bin/wordperch"
     plugin = next((ROOT / "plugins/open-library/build/libs").glob("open-library*.jar"), None)
     if not executable.exists() or plugin is None:

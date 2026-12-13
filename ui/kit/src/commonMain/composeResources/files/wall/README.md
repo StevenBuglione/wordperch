@@ -7,7 +7,7 @@ This folder is git-ignored except for this file: covers are the publishers' artw
 your library, so they stay out of the repository and out of builds made for anyone else. Fill it for
 your own builds from your server's sign-in wall:
 
-    python3 -I tools/dev/wall.py http://127.0.0.1:18790
+    python3 -I tools/dev/wall.py http://127.0.0.1:18791
 
 Without images here, the app asks the server for its wall (`/api/v2/showcase`) and shows it once every
 cover has loaded.

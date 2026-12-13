@@ -5,7 +5,7 @@ Fetches the covers your server shows behind sign-in (/api/v2/showcase), shrinks 
 JPEG and writes them, with an index, to ui/kit/src/commonMain/composeResources/files/wall/. That
 folder is git-ignored. Needs ImageMagick (`magick`) on the PATH.
 
-    python3 -I tools/dev/wall.py [server]      # default http://127.0.0.1:18790
+    python3 -I tools/dev/wall.py [server]      # default http://127.0.0.1:18791
 """
 import json
 import shutil
@@ -19,7 +19,7 @@ WALL = ROOT / "ui/kit/src/commonMain/composeResources/files/wall"
 
 
 def main() -> int:
-    server = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18790").rstrip("/")
+    server = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18791").rstrip("/")
     magick = shutil.which("magick")
     if not magick:
         print("Put ImageMagick on the PATH, e.g. nix-shell -p imagemagick.", file=sys.stderr)
