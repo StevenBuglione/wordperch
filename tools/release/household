@@ -326,7 +326,8 @@ def iphone_config():
     return {k: config[k] for k in ("mac", "team", "udid")}
 
 
-def iphone(number, *, install=False):
+def iphone(number, *, install=False, status_only=False):
+    require(not (status_only and install), "Status cannot install an update")
     info = json.loads((release(number) / "release.json").read_text())
     commit = info["commit"]
     require(re.fullmatch("[0-9a-f]{40}", commit), "Expected a release commit")
@@ -337,13 +338,21 @@ def iphone(number, *, install=False):
     def remote(action):
         # Send device configuration via standard input so it stays out of the process list.
         source = helper + f"\nmain({action!r}, {commit!r}, {number}, {version!r}, {config!r})\n"
-        result = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", config["mac"],
-                                 "python3 -"], input=source, text=True, timeout=3060)
+        try:
+            result = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", config["mac"],
+                                     "python3 -"], input=source, text=True, timeout=60 if status_only else 3060)
+        except subprocess.TimeoutExpired:
+            if status_only:
+                raise RuntimeError("iPhone status timed out. Check pairing and connectivity.") from None
+            raise
         if result.returncode == 42:
             return False
         require(result.returncode == 0, "Mac or iPhone verification failed")
         return True
 
+    if status_only:
+        require(remote("status"), "Could not verify the installed iPhone build")
+        return
     if install:
         require(CURRENT.resolve() == release(number), "Active server changed. Check the current build.")
     if not remote("check"):
@@ -511,7 +520,8 @@ def main():
         cmd.add_parser(name).add_argument("number", type=int)
     batch = cmd.add_parser("update", help="Build main, verify and update the server, browser and paired iPhone")
     batch.add_argument("--server-only", action="store_true", help="Skip the Mac and iPhone")
-    cmd.add_parser("status", help="Check server and browser health, or show maintenance progress and exit 75")
+    status = cmd.add_parser("status", help="Check server and browser health, or show maintenance progress and exit 75")
+    status.add_argument("--iphone", action="store_true", help="Also compare the installed iPhone version without updating")
     cmd.add_parser("push-iphone", help="Resume only the paired iPhone update from the active server build")
     for name in ("backup", "daily", "push-tv"):
         cmd.add_parser(name)
@@ -522,7 +532,7 @@ def main():
     arg = parser.parse_args()
     require(HOME.is_dir() and HOME.stat().st_uid == os.getuid() and HOME.stat().st_mode & 0o077 == 0,
             "Use a private, owner-only WordPerch home")
-    if arg.action in ("update", "push-iphone"):
+    if arg.action in ("update", "push-iphone") or (arg.action == "status" and arg.iphone):
         os.chdir(Path(__file__).resolve().parents[2])
     if arg.action in ("ship", "build", "push-tv", "update"):
         java = HOME / "jdk/lib/openjdk"
@@ -537,7 +547,9 @@ def main():
             active = CURRENT.resolve(strict=True)
             print("Serving", active.name, json.loads((active / "release.json").read_text())["commit"])
             print("Last snapshot", max((p.parent for p in SNAPS.glob("*/manifest.json")),
-                  key=lambda p: p.stat().st_mtime, default="none"))
+                  key=lambda p: p.stat().st_mtime, default="none"), flush=True)
+            if arg.iphone:
+                iphone(active_build(), status_only=True)
         elif arg.action == "update":
             update(arg.server_only, progress)
         elif arg.action == "push-iphone":

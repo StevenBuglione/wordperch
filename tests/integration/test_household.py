@@ -147,8 +147,8 @@ esac
             self.h["backup"]("manual")
 
     def test_status_reports_phase_while_update_keeps_the_lock_and_clears_it_on_failure(self):
-        def check_status():
-            result = subprocess.run([sys.executable, "-I", str(ROOT / "tools/release/household"), "status"],
+        def check_status(*options):
+            result = subprocess.run([sys.executable, "-I", str(ROOT / "tools/release/household"), "status", *options],
                                     env=dict(os.environ, WORDPERCH_HOME=str(self.root)),
                                     capture_output=True, text=True, timeout=5)
             self.assertEqual(os.EX_TEMPFAIL, result.returncode, result.stderr)
@@ -161,6 +161,7 @@ esac
             with self.h["maintenance"]("update") as progress:
                 progress("Preparing and verifying the signed iPhone archive for build 201")
                 self.assertIn("signed iPhone archive for build 201", check_status())
+                self.assertIn("signed iPhone archive for build 201", check_status("--iphone"))
                 progress("Rechecking")
                 status = check_status()
                 self.assertIn("Rechecking (", status)
@@ -386,6 +387,47 @@ esac
             self.assertTrue(fn("a" * 40, "b" * 40))
             files.append("ui/screens/src/commonMain/Old.kt")
             self.assertFalse(fn("a" * 40, "b" * 40))
+
+    def test_phone_status_reads_only_the_paired_installation_without_an_archive(self):
+        helper = runpy.run_path(str(ROOT / "tools/release/ios-device.py"))
+        config = {"udid": "selected"}
+        phone = dict(hardwareProperties=dict(deviceType="iPhone", udid="selected"),
+                     connectionProperties=dict(pairingState="paired"), identifier="chosen")
+        apps = [dict(bundleVersion="201", version="0.1.0", bundleIdentifier="com.wordperch.app")]
+
+        def device(*args):
+            if args == ("list", "devices"):
+                return dict(devices=[phone])
+            self.assertEqual(args, ("device", "info", "apps", "--device", "chosen", "--bundle-id", "com.wordperch.app"))
+            return dict(apps=apps)
+
+        with patch.dict(helper["main"].__globals__, device=device), patch.object(Path, "home", side_effect=AssertionError):
+            helper["main"]("status", "fixture", 201, "0.1.0", config)
+            for number, version in [(200, "0.1.0"), (202, "0.1.0"), (201, "0.2.0")]:
+                with self.assertRaisesRegex(RuntimeError, "No changes made"):
+                    helper["main"]("status", "fixture", number, version, config)
+            apps.clear()
+            with self.assertRaisesRegex(RuntimeError, "not found"):
+                helper["main"]("status", "fixture", 201, "0.1.0", config)
+
+    def test_phone_status_never_falls_back_to_signing_or_installing(self):
+        sha = "a" * 40
+        self.h["stage"](202, sha, self.root / "server", self.root / "web", self.root / "app.apk")
+        config = dict(mac="tester@mac", team="X" * 10, udid="a" * 24)
+        with patch.dict(self.h["iphone"].__globals__, run=lambda *a, **kw: self.fail("unexpected build"),
+                        output=lambda *_: "0.1.0", iphone_config=lambda: config), patch("subprocess.run") as remote:
+            remote.return_value.returncode = 42
+            with self.assertRaisesRegex(RuntimeError, "verify"):
+                self.h["iphone"](202, status_only=True)
+            remote.assert_called_once()
+            self.assertIn("main('status',", remote.call_args.kwargs["input"])
+            self.assertNotIn(config["udid"], str(remote.call_args.args))
+            self.assertEqual(remote.call_args.kwargs["timeout"], 60)
+            remote.side_effect = subprocess.TimeoutExpired("ssh", 60)
+            with self.assertRaisesRegex(RuntimeError, "timed out"):
+                self.h["iphone"](202, status_only=True)
+            with self.assertRaisesRegex(RuntimeError, "cannot install"):
+                self.h["iphone"](202, status_only=True, install=True)
 
     def test_phone_only_retry_archives_the_active_commit_after_checkout_changes(self):
         from subprocess import CompletedProcess

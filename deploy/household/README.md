@@ -16,18 +16,21 @@ A temporary checkout builds the exact Git revision in a separate Gradle process.
 
 Before promotion and again on an iPhone retry, the updater rejects simulator archives, the Xcode debug library and the known ChatGPT preview Keychain identifier in the app executable. If one is detected, keep the current installation and build a clean Release archive without the preview flag.
 
-Run `./tools/release/household status` from another terminal to check progress. While maintenance holds the lock, it returns immediately with the selected server build and, when available, the current step and elapsed time. Exit code 75 means the health check is pending. Once maintenance finishes, the same command verifies the running server and browser files. A successful health check covers the server and web reader only. Look for the separate iPhone version check in the update output.
+Run `./tools/release/household status` from another terminal to check progress. While maintenance holds the lock, it returns immediately with the selected server build and, when available, the current step and elapsed time. Exit code 75 means the health check is pending. Once maintenance finishes, the same command verifies the running server and browser files. Plain `status` checks the server and web reader only. Use `status --iphone` to include the paired phone, or look for the separate iPhone version check in the update output.
 
 The command serializes maintenance, chooses the next private build number and reuses a verified package on a retry. It verifies the signed iPhone archive on the Mac before switching the server. It checks the active server and browser files, then installs in place on the **one configured iPhone** and reads the installed version back. Rerunning the same commit skips an already active server and a matching installed version. Changes confined to documentation and the household release scripts keep the active build. The TV, the Playground, GitHub releases and TestFlight are separate.
 
 | Situation | Command |
 | --- | --- |
 | Check the active build, browser files and latest backup | `./tools/release/household status` |
+| Also confirm the configured iPhone has the server's build and version | `./tools/release/household status --iphone` |
 | Update just the server and browser | `./tools/release/household update --server-only` |
 | The server is ready and the phone was locked or unreachable | Unlock or reconnect it, then run `./tools/release/household push-iphone` |
 | The Mac disconnected while compiling | Rerun `update` from the same commit. It waits for the existing archive job. Inspect that revision's private `archive.log` on the Mac if the job stopped. |
 | The phone already has a higher build or the identity changed | Stop and check the target and signing identity. Preserve the installed app. |
 | Apply the active build to a separately approved TV | `./tools/release/household push-tv` |
+
+The optional iPhone status check asks the paired Mac to read the installed version. It never builds, signs or installs anything. It returns a failure for a mismatch, a missing app or a phone it cannot verify within a minute. The usual maintenance exit code 75 still takes priority. If the phone is ahead of the server, investigate the difference before attempting another update.
 
 ### Browser checks
 

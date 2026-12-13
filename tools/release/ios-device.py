@@ -60,32 +60,41 @@ def verify_app(app, number, version, config):
             "The selected iPhone is outside the signed profile")
 
 
-def install(app, number, version, udid):
+def paired_phone(udid):
     matches = [d for d in device("list", "devices")["devices"]
                if d["hardwareProperties"].get("udid") == udid
                and d["hardwareProperties"].get("deviceType") == "iPhone"
                and d["connectionProperties"].get("pairingState") == "paired"]
     require(len(matches) == 1, "The configured iPhone must be paired with this Mac")
-    target = matches[0]["identifier"]
+    return matches[0]["identifier"]
 
-    def current():
-        apps = device("device", "info", "apps", "--device", target, "--bundle-id", "com.wordperch.app")["apps"]
-        require(len(apps) == 1 and apps[0]["bundleIdentifier"] == "com.wordperch.app",
-                "Existing WordPerch installation not found. Update stopped.")
-        return int(apps[0]["bundleVersion"]), apps[0]["version"]
 
-    prior, installed_version = current()
+def current(target):
+    apps = device("device", "info", "apps", "--device", target, "--bundle-id", "com.wordperch.app")["apps"]
+    require(len(apps) == 1 and apps[0]["bundleIdentifier"] == "com.wordperch.app",
+            "Existing WordPerch installation not found.")
+    return int(apps[0]["bundleVersion"]), apps[0]["version"]
+
+
+def install(app, number, version, udid):
+    target = paired_phone(udid)
+    prior, installed_version = current(target)
     require(prior <= number, "Refusing to downgrade the iPhone")
     if prior == number:
         require(installed_version == version, "The installed version does not match this build number")
         print("iPhone already on build", number)
         return
     device("device", "install", "app", "--device", target, str(app))
-    require(current() == (number, version), "Could not confirm the installed version")
+    require(current(target) == (number, version), "Could not confirm the installed version")
     print(f"Verified iPhone update from {prior} to {number} ({version})")
 
 
 def main(action, commit, number, version, config):
+    if action == "status":
+        installed = current(paired_phone(config["udid"]))
+        print(f"iPhone has build {installed[0]} ({installed[1]})", flush=True)
+        require(installed == (number, version), f"Expected server build {number} ({version}). No changes made.")
+        return
     directory = Path.home() / "WordPerchReleases" / f"{commit}-{number}"
     if action == "check" and not directory.exists():
         raise SystemExit(42)  # No archive yet. The Linux host may start a local signing job.
