@@ -183,6 +183,28 @@ December 13, 2026 review used the 0.1.0 beta and synthetic readers over isolated
 - Android 36 debug emulators on x86_64 used an ADB reverse connection. The phone opened both answers, followed the highlighted passage, returned to the note, resumed question four of five after restart and rotated to landscape. The paired TV opened the correct paragraph, restored remote focus and handled a completed quiz and an edited note. The first TV review at `e471f91` showed the right paragraph without a highlight. See the [TV follow-up](#paired-android-tv-study).
 - The iPhone 17 and 11-inch iPad Pro simulators used iOS 26.5 with Xcode 26.6 and simulated taps. Both returned from the citation to the selected answer and restored the pending question after termination. Simulators and desktop WebKit do not establish physical Safari, VoiceOver, TalkBack or remote behavior.
 
+### Returning to a person or timeline
+
+The [evidence panel](../../../ui/screens/src/commonMain/kotlin/wordperch/ui/screens/study/StudyEvidence.kt) uses only members of the approved study layer. The [selection state](../../../ui/screens/src/commonMain/kotlin/wordperch/ui/screens/study/StudyEvidenceState.kt) keeps a separate index for each name and layer while browsing. A citation return retains the active layer, person and source indices in memory. The app verifies the answer again and falls back to the main passage if the selection is no longer valid.
+
+Use the [narration setup](#study-narration) with the following checks. Run the desktop catalog after the build finishes to keep its classpath unchanged during capture.
+
+```sh
+python3 -I tests/integration/study_narration.py --evidence --screens "$(mktemp -d)"
+python3 -I tests/integration/study_narration.py --evidence --webkit --screens "$(mktemp -d)"
+WP_LIVE=1 WP_PARITY_ONLY=recap-people,recap-people-large,explain-people,tablet-portrait-recap-people tools/dev/gradlew :ui:catalog:render
+```
+
+December 13, 2026 · Previously, opening a second Timeline passage and pressing Back returned to the first tab. People exposed the first matching passage only. On Linux over isolated loopback HTTP, the production Kotlin/Wasm reader, packaged Kotlin server and synthetic EPUB passed in Chromium 156 and Playwright WebKit 27.2. The run paused a silent device voice, opened the second Timeline passage and returned, switched people and resized through 402 × 874, 874 × 402 and 1194 × 834. It then opened the third matching passage on the phone and returned to the same name. Narration stayed paused until Resume and continued at the original word. A single source request and read-only restores left notes, checkpoints and provider usage unchanged.
+
+The two browsers each followed two touch citations and two keyboard citations. After returning with the keyboard, Enter reopened the passage without another trip through the toolbar. The updater repeats these checks with a disposable library [before staging a build](../../../deploy/household/README.md#update-the-server-browser-and-iphone-together). Both engines also passed the regular narration checks, including unavailable voices.
+
+The API 36 Android TV emulator used a D-pad and ADB reverse to the packaged server. After another session edited a saved explanation, the remote opened the new note, switched to Explain, chose People and Jory and opened the original passage. Back returned to **Read passage** with Jory selected and the previous quiz still complete. No provider ran. In the desktop catalog, the remote stepped to the last match, back to the first and forward again with visible focus, including at 135% text with Reduce Motion. A separate deliberately changed quote still showed the location warning.
+
+The Android phone emulator (API 36, ADB reverse) and iPhone 17 and iPad Pro 11-inch M4 simulators (26.5, HTTP loopback) exercised a saved explanation in the 0.1.0 debug app. Captures before and after opening the book showed the same selected name, both highlighted mentions and a reachable **Read passage**. The Apple tests covered the single-passage case before the final D-pad adjustment for multi-passage controls. Physical remote, VoiceOver and TalkBack checks remain open.
+
+The scope is one verified answer. Starting a new request or losing the process discards the selection. To roll back, use the previous client with the same server. This change adds no stored data or model permission.
+
 ### Study narration
 
 On a completed recap or explanation, listen to the displayed text. An AI-selected detail uses the full supporting quote. Only a user action starts or restarts playback. Following a citation, editing the answer settings, choosing another section or taking a quiz must stop the old speech. Returning through a verified study session restores only the listening position and pace. Expired answers still require an explicit new request.

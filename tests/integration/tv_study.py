@@ -213,6 +213,18 @@ def study(tv, folder, wp, reader, book, started):
     assert changed["revision"] == note["revision"] + 1
     tv.press("back")
     tv.screen("changed-elsewhere", "Saved explanation", focus="Start reading")
+    tv.press("down", "right", "center")
+    tv.screen("updated-note", "#explanation", detail="Jory has the key.")
+    tv.press("right", "right", "center")
+    tv.screen("explain", focus="Meaning")
+    tv.press("down", "down", "down", "down", "down", "right", "center")
+    tv.screen("people", "Jory", focus="People")
+    tv.press("down")
+    tv.screen("person", focus="Jory")
+    tv.press("center", "down", "center")
+    tv.screen("people-passage", "Select for controls", first_paragraph=STORY)
+    tv.press("back")
+    tv.screen("people-return", "People", "Jory", focus="Read passage")
     final = history()
     assert not final.get("active") and final["lastSession"] == started["session"]
     assert final["record"]["attempts"] == len(questions) and final["record"]["complete"] == 1

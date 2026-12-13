@@ -60,6 +60,10 @@ Opening a person or place in **X-Ray** shows mentions without a model call. **De
 
 ## Using Explain, Recap and Quiz
 
+Select **People** on a recap or explanation to follow a name through its cited passages. Use the arrows to move through the matches in reading order. The count covers only passages in this answer. Highlighting marks the selected name in the original wording. **Together** shows names in the same passage without inferring a relationship.
+
+Choose **Read passage** to open the book. Back returns to the selected person and passage or the moment you chose in Timeline. WordPerch [checks the original answer](qualification.md#returning-to-a-person-or-timeline) before restoring that view. Browsing passages leaves narration at its own position.
+
 Choose **Play** on a finished answer to hear it with a system voice. **Pause** holds the current word when the voice reports word boundaries. Otherwise the reader can restart at the current sentence or the start of a shorter segment within a long sentence. The speed control starts at your Listen speed and changes only this answer. Previous and Next move silently. **Replay** starts at the first section.
 
 Opening a citation or quiz pauses the answer. On a verified return, the reader restores the section, speed and available word highlight. Select **Resume** to hear it again. These positions live in memory and leave the book’s reading position alone. If the voice is missing or ineligible, the text and chapter link remain available. [Study narration](qualification.md#study-narration) is separate from conversational voice and uses no AI credits.

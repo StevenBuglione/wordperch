@@ -2,6 +2,8 @@ package wordperch.ui.catalog
 
 import wordperch.study.*
 
+internal const val STUDY_DOOR_QUOTE = "Behind him the door opened. Paul knew Duncan by his stride."
+
 /** Deterministic study interactions for the offline catalog. No reader text or real sessions. */
 internal class StudyFixture {
     private var quiz: StudyPage? = null
@@ -29,7 +31,7 @@ internal class StudyFixture {
             "c${input.chapter ?: number}.xhtml", 0, text.length, text, who, number == 7)
         val people = listOf("Paul", "Duncan")
         val road = passage(4, "Duncan came in from the road, leaving a trail of dust across the floor.", listOf("Duncan"))
-        val door = passage(7, "Behind him the door opened. Paul knew Duncan by his stride.", people)
+        val door = passage(7, STUDY_DOOR_QUOTE, people)
         val sources = listOf(road, door)
         if (input.mode == "quiz") {
             if (!input.restart && previous != null) return previous

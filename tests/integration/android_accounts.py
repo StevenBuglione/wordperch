@@ -120,6 +120,15 @@ def check_departure(adb, screens):
             assert not policy.get("bookPrivate") and policy["bookRevision"] == 2
             shell("input", "keyevent", "KEYCODE_BACK")
             capture("explain-return", "Sources only")
+            tap("People")
+            tap("Jory")
+            capture("people", "Read passage")
+            tap("Read passage")
+            find("At dusk the wind swung around and the rain stopped.")
+            shell("input", "keyevent", "KEYCODE_BACK")
+            find("Jory")
+            time.sleep(.8)
+            capture("people-return", "Read passage")
             assert wp.request("notebook", session=reader)[0]["notes"] == notes and not books.inferences
             tap("Back to notes")
             tap("Home")

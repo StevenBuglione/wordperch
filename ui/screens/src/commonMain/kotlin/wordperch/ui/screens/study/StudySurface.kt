@@ -377,10 +377,11 @@ private fun StudyStory(
         ?.let { it until it + current.text.length } else null
     val focus = remember { FocusRequester() }
     val kept = LocalSavedParagraphs.current
-    fun returnPoint(highlight: PreparedStudy? = null, other: ComparisonReturn? = null): StudyReturn? {
+    val evidence = remember(page, plan?.operationId) { StudyEvidenceState(page, previous?.evidence) }
+    fun returnPoint(highlight: PreparedStudy? = null, other: ComparisonReturn? = null, fromEvidence: Boolean = false): StudyReturn? {
         audio.pause()
         return plan?.let { StudyReturn(book.id, revision, request, it, cursor, kept.toList(), highlight, other,
-            listening = audio.point, bookTitle = book.title) }
+            listening = audio.point, bookTitle = book.title, evidence = evidence.position?.copy(fromPassage = fromEvidence)) }
     }
     fun read(item: StudySource, highlight: PreparedStudy? = null, other: ComparisonReturn? = null) {
         model.showCitation(book, item, returnPoint(highlight, other))
@@ -443,7 +444,7 @@ private fun StudyStory(
         if (wp.isPhone && !short) DepthOptions(request, focus, change)
     }
     LaunchedEffect(focus, page.preparing) {
-        if ((tv || returning) && !page.preparing) focus.requestFocus()
+        if ((tv || returning) && !page.preparing && !evidence.restoreFocus) focus.requestFocus()
         returning = false
     }
     StudyColumns(main = {
@@ -496,14 +497,14 @@ private fun StudyStory(
                     "What does this passage mean?\n“${source.quote.take(130)}”", refresh)
             }
             WpButton(if (explain) "Test myself" else "Quiz me", {
-                audio.pause()
-                beforeQuiz(plan?.let { StudyReturn(book.id, revision, request, it, cursor, kept.toList(),
-                    listening = audio.point) })
+                beforeQuiz(returnPoint())
                 change(StudyRequest("quiz", request.chapter, count = if (explain || request.chapter != null) 3 else 5, noteId = request.noteId))
             }, kind = ButtonKind.SECONDARY, icon = WpIcons.circleQuestionMark, compact = true)
         }
     }, side = {
-        StudyEvidence(page, source, { read(it) }, current.ai && !detail)
+        StudyEvidence(model, page, source, evidence, current.ai && !detail) {
+            model.showCitation(book, it, returnPoint(fromEvidence = true))
+        }
         if (!page.preparing) page.blocks.firstOrNull { it.kind == "Question" }?.let { prompt ->
             WpText("Think about", 14f * k, c.text3, weight = FontWeight.Medium)
             WpText(prompt.text, 19f * k, c.text1, book = true)
@@ -520,77 +521,6 @@ private fun DepthOptions(request: StudyRequest, focus: FocusRequester, change: (
         listOf("quick" to "Quick", "standard" to "Story", "deep" to "Deep").forEach { (id, title) ->
             WpChip(title, request.depth == id, { if (request.depth != id) change(request.copy(depth = id)) },
                 if (id == request.depth) Modifier.focusRequester(focus) else Modifier)
-        }
-    }
-}
-
-/** Source scopes are indexes into this response only. Exploration never changes the reading checkpoint. */
-@Composable
-private fun StudyEvidence(page: StudyPage, current: StudySource, read: (StudySource) -> Unit, showSource: Boolean) {
-    val c = wp.colors
-    val k = if (wp.isTv) 1.55f else 1f
-    val layers = page.blocks.filter { it.kind in setOf("Timeline", "Contrast", "Connections", "Characters", "Highlights") }
-    val tabs = listOf(if (showSource) "Source" else "Passage") + layers.map { when (it.kind) {
-        "Contrast" -> "Earlier"
-        "Characters" -> "People"
-        "Connections" -> "Together"
-        else -> it.kind
-    } }
-    var tab by remember(layers) { mutableIntStateOf(0) }
-    val block = layers.getOrNull(tab - 1)
-    if (tabs.size > 1) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        tabs.forEachIndexed { index, title -> WpChip(title, tab == index, { tab = index }) }
-    }
-    val entries = block?.sources?.map { page.sources[it] }.orEmpty()
-    var selected by remember(block) { mutableIntStateOf(0) }
-    val item = entries.getOrNull(selected) ?: current
-    if (block?.kind == "Characters") {
-        val names = entries.flatMap { it.names }.distinct()
-        var person by remember(block) { mutableStateOf(names.firstOrNull()) }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            names.take(12).forEach { name ->
-                WpChip(name, person == name, { person = name; selected = entries.indexOfFirst { name in it.names } })
-            }
-        }
-        WpText("Find each name in the text", 14f * k, c.text3)
-    } else if (entries.size > 1) {
-        val i = selected + 1
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            WpText("Moment $i of ${entries.size}", 15f * k, c.text2, Modifier.weight(1f))
-            if (selected > 0) WpIconButton(WpIcons.chevronLeft, "Earlier passage", { selected-- })
-            if (i < entries.size) WpIconButton(WpIcons.chevronRight, "Later passage", { selected++ })
-        }
-        StudyMeter(i, entries.size)
-    }
-    if (block?.kind == "Connections" && item.names.size >= 2) {
-        val names = item.names.take(3)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            names.forEachIndexed { i, name ->
-                if (i > 0) Box(Modifier.width(18.dp).height(2.dp).background(c.text3))
-                Box(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(c.selected).padding(10.dp),
-                    contentAlignment = Alignment.Center) {
-                    WpText(name, 16f * k, c.text1, weight = FontWeight.SemiBold)
-                }
-            }
-        }
-        WpText("Named together in this passage", 14f * k, c.text3)
-    }
-    if (!showSource && block == null) {
-        val caption = when {
-            page.preparing -> "Chapter ${current.chapter} · Original passage"
-            page.blocks.any { it.kind == "Detail" } -> "The highlighted words come directly from your passage."
-            else -> "Showing the book’s own words."
-        }
-        WpText(caption, 15f * k, c.text2)
-    }
-    if (showSource || item != current || block != null) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.fill1).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            WpText("Chapter ${item.chapter}" + if (item.highlighted) "  ·  Your highlight" else "", 14f * k, c.text2, weight = FontWeight.SemiBold)
-            WpText(item.quote, 18f * k, c.text1, book = true, italic = true, lineHeight = 1.36f)
-            if (block != null || item != current) WpButton("Read passage", { read(item) },
-                kind = ButtonKind.SECONDARY, icon = WpIcons.bookOpen, compact = true)
         }
     }
 }

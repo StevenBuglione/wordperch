@@ -4,9 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -27,41 +30,18 @@ internal fun StudyTransport(audio: StudyNarration, count: Int, explain: Boolean,
         Narration.INTERRUPTED -> "Retry"
     }
 
-    @Composable
-    fun control(label: String, icon: WpIcon, enabled: Boolean = true, main: Boolean = false, click: () -> Unit) {
-        val interaction = rememberInteraction()
-        val selected = if (tv) interaction.focused else main
-        val fill = when {
-            selected -> c.primary
-            interaction.hovered || interaction.focused -> c.control
-            else -> androidx.compose.ui.graphics.Color.Transparent
-        }
-        Box(Modifier.size(target).semantics {
-            contentDescription = label
-            if (main && count > 1) stateDescription = "Part ${audio.cursor + 1} of $count"
-        }.wpTap(interaction, click, enabled = enabled)
-            .background(fill, CircleShape)
-            .then(if (interaction.focused) Modifier.border(if (tv) 4.dp else 2.dp, c.focusRing, CircleShape) else Modifier),
-            contentAlignment = Alignment.Center) {
-            WpIconView(icon, if (tv) 34f else 21f, if (selected) c.textOnPrimary else c.text1)
-        }
-    }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         if (count > 1 || audio.available) {
             Row(Modifier.background(c.control, CircleShape),
                 horizontalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 2.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                if (count > 1) control("Previous moment", WpIcons.chevronLeft, audio.cursor > 0) {
-                    audio.move(audio.cursor - 1)
-                }
-                if (audio.available) control("$action $story", when (audio.state) {
-                    Narration.PLAYING -> WpIcons.pause
-                    Narration.ENDED -> WpIcons.rotateCcw
-                    else -> WpIcons.play
-                }, main = true, click = audio::toggle)
-                if (count > 1) control("Next moment", WpIcons.chevronRight, audio.cursor < count - 1) {
-                    audio.move(audio.cursor + 1)
+                StudySteps(audio.cursor, count, "Previous moment", "Next moment", audio::move) {
+                    if (audio.available) StudyControl("$action $story", when (audio.state) {
+                        Narration.PLAYING -> WpIcons.pause
+                        Narration.ENDED -> WpIcons.rotateCcw
+                        else -> WpIcons.play
+                    }, main = true, progress = if (count > 1) "Part ${audio.cursor + 1} of $count" else null, click = audio::toggle)
                 }
             }
         }
@@ -84,5 +64,59 @@ internal fun StudyTransport(audio: StudyNarration, count: Int, explain: Boolean,
     if (audio.state == Narration.INTERRUPTED) {
         WpText("Narration stopped. Check your installed voice and press Play to retry.",
             if (tv) 24f else 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.35f)
+    }
+}
+
+@Composable
+internal fun StudySteps(index: Int, count: Int, previous: String, next: String, move: (Int) -> Unit,
+                        center: @Composable () -> Unit = {}) {
+    if (count <= 1) return center()
+    val left = remember { FocusRequester() }
+    val right = remember { FocusRequester() }
+    var focused by remember { mutableStateOf<FocusRequester?>(null) }
+    var transfer by remember { mutableStateOf<FocusRequester?>(null) }
+    fun control(target: FocusRequester) = Modifier.focusRequester(target).onFocusChanged {
+        if (it.isFocused) focused = target else if (focused == target) focused = null
+    }
+    // Disabling the focused arrow at either end would leave the remote stranded.
+    // Wait for the opposite arrow to become enabled. Touch and autoplay never request focus.
+    transfer?.let { target ->
+        LaunchedEffect(target) {
+            target.requestFocus()
+            transfer = null
+        }
+    }
+    StudyControl(previous, WpIcons.chevronLeft, index > 0, control(left)) {
+        if (focused == left && index == 1) transfer = right
+        move(index - 1)
+    }
+    center()
+    StudyControl(next, WpIcons.chevronRight, index < count - 1, control(right)) {
+        if (focused == right && index == count - 2) transfer = left
+        move(index + 1)
+    }
+}
+
+@Composable
+private fun StudyControl(label: String, icon: WpIcon, enabled: Boolean = true, modifier: Modifier = Modifier, main: Boolean = false,
+                          progress: String? = null, click: () -> Unit) {
+    val tv = wp.isTv
+    val target = if (tv) 78.dp else 48.dp
+    val c = wp.colors
+    val interaction = rememberInteraction()
+    val selected = if (tv) interaction.focused else main
+    val fill = when {
+        selected -> c.primary
+        interaction.hovered || interaction.focused -> c.control
+        else -> androidx.compose.ui.graphics.Color.Transparent
+    }
+    Box(modifier.size(target).semantics {
+        contentDescription = label
+        if (progress != null) stateDescription = progress
+    }.wpTap(interaction, click, enabled = enabled)
+        .background(fill, CircleShape)
+        .then(if (interaction.focused) Modifier.border(if (tv) 4.dp else 2.dp, c.focusRing, CircleShape) else Modifier),
+        contentAlignment = Alignment.Center) {
+        WpIconView(icon, if (tv) 34f else 21f, if (selected) c.textOnPrimary else c.text1)
     }
 }

@@ -130,7 +130,7 @@ private val noteModels = listOf("Explain", "ChatGPT")
 private val notePlan = noteModels + "Sample B"
 private val noteSend = notePlan + "Send for approval"
 
-private val largeTextPreviews = setOf("account-leave-large", "account-switch-large", "study-home-large")
+private val largeTextPreviews = setOf("account-leave-large", "account-switch-large", "study-home-large", "recap-people-large")
 
 private val shots = listOf(
     Shot("home"),
@@ -247,6 +247,9 @@ private val shots = listOf(
     Shot("quiz-preparing") { it.tour = "ask:75:Quiz me" },
     Shot("explain-preparing", clicks = listOf("Explain")) { it.tab("notebook") },
     Shot("recap") { it.tour = "ask:75:Recap" },
+    Shot("recap-people") { it.tour = "ask:75:Recap" },
+    Shot("recap-people-large") { it.tour = "ask:75:Recap" },
+    Shot("explain-people", clicks = listOf("Explain")) { it.tab("notebook") },
     Shot("recap-paused") { it.tour = "ask:75:Recap" },
     Shot("chapter-recap") { it.tour = "ask:75:Recap chapter 4" },
     Shot("explain-saved", clicks = listOf("Explain", "Save explanation")) { it.tab("notebook") },
@@ -382,6 +385,8 @@ fun main(args: Array<String>) {
                 if (shot.key == "cited-words") "Behind him the door opened. He paused." else "The door opened. He paused.",
                 "Behind him the door opened.",
                 "He looked up from the table."))
+            shot.key in setOf("quiz-return", "quiz-results-return", "quiz-recap-return") ->
+                fixture.copy(readerText = listOf(STUDY_DOOR_QUOTE) + fixture.readerText.drop(1))
             shot.key.startsWith("study-home") -> fixture.copy(notes = fixture.notes +
                 FixtureNote("saved-recap", fixture.current, fixture.book(fixture.current).title, "Chapter 7",
                     "Paul recognizes the sound of a familiar step.\n\n#recap"))
@@ -604,6 +609,38 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         }
         fun visible(label: String) = onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or
             androidx.compose.ui.test.hasText(label)).onFirst().assertIsDisplayed()
+        if (shot.key in setOf("recap-people", "recap-people-large", "explain-people")) {
+            if (shot.key in largeTextPreviews) check(model.reduceMotion)
+            for (label in listOf("People", "Later passage")) {
+                val item = onAllNodes(androidx.compose.ui.test.hasText(label) or
+                    androidx.compose.ui.test.hasContentDescription(label)).onFirst()
+                item.performScrollTo()
+                if (model.isTv) item.performSemanticsAction(SemanticsActions.RequestFocus)
+                mainClock.advanceTimeBy(450)
+                waitForIdle()
+                item.assertIsDisplayed()
+                if (model.isTv) {
+                    item.assertIsFocused()
+                    onRoot().performKeyInput { pressKey(Key.Enter) }
+                } else item.performSemanticsAction(SemanticsActions.OnClick)
+                mainClock.advanceTimeBy(500)
+                waitForIdle()
+            }
+            if (model.isTv) {
+                for (label in listOf("Earlier passage", "Later passage")) {
+                    visible(label).assertIsFocused()
+                    onRoot().performKeyInput { pressKey(Key.Enter) }
+                    mainClock.advanceTimeBy(500)
+                    waitForIdle()
+                }
+                visible("Earlier passage").assertIsFocused()
+            }
+            onAllNodes(androidx.compose.ui.test.hasText("Passage 2 of 2")).onFirst().assertExists()
+            val quote = onAllNodes(androidx.compose.ui.test.hasText(STUDY_DOOR_QUOTE)).onFirst()
+            quote.performScrollTo()
+            mainClock.advanceTimeBy(400)
+            quote.assertIsDisplayed()
+        }
         if (shot.key == "recap-paused" || shot.key == "explain-paused" || shot.key == "quiz-recap-return") {
             val title = if (shot.key == "explain-paused") "explanation" else "recap"
             fun button(label: String) = onAllNodes(androidx.compose.ui.test.hasContentDescription(label)).onFirst()
@@ -672,6 +709,8 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             if (results) choose("See results")
             choose("Chapter 7")
             check(model.route is Route.Reader)
+            if (model.isTv) onNode(androidx.compose.ui.test.SemanticsMatcher.expectValue(
+                SemanticsProperties.StateDescription, "Cited passage")).assertIsDisplayed()
             runOnUiThread { check(model.back()) }
             settle()
             val focus = if (results) "Done" else "Next question"

@@ -27,6 +27,7 @@ internal class StudyReturn(
     val quizSession: String? = null, val parent: StudyReturn? = null,
     val listening: StudyListenPoint? = null,
     val bookTitle: String? = null,
+    val evidence: EvidencePoint? = null,
 ) {
     val origin: StudyRequest get() = parent?.request ?: request
     val plan = plan.copy(preview = null)
