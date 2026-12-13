@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,6 +52,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import wordperch.client.DisplayBook
 import wordperch.client.DisplayHome
+import wordperch.study.StudyRecord
 import wordperch.ui.kit.ButtonKind
 import wordperch.ui.kit.StateAction
 import wordperch.ui.kit.WpButton
@@ -75,6 +78,9 @@ import wordperch.ui.screens.Load
 import wordperch.ui.screens.Route
 import wordperch.ui.screens.Session
 import wordperch.ui.screens.Skeletons
+import wordperch.ui.screens.notebook.NotebookShortcut
+import wordperch.ui.screens.notebook.SavedStudy
+import wordperch.ui.screens.notebook.recentStudy
 import wordperch.ui.screens.rememberLoad
 import wordperch.ui.screens.settings.PluginSlot
 import wordperch.ui.screens.setup.ReadingWay
@@ -111,21 +117,30 @@ private fun fromLibrary(home: DisplayHome): List<DisplayBook> =
 internal object CatchUpAsk {
     const val RECAP = "Give me a two-minute recap of what I've read so far."
     const val CAST = "Who's who so far? Just the people I've met."
+    const val RESUME = "Resume my quiz."
     const val QUIZ = "Quiz me: five quick questions on what I've read so far."
 }
 
 /** Compact shortcuts for the book in progress. The cover and Details always lead to the book. */
 private class CatchUpCard(val kind: String, val title: String, val open: () -> Unit)
 
-private fun catchUpCards(model: AppModel, home: DisplayHome, book: DisplayBook, quiz: String): List<CatchUpCard> {
+private fun catchUpCards(model: AppModel, home: DisplayHome, book: DisplayBook, history: StudyRecord?): List<CatchUpCard> {
     val built = home.catchUp.associateBy { it.kind }
     val started = book.progressPercent > 0
     fun ask(q: String) = { model.ask(q, book.id, book.title) }
+    val active = history?.takeIf { it.total > it.pending }
     return buildList {
-        built["cards"]?.let { add(CatchUpCard("cards", it.title, model::reviewDueCards)) }
+        if (active != null) add(CatchUpCard("quiz", "Resume quiz  ·  ${active.pending + 1}/${active.total}", ask(CatchUpAsk.RESUME)))
+        built["cards"]?.let { add(CatchUpCard("cards", it.title) { model.openNotebook(NotebookShortcut.Due) }) }
+        for (saved in recentStudy(home.notes, book.id)) {
+            add(CatchUpCard(saved.study.name, saved.study.shortcut) { model.openNotebook(saved) })
+        }
         if (started || "recap" in built) add(CatchUpCard("recap", "Recap", ask(CatchUpAsk.RECAP)))
         if (started || "cast" in built) add(CatchUpCard("cast", "Who’s who", ask(CatchUpAsk.CAST)))
-        if (started || "quiz" in built) add(CatchUpCard("quiz", quiz, ask(CatchUpAsk.QUIZ)))
+        if (active == null && (started || "quiz" in built)) {
+            val label = if (history?.weak.isNullOrEmpty()) "Quick quiz" else "Practice again"
+            add(CatchUpCard("quiz", label, ask(CatchUpAsk.QUIZ)))
+        }
         built["notes"]?.let { add(CatchUpCard("notes", it.title) { model.tab("notebook") }) }
     }
 }
@@ -356,28 +371,26 @@ private fun CatchUpRow(model: AppModel, home: DisplayHome, book: DisplayBook, mo
         checkNotNull(model.client).study(book.id, wordperch.study.StudyRequest("progress"), model.isTv).record
     }
     val history = (progress.state as? Load.Ready)?.value
-    val quiz = when {
-        history == null -> "Quick quiz"
-        history.total > history.pending -> "Resume quiz  ·  ${history.pending + 1}/${history.total}"
-        history.weak.isNotEmpty() -> "Practice again"
-        else -> "Quick quiz"
-    }
-    val cards = catchUpCards(model, home, book, quiz)
+    val cards = catchUpCards(model, home, book, history)
     if (cards.isEmpty()) return
     val margin = wp.sizes.spaceMarginX.dp
     val tv = wp.isTv
     val c = wp.colors
     Column(modifier, verticalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 12.dp)) {
         RowLabel("Since you last read", Modifier.padding(horizontal = margin))
-        LazyRow(contentPadding = PaddingValues(horizontal = margin, vertical = if (tv) 7.dp else 2.dp),
+        // A late quiz status may insert the first shortcut. Anchor this small row by scroll
+        // offset so the old first item's lazy-list key cannot hide Resume to the left.
+        Row(Modifier.horizontalScroll(rememberScrollState())
+            .padding(horizontal = margin, vertical = if (tv) 7.dp else 2.dp),
             horizontalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 10.dp)) {
-            items(cards, key = { it.kind }) { card ->
+            for (card in cards) key(card.kind) {
                 val focus = rememberInteraction()
                 val ink = if (focus.focused) c.textOnPrimary else c.text1
                 val icon = when (card.kind) {
                     "cast" -> WpIcons.users
                     "quiz" -> WpIcons.sparkles
                     "notes" -> WpIcons.notebookPen
+                    SavedStudy.Explanation.name, SavedStudy.Recap.name -> WpIcons.bookmark
                     "cards" -> WpIcons.circleCheck
                     else -> WpIcons.history
                 }

@@ -299,6 +299,8 @@ class WordPerchClient(
         bookId: String, request: StudyRequest, display: Boolean = false,
         onPrepared: (PreparedStudy) -> Unit = {}, preview: (StudyPage) -> Unit = {},
     ): StudyPage {
+        if (request.resumeOnly && (request.operationId == null || request.mode != "quiz" || request.choice != "source" || request.restart))
+            throw ApiException(409, "intelligence_conflict")
         if (request.compareTo != null || HighlightTarget.from(request.choice) != null)
             throw ApiException(409, "intelligence_confirmation_required")
         return executeStudy(bookId, request, display, onPrepared, preview) { it.automaticFor(request) }
@@ -382,7 +384,7 @@ class WordPerchClient(
             val plan = try {
                 prepareStudy(bookId, request, display)
             } catch (e: ApiException) {
-                if (request.compareTo != null || HighlightTarget.from(request.choice) != null || !e.missingStudyRoute()) throw e
+                if (request.resumeOnly || request.compareTo != null || HighlightTarget.from(request.choice) != null || !e.missingStudyRoute()) throw e
                 null
             }
             if (plan != null) {
@@ -401,6 +403,9 @@ class WordPerchClient(
                         if (current.operation != id || current.status !in setOf("running", "completed")) throw failure
                         runStudy(bookId, run, display, preview)
                     }
+                    if (request.resumeOnly && (!page.cached || page.mode != "quiz" || page.session.isNullOrBlank() ||
+                            page.questions.isEmpty() || page.results.size >= page.questions.size))
+                        throw ApiException(409, "intelligence_conflict")
                     finished = true
                     return page
                 } catch (e: ApiException) {

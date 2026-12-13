@@ -140,6 +140,48 @@ def exercise(browser, mode, folder):
         print("Kotlin desktop sample passed •",mode,flush=True)
 
 
+def reopen_saved_explanation(browser, wp, kept, folder):
+    """A new reader session can review the saved copy without the personal connector."""
+    _, session = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+    name, value = session.split("=", 1)
+    context = browser.new_context(service_workers="block", viewport={"width":1194, "height":834}, has_touch=True)
+    try:
+        context.route("**/*", lambda r: r.continue_() if r.request.url.startswith(wp.origin + "/") else r.abort())
+        context.add_cookies([dict(name=name, value=value, url=wp.origin, httpOnly=True)])
+        page = context.new_page()
+        page.set_default_timeout(8500)
+        page.add_init_script('localStorage.setItem("wordperch.welcomed","1")')
+        writes, errors = [], []
+        page.on("pageerror", lambda err: errors.append(err.name))
+        page.on("request", lambda r: writes.append(r) if r.method == "POST" else None)
+        page.goto(wp.origin + "/reader/#/")
+        saved = page.get_by_role("button", name="Saved explanation", exact=True)
+        saved.wait_for()
+        capture(page, folder, "saved-home")
+        with page.expect_response("**/api/v2/notebook") as opened:
+            saved.tap(force=True)
+        assert kept in opened.value.json()["notes"]
+        title = kept["body"].removesuffix("\n\n#explanation")
+        page.get_by_role("heading", name=title, exact=True).wait_for()
+        page.get_by_text(kept["quote"], exact=True).first.wait_for()
+        capture(page, folder, "saved-tablet")
+        page.set_viewport_size(dict(width=402, height=874))
+        capture(page, folder, "saved-phone")
+        page.get_by_role("button", name="Read passage", exact=True).tap(force=True)
+        page.wait_for_url(wp.origin + "/reader/#/reader/" + kept["bookId"])
+        page.get_by_text(kept["quote"], exact=False).first.wait_for()
+        capture(page, folder, "saved-passage")
+        assert not errors, errors
+        for request in writes:
+            suffix = request.url.split("/")[-1]
+            assert "/intelligence/" not in request.url and suffix != "ask", suffix
+            if suffix == "study":
+                assert request.post_data_json["mode"] == "progress"
+        print("Saved explanation passed • new session, Home, Notes and cited passage after disconnect", flush=True)
+    finally:
+        context.close()
+
+
 def exercise_notes(browser, mode, folder, *, models=False):
     """Two distinct pairings. Only the Notes sample starts with a managed model catalog."""
     passage = PASSAGE if models else reader_approval.HIGHLIGHT
@@ -156,6 +198,10 @@ def exercise_notes(browser, mode, folder, *, models=False):
         assert wp.request(path + "prepare", body=source, session=reader)[0]["destination"] == "source"
         assert wp.request("me/intelligence/usage", session=reader)[0] == usage
         assert wp.request("notebook", session=reader)[0]["notes"] == entries
+        if models:
+            reopen_saved_explanation(browser, wp, kept, folder)
+            assert wp.request("me/intelligence/usage", session=reader)[0] == usage
+            assert wp.request("notebook", session=reader)[0]["notes"] == entries
         print("Highlight rollback passed • source reading, note and receipt retained", flush=True)
 
     with preview(browser, False, highlight=not models, notes=models,
@@ -276,8 +322,16 @@ def exercise_notes(browser, mode, folder, *, models=False):
                 page.mouse.click(750,623 if models else 643)
             assert saved.value.ok and saved.value.request.post_data_json["operationId"] == plan["operationId"]
             note = saved.value.json()["noteId"]
+            # A repeated save after an acknowledgment is lost must return the same note.
+            path = saved.value.url.removeprefix(wp.origin + "/api/v2/")
+            replay = wp.request(path, body=saved.value.request.post_data_json, session=reader)[0]
+            assert replay["noteId"] == note
             entries = wp.request("notebook", session=reader)[0]["notes"]
             assert len(entries) == 2 and sum(row["id"] == note for row in entries) == 1
+            kept = next(row for row in entries if row["id"] == note)
+            citation = plan["preview"]["sources"][0]
+            assert kept["quote"] == passage and kept["body"].endswith("\n\n#explanation")
+            assert kept["href"] == f"{citation['href']}#{citation.get('start', 0)}"
             capture(page, folder, "saved")
             if models:
                 page.on("response", track)
@@ -314,9 +368,11 @@ def exercise_notes(browser, mode, folder, *, models=False):
                 page.set_viewport_size({"width":1440, "height":900})
                 with page.expect_response("**/api/v2/me/intelligence"):
                     page.goto(wp.origin + "/reader/#/settings/intelligence")
-                page.wait_for_timeout(1100)
+                connector = page.get_by_role("button", name="Try the connector")
+                connector.wait_for()
+                capture(page, folder, "practice-device")
                 with page.expect_response("**/api/v2/me/intelligence/devices", timeout=6000) as devices:
-                    page.mouse.click(480, 395)
+                    connector.click(force=True)
             # Chromium can discard the no-store body immediately after Compose reads it.
             assert devices.value.ok and "no-store" in devices.value.headers.get("cache-control", "")
             device_state = wp.request("me/intelligence/devices", session=reader)[0]

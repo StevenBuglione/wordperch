@@ -106,6 +106,93 @@ class ComparisonBooks(Books):
         self.send_json(dict(model=model, done=True, done_reason="stop", message=dict(role="assistant", content=content)))
 
 
+def check_study_handoff(browser, wp, reader, book, output):
+    """Start a round elsewhere. Reopening a saved recap or resuming the round must never infer."""
+    path = f"books/{book}/intelligence/"
+    plan, _ = wp.request(path + "prepare", body=dict(mode="quiz", choice="source", operationId=str(uuid4())), session=reader)
+    run = {k: plan[k] for k in ("operationId", "preparationId")}
+    stream, _ = wp.request(path + "run", body=run, session=reader, binary=True)
+    started = json.loads(stream.splitlines()[-1])
+    assert started["session"] and len(started["questions"]) == 1
+    _, peer = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+    assert peer != reader
+    home = wp.request("home", session=peer)[0]
+    assert home["featured"]["id"] == book and home["featured"].get("progressPercent", 0) == 0
+    note = next(n for n in home["notes"] if n["body"].endswith("\n\n#recap"))
+    title = note["body"].removesuffix("\n\n#recap")
+    assert title in ComparisonBooks.answers.values()
+    context = browser.new_context(service_workers="block", viewport=dict(width=1194, height=834))
+    try:
+        context.route("**/*", lambda r: r.continue_() if r.request.url.startswith(wp.origin + "/") else r.abort())
+        name, value = peer.split("=", 1)
+        context.add_cookies([dict(name=name, value=value, url=wp.origin, httpOnly=True)])
+        page = context.new_page()
+        page.set_default_timeout(9500)
+        page.add_init_script('localStorage.setItem("wordperch.welcomed","1")')
+        calls, errors = [], []
+        page.on("pageerror", lambda e: errors.append(e.name))
+        page.on("request", lambda r: calls.append(r.url.split("/")[-1]) if "/intelligence/" in r.url else None)
+
+        def capture(name):
+            page.wait_for_timeout(650)
+            page.screenshot(path=output / f"handoff-{name}.png")
+
+        url = wp.origin + "/reader/#/"
+        resume = page.get_by_role("button", name="Resume quiz")
+        page.goto(url)
+        resume.wait_for()
+        capture("home")
+        page.get_by_role("button", name="Saved recap", exact=True).click(force=True)
+        page.get_by_role("heading", name=title, exact=True).wait_for()
+        page.get_by_role("button", name="Read passage").wait_for()
+        capture("recap")
+        assert not calls
+        page.get_by_role("tab", name="Home", exact=True).click(force=True)
+        resume.wait_for()
+        page.wait_for_timeout(650)
+        # Read the no-store bodies before Compose consumes the stream.
+        replies = {}
+        def observe(route):
+            response = route.fetch(max_redirects=0)
+            assert "no-store" in response.headers.get("cache-control", "")
+            replies[route.request.url.split("/")[-1]] = json.loads(response.body().splitlines()[-1])
+            route.fulfill(response=response)
+        page.route("**/intelligence/prepare", observe, times=1)
+        page.route("**/intelligence/run", observe, times=1)
+        with page.expect_response("**/intelligence/prepare") as offer, page.expect_response("**/intelligence/run") as result:
+            resume.click(force=True)
+        assert result.value.ok and offer.value.request.post_data_json["resumeOnly"]
+        assert replies["prepare"]["destination"] == "source"
+        current = replies["run"]
+        assert current["cached"] and current["session"] == started["session"] and current["questions"] == started["questions"]
+        capture("quiz")
+        page.set_viewport_size(dict(width=402, height=874))
+        capture("quiz-phone")
+        # Another device finishes after this reader has already seen the shortcut.
+        page.keyboard.press("Escape")
+        page.wait_for_url(url)
+        resume.wait_for()
+        capture("home-phone")
+        bounds = resume.bounding_box()
+        assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= 402, bounds
+        wp.request(f"books/{book}/study", body=dict(mode="grade", session=started["session"],
+                   picks=started["questions"][0]["correct"]), session=reader, binary=True)
+        with page.expect_response("**/intelligence/prepare") as stale:
+            resume.click(force=True)
+        assert stale.value.status == 409
+        page.get_by_text("This quiz is no longer available. No new round was started.").wait_for()
+        capture("stale")
+        page.get_by_role("button", name="Done", exact=True).click(force=True)
+        page.wait_for_url(url)
+        page.wait_for_timeout(900)
+        assert resume.count() == 0
+        assert calls == ["prepare", "run", "prepare"], calls
+        assert not errors, errors
+    finally:
+        context.close()
+    print("Study handoff passed • saved recap, same quiz, stale resume rejected")
+
+
 def check_comparison(wp, reader, output, book, state, books):
     from playwright.sync_api import sync_playwright
     output.mkdir(parents=True, exist_ok=True)
@@ -188,6 +275,8 @@ def check_comparison(wp, reader, output, book, state, books):
         assert ComparisonBooks.answers["Atlas"] not in books.inferences[1][1]
         receipts, _ = wp.request("me/intelligence/usage", session=reader)
         assert len(receipts) == 2 and all(r["state"] == "completed" for r in receipts)
+        check_study_handoff(browser, wp, reader, book, output)
+        assert len(books.inferences) == 2 and wp.request("me/intelligence/usage", session=reader)[0] == receipts
         browser.close()
     print("Comparison passed • explicit approval, identical inputs, separate receipts and notes, resize, Escape, no replay")
     return attempt

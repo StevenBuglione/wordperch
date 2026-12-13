@@ -63,7 +63,7 @@ internal fun QuizSession(
     val manager = LocalFocusManager.current
     if (conflict) {
         WpText("This quiz changed on another device.", 21f * k, c.text1)
-        WpButton("Continue", { change(request.copy(restart = false)) })
+        WpButton("Continue", { change(resumeQuiz()) })
         return
     }
     if (at >= total) {
@@ -252,7 +252,7 @@ internal fun QuizSession(
                 }
                 if (error) {
                     WpText("Couldn’t sync this answer. Try again or resume the latest quiz.", 15f * k, c.text2)
-                    WpButton("Resume", { change(request.copy(restart = false)) }, kind = ButtonKind.SECONDARY)
+                    WpButton("Resume", { change(resumeQuiz()) }, kind = ButtonKind.SECONDARY)
                 }
             })
         }

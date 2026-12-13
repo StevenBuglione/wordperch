@@ -4,7 +4,7 @@ Updated December 13, 2026. The [contributor handbook](../contributing/README.md#
 
 | Surface | Evidence | Limits |
 | --- | --- | --- |
-| Compose web | Production Kotlin/Wasm distribution served by the Kotlin server. The Chromium household test opens a fixture reader session under a base path and checks the edition, manifest and saved position. | The [Safari startup check](#safari-startup) covers an iOS simulator. Physical touch, installed Home Screen behavior and offline recovery need separate checks. |
+| Compose web | Production Kotlin/Wasm distribution served by the Kotlin server. The Chromium household test opens a fixture reader session under a base path and checks the edition, manifest and saved position. | The [Safari startup check](#safari-startup) covers an iOS simulator and a reader-confirmed launch on a physical iPhone. Installed Home Screen behavior, rotation and offline recovery still need device checks. |
 | Android | Debug APK, unsigned release APK and debug lint. One host for phones, tablets and TV. | Prior emulator checks cover touch and TV. Physical devices, system services and release signing remain separate. |
 | iPhone and iPad | [XcodeGen host and UI tests](../../apps/ios) with shared Compose screens. | A current macOS build, device run and native provider sign-in remain outstanding. |
 | Desktop | JVM tests exercise the shared UI and client. The [Playground](../../ui/catalog) rendered ten fixture views in each of five frames covering phone portrait, phone landscape, tablet, TV and web. | Preview frames cannot validate hardware, browser input or device performance. |

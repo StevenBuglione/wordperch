@@ -206,6 +206,20 @@ class PreparedStudyTest {
         assertEquals(1, calls.size)
     }
 
+    @Test fun homeCanOnlyResumeAnExistingQuizEvenWithAnEligibleModel() = scenario {
+        val input = StudyRequest("quiz", choice = "source", resumeOnly = true, operationId = id())
+        assertFailsWith<ReaderFailure> { prepare(input) }.also { assertEquals("intelligence_conflict", it.reason) }
+        assertFailsWith<ReaderFailure> { prepare(input.copy(restart = true)) }
+        assertFailsWith<ReaderFailure> { prepare(input.copy(choice = "auto")) }
+        val original = run(prepare(input.copy(operationId = id(), resumeOnly = false))).complete()
+        val resumed = run(prepare(input.copy(operationId = id()))).complete()
+        assertNotNull(original.session)
+        assertEquals(original.session, resumed.session)
+        assertEquals(original.questions, resumed.questions)
+        assertTrue(resumed.cached)
+        assertTrue(calls.isEmpty() && library.modelUsage(reader).isEmpty())
+    }
+
     @Test fun displayCanPreviewCancelStartAndResumeAQuizWithoutAProvider() = scenario {
         val input = StudyRequest("quiz", choice = "source", operationId = id())
         suspend fun start(q: StudyRequest) = library.prepareStudy(tv, true, "book", q, models)

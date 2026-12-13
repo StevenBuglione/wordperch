@@ -137,7 +137,7 @@ internal fun AskBookScreen(model: AppModel, book: AskBook, first: String?) {
     if (study != null && !legacy) {
         var revision by remember { mutableIntStateOf(0) }
         AskFrame(model, book.title, study.chapter, scrollKey = "$question.$revision", studyBook = book.id) {
-            StudySurface(model, book, study.copy(choice = choice), restored = restored, resetScroll = { revision++ }, ask = {
+            StudySurface(model, book, study.copy(choice = study.choice ?: choice), restored = restored, resetScroll = { revision++ }, ask = {
                 restored = null
                 previous = question
                 question = it

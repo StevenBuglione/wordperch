@@ -19,6 +19,8 @@ data class StudyRequest(
     val choice: String? = null,
     val operationId: String? = null,
     val compareTo: String? = null,
+    /** Return the existing authorized quiz or fail. Never replace a round from a stale Home shortcut. */
+    val resumeOnly: Boolean = false,
 )
 
 /** Stable source coordinates belong to the server. The model can only refer to a source by index. */
@@ -108,6 +110,7 @@ data class PreparedStudy(
     private fun matchesRoute(request: StudyRequest): Boolean {
         if (operationId != request.operationId || task != request.mode || preparationId.isBlank() ||
             needs.isNotEmpty() || includesNoteBody || billing != "none") return false
+        if (request.resumeOnly && (request.mode != "quiz" || request.restart || destination != "source")) return false
         if (destination == "source") return recipient == "WordPerch" && model == null && modelId == null && excerpts == 0 && preview == null
         val page = preview ?: return false
         if (modelId?.startsWith("local:") != true || request.choice !in listOf(null, "auto", modelId)) return false

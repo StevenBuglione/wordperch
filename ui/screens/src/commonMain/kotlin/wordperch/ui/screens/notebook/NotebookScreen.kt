@@ -72,14 +72,25 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var panel by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(model.openDueCards) {
-        if (model.openDueCards) {
-            scope = null
-            category = "all"
-            expanded = false
-            search.setTextAndPlaceCursorAtEnd("")
-            panel = "due"
-            model.openDueCards = false
+    val shortcut = model.notebookShortcut
+    LaunchedEffect(shortcut) {
+        if (shortcut == null) return@LaunchedEffect
+        model.notebookShortcut = null
+        scope = null
+        category = "all"
+        search.setTextAndPlaceCursorAtEnd("")
+        when (shortcut) {
+            NotebookShortcut.Due -> {
+                expanded = false
+                panel = "due"
+            }
+            is NotebookShortcut.Saved -> {
+                val note = shortcut.resolve(data.notes)
+                panel = ""
+                selectedId = note?.id
+                expanded = note != null
+                if (note == null) model.notice = "That saved note changed or is no longer available."
+            }
         }
     }
     // On a wide screen the detail can have been open by default without a selected ID.
@@ -283,8 +294,9 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
                 results(Modifier.weight(1f))
             }
         }
-        LaunchedEffect(tv, filter, overlay) {
-            if (tv && !overlay && query.isEmpty() && !findActive) {
+        // Let the shortcut clear filters and select its note before remote focus follows the row.
+        LaunchedEffect(tv, filter, overlay, shortcut) {
+            if (tv && shortcut == null && !overlay && query.isEmpty() && !findActive) {
                 if (selected != null) {
                     val at = visible.indexOf(selected)
                     if (list.layoutInfo.visibleItemsInfo.none { it.index == at }) list.scrollToItem(at)

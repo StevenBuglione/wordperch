@@ -7974,6 +7974,11 @@
           "restart": {
             "type": "boolean"
           },
+          "resumeOnly": {
+            "type": "boolean",
+            "default": false,
+            "description": "Resume the existing authorized quiz only. Requires quiz mode, source choice, no restart, chapter, note or comparison. A missing round returns a conflict without generating questions."
+          },
           "compareTo": {
             "type": [
               "string",

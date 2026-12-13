@@ -2260,6 +2260,9 @@ internal class Library(
 
     private suspend fun planStudy(grant: Grant, id: String, input: StudyRequest,
                                   provider: List<LocalReadingProvider>, broker: RuntimeBroker? = null): StudyPlan {
+        if (input.resumeOnly && (input.mode != "quiz" || input.choice != "source" || input.restart ||
+                input.noteId != null || input.chapter != null || input.compareTo != null))
+            throw ReaderFailure("invalid_question")
         if (input.mode !in setOf("recap", "quiz", "explain", "grade", "progress") ||
             input.depth !in setOf("quick", "standard", "deep") || input.lens !in lenses ||
             input.count !in 1..10 || input.noteId?.length?.let { it !in 1..256 } == true ||
@@ -2282,6 +2285,7 @@ internal class Library(
         val existing = withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db -> loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId }
         }
+        if (existing == null && input.resumeOnly) staleStudy()
         if (existing == null && input.mode == "progress") return StudyPlan(StudyPage("progress"), "", "")
         val edition = existing ?: prepareForGrant(grant, id).editionId
         fun immediate(page: StudyPage) = StudyPlan(page, edition, studyOperations.seal(
@@ -2316,6 +2320,7 @@ internal class Library(
                 return immediate(active.copy(mode = if (different) "resume" else "quiz", record = history.summary(), cached = true))
             }
         }
+        if (input.resumeOnly) staleStudy()
         val sources = withContext(Dispatchers.Default) { studySources(reading, input) }
         val preview = buildStudyPage(input, reading.upTo, sources, null, history.summary(), history.record.complete)
         if (original != null) {

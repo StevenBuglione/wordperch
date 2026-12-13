@@ -18,6 +18,7 @@ import wordperch.ui.kit.WpAccess
 import wordperch.ui.screens.library.CoverPositions
 import wordperch.ui.screens.library.LibraryOrigin
 import wordperch.ui.screens.notebook.NoteQueue
+import wordperch.ui.screens.notebook.NotebookShortcut
 import wordperch.ui.screens.notebook.noteOwner
 import wordperch.ui.screens.notebook.noteSender
 import wordperch.ui.screens.settings.Personalization
@@ -232,10 +233,10 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
             }
         }
     }
-    internal var openDueCards by mutableStateOf(false)
-    internal fun reviewDueCards() {
+    internal var notebookShortcut by mutableStateOf<NotebookShortcut?>(null)
+    internal fun openNotebook(shortcut: NotebookShortcut) {
         tab("notebook")
-        openDueCards = true
+        notebookShortcut = shortcut
     }
 
     /** Sends the notes waiting on this device, and says if the server turned any down; then the places read here offline. */
@@ -274,7 +275,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
             if (currentSession == value) return
             reviewSync?.cancel()
             reviewSync = null
-            openDueCards = false
+            notebookShortcut = null
             studyReturn = null
             currentSession = value
             if (value is Session.Reader) store.put("notes.lastReader", noteOwner()) else store.remove("notes.lastReader")
@@ -711,7 +712,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     }
 
     fun tab(id: String) {
-        openDueCards = false
+        notebookShortcut = null
         // A phone's tab bar has no Series or Authors: they are pages under the library.
         if (platform.device == Device.PHONE && (id == "series" || id == "authors")) {
             reset(Route.Home("library"))

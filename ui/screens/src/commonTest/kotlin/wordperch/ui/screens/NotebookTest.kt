@@ -8,7 +8,9 @@ import wordperch.client.MemoryStore
 import wordperch.ui.screens.notebook.NoteIndex
 import wordperch.ui.screens.notebook.NoteKind
 import wordperch.ui.screens.notebook.NotePins
+import wordperch.ui.screens.notebook.SavedStudy
 import wordperch.ui.screens.notebook.category
+import wordperch.ui.screens.notebook.recentStudy
 import wordperch.ui.screens.notebook.paragraphAt
 import wordperch.ui.screens.notebook.recallPrompt
 import wordperch.ui.screens.reader.paragraphs
@@ -36,6 +38,22 @@ class NotebookTest {
     private val c = a.copy(id = "c", bookId = "2", body = "Map #light", quote = null, createdAt = 23)
     private val d = b.copy(id = "d", bookId = "3", body = "", quote = "A storm again", kind = "highlight")
     private val index = NoteIndex(listOf(a, b, c, d))
+
+    @Test fun homeOffersEachSavedStudyKindOnceAndChecksTheOriginalRevisionOnOpen() {
+        val newest = a.copy(body = "A storm.\n\n#explanation", revision = 3, href = "a.xhtml#5")
+        val older = newest.copy(id = "b")
+        val recap = newest.copy(id = "c", body = "It rained.\n\n#recap")
+        val notes = listOf(newest.copy(bookId = "2", id = "d"), newest, older, recap)
+        val targets = recentStudy(notes, "1")
+        assertEquals(listOf(SavedStudy.Explanation, SavedStudy.Recap), targets.map { it.study })
+        val target = targets.first()
+        assertEquals(newest, target.resolve(notes.reversed()))
+        for (other in listOf(older, newest.copy(bookId = "2"), newest.copy(revision = 4), newest.copy(href = null),
+            newest.copy(kind = "highlight"), newest.copy(quote = null), newest.copy(body = "A storm."))) {
+            assertNull(target.resolve(listOf(other)))
+        }
+        assertTrue(recentStudy(listOf(newest.copy(revision = null), a, b, c, d), "1").isEmpty())
+    }
 
     @Test fun exactTagAndFullTextSearchStayInsideTheBook() {
         assertEquals(listOf(a), index.filter("keeper STORM #light", "1", "all", emptySet(), NoteOrder.RECENT))

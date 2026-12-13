@@ -40,6 +40,44 @@ class StudyClientTest {
         }
     }
 
+    @Test fun resumingMissingQuizSupportCannotFallBackToGeneration() = runTest {
+        val resume = StudyRequest("quiz", choice = "source", operationId = id, resumeOnly = true)
+        for (display in listOf(false, true)) {
+            val attempts = mutableListOf<String>()
+            val api = client(MockEngine { req ->
+                attempts += req.url.encodedPath
+                respond("{}", HttpStatusCode.NotFound, headers)
+            })
+            assertFailsWith<ApiException> { api.study("book", resume, display) }
+            assertFailsWith<ApiException> { api.study("book", resume.copy(operationId = null), display) }
+            assertFailsWith<ApiException> { api.study("book", resume.copy(choice = "auto"), display) }
+            assertFailsWith<ApiException> { api.study("book", resume.copy(restart = true), display) }
+            val prefix = if (display) "/api/v2/display" else "/api/v2"
+            assertEquals(listOf("$prefix/books/book/intelligence/prepare"), attempts)
+        }
+    }
+
+    @Test fun resumeVerifiesTheActiveQuizBeforeShowingIt() = runTest {
+        val resume = StudyRequest("quiz", choice = "source", operationId = id, resumeOnly = true)
+        val offer = PreparedStudy(id, "ticket", 12345, "quiz", "WordPerch", null, "source", "none")
+        val active = StudyPage("quiz", 1, sources = page.sources, session = "round", cached = true,
+            questions = listOf(Challenge("Recall", "Who?", listOf("Mara"), listOf(0), 0, "Mara")))
+        for (round in listOf(active, active.copy(cached = false), active.copy(session = null),
+            active.copy(results = listOf(true)), active.copy(questions = emptyList()))) {
+            val api = client(MockEngine { req ->
+                val data = when (req.url.encodedPath.substringAfterLast('/')) {
+                    "prepare" -> Json.encodeToString(offer)
+                    "run" -> Json.encodeToString(round)
+                    "cancel" -> status
+                    else -> fail("Unexpected request")
+                }
+                respond(data, HttpStatusCode.OK, headers)
+            })
+            if (round == active) assertEquals(active, api.study("book", resume))
+            else assertFailsWith<ApiException> { api.study("book", resume) }
+        }
+    }
+
     @Test fun quizReviewOnlyAcceptsTheExpectedGradedRound() = runTest {
         val reviewed = StudyPage("quiz", 1, sources = page.sources, session = "round",
             questions = listOf(Challenge("Recall", "Who?", listOf("Mara"), listOf(0), 0, "Mara")),

@@ -83,7 +83,11 @@ class NoteSuggestionsTest {
             val tag = assertNotNull(found["tag"]); assertEquals(id(6), tag.note.id); assertEquals("edda", tag.value)
             assertTrue(tag.after.body.endsWith("#edda"))
 
+            val original = assertNotNull(ReaderNoteStore.one(db, "ada", tag.note.id))
+            val revisions = NoteSuggestionStore.revisions(db, "ada", tag.note.id)
             NoteSuggestionStore.skip(db, "ada", tag.id, 3100)
+            assertEquals(original, ReaderNoteStore.one(db, "ada", tag.note.id))
+            assertEquals(revisions, NoteSuggestionStore.revisions(db, "ada", tag.note.id))
             assertNull(NoteSuggestionStore.suggestions(db, "ada", null, 3200).firstOrNull { it.kind == "tag" }, "a skipped suggestion stays away")
             assertFailsWith<ReaderFailure> { NoteSuggestionStore.skip(db, "bea", file.id, 3200) }
         }

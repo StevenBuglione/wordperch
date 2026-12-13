@@ -89,6 +89,7 @@ class FakeServer(
     private val blockedStudy: Boolean = false,
     private val shortQuiz: Boolean = false,
     private val sampleCards: Boolean = false,
+    private val savedStudy: Boolean = false,
     val noteConflict: Boolean = false,
 ) {
     private val inFlight = java.util.concurrent.atomic.AtomicInteger()
@@ -127,6 +128,13 @@ class FakeServer(
             }
             put("id", n.id); put("title", n.title); put("bookTitle", n.bookTitle); put("chapter", n.chapter)
             put("body", n.body); put("createdAt", 1_765_000_000L - i)
+            if (savedStudy && n.id == "n4") {
+                put("kind", "note")
+                put("href", "c7.xhtml#0")
+                put("quote", "Behind him the door opened.")
+                put("revision", 2)
+                put("body", "The sound tells Paul someone has entered.\n\n#explanation")
+            }
             if (sampleCards && n.id == "n3") {
                 put("body", "What tells Paul that someone has entered the room?\n\nHe hears the door open behind him.\n\n#flashcard")
                 put("review", json.encodeToJsonElement(CardReview.serializer(), review))

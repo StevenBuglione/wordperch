@@ -41,8 +41,11 @@ import wordperch.ui.screens.rememberCover
 import wordperch.ui.screens.say
 import wordperch.ui.screens.settings.ModelPicker
 
+internal fun resumeQuiz() = StudyRequest("quiz", choice = "source", resumeOnly = true)
+
 internal fun studyIntent(question: String?): StudyRequest? {
     val q = question?.trim()?.lowercase() ?: return null
+    if (q == wordperch.ui.screens.library.CatchUpAsk.RESUME.lowercase()) return resumeQuiz()
     val chapter = Regex("""\bchapter\s+(\d{1,5})\b""").find(q)?.groupValues?.get(1)?.toIntOrNull()
     return when {
         Regex("""^(?:please )?(?:quiz me|test me|quick quiz|give me a quiz|quiz on|quiz$)\b""").containsMatchIn(q) ->
@@ -122,7 +125,11 @@ internal fun StudySurface(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (e is wordperch.client.ApiException && e.missingStudyRoute()) oldServer = true
+            if (request.resumeOnly && e is wordperch.client.ApiException &&
+                (e.missingStudyRoute() || e.code in setOf("intelligence_conflict", "invalid_question"))) {
+                unavailable = "This quiz is no longer available. No new round was started."
+                failed = true
+            } else if (e is wordperch.client.ApiException && e.missingStudyRoute()) oldServer = true
             else {
                 unavailable = when ((e as? wordperch.client.ApiException)?.code) {
                     "provider_grant_required" -> "You no longer have access to this model. You can still review the original passages."
@@ -143,6 +150,7 @@ internal fun StudySurface(
         val focus = remember { FocusRequester() }
         var counting by remember { mutableStateOf(false) }
         var problem by remember { mutableStateOf(false) }
+        val ended = request.resumeOnly && unavailable != null && previous == null
         val needsChoice = previous != null || unavailable != null && request.choice != "source"
         val retry = failed || page?.mode == "error" || page?.mode == "progress"
         StudyBand(model, book, Modifier.widthIn(max = if (tv) 1120.dp else 680.dp)) {
@@ -152,6 +160,7 @@ internal fun StudySurface(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     WpText(book.title, 16f * scale, c.text2, maxLines = 2)
                     val title = when {
+                        ended -> "Quiz unavailable"
                         retry -> "Review paused"
                         ahead -> "Read ahead elsewhere?"
                         else -> "A little more to read"
@@ -167,8 +176,15 @@ internal fun StudySurface(
             }
             WpText(message, 17f * scale, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.4f)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                WpButton(if (needsChoice) "Use passages" else if (retry) "Try again" else "Continue reading", {
+                val action = when {
+                    ended -> "Done"
+                    needsChoice -> "Use passages"
+                    retry -> "Try again"
+                    else -> "Continue reading"
+                }
+                WpButton(action, {
                     when {
+                        ended -> model.back()
                         needsChoice -> change(request.copy(choice = "source", restart = false))
                         retry -> attempt++
                         model.askPane != null -> model.askPane = null
@@ -223,13 +239,14 @@ internal fun StudySurface(
                 WpText("Continue your last quiz?", 23f * scale, c.text1, book = true)
                 WpText("You’ve answered ${page.results.size} of ${page.questions.size}. A new quiz replaces this one.", 16f * scale, c.text2)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton("Continue", { change(StudyRequest("quiz")) }, Modifier.focusRequester(resume))
+                    WpButton("Continue", { change(resumeQuiz()) }, Modifier.focusRequester(resume))
                     WpButton("New quiz", { change(request.copy(restart = true)) }, kind = ButtonKind.SECONDARY)
                 }
             }
             LaunchedEffect(Unit) { if (tv) resume.requestFocus() }
         } else if (page.mode == "quiz" && page.questions.isNotEmpty()) {
-            QuizSession(model, book, page, request, ::change, resetScroll, refresh, previous?.cursor,
+            val round = if (request.resumeOnly) request.copy(resumeOnly = false, choice = null) else request
+            QuizSession(model, book, page, round, ::change, resetScroll, refresh, previous?.cursor,
                 read = { source, cursor ->
                     val back = plan?.let { StudyReturn(book.id, revision, request, it, cursor, emptyList(),
                         quizSession = page.session, parent = parent) }

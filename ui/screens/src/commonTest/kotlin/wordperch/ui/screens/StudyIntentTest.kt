@@ -22,6 +22,7 @@ class StudyIntentTest {
     @Test fun catchUpAndChapterActionsPreserveScope() {
         assertEquals(StudyRequest("recap"), studyIntent(CatchUpAsk.RECAP))
         assertEquals(StudyRequest("quiz"), studyIntent(CatchUpAsk.QUIZ))
+        assertEquals(StudyRequest("quiz", choice = "source", resumeOnly = true), studyIntent(CatchUpAsk.RESUME))
         assertEquals(StudyRequest("quiz", 12, count = 3), studyIntent("Quiz me on chapter 12"))
         assertEquals(StudyRequest("recap", 8), studyIntent("Recap chapter 8"))
         assertEquals("deep", studyIntent("Give me a deep recap")?.depth)

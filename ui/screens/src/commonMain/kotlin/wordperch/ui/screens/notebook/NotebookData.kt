@@ -23,6 +23,35 @@ import wordperch.ui.screens.study.studyDraft
 import wordperch.ui.screens.study.studyForms
 import wordperch.ui.screens.study.studyMarkers
 
+internal enum class SavedStudy(val title: String, val shortcut: String) {
+    Explanation("Explanation", "Saved explanation"),
+    Recap("Recap", "Saved recap"),
+}
+
+// The tag is a reading aid, never authorization to run a task or open unverified content.
+internal val DisplayNote.savedStudy: SavedStudy? get() = when {
+    body.endsWith("\n\n#explanation") -> SavedStudy.Explanation
+    body.endsWith("\n\n#recap") -> SavedStudy.Recap
+    else -> null
+}
+
+internal sealed interface NotebookShortcut {
+    data object Due : NotebookShortcut
+    data class Saved(val book: String, val id: String, val revision: Int, val study: SavedStudy) : NotebookShortcut {
+        fun resolve(notes: List<DisplayNote>): DisplayNote? =
+            notes.singleOrNull { it.id == id }?.takeIf { it.savedTarget(book) == this }
+    }
+}
+
+// Only carry a revision-bound reference between screens. Fetch the fresh note on arrival.
+private fun DisplayNote.savedTarget(book: String): NotebookShortcut.Saved? {
+    if (bookId != book || kind != "note" || href.isNullOrBlank() || quote.isNullOrBlank()) return null
+    return NotebookShortcut.Saved(book, id, revision ?: return null, savedStudy ?: return null)
+}
+
+internal fun recentStudy(notes: List<DisplayNote>, book: String): List<NotebookShortcut.Saved> =
+    notes.mapNotNull { it.savedTarget(book) }.distinctBy { it.study }
+
 internal enum class NoteKind(val one: String, val many: String, val icon: WpIcon) {
     NOTE("Note", "Notes", WpIcons.penLine),
     HIGHLIGHT("Highlight", "Highlights", WpIcons.highlighter),

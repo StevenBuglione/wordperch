@@ -127,12 +127,7 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 WpText(n.bookTitle, 17f * k, c.text1, weight = FontWeight.SemiBold, maxLines = 2, lineHeight = 1.15f)
-                val kind = when {
-                    saved.mode != StudyForm.Note -> saved.mode.label
-                    n.body.endsWith("\n\n#explanation") -> "Explanation"
-                    n.body.endsWith("\n\n#recap") -> "Recap"
-                    else -> n.category.one
-                }
+                val kind = if (saved.mode != StudyForm.Note) saved.mode.label else n.savedStudy?.title ?: n.category.one
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val both = listOfNotNull(n.location, kind).joinToString("  ·  ")
                     val label = if (maxWidth < (185 * k).dp) n.location ?: kind else both

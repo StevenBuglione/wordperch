@@ -137,6 +137,7 @@ private val shots = listOf(
     Shot("notebook") { it.tab("notebook") },
     Shot("note-review", clicks = listOf("Review notes")) { it.tab("notebook") },
     Shot("cards-home"),
+    Shot("saved-study", clicks = listOf("Saved explanation")),
     Shot("cards-due") { it.tab("notebook") },
     Shot("cards-prompt", clicks = listOf("1 card due")),
     Shot("cards-answer", clicks = listOf("Review due flashcards", "Reveal answer")) { it.tab("notebook") },
@@ -298,6 +299,7 @@ fun main(args: Array<String>) {
         trial = shot.key == "connector", trialScreen = shot.key.takeIf { it.startsWith("plan-") },
         holdStudy = shot.key.endsWith("-preparing") || shot.key == "recap-stopped",
         blockedStudy = shot.key == "recap-blocked", shortQuiz = shot.key in setOf("quiz-short", "quiz-results-return", "quiz-recap-return"),
+        savedStudy = shot.key == "saved-study",
         sampleCards = shot.key.startsWith("cards-"), noteConflict = shot.key in setOf("note-conflict", "note-later"))
     // The live review: only the shots asked for, in every frame including phone landscape and the web.
     if (System.getenv("WP_LIVE") != null) {
@@ -419,7 +421,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             if (model.isTv && label == "Compare with Gemma 3") {
                 onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().assertIsFocused()
                 onRoot().performKeyInput { pressKey(Key.Enter) }
-            } else if (label == "Save explanation" || shot.key.startsWith("highlight-") && label != "Explain") {
+            } else if (label in setOf("Save explanation", "Saved explanation") || shot.key.startsWith("highlight-") && label != "Explain") {
                 val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
                 row.performScrollTo()
                 mainClock.advanceTimeBy(500)
@@ -451,7 +453,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
                 mainClock.advanceTimeBy(270)
                 waitForIdle()
-            } else if (shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key in setOf("activity", "connector", "model-override", "recap-stopped", "explain-preparing", "cards-prompt", "cards-done", "explain-saved")) {
+            } else if (shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key in setOf("activity", "connector", "model-override", "recap-stopped", "explain-preparing", "cards-prompt", "cards-done", "explain-saved", "saved-study")) {
                 repeat(8) {
                     Thread.sleep(40)
                     androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
@@ -548,6 +550,14 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             onAllNodes(androidx.compose.ui.test.hasText("Qwen 2.5")).onFirst().assertExists()
             onAllNodes(androidx.compose.ui.test.hasText("No charge", substring = true)).onFirst().assertExists()
             if (model.isTv) onAllNodes(androidx.compose.ui.test.hasText("Done")).onFirst().assertIsFocused()
+        }
+        if (shot.key == "saved-study") {
+            val title = androidx.compose.ui.test.hasText("The sound tells Paul someone has entered.")
+            val heading = androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+            onAllNodes(title and heading).onFirst().assertIsDisplayed()
+            if (model.isTv) onAllNodes(title and androidx.compose.ui.test.isFocused()).onFirst().assertIsDisplayed()
+            onAllNodes(androidx.compose.ui.test.hasText("Read passage")).onFirst().assertExists()
+            check(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
         }
         if (shot.key == "explain-saved") {
             visible("Saved to Notes")
