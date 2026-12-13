@@ -249,7 +249,9 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
                 if (due > 0) WpButton(if (split) "Review  ·  $due" else "$due due", { action("due") },
                     Modifier.semantics { contentDescription = "Review due flashcards" },
                     kind = ButtonKind.SECONDARY, icon = if (split) WpIcons.circleCheck else null, compact = true)
-                else if (split) WpButton("Review", { action("review") }, kind = ButtonKind.SECONDARY, icon = WpIcons.sparkles, compact = true)
+                // Named as on a phone, so a screen reader can tell it from Review for due flashcards.
+                else if (split) WpButton("Review", { action("review") }, Modifier.semantics { contentDescription = "Review notes" },
+                    kind = ButtonKind.SECONDARY, icon = WpIcons.sparkles, compact = true)
                 else ToolbarButton(WpIcons.sparkles, "Review notes") { action("review") }
             }
             ToolbarButton(WpIcons.ellipsis, "Note options") { action("options") }
