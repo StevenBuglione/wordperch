@@ -186,12 +186,13 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
                        else LocalBringIntoViewSpec.current
             CompositionLocalProvider(LocalShortPhone provides compact, LocalBringIntoViewSpec provides spec) {
                 NoteDetail(model, index, note, pins, split, refresh = { selectedId = note.id; reload() },
+                    onStudy = { selectedId = note.id; expanded = true },
                     onBack = { expanded = false }, onEdit = { panel = "edit" },
                     onTag = { tag -> clear(); search.setTextAndPlaceCursorAtEnd("#$tag"); expanded = false },
                     related = ::jump)
             }
         }
-        if (overlay) {
+        if (panel.isNotEmpty()) {
             NoteWorkspace(model, panel, selected, visible, index, scopeNote, reload, practiceAll = { panel = "review" },
                 close = { panel = "" }, selectSource = { scope = it; category = "all"; panel = ""; expanded = false },
                 selectNote = ::jump, category = category, choices = base, chooseCategory = { category = it; panel = ""; expanded = false },
@@ -278,23 +279,28 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
                 }
             }
         }
-        Column(Modifier.align(Alignment.TopCenter).widthIn(max = if (tv) 1920.dp else 1500.dp)
-            .fillMaxSize().padding(horizontal = margin).padding(top = top), verticalArrangement = Arrangement.spacedBy(if (tv) 22.dp else if (short) 4.dp else 14.dp)) {
-            head()
-            val pending = model.cardQueue.waiting.size
-            if (pending > 0) WpText(if (pending == 1) "1 review waiting to sync" else "$pending reviews waiting to sync",
-                if (tv) 23f else 14f, c.text2)
-            val waiting = if (tv) 0 else model.waitingNotes.waiting.size
-            if (waiting > 0) WpText(if (waiting == 1) "1 note waiting to sync" else "$waiting notes waiting to sync", 14f, c.text2)
+        // Keep one detail composition as the list appears or disappears. Moving to a new
+        // call site would drop an active answer or start the request a second time.
+        val frame = if (inspect) Modifier.fillMaxSize() else Modifier.align(Alignment.TopCenter)
+            .widthIn(max = if (tv) 1920.dp else 1500.dp).fillMaxSize().padding(horizontal = margin).padding(top = top)
+        Column(frame, verticalArrangement = Arrangement.spacedBy(if (tv) 22.dp else if (short) 4.dp else 14.dp)) {
+            if (!inspect) {
+                head()
+                val pending = model.cardQueue.waiting.size
+                if (pending > 0) WpText(if (pending == 1) "1 review waiting to sync" else "$pending reviews waiting to sync",
+                    if (tv) 23f else 14f, c.text2)
+                val waiting = if (tv) 0 else model.waitingNotes.waiting.size
+                if (waiting > 0) WpText(if (waiting == 1) "1 note waiting to sync" else "$waiting notes waiting to sync", 14f, c.text2)
+            }
             if (!hasNotes) EmptyNotebook(model, newNote, canWrite, bottom)
-            else if (split) {
+            else if (split || inspect) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(if (tv) 52.dp else 30.dp)) {
-                    Column(Modifier.weight(if (tv) 0.94f else 0.88f), verticalArrangement = Arrangement.spacedBy(if (tv) 14.dp else 8.dp)) {
+                    if (split) Column(Modifier.weight(if (tv) 0.94f else 0.88f), verticalArrangement = Arrangement.spacedBy(if (tv) 14.dp else 8.dp)) {
                         searchBox(Modifier.fillMaxWidth())
                         filters()
                         results(Modifier.weight(1f))
                     }
-                    Box(Modifier.weight(1.23f).padding(bottom = bottom)) {
+                    Box(Modifier.weight(1.23f).padding(bottom = if (split) bottom else 0.dp)) {
                         if (selected != null) key(selected.id) { detail(selected) }
                     }
                 }

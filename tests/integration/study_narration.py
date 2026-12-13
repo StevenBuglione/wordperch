@@ -35,7 +35,7 @@ Object.defineProperty(window, 'speechSynthesis', {value:{
 """
 
 
-def exercise(browser, reader, wp, book, out, size, *, refused=None):
+def exercise(browser, reader, wp, book, out, size, *, refused=None, notes=False):
     ctx = browser.new_context(viewport=dict(width=size[0], height=size[1]), has_touch=True,
                               locale="en-US", service_workers="block", reduced_motion="reduce")
     try:
@@ -54,7 +54,6 @@ def exercise(browser, reader, wp, book, out, size, *, refused=None):
         page.on("pageerror", lambda err: errors.append(err.name))
         page.on("request", lambda req: operations.append(req.url.rsplit("/", 1)[-1])
                 if "/intelligence/" in req.url and req.method == "POST" else None)
-        page.goto(f"{wp.origin}/reader/#/ask/{book}/Recap")
 
         def button(label):
             return page.get_by_role("button", name=label).first
@@ -66,13 +65,44 @@ def exercise(browser, reader, wp, book, out, size, *, refused=None):
                     # WPE may return the last composited frame on the first snapshot.
                     page.screenshot()
                     page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
-                page.screenshot(path=out / f"{browser.browser_type.name}-{size[0]}-{state}.png")
+                page.screenshot(path=out / f"{browser.browser_type.name}-{page.viewport_size['width']}-{state}.png")
 
         def tap(label):
             control = button(label)
             control.wait_for()
             control.tap(force=True)
 
+        if notes:
+            # Start with the default selection in a split layout. Crossing the
+            # split threshold must keep the original answer and paused word.
+            page.goto(f"{wp.origin}/reader/#/notebook")
+            page.get_by_text("Explain", exact=True).first.tap(force=True)
+            button("Listen to explanation").wait_for()
+            capture("notes-ready")
+            tap("Listen to explanation")
+            page.wait_for_function("window.spoken.length === 1")
+            text = page.evaluate("window.spoken[0].text")
+            start = text.index(" ") + 1
+            page.evaluate("i => window.spoken[0].onboundary({name:'word',charIndex:i})", start)
+            tap("Pause explanation")
+            button("Resume explanation").wait_for()
+            tap("Change narration speed")
+            page.wait_for_timeout(350)
+            for width, height in [(834, 1194), (1194, 834), (402, 874), (874, 402), (1194, 834)]:
+                page.set_viewport_size(dict(width=width, height=height))
+                capture("notes-paused")
+                assert button("Resume explanation").count() == 1, (width, height, operations, errors)
+                assert operations == ["prepare", "run"], operations
+                assert page.evaluate("window.spoken.length") == 1
+            tap("Resume explanation")
+            page.wait_for_function("window.spoken.length === 2")
+            assert page.evaluate("window.spoken[1].text") == text[start:]
+            assert round(page.evaluate("window.spoken[1].rate"), 1) == 1.2
+            tap("Pause explanation")
+            assert not errors, errors
+            return
+
+        page.goto(f"{wp.origin}/reader/#/ask/{book}/Recap")
         button("Listen to recap").wait_for()
         capture("ready")
         assert page.evaluate("window.spoken.length") == 0
@@ -169,6 +199,7 @@ def run(out, webkit):
                     executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
                     args=["--disable-background-networking", "--enable-unsafe-swiftshader"])
                 try:
+                    exercise(browser, reader, wp, book, out, (1194, 834), notes=True)
                     for size in ((402, 874), (1194, 834)):
                         exercise(browser, reader, wp, book, out, size)
                     for refused in ("remote-only", "selected-remote", "missing"):

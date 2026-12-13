@@ -82,7 +82,7 @@ internal fun NoteRow(model: AppModel, n: DisplayNote, active: Boolean, pinned: B
 
 @Composable
 internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins: NotePins, split: Boolean,
-                        refresh: () -> Unit, onBack: () -> Unit, onEdit: () -> Unit, onTag: (String) -> Unit, related: (DisplayNote) -> Unit) {
+                        refresh: () -> Unit, onStudy: () -> Unit, onBack: () -> Unit, onEdit: () -> Unit, onTag: (String) -> Unit, related: (DisplayNote) -> Unit) {
     val c = wp.colors
     val tv = wp.isTv
     val k = if (tv) 1.48f else 1f
@@ -145,6 +145,7 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
         }
         WpSegmented(tabs, tabs.indexOf(tab).coerceAtLeast(0), {
             if (tabs[it] != tab) restored = null
+            if (tabs[it] != "Note") onStudy()
             tab = tabs[it]
         }, Modifier.fillMaxWidth())
         val motion = remember(n.id, tab) { Animatable(if (still) 1f else 0f) }
