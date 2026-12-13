@@ -95,7 +95,11 @@ class FakeServer(
     private val activityFixture: Boolean = false,
     private val guideFixture: String? = null,
     val noteConflict: Boolean = false,
+    /** "hold" never answers the Inbox, "empty" has no news, "down" fails it until [inboxDown] is cleared. */
+    private val inboxFixture: String? = null,
 ) {
+    /** While true, the "down" Inbox fixture answers like a server that cannot be reached. */
+    @Volatile var inboxDown = inboxFixture == "down"
     private val inFlight = java.util.concurrent.atomic.AtomicInteger()
     val log = java.util.concurrent.CopyOnWriteArrayList<String>()
     @Volatile private var last = System.currentTimeMillis()
@@ -294,6 +298,17 @@ class FakeServer(
                     "Behind him the door opened.", "The door opens before he can decide whether to turn around. I want to watch for that pause again.",
                     7, 10, 15, revision = 2)
                 ok(json.encodeToString(wordperch.client.ReaderNotes(listOf(note))))
+            }
+            inboxFixture != null && path.endsWith("/inbox/seen") -> respond("", HttpStatusCode.NoContent)
+            inboxFixture != null && path.endsWith("/inbox") -> when {
+                inboxFixture == "empty" -> ok("""{"items":[],"unread":0}""")
+                inboxFixture == "hold" -> { waiting.incrementAndGet(); try { awaitCancellation() } finally { waiting.decrementAndGet() } }
+                inboxDown -> respond("""{"code":"unavailable"}""", HttpStatusCode.ServiceUnavailable, type)
+                else -> {
+                    val now = System.currentTimeMillis() / 1000
+                    ok("""{"items":[{"id":"book:75","kind":"book","title":"A new book is ready","body":"Dune","bookId":"75","at":${now - 600},"unread":true},""" +
+                        """{"id":"admin:1","kind":"admin","title":"From your server's admin","body":"The library moves to the new disk tonight.","at":${now - 7200},"unread":false}],"unread":1}""")
+                }
             }
             path.endsWith("/setup/status") -> ok("""{"state":"owner_exists"}""")
             !signedIn && (path.endsWith("/me") || path.endsWith("/api/v2/display")) ->

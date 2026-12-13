@@ -2,7 +2,6 @@ package wordperch.ui.screens.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -260,9 +259,11 @@ internal fun TvInboxPopover(model: AppModel) {
     val client = model.client
     var inbox by remember { mutableStateOf<Inbox?>(null) }
     var failed by remember { mutableStateOf<Load.Failed?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
     val first = remember { androidx.compose.ui.focus.FocusRequester() }
-    LaunchedEffect(client) {
+    LaunchedEffect(client, attempt) {
         val cl = client ?: return@LaunchedEffect
+        failed = null
         runCatching { cl.inbox(display = true) }
             .onSuccess { inbox = it; if (it.unread > 0) runCatching { cl.inboxSeen(display = true) }; model.inboxUnread = 0 }
             .onFailure { failed = failure(it) }
@@ -280,11 +281,19 @@ internal fun TvInboxPopover(model: AppModel) {
                 WpText("Back to close", 20f, c.text3)
             }
             val list = inbox
+            // Every state holds the remote's focus, so the panel never opens without a visible target.
             when {
-                failed != null -> WpText(failed!!.message, 22f, c.text2)
-                list == null -> Skeletons(3)
-                list.items.isEmpty() -> Box(Modifier.focusRequester(first).focusable()) {
+                failed != null -> {
+                    WpText(failed!!.message, 22f, c.text2)
+                    WpButton("Try again", { attempt++ }, Modifier.focusRequester(first))
+                }
+                list == null -> {
+                    Skeletons(3)
+                    WpButton("Close", { model.tvInbox = false }, Modifier.focusRequester(first), kind = ButtonKind.SECONDARY)
+                }
+                list.items.isEmpty() -> {
                     WpStateBlock(WpIcons.bell, "Nothing new", "New books, X-Ray guides and answers from your server's admin show up here.")
+                    WpButton("Close", { model.tvInbox = false }, Modifier.focusRequester(first), kind = ButtonKind.SECONDARY)
                 }
                 else -> list.items.take(5).forEachIndexed { n, item ->
                     Box(if (n == 0) Modifier.focusRequester(first) else Modifier) { InboxRow(model, item, now, onOpen = { model.tvInbox = false }) }
@@ -293,5 +302,6 @@ internal fun TvInboxPopover(model: AppModel) {
             if ((inbox?.items?.size ?: 0) > 5) WpButton("See all ${inbox!!.items.size}", { model.tvInbox = false; model.tab("inbox") }, kind = ButtonKind.SECONDARY)
         }
     }
-    LaunchedEffect(inbox, failed) { if (inbox != null || failed != null) runCatching { first.requestFocus() } }
+    // Focus follows the panel from loading to its result, or to the failure and back again.
+    LaunchedEffect(inbox, failed, attempt) { runCatching { first.requestFocus() } }
 }

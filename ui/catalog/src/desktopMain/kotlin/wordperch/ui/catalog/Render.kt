@@ -142,6 +142,10 @@ private val shots = listOf(
     Shot("saved-study", clicks = listOf("Saved explanation")),
     Shot("cited-words", clicks = listOf("Saved explanation", "Read passage")),
     Shot("cited-changed", clicks = listOf("Saved explanation", "Read passage")),
+    // The TV Inbox panel while loading, after loading failed, and with no news (TV only).
+    Shot("inbox-loading") { it.tvInbox = true },
+    Shot("inbox-failed") { it.tvInbox = true },
+    Shot("inbox-empty") { it.tvInbox = true },
     Shot("study-home"),
     Shot("study-home-large"),
     Shot("saved-passage", clicks = listOf("Saved explanation", "Question")),
@@ -406,7 +410,8 @@ fun main(args: Array<String>) {
         savedStudy = shot.key in setOf("saved-study", "saved-passage") || shot.key.startsWith("study-home") || shot.key.startsWith("cited-"),
         resumeStudy = shot.key.startsWith("study-home"),
         sampleCards = shot.key.startsWith("cards-") || shot.key.startsWith("study-home"),
-        noteConflict = shot.key in setOf("note-conflict", "note-later"))
+        noteConflict = shot.key in setOf("note-conflict", "note-later"),
+        inboxFixture = when (shot.key) { "inbox-loading" -> "hold"; "inbox-failed" -> "down"; "inbox-empty" -> "empty"; else -> null })
     // The live review: only the shots asked for, in every frame including phone landscape and the web.
     if (System.getenv("WP_LIVE") != null) {
         // Explicit portrait captures exercise the narrow split view without expanding every parity run.
@@ -416,7 +421,7 @@ fun main(args: Array<String>) {
             val (device, size) = ds
             for (shot in shots) {
                 if (only != null && shot.key !in only && "$frame-${shot.key}" !in only) continue
-                if (device != Device.TV && shot.key.startsWith("cited-")) continue
+                if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
                 if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "activity"))) continue
                 val server = serverFor(shot)
                 renderScreen(out, "$frame-${shot.key}", size, server, shot) { scope -> AppModel(FakePlatform(device, server, shot.key), scope) }
@@ -429,7 +434,7 @@ fun main(args: Array<String>) {
         for (shot in shots) {
             val name = "${device.name.lowercase()}-${shot.key}"
             if (only != null && shot.key !in only && name !in only) continue
-            if (device != Device.TV && shot.key.startsWith("cited-")) continue
+            if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
             if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "activity"))) continue
             val server = serverFor(shot)
             renderScreen(out, name, size, server, shot) { scope -> AppModel(FakePlatform(device, server, shot.key), scope) }
@@ -1040,12 +1045,47 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 visible(if (shot.key == "page-menu") "Text size" else "Margins")
             }
         }
+        // The remote's focus sits on the control named [label], or on the row that shows it.
+        fun focusedOn(label: String) {
+            val text = androidx.compose.ui.test.hasText(label, substring = true) or
+                androidx.compose.ui.test.hasContentDescription(label, substring = true)
+            onNode(androidx.compose.ui.test.isFocused() and (text or androidx.compose.ui.test.hasAnyDescendant(text)))
+                .assertExists("$name: the remote's focus should be on $label")
+        }
+        fun remote(key: Key) {
+            onRoot().performKeyInput { pressKey(key) }
+            repeat(8) {
+                androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                mainClock.advanceTimeBy(100)
+                waitForIdle()
+                Thread.sleep(30)
+            }
+        }
+        if (shot.key.startsWith("inbox-")) {
+            check(model.tvInbox) { "$name should show the Inbox panel" }
+            focusedOn(if (shot.key == "inbox-failed") "Try again" else "Close")
+            if (shot.key == "inbox-empty") visible("Nothing new")
+        }
         if (System.getenv("WP_PARITY_TREE") != null) println(onRoot(useUnmergedTree = true).printToString(6))
         val image = onRoot().captureToImage().toAwtImage()
         ImageIO.write(image, "png", File(out, "$name.png"))
         val texts = ArrayList<kotlinx.serialization.json.JsonObject>()
         collectTexts(onRoot(useUnmergedTree = true).fetchSemanticsNode(), texts)
         File(out, "$name.json").writeText(JsonArray(texts).toString())
+        if (shot.key == "inbox-failed") {
+            // The network returns: Try again loads the list and the remote moves to its first item.
+            server.inboxDown = false
+            remote(Key.Enter)
+            focusedOn("A new book is ready")
+            remote(Key.Escape)
+            check(!model.tvInbox) { "Back should close the Inbox panel" }
+            focusedOn("Inbox")
+        }
+        if (shot.key == "inbox-loading") {
+            remote(Key.Enter)
+            check(!model.tvInbox) { "Close should close the Inbox panel" }
+            focusedOn("Inbox")
+        }
         if (device == "phone" && (shot.key.startsWith("word-") || shot.key.startsWith("xray-") ||
                 shot.key in setOf("passage-note", "book-confirm", "book-report", "account-signed-in"))) {
             if (shot.key == "account-signed-in") visible("Got it")
