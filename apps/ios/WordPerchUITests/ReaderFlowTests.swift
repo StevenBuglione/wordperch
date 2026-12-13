@@ -107,6 +107,81 @@ final class ReaderFlowTests: XCTestCase {
         XCUIDevice.shared.press(.home)
     }
 
+    #if targetEnvironment(simulator)
+    /// Only the isolated study fixture supplies this port. No private account or provider sign-in.
+    func testSavedStudy() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let value = env["WP_STUDY_PORT"], let port = UInt16(value), port > 1023,
+              let question = env["WP_STUDY_QUESTION"] else {
+            throw XCTSkip("Run tests/integration/apple_study.py on a disposable simulator.")
+        }
+        func wait(_ item: XCUIElement, _ label: String) {
+            guard item.waitForExistence(timeout: 12) else {
+                keep("missing-" + label)
+                XCTFail("Missing \(label)")
+                return
+            }
+        }
+        func tap(_ label: String) {
+            let item = text(containing: label)
+            wait(item, label)
+            item.tap()
+        }
+        app.launch()
+        let address = field()
+        wait(address, "server")
+        type("http://127.0.0.1:\(port)", into: address)
+        element("Continue").tap()
+        tap("Use an API key instead")
+        wait(field(), "key")
+        type("synthetic-reader", into: field())
+        element("Sign in").tap()
+        wait(text(containing: "Welcome"), "welcome")
+        button("Page").tap()
+        button("Start reading").tap()
+        wait(text(containing: "Resume quiz"), "resume")
+        // Compose can publish semantics before the first painted Home frame.
+        Thread.sleep(forTimeInterval: 0.9)
+        for label in ["Resume quiz", "Saved explanation", "Saved recap"] {
+            XCTAssertTrue(text(containing: label).isHittable, "Reach \(label) without a horizontal swipe")
+        }
+        keep("home")
+        tap("Resume quiz")
+        wait(text(containing: question), "question")
+        wait(text(containing: "Reveal answer"), "reveal")
+        keep("quiz")
+        button("Close").tap()
+        wait(text(containing: "Resume quiz"), "return")
+        tap("Saved explanation")
+        wait(text(containing: "Mara left the iron key with Jory."), "explanation")
+        wait(text(containing: "#explanation"), "explanation-tag")
+        wait(text(containing: "Read passage"), "read")
+        keep("saved-explanation")
+        tap("Saved recap")
+        wait(text(containing: "Jory promised to keep the lantern lit until morning."), "recap")
+        wait(text(containing: "#recap"), "recap-tag")
+        wait(text(containing: "Saved explanation"), "linked-explanation")
+        keep("linked-recap")
+        tap("Saved explanation")
+        wait(text(containing: "Saved recap"), "linked-recap")
+        tap("Read passage")
+        wait(text(containing: "At dusk the wind swung around and the rain stopped."), "reader")
+        wait(text(containing: "Mara left the old iron key with Jory by the river."), "passage")
+        keep("cited-passage")
+        back().tap()
+        wait(text(containing: "Read passage"), "returned-note")
+        wait(text(containing: "Mara left the iron key with Jory."), "returned-explanation")
+        wait(text(containing: "#explanation"), "returned-explanation-tag")
+        keep("returned-note")
+        app.terminate()
+        app.launch()
+        tap("Resume quiz")
+        wait(text(containing: question), "resumed-question")
+        wait(text(containing: "Reveal answer"), "resumed-reveal")
+        keep("resumed-quiz")
+    }
+    #endif
+
     /// Compose text fields appear as text views (secure ones as secure text fields) to XCUITest.
     private func field() -> XCUIElement {
         let kinds: [XCUIElement.ElementType] = [.textView, .textField, .secureTextField]

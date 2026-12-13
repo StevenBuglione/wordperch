@@ -127,6 +127,16 @@ internal data class TvStudyOrigin(val book: String, val kind: String, val saved:
 /** Compact shortcuts for the book in progress. The cover and Details always lead to the book. */
 private class CatchUpCard(val kind: String, val title: String, val open: () -> Unit, val saved: NotebookShortcut.Saved? = null) {
     fun origin(book: String) = TvStudyOrigin(book, kind, saved)
+    val existing get() = saved != null || kind == "resume" || kind == "cards"
+    val icon get() = when (kind) {
+        "cast" -> WpIcons.users
+        "quiz", "resume" -> WpIcons.sparkles
+        "notes" -> WpIcons.notebookPen
+        SavedStudy.Explanation.name -> WpIcons.textQuote
+        SavedStudy.Recap.name -> WpIcons.bookmark
+        "cards" -> WpIcons.circleCheck
+        else -> WpIcons.history
+    }
 }
 
 private fun catchUpCards(model: AppModel, home: DisplayHome, book: DisplayBook, history: StudyRecord?): List<CatchUpCard> {
@@ -135,7 +145,10 @@ private fun catchUpCards(model: AppModel, home: DisplayHome, book: DisplayBook, 
     fun ask(q: String) = { model.ask(q, book.id, book.title) }
     val active = history?.takeIf { it.total > it.pending }
     return buildList {
-        if (active != null) add(CatchUpCard("resume", "Resume quiz  ·  ${active.pending + 1}/${active.total}", ask(CatchUpAsk.RESUME)))
+        if (active != null) {
+            val count = "${active.pending + 1}/${active.total}"
+            add(CatchUpCard("resume", if (model.isTv) "Resume quiz  ·  $count" else "Resume quiz $count", ask(CatchUpAsk.RESUME)))
+        }
         built["cards"]?.let { add(CatchUpCard("cards", it.title, { model.openNotebook(NotebookShortcut.Due) })) }
         for (saved in recentStudy(home.notes, book.id)) {
             add(CatchUpCard(saved.study.name, saved.study.shortcut, { model.openNotebook(saved) }, saved))
@@ -224,6 +237,7 @@ private fun PhoneHome(model: AppModel, home: DisplayHome, book: DisplayBook, nam
         val compact = maxHeight < 510.dp && maxWidth > maxHeight
         val scroll = rememberScrollState()
         val density = LocalDensity.current
+        val narrowActions = maxWidth < (370 * density.fontScale).dp
         val still = wp.reduceMotion
         LaunchedEffect(scroll, density, compact) {
             val boundary = with(density) { (if (compact) 210.dp else 438.dp).toPx() }
@@ -278,11 +292,17 @@ private fun PhoneHome(model: AppModel, home: DisplayHome, book: DisplayBook, nam
                     WpText(book.title, 44f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Medium, book = true, maxLines = 2,
                         lineHeight = 1f, letterSpacing = -1f, align = androidx.compose.ui.text.style.TextAlign.Center)
                     book.author?.let { WpText(it, 16f, c.textOnArt, weight = FontWeight.Medium, maxLines = 1) }
-                    positionCaption(book)?.let { WpProgressLine(book.progressPercent / 100f, it) }
+                    positionCaption(book)?.let {
+                        WpProgressLine(book.progressPercent / 100f, it, track = if (narrowActions) 48f else null, maxLines = 2)
+                    }
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 23.dp, start = 20.dp, end = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton(readLabel(model, book), { openYourWay(model, book) }, Modifier.weight(1f), icon = wayIcon(model, book), lifted = true)
-                    SecondButton(model, book, compact = true)
+                Row(Modifier.fillMaxWidth().padding(top = 23.dp, start = 20.dp, end = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    WpButton(readLabel(model, book), { openYourWay(model, book) }, Modifier.weight(1f),
+                        icon = wayIcon(model, book), lifted = true, compact = narrowActions)
+                    if (narrowActions) {
+                        wordperch.ui.kit.WpIconButton(WpIcons.info, "Details", { model.open(Route.Book(book.id, book.title)) })
+                    } else SecondButton(model, book, compact = true)
                 }
             }
             TvReadingStrip(model, Modifier.padding(top = 20.dp, start = 20.dp, end = 20.dp))
@@ -377,7 +397,12 @@ private fun CatchUpRow(model: AppModel, home: DisplayHome, book: DisplayBook, mo
         checkNotNull(model.client).study(book.id, wordperch.study.StudyRequest("progress"), model.isTv).record
     }
     val history = (progress.state as? Load.Ready)?.value
-    val cards = catchUpCards(model, home, book, history)
+    val shortcuts = catchUpCards(model, home, book, history)
+    if (shortcuts.isEmpty()) return
+    // Keep a single focus path on TV. On touch screens an off-screen shortcut
+    // can make a saved answer look missing and lead to a second request.
+    val existing = if (wp.isTv) emptyList() else shortcuts.filter { it.existing }
+    val cards = if (existing.isEmpty()) shortcuts else shortcuts.filterNot { it.existing }
     val target = if (origin == null) null else cards.singleOrNull { it.origin(book.id) == origin }
     val previous = remember { FocusRequester() }
     if (origin != null && fallback != null) {
@@ -393,12 +418,13 @@ private fun CatchUpRow(model: AppModel, home: DisplayHome, book: DisplayBook, mo
                 runCatching { fallback.requestFocus() }
         }
     }
-    if (cards.isEmpty()) return
     val margin = wp.sizes.spaceMarginX.dp
     val tv = wp.isTv
     val c = wp.colors
     Column(modifier, verticalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 12.dp)) {
         RowLabel("Since you last read", Modifier.padding(horizontal = margin))
+        if (existing.isNotEmpty()) StudyShortcuts(existing, Modifier.fillMaxWidth().padding(horizontal = margin))
+        if (cards.isEmpty()) return@Column
         // A late quiz status may insert the first shortcut. Anchor this small row by scroll
         // offset so the old first item's lazy-list key cannot hide Resume to the left.
         Row(Modifier.horizontalScroll(rememberScrollState())
@@ -407,14 +433,6 @@ private fun CatchUpRow(model: AppModel, home: DisplayHome, book: DisplayBook, mo
             for (card in cards) key(card.kind) {
                 val focus = rememberInteraction()
                 val ink = if (focus.focused) c.textOnPrimary else c.text1
-                val icon = when (card.kind) {
-                    "cast" -> WpIcons.users
-                    "quiz", "resume" -> WpIcons.sparkles
-                    "notes" -> WpIcons.notebookPen
-                    SavedStudy.Explanation.name, SavedStudy.Recap.name -> WpIcons.bookmark
-                    "cards" -> WpIcons.circleCheck
-                    else -> WpIcons.history
-                }
                 val destination = if (card === target) Modifier.focusRequester(previous) else Modifier
                 Row(destination.wpTap(focus, {
                     card.open()
@@ -424,8 +442,47 @@ private fun CatchUpRow(model: AppModel, home: DisplayHome, book: DisplayBook, mo
                     .height(if (tv) 82.dp else 48.dp).padding(horizontal = if (tv) 30.dp else 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 9.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    WpIconView(icon, if (tv) 30f else 18f, ink)
+                    WpIconView(card.icon, if (tv) 30f else 18f, ink)
                     WpText(card.title, if (tv) 27f else 14f, ink, weight = FontWeight.Medium, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** At most four entries. Let labels grow while keeping every destination in the vertical reading order. */
+@Composable
+private fun StudyShortcuts(cards: List<CatchUpCard>, modifier: Modifier) {
+    val c = wp.colors
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val columns = when {
+            maxWidth >= (cards.size * 192 * scale).dp -> cards.size
+            maxWidth >= (336 * scale).dp -> 2
+            else -> 1
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (line in cards.chunked(columns)) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (card in line) key(card.kind) {
+                        val focus = rememberInteraction()
+                        val ink = if (focus.focused) c.textOnPrimary else c.text1
+                        Row(Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp)
+                            .wpTap(focus, card.open).clip(RoundedCornerShape(16.dp))
+                            .background(when {
+                                focus.focused -> c.primary
+                                focus.hovered -> c.control
+                                else -> c.fill2
+                            }).padding(horizontal = 12.dp, vertical = 11.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            WpIconView(card.icon, 18f, if (focus.focused) ink else if (card.saved == null) c.position else c.text2)
+                            WpText(card.title, 14f, ink, Modifier.weight(1f), weight = FontWeight.SemiBold, lineHeight = 1.28f)
+                            if (line.size == 1 || this@BoxWithConstraints.maxWidth > (columns * 216 * scale).dp) {
+                                WpIconView(WpIcons.chevronRight, 14f, if (focus.focused) ink else c.text3)
+                            }
+                        }
+                    }
                 }
             }
         }

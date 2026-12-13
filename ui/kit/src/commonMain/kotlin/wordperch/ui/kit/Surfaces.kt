@@ -239,6 +239,7 @@ fun WpProgressLine(
     gap: Float? = null,
     size: Float? = null,
     color: Color? = null,
+    maxLines: Int = 1,
 ) {
     val (t, g, z) = when (wp.device) {
         wordperch.ui.tokens.Device.TV -> Triple(280f, 20f, 26f)
@@ -250,6 +251,6 @@ fun WpProgressLine(
         Box(Modifier.width((track ?: t).dp).height(height).clip(RoundedCornerShape(3.dp)).background(wp.colors.trackOnArt)) {
             Box(Modifier.fillMaxWidth(value.coerceIn(0f, 1f)).height(height).clip(RoundedCornerShape(3.dp)).background(wp.colors.position))
         }
-        WpText(caption, size ?: z, color ?: wp.colors.textOnArt, weight = if (wp.isTv && size == null) FontWeight.Medium else FontWeight.Normal, maxLines = 1)
+        WpText(caption, size ?: z, color ?: wp.colors.textOnArt, weight = if (wp.isTv && size == null) FontWeight.Medium else FontWeight.Normal, maxLines = maxLines)
     }
 }

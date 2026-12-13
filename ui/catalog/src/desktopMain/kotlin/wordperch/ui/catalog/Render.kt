@@ -138,6 +138,8 @@ private val shots = listOf(
     Shot("note-review", clicks = listOf("Review notes")) { it.tab("notebook") },
     Shot("cards-home"),
     Shot("saved-study", clicks = listOf("Saved explanation")),
+    Shot("study-home"),
+    Shot("study-home-large"),
     Shot("saved-passage", clicks = listOf("Saved explanation", "Question")),
     Shot("cards-due") { it.tab("notebook") },
     Shot("cards-prompt", clicks = listOf("1 card due")),
@@ -339,7 +341,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
     override val store = MemoryStore().also {
         it.put("server", "https://books.example.com")
         it.put("welcomed", "1")
-        if (preview == "account-leave-large") it.put("a11y.motion", "on")
+        if (preview in setOf("account-leave-large", "study-home-large")) it.put("a11y.motion", "on")
         if (server.noteConflict) {
             val edit = wordperch.client.WaitingNote("change", "75", "parallel",
                 body = "He knows someone is there just by the sound. A small detail that changes the tension in the room.",
@@ -371,6 +373,9 @@ fun main(args: Array<String>) {
     )
     fun serverFor(shot: Shot) = FakeServer(
         when {
+            shot.key.startsWith("study-home") -> fixture.copy(notes = fixture.notes +
+                FixtureNote("saved-recap", fixture.current, fixture.book(fixture.current).title, "Chapter 7",
+                    "Paul recognizes the sound of a familiar step.\n\n#recap"))
             shot.key.startsWith("xray-") -> sample.copy(readerText = listOf("Mara left the old iron key with Jory by the river."))
             shot.key.startsWith("word-") -> sample.copy(readerText = listOf("The lantern hung above the door."))
             shot.key.startsWith("highlight-plan-") -> sample
@@ -384,8 +389,10 @@ fun main(args: Array<String>) {
         companionFixture = shot.key.takeIf { it.startsWith("companion-") },
         activityFixture = shot.key == "activity",
         guideFixture = shot.key.takeIf { it in setOf("model-advice", "model-quality", "model-pin", "model-missing", "model-next-ask") },
-        savedStudy = shot.key in setOf("saved-study", "saved-passage"),
-        sampleCards = shot.key.startsWith("cards-"), noteConflict = shot.key in setOf("note-conflict", "note-later"))
+        savedStudy = shot.key in setOf("saved-study", "saved-passage") || shot.key.startsWith("study-home"),
+        resumeStudy = shot.key.startsWith("study-home"),
+        sampleCards = shot.key.startsWith("cards-") || shot.key.startsWith("study-home"),
+        noteConflict = shot.key in setOf("note-conflict", "note-later"))
     // The live review: only the shots asked for, in every frame including phone landscape and the web.
     if (System.getenv("WP_LIVE") != null) {
         // Explicit portrait captures exercise the narrow split view without expanding every parity run.
@@ -424,7 +431,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             val scope = androidx.compose.runtime.rememberCoroutineScope()
             val model = androidx.compose.runtime.remember { make(scope).also { made = it } }
             androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalSafeInsets provides safeArea(size)) {
-                if (shot.key == "account-leave-large") {
+                if (shot.key in setOf("account-leave-large", "study-home-large")) {
                     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(1f, 1.35f)) {
                         PreviewApp(model)
                     }
@@ -786,6 +793,21 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 visible("Decide later")
             }
             "note-later" -> visible("Compare note edits")
+            "study-home", "study-home-large" -> {
+                for (label in listOf("Resume quiz", "1 card due", "Saved explanation", "Saved recap")) {
+                    val node = onAllNodes(androidx.compose.ui.test.hasText(label, substring = true)).onFirst()
+                    node.assertExists()
+                    if (!model.isTv) {
+                        val item = node.fetchSemanticsNode()
+                        val x = item.positionInRoot.x
+                        check(x >= 0 && x + item.size.width <= onRoot().fetchSemanticsNode().boundsInRoot.right) {
+                            "$label would need a horizontal swipe"
+                        }
+                        if (item.boundsInRoot.height == 0f) node.performScrollTo()
+                        node.assertIsDisplayed()
+                    }
+                }
+            }
             "account-leave", "account-leave-large" -> {
                 visible("Before you sign out")
                 visible("Sign out of WordPerch")

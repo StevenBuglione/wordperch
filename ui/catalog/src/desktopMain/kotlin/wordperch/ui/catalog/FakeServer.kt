@@ -90,6 +90,7 @@ class FakeServer(
     private val shortQuiz: Boolean = false,
     private val sampleCards: Boolean = false,
     private val savedStudy: Boolean = false,
+    private val resumeStudy: Boolean = false,
     private val companionFixture: String? = null,
     private val activityFixture: Boolean = false,
     private val guideFixture: String? = null,
@@ -143,6 +144,12 @@ class FakeServer(
             if (sampleCards && n.id == "n3") {
                 put("body", "What tells Paul that someone has entered the room?\n\nHe hears the door open behind him.\n\n#flashcard")
                 put("review", json.encodeToJsonElement(CardReview.serializer(), review))
+            }
+            if (resumeStudy && n.id == "saved-recap") {
+                put("kind", "note")
+                put("href", "c7.xhtml#0")
+                put("quote", "Behind him the door opened.")
+                put("revision", 1)
             }
             fixture.books.firstOrNull { it.title == n.bookTitle }?.let { put("bookId", it.id) }
         }
@@ -216,7 +223,12 @@ class FakeServer(
     private val chapterText get() = fixture.readerText
     private fun current() = fixture.book(fixture.current)
 
-    private val study = StudyFixture()
+    private val study = StudyFixture().apply {
+        if (resumeStudy) {
+            reply(StudyRequest("quiz"))
+            reply(StudyRequest("grade", index = 0, picks = listOf(1)))
+        }
+    }
     private val planned = java.util.concurrent.ConcurrentHashMap<String, StudyRequest>()
     private val completed = java.util.concurrent.ConcurrentHashMap<String, StudyPage>()
     private val waiting = java.util.concurrent.atomic.AtomicInteger()

@@ -158,6 +158,29 @@ Use the packaged builds and [commands](implementation.md#verification). Keep acc
 
 December 13 fixture review used production Kotlin/Wasm on loopback HTTP in Chromium 156 on Linux. A second session reopened a saved explanation after disconnect, followed its highlighted passage, reopened a recap and continued the original quiz. Finishing elsewhere made the stale shortcut return a conflict without another model call. The Compose catalog caught TV focus selecting the first row instead of the requested note. The corrected check verifies the detail heading in all five frames and the focused row on TV. These tests used simulated input and accounts. Physical paired hardware remains outstanding.
 
+### Saved study on Home
+
+Build the Kotlin server and production browser bundle with `./gradlew :services:server:distZip :apps:web-kmp:verifyWebDistribution`. Use a JDK and Python 3. Browser checks need Playwright and the corresponding browser binaries. For native checks use a Mac with Xcode, the selected simulator runtime and XcodeGen. Run on a disposable checkout because XcodeGen generates the local project.
+
+```sh
+python3 -I tests/integration/study_home.py --screens "$(mktemp -d)"
+python3 -I tests/integration/study_home.py --webkit --screens "$(mktemp -d)"
+results=$(mktemp -d)
+python3 -I tests/integration/apple_study.py --device phone --results "$results/phone.xcresult"
+python3 -I tests/integration/apple_study.py --device pad --results "$results/pad.xcresult"
+```
+
+The [shared fixture](../../../tests/integration/study_home.py) runs a temporary server on loopback with a generated chapter. A second session sees a partly graded source quiz and three linked notes. Check for saved shortcuts without sideways scrolling across portrait, landscape and larger displays. Use vertical scrolling when necessary. Open the saved recap and explanation and verify the selected heading. The [native walkthrough](../../../tests/integration/apple_study.py) creates and removes a simulator for each run. Check the pending question, follow a citation into the middle of the chapter, return to the same note and relaunch into the same round. Compare grades, note anchors, reading position and usage before and after. Inspect the XCTest attachments for the actual highlighted passage.
+
+If the check fails, keep its synthetic captures, fix the navigation and rerun with a fresh results path. Reverting this layout requires no data migration. Keep the [paired TV checks](#paired-android-tv-study) separate and repeat on physical hardware before marking device qualification complete.
+
+December 13, 2026 review used the 0.1.0 beta and synthetic readers over isolated HTTP. No personal account or model endpoint was configured.
+
+- Production Kotlin/Wasm in Chromium 156 and WebKit 27.2 on Linux passed at widths 320, 402, 874, 834, 1194 and 1440. Separate touch phone, touch tablet and mouse contexts opened both saved answers. All four actions fit across the screen with at least 44 pixels of height. The shortest phone needed a vertical scroll. The comparison test also rejected a stale quiz after another session completed it.
+- Nine Compose frames covered Home, large text with reduced motion, Notes and the citation. The first pass wrapped the quiz count at standard size and clipped the reading action at 135%. The revised layout keeps the count with the action and uses a labeled information button for Details when space is tight.
+- Android 36 debug emulators on x86_64 used an ADB reverse connection. The phone opened both answers, followed the highlighted passage, returned to the note, resumed question four of five after restart and rotated to landscape. The paired TV opened the correct paragraph, restored remote focus and handled a completed quiz and an edited note. TV positions the paragraph at the top of the page without the touch reader's text highlight.
+- The iPhone 17 and 11-inch iPad Pro simulators used iOS 26.5 with Xcode 26.6 and simulated taps. Both returned from the citation to the selected answer and restored the pending question after termination. Simulators and desktop WebKit do not establish physical Safari, VoiceOver, TalkBack or remote behavior.
+
 ### Study narration
 
 On a completed recap or explanation, listen to the displayed text. An AI-selected detail uses the full supporting quote. Only a user action starts or restarts playback. Following a citation, editing the answer settings, choosing another section or taking a quiz must stop the old speech. Returning through a verified study session restores only the listening position and pace. Expired answers still require an explicit new request.
