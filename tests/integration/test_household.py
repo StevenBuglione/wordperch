@@ -718,6 +718,34 @@ esac
             with self.assertRaisesRegex(RuntimeError, "not found"):
                 helper["main"]("status", "fixture", 201, "0.1.0", config)
 
+    def test_only_a_failed_unlocked_app_lookup_retries_once(self):
+        helper = runpy.run_path(str(ROOT / "tools/release/ios-device.py"))
+        attempts = []
+
+        def reconnect(command, **kwargs):
+            path = Path(command[command.index("--json-output") + 1])
+            attempts.append(path)
+            if len(attempts) == 1:
+                path.write_text('{"result":{"apps":[]}}')
+                return subprocess.CompletedProcess(command, 1, b"", b"lost connection")
+            self.assertNotEqual(path, attempts[0])
+            app = dict(bundleIdentifier="com.wordperch.app", bundleVersion="207", version="0.1.0")
+            path.write_text(json.dumps(dict(result=dict(apps=[app]))))
+            return subprocess.CompletedProcess(command, 0)
+
+        with patch("subprocess.run", side_effect=reconnect) as run, patch("time.sleep") as sleep:
+            self.assertEqual((207, "0.1.0"), helper["current"]("paired"))
+            self.assertEqual(2, run.call_count)
+            sleep.assert_called_once_with(2)
+        for action, error, count in [(("info", "apps"), b"unreachable", 2),
+                                     (("info", "apps"), b"Device locked", 1),
+                                     (("install", "app"), b"lost connection", 1)]:
+            with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 1, b"", error)) as run, \
+                 patch("time.sleep") as sleep, self.assertRaises(RuntimeError):
+                helper["device"]("device", *action, "--device", "paired")
+            self.assertEqual(count, run.call_count)
+            self.assertEqual(count - 1, sleep.call_count)
+
     def test_remote_phone_errors_show_recovery_without_private_commands(self):
         helper = runpy.run_path(str(ROOT / "tools/release/ios-device.py"))
         remote = helper["remote_main"]

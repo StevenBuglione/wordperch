@@ -20,16 +20,21 @@ def require(ok, message):
         raise DeviceError(message)
 
 
-def device(*args):
+def device(*args, retry=True):
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "result.json"
         result = subprocess.run(["xcrun", "devicectl", *args, "--json-output", str(path), "--timeout", "90"],
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=105)
-        if result.returncode:
-            locked = re.search(rb"\blocked\b", result.stdout + result.stderr, re.I)
-            reason = "Unlock the iPhone." if locked else "Check pairing, reachability and Developer Mode."
-            raise DeviceError("iPhone " + " ".join(args[:3]) + " failed. " + reason)
-        return json.loads(path.read_text())["result"]
+        if result.returncode == 0:
+            return json.loads(path.read_text())["result"]
+    locked = re.search(rb"\blocked\b", result.stdout + result.stderr, re.I)
+    # CoreDevice can lose its connection between listing the phone and reading
+    # the installed build. Only retry that read, never an install or a locked phone.
+    if retry and not locked and args[:3] == ("device", "info", "apps"):
+        time.sleep(2)
+        return device(*args, retry=False)
+    reason = "Unlock the iPhone." if locked else "Check pairing, reachability and Developer Mode."
+    raise DeviceError("iPhone " + " ".join(args[:3]) + " failed. " + reason)
 
 
 def verify_reader_binary(app, info):

@@ -45,7 +45,7 @@ The command serializes maintenance, chooses the next private build number and re
 
 The optional iPhone status check asks the paired Mac to read the installed version. It never builds, signs or installs anything. It returns a failure for a mismatch, a missing app or a phone it cannot verify within a minute. The usual maintenance exit code 75 still takes priority. If the phone is ahead of the server, investigate the difference before attempting another update.
 
-If the Mac could not read the installed version, reconnect or unlock the paired phone and repeat `status --iphone`. A failed check can mean the Mac lost contact after a successful installation. The Mac reports a short recovery message and keeps its command arguments and signing paths out of the release log. Only use `push-iphone` when the server is already current and the phone is behind.
+If the installed app lookup fails without a lock warning, the Mac waits two seconds and retries the lookup once. It never repeats an installation automatically. If the check still fails, reconnect or unlock the paired phone and repeat `status --iphone`. A failed check can mean the Mac lost contact after a successful installation. The Mac reports a short recovery message and keeps its command arguments and signing paths out of the release log. Only use `push-iphone` when the server is already current and the phone is behind.
 
 ### Browser checks
 
