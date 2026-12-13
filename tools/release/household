@@ -349,7 +349,7 @@ def iphone(number, *, install=False, status_only=False):
 
     def remote(action):
         # Send device configuration via standard input so it stays out of the process list.
-        source = helper + f"\nmain({action!r}, {commit!r}, {number}, {version!r}, {config!r})\n"
+        source = helper + f"\nremote_main({action!r}, {commit!r}, {number}, {version!r}, {config!r})\n"
         try:
             result = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", config["mac"],
                                      "python3 -"], input=source, text=True, timeout=60 if status_only else 3060)

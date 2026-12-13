@@ -6,13 +6,18 @@ import os
 import time
 from pathlib import Path
 import plistlib
+import re
 import subprocess
 import tempfile
 
 
+class DeviceError(RuntimeError):
+    """A diagnostic safe to show on the release host."""
+
+
 def require(ok, message):
     if not ok:
-        raise RuntimeError(message)
+        raise DeviceError(message)
 
 
 def device(*args):
@@ -21,9 +26,9 @@ def device(*args):
         result = subprocess.run(["xcrun", "devicectl", *args, "--json-output", str(path), "--timeout", "90"],
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=105)
         if result.returncode:
-            locked = b"locked" in (result.stdout + result.stderr).lower()
+            locked = re.search(rb"\blocked\b", result.stdout + result.stderr, re.I)
             reason = "Unlock the iPhone." if locked else "Check pairing, reachability and Developer Mode."
-            raise RuntimeError("iPhone " + " ".join(args[:3]) + " failed. " + reason)
+            raise DeviceError("iPhone " + " ".join(args[:3]) + " failed. " + reason)
         return json.loads(path.read_text())["result"]
 
 
@@ -143,3 +148,15 @@ def main(action, commit, number, version, config):
     print("Verified signed iPhone archive", number, flush=True)
     if action == "install":
         install(app, number, version, config["udid"])
+
+
+def remote_main(*args):
+    """Preserve the retry signal (SystemExit 42). Never echo commands or signing paths over SSH."""
+    try:
+        main(*args)
+    except DeviceError as error:
+        raise SystemExit(str(error)) from None
+    except subprocess.TimeoutExpired:
+        raise SystemExit("Mac device check timed out. Verify the installed build before retrying.") from None
+    except Exception:
+        raise SystemExit("Mac could not verify the archive or device. Check Xcode and the signing session.") from None

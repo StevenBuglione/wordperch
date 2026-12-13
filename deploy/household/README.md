@@ -45,6 +45,8 @@ The command serializes maintenance, chooses the next private build number and re
 
 The optional iPhone status check asks the paired Mac to read the installed version. It never builds, signs or installs anything. It returns a failure for a mismatch, a missing app or a phone it cannot verify within a minute. The usual maintenance exit code 75 still takes priority. If the phone is ahead of the server, investigate the difference before attempting another update.
 
+If the Mac could not read the installed version, reconnect or unlock the paired phone and repeat `status --iphone`. A failed check can mean the Mac lost contact after a successful installation. The Mac reports a short recovery message and keeps its command arguments and signing paths out of the release log. Only use `push-iphone` when the server is already current and the phone is behind.
+
 ### Browser checks
 
 Before staging a new package the updater tests first paint, graphics failure, recovery and retry in Chromium. To include the WebKit check for iPhone, place the Playwright browser directory matching the release Python environment at `~/wordperch-stable/playwright-browsers`. A link to a pinned installation works. Other hosts can set `PLAYWRIGHT_BROWSERS_PATH` instead. The private directory takes precedence. A broken link or a failed configured check stops the build. Without either path the command reports the skipped WebKit check. The tests use a synthetic origin and require no reading account. A WebKit pass still needs separate confirmation in Safari on iOS.

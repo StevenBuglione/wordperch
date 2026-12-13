@@ -718,6 +718,23 @@ esac
             with self.assertRaisesRegex(RuntimeError, "not found"):
                 helper["main"]("status", "fixture", 201, "0.1.0", config)
 
+    def test_remote_phone_errors_show_recovery_without_private_commands(self):
+        helper = runpy.run_path(str(ROOT / "tools/release/ios-device.py"))
+        remote = helper["remote_main"]
+        for detail, reason in [(b"Device locked", "Unlock"), (b"Connection blocked", "pairing")]:
+            with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 1, b"private", detail)), \
+                 self.assertRaises(SystemExit) as failure:
+                remote("status", "fixture", 201, "0.1.0", {"udid": "private"})
+            self.assertIn(reason, str(failure.exception))
+            self.assertNotIn("private", str(failure.exception))
+        for error, reason in [(subprocess.TimeoutExpired("private", 5), "timed out"),
+                              (subprocess.CalledProcessError(1, ["private"]), "Xcode"),
+                              (RuntimeError("private"), "Xcode"), (SystemExit(42), "42")]:
+            with patch.dict(remote.__globals__, main=Mock(side_effect=error)), self.assertRaises(SystemExit) as failure:
+                remote()
+            self.assertIn(reason, str(failure.exception))
+            self.assertNotIn("private", str(failure.exception))
+
     def test_phone_status_never_falls_back_to_signing_or_installing(self):
         sha = "a" * 40
         self.h["stage"](202, sha, self.root / "server", self.root / "web", self.root / "app.apk")
@@ -728,7 +745,7 @@ esac
             with self.assertRaisesRegex(RuntimeError, "verify"):
                 self.h["iphone"](202, status_only=True)
             remote.assert_called_once()
-            self.assertIn("main('status',", remote.call_args.kwargs["input"])
+            self.assertIn("remote_main('status',", remote.call_args.kwargs["input"])
             self.assertNotIn(config["udid"], str(remote.call_args.args))
             self.assertEqual(remote.call_args.kwargs["timeout"], 60)
             remote.side_effect = subprocess.TimeoutExpired("ssh", 60)
@@ -746,8 +763,8 @@ esac
                 patch("subprocess.run", side_effect=[subprocess.CompletedProcess([], code)
                                                      for code in (42, 0)]) as remote:
             self.h["iphone"](202, install=True)
-            self.assertIn("main('check',", remote.call_args_list[0].kwargs["input"])
-            self.assertIn("main('current',", remote.call_args_list[1].kwargs["input"])
+            self.assertIn("remote_main('check',", remote.call_args_list[0].kwargs["input"])
+            self.assertIn("remote_main('current',", remote.call_args_list[1].kwargs["input"])
 
     def test_phone_only_retry_archives_the_active_commit_after_checkout_changes(self):
         from subprocess import CompletedProcess
