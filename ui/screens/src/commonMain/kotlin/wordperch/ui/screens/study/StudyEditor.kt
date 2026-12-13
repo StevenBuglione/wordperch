@@ -1,11 +1,14 @@
 package wordperch.ui.screens.study
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -20,11 +23,14 @@ import wordperch.ui.screens.shortTyping
 internal class StudyEditor(
     private val initial: String, private val format: MutableState<String>,
     val front: TextFieldState, val back: TextFieldState,
+    private val keepSaved: MutableState<Boolean>,
 ) {
     var mode: StudyForm
         get() = StudyForm.valueOf(format.value)
         set(value) { format.value = value.name }
-    val draft get() = StudyDraft(mode, front.text.toString(), back.text.toString())
+    val saved = studyDraft(initial).saved
+    var keep by keepSaved
+    val draft get() = StudyDraft(mode, front.text.toString(), back.text.toString(), saved?.takeIf { keep && mode == StudyForm.Note })
     val dirty get() = draft.let {
         it.body.trim() != initial.trim() && (it.front.isNotBlank() || it.back.isNotBlank() || initial.isNotBlank())
     }
@@ -36,7 +42,8 @@ internal fun rememberStudyEditor(initial: String): StudyEditor {
     val format = rememberSaveable(initial) { mutableStateOf(original.mode.name) }
     val front = rememberTextFieldState(original.front)
     val back = rememberTextFieldState(original.back)
-    return remember(initial, format, front, back) { StudyEditor(initial, format, front, back) }
+    val keep = rememberSaveable(initial) { mutableStateOf(true) }
+    return remember(initial, format, front, back, keep) { StudyEditor(initial, format, front, back, keep) }
 }
 
 /** The notebook and a passage sheet render exactly the same catalog and preserve both inputs. */
@@ -80,7 +87,16 @@ internal fun StudyFields(
         WpField(state, field.label, Modifier.fillMaxWidth().focusRequester(if (lower) last else first)
             .onFocusChanged { if (it.hasFocus) second = lower }, icon = null, lines = if (mode == StudyForm.Note) 7 else 4, textSize = 18f, autoFocus = autoFocus && !lower)
     }
-    val hint = noteSuggestion(text.text.toString(), text.selection.end, people, tags)
+    val topics = tags.filterNot { it in studyMarkers }
+    val hint = noteSuggestion(text.text.toString(), text.selection.end, people, topics)
+    if (mode == StudyForm.Note && editor.saved != null) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(editor.keep, role = Role.Switch, onValueChange = { editor.keep = it }),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            WpText("Keep as saved ${editor.saved.tag}", 16f, c.text1, Modifier.weight(1f))
+            WpSwitch(editor.keep)
+        }
+    }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (hint != null) hint.choices.forEach { choice ->
             WpChip(choice, false, {
@@ -90,7 +106,7 @@ internal fun StudyFields(
                 }
                 runCatching { typing.requestFocus() }
             })
-        } else if (StudyField.Tags in slots) tags.filterNot { it in noteTags(typed) || it in studyMarkers }.take(5).forEach { tag ->
+        } else if (StudyField.Tags in slots) topics.filterNot { it in noteTags(typed) }.take(5).forEach { tag ->
             WpChip("#$tag", false, { text.setTextAndPlaceCursorAtEnd((text.text.toString().trimEnd() + " #$tag").trimStart()) })
         }
     }

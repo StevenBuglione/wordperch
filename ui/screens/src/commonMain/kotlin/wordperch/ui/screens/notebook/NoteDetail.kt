@@ -95,8 +95,10 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
     val still = wp.reduceMotion
 
     val pad = if (tv) 42.dp else if (split) 30.dp else 20.dp
-    val links = remember(n, index, model.style.value.connections) {
-        if (model.style.value.connections) index.related(n) else emptyList()
+    val connections = model.style.value.connections
+    val exact = remember(n, index, connections) { if (connections) index.onPassage(n) else emptyList() }
+    val links = remember(n, index, connections) {
+        if (connections) index.related(n, exact) else emptyList()
     }
     val metaSize = 14f * k
     val compact = LocalShortPhone.current
@@ -187,7 +189,7 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
                         WpText(it, 19f * k, c.text2, book = true, italic = true, lineHeight = 1.45f)
                     }
                 }
-                val labels = noteTags(n.body).filterNot { "#$it" == saved.mode.marker }
+                val labels = noteTags(n.body).filterNot { it == saved.mode.marker?.tag }
                 if (labels.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     labels.forEach { tag -> WpChip("#$tag", false, { onTag(tag) }) }
                 }
@@ -199,6 +201,14 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
                         WpButton(if (question != null) "Ask this question" else "Ask",
                             { model.ask(question, book, n.bookTitle) },
                             kind = ButtonKind.SECONDARY, icon = WpIcons.sparkles, compact = true)
+                    }
+                }
+                if (exact.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WpText("On this passage", 16f * k, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+                        exact.forEach { other ->
+                            key(other.id) { PassageLink(other, k) { related(other) } }
+                        }
                     }
                 }
                 if (book != null && !tv) {
@@ -228,5 +238,36 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PassageLink(other: DisplayNote, k: Float, open: () -> Unit) {
+    val c = wp.colors
+    val i = rememberInteraction()
+    val ink = if (i.focused) c.textOnPrimary else c.text1
+    val label = other.savedStudy?.shortcut ?: when (studyDraft(other.body).mode) {
+        StudyForm.Note -> other.category.one
+        StudyForm.Card -> StudyForm.Card.label
+        StudyForm.Reflection -> StudyForm.Reflection.label
+    }
+    Row(Modifier.fillMaxWidth().wpTap(i, open)
+        .background(when {
+            i.focused -> c.primary
+            i.hovered -> c.fill2
+            else -> c.fill1
+        }, RoundedCornerShape(16.dp))
+        .padding(horizontal = (15 * k).dp, vertical = (12 * k).dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        WpIconView(other.category.icon, 19f * k, ink)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            WpText(label, 15f * k, ink, weight = FontWeight.SemiBold)
+            if (other.kind != "highlight") {
+                WpText(other.headline, 17f * k, if (i.focused) ink else c.text2,
+                    book = true, maxLines = 2, lineHeight = 1.28f)
+            }
+        }
+        WpIconView(WpIcons.chevronRight, 18f * k, ink)
     }
 }

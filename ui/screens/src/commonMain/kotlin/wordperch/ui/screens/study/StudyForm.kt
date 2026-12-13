@@ -1,5 +1,7 @@
 package wordperch.ui.screens.study
 
+import wordperch.study.StudyMarker
+
 /** OpenUI Entry forms use a closed set of native field bindings. Names, actions, validation,
  * IME handling and accessibility remain native. A stale or unknown form cannot replace the editor. */
 internal enum class StudyField(val label: String) {
@@ -7,11 +9,12 @@ internal enum class StudyField(val label: String) {
     Question("What do you want to remember?"), Answer("Write the answer"), Tags("Tags"),
 }
 
-internal enum class StudyForm(val key: String, val label: String, val marker: String?) {
-    Note("note", "Note", null), Reflection("reflection", "Reflection", "#reflection"), Card("card", "Flashcard", "#flashcard"),
+internal enum class StudyForm(val key: String, val label: String, val marker: StudyMarker?) {
+    Note("note", "Note", null), Reflection("reflection", "Reflection", StudyMarker.Reflection),
+    Card("card", "Flashcard", StudyMarker.Flashcard),
 }
 
-internal val studyMarkers = StudyForm.entries.mapNotNull { it.marker?.removePrefix("#") }.toSet()
+internal val studyMarkers = StudyMarker.entries.map { it.tag }.toSet()
 
 internal val defaultForms = mapOf(
     StudyForm.Note to listOf(StudyField.Thought, StudyField.Tags),
@@ -33,20 +36,30 @@ internal fun studyForms(wire: Map<String, List<String>>): Map<StudyForm, List<St
 }
 
 /** Portable plain text, searchable by tag and readable by older clients and exports. */
-internal data class StudyDraft(val mode: StudyForm, val front: String, val back: String = "") {
+internal data class StudyDraft(
+    val mode: StudyForm, val front: String, val back: String = "", val saved: StudyMarker? = null,
+) {
     val body: String get() {
-        val marker = mode.marker ?: return front
+        val marker = mode.marker
+        if (marker == null) {
+            if (saved == null || front.isBlank() || front.endsWith(saved.suffix)) return front
+            return front + saved.suffix
+        }
         // Use a Markdown divider for a multi-paragraph prompt, where a blank line is ambiguous.
         val divider = if ("\n\n" in front.trim()) "\n\n---\n\n" else "\n\n"
-        return front.trim() + divider + back.trim() + "\n\n" + marker
+        return front.trim() + divider + back.trim() + marker.suffix
     }
     val complete: Boolean get() = mode == StudyForm.Note || (front.isNotBlank() && back.isNotBlank())
 }
 
 internal fun studyDraft(body: String): StudyDraft {
     val plain = StudyDraft(StudyForm.Note, body)
-    val mode = StudyForm.entries.firstOrNull { it.marker != null && body.endsWith("\n\n" + it.marker) } ?: return plain
-    val text = body.substringBeforeLast("\n\n")
+    val marker = StudyMarker.of(body) ?: return plain
+    val text = body.removeSuffix(marker.suffix)
+    if (marker == StudyMarker.Explanation || marker == StudyMarker.Recap) {
+        return if (text.isBlank()) plain else StudyDraft(StudyForm.Note, text, saved = marker)
+    }
+    val mode = StudyForm.entries.first { it.marker == marker }
     val fields = text.split(if ("\n\n---\n\n" in text) "\n\n---\n\n" else "\n\n", limit = 2)
     if (fields.size != 2 || fields.any { it.isBlank() }) return plain
     return StudyDraft(mode, fields[0], fields[1])

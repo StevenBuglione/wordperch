@@ -73,6 +73,8 @@ class Remote:
                        for n in e.iter("node") if n.get("text")]
             if check(texts) and (focus is None or any(s.startswith(focus) for s in focused)):
                 return texts
+        if self.screens and label.startswith("linked-"):
+            (self.screens / (label + "-failure.png")).write_bytes(self.adb("exec-out", "screencap", "-p"))
         raise AssertionError(f"TV did not reach {label}" + (f" with focus on {focus}" if focus else ""))
 
     def screen(self, name, *visible, absent=None, detail=None, focus=None, first_paragraph=None):
@@ -159,6 +161,17 @@ def study(tv, folder, wp, reader, book, started):
     tv.screen("explanation", "#explanation", detail=EXPLANATION)
     tv.press("right", "down", "down")
     tv.screen("read-action", detail=EXPLANATION, focus="Read passage")
+    tv.press("down")
+    tv.screen("linked-recap", "On this passage", focus="Saved recap")
+    tv.press("center")
+    tv.screen("linked-recap-open", "#recap", detail=RECAP)
+    # The second row sits across from the tag, one step closer to the action.
+    tv.press("right", "down", "down")
+    tv.screen("linked-explanation", "On this passage", focus="Saved explanation")
+    tv.press("center")
+    tv.screen("linked-explanation-open", "#explanation", detail=EXPLANATION)
+    tv.press("right", "down", "down")
+    tv.screen("linked-read", detail=EXPLANATION, focus="Read passage")
     tv.press("center")
     tv.screen("passage", "Select for controls", first_paragraph=STORY)
     tv.press("back")

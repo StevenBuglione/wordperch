@@ -124,6 +124,8 @@ class PreparedStudyTest {
         assertEquals(paragraph.text + "\n\n#explanation", entries.single { it.id == note }.body)
         assertTrue(entries.single { it.id == card }.review!!.due)
         assertEquals(3, entries.size)
+        val suggestions = library.noteSuggestions(reader, null).suggestions
+        assertTrue(suggestions.none { it.note.id in setOf(note, card) || it.other?.id in setOf(note, card) })
         val second = prepare()
         run(second).complete()
         assertEquals(note, save(input.copy(operationId = second.operationId)).noteId)

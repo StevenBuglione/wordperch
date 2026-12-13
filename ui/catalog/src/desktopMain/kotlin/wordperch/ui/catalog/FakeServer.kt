@@ -126,13 +126,15 @@ class FakeServer(
         buildJsonObject {
             if (n.id == "n3") {
                 put("kind", "note")
-                put("href", "c7.xhtml")
+                put("href", if (savedStudy) "c7.xhtml#0" else "c7.xhtml")
+                if (savedStudy) put("revision", 1)
                 put("quote", if (notePlan) sampleSource.quote else "Behind him the door opened.")
             }
             put("id", n.id); put("title", n.title); put("bookTitle", n.bookTitle); put("chapter", n.chapter)
             put("body", n.body); put("createdAt", 1_765_000_000L - i)
             if (savedStudy && n.id == "n4") {
                 put("kind", "note")
+                put("chapter", "Chapter 7")
                 put("href", "c7.xhtml#0")
                 put("quote", "Behind him the door opened.")
                 put("revision", 2)

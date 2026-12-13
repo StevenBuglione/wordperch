@@ -25,11 +25,11 @@ internal fun saveStudyParagraph(
         if (existing.first.bookId != book || existing.second != edition) staleStudy()
         return SavedParagraph(previous)
     }
-    val tag = if (page.mode == "explain") "#explanation" else "#recap"
+    val marker = if (page.mode == "explain") StudyMarker.Explanation else StudyMarker.Recap
     val body = if (selection.format == "card") {
         val quote = source.quote.replace(Regex("\\s+"), " ").take(150).trimEnd().dropLastWhile { it.isHighSurrogate() }
-        "What does this passage mean?\n“$quote”\n\n${block.text}\n\n#flashcard"
-    } else "${block.text}\n\n$tag"
+        "What does this passage mean?\n“$quote”\n\n${block.text}" + StudyMarker.Flashcard.suffix
+    } else block.text + marker.suffix
     // A regenerated or reopened result with the same evidence should not clutter the notebook.
     val same = db.prepareStatement("""SELECT id FROM reader_note WHERE principal_id=? AND book_id=? AND edition_id=?
         AND href=? AND start_offset=? AND end_offset=? AND quote=? AND body=? AND placement IS NULL LIMIT 1""").use {

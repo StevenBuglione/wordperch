@@ -45,11 +45,18 @@ class NoteSuggestionsTest {
     }
 
     @Test
-    fun aCardOnTheSamePassageStaysSeparateFromItsSource() {
+    fun studyEntriesStaySeparateFromTheirSourceAndKeepTheirTerminalTags() {
         store().transaction { db ->
-            ReaderNoteStore.change(db, "ada", id(2), "Who waited?\n\nEdda\n\n#flashcard", 2000, expected = 1)
-            val found = NoteSuggestionStore.suggestions(db, "ada", null, 3000)
-            assertTrue(found.none { it.note.id == id(2) || it.other?.id == id(2) })
+            val old = NoteSuggestionStore.suggestions(db, "ada", null, 1500).first { it.kind == "merge" }
+            for ((i, tag) in listOf("explanation", "recap", "reflection", "flashcard").withIndex()) {
+                val body = "Who waited?\n\nEdda\n\n#$tag"
+                ReaderNoteStore.change(db, "ada", id(2), body, 2000L + i, expected = i + 1)
+                val found = NoteSuggestionStore.suggestions(db, "ada", null, 3000L + i)
+                assertTrue(found.none { it.note.id == id(2) || it.other?.id == id(2) })
+            }
+            assertEquals(listOf(old.id), NoteSuggestionStore.accept(db, "ada", listOf(old.id), null, 3100).stale)
+            ReaderNoteStore.change(db, "ada", id(2), "My #recap", 3200, expected = 5)
+            assertTrue(NoteSuggestionStore.suggestions(db, "ada", null, 3300).any { it.other?.id == id(2) })
         }
     }
 

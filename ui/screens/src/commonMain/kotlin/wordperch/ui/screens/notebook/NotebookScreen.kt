@@ -131,6 +131,7 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
     val focus = LocalFocusManager.current
     var previousFilter by rememberSaveable { mutableStateOf("") }
     val filter = "$query|$scope|$category|${style.noteOrder}"
+    var linkVisits by remember(filter) { mutableIntStateOf(0) }
     LaunchedEffect(filter) {
         if (previousFilter.isNotEmpty() && filter != previousFilter) list.scrollToItem(0)
         previousFilter = filter
@@ -144,6 +145,7 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
     fun jump(n: DisplayNote) {
         if (n !in visible) clear()
         selectedId = n.id
+        if (tv) linkVisits++
         expanded = true
         panel = ""
     }
@@ -310,9 +312,10 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
                 results(Modifier.weight(1f))
             }
         }
-        // Let the shortcut clear filters and select its note before remote focus follows the row.
-        LaunchedEffect(tv, filter, overlay, shortcut) {
-            if (tv && shortcut == null && !overlay && query.isEmpty() && !findActive) {
+        // A link replaces the focused detail. Move the remote to its new row, even within
+        // a search, without stealing focus when the reader is just moving down the list.
+        LaunchedEffect(tv, filter, overlay, shortcut, linkVisits) {
+            if (tv && shortcut == null && !overlay && (query.isEmpty() || linkVisits > 0) && !findActive) {
                 if (selected != null) {
                     val at = visible.indexOf(selected)
                     if (list.layoutInfo.visibleItemsInfo.none { it.index == at }) list.scrollToItem(at)

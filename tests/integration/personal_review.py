@@ -167,6 +167,17 @@ def reopen_saved_explanation(browser, wp, kept, folder):
         page.get_by_role("heading", name=title, exact=True).wait_for()
         page.get_by_text(kept["quote"], exact=True).first.wait_for()
         capture(page, folder, "saved-tablet")
+        # Follow the exact passage link both ways, without entering Explain again.
+        # The sample source is a card. Its preview must not give away the answer.
+        question = "Who has the iron key?"
+        source = page.get_by_role("button", name="Flashcard " + question, exact=True)
+        assert "Mara left it with Jory." not in source.inner_text()
+        source.tap(force=True)
+        page.get_by_role("heading", name=question, exact=True).wait_for()
+        capture(page, folder, "saved-source")
+        page.get_by_role("button", name="Saved explanation " + title, exact=True).tap(force=True)
+        page.get_by_role("heading", name=title, exact=True).wait_for()
+        assert not any("/intelligence/" in r.url or r.url.endswith("/ask") for r in writes)
         # Exercise the production Compose insets bridge, including the home indicator.
         devtools = context.new_cdp_session(page)
         devtools.send("Emulation.setSafeAreaInsetsOverride", {"insets": {"top": 54, "bottom": 34}})
@@ -406,6 +417,8 @@ def exercise_notes(browser, mode, folder, *, models=False):
             citation = plan["preview"]["sources"][0]
             assert kept["quote"] == passage and kept["body"].endswith("\n\n#explanation")
             assert kept["href"] == f"{citation['href']}#{citation.get('start', 0)}"
+            proposals = wp.request("notes/suggestions", session=reader)[0]
+            assert not proposals.get("suggestions")
             capture(page, folder, "saved")
             if models:
                 page.on("response", track)

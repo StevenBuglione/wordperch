@@ -3,6 +3,7 @@ package wordperch.server.library
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import wordperch.server.display.readingPosition
+import wordperch.study.StudyMarker
 import java.sql.Connection
 import java.util.UUID
 
@@ -193,11 +194,10 @@ internal object NoteSuggestionStore {
     }
 
     private fun candidates(db: Connection, principal: String, books: Set<String>?): List<Candidate> {
-        // A flashcard and its source note intentionally share an anchor. Merging them or appending
-        // tags after the form marker would corrupt the two sides of a card or reflection.
+        // Study entries intentionally share their source's anchor. Merging can consume the
+        // original or its saved answer. An appended tag would hide the terminal form marker.
         val notes = ReaderNoteStore.placed(db, principal).filter { (note, _) ->
-            (books == null || note.bookId in books) && !note.body.endsWith("\n\n#flashcard") &&
-                !note.body.endsWith("\n\n#reflection")
+            (books == null || note.bookId in books) && StudyMarker.of(note.body) == null
         }
         val out = ArrayList<Candidate>()
         val used = HashSet<String>()

@@ -19,6 +19,22 @@ import wordperch.ui.screens.study.studyForms
 import kotlin.test.*
 
 class StudyFormTest {
+    @Test fun editingAPassageKeepsItsMarkerOutsideTheTextAndAllowsExplicitConversion() {
+        for (tag in listOf("explanation", "recap")) {
+            val text = "A thought.\n\nAnother line."
+            val body = "$text\n\n#$tag"
+            val saved = studyDraft(body)
+            assertEquals(text, saved.front)
+            assertEquals(body, saved.body)
+            assertEquals("$text #sea\n\n#$tag", saved.copy(front = "$text #sea").body)
+            assertEquals(body, saved.copy(front = body).body)
+            assertEquals("", saved.copy(front = "").body)
+            assertEquals(text, saved.copy(saved = null).body)
+            assertEquals("Q\n\nA\n\n#flashcard", saved.copy(mode = StudyForm.Card, front = "Q", back = "A").body)
+            assertNull(studyDraft("Ordinary #$tag").saved)
+        }
+    }
+
     @Test fun cardsKeepBothSidesAndReviewDoesNotRevealTheAnswer() {
         val card = StudyDraft(StudyForm.Card, "Who wrote it?", "Iris\n\nShe signed the letter. #harbor")
         assertEquals(card, studyDraft(card.body))

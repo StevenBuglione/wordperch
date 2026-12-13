@@ -10,6 +10,7 @@ import wordperch.client.ApiException
 import wordperch.client.DisplayNote
 import wordperch.client.KeyValueStore
 import wordperch.client.noteTags
+import wordperch.study.StudyMarker
 import wordperch.ui.kit.WpIcon
 import wordperch.ui.kit.WpIcons
 import wordperch.ui.screens.AppModel
@@ -29,10 +30,23 @@ internal enum class SavedStudy(val title: String, val shortcut: String) {
 }
 
 // The tag is a reading aid, never authorization to run a task or open unverified content.
-internal val DisplayNote.savedStudy: SavedStudy? get() = when {
-    body.endsWith("\n\n#explanation") -> SavedStudy.Explanation
-    body.endsWith("\n\n#recap") -> SavedStudy.Recap
+internal val DisplayNote.savedStudy: SavedStudy? get() = when (StudyMarker.of(body)) {
+    StudyMarker.Explanation -> SavedStudy.Explanation
+    StudyMarker.Recap -> SavedStudy.Recap
     else -> null
+}
+
+// The notebook supplies resource#start for placed notes. The exact quote fixes the other end.
+// Matching anchors say nothing about which of several notes was used to generate an answer.
+private data class Passage(val book: String, val anchor: String, val quote: String)
+
+private fun DisplayNote.passage(): Passage? {
+    if (id.isBlank() || (revision ?: 0) < 1 || (kind != "note" && kind != "highlight")) return null
+    val book = bookId?.takeIf { it.isNotBlank() } ?: return null
+    val anchor = href ?: return null
+    val excerpt = quote?.takeIf { it.isNotBlank() } ?: return null
+    if (anchor.substringBeforeLast('#').isBlank() || (anchor.substringAfterLast('#', "").toIntOrNull() ?: -1) < 0) return null
+    return Passage(book, anchor, excerpt)
 }
 
 internal sealed interface NotebookShortcut {
@@ -45,7 +59,7 @@ internal sealed interface NotebookShortcut {
 
 // Only carry a revision-bound reference between screens. Fetch the fresh note on arrival.
 private fun DisplayNote.savedTarget(book: String): NotebookShortcut.Saved? {
-    if (bookId != book || kind != "note" || href.isNullOrBlank() || quote.isNullOrBlank()) return null
+    if (bookId != book || kind != "note" || passage() == null) return null
     return NotebookShortcut.Saved(book, id, revision ?: return null, savedStudy ?: return null)
 }
 
@@ -134,11 +148,13 @@ private val chapterNumber = Regex("[0-9]+")
 /** Search fields, inline tags and word frequencies are built once per set of notes. */
 internal class NoteIndex(val all: List<DisplayNote>, val forms: Map<StudyForm, List<StudyField>> = defaultForms) {
     val tags = all.associate { it.id to noteTags(it.body) }
+    private val passages = all.groupBy { it.passage() }
     private val text = all.associate { n ->
         n.id to listOfNotNull(n.title, n.body, n.bookTitle, n.location, n.quote).joinToString(" ").lowercase()
     }
     private val topics = all.associate { n ->
-        n.id to words.findAll(n.body.lowercase() + " " + n.quote.orEmpty().lowercase())
+        val content = StudyMarker.of(n.body)?.let { n.body.removeSuffix(it.suffix) } ?: n.body
+        n.id to words.findAll(content.lowercase() + " " + n.quote.orEmpty().lowercase())
             .map { it.value }.filterNot { it in nonTopic }.toSet()
     }
     private val frequency = topics.values.flatten().groupingBy { it }.eachCount()
@@ -165,8 +181,17 @@ internal class NoteIndex(val all: List<DisplayNote>, val forms: Map<StudyForm, L
         }
     }
 
+    /** Reopen local copies even when the original is a short, untagged highlight. */
+    fun onPassage(note: DisplayNote): List<DisplayNote> {
+        val key = note.passage() ?: return emptyList()
+        return passages[key].orEmpty().filter { other ->
+            other.id != note.id && (note.savedStudy != null || other.savedStudy != null)
+        }.sortedByDescending { it.createdAt }
+    }
+
     /** Explain a match with the shared tag or words. Never invent relationships from unseen book text. */
-    fun related(note: DisplayNote): List<Pair<DisplayNote, String>> = all.asSequence().filter { it.id != note.id }
+    fun related(note: DisplayNote, exact: List<DisplayNote> = onPassage(note)): List<Pair<DisplayNote, String>> =
+        all.asSequence().filter { it.id != note.id && it !in exact }
         .mapNotNull { other ->
             val tag = tags.getValue(note.id).firstOrNull { it !in studyMarkers && it in tags.getValue(other.id) }
             val shared = topics.getValue(note.id).intersect(topics.getValue(other.id)).sortedBy { frequency[it] }

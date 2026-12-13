@@ -55,6 +55,32 @@ class NotebookTest {
         assertTrue(recentStudy(listOf(newest.copy(revision = null), a, b, c, d), "1").isEmpty())
     }
 
+    @Test fun savedCopiesUseExactPlacedPassagesInBothDirectionsAndNeverRepeatAsSuggestions() {
+        val source = a.copy(href = "a.xhtml#0", revision = 1, kind = "highlight", body = "", quote = "Hi.")
+        val first = source.copy(id = "one", kind = "note", body = "Hello.\n\n#explanation")
+        val second = first.copy(id = "two", body = "Greeting.\n\n#explanation", createdAt = 30)
+        val recap = first.copy(id = "recap", body = "They met.\n\n#recap", createdAt = 40)
+        val others = listOf(first.copy(href = "a.xhtml#1"), first.copy(href = "b.xhtml#0"),
+            first.copy(quote = "Hi!"), first.copy(bookId = "other"), first.copy(href = null),
+            first.copy(revision = null), first.copy(kind = "study")).mapIndexed { i, n -> n.copy(id = "x$i") }
+        val notes = NoteIndex(others + listOf(first, second, source, recap))
+        assertEquals(listOf(recap, second, first), notes.onPassage(source))
+        assertEquals(listOf(recap, second, source), notes.onPassage(first))
+        assertTrue(notes.related(first).none { it.first in notes.onPassage(first) })
+        for (bad in listOf("a.xhtml", "#0", "a.xhtml#-5", "a.xhtml#x")) {
+            val badSource = source.copy(href = bad)
+            assertTrue(NoteIndex(listOf(badSource, first.copy(href = bad))).onPassage(badSource).isEmpty())
+        }
+    }
+
+    @Test fun reservedMarkersAreSearchableButAreNotTopics() {
+        val saved = a.copy(quote = null, body = "Hello.\n\n#explanation")
+        val unrelated = b.copy(quote = null, body = "Rain.\n\n#explanation")
+        val notes = NoteIndex(listOf(saved, unrelated, unrelated.copy(id = "c", bookId = "2")))
+        assertTrue(notes.related(saved).isEmpty())
+        assertEquals(3, notes.filter("#explanation", null, "all", emptySet(), NoteOrder.RECENT).size)
+    }
+
     @Test fun exactTagAndFullTextSearchStayInsideTheBook() {
         assertEquals(listOf(a), index.filter("keeper STORM #light", "1", "all", emptySet(), NoteOrder.RECENT))
         assertEquals(listOf(b, a), index.filter("", "1", "all", emptySet(), NoteOrder.CHAPTER))
