@@ -73,7 +73,8 @@ internal fun Route.connectorRoutes(ctx: ServerContext) {
         post("/api/v2/intelligence/runtime/events") {
             // The signed catalog may contain 32 handles and 100 UTF-16 units per
             // display name, including multibyte text and the nested JSON framing.
-            val limit = if (ctx.demo?.planTrials == true || ctx.demo?.highlightPractice == true || ctx.demo?.noteTrials == true) 12288L else 2048L
+            val limit = if (ctx.demo?.planTrials == true || ctx.demo?.highlightPractice == true ||
+                ctx.demo?.noteTrials == true || ctx.demo?.personalPassages == true) 12288L else 2048L
             val input = call.sourceRequest<RuntimeEvent>("invalid_preferences", limit) ?: return@post
             call.respond(call.guarded { receive(input) })
         }

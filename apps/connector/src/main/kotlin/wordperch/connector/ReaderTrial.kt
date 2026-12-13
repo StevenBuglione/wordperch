@@ -4,15 +4,15 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.serialization.json.Json
 import wordperch.intelligence.*
 
-/** One pairing, one session, one explicitly approved fictional sentence. Only opaque
- * per-link choices and display names cross the loopback boundary before approval.
- * Live plan inference is confined to the test source set. */
+/** One pairing and one session. A real highlight also requires the calling reader's
+ * saved slot, exact preferred model, operation and credential revision. */
 internal class ReaderTrial(
     private val runtime: Runtime,
     private val kind: String,
     private val vault: Vault,
     private val account: Account,
     private val visible: () -> List<Choice>,
+    private val selection: PersonalSelection? = null,
     private val now: () -> Long = { System.currentTimeMillis() / 1000 },
 ) {
     private val revision = nonce()
@@ -28,15 +28,21 @@ internal class ReaderTrial(
     }
 
     init {
-        require((PlanTrial.supported(kind) || NoteTrial.supported(kind)) && PlanTrial.origin(runtime.link.origin) &&
-            account.link == runtime.link && account.route == Route.CHATGPT)
+        require(PlanTrial.origin(runtime.link.origin) && account.route == Route.CHATGPT)
+        if (kind == PassagePlan.kind) {
+            require(selection != null && account.personal && account.slot == selection.slot &&
+                credential == selection.revision && account.link == personalScope(runtime.link.origin, selection.reader) &&
+                runtime.link.reader == digest("reader", runtime.link.installation, selection.reader))
+        } else require(selection == null && (PlanTrial.supported(kind) || NoteTrial.supported(kind)) &&
+            account.link == runtime.link)
     }
 
     fun announce() {
         require(models.isEmpty())
         val catalog = visible()
         require(current() == credential && catalog.distinctBy { it.slug }.size == catalog.size)
-        val offered = catalog.filter { it.supportsPlanExplain(true) }
+        val offered = catalog.filter { it.supportsPlanExplain(true) && (selection == null ||
+            it.slug == selection.model.slug && it.title == selection.model.title) }
         require(offered.size in 1..32 && offered.distinctBy { it.title }.size == offered.size)
         for (model in offered) {
             require(PlanTrial.validLabel(model.title))
@@ -54,7 +60,10 @@ internal class ReaderTrial(
         check(models.isNotEmpty() && !used.get())
         val task = runtime.send("poll").task ?: return false
         require(task.binding == runtime.link.fingerprint() && task.expires in (now() + 1)..(now() + 90))
-        if (NoteTrial.supported(kind)) {
+        if (kind == PassagePlan.kind) {
+            require(task.id == selection?.operation && task.expires <= now() + 70 &&
+                PassagePlan.accepts(task, revision, models.keys))
+        } else if (NoteTrial.supported(kind)) {
             require(task.expires <= now() + 70 && NoteTrial.accepts(task, kind, revision, models.keys))
         } else require(PlanTrial.accepts(task, kind, revision, models.keys))
         check(used.compareAndSet(false, true))
@@ -65,7 +74,7 @@ internal class ReaderTrial(
         }
         try {
             live()
-            val action = PlanExplain.prepare(vault, account, selected, now())
+            val action = PlanExplain.prepare(vault, account, selected, now(), task.takeIf { kind == PassagePlan.kind })
             if (!approve(selected, task)) {
                 check(runtime.send("decline", plan).status == "declined")
                 return true

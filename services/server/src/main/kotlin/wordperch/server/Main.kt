@@ -221,7 +221,12 @@ private fun run(args: Array<String>) {
     try {
         embeddedServer(Netty, host = env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1", port = port) {
             wordperch(store, config, setup, localProvider, registry, plugins, push,
-                demo = if (env["WORDPERCH_CONNECTOR_DEMO"] == "1") RuntimeBroker(
+                demo = if (env["WORDPERCH_PERSONAL_PASSAGES"] == "1") {
+                    require(externalOrigin.isBlank() && config.base.isEmpty() && localPort == port &&
+                        (env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1") == "127.0.0.1" &&
+                        env["WORDPERCH_CONNECTOR_DEMO"] != "1") { "Personal passages require a standalone local reader" }
+                    RuntimeBroker(personalPassages = true)
+                } else if (env["WORDPERCH_CONNECTOR_DEMO"] == "1") RuntimeBroker(
                     companionPractice = env["WORDPERCH_COMPANION_PRACTICE"] == "1",
                     noteTrials = env["WORDPERCH_NOTES_TRIAL"] == "1" && externalOrigin.isBlank() &&
                         (env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1") == "127.0.0.1" &&

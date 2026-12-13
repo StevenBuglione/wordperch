@@ -41,6 +41,7 @@ data class IntelligenceState(
     val highlightChoices: List<TrialChoice> = emptyList(),
     val reviews: List<ModelReview> = emptyList(),
     val companionPractice: Boolean = false,
+    val personalPassages: Boolean = false,
 )
 
 @Serializable
@@ -71,7 +72,10 @@ data class TrialChoice(val id: String, val label: String)
 enum class HighlightTarget(val prefix: String, val recipient: String, val path: InferencePath) {
     PRACTICE("practice:", "My computer", InferencePath.PRACTICE),
     SAMPLE("notes-sample:", "My computer", InferencePath.SAMPLE),
-    CHATGPT("notes-chatgpt:", "OpenAI", InferencePath.PLAN);
+    CHATGPT("notes-chatgpt:", "OpenAI", InferencePath.PLAN),
+    PERSONAL("passage-plan:", "OpenAI", InferencePath.PLAN);
+
+    val fixedSample get() = this == SAMPLE || this == CHATGPT
 
     val destination get() = path.destination
     val billing get() = path.payer

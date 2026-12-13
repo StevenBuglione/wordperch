@@ -27,6 +27,7 @@ import wordperch.client.AskAnswer
 import wordperch.client.AskMoment
 import wordperch.client.missingStudyRoute
 import wordperch.study.*
+import wordperch.client.PersonalModel
 import wordperch.ui.kit.*
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.CoverArt
@@ -393,15 +394,17 @@ private fun StudyStory(
     var priorComparison by remember(plan) { mutableStateOf(previous?.comparison) }
     var companion by remember(plan) { mutableStateOf(priorHighlight?.answerModel()?.let { listOf(it) }) }
     var finishedPractice by remember(plan) { mutableStateOf(false) }
+    var personal by remember(plan) { mutableStateOf<PersonalModel?>(null) }
     var comparison by remember(plan) { mutableStateOf(priorComparison?.selected) }
     var returning by remember { mutableStateOf(false) }
     val practice = companion
     val noteId = request.noteId
-    if (practice != null && noteId != null) {
-        HighlightReview(model, book, noteId, page.sources.last(), practice, refresh, resetScroll,
-            priorHighlight, { item, completed -> read(item, highlight = completed) }, ::settings) { attempted ->
+    if ((practice != null || personal != null) && noteId != null) {
+        HighlightReview(model, book, noteId, page.sources.last(), practice.orEmpty(), refresh, resetScroll,
+            priorHighlight, { item, completed -> read(item, highlight = completed) }, ::settings, personal) { attempted ->
             priorHighlight = null
-            finishedPractice = attempted
+            finishedPractice = attempted && personal == null && HighlightTarget.from(practice?.firstOrNull()?.id) != HighlightTarget.PERSONAL
+            personal = null
             companion = null
             returning = true
             resetScroll()
@@ -463,8 +466,13 @@ private fun StudyStory(
             if (!page.preparing) ModelPicker(model, request.mode, request.choice, { id -> change(request.copy(choice = id)) },
                 plan?.takeIf { paragraphs.any { it.ai } }, request.excerptCount(page),
                 highlightBook = book.id.takeIf { !tv && explain && noteId != null && !finishedPractice && request.lens == "meaning" },
-                highlightQuote = page.sources.singleOrNull()?.quote,
+                highlightQuote = page.sources.lastOrNull()?.quote,
                 onSettings = if (plan != null) ({ settings(null) }) else null,
+                onPersonal = {
+                    audio.pause()
+                    personal = it
+                    resetScroll()
+                },
                 onHighlight = {
                     audio.pause()
                     companion = it

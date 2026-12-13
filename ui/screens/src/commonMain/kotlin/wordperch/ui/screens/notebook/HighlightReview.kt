@@ -11,6 +11,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import wordperch.study.*
+import wordperch.study.providers.InferencePath
+import wordperch.client.PersonalModel
+import wordperch.client.explainPersonal
 import wordperch.ui.kit.*
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Load
@@ -59,18 +62,18 @@ internal fun NotesConnection(model: AppModel, live: Boolean) {
 internal fun HighlightReview(
     model: AppModel, book: AskBook, note: String, source: StudySource, choices: List<TrialChoice>, refresh: () -> Unit,
     resetScroll: () -> Unit, restored: PreparedStudy?, read: (StudySource, PreparedStudy?) -> Unit,
-    settings: (PreparedStudy?) -> Unit, close: (Boolean) -> Unit,
+    settings: (PreparedStudy?) -> Unit, personal: PersonalModel?, close: (Boolean) -> Unit,
 ) {
     val client = model.client ?: return
     val c = wp.colors
     val short = LocalShortPhone.current
-    val target = HighlightTarget.from(choices.firstOrNull()?.id) ?: return
+    val target = if (personal != null) HighlightTarget.PERSONAL else HighlightTarget.from(choices.firstOrNull()?.id) ?: return
     val notes = target != HighlightTarget.PRACTICE
-    val live = target == HighlightTarget.CHATGPT
-    var picking by remember(choices) { mutableStateOf(notes && restored == null) }
-    var selected by remember(choices) { mutableStateOf(choices.first()) }
+    val live = target.path == InferencePath.PLAN
+    var picking by remember(choices) { mutableStateOf(notes && restored == null && personal == null) }
+    var selected by remember(choices) { mutableStateOf(choices.firstOrNull()) }
     var outcome by remember { mutableStateOf<String?>(null) }
-    var operation by remember { mutableStateOf(restored?.operationId) }
+    var operation by remember { mutableStateOf(restored?.operationId ?: personal?.let { operationUuid() }) }
     var plan by remember { mutableStateOf(restored) }
     var result by remember { mutableStateOf<StudyPage?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -92,7 +95,11 @@ internal fun HighlightReview(
         if (id == null) return@LaunchedEffect
         try {
             result = if (restored != null) client.restoreHighlight(book.id, restored, source)
-                else client.explainOnComputer(book.id, note, source, selected, id) { plan = it }
+                else if (personal != null) client.explainPersonal(book.id, note, source, personal, id) {
+                    plan = it
+                    selected = it.answerModel()
+                }
+                else client.explainOnComputer(book.id, note, source, requireNotNull(selected), id) { plan = it }
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
             checkAgain = restored != null && e.temporaryStudyOutage()
@@ -124,13 +131,15 @@ internal fun HighlightReview(
         restored != null && pending -> "Checking access to your previous answer."
         outcome == "declined" -> "Nothing was sent to the model."
         outcome == "limit" && live -> "Check your ChatGPT usage before trying again. No other account was used."
-        outcome == "changed" -> "The account or model changed. Open a new preview to reconnect."
+        outcome == "changed" -> "The account or model changed. Check your connection before trying again."
         failed && live -> "No verified explanation came back. A sent request may have used plan allowance. WordPerch won’t retry."
         failed -> "The request was declined, expired or couldn’t be verified. No other model was used."
+        pending && personal != null -> "${personal.title} · Account ${personal.slot + 1}. Review this passage in WordPerch Personal. Stopping after approval may still use your plan."
         pending && live -> "Approve once in WordPerch Personal. After dispatch, stopping may still use your ChatGPT plan or credits."
         pending -> "Check this passage in WordPerch Personal. Choose Allow once or Cancel."
         answer != null && point == null -> "The passage didn’t support the returned explanation."
-        answer != null && notes -> selected.label + if (live) "  ·  Using ChatGPT plan" else "  ·  Simulated answer"
+        answer != null && target == HighlightTarget.PERSONAL -> "Supporting passage  ·  Chapter ${source.chapter}"
+        answer != null && notes -> requireNotNull(selected).label + if (live) "  ·  Using ChatGPT plan" else "  ·  Simulated answer"
         live -> "Only this fictional passage goes to OpenAI after approval. This uses your ChatGPT plan or credits. Your note stays private."
         notes -> "Try an explanation with a simulated model. Your note stays private. No account or credits needed."
         answer != null -> "Practice reader · No charge"
@@ -146,6 +155,10 @@ internal fun HighlightReview(
             if (short) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 title()
                 if (point != null) WpText(detail, 15f, c.text2)
+            } else if (target == HighlightTarget.PERSONAL) {
+                WpIconView(ProviderIcons.openai, 20f, c.text1)
+                WpText("ChatGPT plan  ·  ${selected?.label ?: personal?.title.orEmpty()}", 15f, c.text2,
+                    Modifier.weight(1f), weight = FontWeight.Medium)
             } else WpText(if (live) "Using ChatGPT plan" else "My computer", 15f, c.text2, Modifier.weight(1f), weight = FontWeight.Medium)
             WpButton(if (pending) "Stop" else if (id == null) "Cancel" else "Done", { dismiss() },
                 Modifier.focusRequester(focus), kind = ButtonKind.SECONDARY, icon = WpIcons.x, compact = true)
@@ -155,7 +168,7 @@ internal fun HighlightReview(
             WpText(point.value.text, if (short) 19f else 22f, c.text1, book = true, lineHeight = 1.32f)
         }
         if (!short || point == null) WpText(detail, 15f, c.text2, lineHeight = 1.35f)
-        val mark = point?.value?.takeIf { it.kind == "Detail" }?.text?.let { text ->
+        val mark = answer?.blocks?.singleOrNull { it.ai && it.kind == "Detail" }?.text?.let { text ->
             source.quote.indexOf(text, ignoreCase = true).takeIf { it >= 0 }?.let { it until it + text.length }
         }
         WpText(source.quote, if (point == null) 19f else 17f, if (point == null) c.text1 else c.text2, book = true,
@@ -170,7 +183,7 @@ internal fun HighlightReview(
                         picking = false
                         resetScroll()
                     }, kind = ButtonKind.SECONDARY, compact = true)
-                } else WpButton(selected.label, { picking = true }, kind = ButtonKind.SECONDARY,
+                } else WpButton(requireNotNull(selected).label, { picking = true }, kind = ButtonKind.SECONDARY,
                     compact = true, icon = WpIcons.chevronRight)
             }
             if (id == null && !picking) WpButton("Send for approval", {

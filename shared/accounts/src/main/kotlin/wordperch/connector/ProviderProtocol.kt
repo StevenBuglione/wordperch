@@ -65,6 +65,23 @@ internal fun JsonObject.modalities(): Modalities {
     return Modalities(values("input_modalities"), values("output_modalities"))
 }
 
+/** OpenAI's Sign in with ChatGPT catalog does not require input/output modality
+ * arrays. Their Responses example documents this exact model for text. Never
+ * widen an explicit restriction, another slug, or another provider's catalog.
+ * https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference */
+internal fun JsonObject.chatGptModel(): Choice? {
+    if (optional("visibility") != "list") return null
+    val slug = string("slug")
+    val title = string("display_name")
+    val advertised = modalities()
+    if (slug != "gpt-6.1-sol" || !title.equals("GPT-6.1-Sol", ignoreCase = true))
+        return Choice(slug, title, advertised)
+    return Choice(slug, title, Modalities(
+        if ("input_modalities" in this) advertised.input else textOnly.input,
+        if ("output_modalities" in this) advertised.output else textOnly.output,
+    ))
+}
+
 internal class Choice(val slug: String, val title: String, val advertised: Modalities = Modalities()) {
     init {
         require(slug.length in 1..160 && slug.matches(Regex("[a-zA-Z0-9_./:-]+")))

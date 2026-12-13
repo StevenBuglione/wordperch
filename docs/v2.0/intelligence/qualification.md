@@ -477,6 +477,25 @@ Run `tests/integration/personal_review.py --notes` with the [packaged preview de
 
 Capture `highlight-plan-models`, `highlight-plan-review`, `highlight-plan-pending`, `highlight-plan-answer` and `highlight-plan-limit` in the phone, landscape, tablet and web frames. Check that Send, Stop, Save and Manage usage fit above the landscape home indicator. The TV must expose no personal model or local approval. A synthetic capture cannot qualify a provider.
 
+### Saved passage Explain
+
+December 13, 2026 · [Personal Linux preview](personal-accounts.md#explain-a-saved-highlight). One reader, loopback HTTP, Kotlin/Wasm production bundle, packaged Kotlin server and JVM connector. The regular website and household installation have no such route. No schema migration, external server or API key is required.
+
+**Live evidence.** Chromium 156 on Linux x86-64, JDK 17. The first login stopped before approval. A model catalog entry without both modality lists could not qualify. The [official text example](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) supplies evidence for missing text directions only for the exact listed GPT-6.1-Sol model. An explicit restriction, unknown model without evidence or missing plan permission still fails closed. After sign-out and a fresh login, the reader selected and saved the model, opened a placed highlight in a synthetic EPUB and submitted exactly one approved Responses request. The passage was “Elin handed the blue atlas to Rowan before the ferry sailed.” The returned explanation preserved the participants and sequence. The reader verified one completed usage receipt, one cited explanation after a duplicate save and confirmed in-app revocation. No fallback. No estimate of the provider's final debit.
+
+**Boundaries.** The live check uses a temporary account record, the regular KMP sign-in, selection and reader controls, and a separate test-only approval pipe restricted to one model and one fixed synthetic passage. It never opens the native review window. JDK 21 desktop tests exercised the shared Compose window content at 370 × 380 and 512 × 670. A separate virtual X11 smoke test exercised the actual window's close and expiry. The final highlighted supporting quote and account copy were verified with simulated providers in Chromium and WebKit. One live generation does not qualify the persistent desktop installation, other books, providers, operating systems or distributions. A new live check requires explicit approval.
+
+**Repeat without an account.** Build the following targets. Run the Python checks in a network namespace with only loopback enabled, Playwright with WebKit installed, Chromium on PATH and a JDK on PATH. The fixture uses an in-memory vault, a generated EPUB, a disposable server and an injected provider. It checks that surrounding paragraphs, note content and account secrets never enter the inference packet. It exercises decline, approval, exact citation, repeated save and sign-out.
+
+```sh
+tools/dev/gradlew :services:server:distZip :apps:connector:distZip :apps:connector:test \
+  :apps:personal:desktopTest :apps:web-kmp:verifyWebDistribution
+python3 -I tests/integration/personal_passage.py /tmp/wp-passage-chromium
+python3 -I tests/integration/personal_passage.py /tmp/wp-passage-webkit --webkit
+```
+
+**Rollback.** Revoke from Settings, close the personal app and stop the isolated server. Restart without `WORDPERCH_PERSONAL_PASSAGES` and use the ordinary account launcher. Existing saved explanations are regular cited notes. In-memory links and approvals expire independently of the saved notes. Preserve the personal vault until remote sign-out is confirmed.
+
 ## Rehearse connector upgrades and voice interruptions
 
 Use a separate checkout of the previous trusted source revision. Build `:services:server:distZip :apps:connector:distZip` there. Keep only the intended distributions in each build directory. Run the following on the candidate with JDK 17, Chromium, Python 3 and the packaged preview dependencies. The test servers, synthetic Kavita user and books are disposable. The commands never need a provider account.

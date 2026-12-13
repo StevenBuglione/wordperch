@@ -3,6 +3,7 @@ package wordperch.server.library
 import wordperch.study.*
 import wordperch.server.intelligence.RuntimeBroker
 import wordperch.intelligence.HighlightPractice
+import wordperch.intelligence.PassagePlan
 import wordperch.server.intelligence.StudyOperations
 import wordperch.server.intelligence.StudyPlan
 import wordperch.server.intelligence.staleStudy
@@ -2203,9 +2204,12 @@ internal class Library(
         val page = StudyPage("explain", reading.upTo, sources = listOf(source), preparing = true)
         if (!page.valid() || !page.authorized(reading)) staleStudy()
         val target = HighlightTarget.from(input.choice) ?: staleStudy()
-        val practice = target == HighlightTarget.PRACTICE
-        if (!practice && source.quote != wordperch.intelligence.Qualification.fixtureText) staleStudy()
-        val recipe = if (practice) HighlightPractice.recipe else wordperch.intelligence.NoteTrial.recipe
+        if (target.fixedSample && source.quote != wordperch.intelligence.Qualification.fixtureText) staleStudy()
+        val recipe = when (target) {
+            HighlightTarget.PRACTICE -> HighlightPractice.recipe
+            HighlightTarget.PERSONAL -> PassagePlan.recipe
+            else -> wordperch.intelligence.NoteTrial.recipe
+        }
         val proof = studyOperations.seal(recipe, target.destination, target.billing, grant.studySession(),
             book, edition, Json.encodeToString(input), Json.encodeToString(page), note.revision.toString(),
             reach.index.toString(), reach.offset.toString(),
@@ -2248,14 +2252,22 @@ internal class Library(
                     }
                     ticket.ensureLive()
                 }
-                val draft = StudyDraft(listOf(StudyLine(0, "Meaning", result, answer = result)))
+                val answer = if (route.target == HighlightTarget.PERSONAL)
+                    PassagePlan.answer(result, passage) ?: staleStudy() else null
+                val draft = StudyDraft(listOf(StudyLine(0, "Meaning", answer?.meaning ?: result,
+                    answer = answer?.evidence ?: result)))
                 withBook(grant, book) { _, _, _, _ -> Unit }
                 withContext(Dispatchers.IO) {
                     broker.publishHighlight(who, operation, route) {
                         ticket.publish {
                             store.transaction { db ->
                                 validate(db)
-                                val ready = buildStudyPage(input, preview.upTo, preview.sources, draft, StudyRecord())
+                                val checked = buildStudyPage(input, preview.upTo, preview.sources, draft, StudyRecord())
+                                // Keep the verified quote as a separate OpenUI detail. It can be
+                                // highlighted, but never saved as an explanation by itself.
+                                val ready = if (answer != null && checked.blocks.any { it.ai && it.kind == "Meaning" })
+                                    checked.copy(blocks = checked.blocks + StudyBlock("Detail", listOf(0), answer.evidence, true))
+                                else checked
                                 val state = if (ready.blocks.any { it.ai }) "completed" else "sources"
                                 if (!ticket.dispatched || !ready.valid() || !Intelligence.settle(db, grant.id,
                                         operation, state, clock.instant().epochSecond)) staleStudy()

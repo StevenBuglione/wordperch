@@ -41,7 +41,7 @@ internal class LabVault(
             val state = kotlinx.serialization.json.Json.decodeFromString<Connection>(value)
             if (account.route == Route.CHATGPT && state.recovery == null) {
                 require(state.registration != null)
-                store.save(registration, state.copy(session = null))
+                store.save(registration, state.copy(session = null, preferred = null))
             }
             transient = value
         }

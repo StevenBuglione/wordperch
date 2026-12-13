@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import wordperch.study.providers.*
 import wordperch.ui.kit.*
 
-/** The account preference stays on this device. It never changes a reading task's model. */
+/** The account preference stays on this device. Changing it never starts a reading task. */
 @Composable
 internal fun PlanModelPicker(
     reply: AccountResult, busy: AccountAction?, show: () -> Unit, hide: () -> Unit, clear: () -> Unit, prefer: (String) -> Unit,

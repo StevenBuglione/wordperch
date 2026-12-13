@@ -74,13 +74,15 @@ internal fun Route.assistantRoutes(ctx: ServerContext) {
         val state = library.intelligence(token, false, registry.locals, book,
             expectedReader = call.request.headers["X-WordPerch-Reader"])
         val broker = ctx.demo
-        val choices = if (book != null && !state.bookPrivate && broker != null && (broker.highlightPractice || broker.noteTrials)) {
+        val choices = if (book != null && !state.bookPrivate && broker != null &&
+            (broker.highlightPractice || broker.noteTrials || broker.personalPassages)) {
             withContext(Dispatchers.IO) { broker.highlightRoutes(library.runtimeActor(token, false)).map { it.choice } }
         } else emptyList()
         val practice = book == null && broker?.companionPractice == true && withContext(Dispatchers.IO) {
             broker.canRequest(library.runtimeActor(token, false))
         }
         call.respond(state.copy(pairingAvailable = ctx.demo != null, planTrialAvailable = ctx.demo?.planTrials == true,
+            personalPassages = broker?.personalPassages == true && !state.bookPrivate,
             companionPractice = practice, highlightChoices = choices, reviews = registry.reviews.visibleTo(state)))
     }
     get("/api/v2/display/intelligence") {

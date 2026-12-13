@@ -3,14 +3,27 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
+case "$*" in
+    ""|--explain) ;;
+    *) echo "Usage: $0 [--explain]" >&2; exit 2 ;;
+esac
 port="${WORDPERCH_PERSONAL_PORT:-18792}"
 [[ $port =~ ^[1-9][0-9]{0,4}$ ]] && (( port <= 65535 )) || { echo 'Invalid local reader port.' >&2; exit 2; }
 if [[ -e /etc/NIXOS && -z "${WP_PACKAGE_SHELL:-}" ]]; then
-    exec env WP_PACKAGE_SHELL=1 nix shell nixpkgs#jdk17 nixpkgs#libsecret nixpkgs#xdg-utils -c "$root/tools/dev/package-personal-desktop" "$@"
+    exec env WP_PACKAGE_SHELL=1 nix shell nixpkgs#jdk21 nixpkgs#libsecret nixpkgs#xdg-utils -c "$root/tools/dev/package-personal-desktop" "$@"
 fi
 if [[ -e /etc/NIXOS ]]; then gradle=tools/dev/gradlew; else gradle=./gradlew; fi
-"$gradle" --console=plain :apps:connector:installDist :apps:web-kmp:verifyWebDistribution
 target="$root/apps/connector/build/personal"
+if [[ ${1:-} == --explain ]]; then
+    "$gradle" --console=plain :apps:personal:desktopClasspath :apps:web-kmp:verifyWebDistribution
+    target="$root/apps/personal/build/preview"
+    classpath=$(cat "$root/apps/personal/build/desktop.classpath")
+    entry=wordperch.personal.MainKt
+else
+    "$gradle" --console=plain :apps:connector:installDist :apps:web-kmp:verifyWebDistribution
+    classpath="$root/apps/connector/build/install/wordperch-connector/lib/*"
+    entry="wordperch.connector.MainKt --personal-preview"
+fi
 mkdir -p "$target"
 # Use paths from this build machine, never host credentials, user shell profiles or an ambient CLI session.
 java=$(command -v java)
@@ -20,8 +33,7 @@ opener=$(command -v xdg-open)
     printf '#!%s\n' "$(command -v bash)"
     printf 'export PATH=%q:%q:$PATH\n' "$(dirname "$secret")" "$(dirname "$opener")"
     printf 'unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS JDK_JAVA_OPTIONS\n'
-    printf 'exec %q -cp %q wordperch.connector.MainKt --personal-preview %s\n' "$java" \
-        "$root/apps/connector/build/install/wordperch-connector/lib/*" "$port"
+    printf 'exec %q -cp %q %s %s\n' "$java" "$classpath" "$entry" "$port"
 } > "$target/wordperch-personal"
 chmod 755 "$target/wordperch-personal"
 cat >"$target/wordperch-personal.desktop" <<DESKTOP

@@ -8837,6 +8837,10 @@
             "type": "boolean",
             "default": false
           },
+          "personalPassages": {
+            "type": "boolean",
+            "default": false
+          },
           "planTrialAvailable": {
             "type": "boolean"
           },

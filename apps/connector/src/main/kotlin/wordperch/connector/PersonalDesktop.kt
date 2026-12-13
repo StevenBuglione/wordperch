@@ -17,7 +17,8 @@ import wordperch.study.providers.*
  * No cookies, caller-provided redirects, arbitrary providers, prompts or custom endpoints.
  */
 internal class PersonalDesktop(
-    private val origin: String, private val factory: (String) -> AccountHandler,
+    private val origin: String, private val passages: PassageHost? = null,
+    private val factory: (String) -> AccountHandler,
 ) : AutoCloseable {
     init {
         val uri = URI(origin)
@@ -33,7 +34,8 @@ internal class PersonalDesktop(
     private var owner: String? = null
     private var runtime: AccountHandler? = null
     private val authority = "127.0.0.1:${server.address.port}"
-    val launch get() = URI("$origin/reader/#/settings/intelligence?personal=${server.address.port}.$ticket")
+    val launch get() = URI("$origin/reader/#/settings/intelligence?personal=${server.address.port}.$ticket" +
+        if (passages != null) ".reader" else "")
 
     init {
         server.executor = workers
@@ -52,7 +54,7 @@ internal class PersonalDesktop(
         require(remoteAddress.address.isLoopbackAddress && requestHeaders["Host"] == listOf(authority))
         require(requestHeaders["Origin"] == listOf(origin) && !expired())
         val path = requestURI.toASCIIString()
-        require(path == "/attach" || path == "/account")
+        require(path == "/attach" || path == "/account" || path == "/passage" && passages != null)
         responseHeaders.set("Access-Control-Allow-Origin", origin)
         responseHeaders.set("Cache-Control", "no-store")
         responseHeaders.set("X-Content-Type-Options", "nosniff")
@@ -72,6 +74,12 @@ internal class PersonalDesktop(
         val reply = if (path == "/attach") {
             require(text == "{}" && claimed.compareAndSet(false, true))
             access
+        } else if (path == "/passage") {
+            require(claimed.get())
+            val request = Json.decodeFromString<PassageCommand>(text)
+            synchronized(this@PersonalDesktop) { require(owner == request.reader) }
+            last = System.nanoTime()
+            Json.encodeToString(checkNotNull(passages).perform(request))
         } else {
             require(claimed.get())
             val request = Json.decodeFromString<AccountCommand>(text)
@@ -94,6 +102,7 @@ internal class PersonalDesktop(
     override fun close() {
         server.stop(0)
         workers.shutdownNow()
+        passages?.close()
     }
 }
 
@@ -105,14 +114,16 @@ private fun browse(target: URI) {
     if (child.waitFor(1, TimeUnit.SECONDS)) check(child.exitValue() == 0)
 }
 
-internal fun launchPersonal(port: Int) {
+fun launchPersonal(port: Int, review: PassageReview? = null) {
     val origin = "http://127.0.0.1:$port"
     val browser = Browser { target ->
         require(target.scheme == "https" && target.host in setOf("auth.openai.com", "openrouter.ai"))
         browse(target)
     }
-    PersonalDesktop(origin) { reader ->
-        PersonalRuntime(origin, reader, SecretService(), browser, ::AccountTransport)
+    val vault = SecretService()
+    val passages = review?.let { PassageHost(origin, vault, it) }
+    PersonalDesktop(origin, passages) { reader ->
+        PersonalRuntime(origin, reader, vault, browser, ::AccountTransport)
     }.use {
         browse(it.launch)
         while (!it.expired()) Thread.sleep(1000)

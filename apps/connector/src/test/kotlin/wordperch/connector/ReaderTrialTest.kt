@@ -1,13 +1,17 @@
 package wordperch.connector
 
 import wordperch.study.providers.textOnly
+import wordperch.study.providers.AccountAction
+import wordperch.study.providers.AccountCommand
+import wordperch.study.providers.Provider
 import kotlin.test.*
 import kotlinx.serialization.json.Json
 import wordperch.intelligence.*
 
 class ReaderTrialTest {
     private val key = DeviceKey.generate()
-    private val link = Binding("http://127.0.0.1:8785", "install", "reader", "computer", key.publicKey)
+    private var link = Binding("http://127.0.0.1:8785", "install", "reader", "computer", key.publicKey)
+    private val operation = java.util.UUID.randomUUID().toString()
     private val account = Account(link, Route.CHATGPT)
     private val vault = TestVault()
     private var kind = PlanTrial.live
@@ -34,6 +38,8 @@ class ReaderTrialTest {
                     menu.keys.single(), "openai", "chatgpt-plan", event.plan, Qualification.fixtureText, kind, clock + 90, nonce())
                 if (NoteTrial.supported(kind)) task = task.copy(id = java.util.UUID.randomUUID().toString(),
                     recipe = NoteTrial.recipe, session = nonce(), context = nonce(), expires = clock + 70)
+                if (kind == PassagePlan.kind) task = task.copy(id = operation, session = nonce(), context = nonce(),
+                    recipe = PassagePlan.recipe, passage = "Elin handed the blue atlas to Rowan.", expires = clock + 70)
                 return RuntimeReply("listed", challenge)
             }
             "poll" -> return RuntimeReply("ready", challenge, task = task)
@@ -50,6 +56,49 @@ class ReaderTrialTest {
         return ReaderTrial(runtime, kind, vault, account, { choices }) { clock }.also { it.announce() }
     }
     private fun unexpected(token: String, body: String): String = fail("Unapproved exchange")
+
+    @Test fun personalApprovalIsBoundToOneOperationReaderAndSavedModel() {
+        kind = PassagePlan.kind
+        val reader = "profile"
+        link = link.copy(reader = digest("reader", link.installation, reader))
+        val local = personalAccount(personalScope(link.origin, reader), AccountCommand(
+            reader, Provider.CHATGPT, AccountAction.STATUS, 2))
+        val saved = record.copy(preferred = PreferredModel(choices.single()))
+        vault.save(local, saved)
+        fun start(id: String = reader, slot: String = local.slot) = ReaderTrial(
+            Runtime(key, link, challenge, ::post) { clock }, kind, vault, local, { choices },
+            PersonalSelection(id, slot, operation, saved.revision, requireNotNull(saved.preferred))) { clock }
+        assertFailsWith<IllegalArgumentException> { start("another") }
+        assertFailsWith<IllegalArgumentException> { start(slot = nonce()) }
+        val trial = start()
+        trial.announce()
+        val original = task
+        for (wrong in listOf(original.copy(id = java.util.UUID.randomUUID().toString()),
+                original.copy(initiator = "TV"), original.copy(billing = "api"), original.copy(passage = "short"),
+                original.copy(recipe = NoteTrial.recipe), original.copy(model = nonce()))) {
+            task = wrong
+            assertFailsWith<IllegalArgumentException> { trial.review({ _, _ -> fail() }, ::unexpected) }
+        }
+        task = original
+        assertFailsWith<ProviderFailure> {
+            trial.review({ _, _ ->
+                vault.save(local, saved.copy(preferred = null, revision = nonce()))
+                true
+            }, ::unexpected)
+        }
+        assertEquals("changed", events.last())
+        assertFalse("claim" in events || "dispatch" in events)
+        assertFailsWith<IllegalStateException> { trial.review({ _, _ -> true }, ::unexpected) }
+    }
+
+    @Test fun personalResponseRequiresAnExactPlainTextQuoteAndNoGeneratedControls() {
+        val excerpt = "Elin handed the blue atlas to Rowan."
+        val valid = """{"meaning":"Elin passed the blue atlas to Rowan.","evidence":"the blue atlas"}"""
+        assertNotNull(PassagePlan.answer(valid, excerpt))
+        for (bad in listOf(valid.replace("blue atlas", "green atlas"), valid.replace("passed", "<button>"),
+            valid.dropLast(1) + ""","action":"delete"}""", valid + valid, valid.replace("passed", "https://example.org")))
+            assertNull(PassagePlan.answer(bad, excerpt))
+    }
 
     @Test fun noTextSupportCannotBeListedOrSilentlyLostDuringApproval() {
         val withdrawn = Choice("provider-slug", "Sample A")

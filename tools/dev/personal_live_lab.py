@@ -19,6 +19,25 @@ def check(mode, output):
     os.umask(0o077)
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     output.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if mode == "--one-saved-passage":
+        sys.path.insert(0, str(ROOT / "tests/integration"))
+        from personal_passage import library as passage_library, exercise
+        with passage_library() as (wp, reader, book, connector, _, profile), sync_playwright() as pw:
+            cp = os.pathsep.join((str(ROOT / "apps/connector/build/classes/kotlin/test"),
+                                  str(Path(connector).parents[1] / "lib/*")))
+            browser = pw.chromium.launch(executable_path=shutil.which("chromium"),
+                args=["--disable-background-networking", "--enable-unsafe-swiftshader"])
+            host = subprocess.Popen(["java", "-cp", cp, "wordperch.connector.PersonalLiveLab", wp.origin, mode, profile],
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            try:
+                exercise(browser, wp, reader, book, host, output, live=True)
+                report("Verified Chromium " + browser.version + " • saved passage and account lifecycle")
+            finally:
+                host.stdin.close()
+                browser.close()
+                require(host.wait(timeout=40) == 0, "Check provider settings. Cleanup unconfirmed.")
+                report("Test account signed out")
+        return
     chat = mode == "--one-chatgpt-explain"
     require(chat or mode == "--openrouter-account", "Choose a specific live check")
     build = ROOT / "apps/connector/build"

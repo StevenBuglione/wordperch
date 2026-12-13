@@ -185,21 +185,25 @@ internal fun ProviderDetail(model: AppModel, provider: Provider, accounts: Perso
     }
 
     if (provider.maximum != Modalities()) {
+        val passageReview = provider == Provider.CHATGPT && manager?.passages != null
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.fill2).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 WpIconView(WpIcons.lock, 17f, c.text2)
                 WpText("Reading access", 16f, c.text1, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.SemiBold)
-                WpText("Off", 15f, c.text2)
+                WpText(if (passageReview) "Ask every time" else "Off", 15f, c.text2)
             }
-            WpText("Books, notes and questions stay on your server. This connection can’t use voice or perform actions.",
+            WpText(if (passageReview)
+                "Only a highlight you approve goes to OpenAI. Private books, your notes and nearby text stay here."
+                else "Books, notes and questions stay on your server. This connection can’t use voice or perform actions.",
                 14f, c.text2, lineHeight = 1.4f)
             Disclosure("Model capabilities") {
                 for (kind in Modality.entries) {
                     val from = kind in provider.maximum.input
                     val to = kind in provider.maximum.output
                     val direction = when {
+                        passageReview -> if (kind == Modality.TEXT) "Explain highlights" else "Unavailable"
                         kind == Modality.VOICE && provider.maximum.liveVoice -> "Live conversation"
                         kind == Modality.VOICE && from && to -> "Recorded audio"
                         from && to -> "Input and output"
@@ -216,7 +220,8 @@ internal fun ProviderDetail(model: AppModel, provider: Provider, accounts: Perso
                         WpText(direction, 14f, c.text2, Modifier.weight(1.4f))
                     }
                 }
-                WpText(provider.details, 14f, c.text3, lineHeight = 1.38f)
+                WpText(if (passageReview) "Requires a model that supports text input and output. No automatic requests or fallback."
+                    else provider.details, 14f, c.text3, lineHeight = 1.38f)
             }
         }
     }
@@ -413,6 +418,8 @@ internal fun AccountControls(model: AppModel, provider: Provider, accounts: Pers
             "Session expired. Sign out and revoke before reconnecting. No reading requests are enabled."
             else "This key has expired. Remove it from this device before reconnecting."
         reply.state == AccountState.IDENTITY -> "Signed in with identity access only. No plan permission."
+        reply.state == AccountState.PLAN && accounts.passages != null ->
+            "Choose a model, then use Explain with ChatGPT on a saved highlight. You approve each passage on this computer."
         reply.state == AccountState.PLAN -> "Plan permission granted. No reading requests are enabled."
         reply.state == AccountState.KEY -> "Personal key saved on this device. Reading requests are off."
         reviewOnly -> "No saved connection on this device."

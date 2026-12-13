@@ -28,10 +28,12 @@ class CompanionHighlightTest {
                 readerActor = it.library.runtimeActor(it.reader, false)
                 if (notes != null) {
                     kind = notes
-                    broker = RuntimeBroker(noteTrials = true)
+                    broker = if (notes == PassagePlan.kind) RuntimeBroker(personalPassages = true)
+                        else RuntimeBroker(noteTrials = true)
                 }
                 link = pair(broker, origin)
                 val catalog = if (notes == null) mapOf(model to HighlightPractice.label)
+                    else if (notes == PassagePlan.kind) mapOf(model to "Chosen plan")
                     else linkedMapOf(nonce() to "Sample A", model to "Sample B")
                 assertEquals("listed", send("catalog", nonce(), Json.encodeToString(catalog)).status)
                 option = broker.highlightRoutes(readerActor).last().choice
@@ -78,6 +80,31 @@ class CompanionHighlightTest {
                 assertEquals(1, it.executeUpdate())
             }
         }
+    }
+
+    @Test fun realPassageRequiresOwnLocalReaderAndUnchangedNoteAtDispatch() = scenario(PassagePlan.kind) {
+        assertFailsWith<ReaderFailure> { pair(RuntimeBroker(noteTrials = true, planTrials = true), origin) }
+        assertFailsWith<ReaderFailure> { pair(RuntimeBroker(personalPassages = true), "https://example.org") }
+        assertNull(broker.highlightRoute(library.runtimeActor(tv, true), id = option.id))
+        assertNull(broker.highlightRoute(library.runtimeActor(other, false), id = option.id))
+        val plan = prepare()
+        assertEquals("Chosen plan", plan.model)
+        assertEquals("chatgpt-plan", plan.billing)
+        assertFalse(plan.includesNoteBody)
+        assertFalse(plan.automaticFor(request()))
+        val passage = requireNotNull(plan.preview).sources.single().quote
+        assertNotEquals(Qualification.fixtureText, passage)
+        val result = inFlight(plan) {
+            val task = send("poll").task!!
+            assertTrue(PassagePlan.accepts(task, task.revision, setOf(model)))
+            assertEquals(passage, task.passage)
+            val proof = task.fingerprint()
+            assertEquals("claimed", send("claim", proof).status)
+            selectSample()
+            assertFailsWith<ReaderFailure> { send("dispatch", proof) }
+        }
+        assertTrue(result.isFailure)
+        assertTrue(library.modelUsage(reader).isEmpty())
     }
 
     @Test fun notePlanRequiresSeparateActivationAndTheExactSyntheticSource() = scenario(NoteTrial.live) {

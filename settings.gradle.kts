@@ -22,7 +22,7 @@ dependencyResolutionManagement {
 }
 
 // Platform hosts. The Xcode project in apps/ios consumes the framework from ui/screens.
-include(":apps:android", ":apps:web-kmp", ":apps:connector")
+include(":apps:android", ":apps:web-kmp", ":apps:connector", ":apps:personal")
 
 // Shared Compose UI and its desktop Playground.
 include(":ui:tokens", ":ui:kit", ":ui:screens", ":ui:catalog")

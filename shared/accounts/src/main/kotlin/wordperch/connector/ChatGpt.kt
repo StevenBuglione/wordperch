@@ -127,10 +127,7 @@ internal class ChatGpt(
         }
         return checked(Problem.INCOMPATIBLE) {
             list.getValue("models").jsonArray.mapNotNull {
-                val model = it.jsonObject
-                if (model.optional("visibility") != "list") return@mapNotNull null
-                val slug = model.string("slug")
-                Choice(slug, model.string("display_name"), model.modalities())
+                it.jsonObject.chatGptModel()
             }.also { models -> require(models.distinctBy { it.slug }.size == models.size) }
         }
     }

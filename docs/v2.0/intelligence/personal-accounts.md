@@ -33,11 +33,22 @@ Use **Switch or add** at the top of ChatGPT to choose a numbered account. That n
 
 You can rotate or resize the window while signing in or choosing a model. The open page keeps your place without asking for another list. Leaving the page during sign-in asks the device to cancel. If the device can’t confirm cancellation, close the sign-in window or tap **Cancel** again. Review the account before trying another sign-in.
 
-Open **Intelligence → ChatGPT** and check the account number. When plan permission is active, tap **Preferred model**. Only this step asks ChatGPT for the account’s [current model list](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference). It sends no question, book text or notes. Tap a model to remember it on this device. **Clear preference** works locally, even when the provider is unavailable.
+Open **Intelligence → ChatGPT** and check the account number. When plan permission is active, tap **Preferred model**. This step asks ChatGPT for the account’s [current model list](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference). It sends no question, book text or notes. Tap a model to remember it on this device. **Clear preference** works locally, even when the provider is unavailable.
 
 Each workspace keeps its own choice until sign-out. Reopening the list checks availability again. If your choice disappears, WordPerch keeps its name visible and leaves the decision to you. At a limit, use **Manage usage**. An expired menu requires opening the list again.
 
 This preference does not change **Default model**, grant reading access, start voice or send a sample. The preview can list a model before WordPerch has qualified it for a reading task. The separate Notes trial uses its own temporary account. See [test evidence and recovery](qualification.md#personal-model-preferences).
+
+## Explain a saved highlight
+
+This option requires the **personal Linux Explain preview** with a disposable library. The regular account launcher, household reader, TV and native apps keep it off. Use only synthetic text for qualification.
+
+1. Open WordPerch Personal and choose **Intelligence → ChatGPT**. Sign in through your browser. Choose a preferred model for the account.
+2. In **Notes**, choose a placed highlight of 12 to 450 characters. Open **Explain** and choose **Explain with ChatGPT**. A private book is ineligible. With multiple accounts, select the account number.
+3. Check the passage, model, account number and cost in the separate desktop window. **Cancel** has keyboard focus. **Allow once** sends only the passage and explanation instructions to OpenAI. ChatGPT plan limits or credits apply, even if a sent request is interrupted. WordPerch checks model availability before approval and again before sending.
+4. Review the explanation alongside the original passage. A highlighted detail on its own means the paraphrase did not pass validation. **Save to Notes** stores a verified explanation with the original citation. **Manage connection** returns to account controls. **Sign out and revoke** ends the provider session. Saving a note and signing out are independent.
+
+**Stop**, closing the review window, or letting it expire before approval leaves the passage unsent. If a model has disappeared or lacks text support, check **Preferred model** again. No other model or account will run automatically.
 
 ## Understand your settings
 
@@ -87,9 +98,11 @@ This exercise uses no credentials, real books, provider requests or credits. A T
 
 The builder runs `tools/dev/package-personal-desktop` on Linux. It produces a desktop entry under `apps/connector/build/personal` tied to this checkout, its Java runtime, libsecret and system opener. Set `WORDPERCH_PERSONAL_PORT` at build time for a local reader port other than 18792. Deploy the matching production Wasm directory at `/reader/`. The launcher neither starts a household server nor changes the reader's login. A future installer needs to include and update these dependencies. This workstation build is not a portable installer.
 
+For the optional Explain build, run `tools/dev/package-personal-desktop --explain` with JDK 21. The launcher is `apps/personal/build/preview/wordperch-personal.desktop`. Start the matching server separately with a fresh private state, `WORDPERCH_PERSONAL_PASSAGES=1`, both `WORDPERCH_PORT` and `WORDPERCH_LOCAL_PORT` set to the launcher port, and `WORDPERCH_BIND_ADDRESS=127.0.0.1`. Leave the public origin, base path, demo flags and local model settings unset. Do not proxy, share or point this preview at household state. See the [isolated exercise](qualification.md#saved-passage-explain) for a fully disposable setup.
+
 1. Add a distinct authorization route and capability ceiling in [Providers.kt](../../../shared/core/src/commonMain/kotlin/wordperch/study/providers/Providers.kt) and a local, licensed mark in [ProviderIcons.kt](../../../ui/kit/src/commonMain/kotlin/wordperch/ui/kit/ProviderIcons.kt). Describe the account type and the exact removal behavior.
 2. Implement the adapter under [shared/accounts](../../../shared/accounts/src/main/kotlin/wordperch/connector). Allowlist endpoints and credential types. Keep HTTP clients, OS storage and the system browser on the device. Add the route to supported devices only after review.
-3. Parse provider model metadata by direction. Recorded audio and live voice are independent. The intersection of route, model, account and qualified task must allow the requested input and output. Missing evidence gives no capability. No personal account in this preview is connected to task execution.
+3. Parse provider model metadata by direction. Recorded audio and live voice are independent. The intersection of route, model, account and qualified task must allow the requested input and output. Missing evidence gives no capability. Only the separately enabled personal Explain preview connects a saved preference to a task.
 4. Exercise login, rejection, cancellation, profile changes, revocation, billing and failure cases in [qualification](qualification.md). Run the shared screen catalog, Android builds and the packaged synthetic browser test before opt-in account checks. Never use a private library as test input.
 
 ## Dashboard checks

@@ -344,7 +344,7 @@ class WordPerchClient(
     ): StudyPage {
         val target = HighlightTarget.from(choice.id)
         if (target == null || !target.accepts(choice) ||
-            target != HighlightTarget.PRACTICE && source.quote != HighlightTarget.sampleQuote)
+            target.fixedSample && source.quote != HighlightTarget.sampleQuote)
             throw ApiException(409, "intelligence_confirmation_required")
         val request = StudyRequest("explain", noteId = note, choice = choice.id, operationId = operation)
         var through: Int? = null
@@ -358,7 +358,7 @@ class WordPerchClient(
                 page == StudyPage("explain", plan.throughChapter, sources = listOf(source), preparing = true) &&
                 page.valid()
         }
-        return verifiedHighlight(result, through, source)
+        return verifiedHighlight(result, through, source, target)
     }
 
     suspend fun restoreHighlight(book: String, plan: PreparedStudy, source: StudySource): StudyPage {
@@ -366,16 +366,18 @@ class WordPerchClient(
         val target = HighlightTarget.from(choice.id)
         if (target == null || !target.accepts(choice) || plan.destination != target.destination ||
             plan.recipient != target.recipient || plan.billing != target.billing ||
-            target != HighlightTarget.PRACTICE && source.quote != HighlightTarget.sampleQuote)
+            target.fixedSample && source.quote != HighlightTarget.sampleQuote)
             throw ApiException(409, "intelligence_conflict")
-        return verifiedHighlight(restoreStudy(book, plan), plan.throughChapter, source)
+        return verifiedHighlight(restoreStudy(book, plan), plan.throughChapter, source, target)
     }
 
-    private fun verifiedHighlight(result: StudyPage, through: Int?, source: StudySource): StudyPage {
+    private fun verifiedHighlight(result: StudyPage, through: Int?, source: StudySource, target: HighlightTarget): StudyPage {
         val points = result.blocks.filter { it.ai }
+        val cited = target == HighlightTarget.PERSONAL && points.map { it.kind } == listOf("Meaning", "Detail") &&
+            points.last().text.length in 4..120 && points.last().text in source.quote
         if (result.mode != "explain" || result.upTo != through || result.chapter != null ||
             result.sources != listOf(source) || result.preparing || result.cached || result.session != null ||
-            !result.valid() || result.questions.isNotEmpty() || points.size > 1 || points.any {
+            !result.valid() || result.questions.isNotEmpty() || (points.size > 1 && !cited) || points.any {
                 it.kind !in setOf("Meaning", "Detail") || it.sources != listOf(0) || it.text.isBlank() ||
                     it.text.length > 450 || it.text.any { ch -> ch.isISOControl() || ch.category == CharCategory.FORMAT }
             })

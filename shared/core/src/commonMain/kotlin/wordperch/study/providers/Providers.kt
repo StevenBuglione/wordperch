@@ -95,6 +95,7 @@ data class AccountResult(
 
 /** This boundary deliberately cannot carry URLs, tokens, free-form errors or reading content. */
 interface PersonalAccounts {
+    val passages: PersonalPassages? get() = null
     val supported: Set<Provider>
     val sampleOnly: Boolean get() = false
     val supportsPlanModels: Boolean get() = false

@@ -10,10 +10,11 @@ import kotlin.coroutines.resume
 internal fun attachAccounts(): WebAccounts? {
     val offer = takeOffer() ?: return null
     val port = offer.substringBefore('.').toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
-    return WebAccounts(port, offer.substringAfter('.').substringBefore('.'), offer.endsWith(".sample"))
+    return WebAccounts(port, offer.substringAfter('.').substringBefore('.'), offer.endsWith(".sample"), offer.endsWith(".reader"))
 }
 
-internal class WebAccounts(private val port: Int, ticket: String, private val sample: Boolean = false) {
+internal class WebAccounts(private val port: Int, ticket: String, private val sample: Boolean = false,
+                           private val personal: Boolean = false) {
     private val access = CompletableDeferred<String?>()
     init {
         sendLocal(port, "attach", ticket, "{}") { value ->
@@ -21,6 +22,16 @@ internal class WebAccounts(private val port: Int, ticket: String, private val sa
         }
     }
     fun forReader(reader: String) = object : PersonalAccounts {
+        override val passages = if (personal && !sample) PersonalPassages { command ->
+            require(command.reader == reader)
+            val tab = checkNotNull(access.await())
+            val result = suspendCancellableCoroutine<String?> { pending ->
+                sendLocal(port, "passage", tab, Json.encodeToString(command)) { value ->
+                    if (pending.isActive) pending.resume(value)
+                }
+            }
+            Json.decodeFromString<PassageReply>(checkNotNull(result))
+        } else null
         override val sampleOnly = sample
         override val supportsPlanModels = !sample
         override val supported = if (sample) setOf(Provider.CHATGPT) else setOf(Provider.CHATGPT, Provider.OPENROUTER)
@@ -50,7 +61,7 @@ private fun takeOffer(): String? = js("""{
     const offer = location.hash.slice(prefix.length);
     history.replaceState(history.state, '', location.pathname + '#/settings/intelligence');
     if (window !== window.top || location.hostname !== '127.0.0.1' || location.protocol !== 'http:') return null;
-    return /^[0-9]{1,5}[.][A-Za-z0-9_-]{43}([.]sample)?$/.test(offer) ? offer : null;
+    return /^[0-9]{1,5}[.][A-Za-z0-9_-]{43}([.](sample|reader))?$/.test(offer) ? offer : null;
 }""")
 
 private fun sendLocal(port: Int, path: String, ticket: String, body: String, done: (String?) -> Unit): Unit = js("""{

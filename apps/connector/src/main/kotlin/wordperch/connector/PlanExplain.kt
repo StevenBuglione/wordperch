@@ -7,34 +7,41 @@ import wordperch.study.providers.Permission
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.serialization.json.*
 import wordperch.intelligence.Qualification
+import wordperch.intelligence.PassagePlan
+import wordperch.intelligence.PendingTask
 
-/** Only the isolated qualification runtime can send the fixed text request. */
+/** Only a plan-authorized personal installation may send a text explanation. */
 internal fun Choice.supportsPlanExplain(hasPlan: Boolean): Boolean =
     InferencePath.PLAN.permits(Capability.explain, Permission.CHATGPT_PLAN.takeIf { hasPlan },
         Distribution.PERSONAL_PREVIEW, advertised, setOf(Capability.explain))
 
-/** One user action, one selected registration and one immutable synthetic packet. No operator
- * parameters, library lookup, scheduling, alternate transport or fallback model. */
+/** One user action, one selected registration and one immutable packet. */
 internal class PlanExplain private constructor(
     private val slot: String,
     private val revision: String,
     private val end: Long,
     val choice: Choice,
+    private val approvedTask: PendingTask?,
 ) {
     private val consumed = AtomicBoolean()
     private val cancelled = AtomicBoolean()
     fun cancel() { cancelled.set(true) }
-    val passage get() = Qualification.fixtureText
+    val passage get() = approvedTask?.passage ?: Qualification.fixtureText
     override fun toString() = "PlanExplain(redacted)"
 
     companion object {
-        fun prepare(vault: Vault, account: Account, choice: Choice, now: Long): PlanExplain = vault.exclusive {
+        fun prepare(vault: Vault, account: Account, choice: Choice, now: Long, task: PendingTask? = null): PlanExplain = vault.exclusive {
             require(account.route == Route.CHATGPT)
             val record = requireNotNull(vault.connection(account))
             val session = requireNotNull(record.usableSession)
             require(record.registration != null && session.plan && session.expires > now + 90)
             if (!choice.supportsPlanExplain(session.plan)) throw ProviderFailure(Problem.MODEL)
-            PlanExplain(account.slot, record.revision, now + 90, choice)
+            if (task != null) {
+                require(account.personal && account.link.installation == "personal-v1" &&
+                    PassagePlan.accepts(task, task.revision, setOf(task.model)) && task.expires in (now + 1)..(now + 70) &&
+                    record.preferred?.slug == choice.slug && record.preferred.title == choice.title)
+            }
+            PlanExplain(account.slot, record.revision, task?.expires ?: (now + 90), choice, task)
         }
     }
 
@@ -62,7 +69,8 @@ internal class PlanExplain private constructor(
             ?: throw ProviderFailure(Problem.STALE)
         val packet = buildJsonObject {
             put("model", selected.slug)
-            put("instructions", "Explain the supplied fictional sentence in one short English sentence. " +
+            put("instructions", if (approvedTask != null) PassagePlan.instructions else
+                "Explain the supplied fictional sentence in one short English sentence. " +
                 "Name Mara, Jory, the key and the river. Clarify who has the key after the action. " +
                 "Preserve the relationship expressed by the verb. Do not infer a gift, ownership, motive or duration. " +
                 "Use only the stated facts. No headings or commentary.")
@@ -76,14 +84,14 @@ internal class PlanExplain private constructor(
         release()
         // A slow stream must not hold the desktop vault lock and prevent revocation.
         val events = checked(Problem.NETWORK) { exchange(authorized(), packet) }
-        val answer = completedExplanation(events, selected.slug)
+        val answer = completedExplanation(events, selected.slug, approvedTask?.passage)
         authorized()
         return answer
     }
 }
 
 /** Buffer the bounded stream privately. No partial output, tool result or reasoning enters a view. */
-internal fun completedExplanation(events: String, selected: String): String = checked(Problem.INCOMPATIBLE) {
+internal fun completedExplanation(events: String, selected: String, passage: String? = null): String = checked(Problem.INCOMPATIBLE) {
     require(events.length in 1..262144)
     var finalText: String? = null
     var firstId: String? = null
@@ -127,7 +135,7 @@ internal fun completedExplanation(events: String, selected: String): String = ch
             "response.output_text.delta" -> {
                 require(firstId != null && !textEnded)
                 deltas.append(event.string("delta"))
-                require(deltas.length <= 512)
+                require(deltas.length <= if (passage == null) 512 else 1200)
             }
             "response.output_text.done" -> {
                 require(firstId != null && !textEnded)
@@ -152,8 +160,11 @@ internal fun completedExplanation(events: String, selected: String): String = ch
                 val part = message.getValue("content").jsonArray.single().jsonObject
                 require(part.string("type") == "output_text")
                 val text = part.string("text")
-                if (text != deltas.toString() || text.length !in 10..360) throw ProviderFailure(Problem.OUTPUT)
-                if (!wordperch.intelligence.PlanTrial.validAnswer(text)) throw ProviderFailure(Problem.EVIDENCE)
+                if (text != deltas.toString() || text.length !in 10..(if (passage == null) 360 else 1200))
+                    throw ProviderFailure(Problem.OUTPUT)
+                if (passage != null) {
+                    if (PassagePlan.answer(text, passage) == null) throw ProviderFailure(Problem.EVIDENCE)
+                } else if (!wordperch.intelligence.PlanTrial.validAnswer(text)) throw ProviderFailure(Problem.EVIDENCE)
                 finalText = text
             }
             "response.output_item.added", "response.output_item.done" -> {

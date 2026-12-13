@@ -367,6 +367,7 @@ def binary(tmp, project, name, root=ROOT):
                 if entry.startswith("wordperch/connector/"):
                     assert project == "apps/connector", "Connector code in server distribution"
                     assert not entry.startswith(("wordperch/connector/ProviderLab", "wordperch/connector/LoginTransport",
+                                                 "wordperch/connector/PassageFixture",
                                                  "wordperch/connector/PersonalFixture", "wordperch/connector/PersonalLiveLab", "wordperch/connector/ReaderFixture", "wordperch/connector/TrialLab",
                                                  "wordperch/connector/ExplainLab", "wordperch/connector/LabVault",
                                                  "wordperch/connector/ApprovalLab", "wordperch/connector/AccountRecoveryLab",
@@ -447,13 +448,12 @@ def exercise_link(wp, reader, connector, env):
         os.close(slave)
 
 
-def synthetic_reading(state, *, note_trial=False, open_book=None, in_context=False):
+def synthetic_reading(state, *, note_trial=False, open_book=None, in_context=False, text=STORY, note_text=None):
     """Seed only this test's new, single-reader database with one confirmed passage."""
     book, edition = str(uuid4()), str(uuid4())
-    text = STORY
     start, chapter = 0, text
     quote = text.split(". ", 1)[0] + "." if note_trial else text
-    body = ("Who has the iron key?\n\nMara left it with Jory.\n\n#flashcard" if note_trial else
+    body = note_text or ("Who has the iron key?\n\nMara left it with Jory.\n\n#flashcard" if note_trial else
             "Who agreed to keep the lantern lit?\n\nJory promised to keep it lit until morning.\n\n#flashcard")
     with closing(sqlite3.connect(state / "wordperch.sqlite3")) as db, db:
         db.execute("PRAGMA foreign_keys=ON")

@@ -20,6 +20,7 @@ import wordperch.study.*
  */
 internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPractice: Boolean = false,
                              val noteTrials: Boolean = false, val companionPractice: Boolean = false,
+                             val personalPassages: Boolean = false,
                              private val now: () -> Long = { System.currentTimeMillis() / 1000 }) {
     internal class Actor(val id: String, val session: String, val display: Boolean, val current: () -> Boolean)
     private class Pairing(val owner: Actor, val offer: PairOffer, var key: String? = null, var attempts: Int = 0, var kind: String = "demo")
@@ -30,13 +31,14 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
         var outcome: DemoResult? = null
         var closed = false
         val personal get() = kind != "demo"
-        val highlight get() = kind == HighlightPractice.kind || NoteTrial.supported(kind)
+        val highlight get() = kind == HighlightPractice.kind || NoteTrial.supported(kind) || kind == PassagePlan.kind
         fun sameReader(who: Actor) = who.id == owner.id && (!personal || !who.display && who.session == owner.session)
     }
     /** The link authorizes an exact recipe and recipient. Account and model
      * capability checks also run independently in the personal runtime. */
     private fun Device.explainPath(): InferencePath? {
         val path = when (kind) {
+            PassagePlan.kind -> InferencePath.PLAN.takeIf { personalPassages }
             PlanTrial.live -> InferencePath.PLAN.takeIf { planTrials }
             PlanTrial.fixture -> InferencePath.SIMULATED_PLAN.takeIf { planTrials }
             NoteTrial.live -> InferencePath.PLAN.takeIf { noteTrials }
@@ -44,7 +46,7 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
             HighlightPractice.kind -> InferencePath.PRACTICE.takeIf { highlightPractice }
             else -> null
         } ?: return null
-        val plan = kind == PlanTrial.live || kind == NoteTrial.live
+        val plan = kind == PlanTrial.live || kind == NoteTrial.live || kind == PassagePlan.kind
         return path.takeIf { owner.current() && !owner.display && it.permits(Capability.explain,
             if (plan) Permission.CHATGPT_PLAN else Permission.PAIRED_PRACTICE,
             if (plan) Distribution.PERSONAL_PREVIEW else Distribution.FIXTURE,
@@ -136,7 +138,10 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
         prune()
         val pair = pairs[input.code] ?: deny()
         if (pair.key != null || ++pair.attempts > 5 || !pair.owner.current()) deny()
-        if (NoteTrial.supported(input.kind)) {
+        if (personalPassages && input.kind != PassagePlan.kind) deny()
+        if (input.kind == PassagePlan.kind) {
+            if (!personalPassages || !PlanTrial.origin(pair.offer.origin)) deny()
+        } else if (NoteTrial.supported(input.kind)) {
             if (!noteTrials || !PlanTrial.origin(pair.offer.origin)) deny()
         } else if (input.kind == HighlightPractice.kind) {
             if (!highlightPractice || !PlanTrial.origin(pair.offer.origin)) deny()
@@ -171,6 +176,13 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
         if (++pair.attempts > 5 || status.code != input.code || status.confirmation != input.confirmation) deny()
         val binding = waiting.remove(status.code) ?: deny()
         pairs.remove(status.code)
+        // One ephemeral link per reading session. A completed permit may be used for
+        // a read-only restore until the reader explicitly requests another explanation.
+        if (pair.kind == PassagePlan.kind) {
+            devices.entries.removeIf { (_, device) -> device.kind == PassagePlan.kind && device.sameReader(who) &&
+                (device.closed || device.operation == null && now() - device.heartbeat > 20) }
+            if (devices.values.any { it.kind == PassagePlan.kind && it.sameReader(who) }) deny()
+        }
         if (devices.values.any { it.binding.key == binding.key } || devices.values.count { it.owner.id == who.id } >= 4) deny()
         devices[binding.device] = Device(who, binding, nonce(), now() - 21, pair.kind)
         return LinkedDevice(binding.device, false, pair.kind)
@@ -354,7 +366,7 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
     /** One active link per reader. A link may offer several models. Never
      * choose between devices, expose provider slugs or persist a default. */
     @Synchronized fun highlightRoutes(who: Actor, operation: String? = null): List<HighlightRoute> {
-        if (!highlightPractice && !noteTrials || who.display || !who.current()) return emptyList()
+        if (!highlightPractice && !noteTrials && !personalPassages || who.display || !who.current()) return emptyList()
         prune()
         val device = devices.values.singleOrNull {
             it.highlight && it.sameReader(who) && it.owner.current() &&
@@ -362,6 +374,7 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
                 operation != null && it.operation == operation)
         } ?: return emptyList()
         val target = when (device.kind) {
+            PassagePlan.kind -> HighlightTarget.PERSONAL
             NoteTrial.live -> HighlightTarget.CHATGPT
             NoteTrial.fixture -> HighlightTarget.SAMPLE
             HighlightPractice.kind -> HighlightTarget.PRACTICE
@@ -401,10 +414,16 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
             if (device.closed || device.operation != null || operation in handoffs || operation in actions || actions.size >= 200 ||
                 !wordperch.server.http.uuidFormat.matches(operation)) deny()
             val task = PendingTask(operation, route.binding, "Reader", digest("session", epoch, who.session),
-                if (device.kind == HighlightPractice.kind) HighlightPractice.recipe else NoteTrial.recipe,
+                when (device.kind) {
+                    PassagePlan.kind -> PassagePlan.recipe
+                    HighlightPractice.kind -> HighlightPractice.recipe
+                    else -> NoteTrial.recipe
+                },
                 route.model, route.target.destination, route.target.billing, route.revision,
                 passage, proof, now() + 70, nonce())
-            if (device.kind == HighlightPractice.kind) {
+            if (device.kind == PassagePlan.kind) {
+                if (!personalPassages || !PassagePlan.accepts(task, route.revision, device.models.keys)) deny()
+            } else if (device.kind == HighlightPractice.kind) {
                 if (!HighlightPractice.accepts(task)) deny()
             } else if (!NoteTrial.accepts(task, device.kind, route.revision, device.models.keys)) deny()
             device.operation = operation
@@ -487,6 +506,7 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
             if (models.size !in 1..32 || models.values.distinct().size != models.size ||
                 Json.encodeToString(models) != event.result ||
                 models.any { !it.key.matches(Regex("[A-Za-z0-9_-]{43}")) || !PlanTrial.validLabel(it.value) }) deny()
+            if (device.kind == PassagePlan.kind && (!personalPassages || models.size != 1)) deny()
             if (device.kind == HighlightPractice.kind && (!highlightPractice ||
                 models.size != 1 || models.values.single() != HighlightPractice.label)) deny()
             device.revision = event.plan
@@ -523,7 +543,9 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
         if (device.personal && device.explainPath()?.matches(action.task.destination, action.task.billing) != true) deny()
         if (device.highlight) {
             if (action.highlight == null) deny()
-            if (device.kind == HighlightPractice.kind) {
+            if (device.kind == PassagePlan.kind) {
+                if (!personalPassages || !PassagePlan.accepts(action.task, device.revision, device.models.keys)) deny()
+            } else if (device.kind == HighlightPractice.kind) {
                 if (!highlightPractice || !HighlightPractice.accepts(action.task)) deny()
             } else if (!noteTrials || !NoteTrial.accepts(action.task, device.kind, device.revision, device.models.keys)) deny()
             return personalEvent(device, action, event)
@@ -568,7 +590,9 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
             "complete" -> {
                 if (!action.released) deny()
                 if (action.highlight != null) {
-                    if (device.kind == HighlightPractice.kind) {
+                    if (device.kind == PassagePlan.kind) {
+                        if (!personalPassages || PassagePlan.answer(event.result, action.task.passage) == null) deny()
+                    } else if (device.kind == HighlightPractice.kind) {
                         if (event.result != HighlightPractice.answer(action.task.passage)) deny()
                     } else if (!PlanTrial.validAnswer(event.result)) deny()
                 } else {
@@ -580,7 +604,7 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
             else -> deny()
         }
         device.closed = true
-        if (NoteTrial.supported(device.kind) && action.status != "completed") {
+        if ((NoteTrial.supported(device.kind) || device.kind == PassagePlan.kind) && action.status != "completed") {
             device.outcome = DemoResult(action.task.id, action.status, model = device.models[action.task.model], kind = device.kind)
         }
         action.highlight?.let { if (action.status == "completed") it.result.complete(event.result) else it.stop() }

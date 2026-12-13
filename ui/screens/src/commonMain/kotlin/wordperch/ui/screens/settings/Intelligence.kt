@@ -12,6 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import wordperch.client.PersonalModel
 import wordperch.study.*
 import wordperch.study.providers.*
 import wordperch.ui.kit.*
@@ -47,6 +48,7 @@ internal fun ModelPicker(
     original: PreparedStudy? = null, passages: Int = 0,
     highlightBook: String? = null, highlightQuote: String? = null,
     onSettings: (() -> Unit)? = null, onHighlight: ((List<TrialChoice>) -> Unit)? = null,
+    onPersonal: ((PersonalModel) -> Unit)? = null,
     onCompare: ((ModelOption) -> Unit)? = null,
 ) {
     val client = model.client ?: return
@@ -108,6 +110,31 @@ internal fun ModelPicker(
             kind = ButtonKind.DIMMED, compact = true)
         val options = state.highlightChoices
         val target = HighlightTarget.from(options.firstOrNull()?.id)
+        if (!expanded && settings != null && onPersonal != null && readerId != null &&
+            state.personalPassages && task == "explain" && options.isEmpty() && (highlightQuote?.length ?: 0) in 12..450) {
+            val desktop = remember(model.server, readerId, model.platform) {
+                model.server?.let { model.platform.accounts(it, readerId) }
+            }
+            val host = desktop?.passages
+            if (desktop != null && host != null) {
+                val plans = rememberLoad(desktop, readerId) {
+                    Provider.CHATGPT.accountSlots.mapNotNull { slot ->
+                        val status = desktop.localStatus(Provider.CHATGPT, slot)
+                        status.preferredModel?.takeIf { status.state == AccountState.PLAN }?.let {
+                            PersonalModel(readerId, slot, it, host)
+                        }
+                    }
+                }
+                val available = (plans.state as? Load.Ready)?.value
+                if (available != null) {
+                    if (available.isEmpty()) WpButton("Set up ChatGPT", settings,
+                        kind = ButtonKind.SECONDARY, compact = true)
+                    for (plan in available) WpButton(
+                        if (available.size == 1) "Explain with ChatGPT" else "ChatGPT · Account ${plan.slot + 1}",
+                        { onPersonal(plan) }, icon = ProviderIcons.openai, compact = true)
+                }
+            }
+        }
         if (!expanded && !display && !state.bookPrivate && highlightBook != null && onHighlight != null &&
             target != null && options.size in 1..32 && options.all(target::accepts) &&
             options.distinctBy { it.id }.size == options.size && options.distinctBy { it.label }.size == options.size) {

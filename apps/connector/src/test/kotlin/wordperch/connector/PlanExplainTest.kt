@@ -7,6 +7,18 @@ import wordperch.intelligence.Binding
 import wordperch.intelligence.Qualification
 
 class PlanExplainTest {
+    @Test fun onlyDocumentedPlanExampleCanSupplyMissingTextMetadata() {
+        fun listed(slug: String = "gpt-6.1-sol", title: String = "GPT-6.1-Sol", extra: String = "") =
+            Json.parseToJsonElement("""{"slug":"$slug","display_name":"$title","visibility":"list"$extra}""")
+                .jsonObject.chatGptModel()!!
+        assertTrue(listed().supportsPlanExplain(true))
+        assertFalse(listed().supportsPlanExplain(false))
+        assertFalse(listed(slug = "other").supportsPlanExplain(true))
+        assertFalse(listed(title = "Other").supportsPlanExplain(true))
+        assertFalse(listed(extra = ""","input_modalities":[]""").supportsPlanExplain(true))
+        assertFalse(listed(extra = ""","output_modalities":["image"]""").supportsPlanExplain(true))
+        assertFails { listed(extra = ""","output_modalities":null""") }
+    }
     private val choice = Choice("chosen", "Test", textOnly)
     private val account = Account(Binding("https://fixture.test", "install", "reader", "host", "key"), Route.CHATGPT)
     private val vault = TestVault()
