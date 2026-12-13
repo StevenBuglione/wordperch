@@ -213,6 +213,52 @@ esac
             self.assertEqual(os.EX_TEMPFAIL, busy.exception.code)
             self.assertEqual(0, os.fstat(legacy.fileno()).st_size)
 
+    def test_dry_run_selects_new_staged_and_active_builds_without_distribution(self):
+        def unexpected(*args, **kwargs):
+            self.fail("Dry run tried to build, contact a device or change the server")
+        def fetch(*args):
+            self.assertEqual(("git", "fetch", "origin", "main"), args)
+        def git(*args):
+            return "" if args[1] == "status" else revision
+        def preview(server_only=False):
+            plan = []
+            self.h["update"](server_only, plan.append, dry_run=True)
+            return "\n".join(plan)
+        with patch.dict(self.h["update"].__globals__, run=fetch, output=git, build=unexpected,
+                        iphone_config=lambda: {}, iphone=unexpected, promote=unexpected,
+                        backup=unexpected, service=unexpected, ready=lambda: None):
+            revision = "new"
+            plan = preview()
+            self.assertIn("Would build and test 202", plan)
+            self.assertIn("signed iPhone archive", plan)
+            self.assertIn("promote the server and browser to 202", plan)
+            self.assertIn("install build 202 only if required", plan)
+            revision = "fixture"
+            plan = preview(server_only=True)
+            self.assertIn("Would reuse verified package 201", plan)
+            self.assertNotIn("signed iPhone", plan)
+            self.assertNotIn("install build", plan)
+            self.assertEqual(200, self.h["active_build"]())
+            self.h["select"](self.h["release"](201))
+            plan = preview()
+            self.assertIn("Would keep build 201", plan)
+            self.assertNotIn("promote", plan)
+            self.assertEqual(201, self.h["active_build"]())
+            self.assertFalse((self.root / "releases/202").exists())
+
+    def test_dry_run_rejects_a_corrupt_staged_package_and_unhealthy_active_build(self):
+        def git(*args):
+            return "" if args[1] == "status" else "fixture"
+        def unready():
+            raise RuntimeError("Unhealthy")
+        with patch.dict(self.h["update"].__globals__, run=lambda *_: None, output=git, ready=unready):
+            with self.assertRaisesRegex(RuntimeError, "Unhealthy"):
+                self.h["update"](server_only=True, dry_run=True)
+            (self.h["release"](201) / "web/index.html").write_text("changed")
+            with self.assertRaisesRegex(RuntimeError, "Release verification failed"):
+                self.h["update"](server_only=True, dry_run=True)
+            self.assertEqual(200, self.h["active_build"]())
+
     def test_batch_checks_the_archive_first_then_resumes_without_another_restart(self):
         calls = []
         phases = []

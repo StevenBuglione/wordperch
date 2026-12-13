@@ -383,7 +383,7 @@ def maintenance_only(previous, commit):
     } for path in changed)
 
 
-def update(server_only=False, progress=None):
+def update(server_only=False, progress=None, *, dry_run=False):
     """One immutable build per main commit. Retrying after an interruption reuses verified outputs."""
     def report(message):
         print(message, flush=True)
@@ -397,7 +397,7 @@ def update(server_only=False, progress=None):
     require(commit == output("git", "rev-parse", "origin/main"), "Update from the tested origin/main commit")
     if not server_only:
         iphone_config()
-    current = int(CURRENT.resolve(strict=True).name)
+    current = active_build()
     numbers = sorted(int(path.name) for path in BUILDS.iterdir() if path.name.isdecimal())
     latest = max([current, *numbers])
     previous = json.loads((release(latest) / "release.json").read_text())["commit"]
@@ -409,6 +409,26 @@ def update(server_only=False, progress=None):
         print("Runtime unchanged. Keeping the active release.")
     else:
         number = latest + 1
+    # Keep the preview on exactly the same selection path as a real update.
+    # Stop before any build, remote signing, backup or service change.
+    if dry_run:
+        ready()
+        report(f"Dry run. Active server and browser build {current} verified.")
+        if number > latest:
+            report(f"Would build and test {number} at {commit[:12]}.")
+        elif number > current:
+            report(f"Would reuse verified package {number} at {commit[:12]}.")
+        else:
+            report(f"Would keep build {current} at {commit[:12]} without a server restart.")
+        if number > current:
+            if not server_only:
+                report("Would verify a signed iPhone archive before switching the server.")
+            report(f"Would rehearse on a copy, back up and promote the server and browser to {number}.")
+        if not server_only:
+            report(f"Would check the paired iPhone and install build {number} only if required.")
+        report("No build or deployment ran. No Mac, iPhone or TV was contacted.")
+        return
+    if number > latest:
         report(f"Building and testing {number} at {commit[:12]} from origin/main")
         build(number)
     candidate = release(number)
@@ -520,6 +540,7 @@ def main():
         cmd.add_parser(name).add_argument("number", type=int)
     batch = cmd.add_parser("update", help="Build main, verify and update the server, browser and paired iPhone")
     batch.add_argument("--server-only", action="store_true", help="Skip the Mac and iPhone")
+    batch.add_argument("--dry-run", action="store_true", help="Check main and show the planned update without building or deploying")
     status = cmd.add_parser("status", help="Check server and browser health, or show maintenance progress and exit 75")
     status.add_argument("--iphone", action="store_true", help="Also compare the installed iPhone version without updating")
     cmd.add_parser("push-iphone", help="Resume only the paired iPhone update from the active server build")
@@ -551,7 +572,7 @@ def main():
             if arg.iphone:
                 iphone(active_build(), status_only=True)
         elif arg.action == "update":
-            update(arg.server_only, progress)
+            update(arg.server_only, progress, dry_run=arg.dry_run)
         elif arg.action == "push-iphone":
             ready()
             iphone(active_build(), install=True)

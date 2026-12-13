@@ -14,6 +14,8 @@ Batch finished changes on the configured Linux host. Use a clean checkout of the
 
 A temporary checkout builds the exact Git revision in a separate Gradle process. The Android SDK path stays valid after cleanup.
 
+To see the plan first, run `./tools/release/household update --dry-run`. It fetches `origin/main`, checks the checkout, local configuration and active server, and reports whether it would build, reuse a staged package or keep the current version. It skips builds, signing, backups, restarts and device connections. Add `--server-only` to preview a browser and server update alone. A dry run cannot confirm the phone is reachable. Use `status --iphone` for that.
+
 Before promotion and again on an iPhone retry, the updater rejects simulator archives, the Xcode debug library and the known ChatGPT preview Keychain identifier in the app executable. If one is detected, keep the current installation and build a clean Release archive without the preview flag.
 
 Run `./tools/release/household status` from another terminal to check progress. While maintenance holds the lock, it returns immediately with the selected server build and, when available, the current step and elapsed time. Exit code 75 means the health check is pending. Once maintenance finishes, the same command verifies the running server and browser files. Plain `status` checks the server and web reader only. Use `status --iphone` to include the paired phone, or look for the separate iPhone version check in the update output.
