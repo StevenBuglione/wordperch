@@ -1,11 +1,38 @@
 package wordperch.ui.screens
 
 import kotlin.test.*
+import kotlinx.coroutines.test.runTest
 import wordperch.study.*
+import wordperch.study.providers.*
 import wordperch.study.providers.AccountState.*
 import wordperch.ui.screens.settings.*
 
 class IntelligenceSettingsTest {
+    @Test fun unresolvedLogoutInSecondarySlotTakesPriorityUntilExplicitDismissal() = runTest {
+        val provider = Provider.CHATGPT
+        var warning = true
+        val accounts = object : PersonalAccounts {
+            override val supported = setOf(provider)
+            override suspend fun perform(provider: Provider, action: AccountAction, slot: Int): AccountResult {
+                assertEquals(AccountAction.STATUS, action)
+                return when {
+                    slot == 0 -> AccountResult(PLAN)
+                    slot == 2 && warning -> AccountResult(SIGNED_OUT, Notice.CHECK_CHATGPT)
+                    else -> AccountResult(SIGNED_OUT)
+                }
+            }
+            override suspend fun acknowledgeRevocationWarning(provider: Provider, slot: Int): AccountResult {
+                assertEquals(2, slot)
+                warning = false
+                return perform(provider, AccountAction.STATUS, slot)
+            }
+        }
+        suspend fun summary() = accountSummary((0..2).map { accounts.status(provider, it) })
+        repeat(2) { assertEquals(AccountSummary("Check connection", 2), summary()) }
+        assertEquals(AccountResult(SIGNED_OUT), accounts.acknowledgeRevocationWarning(provider, 2))
+        assertEquals(AccountSummary("Plan connected", 0, true), summary())
+    }
+
     private val first = ModelOption("local:a", "First", "Ollama", "local", readingTasks)
     private val second = first.copy(id = "local:b", label = "Second")
     private val ready = IntelligenceState(models = listOf(first, second), automaticModelId = second.id)

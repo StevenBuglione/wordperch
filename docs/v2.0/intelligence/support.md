@@ -1,6 +1,6 @@
 # Intelligence support by device
 
-Reviewed December 13, 2026 against [a6193aa](https://github.com/StevenBuglione/wordperch/commit/a6193aa2bfb8032dc41c13dab51a315671d5811d). This covers the Kotlin server and shared Compose reader. Check the running build before relying on a feature. A preview requires its own launcher or build and a disposable library.
+Reviewed December 13, 2026. See the [verification record](implementation.md) for scope and the tested configurations. This covers the Kotlin server and shared Compose reader. Check the running build before relying on a feature. A preview requires its own launcher or build and a disposable library.
 
 ## Reader controls
 
@@ -8,7 +8,7 @@ Reviewed December 13, 2026 against [a6193aa](https://github.com/StevenBuglione/w
 | --- | --- | --- | --- |
 | Web on a household server | Source passages, saved notes, quizzes and recaps. Settings reflect server grants. | No personal credential store or paid requests in the website. | Production Kotlin/Wasm, Chromium 156 on Linux over loopback HTTP. [iPhone Safari startup](../IMPLEMENTATION_STATUS.md#safari-startup) also worked on build 201 over HTTPS. [Independent Chromium profiles](qualification.md#independent-browser-profiles) recovered interrupted reviews. Home Screen recovery and mobile offline behavior remain open. |
 | Android phones and tablets | Shared study and settings. | Only the debug preview exposes ChatGPT and OpenRouter account controls. No personal inference. | Debug build and [API 36 emulator](personal-accounts.md#live-account-checks) browser launch and cancellation. No release sign-in or persistent session qualification. |
-| Native iPhone and iPad | Shared screens. | Personal sign-in, storage and revocation unqualified and off. | [Native build record](../IMPLEMENTATION_STATUS.md). Safari checks cannot qualify a native callback or Keychain. |
+| Native iPhone and iPad | Shared screens. | A separate opt-in Debug build includes ChatGPT account controls only. Normal builds keep them off. | [Synthetic native checks](qualification.md#native-apple-account-preview) cover loopback and Keychain across launches. Actual provider approval, system-browser return, device persistence and remote logout are open. |
 | Paired Android TV | Source study and authorized server choices. Read-only model overview. | No personal login, usage history, companion approvals or plan spending. | Catalog at 1920 × 1080 and server isolation tests. Physical remote, approval handoff and accessibility review pending. |
 | WordPerch Personal on Linux | Same web reader with an isolated local account bridge. | ChatGPT and OpenRouter sign-in and removal preview. Generation requires a separate sample. | [Personal account checks](personal-accounts.md#dashboard-checks). Recheck persistent storage and logout across app restarts. |
 

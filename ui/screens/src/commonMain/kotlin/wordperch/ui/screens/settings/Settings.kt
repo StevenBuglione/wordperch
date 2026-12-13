@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -1711,7 +1712,7 @@ private fun Initials(name: String, size: Float, text: Float) {
 @Composable
 private fun TabletSettings(categories: List<Category>, chosen: Int, choose: (Int) -> Unit, name: String, ui: SettingsUi) {
     val c = wp.colors
-    Row(Modifier.fillMaxSize().padding(start = 40.dp, top = 80.dp)) {
+    Row(Modifier.fillMaxSize().padding(start = 40.dp, end = 40.dp, top = 80.dp)) {
         Column(Modifier.width(250.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (name.isNotBlank()) {
                 Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 18.dp),
@@ -1727,7 +1728,7 @@ private fun TabletSettings(categories: List<Category>, chosen: Int, choose: (Int
                 val i = rememberInteraction()
                 val on = n == chosen
                 Row(
-                    Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(10.dp)).semantics { selected = on }
+                    Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).semantics { selected = on }
                         .wpTap(i, { choose(n) }).background(if (on) Color.White.copy(alpha = 0.18f) else Color.Transparent).padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {

@@ -1,0 +1,75 @@
+#!/bin/bash
+# Run on a Mac. Only the optional, newly created simulator receives the synthetic check app.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/../.."
+[[ $(uname -s) == Darwin && ( $# == 0 || $# == 2 ) ]] || {
+    echo "Usage on macOS: tools/dev/verify-ios-accounts [SIMULATOR_DEVICE_TYPE SIMULATOR_RUNTIME]" >&2
+    exit 2
+}
+work=$(mktemp -d "${TMPDIR:-/tmp}/wp-account-check.XXXXXXXX")
+device=""
+cleanup() {
+    if [[ -n "$device" ]]; then
+        xcrun simctl shutdown "$device" 2>/dev/null || true
+        xcrun simctl delete "$device"
+    fi
+    rm -rf -- "$work"
+}
+trap cleanup EXIT
+sources=(apps/ios/WordPerch/Accounts/Plan{Authorization,Device,Identity,Loopback,Runtime}.swift
+         apps/ios/AccountChecks/PlanChecks.swift)
+compile=(xcrun swiftc -swift-version 5 -parse-as-library -DDEBUG -DWORDPERCH_ACCOUNT_PREVIEW)
+"${compile[@]}" -target "$(uname -m)-apple-macos14.0" "${sources[@]}" -o "$work/check"
+"$work/check"
+if [[ $# == 0 ]]; then exit 0; fi
+
+# Let Xcode embed the normal simulator application identifier for the fixture's Keychain.
+# Keep the check app separate from both the reader and its access group.
+bundle=com.wordperch.preview.accountcheck
+mkdir "$work/Sources"
+cp "${sources[@]}" "$work/Sources/"
+cd "$work"
+cat > project.yml <<YAML
+name: AccountCheck
+targets:
+  AccountCheck:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [Sources]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        PRODUCT_BUNDLE_IDENTIFIER: $bundle
+        SWIFT_VERSION: "5.0"
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG WORDPERCH_ACCOUNT_PREVIEW
+        TARGETED_DEVICE_FAMILY: "1,2"
+YAML
+xcodegen generate
+xcodebuild -quiet -project AccountCheck.xcodeproj -scheme AccountCheck -configuration Debug \
+    -destination "generic/platform=iOS Simulator" -derivedDataPath "$work/build" \
+    ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES build
+app="$work/build/Build/Products/Debug-iphonesimulator/AccountCheck.app"
+bounded() {
+    python3 - "$@" <<'PYTHON'
+import subprocess, sys
+try:
+    sys.exit(subprocess.run(sys.argv[2:], timeout=int(sys.argv[1])).returncode)
+except subprocess.TimeoutExpired:
+    sys.exit("Timed out waiting for the disposable simulator.")
+PYTHON
+}
+device=$(xcrun simctl create "WordPerch account check $$" "$1" "$2")
+xcrun simctl boot "$device"
+bounded 300 xcrun simctl bootstatus "$device" > "$work/boot.log"
+bounded 100 xcrun simctl install "$device" "$app"
+for stage in create resume cleared; do
+    if ! bounded 120 xcrun simctl launch --console "$device" "$bundle" "$stage" > "$work/session.log" 2>&1 ||
+        ! grep -F "Keychain check passed for $stage." "$work/session.log"; then
+        echo "Simulator account check failed during $stage." >&2
+        grep -E 'Timed out|Account checks failed|Failed account check at line' "$work/session.log" | head -3 >&2 || true
+        exit 1
+    fi
+done

@@ -41,6 +41,7 @@ import wordperch.ui.tokens.Device
 
 /** iPhone and iPad. The session lives in the app's own defaults, as on Android in its preferences. */
 class IosPlatform : Platform {
+    override fun accounts(server: String, reader: String) = iosAccounts(server, reader)
     override val systemReduceMotion: Boolean get() = platform.UIKit.UIAccessibilityIsReduceMotionEnabled()
     override fun watchMotion(changed: () -> Unit): () -> Unit {
         val center = platform.Foundation.NSNotificationCenter.defaultCenter

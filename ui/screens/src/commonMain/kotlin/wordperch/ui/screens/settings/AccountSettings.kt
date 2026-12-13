@@ -66,8 +66,9 @@ internal fun accountSummary(states: List<AccountState>): AccountSummary {
     }
 }
 
-private suspend fun PersonalAccounts.status(provider: Provider, slot: Int) = try {
-    perform(provider, AccountAction.STATUS, slot).state
+internal suspend fun PersonalAccounts.status(provider: Provider, slot: Int) = try {
+    val reply = perform(provider, AccountAction.STATUS, slot)
+    if (reply.notice == Notice.CHECK_CHATGPT) AccountState.UNKNOWN else reply.state
 } catch (e: CancellationException) {
     throw e
 } catch (_: Exception) {
@@ -223,6 +224,15 @@ private fun Workspaces(accounts: PersonalAccounts, current: Int, state: AccountS
     }
 }
 
+private const val reviewConnection = "We couldn’t confirm that access ended. In ChatGPT, open Settings → Security and login → Sign in with ChatGPT and check WordPerch."
+
+@Composable
+private fun DisconnectHelp(model: AppModel) {
+    WpButton("How to disconnect", {
+        model.platform.openUrl("https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites")
+    }, Modifier.fillMaxWidth())
+}
+
 /** Only the disposable launcher offers this sample. The normal bridge has no approval method. */
 @Composable
 internal fun PersonalSample(model: AppModel, accounts: PersonalAccounts, welcome: () -> Unit,
@@ -242,11 +252,12 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
     var stopping by remember { mutableStateOf(false) }
     val session = model.session
 
-    suspend fun submit(action: AccountAction) {
+    suspend fun submit(action: AccountAction, dismissWarning: Boolean = false) {
         if (session !== model.session || busy != null) return
         busy = action
         try {
-            val reply = accounts.perform(provider, action, slot)
+            val reply = if (dismissWarning) accounts.acknowledgeRevocationWarning(provider, slot)
+                        else accounts.perform(provider, action, slot)
             if (session === model.session) {
                 result = reply
                 if (reply.notice == Notice.FIRST_PLAN && reply.state == AccountState.PLAN) welcome()
@@ -283,7 +294,7 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
                     }, 20f, c.text1, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.SemiBold)
                 }
                 WpText(when {
-                    note == Notice.CHECK_CHATGPT -> "Remote revocation is unconfirmed. Check connected apps in ChatGPT settings."
+                    note == Notice.CHECK_CHATGPT -> reviewConnection
                     reply.ended && note == Notice.FAILED -> "Couldn’t load the models. No sample was sent. Close the preview and reopen it to try again."
                     reply.ended && live && note == Notice.REVOKED -> "ChatGPT confirmed revocation. You can close this window."
                     reply.ended -> "You can close this window. The sample and its answer will be discarded."
@@ -294,7 +305,8 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
                     live -> "Choose a model for one fictional passage. Only Allow once uses your ChatGPT plan or credits. No personal books or notes are included."
                     else -> "Choose a sample model and review a request on this computer. No sign-in or credits needed."
                 }, 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.4f)
-                if (!reply.ended) {
+                if (note == Notice.CHECK_CHATGPT) DisconnectHelp(model)
+                else if (!reply.ended) {
                     if (live) WpText("For eligible adults. This session stays in memory and signs out when the preview closes.", 14f, c.text2, lineHeight = 1.35f)
                     WpButton(if (live) "Continue with ChatGPT" else "Start practice", { run(AccountAction.CONNECT) },
                         Modifier.fillMaxWidth(), compact = true, icon = if (live) ProviderIcons.openai else WpIcons.bookOpen)
@@ -313,7 +325,7 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
             "The desktop link closed. Reopen WordPerch Personal to reconnect."
             else "Can’t verify local storage. Unlock your device or keyring and try again."
         note == Notice.REVOKED -> "Signed out. ChatGPT confirmed revocation of this session."
-        note == Notice.CHECK_CHATGPT -> "Remote revocation is unconfirmed. Check connected apps in ChatGPT settings."
+        note == Notice.CHECK_CHATGPT -> reviewConnection
         note == Notice.LOCAL_ONLY -> "Key removed from this device. Disable or delete it in OpenRouter to end provider access."
         note == Notice.CHECK_KEYS -> "Connection incomplete. Check OpenRouter for a newly issued key and disable it."
         note == Notice.FAILED -> "Couldn’t complete that action. Check your connection and try again."
@@ -342,8 +354,9 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
         reply.state == AccountState.UNKNOWN || note == Notice.BUSY ->
             WpButton("Check again", { run(AccountAction.STATUS) }, Modifier.fillMaxWidth())
         note == Notice.CHECK_CHATGPT && !canRemove -> {
-            WpButton("Manage usage", { model.platform.openUrl("https://chatgpt.com/settings/usage") }, Modifier.fillMaxWidth())
-            WpButton("Done", { run(AccountAction.STATUS) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
+            DisconnectHelp(model)
+            WpButton("Dismiss warning", { scope.launch { submit(AccountAction.STATUS, dismissWarning = true) } },
+                Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
         }
         note == Notice.CHECK_KEYS || note == Notice.LOCAL_ONLY -> {
             WpButton("Manage keys", { model.platform.openUrl("https://openrouter.ai/settings/keys") }, Modifier.fillMaxWidth())

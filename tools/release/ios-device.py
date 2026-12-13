@@ -1,6 +1,7 @@
 """Runs on the signing Mac over SSH. Use the household command on the release host."""
 from datetime import datetime, timezone
 import json
+import mmap
 import os
 import time
 from pathlib import Path
@@ -26,12 +27,27 @@ def device(*args):
         return json.loads(path.read_text())["result"]
 
 
+def verify_reader_binary(app, info):
+    """Defense in depth for both a new archive and a phone-only retry using a cached archive."""
+    require(info.get("CFBundleSupportedPlatforms") == ["iPhoneOS"] and
+            info.get("CFBundleExecutable") == "WordPerch", "Expected a WordPerch device build")
+    require(not (app / "WordPerch.debug.dylib").exists(), "Refusing a debug reader")
+    # The account adapter is compiled out of Release. Also reject a known preview if a build
+    # accidentally included it in the main executable instead of a separate debug library.
+    with (app / "WordPerch").open("rb") as executable:
+        require(os.fstat(executable.fileno()).st_size > 0, "Empty WordPerch executable")
+        with mmap.mmap(executable.fileno(), 0, access=mmap.ACCESS_READ) as image:
+            require(image.find(b"com.wordperch.app.personal.chatgpt.preview.v1") < 0,
+                    "Refusing an account preview in the household reader")
+
+
 def verify_app(app, number, version, config):
     check = subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], capture_output=True)
     require(check.returncode == 0, "Invalid archive signature")
     info = plistlib.loads((app / "Info.plist").read_bytes())
     require(info["CFBundleIdentifier"] == "com.wordperch.app" and info["CFBundleVersion"] == str(number)
             and info["CFBundleShortVersionString"] == version, "Archive identity or version mismatch")
+    verify_reader_binary(app, info)
     signed = plistlib.loads(subprocess.check_output(
         ["codesign", "-d", "--entitlements", ":-", str(app)], stderr=subprocess.DEVNULL))
     team = config["team"]

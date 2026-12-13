@@ -6,6 +6,12 @@ import WordPerchUI
 
 @main
 struct WordPerchApp: App {
+    #if DEBUG && WORDPERCH_ACCOUNT_PREVIEW
+    init() {
+        IosAccountsKt.installAccountPreview(host: PersonalAccountHost())
+    }
+    #endif
+
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @Environment(\.scenePhase) private var phase
 

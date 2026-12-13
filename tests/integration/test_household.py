@@ -247,6 +247,31 @@ esac
                 self.h["update"]()
         self.assertEqual(200, self.h["active_build"]())
 
+    def test_phone_rejects_simulator_debug_and_account_preview_binaries(self):
+        helper = runpy.run_path(str(ROOT / "tools/release/ios-device.py"))
+        verify = helper["verify_reader_binary"]
+        info = dict(CFBundleSupportedPlatforms=["iPhoneOS"], CFBundleExecutable="WordPerch")
+        app = self.root / "Reader.app"
+        app.mkdir()
+        binary = app / "WordPerch"
+        binary.write_bytes(b"ordinary release fixture")
+        verify(app, info)
+        with self.assertRaisesRegex(RuntimeError, "device build"):
+            verify(app, dict(info, CFBundleSupportedPlatforms=["iPhoneSimulator"]))
+        debug = app / "WordPerch.debug.dylib"
+        debug.touch()
+        with self.assertRaisesRegex(RuntimeError, "debug reader"):
+            verify(app, info)
+        debug.unlink()
+        marker = b"com.wordperch.app.personal.chatgpt.preview.v1"
+        self.assertIn(marker, (ROOT / "apps/ios/WordPerch/Accounts/PlanDevice.swift").read_bytes())
+        binary.write_bytes(b"prefix" + marker + b"suffix")
+        with self.assertRaisesRegex(RuntimeError, "account preview"):
+            verify(app, info)
+        binary.write_bytes(b"")
+        with self.assertRaisesRegex(RuntimeError, "Empty"):
+            verify(app, info)
+
     def test_iphone_uses_the_exact_paired_device_and_verifies_the_installed_version(self):
         helper = runpy.run_path(str(ROOT / "tools/release/ios-device.py"))
         phone = dict(hardwareProperties=dict(deviceType="iPhone", udid="selected"),

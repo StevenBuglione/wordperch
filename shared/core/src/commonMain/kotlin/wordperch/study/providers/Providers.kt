@@ -65,6 +65,10 @@ interface PersonalAccounts {
     val supported: Set<Provider>
     val sampleOnly: Boolean get() = false
     suspend fun perform(provider: Provider, action: AccountAction, slot: Int = 0): AccountResult
+
+    /** Only an explicit dismissal may clear a persistent warning. This never confirms a provider action. */
+    suspend fun acknowledgeRevocationWarning(provider: Provider, slot: Int): AccountResult =
+        perform(provider, AccountAction.STATUS, slot)
 }
 
 @Serializable

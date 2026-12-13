@@ -106,7 +106,7 @@ private val liveFrames = listOf(
 private fun safeArea(size: Size) = when (size.width) {
     402 -> androidx.compose.foundation.layout.WindowInsets(top = 54.dp, bottom = 34.dp)
     874 -> androidx.compose.foundation.layout.WindowInsets(left = 54.dp, right = 54.dp, bottom = 21.dp)
-    1194 -> androidx.compose.foundation.layout.WindowInsets(top = 32.dp, bottom = 20.dp)
+    834, 1194 -> androidx.compose.foundation.layout.WindowInsets(top = 32.dp, bottom = 20.dp)
     else -> androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
 }
 
@@ -173,6 +173,7 @@ private val shots = listOf(
     Shot("account-expired", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
     Shot("account-switch", clicks = listOf("ChatGPT", "Account 2 · Switch or add", "Account 1")) { it.tour = "settings:Intelligence" },
     Shot("account-uncertain", clicks = listOf("ChatGPT", "Sign out and revoke")) { it.tour = "settings:Intelligence" },
+    Shot("account-dismiss", clicks = listOf("ChatGPT", "Dismiss warning")) { it.tour = "settings:Intelligence" },
     Shot("account-limits", clicks = listOf("ChatGPT", "Model capabilities")) { it.tour = "settings:Intelligence" },
     Shot("account-signed-in", clicks = listOf("ChatGPT", "Continue with ChatGPT")) { it.tour = "settings:Intelligence" },
     Shot("account-revoked", clicks = listOf("ChatGPT", "Continue with ChatGPT", "Got it", "Sign out and revoke")) { it.tour = "settings:Intelligence" },
@@ -241,6 +242,12 @@ internal class FakePlatform(override val device: Device, private val server: Fak
         check(device != Device.TV)
         return object : PersonalAccounts {
             override val sampleOnly = notes
+            private var warning = preview == "account-dismiss"
+            override suspend fun acknowledgeRevocationWarning(provider: Provider, slot: Int): AccountResult {
+                check(warning && provider == Provider.CHATGPT && slot == 1)
+                warning = false
+                return perform(provider, AccountAction.STATUS, slot)
+            }
             override val supported = if (notes) setOf(Provider.CHATGPT) else setOf(Provider.CHATGPT, Provider.OPENROUTER)
             override suspend fun perform(provider: Provider, action: AccountAction, slot: Int): AccountResult {
                 check(provider in supported)
@@ -250,6 +257,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
                 }
                 if (provider == Provider.CHATGPT) {
                     if (action == AccountAction.STATUS && slot == 1) when (preview) {
+                        "account-dismiss" -> if (warning) return AccountResult(AccountState.SIGNED_OUT, Notice.CHECK_CHATGPT)
                         "account-expired" -> return AccountResult(AccountState.EXPIRED)
                         "account-switch", "account-uncertain" -> return AccountResult(AccountState.PLAN)
                     }
@@ -323,7 +331,10 @@ fun main(args: Array<String>) {
         sampleCards = shot.key.startsWith("cards-"), noteConflict = shot.key in setOf("note-conflict", "note-later"))
     // The live review: only the shots asked for, in every frame including phone landscape and the web.
     if (System.getenv("WP_LIVE") != null) {
-        for ((frame, ds) in liveFrames) {
+        // Explicit portrait captures exercise the narrow split view without expanding every parity run.
+        val frames = if (only?.any { it.startsWith("tablet-portrait-") } == true)
+            liveFrames + ("tablet-portrait" to (Device.TABLET to Size(834, 1210))) else liveFrames
+        for ((frame, ds) in frames) {
             val (device, size) = ds
             for (shot in shots) {
                 if (only != null && shot.key !in only && "$frame-${shot.key}" !in only) continue
@@ -395,7 +406,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             mainClock.advanceTimeBy(if (model.isTv) 120 else 250)
             waitForIdle()
         }
-        val device = when (size.width) { 402, 874 -> "phone"; 1194 -> "tablet"; 1440 -> "web"; else -> "tv" }
+        val device = when (size.width) { 402, 874 -> "phone"; 834, 1194 -> "tablet"; 1440 -> "web"; else -> "tv" }
         shot.type[device]?.let { text ->
             // Through the accessibility action, as voice input would: it works on fields that only
             // take text that way (the TV's letter-grid search) as well as on ordinary ones.
@@ -508,6 +519,18 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         }
         fun visible(label: String) = onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or
             androidx.compose.ui.test.hasText(label)).onFirst().assertIsDisplayed()
+        if (device == "tablet" && shot.key == "intelligence") {
+            fun target(label: String): androidx.compose.ui.geometry.Rect {
+                val text = androidx.compose.ui.test.hasText(label)
+                return onAllNodes(androidx.compose.ui.test.hasClickAction() and
+                    (text or androidx.compose.ui.test.hasAnyDescendant(text)))
+                    .onFirst().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            }
+            val sidebar = target("Connected accounts")
+            val account = target("ChatGPT")
+            check(sidebar.height >= 44 && account.height >= 44) { "Small account controls: $sidebar, $account" }
+            check(account.right <= size.width - 40 && sidebar.left >= 40) { "Missing Settings margins: $sidebar, $account" }
+        }
         if (shot.key in setOf("quiz-return", "quiz-results-return", "quiz-recap-return")) {
             val fromStory = shot.key == "quiz-recap-return"
             val results = shot.key != "quiz-return"
@@ -667,8 +690,16 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 onAllNodes(androidx.compose.ui.test.hasText("Sign out and revoke")).onFirst().assertDoesNotExist()
             }
             "account-uncertain" -> {
-                onAllNodes(androidx.compose.ui.test.hasText("Manage usage")).onFirst().assertExists()
+                onAllNodes(androidx.compose.ui.test.hasText("How to disconnect")).onFirst().assertExists()
+                onAllNodes(androidx.compose.ui.test.hasText("Dismiss warning")).onFirst().assertExists()
+                onAllNodes(androidx.compose.ui.test.hasText("Manage usage")).onFirst().assertDoesNotExist()
                 onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertDoesNotExist()
+            }
+            "account-dismiss" -> {
+                onAllNodes(androidx.compose.ui.test.hasText("Account 2 · Switch or add")).onFirst().assertExists()
+                onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertExists()
+                onAllNodes(androidx.compose.ui.test.hasText("Dismiss warning")).onFirst().assertDoesNotExist()
+                onAllNodes(androidx.compose.ui.test.hasText("Signed out. ChatGPT confirmed revocation of this session.")).onFirst().assertDoesNotExist()
             }
             "account-limits" -> onAllNodes(androidx.compose.ui.test.hasText("Input only")).onFirst().assertExists()
             "account-chatgpt" -> onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertExists()
