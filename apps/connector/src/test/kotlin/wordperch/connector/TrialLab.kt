@@ -56,7 +56,10 @@ internal object ReaderFixture {
         val runtime = pairComputer(console, Household(home), PlanTrial.fixture)
         val vault = TestVault()
         val account = Account(runtime.link, Route.CHATGPT)
-        vault.save(account, Connection(Registration("fixture", "subject"), Session("fixture", Long.MAX_VALUE, plan = true)))
+        // The packaged recovery rehearsal checks for these synthetic markers in the server's artifacts.
+        val marker = "wp-fixture-credential-"
+        vault.save(account, Connection(Registration(marker + "client", marker + "subject"),
+            Session(marker + "bearer", Long.MAX_VALUE, plan = true)))
         val trial = ReaderTrial(runtime, PlanTrial.fixture, vault, account, {
             val pair = listOf(Choice("fixture-a", "Sample A"), Choice("fixture-b", "Sample B"))
             if (args.size == 1) pair else pair + (3..32).map {
@@ -65,7 +68,8 @@ internal object ReaderFixture {
         })
         var done = false
         try {
-            done = conductTrial(console, trial, live = false) { _, packet ->
+            done = conductTrial(console, trial, live = false) { token, packet ->
+                check(token == marker + "bearer" && marker !in packet)
                 fixtureExchange(packet)
             }
         } finally {

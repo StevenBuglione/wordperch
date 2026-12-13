@@ -92,6 +92,28 @@ class PlanTrialTest {
         deny { broker.read(one, request.operation) }
     }
 
+    @Test fun sleepingConnectorDoesNotQueueWorkOrResumeWithoutAnExplicitRequest() {
+        val request = ready()
+        now += 21
+        val sleeping = broker.list(one).single()
+        assertFalse(sleeping.online)
+        assertTrue(sleeping.choices.isEmpty())
+        assertEquals("offline", broker.trial(one, request).status)
+        assertNull(send("poll").task)
+        assertEquals("Sample A", broker.list(one).single().choices.single().label)
+        for (actor in listOf(other, foreign, tv)) deny { broker.trial(actor, request) }
+        assertNull(send("poll").task)
+        val proof = claim(request)
+        now += 361
+        assertTrue(broker.list(one).isEmpty())
+        deny { send("dispatch", proof) }
+        val replacement = ready()
+        assertNotEquals(request.device, replacement.device)
+        deny { broker.trial(one, request) }
+        assertNull(send("poll").task)
+        assertEquals("pending", broker.trial(one, replacement).status)
+    }
+
     @Test fun cancellationBeforeReleaseStopsDispatch() {
         val request = ready()
         val proof = claim(request)

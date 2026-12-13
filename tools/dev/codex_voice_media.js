@@ -70,7 +70,12 @@
             stopInput();
             gate?.disconnect();
             gate?.port.postMessage('stop');
-            if (sound) { sound.pause(); sound.srcObject = null; }
+            if (sound) {
+                sound.pause();
+                sound.srcObject?.getTracks().forEach(track => track.stop());
+                sound.srcObject = null;
+                sound.remove();
+            }
             stream?.getTracks().forEach(track => track.stop());
             channel?.close();
             peer?.close();
@@ -87,7 +92,7 @@
                 stopInput();
                 probe.phase = 'saving';
             } else if (name === 'listening') {
-                if (probe.phase !== 'starting') return;
+                if (probe.phase !== 'starting' || !probe.ready || document.hidden) return;
                 probe.phase = 'listening';
                 if (source === 'mic') {
                     timer = setTimeout(fail, 15000);
@@ -203,6 +208,7 @@
         };
         peer.addTrack(stream.getAudioTracks()[0],stream);
         peer.ontrack = ev => {
+            if (probe.phase === 'closed') return ev.track.stop();
             if (sound || ev.track.kind !== 'audio') return fail();
             const remote = ev.streams[0] || new MediaStream([ev.track]);
             sound = document.createElement('audio');
@@ -227,26 +233,35 @@
             measure();
         };
         channel.onmessage = e => {
+            // Closing the peer does not remove callbacks already queued on the page.
+            if (probe.phase === 'closed') return;
             if (typeof e.data !== 'string' || e.data.length > 1048576) return fail();
             let msg;
             try { msg = JSON.parse(e.data); }
             catch (_) { return fail(); }
             if (!msg || typeof msg.type !== 'string') return fail();
             if (msg.type === 'session.started') probe.ready = true;
-            if (msg.type === 'input_transcript.added' && typeof msg.item?.text === 'string') {
-                if (probe.input || probe.phase !== 'listening') return fail();
+            if (msg.type === 'input_transcript.added') {
+                if (typeof msg.item?.text !== 'string' || probe.input || probe.phase !== 'listening') return fail();
                 probe.partial += msg.item.text;
                 if (probe.partial.length > 160) return fail();
             }
-            if (msg.type === 'delegation.created' && msg.item?.target === 'client' && msg.item?.id)
+            if (msg.type === 'delegation.created' && msg.item?.target === 'client' && msg.item?.id) {
+                if (probe.phase === 'starting') return fail();
                 probe.handoff = true;
-            if (msg.type === 'turn.done' && msg.turn?.role === 'user' && msg.turn.transcript) {
-                if (typeof msg.turn.transcript !== 'string' || msg.turn.transcript.length > 160 || probe.input)
-                    return fail();
-                if (probe.partial && !words(msg.turn.transcript).startsWith(words(probe.partial))) return fail();
-                probe.input = msg.turn.transcript;
             }
-            if (probe.phase === 'closed' || probe.phase === 'playing') return;
+            if (msg.type === 'turn.done' && msg.turn?.role === 'user') {
+                const text = msg.turn.transcript;
+                if (typeof text !== 'string' || !text.trim() || text.length > 160 || probe.input)
+                    return fail();
+                // Only the fixed synthetic handoff can precede a late final. Extra
+                // words invalidate the reply even if the write already completed.
+                if (probe.phase !== 'listening' && (probe.phase === 'starting' || source === 'mic' ||
+                    !probe.handoff || text.trim().toLowerCase() !== probe.partial.trim().toLowerCase())) return fail();
+                if (probe.partial && !words(text).startsWith(words(probe.partial))) return fail();
+                probe.input = text;
+            }
+            if (probe.phase === 'playing') return;
             // A short initial acknowledgment can precede the actual confirmation.
             // Preserve earlier turns. Never verify a partial or truncated sentence.
             if (msg.type === 'output_transcript.added' && msg.item?.text) {

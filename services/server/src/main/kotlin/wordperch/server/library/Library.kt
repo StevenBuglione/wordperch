@@ -2157,7 +2157,11 @@ internal class Library(
             ticket.execute(plan, emit, { recheckStudy(grant, ticket, it) }) { state ->
                 if (ticket.dispatched) withContext(Dispatchers.IO) {
                     store.transaction { db ->
-                        Intelligence.settle(db, grant.id, run.operationId, state, clock.instant().epochSecond)
+                        // Cancelling the reader's wait cannot retract a one-use release.
+                        // Until a validated answer settles it, external usage is uncertain.
+                        val target = HighlightTarget.from(ticket.companionChoice?.id)
+                        val receipt = if (target != null && target.billing != "none") "unknown" else state
+                        Intelligence.settle(db, grant.id, run.operationId, receipt, clock.instant().epochSecond)
                     }
                 }
             }

@@ -9,7 +9,7 @@ import select
 import shutil
 import socket
 import sqlite3
-from contextlib import closing
+from contextlib import closing, contextmanager
 import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -212,8 +212,8 @@ def check_comparison_rollback(wp, reader, book, state, books, previous):
     print("Comparison rollback passed • previous and new attempts rejected, two notes and receipts preserved")
 
 
-def binary(tmp, project, name):
-    path = max((ROOT / project / "build/distributions").glob(name + "*.zip"), key=lambda p: p.stat().st_mtime)
+def binary(tmp, project, name, root=ROOT):
+    path = max((root / project / "build/distributions").glob(name + "*.zip"), key=lambda p: p.stat().st_mtime)
     folder = tmp / project
     with ZipFile(path) as archive:
         archive.extractall(folder)
@@ -256,6 +256,11 @@ def stop(process):
 def exercise(wp, owner, connector, env):
     wp.request("setup/claim", body=dict(code=owner, name="Trial"), status=201)
     _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+    exercise_link(wp, reader, connector, env)
+    return reader
+
+
+def exercise_link(wp, reader, connector, env):
     settings, _ = wp.request("me/intelligence", session=reader)
     assert settings["pairingAvailable"]
     cancelled, _ = wp.request("intelligence/pairings", session=reader, method="POST")
@@ -294,7 +299,6 @@ def exercise(wp, owner, connector, env):
         wp.request("me/intelligence/devices/" + device["id"], method="DELETE", session=reader, status=204)
         assert wp.request("me/intelligence/devices", session=reader)[0] == []
         wp.request("intelligence/runtime/challenge", body={"id": device["id"]}, status=409)
-        return reader
     finally:
         stop(cli)
         os.close(master)
@@ -1057,7 +1061,74 @@ def wait_for_server(wp, process):
     raise TimeoutError("Isolated server did not start")
 
 
-def run(screens=None, trial=False, compare=False):
+def check_upgrade(previous, tmp, wp, base, env, server, connector):
+    """Keep the synthetic library and origin, change both packages, then recover a separate copy."""
+    old_server = binary(tmp / "previous", "services/server", "wordperch", previous)
+    old_connector = binary(tmp / "previous", "apps/connector", "wordperch-connector", previous)
+    log = tmp / "server.log"
+
+    @contextmanager
+    def running(binary, settings):
+        with log.open("ab") as output:
+            process = subprocess.Popen([binary], env=settings, stdout=output, stderr=output)
+            try:
+                wait_for_server(wp, process)
+                yield
+            finally:
+                stop(process)
+
+    def no_pairings(reader, code, *, recovered=False):
+        assert not wp.request("me/intelligence/devices", session=reader)[0]
+        wp.request("intelligence/runtime/offer", body={"id": code}, status=409)
+        [note] = wp.request("notebook", session=reader)[0]["notes"]
+        if recovered:
+            # Recovery rotates only the review ID so old queued grades cannot be applied.
+            assert note["review"]["id"] != original["review"]["id"]
+            note["review"]["id"] = original["review"]["id"]
+        assert note == original
+
+    def pending(reader):
+        return wp.request("intelligence/pairings", session=reader, method="POST")[0]["code"]
+
+    def previous_admin(*args):
+        return subprocess.check_output([old_server, "admin", *args], env=env, stderr=subprocess.DEVNULL,
+                                       text=True).strip()
+
+    previous_admin("init-key")
+    owner = previous_admin("claim")
+    with running(old_server, env):
+        reader = exercise(wp, owner, old_connector, base)
+        synthetic_reading(tmp / "db")
+        [original] = wp.request("notebook", session=reader)[0]["notes"]
+        first = pending(reader)
+
+    snapshot = tmp / "snapshot"
+    restored = tmp / "recovered"
+    with running(server, env):
+        no_pairings(reader, first)
+        exercise_link(wp, reader, connector, base)
+        check_trial(wp, reader, connector, base)
+        second = pending(reader)
+        subprocess.run([server, "backup", "create", snapshot], env=env, check=True, stdout=subprocess.DEVNULL)
+    for args in [("verify", snapshot), ("restore", snapshot, restored)]:
+        subprocess.run([server, "backup", *args], env=env, check=True, stdout=subprocess.DEVNULL)
+    with running(server, dict(env, WORDPERCH_STATE_DIR=str(restored))):
+        wp.request("me/intelligence/devices", session=reader, status=401)
+        _, fresh = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+        no_pairings(fresh, second, recovered=True)
+        exercise_link(wp, fresh, connector, base)
+
+    for directory in (tmp / "db", snapshot, restored):
+        for artifact in directory.rglob("*"):
+            if artifact.is_file():
+                assert b"wp-fixture-credential-" not in artifact.read_bytes(), "Credential marker in server files"
+    data = log.read_bytes()
+    for value in ("wp-fixture-credential-", first, second, reader.split("=", 1)[1], STORY.split(". ")[0]):
+        assert value.encode() not in data, "Sensitive marker in server diagnostics"
+    print("Packaged upgrade and restore passed • notes retained, stale links rejected, new pairing verified")
+
+
+def run(screens=None, trial=False, compare=False, previous=None):
     os.umask(0o077)
     assert shutil.which("java"), "Run with a JDK on PATH."
     with TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1", 0), ComparisonBooks if compare else Books) as books:
@@ -1088,13 +1159,20 @@ def run(screens=None, trial=False, compare=False):
         if trial:
             env["WORDPERCH_PLAN_TRIAL"] = "1"
 
+        wp = WordPerch(port)
+        wp.origin = "http://127.0.0.1:%d" % port
+        if previous:
+            try:
+                check_upgrade(previous, tmp, wp, base, env, server, connector)
+            finally:
+                books.shutdown()
+            return
+
         def admin(action):
             return subprocess.check_output([server, "admin", action], env=env, stderr=subprocess.DEVNULL, text=True).strip()
 
         admin("init-key")
         owner = admin("claim")
-        wp = WordPerch(port)
-        wp.origin = "http://127.0.0.1:%d" % port
         process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             wait_for_server(wp, process)
@@ -1143,8 +1221,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screens", type=Path, help="Run Chromium via Python Playwright and capture the Wasm UI")
     parser.add_argument("--trial", action="store_true", help="Include the provider-free paired model fixture")
+    parser.add_argument("--upgrade-from", type=Path, help="Trusted previous checkout with server and connector distZip outputs")
     parser.add_argument("--compare", action="store_true", help="Run the independent two-model browser fixture")
     args = parser.parse_args()
     if args.compare and (not args.screens or args.trial):
         parser.error("--compare requires --screens and a separate run from --trial")
-    run(args.screens, args.trial, args.compare)
+    if args.upgrade_from and (not args.trial or args.screens or args.upgrade_from.resolve() == ROOT):
+        parser.error("--upgrade-from requires --trial, a separate build and no --screens")
+    run(args.screens, args.trial, args.compare, args.upgrade_from)

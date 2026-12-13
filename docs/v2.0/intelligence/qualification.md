@@ -113,6 +113,29 @@ Run `tests/integration/personal_review.py --notes` with the [packaged preview de
 
 Capture `highlight-plan-models`, `highlight-plan-review`, `highlight-plan-pending`, `highlight-plan-answer` and `highlight-plan-limit` in the phone, landscape, tablet and web frames. Check that Send, Stop, Save and Manage usage fit above the landscape home indicator. The TV must expose no personal model or local approval. A synthetic capture cannot qualify a provider.
 
+## Rehearse connector upgrades and voice interruptions
+
+Use a separate checkout of the previous trusted source revision. Build `:services:server:distZip :apps:connector:distZip` there. Keep only the intended distributions in each build directory. Run the following on the candidate with JDK 17, Chromium, Python 3 and the packaged preview dependencies. The test servers, synthetic Kavita user and books are disposable. The commands never need a provider account.
+
+```sh
+tools/dev/package-reader-preview
+tools/dev/package-voice-preview
+tools/dev/gradlew :apps:connector:distZip :apps:connector:testClasses
+python3 -I tests/integration/intelligence_demo.py --trial --upgrade-from "$PREVIOUS_CHECKOUT"
+apps/connector/build/reader-preview/python/bin/python3 -I tests/integration/personal_review.py --notes
+node --test tests/integration/voice_media.test.mjs tests/integration/voice_reply.test.mjs
+for mode in offline offline-conflict offline-incomplete offline-unconfirmed
+do
+    apps/web-kmp/build/voiceLab/desktop/python/bin/python3 -I tools/dev/codex_voice_lab.py "--$mode" || exit 1
+done
+```
+
+Set `PREVIOUS_CHECKOUT` to the earlier checkout path. Put the JDK, Secret Service client and eSpeak NG on PATH as in the generated launchers. See [Notes practice](provider-lab.md#notes-highlight-practice) and the [voice setup](provider-lab.md#live-kotlin-voice-preview) for the Linux environment.
+
+The upgrade test starts the old packages on loopback, retains the library across replacement, verifies an independently approved simulated request, then restores a verified snapshot into a third directory. The original reader session and both interrupted pairings must be unusable after recovery. The flashcard keeps its contents and schedule and gets a new review ID to fence out pre-restore grades. A marker from the connector's synthetic vault must never appear in the server log, database or backup.
+
+The voice checks pair the Kotlin reader with an offline WebRTC peer. The local tone exercises playback without recording a person. In addition to IQ-19, reject input outside the listening window, contradictory late transcripts and repeated release attempts. Stop or hide the page during playback and check that no queued event restores a command or resumes the audio.
+
 ## Rollout and rollback
 
 1. Ship schema expansion and authorization fixes with external paths off. Compare policy decisions with the old local implementation using synthetic requests. Never shadow real requests to a second model.

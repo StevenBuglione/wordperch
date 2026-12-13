@@ -129,6 +129,46 @@ class CompanionHighlightTest {
         assertFailsWith<ReaderFailure> { restore() }
     }
 
+    @Test fun disconnectAfterPlanReleaseLeavesOneUncertainReceiptAndCannotRetry() = scenario(NoteTrial.live) {
+        selectSample()
+        val plan = prepare()
+        var releases = 0
+        assertTrue(inFlight(plan) {
+            val task = send("poll").task!!
+            val proof = task.fingerprint()
+            send("claim", proof)
+            assertTrue(library.modelUsage(reader).isEmpty())
+            assertFailsWith<ReaderFailure> { broker.disconnect(library.runtimeActor(other, false), link.device) }
+            if (send("dispatch", proof).dispatch == proof) releases++
+            assertFailsWith<ReaderFailure> { if (send("dispatch", proof).dispatch == proof) releases++ }
+            broker.disconnect(readerActor, link.device)
+            assertFailsWith<ReaderFailure> { send("complete", proof, "Mara left the key in Jory’s care by the river.") }
+        }.isFailure)
+        assertEquals(1, releases)
+        assertFailsWith<ReaderFailure> { run(plan) }
+        val receipt = library.modelUsage(reader).single()
+        assertEquals("unknown", receipt.state)
+        assertEquals("openai", receipt.destination)
+        assertEquals(plan.model, receipt.model)
+        assertTrue(library.modelUsage(other).isEmpty())
+        val activity = Json.encodeToString(receipt)
+        for (secret in listOf(Qualification.fixtureText, "secret-notebook", link.device, plan.preparationId, model)) {
+            assertFalse(secret in activity)
+        }
+    }
+
+    @Test fun cancellationCannotEraseThePossibilityOfPlanUsage() = scenario(NoteTrial.live) {
+        selectSample()
+        assertTrue(inFlight { plan ->
+            val proof = send("poll").task!!.fingerprint()
+            send("claim", proof)
+            send("dispatch", proof)
+            library.studyOperation(reader, false, plan.operationId, true)
+        }.isFailure)
+        assertEquals("unknown", library.modelUsage(reader).single().state)
+        assertTrue(library.modelUsage(other).isEmpty())
+    }
+
     @Test fun simulatedNotesNeverBecomePlanRequestsAndLimitsNeverRetry() = scenario(NoteTrial.fixture) {
         selectSample()
         val plan = prepare()

@@ -135,6 +135,23 @@ class ReaderTrialTest {
         assertEquals(1, calls)
     }
 
+    @Test fun lostReplyAfterApprovedNotesDispatchNeverRetriesOrLeaksTheRequest() {
+        kind = NoteTrial.live
+        val trial = setup()
+        val failure = assertFailsWith<ProviderFailure> {
+            trial.poll({ it == choices.single() }) { _, packet ->
+                calls++
+                assertTrue(Qualification.fixtureText in packet)
+                throw java.io.IOException("lost response with secret-value")
+            }
+        }
+        assertEquals(Problem.NETWORK, failure.problem)
+        assertFalse("secret-value" in failure.toString())
+        assertFailsWith<IllegalStateException> { trial.poll({ true }, ::unexpected) }
+        assertEquals(1, calls)
+        assertEquals(listOf("catalog", "poll", "claim", "dispatch", "failed"), events)
+    }
+
     @Test fun noFallbackOrRetryAfterLimit() {
         val trial = setup()
         val failure = assertFailsWith<ProviderFailure> {

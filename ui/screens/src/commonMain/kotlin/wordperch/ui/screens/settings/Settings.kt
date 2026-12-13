@@ -822,7 +822,10 @@ private fun RecentActivity(model: AppModel) {
                     })
             }
             if (receipts.any { it.state == "unknown" }) Group(null) {
-                Option("Outcome unknown", Trailing.None, "The server lost confirmation. The model may have run. WordPerch won’t retry automatically.")
+                val plan = receipts.any { it.state == "unknown" && it.destination == "openai" }
+                Option("Outcome unknown", Trailing.None, if (plan)
+                    "A request may have used your ChatGPT plan. Check your usage before trying again. WordPerch won’t retry automatically."
+                else "The server lost confirmation. The model may have run. WordPerch won’t retry automatically.")
             }
         }
     }

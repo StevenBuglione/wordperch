@@ -100,6 +100,25 @@ class VoiceBookmarksTest {
         }
     }
 
+    @Test fun aMatchingPassageInAReplacementEditionStillNeedsFreshPermission() = scenario {
+        val old = prepare()
+        store.transaction { db ->
+            db.createStatement().use {
+                it.execute("INSERT INTO reading_edition VALUES('replacement','book','other-source','text-v1')")
+                it.execute("INSERT INTO reading_resource VALUES('replacement','a.xhtml','$text','hash')")
+                it.execute("INSERT INTO reading_block VALUES('replacement','b','a.xhtml',0,0,${text.length},'hash')")
+                it.execute("INSERT INTO confirmed_reading_range VALUES('one','replacement','a.xhtml',0,${text.length})")
+            }
+        }
+        assertFailsWith<ReaderFailure> { library.voiceBookmarkResult(reader, "book", old, true) }
+        assertFailsWith<ReaderFailure> { library.voiceBookmarkResult(reader, "book", old, false) }
+        assertTrue(library.bookmarks(reader, "book").bookmarks.isEmpty())
+        val fresh = prepare()
+        val saved = library.voiceBookmarkResult(reader, "book", fresh, true)
+        assertEquals(fresh.operationId, saved.id)
+        assertEquals(listOf(saved), library.bookmarks(reader, "book").bookmarks)
+    }
+
     @Test fun expiryAndProcessChangeCannotStartOldWorkButCompletedReceiptsSurvive() = scenario {
         val sessions = verifier(reader)
         val first = VoiceBookmarks("first")
