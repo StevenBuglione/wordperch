@@ -16,4 +16,4 @@ Updated December 12, 2026. The [contributor handbook](../contributing/README.md#
 
 ## Release evidence
 
-Record the source commit, target hardware, OS, build type, transport, fixture and result. Distinguish automated checks, emulation and physical-device review. GitHub Actions is disabled. The original [delivery criteria](https://github.com/StevenBuglione/wordperch/blob/f86a1a24c88119d4d1da02a0d471597c9531cca4/docs/v2.0/06-delivery-verification.md) and signed artifact records cover their specific revisions only.
+Record the source commit, target hardware, OS, build type, transport, fixture and result. Distinguish automated checks, emulation and physical-device review. Run verification locally. GitHub Actions is reserved for [Release Please](../contributing/releases.md). The original [delivery criteria](https://github.com/StevenBuglione/wordperch/blob/f86a1a24c88119d4d1da02a0d471597c9531cca4/docs/v2.0/06-delivery-verification.md) and signed artifact records cover their specific revisions only.

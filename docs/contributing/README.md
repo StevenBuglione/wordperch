@@ -50,7 +50,7 @@ To use an existing Kavita server, set `WORDPERCH_DEV_KAVITA` to its origin befor
 
 ### Check a change
 
-GitHub Actions is disabled. Run the applicable checks locally from the repository root. Let one Gradle invocation finish before launching another that writes to the same module outputs. The test modules use their usual Gradle source sets. `tests/integration` exercises installed components together.
+Use [Conventional Commits and the beta release workflow](releases.md). GitHub Actions runs only Google Release Please. Run the applicable checks locally from the repository root. Let one Gradle invocation finish before launching another that writes to the same module outputs. The test modules use their usual Gradle source sets. `tests/integration` exercises installed components together.
 
 | Scope | Command |
 | --- | --- |

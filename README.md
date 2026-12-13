@@ -38,7 +38,7 @@ Opening a book leaves playback paused. You decide when to start.
 
 ## Devices
 
-WordPerch 2.0 is in active development. The table describes what you can build and try today. See the [verification record](docs/v2.0/IMPLEMENTATION_STATUS.md) for the tests behind each platform.
+WordPerch is in **beta**. [Release notes](https://github.com/StevenBuglione/wordperch/releases) track public prereleases. The table describes what you can build and try today. See the [verification record](docs/v2.0/IMPLEMENTATION_STATUS.md) for the tests behind each platform.
 
 | Device | How to read | Current status |
 | --- | --- | --- |
@@ -75,7 +75,7 @@ Model-backed features depend on the permissions and models available to each rea
 
 WordPerch uses Kotlin Multiplatform and Compose for the shared reading experience. The [Kotlin server](services/server) serves the [web client](apps/web-kmp) and connects to Kavita. Android and Apple clients share the same [screens](ui/screens) and [UI kit](ui/kit).
 
-Start with the [code map](docs/contributing/README.md#find-the-code), [run a sample library](docs/contributing/README.md#run-a-sample-library) or [open the Playground](docs/tv-redesign/ux-lockdown-handoff.md). The [2.0 implementation plan](docs/v2.0/README.md) tracks upcoming work. GitHub Actions is disabled for this repository, so run the relevant checks locally before pushing.
+Start with the [code map](docs/contributing/README.md#find-the-code), [run a sample library](docs/contributing/README.md#run-a-sample-library) or [open the Playground](docs/tv-redesign/ux-lockdown-handoff.md). Run checks locally and use [Conventional Commits](docs/contributing/releases.md). GitHub Actions runs only Google Release Please to prepare release notes, version changes and GitHub prereleases.
 
 Read [how WordPerch handles your data](PRIVACY.md) before connecting a private library or optional service.
 

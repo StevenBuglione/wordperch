@@ -2,7 +2,7 @@
 
 Use one Kotlin server for the browser, iPhone and Android TV. Keep your server address, installation key, library connection and Kavita account the same across releases. Web and phone clients use the private HTTPS origin. The BRAVIA uses the local port already forwarded by the paired host. All three share the server's positions and notes. Let offline changes finish syncing before updating.
 
-The Playground has separate data and a separate port. A Git push never changes the reading installation. GitHub Actions stays disabled.
+The Playground has separate data and a separate port. A Git push never changes the reading installation. GitHub Actions runs only [Release Please](../../docs/contributing/releases.md). A release tag records the source version. Continue increasing the private device build number on every update, even after the switch to `0.x` beta versions.
 
 ## Publish a tested build to the household
 

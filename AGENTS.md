@@ -2,15 +2,15 @@
 
 Project-specific guidance for AI coding agents.
 
-WordPerch 2.0 is the active project on `main`. Start with the [code map](docs/contributing/README.md#find-the-code) and [WordPerch 2.0 implementation plan](docs/v2.0/README.md).
+WordPerch is a pre-1.0 beta on `main`. The 2.0 plans describe the architecture and design history. Start with the [code map](docs/contributing/README.md#find-the-code) and [WordPerch 2.0 implementation plan](docs/v2.0/README.md).
 
 ## Finish and publish completed work
 
 After each completed task, **commit and push all work for that task to GitHub** unless the user asks to keep it local.
 
-1. Check the active branch, remote and worktree. Review the changes and run the relevant local checks. GitHub Actions is disabled for this repository. Keep it disabled unless the owner explicitly requests a change.
+1. Check the active branch, remote and worktree. Review the changes and run the relevant local checks. GitHub Actions runs only the pinned Google Release Please action on pushes to `main`. Keep all tests, builds and device distribution local.
 2. Include the implementation, tests, assets and documentation that belong to the task. Inspect the staged diff and run `git diff --cached --check`. Keep credentials, personal books, private Playground captures, build output and unrelated edits out of commits.
-3. Commit with a descriptive message and push the current branch to `origin`. For a new branch, use `git push -u origin HEAD`. Respect the requested destination branch and preserve remote history. Never force-push to resolve a rejected update.
+3. Use [Conventional Commits](docs/contributing/releases.md) for commits and PR titles. Use `feat` for features and `fix` for corrections. Flag breaking changes. Let Release Please maintain versions, the changelog and tags. Never merge a release PR or publish a release without the owner's instruction. Push the current branch to `origin`. For a new branch, use `git push -u origin HEAD`. Respect the requested destination branch and preserve remote history. Never force-push to resolve a rejected update.
 4. Verify that the remote branch points to the published commit and check the working tree. Report the branch, commit, checks and any work left local. If publication fails, preserve the local commit and explain what prevented the push.
 
 Keep Git publication separate from [household releases](deploy/household/README.md). Promote only an explicitly requested stable build. Preserve the live database, key, client identities and private origin. Never use the reading installation to test development features.
@@ -19,7 +19,7 @@ For WordPerch Intelligence, read the [current implementation and verification re
 
 For reader changes, start with the [UI handoff](docs/tv-redesign/ux-lockdown-handoff.md) and [Compose packages](ui/screens/README.md). For APIs, storage and recovery, see the [server map](services/server/README.md). Use the [verification record](docs/v2.0/IMPLEMENTATION_STATUS.md) and current code to check claims from older plans. Report the build, transport and hardware when handing off a user-facing change.
 
-## WordPerch 2.0 UI and web ownership
+## WordPerch UI and web ownership
 
 The only supported web client is [`apps/web-kmp`](apps/web-kmp), built with Kotlin/Wasm and Compose Multiplatform. This includes the reader, setup, administration and Intelligence. The server serves it at `/reader/`. Use this rule whenever an older plan, audit or generated instruction disagrees.
 

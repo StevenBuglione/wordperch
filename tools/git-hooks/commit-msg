@@ -1,0 +1,12 @@
+#!/bin/sh
+# Validate the subject only. Release Please reads multiline footers such as BREAKING CHANGE.
+set -eu
+subject=$(sed -n '1p' "$1")
+case "$subject" in
+    "Merge "*) if test -f "$(git rev-parse --git-path MERGE_HEAD)"; then exit 0; fi ;;
+esac
+if ! printf '%s\n' "$subject" | grep -Eq '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([[:alnum:]_./-]+\))?!?: [^[:space:]]'; then
+    echo 'Use a Conventional Commit like "fix(reader): restore the last page".' >&2
+    echo 'See docs/contributing/releases.md for types, scopes and breaking changes.' >&2
+    exit 1
+fi
