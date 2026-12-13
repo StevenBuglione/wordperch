@@ -43,6 +43,7 @@ class EnrichmentWorkflowTest {
                 sql.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('series-c','${src.id}',103)")
                 sql.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('series-d','${src.id}',104)")
             }
+            changeProviderGrant(db, src.id, "alice", "local@pin", LocalProviderGrantUpdate(true), 1)
             src.id
         }
         val editionId = "edition-$name"
@@ -235,7 +236,7 @@ class EnrichmentWorkflowTest {
 
     @Test
     fun enr06DstSpringGapFallOverlapCoalescingAndScheduleEtag() {
-        val (store, _, meta) = seedStore("sched")
+        val (store, source, meta) = seedStore("sched")
         val editionB = meta[0]
 
         // Spring-forward gap in America/New_York: 2026-03-08 02:30 does not exist -> skips to 2026-03-09 02:30 EDT.
@@ -263,6 +264,7 @@ class EnrichmentWorkflowTest {
         // Create a daily schedule for {series-a, series-b}; downtime across 3 days coalesces into 1 batch with 2 skipped.
         val t0 = ZonedDateTime.parse("2026-05-01T08:00:00Z").toEpochSecond()
         val schedule = store.transaction { db ->
+            changeProviderGrant(db, source, "alice", "local@pin", LocalProviderGrantUpdate(true, true), t0)
             createMetadataSchedule(db, "alice", CreateMetadataScheduleRequest(
                 items = listOf(MetadataSelectionItem("series-a"), MetadataSelectionItem("series-b", editionB)),
                 rule = "daily", localTime = "09:00", zoneId = "UTC", consent = true,
@@ -406,6 +408,51 @@ class EnrichmentWorkflowTest {
         assertEquals("invalid_enrichment_import", assertFailsWith<ReaderFailure> {
             store2.transaction { db -> importEnrichmentBundle(db, "alice", evilZip, "private", dryRun = true, operationId = null, now = 301) }
         }.reason)
+    }
+
+    @Test fun retryChecksTheOriginalReadersProviderAndCuratorGrantsBeforeChangingTheAttempt() {
+        val (store, source) = seedStore()
+        store.transaction { db ->
+            setCuratorGrant(db, source, "alice", true, 100)
+            val job = createMetadataBatch(db, "alice", CreateMetadataBatchRequest(
+                operationId = "shared", items = listOf(MetadataSelectionItem("series-a")),
+                visibility = "shared", consent = true,
+            ), "local@pin", 100).jobs.single()
+            setCuratorGrant(db, source, "alice", false, 101)
+            val owner = metadataJobOwner(db, job.id)
+            assertEquals("curator_grant_required", assertFailsWith<ReaderFailure> {
+                retryMetadataJob(db, owner, job.id, 102)
+            }.reason)
+            setCuratorGrant(db, source, "alice", true, 103)
+            changeProviderGrant(db, source, owner, "local@pin", LocalProviderGrantUpdate(false), 104)
+            assertEquals("provider_grant_required", assertFailsWith<ReaderFailure> {
+                retryMetadataJob(db, owner, job.id, 105)
+            }.reason)
+            assertEquals(1, getMetadataJob(db, owner, job.id).attempt)
+            assertNull(claimMetadataJob(db, 106))
+            changeProviderGrant(db, source, owner, "local@pin", LocalProviderGrantUpdate(true), 107)
+            assertEquals(2, retryMetadataJob(db, owner, job.id, 108).attempt)
+        }
+    }
+
+    @Test fun staleScheduleWithOnlyInteractiveAccessPausesBeforeEnqueue() {
+        val (store, source) = seedStore()
+        store.transaction { db ->
+            changeProviderGrant(db, source, "alice", "local@pin", LocalProviderGrantUpdate(true, true), 100)
+            val plan = createMetadataSchedule(db, "alice", CreateMetadataScheduleRequest(
+                items = listOf(MetadataSelectionItem("series-a")),
+                rule = "once", runAtUtc = 110, localTime = "00:00", zoneId = "UTC", consent = true,
+            ), "local@pin", 100)
+            // Simulate a previously stored schedule with no matching scheduling permission.
+            db.createStatement().use { it.execute("UPDATE local_provider_grant SET can_schedule=0") }
+            assertTrue(dispatchDueMetadataSchedules(db, 111).isEmpty())
+            val paused = getMetadataSchedule(db, "alice", plan.id)
+            assertTrue(paused.paused)
+            assertEquals(110L, paused.nextRunUtc)
+            assertNull(claimMetadataJob(db, 111))
+            changeProviderGrant(db, source, "alice", "local@pin", LocalProviderGrantUpdate(true, true), 112)
+            assertTrue(dispatchDueMetadataSchedules(db, 113).isEmpty())
+        }
     }
 
     @Test fun scheduledAccessIsFencedAtDispatchAndAfterRevocation() {

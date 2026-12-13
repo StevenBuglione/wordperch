@@ -19,17 +19,19 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.*
 
 /** Two independent sessions per reader. All content, credentials and inference are local test fixtures. */
-internal class IntelligenceFixture(root: Path, comparisons: Boolean = false) : AutoCloseable {
+internal class IntelligenceFixture(private val root: Path, private val comparisons: Boolean = false) : AutoCloseable {
     private val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     private val origin = URI("http://127.0.0.1:${http.address.port}")
-    val store = Store(root.resolve("db"), root.resolve("assets"))
+    var store = Store(root.resolve("db"), root.resolve("assets"))
+        private set
     val source = store.transaction { installSource(it, 1, origin.toString(), null) }
     val calls = CopyOnWriteArrayList<String>()
     val pin = "a".repeat(64)
     val provider = LocalReadingProvider(origin, "fixture", pin)
     val alternate = LocalReadingProvider(origin, "alternate", "b".repeat(64), primary = false)
     val models = listOf(provider)
-    val library: Library
+    var library: Library
+        private set
     val text = "Mara left the old iron key with Jory by the river. Jory promised Mara he would keep the lantern lit until morning."
     val reader = "a".repeat(43)
     val other = "b".repeat(43)
@@ -99,6 +101,13 @@ internal class IntelligenceFixture(root: Path, comparisons: Boolean = false) : A
         }
         library = Library(store, source, origin, cipher, false, java.nio.file.Files.createDirectories(root.resolve("staging")), comparisons = comparisons)
         allow(true)
+    }
+    /** Reopen the same files without replaying setup or resetting the transport counters. */
+    fun restartLibrary() {
+        library.close()
+        store = Store(root.resolve("db"), root.resolve("assets"))
+        library = Library(store, source, origin, readKey(root.resolve("fixture.tink")), false, root.resolve("staging"),
+            comparisons = comparisons)
     }
     fun allow(enabled: Boolean, target: LocalReadingProvider = provider) = store.transaction {
         changeProviderGrant(it, source.id, "one", target.profile, LocalProviderGrantUpdate(enabled), 1)

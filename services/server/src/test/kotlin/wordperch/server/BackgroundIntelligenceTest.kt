@@ -132,7 +132,7 @@ class BackgroundIntelligenceTest {
         assertTrue(calls.isEmpty())
     }
 
-    private suspend fun IntelligenceFixture.chapters(shared: Boolean = false): ClaimedMetadataJob {
+    private fun IntelligenceFixture.chapterBook() {
         epub = ByteArrayOutputStream().also { bytes ->
             ZipOutputStream(bytes).use { zip ->
                 fun entry(name: String, content: String) {
@@ -150,6 +150,10 @@ class BackgroundIntelligenceTest {
             }
         }.toByteArray()
         reply = """{"summary":"Mara trusted Jory with her key.","quote":"Mara left the old iron key with Jory by the river."}"""
+    }
+
+    private suspend fun IntelligenceFixture.chapters(shared: Boolean = false): ClaimedMetadataJob {
+        chapterBook()
         if (shared) store.transaction { setCuratorGrant(it, source.id, "one", true, studyJobTime()) }
         library.createMetadataBatchForReader(reader, CreateMetadataBatchRequest(
             UUID.randomUUID().toString(), listOf(MetadataSelectionItem("book")),
@@ -164,6 +168,64 @@ class BackgroundIntelligenceTest {
         }
     }
 
+    private fun once(at: Long) = CreateMetadataScheduleRequest(
+        listOf(MetadataSelectionItem("book")), "once", "00:00", runAtUtc = at, zoneId = "UTC", consent = true,
+    )
+
+    @Test fun interactiveAndCuratorRightsDoNotConferSchedulingOrPrivateNotes() = scenario {
+        store.transaction { setCuratorGrant(it, source.id, "one", true, studyJobTime()) }
+        val due = studyJobTime() + 120
+        val prompt = QueueStudyPrompt("a.xhtml", true, UUID.randomUUID().toString(), due)
+        assertEquals("study_schedule_grant_required", assertFailsWith<ReaderFailure> {
+            library.enqueueStudy(reader, "edition", prompt, provider)
+        }.reason)
+        assertEquals("study_schedule_grant_required", assertFailsWith<ReaderFailure> {
+            library.createMetadataScheduleForReader(reader, once(due).copy(visibility = "shared"), ProviderRegistry(models))
+        }.reason)
+        val otherNote = library.notebook(other, false, null, null).notes.single().id
+        assertEquals("note_not_found", assertFailsWith<ReaderFailure> { library.noteRevisions(reader, otherNote) }.reason)
+        assertNotEquals(otherNote, library.notebook(reader, false, null, null).notes.single().id)
+        assertTrue(library.listMetadataSchedulesForReader(reader).isEmpty())
+        assertNull(store.transaction { claimStudyJob(it, due) })
+        assertTrue(library.modelUsage(reader).isEmpty())
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test fun scheduledRevocationDuringInferenceSurvivesRestartAndDuplicateDelivery() = scenario {
+        chapterBook()
+        schedule(true)
+        val due = studyJobTime() + 120
+        val registry = ProviderRegistry(models)
+        val plan = library.createMetadataScheduleForReader(reader, once(due), registry)
+        val work = store.transaction { db ->
+            dispatchDueMetadataSchedules(db, due).single()
+            checkNotNull(claimMetadataJob(db, due))
+        }
+        onChat = { schedule(false) }
+        library.runMetadataJobWork(work, registry)
+        assertEquals("cancelled", store.transaction { getMetadataJob(it, "one", work.id) }.state)
+        val receipt = library.modelUsage(reader).single()
+        assertEquals("cancelled", receipt.state)
+        assertEquals(0, revisions())
+        restartLibrary()
+        assertTrue(library.readMetadataScheduleForReader(reader, plan.id).paused)
+        assertEquals("study_schedule_grant_required", assertFailsWith<ReaderFailure> {
+            library.retryMetadataJobForReader(reader, work.id)
+        }.reason)
+        schedule(true)
+        assertEquals("study_schedule_grant_required", assertFailsWith<ReaderFailure> {
+            library.retryMetadataJobForReader(reader, work.id)
+        }.reason)
+        library.runMetadataJobWork(work, registry)
+        assertTrue(store.transaction { dispatchDueMetadataSchedules(it, due + 60) }.isEmpty())
+        assertNull(store.transaction { claimMetadataJob(it, due + 60) })
+        assertEquals(listOf(receipt), library.modelUsage(reader))
+        assertTrue(library.modelUsage(other).isEmpty())
+        assertEquals(1, calls.size)
+        assertFalse(calls.single().contains("secret-notebook"))
+        assertEquals(0, revisions())
+    }
+
     @Test fun multiChapterJobCommitsEachAnswerAndTheFinalStateOnce() = scenario {
         val work = chapters()
         library.runMetadataJobWork(work, ProviderRegistry(models))
@@ -171,6 +233,7 @@ class BackgroundIntelligenceTest {
         assertEquals("succeeded", job.state, job.reason)
         assertEquals(2, job.completedStages)
         assertEquals(2, job.totalStages)
+        restartLibrary()
         library.runMetadataJobWork(work, ProviderRegistry(models))
         assertEquals(2, calls.size)
         assertEquals(2, revisions())

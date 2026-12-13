@@ -135,29 +135,41 @@ internal data class ClaimedMetadataJob(
 
 /** A queued batch has no authority of its own. Check its exact worker lease and current schedule. */
 internal fun requireMetadataJobAccess(db: Connection, job: ClaimedMetadataJob, now: Long) {
-    val scheduled = db.prepareStatement("""
-        SELECT b.schedule_id, s.id, s.paused
-        FROM metadata_job j JOIN metadata_batch b ON b.id=j.batch_id
-        LEFT JOIN metadata_schedule s ON s.id=b.schedule_id AND s.principal_id=j.principal_id AND s.provider_profile=j.provider_profile
+    db.prepareStatement("""
+        SELECT 1 FROM metadata_job j
         WHERE j.id=? AND j.state='running' AND j.fence=? AND j.principal_id=? AND j.provider_profile=?
           AND j.series_id=? AND j.visibility=? AND j.batch_id=? AND j.recipe=? AND j.language=?
           AND j.lease_until>? AND j.edition_id IS ? AND j.pinned_source_sha256 IS ?
-          AND b.principal_id=j.principal_id AND b.provider_profile=j.provider_profile
     """).use {
         it.setString(1, job.id); it.setString(2, job.fence); it.setString(3, job.principalId); it.setString(4, job.providerProfile)
         it.setString(5, job.seriesId); it.setString(6, job.visibility)
         it.setString(7, job.batchId); it.setString(8, job.recipe); it.setString(9, job.language)
         it.setLong(10, now); it.setString(11, job.editionId); it.setString(12, job.pinnedSourceSha256)
-        it.executeQuery().use { r ->
-            if (!r.next()) throw ReaderFailure("metadata_job_fenced")
-            val scheduled = r.getString(1) != null
-            if (scheduled && (r.getString(2) == null || r.getBoolean(3))) throw ReaderFailure("study_schedule_grant_required")
+        it.executeQuery().use { if (!it.next()) throw ReaderFailure("metadata_job_fenced") }
+    }
+    requireMetadataGrant(db, job.batchId, job.principalId, job.providerProfile, job.visibility)
+}
+
+private fun requireMetadataGrant(db: Connection, batch: String, principal: String, profile: String, visibility: String) {
+    val scheduled = db.prepareStatement("""
+        SELECT b.schedule_id, s.id, s.paused FROM metadata_batch b
+        LEFT JOIN metadata_schedule s ON s.id=b.schedule_id AND s.principal_id=b.principal_id
+          AND s.provider_profile=b.provider_profile AND s.visibility=b.visibility
+        WHERE b.id=? AND b.principal_id=? AND b.provider_profile=? AND b.visibility=?
+    """).use {
+        it.setString(1, batch); it.setString(2, principal)
+        it.setString(3, profile); it.setString(4, visibility)
+        it.executeQuery().use { rows ->
+            if (!rows.next()) throw ReaderFailure("metadata_job_not_retryable")
+            val scheduled = rows.getString(1) != null
+            if (scheduled && (rows.getString(2) == null || rows.getBoolean(3)))
+                throw ReaderFailure("study_schedule_grant_required")
             scheduled
         }
     }
-    if (!canUseProvider(db, job.principalId, job.providerProfile, scheduled))
+    if (!canUseProvider(db, principal, profile, scheduled))
         throw ReaderFailure(if (scheduled) "study_schedule_grant_required" else "provider_grant_required")
-    if (job.visibility == "shared" && !isCurator(db, job.principalId)) throw ReaderFailure("curator_grant_required")
+    if (visibility == "shared" && !isCurator(db, principal)) throw ReaderFailure("curator_grant_required")
 }
 
 private const val MAX_BATCH_ITEMS = 50
@@ -363,6 +375,8 @@ internal fun cancelMetadataJob(db: Connection, principal: String, jobId: String,
 internal fun retryMetadataJob(db: Connection, principal: String, jobId: String, now: Long): MetadataJobSummary {
     val current = getMetadataJob(db, principal, jobId)
     if (current.state !in setOf("failed", "partial", "blocked", "cancelled")) throw ReaderFailure("metadata_job_not_retryable")
+    // Retry can be requested by an administrator. Only the original reader's rights apply.
+    requireMetadataGrant(db, current.batchId, principal, current.providerProfile, current.visibility)
     db.prepareStatement("""
         UPDATE metadata_job SET state='queued', attempt=attempt+1, reason=NULL, fence=NULL, lease_until=NULL,
             completed_stages=0, total_stages=1, updated_at=?
@@ -732,6 +746,13 @@ internal fun dispatchDueMetadataSchedules(db: Connection, now: Long): List<Metad
 
     val created = mutableListOf<MetadataBatchStatus>()
     for (s in due) {
+        // A restored schedule may predate the current grants. Do not enqueue or consume its occurrence.
+        if (!canUseProvider(db, s.principalId, s.providerProfile, scheduled = true) ||
+            (s.visibility == "shared" && !isCurator(db, s.principalId))) {
+            val current = getMetadataSchedule(db, s.principalId, s.id)
+            updateMetadataSchedule(db, s.principalId, s.id, UpdateMetadataScheduleRequest(current.etag, paused = true), now)
+            continue
+        }
         var latestDue = s.nextRunUtc
         var skipped = 0
         val nextAfterNow: Long? = if (s.rule == "once") {

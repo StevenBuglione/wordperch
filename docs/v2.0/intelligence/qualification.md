@@ -101,6 +101,14 @@ Choose the appropriate launcher per session. Use the synthetic fixture for conne
 
 Compare before and after, record each defect, fix it and recapture the affected flow plus adjacent states. Use the [prior study review](https://github.com/StevenBuglione/wordperch/blob/f86a1a24c88119d4d1da02a0d471597c9531cca4/docs/tv-redesign/premium-reader.md#study-review-december-12) as a reference. Record scene omissions and their reason. No blocked action, unreadable text, clipped control or focus trap passes.
 
+### Scheduled work after revocation
+
+Run `tools/dev/gradlew :services:server:test --tests '*BackgroundIntelligenceTest' --tests '*EnrichmentWorkflowTest'` with the test fixtures only. December 13 verification used a generated two-chapter EPUB, two readers, temporary SQLite files and loopback HTTP servers for Kavita and a counting provider.
+
+- Interactive access plus curator rights could neither schedule a prompt or chapter summary nor read the other reader’s note history. The notebook returned only the curator’s own note.
+- Removing scheduling access during the first chapter left a single cancelled receipt and zero published chapters. Reopening the same database and Kotlin library, regranting access and replaying the old claim added no request or revision. Retry remained unavailable while the schedule was paused.
+- Reopening a completed job and redelivering its claim kept two requests, two receipts and two chapter revisions. These are application restarts against persistent files in a test JVM. Abrupt worker loss is covered separately by lease expiry. A cancelled receipt does not guarantee that a dispatched request was free.
+
 ### Resume and reopen
 
 Use the packaged builds and [commands](implementation.md#verification). Keep accounts and book data synthetic. Run these checks when changing Home, note selections, quiz sessions or the study contract.
