@@ -364,6 +364,31 @@ def abandon_jobs(state, book):
     return owner
 
 
+def check_source_study(wp, reader, book):
+    """Disabling a provider must leave saved evidence and study without a model usable."""
+    path = f"books/{book}/intelligence/"
+    before = wp.request("me/intelligence/usage", session=reader)[0]
+    for mode in ("recap", "quiz"):
+        plan, _ = wp.request(path + "prepare", body={"mode": mode, "operationId": str(uuid4())}, session=reader)
+        assert plan["task"] == mode and plan["destination"] == "source"
+        run = {key: plan[key] for key in ("operationId", "preparationId")}
+        stream, headers = wp.request(path + "run", body=run, session=reader, binary=True)
+        assert "no-store" in headers["cache-control"]
+        answer = json.loads(stream.splitlines()[-1])
+        assert answer["mode"] == mode and answer["sources"]
+        for source in answer["sources"]:
+            assert source["href"] == "a.xhtml"
+            assert 0 <= source["start"] < source["end"] <= len(STORY)
+            assert STORY[source["start"]:source["end"]] == source["quote"]
+        parts = answer["questions" if mode == "quiz" else "blocks"]
+        assert parts and all(not part.get("ai") for part in parts)
+        for part in parts:
+            refs = [part["source"]] if mode == "quiz" else part["sources"]
+            assert refs and all(0 <= ref < len(answer["sources"]) for ref in refs)
+    assert wp.request("me/intelligence/usage", session=reader)[0] == before
+    print("Rollback passed • source-only recap and quiz, exact passage references, no new usage entries")
+
+
 def check_abandoned_jobs(state, owner):
     with closing(sqlite3.connect(state / "wordperch.sqlite3")) as db:
         for _ in range(50):
@@ -1241,13 +1266,14 @@ def run(screens=None, trial=False, compare=False, previous=None):
             del env["WORDPERCH_CONNECTOR_DEMO"]
             process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             wait_for_server(wp, process)
-            check_abandoned_jobs(tmp / "db", offline)
             assert wp.request("me/intelligence/usage", session=reader)[0] == []
             settings, _ = wp.request("me/intelligence", session=reader)
             assert not settings.get("pairingAvailable") and not settings.get("models") and not settings.get("planTrialAvailable")
             wp.request("intelligence/plan-trial", method="POST", session=reader, status=404)
             wp.request("intelligence/pairings", method="POST", session=reader, status=404)
             wp.request("intelligence/runtime/offer", body={"id": stale["code"]}, status=404)
+            check_source_study(wp, reader, book)
+            check_abandoned_jobs(tmp / "db", offline)
             if trial and screens is not None:
                 check_accounts(wp, reader, screens, connector, base)
         finally:

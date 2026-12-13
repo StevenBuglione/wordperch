@@ -1,0 +1,38 @@
+# Intelligence support by device
+
+Reviewed December 13, 2026 against [a6193aa](https://github.com/StevenBuglione/wordperch/commit/a6193aa2bfb8032dc41c13dab51a315671d5811d). This covers the Kotlin server and shared Compose reader. Check the running build before relying on a feature. A preview requires its own launcher or build and a disposable library.
+
+## Reader controls
+
+| Device and distribution | Reading and study | Personal accounts | Evidence and limits |
+| --- | --- | --- | --- |
+| Web on a household server | Source passages, saved notes, quizzes and recaps. Settings reflect server grants. | No personal credential store or paid requests in the website. | Production Kotlin/Wasm, Chromium 156 on Linux over loopback HTTP. [iPhone Safari startup](../IMPLEMENTATION_STATUS.md#safari-startup) also worked on build 201 over HTTPS. Home Screen recovery and mobile offline behavior remain open. |
+| Android phones and tablets | Shared study and settings. | Only the debug preview exposes ChatGPT and OpenRouter account controls. No personal inference. | Debug build and [API 36 emulator](personal-accounts.md#live-account-checks) browser launch and cancellation. No release sign-in or persistent session qualification. |
+| Native iPhone and iPad | Shared screens. | Personal sign-in, storage and revocation unqualified and off. | [Native build record](../IMPLEMENTATION_STATUS.md). Safari checks cannot qualify a native callback or Keychain. |
+| Paired Android TV | Source study and authorized server choices. Read-only model overview. | No personal login, usage history, companion approvals or plan spending. | Catalog at 1920 × 1080 and server isolation tests. Physical remote, approval handoff and accessibility review pending. |
+| WordPerch Personal on Linux | Same web reader with an isolated local account bridge. | ChatGPT and OpenRouter sign-in and removal preview. Generation requires a separate sample. | [Personal account checks](personal-accounts.md#dashboard-checks). Recheck persistent storage and logout across app restarts. |
+
+## What each account can do
+
+These restrictions apply across every device. Outside the named distribution keep the task disabled. A model advertised by a provider or listed as a favorite grants no new permission.
+
+| Account and task | Decision | Evidence and remaining condition |
+| --- | --- | --- |
+| No model, no account | Available. Read and cite the confirmed passage, review a quiz or recap and record progress. | The source-only trial below checks exact locations after the connector is removed. |
+| Household server model | Explicit server grants only. Ask, word help, descriptions, Explain, Quiz and Recap use pinned profiles. Comparison and scheduled jobs have separate gates. | [Local checks](implementation.md#local-verification-record). A task needs its own grant and quality review. No personal fallback. |
+| ChatGPT identity only | Account controls only. | [Sign-in decision](implementation.md#where-to-resume). A verified plan grant is separate. |
+| ChatGPT plan, Explain | Linux desktop sample only. A temporary account, selected model and single approval cover a fictional passage. | [Notes model preview](provider-lab.md#choose-a-model-in-notes). No automatic second request. Real library use, other tasks, images and background jobs remain off. |
+| Codex App Server, voice | Linux desktop voice preview only. A separate managed session permits one synthetic bookmark command in the sample book. | [Interrupt and rollback](qualification.md#voice-preview-controls). No general tools. Live billing, account revocation scope and device audio remain unqualified. |
+| OpenRouter personal credits | Account controls only. Local removal leaves remote key management with the reader. | [Route tests](providers.md#openrouter). No live generation until endpoint, privacy, connected keys and actual cost are verifiable. |
+| Claude subscription | External link only. No automatic passage transfer or Console fallback. | [Eligibility decision](providers.md#claude-subscription). No in-app subscription session. |
+| Antigravity personal account | No reader task enabled. | [Harness decision](providers.md#antigravity). Tool isolation, billing, retention and remote revocation remain open. |
+| Other accounts, generated images, recorded audio and arbitrary actions | Disabled. | Require a separately qualified [task and deployment](../../../shared/core/src/commonMain/kotlin/wordperch/study/providers/Capabilities.kt). |
+
+## Disable and verify
+
+1. Stop new approvals and close the personal runtime. Use the [individual account controls](personal-accounts.md) to revoke or remove the intended session. If a request may already have left the device, keep the outcome unconfirmed until independently reconciled. Never resubmit to determine its status.
+2. On the disposable installation, unset `WORDPERCH_CONNECTOR_DEMO`, `WORDPERCH_PLAN_TRIAL`, `WORDPERCH_NOTES_TRIAL`, `WORDPERCH_HIGHLIGHT_PRACTICE` and `WORDPERCH_VOICE_TRIAL`. Remove `WORDPERCH_MODEL_COMPARISON` if testing the comparison rollback. Run the ordinary server and web bundle against the same data. Preserve the library, key and history.
+3. Follow the [packaging steps](qualification.md#rehearse-connector-upgrades-and-voice-interruptions) and run `python3 -I tests/integration/intelligence_demo.py --trial` with the packaged dependencies. This creates its own server and reader. Never point it at a reading installation.
+4. In the [packaged rehearsal](../../../tests/integration/intelligence_demo.py), the old offer and pairing routes returned 404. Two expired job claims lost their leases, retained unknown outcomes and published nothing. An existing completion receipt survived. The same signed-in reader received a source-only recap and quiz. Every citation matched its exact passage, and no new model usage appeared. The [voice rehearsal](qualification.md#voice-preview-controls) separately verified that the saved bookmark survived disabling voice.
+
+These results cover synthetic fixtures and feature rollback on the current schema. See [qualification](qualification.md#rollout-and-rollback) for release decisions, backup and recovery.
