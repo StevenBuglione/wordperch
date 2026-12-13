@@ -158,6 +158,25 @@ Use the packaged builds and [commands](implementation.md#verification). Keep acc
 
 December 13 fixture review used production Kotlin/Wasm on loopback HTTP in Chromium 156 on Linux. A second session reopened a saved explanation after disconnect, followed its highlighted passage, reopened a recap and continued the original quiz. Finishing elsewhere made the stale shortcut return a conflict without another model call. The Compose catalog caught TV focus selecting the first row instead of the requested note. The corrected check verifies the detail heading in all five frames and the focused row on TV. These tests used simulated input and accounts. Physical paired hardware remains outstanding.
 
+### Study narration
+
+On a completed recap or explanation, listen to the displayed text. An AI-selected detail uses the full supporting quote. Only a user action starts or restarts playback. Following a citation, editing the answer settings, choosing another section or taking a quiz must stop the old speech. Returning through a verified study session restores only the listening position and pace. Expired answers still require an explicit new request.
+
+Web checks [localService](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService) before each utterance. Android checks [network requirements](https://developer.android.com/reference/android/speech/tts/Voice#isNetworkConnectionRequired()), installation and the resulting voice selection. iOS resolves the voice against the list available to [AVSpeechSynthesizer](https://developer.apple.com/documentation/avfaudio/avspeechsynthesizer). These are platform declarations. They do not independently verify the network behavior of every installed voice. The reader never requests a different AI route to recover from an interrupted utterance.
+
+Use a JDK, Python with Playwright, Chromium and the matching WebKit browser. Run against a disposable library with external networking disabled. The [playback test](../../../tests/integration/study_narration.py) supplies a silent test voice, records which words would be spoken and checks server requests and usage.
+
+```sh
+tools/dev/gradlew :services:server:distZip :apps:web-kmp:verifyWebDistribution :ui:screens:desktopTest :ui:kit:desktopTest
+python3 -I tests/integration/study_narration.py --screens "$(mktemp -d)"
+python3 -I tests/integration/study_narration.py --webkit
+WP_LIVE=1 WP_PARITY_ONLY=recap-paused,explain-paused,quiz-recap-return,tablet-portrait-recap-paused tools/dev/gradlew :ui:catalog:render
+```
+
+December 13, 2026 · Production Kotlin/Wasm over loopback HTTP on Linux. Chromium 156 and WebKit 27.2 used touch and reduced motion at 402 × 874 and 1194 × 834. Both passed silent entry, word tracking, pause, pace, replay, citation return, refusal of a missing or network voice and recovery after losing an installed voice. The citation path made one prepare, one run and one restore with zero usage receipts. WebKit’s headless snapshots sometimes showed an earlier frame. Use Chromium and Compose for this visual record.
+
+The desktop Compose catalog uses a silent preview for both phone orientations, both tablet orientations, web and TV. The TV check presses Enter to play and pause, verifies retained focus and checks clearance below the Explain tabs. Android TV API 36 at 1920 × 1080 also passed the paired saved-study regression over ADB reverse with debug build 200. The regression tests navigation, not the TV speech engine. The Mac mini compiled the device and simulator targets and built the unsigned arm64 Simulator app. Physical voice output, screen readers and native interruptions still need device checks with synthetic text. To back out, revert the study UI and voice adapter change together and build a new client. No saved book, server schema or provider grant needs resetting.
+
 ### Paired Android TV study
 
 Use a Linux host with hardware virtualization, Java, Python 3, Android SDK command-line tools, platform tools, the emulator and the `system-images;android-36;android-tv;x86_64` image. Set `ANDROID_HOME` to that SDK or use the repository SDK link. The [paired display test](../../../tests/integration/tv_study.py) creates its own TV and synthetic library. It accepts no target serial or server address. Use a new directory outside the repository for optional screenshots.

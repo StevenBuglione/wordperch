@@ -326,7 +326,7 @@ fun SettingsScreen(model: AppModel) {
                     else {
                         speaking = true
                         speaker.speak("The quiet hour before anyone else was awake was the best time to read.",
-                            rate, store.get("listen.voice"), { _, _ -> }) { complete ->
+                            rate, store.get("listen.voice"), deviceOnly = false, onWord = { _, _ -> }) { complete ->
                             failed = speaking && !complete
                             speaking = false
                         }

@@ -60,6 +60,10 @@ Opening a person or place in **X-Ray** shows mentions without a model call. **De
 
 ## Using Explain, Recap and Quiz
 
+Choose **Play** on a finished answer to hear it with a system voice. **Pause** holds the current word when the voice reports word boundaries. Otherwise the reader can restart at the current sentence or the start of a shorter segment within a long sentence. The speed control starts at your Listen speed and changes only this answer. Previous and Next move silently. **Replay** starts at the first section.
+
+Opening a citation or quiz pauses the answer. On a verified return, the reader restores the section, speed and available word highlight. Select **Resume** to hear it again. These positions live in memory and leave the book’s reading position alone. If the voice is missing or ineligible, the text and chapter link remain available. [Study narration](qualification.md#study-narration) is separate from conversational voice and uses no AI credits.
+
 Start from a highlight or the book’s study controls. WordPerch checks the signed-in reader, book access, edition, reading range and model choice before sending anything to a model. On a granted local route, the first panel shows the source, model and number of excerpts. **Stop** continues from the original text. A cancelled response cannot replace that view. A short quiz shows the number of available questions when the passage cannot fill the smallest preset.
 
 The current edition must match the quote at its exact UTF-16 offsets, including when a sentence occurs twice. WordPerch stays on the source when Earlier has no previous passage, or when a request for a motive or reason lacks explicit evidence. These checks use conservative English cues and can miss a valid interpretation in another language. Accepted statements have additional checks for names, quantities, negation and uncertainty. Such checks cannot prove that an interpretation is correct. Only an accepted explanation can supply a generated follow-up question.

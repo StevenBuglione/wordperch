@@ -91,7 +91,7 @@ internal class PreviewSpeaker : wordperch.ui.screens.Speaker {
     override val voices = listOf(wordperch.ui.screens.SpeechVoice("preview", "Silent preview", "en"))
     private var timer: javax.swing.Timer? = null
     private var finish: ((Boolean) -> Unit)? = null
-    override fun speak(text: String, rate: Float, voice: String?, onWord: (Int, Int) -> Unit, onDone: (Boolean) -> Unit) {
+    override fun speak(text: String, rate: Float, voice: String?, deviceOnly: Boolean, onWord: (Int, Int) -> Unit, onDone: (Boolean) -> Unit) {
         stop()
         val words = Regex("\\S+").findAll(text).iterator()
         finish = onDone

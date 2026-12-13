@@ -26,7 +26,7 @@ class AndroidSpeaker(private val context: Context) : Speaker {
             main.post {
                 ready = status == TextToSpeech.SUCCESS
                 unavailable = !ready
-                if (ready) { pending?.invoke() } else { val end = ends.values.toList(); ends.clear(); end.forEach { it(false) } }
+                if (ready) pending?.invoke() else stop()
                 pending = null
             }
         }.also { engine ->
@@ -65,12 +65,23 @@ class AndroidSpeaker(private val context: Context) : Speaker {
             }
         }
 
-    override fun speak(text: String, rate: Float, voice: String?, onWord: (Int, Int) -> Unit, onDone: (Boolean) -> Unit) {
+    override fun speak(text: String, rate: Float, voice: String?, deviceOnly: Boolean, onWord: (Int, Int) -> Unit, onDone: (Boolean) -> Unit) {
+        if (unavailable) return onDone(false)
         val id = "wp-${++turn}"
         words[id] = onWord
         ends[id] = onDone
-        val go = {
-            if (voice != null) runCatching { tts.voices.firstOrNull { it.name == voice }?.let { tts.voice = it } }
+        val go = fun() {
+            if (deviceOnly) {
+                val set = runCatching {
+                    val name = voice ?: voices.firstOrNull()?.id
+                    val installed = tts.voices.orEmpty().singleOrNull {
+                        it.name == name && !it.isNetworkConnectionRequired &&
+                            it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true
+                    } ?: return@runCatching false
+                    tts.setVoice(installed) == TextToSpeech.SUCCESS && tts.voice == installed
+                }.getOrDefault(false)
+                if (!set) return finish(id, false)
+            } else if (voice != null) runCatching { tts.voices.firstOrNull { it.name == voice }?.let { tts.voice = it } }
             else runCatching { tts.language = Locale.getDefault() }
             tts.setSpeechRate(rate)
             if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), id) != TextToSpeech.SUCCESS) finish(id, false)

@@ -15,7 +15,7 @@ class SpeakerTest {
         var stops = 0
         val voice = object : Speaker {
             override val voices = emptyList<SpeechVoice>()
-            override fun speak(text: String, rate: Float, voice: String?, onWord: (Int, Int) -> Unit, onDone: (Boolean) -> Unit) {
+            override fun speak(text: String, rate: Float, voice: String?, deviceOnly: Boolean, onWord: (Int, Int) -> Unit, onDone: (Boolean) -> Unit) {
                 ranges += onWord
                 finished += onDone
             }

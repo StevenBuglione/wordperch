@@ -35,10 +35,8 @@ import wordperch.ui.screens.Route
 import wordperch.ui.screens.notebook.HighlightReview
 import wordperch.ui.screens.notebook.SaveParagraphButton
 import wordperch.ui.screens.notebook.SaveStudyCard
-import wordperch.ui.screens.reader.listenRates
 import wordperch.ui.screens.reader.operationUuid
 import wordperch.ui.screens.rememberCover
-import wordperch.ui.screens.say
 import wordperch.ui.screens.settings.ModelPicker
 
 internal fun resumeQuiz() = StudyRequest("quiz", choice = "source", resumeOnly = true)
@@ -283,10 +281,18 @@ internal fun StudyBand(
     val art = rememberAmbient(rememberCover(model, book.id))
     val tint = if (model.style.value.ambient && !wp.a11y.solid) art?.tint else null
     val short = LocalShortPhone.current
+    val inset = if (tv) 38.dp else if (compact) 12.dp else if (short) 16.dp else 22.dp
+    val gap = when {
+        tv && compact -> 12.dp
+        tv -> 22.dp
+        compact -> 7.dp
+        short -> 10.dp
+        else -> 14.dp
+    }
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(if (tv) 36.dp else 24.dp)).background(c.raised)
         .background(Brush.linearGradient(listOf(tint?.copy(alpha = 0.32f) ?: c.fill1, Color.Transparent)))
-        .padding(if (tv) 38.dp else if (compact) 12.dp else if (short) 16.dp else 22.dp),
-        verticalArrangement = Arrangement.spacedBy(if (tv) 22.dp else if (compact) 7.dp else if (short) 10.dp else 14.dp), content = content)
+        .padding(horizontal = inset, vertical = if (tv && compact) 20.dp else inset),
+        verticalArrangement = Arrangement.spacedBy(gap), content = content)
 }
 
 @Composable
@@ -346,35 +352,30 @@ private fun StudyStory(
     val explain = request.mode == "explain"
     val paragraphs = page.blocks.filter { it.kind in setOf("Recap", "Detail", "Meaning", "Evidence", "Definition", "Reasoning", "TurningPoint", "Motivation", "Context", "Analogy") }
     if (paragraphs.isEmpty()) return
-    var cursor by remember(page.blocks.first().ai) { mutableIntStateOf((previous?.cursor ?: 0).coerceIn(paragraphs.indices)) }
-    val current = paragraphs[cursor.coerceIn(paragraphs.indices)]
+    val scope = rememberCoroutineScope()
+    val speaker = model.platform.speaker?.takeUnless { it.unavailable }
+    val audio = remember(page, plan?.operationId, model.session) {
+        val store = model.platform.store
+        val lines = paragraphs.map { line ->
+            if (line.kind == "Detail") page.sources[line.sources.first()].quote else line.text
+        }
+        StudyNarration(scope, speaker, lines, previous?.cursor ?: 0, previous?.listening,
+            store.get("listen.rate")?.toFloatOrNull(), store.get("listen.voice"))
+    }
+    DisposableEffect(audio) { onDispose { audio.pause() } }
+    val cursor = audio.cursor
+    val current = paragraphs[cursor]
     val source = page.sources[current.sources.first()]
     val detail = current.kind == "Detail"
     val passage = if (detail) source.quote else current.text
     val selection = if (detail) passage.indexOf(current.text, ignoreCase = true).takeIf { it >= 0 }
         ?.let { it until it + current.text.length } else null
-    val speaker = model.platform.speaker?.takeUnless { it.unavailable }
-    var playing by remember(page) { mutableStateOf(false) }
-    var word by remember(page) { mutableStateOf<IntRange?>(null) }
     val focus = remember { FocusRequester() }
-    val store = model.platform.store
-    LaunchedEffect(page, playing) {
-        word = null
-        if (playing && speaker != null) {
-            val speed = store.get("listen.rate")?.toFloatOrNull()?.takeIf { it in listenRates } ?: 1f
-            for (i in cursor..paragraphs.lastIndex) {
-                cursor = i
-                word = null
-                val line = paragraphs[i]
-                val spoken = if (line.kind == "Detail") page.sources[line.sources.first()].quote else line.text
-                if (!speaker.say(spoken, speed, store.get("listen.voice")) { a, b -> word = a until b }) break
-            }
-            playing = false
-        }
-    }
     val kept = LocalSavedParagraphs.current
     fun read(item: StudySource, highlight: PreparedStudy? = null, other: ComparisonReturn? = null) {
-        val back = plan?.let { StudyReturn(book.id, revision, request, it, cursor, kept.toList(), highlight, other) }
+        audio.pause()
+        val back = plan?.let { StudyReturn(book.id, revision, request, it, cursor, kept.toList(), highlight, other,
+            listening = audio.point) }
         model.showCitation(book, item, back)
     }
     var priorHighlight by remember(plan) { mutableStateOf(previous?.highlight) }
@@ -436,7 +437,7 @@ private fun StudyStory(
         returning = false
     }
     StudyColumns(main = {
-        StudyBand(model, book) {
+        StudyBand(model, book, compact = tv && explain) {
             if (page.preparing) StudyProgress(plan, page) { change(request.copy(choice = "source")) }
             else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val status = when {
@@ -453,27 +454,25 @@ private fun StudyStory(
                 highlightBook = book.id.takeIf { !tv && explain && noteId != null && !finishedPractice && request.lens == "meaning" },
                 highlightQuote = page.sources.singleOrNull()?.quote,
                 onHighlight = {
-                    playing = false
+                    audio.pause()
                     companion = it
                     resetScroll()
                 }) {
-                playing = false
+                audio.pause()
                 comparison = it
                 resetScroll()
             }
             if (!page.preparing && paragraphs.size > 1) StudyMeter(cursor + 1, paragraphs.size)
             StudyMotion(model, current) {
                 WpText(passage, (if (short || passage.length > 210) 19f else if (explain) 22f else 26f) * k,
-                    c.text1, book = true, lineHeight = 1.32f, marks = listOfNotNull(word ?: selection), mark = c.selected)
+                    c.text1, book = true, lineHeight = 1.32f, marks = listOfNotNull(audio.word ?: selection), mark = c.selected)
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-                itemVerticalAlignment = Alignment.CenterVertically) {
-                if (speaker != null && !page.preparing) WpButton(if (playing) "Stop" else "Listen", { playing = !playing },
-                    icon = if (playing) WpIcons.pause else WpIcons.play, compact = true)
-                if (cursor > 0) WpIconButton(WpIcons.chevronLeft, "Previous moment", { playing = false; cursor-- })
-                if (cursor < paragraphs.lastIndex) WpButton("Next", { playing = false; cursor++ },
-                    kind = ButtonKind.SECONDARY, compact = true)
-                WpButton("Ch. ${source.chapter}", { read(source) }, Modifier.semantics { contentDescription = "Read passage in chapter ${source.chapter}" }, icon = WpIcons.bookOpen, kind = ButtonKind.SECONDARY, compact = true)
+            if (!page.preparing) {
+                StudyTransport(audio, paragraphs.size, explain, source.chapter) { read(source) }
+            } else {
+                WpButton("Ch. ${source.chapter}", { read(source) }, Modifier.semantics {
+                    contentDescription = "Read passage in chapter ${source.chapter}"
+                }, icon = WpIcons.bookOpen, kind = ButtonKind.SECONDARY, compact = true)
             }
         }
         if (!page.preparing) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -486,7 +485,9 @@ private fun StudyStory(
                     "What does this passage mean?\n“${source.quote.take(130)}”", refresh)
             }
             WpButton(if (explain) "Test myself" else "Quiz me", {
-                beforeQuiz(plan?.let { StudyReturn(book.id, revision, request, it, cursor, kept.toList()) })
+                audio.pause()
+                beforeQuiz(plan?.let { StudyReturn(book.id, revision, request, it, cursor, kept.toList(),
+                    listening = audio.point) })
                 change(StudyRequest("quiz", request.chapter, count = if (explain || request.chapter != null) 3 else 5, noteId = request.noteId))
             }, kind = ButtonKind.SECONDARY, icon = WpIcons.circleQuestionMark, compact = true)
         }

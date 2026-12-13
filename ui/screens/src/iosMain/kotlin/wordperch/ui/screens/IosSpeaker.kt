@@ -57,16 +57,21 @@ class IosSpeaker : Speaker {
                 .map { v -> SpeechVoice(v.identifier, v.name, NSLocale.currentLocale.localizedStringForLanguageCode(v.language) ?: v.language) }
         }
 
-    override fun speak(text: String, rate: Float, voice: String?, onWord: (Int, Int) -> Unit, onDone: (Boolean) -> Unit) {
+    override fun speak(text: String, rate: Float, voice: String?, deviceOnly: Boolean, onWord: (Int, Int) -> Unit, onDone: (Boolean) -> Unit) {
         stop()
+        val selected = voice?.let { AVSpeechSynthesisVoice.voiceWithIdentifier(it) }
+            ?: if (deviceOnly && voice != null) null else AVSpeechSynthesisVoice.voiceWithLanguage(NSLocale.currentLocale.languageCode)
+        if (deviceOnly && (selected == null || voices.none { it.id == selected.identifier })) {
+            onDone(false)
+            return
+        }
         // Reading aloud plays through the silent switch, as audiobooks do.
         runCatching {
             AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryPlayback, null)
             AVAudioSession.sharedInstance().setActive(true, null)
         }
         val u = AVSpeechUtterance(string = text)
-        u.voice = voice?.let { AVSpeechSynthesisVoice.voiceWithIdentifier(it) }
-            ?: AVSpeechSynthesisVoice.voiceWithLanguage(NSLocale.currentLocale.languageCode)
+        u.voice = selected
         u.rate = (AVSpeechUtteranceDefaultSpeechRate * rate).coerceAtMost(AVSpeechUtteranceMaximumSpeechRate)
         current = u; this.onWord = onWord; this.onDone = onDone
         synth.speakUtterance(u)

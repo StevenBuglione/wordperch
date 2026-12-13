@@ -118,12 +118,12 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
         .background(Brush.verticalGradient(listOf(tint?.copy(alpha = 0.24f) ?: c.fill1, Color.Transparent)))
         .then(if (split) Modifier.border(1.dp, c.hairline, shape) else Modifier)
         .padding(horizontal = pad)) {
-        Row(Modifier.fillMaxWidth().padding(top = if (split) pad else if (compact) 4.dp else 12.dp,
-            bottom = if (tv) 24.dp else if (compact) 6.dp else 18.dp),
+        Row(Modifier.fillMaxWidth().padding(top = if (tv && split) 30.dp else if (split) pad else if (compact) 4.dp else 12.dp,
+            bottom = if (compact) 6.dp else 18.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 10.dp)) {
             if (!split) ToolbarButton(WpIcons.chevronLeft, "Back to notes", action = onBack)
             if (book != null && split) {
-                val w = if (tv) 58.dp else 42.dp
+                val w = if (tv) 48.dp else 42.dp
                 WpCover(n.bookTitle, dimensions = DpSize(w, w * 1.5f), radius = 6.dp, lifted = true) { CoverArt(model, book) }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -157,8 +157,8 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).graphicsLayer {
                 alpha = motion.value
                 translationY = 7.dp.toPx() * (1f - motion.value)
-            }.padding(top = if (tv) 32.dp else if (compact) 10.dp else 24.dp, bottom = pad + if (split) 0.dp else 42.dp),
-                verticalArrangement = Arrangement.spacedBy(if (tv) 26.dp else 18.dp,
+            }.padding(top = if (compact) 10.dp else 24.dp, bottom = pad + if (split) 0.dp else 42.dp),
+                verticalArrangement = Arrangement.spacedBy(if (tv && tab != "Explain") 26.dp else 18.dp,
                     if (tab == "Practice") Alignment.CenterVertically else Alignment.Top)) {
                 if (tab == "Practice") {
                     NotePractice(n)

@@ -574,7 +574,7 @@ private fun VoiceSheet(speaker: Speaker, chosen: String?, rate: Float, title: St
                     val i = rememberInteraction()
                     Row(Modifier.fillMaxWidth().wpTap(i, {
                         onVoice(v?.id)
-                        speaker.speak("This is how I'll read $title.", rate, v?.id, { _, _ -> }, {})
+                        speaker.speak("This is how I'll read $title.", rate, v?.id, deviceOnly = false, onWord = { _, _ -> }, onDone = {})
                     }).background(if (i.focused) c.selected else if (on) c.fill2 else c.fill1).padding(horizontal = 18.dp, vertical = 14.dp)
                         .semantics { stateDescription = if (on) "Chosen" else "" },
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {

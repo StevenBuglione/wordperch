@@ -18,16 +18,16 @@ class WebSpeaker : Speaker {
             record.split('\u001f').takeIf { it.size == 3 }?.let { (id, name, language) -> SpeechVoice(id, name, language) }
         }
 
-    override fun speak(text: String, rate: Float, voice: String?, onWord: (Int, Int) -> Unit, onDone: (Boolean) -> Unit) {
+    override fun speak(text: String, rate: Float, voice: String?, deviceOnly: Boolean, onWord: (Int, Int) -> Unit, onDone: (Boolean) -> Unit) {
         stop()
         val mine = ++turn
         this.onDone = onDone
         speakText(
-            text, rate.toDouble(), voice,
+            text, rate.toDouble(), voice, deviceOnly,
             onWord = { start, end -> if (mine == turn) onWord(start, end) },
             onEnd = { finished, failed ->
                 if (mine == turn) {
-                    if (failed) unavailable = true
+                    if (failed && !deviceOnly) unavailable = true
                     val end = this.onDone
                     this.onDone = null
                     end?.invoke(finished)
@@ -64,11 +64,16 @@ private fun voiceList(): String = js(
  * Speaks [text]. [onEnd] gets (finished, failed): failed when the browser has no working voice.
  * A watchdog ends a turn that never starts, as headless and voiceless browsers stay silent.
  */
-private fun speakText(text: String, rate: Double, voice: String?, onWord: (Int, Int) -> Unit, onEnd: (Boolean, Boolean) -> Unit): Unit = js(
+private fun speakText(text: String, rate: Double, voice: String?, deviceOnly: Boolean, onWord: (Int, Int) -> Unit, onEnd: (Boolean, Boolean) -> Unit): Unit = js(
     """{
+    const voices = deviceOnly || voice !== null ? speechSynthesis.getVoices() : [];
+    const lang = (navigator.language || 'en').split('-')[0].toLowerCase();
+    const local = voices.filter(v => v.localService === true && (v.lang || '').split('-')[0].toLowerCase() === lang);
+    const v = voice !== null ? voices.find(x => x.voiceURI === voice) :
+        deviceOnly ? local.find(x => x.default) || local[0] : null;
+    if (deviceOnly && (!v || v.localService !== true)) { onEnd(false, false); return; }
     const u = new SpeechSynthesisUtterance(text);
     u.rate = Math.max(0.1, Math.min(10, rate));
-    const v = voice ? speechSynthesis.getVoices().find(x => x.voiceURI === voice) : null;
     if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = navigator.language || 'en-US'; }
     let started = false, over = false;
     const end = (finished, failed) => { if (!over) { over = true; onEnd(finished, failed); } };

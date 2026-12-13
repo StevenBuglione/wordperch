@@ -230,9 +230,11 @@ private val shots = listOf(
     Shot("quiz-preparing") { it.tour = "ask:75:Quiz me" },
     Shot("explain-preparing", clicks = listOf("Explain")) { it.tab("notebook") },
     Shot("recap") { it.tour = "ask:75:Recap" },
+    Shot("recap-paused") { it.tour = "ask:75:Recap" },
     Shot("chapter-recap") { it.tour = "ask:75:Recap chapter 4" },
     Shot("explain-saved", clicks = listOf("Explain", "Save explanation")) { it.tab("notebook") },
     Shot("explain", clicks = listOf("Explain")) { it.tab("notebook") },
+    Shot("explain-paused", clicks = listOf("Explain")) { it.tab("notebook") },
     Shot("detail", clicks = listOf("Explain", "Terms")) { it.tab("notebook") },
     Shot("quiz") { it.tour = "ask:75:Quiz me" },
     Shot("quiz-feedback", clicks = listOf("His voice")) { it.tour = "ask:75:Quiz me" },
@@ -463,7 +465,8 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             mainClock.advanceTimeBy(if (model.isTv) 380 else 1000)
             waitForIdle()
         }
-        if (device == "phone" && (shot.key.startsWith("highlight-") || shot.key in setOf("explain", "detail", "explain-preparing", "explain-saved", "compare-explain"))) {
+        // Single-pane Notes needs a selection first, including on portrait tablets.
+        if ("Explain" in shot.clicks && onAllNodes(androidx.compose.ui.test.hasText("Explain")).fetchSemanticsNodes().isEmpty()) {
             val title = if (shot.key.startsWith("highlight-plan-")) "Who has the iron key?"
                 else "Why does Paul trust Duncan without testing him?"
             onAllNodes(androidx.compose.ui.test.hasText(title)).onFirst().performClick()
@@ -548,6 +551,39 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         }
         fun visible(label: String) = onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or
             androidx.compose.ui.test.hasText(label)).onFirst().assertIsDisplayed()
+        if (shot.key == "recap-paused" || shot.key == "explain-paused" || shot.key == "quiz-recap-return") {
+            val title = if (shot.key == "explain-paused") "explanation" else "recap"
+            fun button(label: String) = onAllNodes(androidx.compose.ui.test.hasContentDescription(label)).onFirst()
+            fun press(action: String) {
+                val control = button("$action $title")
+                if (action == "Listen to") {
+                    control.performScrollTo()
+                    if (model.isTv) control.performSemanticsAction(SemanticsActions.RequestFocus)
+                    mainClock.advanceTimeBy(360)
+                    waitForIdle()
+                }
+                control.assertIsDisplayed()
+                if (model.isTv) {
+                    control.assertIsFocused()
+                    onRoot().performKeyInput { pressKey(Key.Enter) }
+                } else control.performClick()
+                mainClock.advanceTimeBy(150)
+                waitForIdle()
+            }
+            press("Listen to")
+            Thread.sleep(430)
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            mainClock.advanceTimeBy(100)
+            press("Pause")
+            val paused = visible("Resume $title")
+            if (model.isTv) paused.assertIsFocused()
+            visible("Change narration speed")
+            if (model.isTv && shot.key == "explain-paused") {
+                val tab = visible("Explain").fetchSemanticsNode().boundsInRoot
+                val lens = visible("Meaning").fetchSemanticsNode().boundsInRoot
+                check(lens.top > tab.bottom + 12f) { "Explain options tucked under the tabs: $tab, $lens" }
+            }
+        }
         if (device == "tablet" && shot.key == "intelligence") {
             fun target(label: String): androidx.compose.ui.geometry.Rect {
                 val text = androidx.compose.ui.test.hasText(label)
@@ -591,6 +627,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             if (fromStory) {
                 choose("Done")
                 onAllNodes(androidx.compose.ui.test.hasText("Quiz me")).onFirst().assertExists()
+                onAllNodes(androidx.compose.ui.test.hasContentDescription("Resume recap")).onFirst().assertExists()
             }
             val expected = if (fromStory) 2 else 1
             for (action in listOf("prepare", "run", "restore")) {
