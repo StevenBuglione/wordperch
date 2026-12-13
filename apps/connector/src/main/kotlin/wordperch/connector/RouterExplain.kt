@@ -14,8 +14,23 @@ import wordperch.intelligence.Qualification
 internal class RouterReview(
     val slot: String, val revision: String, val model: String, val tag: String, val provider: String,
     val strictRetention: Boolean, val personalCreditsOnly: Boolean, val validUntil: Long,
+    val connectedKeysExcluded: Boolean, val accountCreditUsd: BigDecimal?,
 ) {
     override fun toString() = "RouterReview(redacted)"
+}
+
+/** A provider name alone does not establish the actual upstream endpoint.
+ * Keep independently reviewed routing evidence separate from the usage payload. */
+internal class RouterUsage(
+    val slot: String, val revision: String, val endpoint: String, val generation: JsonObject,
+) {
+    override fun toString() = "RouterUsage(redacted)"
+}
+
+internal sealed interface RouterCharge {
+    data object Unsent : RouterCharge
+    data object Unconfirmed : RouterCharge
+    data class Verified(val usd: BigDecimal) : RouterCharge
 }
 
 internal class RouterReceipt(val provider: String, val model: String, val usd: BigDecimal, val text: String) {
@@ -36,7 +51,17 @@ internal class RouterExplain private constructor(
     val payer get() = "Personal OpenRouter credits"
     val estimatedCeilingUsd get() = rates.estimate
     override fun toString() = "RouterExplain(redacted)"
-    fun cancel() { cancelled.set(true) }
+    @Volatile var charge: RouterCharge = RouterCharge.Unsent
+        private set
+
+    @Synchronized fun cancel() { cancelled.set(true) }
+
+    // Linearize cancellation and the dispatch decision. Never hold the monitor
+    // while waiting for the transport or reconciling the independent receipt.
+    @Synchronized private fun dispatch() {
+        if (cancelled.get()) throw ProviderFailure(Problem.STALE)
+        charge = RouterCharge.Unconfirmed
+    }
 
     private data class Rates(val input: BigDecimal, val output: BigDecimal) {
         val estimate get() = input * maxInput.toBigDecimal() + output * maxOutput.toBigDecimal()
@@ -56,7 +81,7 @@ internal class RouterExplain private constructor(
         private val exact = Regex("[a-zA-Z0-9][a-zA-Z0-9_.-]*/[a-zA-Z0-9][a-zA-Z0-9_.-]*")
 
         private fun verifiedRates(review: RouterReview, data: JsonObject): Rates = checked(Problem.ROUTE) {
-            require(review.strictRetention && review.personalCreditsOnly)
+            require(review.strictRetention && review.personalCreditsOnly && review.connectedKeysExcluded)
             val model = review.model
             require(exact.matches(model) && !model.startsWith("openrouter/", true) &&
                 !model.endsWith("latest", true) && data.string("id") == model)
@@ -89,7 +114,8 @@ internal class RouterExplain private constructor(
             require(price("request").signum() == 0)
             Rates(price("prompt"), price("completion")).also {
                 require(it.input.signum() > 0 && it.output.signum() > 0)
-                if (it.estimate > ceiling) throw ProviderFailure(Problem.LIMIT)
+                val credit = review.accountCreditUsd ?: throw ProviderFailure(Problem.LIMIT)
+                if (it.estimate > ceiling || credit < it.estimate) throw ProviderFailure(Problem.LIMIT)
             }
         }
 
@@ -121,7 +147,8 @@ internal class RouterExplain private constructor(
 
     fun runOnce(
         vault: Vault, account: Account, router: OpenRouter, approved: Boolean, now: () -> Long,
-        refresh: () -> Pair<RouterReview, JsonObject>, exchange: (JsonObject) -> JsonObject,
+        refresh: () -> Pair<RouterReview, JsonObject>, reconcile: (String) -> RouterUsage,
+        exchange: (JsonObject) -> JsonObject,
     ): RouterReceipt {
         if (!used.compareAndSet(false, true) || !approved) throw ProviderFailure(Problem.STALE)
         checkSession(vault, account, now())
@@ -148,8 +175,12 @@ internal class RouterExplain private constructor(
             }
         }
         checkSession(vault, account, now())
+        dispatch()
         val response = checked(Problem.NETWORK) { exchange(packet) }
+        checkSession(vault, account, now())
         val receipt = checked(Problem.RESPONSE) {
+            val generation = response.string("id")
+            require(generation.matches(Regex("gen-[A-Za-z0-9_-]{1,128}")))
             require(response["error"] == null && response.string("provider") == review.provider &&
                 response.string("model") == model)
             val result = response.getValue("choices").jsonArray.single().jsonObject
@@ -166,9 +197,25 @@ internal class RouterExplain private constructor(
             val cost = usage.number("cost")
             val expected = rates.input * input.toBigDecimal() + rates.output * output.toBigDecimal()
             require(cost.compareTo(expected) == 0 && cost <= estimatedCeilingUsd)
+            checkSession(vault, account, now())
+            val evidence = checked(Problem.NETWORK) { reconcile(generation) }
+            require(evidence.slot == review.slot && evidence.revision == review.revision && evidence.endpoint == endpoint)
+            val report = evidence.generation.getValue("data").jsonObject
+            require(report.string("id") == generation && report.string("provider_name") == review.provider &&
+                report.string("model") == model && report.string("finish_reason") == "stop")
+            require(report["cancelled"] == JsonPrimitive(false) && report["is_byok"] == JsonPrimitive(false) &&
+                report["streamed"] == JsonPrimitive(false) && report.optional("router") == null &&
+                report.optional("service_tier") == null)
+            require(report.number("native_tokens_prompt").intValueExact() == input &&
+                report.number("native_tokens_completion").intValueExact() == output &&
+                report.number("total_cost").compareTo(cost) == 0)
             RouterReceipt(review.provider, model, cost, text)
         }
         checkSession(vault, account, now())
-        return receipt
+        return synchronized(this) {
+            if (cancelled.get()) throw ProviderFailure(Problem.STALE)
+            charge = RouterCharge.Verified(receipt.usd)
+            receipt
+        }
     }
 }
