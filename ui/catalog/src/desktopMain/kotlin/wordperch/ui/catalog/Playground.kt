@@ -65,7 +65,7 @@ import wordperch.client.MemoryStore
 import wordperch.client.StoredCookies
 import wordperch.client.WordPerchClient
 import wordperch.ui.screens.AppModel
-import wordperch.ui.screens.LocalSafeInsets
+import wordperch.ui.kit.LocalSafeInsets
 import wordperch.ui.screens.Platform
 import wordperch.ui.screens.WordPerchApp
 import wordperch.ui.tokens.Device

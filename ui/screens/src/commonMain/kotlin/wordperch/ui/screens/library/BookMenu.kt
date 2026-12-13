@@ -6,18 +6,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -55,7 +50,6 @@ import wordperch.ui.kit.rememberInteraction
 import wordperch.ui.kit.wp
 import wordperch.ui.kit.wpTap
 import wordperch.ui.screens.AppModel
-import wordperch.ui.screens.LocalSafeInsets
 import wordperch.ui.screens.Route
 import wordperch.ui.screens.Session
 import wordperch.ui.screens.failure
@@ -115,10 +109,8 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
     Box(Modifier.fillMaxSize().background(c.scrim).wpTap(rememberInteraction(), onClose.takeUnless { tv }))
     val place = when { wp.isPhone -> Alignment.BottomCenter; tv -> Alignment.CenterEnd; else -> Alignment.Center }
     val frame = when { wp.isPhone -> Modifier.fillMaxWidth(); tv -> Modifier.width(720.dp).fillMaxHeight(); else -> Modifier.width(460.dp) }
-    val safeBottom = if (wp.isPhone) Modifier.windowInsetsPadding(
-        (LocalSafeInsets.current ?: WindowInsets.safeDrawing).only(WindowInsetsSides.Bottom)) else Modifier
     Box(Modifier.align(place).then(frame).imePadding()) {
-        WpSheet(when { reporting -> "Report a problem"; page == "lists" -> "Add to list"; page == "over" -> "Start over?"; else -> title }, Modifier.fillMaxWidth().then(if (tv) Modifier.fillMaxHeight() else Modifier), contentInsets = safeBottom, editing = shortTyping()) {
+        WpSheet(when { reporting -> "Report a problem"; page == "lists" -> "Add to list"; page == "over" -> "Start over?"; else -> title }, Modifier.fillMaxWidth().then(if (tv) Modifier.fillMaxHeight() else Modifier), editing = shortTyping()) {
             val scroll = rememberScrollState()
             LaunchedEffect(page, reporting) { scroll.scrollTo(0) }
             Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll),

@@ -30,7 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import wordperch.ui.kit.*
-import wordperch.ui.screens.LocalSafeInsets
+import wordperch.ui.kit.LocalSafeInsets
 
 /** A phone's Page tools share one modal surface. Its background reaches the home indicator
  * while the controls respect the safe area. Landscape leaves a live preview beside the panel. */

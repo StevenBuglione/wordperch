@@ -7,14 +7,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -113,9 +119,15 @@ fun WpLargeTitle(title: String, modifier: Modifier = Modifier, back: String? = n
     }
 }
 
+/**
+ * The safe area the app keeps clear of system bars. Null means the platform's own; the catalog
+ * renderer sets the prototype's status bar and home indicator here.
+ */
+val LocalSafeInsets = staticCompositionLocalOf<WindowInsets?> { null }
+
 /** Kit "Sheet": a bottom sheet on phones, a side panel on TV, a centered panel elsewhere. */
 @Composable
-fun WpSheet(title: String, modifier: Modifier = Modifier, onDismiss: (() -> Unit)? = LocalSheetDismiss.current, contentInsets: Modifier = Modifier, editing: Boolean = false,
+fun WpSheet(title: String, modifier: Modifier = Modifier, onDismiss: (() -> Unit)? = LocalSheetDismiss.current, editing: Boolean = false,
             back: StateAction? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = wp.colors
     val m = wp.metrics
@@ -125,6 +137,11 @@ fun WpSheet(title: String, modifier: Modifier = Modifier, onDismiss: (() -> Unit
         wp.isTv -> RoundedCornerShape(topStart = r, bottomStart = r)
         else -> RoundedCornerShape(r)
     }
+    // Dock the surface to the screen. Only the controls avoid the cutout and home indicator.
+    // windowInsetsPadding consumes any space the host has already reserved (including the IME).
+    val contentInsets = if (wp.isPhone) Modifier.windowInsetsPadding(
+        (LocalSafeInsets.current ?: WindowInsets.safeDrawing).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+    ) else Modifier
     Column(
         modifier = modifier.pullToDismiss(onDismiss).clip(shape).background(c.raised).then(contentInsets)
             .padding(horizontal = m.sheetPadding.dp, vertical = if (editing) 6.dp else m.sheetPadding.dp),

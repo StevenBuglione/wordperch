@@ -79,6 +79,7 @@ import wordperch.ui.screens.Skeletons
 import wordperch.ui.screens.notebook.passageOf
 import wordperch.ui.screens.reader.GlassCircle
 import wordperch.ui.screens.reader.headingSize
+import wordperch.ui.screens.phoneContentInsets
 import wordperch.ui.screens.rememberLoad
 import wordperch.ui.screens.settings.PluginSlot
 import wordperch.ui.screens.setup.ReadingWay
@@ -88,21 +89,26 @@ fun BookScreen(model: AppModel, route: Route.Book) {
     val client = model.client ?: return
     val detail = rememberLoad(route.id, client) { if (model.isTv) client.displayDetail(route.id) else client.bookDetail(route.id) }
     Backdrop(model, route.id)
-    when (val st = detail.state) {
-        Load.Loading -> LoadingBook(model, route)
-        is Load.Failed -> Column(Modifier.fillMaxSize()) {
-            Box(Modifier.padding(start = wp.sizes.spaceMarginX.dp, top = 8.dp)) {
-                GlassCircle(WpIcons.chevronLeft, "Back", { model.back() })
+    val st = detail.state
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().phoneContentInsets()) {
+            when (st) {
+                Load.Loading -> LoadingBook(model, route)
+                is Load.Failed -> Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.padding(start = wp.sizes.spaceMarginX.dp, top = 8.dp)) {
+                        GlassCircle(WpIcons.chevronLeft, "Back", { model.back() })
+                    }
+                    Failed(model, st, detail.retry, Modifier.fillMaxWidth())
+                }
+                is Load.Ready -> when {
+                    wp.isTv -> TvBook(model, st.value, detail.retry)
+                    wp.isPhone -> PhoneBook(model, st.value, detail.retry)
+                    else -> TabletBook(model, st.value, detail.retry)
+                }
             }
-            Failed(model, st, detail.retry, Modifier.fillMaxWidth())
         }
-        is Load.Ready -> Box(Modifier.fillMaxSize()) {
-            when {
-                wp.isTv -> TvBook(model, st.value, detail.retry)
-                wp.isPhone -> PhoneBook(model, st.value, detail.retry)
-                else -> TabletBook(model, st.value, detail.retry)
-            }
-            if (model.bookMenu == route.id) BookMenu(model, route.id, st.value.book.title, { model.bookMenu = null }, detail.refresh)
+        if (st is Load.Ready && model.bookMenu == route.id) {
+            BookMenu(model, route.id, st.value.book.title, { model.bookMenu = null }, detail.refresh)
         }
     }
 }

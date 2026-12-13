@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import wordperch.client.ReaderNote
 import wordperch.ui.kit.*
 import wordperch.ui.screens.AppModel
-import wordperch.ui.screens.LocalSafeInsets
+import wordperch.ui.kit.LocalSafeInsets
 import wordperch.ui.screens.reader.pageScrollEdges
 import wordperch.ui.screens.study.StudyMotion
 

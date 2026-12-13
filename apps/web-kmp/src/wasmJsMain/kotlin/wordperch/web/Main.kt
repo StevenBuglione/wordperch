@@ -7,5 +7,9 @@ import wordperch.ui.screens.startWordPerchWeb
 /** Fills the page with the app. */
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
-    startWordPerchWeb { content -> ComposeViewport("app") { content() } }
+    startWordPerchWeb { content ->
+        // The host opts into viewport-fit=cover. Pass the actual browser cutout,
+        // home-indicator and keyboard geometry to the shared safeDrawing modifiers.
+        ComposeViewport("app", configure = { enableBrowserWindowInsets = true }) { content() }
+    }
 }

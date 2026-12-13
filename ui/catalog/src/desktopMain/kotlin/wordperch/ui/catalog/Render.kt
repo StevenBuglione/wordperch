@@ -344,7 +344,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         setContent {
             val scope = androidx.compose.runtime.rememberCoroutineScope()
             val model = androidx.compose.runtime.remember { make(scope).also { made = it } }
-            androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.screens.LocalSafeInsets provides safeArea(size)) {
+            androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalSafeInsets provides safeArea(size)) {
                 PreviewApp(model)
             }
         }
@@ -683,6 +683,48 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         val texts = ArrayList<kotlinx.serialization.json.JsonObject>()
         collectTexts(onRoot(useUnmergedTree = true).fetchSemanticsNode(), texts)
         File(out, "$name.json").writeText(JsonArray(texts).toString())
+        if (device == "phone" && (shot.key.startsWith("word-") || shot.key.startsWith("xray-") ||
+                shot.key in setOf("passage-note", "book-confirm", "book-report", "account-signed-in"))) {
+            if (shot.key == "account-signed-in") visible("Got it")
+            val safe = safeArea(size)
+            val bottom = safe.getBottom(Density(1f))
+            val side = safe.getLeft(Density(1f), androidx.compose.ui.unit.LayoutDirection.Ltr)
+            // Compare the safe strip with the padding just inside the sheet. A background
+            // on the reader alone passes a bounds test but leaves a visible band here.
+            fun checkEdges(frame: java.awt.image.BufferedImage) {
+                val floor = frame.height - bottom
+                val surface = frame.getRGB(frame.width / 2, floor - 5)
+                for (y in floor until frame.height) for (x in 0 until frame.width) {
+                    check(frame.getRGB(x, y) == surface) { "$name has an uncovered bottom at $x, $y" }
+                }
+                for (x in 0 until side) {
+                    check(frame.getRGB(x, floor - 32) == surface && frame.getRGB(frame.width - x - 1, floor - 32) == surface) {
+                        "$name has an uncovered landscape edge at $x"
+                    }
+                }
+            }
+            checkEdges(image)
+            if (shot.key.startsWith("word-")) {
+                for (label in listOf("Ask", "Save word", "Highlight")) {
+                    val bounds = visible(label).fetchSemanticsNode().boundsInRoot
+                    check(bounds.bottom <= size.height - bottom && bounds.left >= side && bounds.right <= size.width - side) {
+                        "$label crosses the safe area in $name"
+                    }
+                }
+                val handle = visible("lantern").fetchSemanticsNode().boundsInRoot.center
+                fun pull(distance: Float) {
+                    onRoot().performTouchInput { swipe(handle, handle + androidx.compose.ui.geometry.Offset(0f, distance), 320) }
+                    mainClock.advanceTimeBy(600)
+                    waitForIdle()
+                }
+                pull(32f)
+                visible("Save word")
+                checkEdges(onRoot().captureToImage().toAwtImage())
+                pull(180f)
+                check(onAllNodes(androidx.compose.ui.test.hasText("Save word")).fetchSemanticsNodes().isEmpty())
+                check(model.route is Route.Reader) { "Dismissing $name should stay on the page" }
+            }
+        }
         if (device == "phone" && shot.key in setOf("page-display", "page-contents", "page-menu", "page-menu-layout")) {
             val panel = if (shot.key == "page-contents") "Contents" else "Display"
             fun shown(label: String) = onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or androidx.compose.ui.test.hasText(label))

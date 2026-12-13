@@ -117,6 +117,14 @@ On December 13 the production Kotlin/Wasm reader in Chromium 156 used a second s
 
 The Android debug app built. The desktop Compose catalog used synthetic fixtures for Define and Translate on phones in both orientations, tablet and web, plus X-Ray browsing and an explicit description on those layouts and TV. These checks do not qualify a personal provider or physical hardware.
 
+### Phone sheet coverage
+
+In the December 13 desktop Compose catalog, the original Translate sheet exposed a 34 dp strip in portrait. In landscape the gap measured 21 dp at the bottom and 54 dp on each side. [Catalog checks](../../../ui/catalog/src/desktopMain/kotlin/wordperch/ui/catalog/Render.kt) inspect the composited edges, button positions, return after a short pull and a longer swipe that dismisses the panel without leaving the reader. Coverage includes word lookup, X-Ray, highlights, book actions and the simulated account confirmation. Opening a cached passage during layout also exposed a nested measurement failure. The list now schedules its initial repositioning for the next layout.
+
+The [production browser test](../../../tests/integration/personal_review.py) uses Chromium 156 over loopback HTTP with a disposable library. It overrides the browser's safe areas, checks pixels and control bounds at 402 × 874, rotates to 874 × 402 and returns to portrait with Translate still open. The reader sends no additional requests for definitions or translations when switching tabs or rotating. The sample server has no translation model. The successful translation in the catalog uses a fixture.
+
+A second rotation run used the production Wasm build on WebKit 27.2 and Chromium 156 with an iPhone user agent. Both retained the phone sheet. WebKit reported a coarse pointer with zero touch points and no hardware insets. Only Chromium simulated the cutout and home indicator. Its action row ended 20 CSS pixels above each safe boundary. The physical iPhone Safari check confirmed startup. Drawer verification on that device is still pending.
+
 ### Scheduled work after revocation
 
 Run `tools/dev/gradlew :services:server:test --tests '*BackgroundIntelligenceTest' --tests '*EnrichmentWorkflowTest'` with the test fixtures only. December 13 verification used a generated two-chapter EPUB, two readers, temporary SQLite files and loopback HTTP servers for Kavita and a counting provider.

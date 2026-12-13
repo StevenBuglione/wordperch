@@ -109,7 +109,7 @@ internal fun WordSheet(
     val scroll = rememberScrollState()
     LaunchedEffect(tab, language, translated, translateFailure) { scroll.scrollTo(0) }
     WpSheet(picked.word, Modifier.then(if (wp.isPhone) Modifier.fillMaxWidth() else Modifier.width(440.dp)).heightIn(max = 600.dp)) {
-        WpSegmented(listOf("Define", "Translate", "In this book"), tab, { focus.clearFocus(); tab = it }, Modifier.fillMaxWidth())
+        WpSegmented(listOf("Define", "Translate", "Mentions"), tab, { focus.clearFocus(); tab = it }, Modifier.fillMaxWidth())
         Column(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(min = 120.dp, max = 300.dp).verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val f = found

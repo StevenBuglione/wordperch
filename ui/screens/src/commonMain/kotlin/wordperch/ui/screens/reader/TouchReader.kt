@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -49,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -115,7 +118,7 @@ import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Backdrop
 import wordperch.ui.screens.Failed
 import wordperch.ui.screens.Load
-import wordperch.ui.screens.LocalSafeInsets
+import wordperch.ui.kit.LocalSafeInsets
 import wordperch.ui.screens.LocalShortPhone
 import wordperch.ui.screens.Platform
 import wordperch.ui.screens.Route
@@ -627,7 +630,9 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         if (startOffset >= 0) return@LaunchedEffect // The aim below brings the exact paragraph in.
         val id = blocks.getOrNull(start)?.id ?: return@LaunchedEffect
         snapshotFlow { texts.containsKey(id) }.first { it }
-        list.scrollToItem(start)
+        // Cached text can arrive while the parent is measuring. Request the next
+        // layout instead of forcing a second measure inside the first one.
+        list.requestScrollToItem(start)
     }
     // A place inside a block: once the block's paragraphs are laid out, scroll down to the one holding it.
     LaunchedEffect(aim, paged) {
@@ -635,8 +640,10 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         if (paged) return@LaunchedEffect
         val id = blocks.getOrNull(index)?.id ?: return@LaunchedEffect
         // Bring the block in first, so its paragraphs are laid out where they are now.
-        if (list.firstVisibleItemIndex != index) list.scrollToItem(index)
+        if (list.firstVisibleItemIndex != index) list.requestScrollToItem(index)
         val laid = withTimeoutOrNull(8_000) { snapshotFlow { tops[id] }.first { !it.isNullOrEmpty() } }
+        // Paragraph coordinates may be published by layout itself.
+        withFrameNanos { }
         var y = laid?.lastOrNull { it.first <= offset }?.second ?: 0
         list.scrollToItem(index, y)
         // Paragraphs settle as fonts, notes and figures arrive; follow them for a moment unless the reader scrolls.
@@ -800,6 +807,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
 
     val phone = wp.isPhone
     val drawer = phone && (sheet == "type" || sheet == "contents")
+    val phoneSheet = phone && sheet != null && !playback && !drawer
     val size = wp.sizes.typeReadingSize * look.scale
     val side = when (look.margins) { "narrow" -> if (phone) 16.dp else 24.dp; "wide" -> if (phone) 40.dp else 72.dp; else -> if (phone) 26.dp else 40.dp }
     val measure = when (look.margins) { "narrow" -> 760.dp; "wide" -> 520.dp; else -> if (phone) 680.dp else 600.dp }
@@ -901,7 +909,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     val glass = wordperch.ui.kit.rememberWpGlass()
     androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalGlass provides glass, LocalPlaceOffer provides proposal) {
     Box(Modifier.fillMaxSize().windowInsetsPadding(safe)
-        .then(if (drawer || clash != null) Modifier.clearAndSetSemantics { } else Modifier)) {
+        .then(if (drawer || phoneSheet || clash != null) Modifier.clearAndSetSemantics { } else Modifier)) {
         // The page is recorded, with its own background and Night's faint artwork, for the glass controls over it.
         Box(Modifier.fillMaxSize().wpGlassSource(glass).background(look.theme.page ?: c.canvas)) {
             if (look.theme.page == null) Backdrop(model, bookId, quiet = true)
@@ -1018,6 +1026,14 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         }
 
         footnote?.let { note -> NotePopover(note, ::closeNote) }
+    }
+
+    // The page keeps its reading margins. The phone sheet owns the whole bottom edge,
+    // including in landscape, and its scrim prevents taps from reaching the book.
+    if (phoneSheet) Box(Modifier.fillMaxSize().background(c.scrim.copy(alpha = 0.32f))
+        .pointerInput(sheet) { detectTapGestures { model.back() } })
+    Box(Modifier.fillMaxSize().windowInsetsPadding(if (phoneSheet) safe.only(WindowInsetsSides.Top) else safe)
+        .then(if (clash != null) Modifier.clearAndSetSemantics { } else Modifier)) {
         when (sheet) {
             "share" -> sharing?.let { q ->
                 Box(Modifier.align(if (phone) Alignment.BottomCenter else Alignment.Center)) {
@@ -1110,7 +1126,9 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                 WpSheet("Contents", Modifier.width(380.dp).heightIn(max = 560.dp), content = contents)
             }
         }
-
+    }
+    Box(Modifier.fillMaxSize().windowInsetsPadding(safe)
+        .then(if (drawer || phoneSheet || clash != null) Modifier.clearAndSetSemantics { } else Modifier)) {
         placing?.let { id ->
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp).pullToDismiss { placing = null; model.back() }, horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {

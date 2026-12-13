@@ -18,18 +18,18 @@ import kotlin.coroutines.resume
  * A desktop or mobile browser, served by the WordPerch server itself (same origin as the API).
  *
  * Device follows the window's width in CSS pixels, which Compose for Web uses as dp:
- * below 600 the phone layout (bottom tab bar, single column); 600 to 1100 the tablet layout;
+ * below 600 the phone layout (also kept on a rotated phone), up to 1100 the tablet layout,
  * 1100 and wider the WEB tokens (the prototype's 1440-wide web boards: the tablet layout with wider
  * margins and larger type). It changes as the window is resized, and the theme follows it.
  */
 class WebPlatform : Platform {
-    private var width by mutableStateOf(innerWidth())
+    private var layout by mutableStateOf(deviceFor(innerWidth(), phoneScreen()))
 
     init {
-        onResize { width = innerWidth() }
+        onResize { layout = deviceFor(innerWidth(), phoneScreen()) }
     }
 
-    override val device: Device get() = deviceFor(width)
+    override val device: Device get() = layout
 
     /** The server that served this page: the browser's own origin plus any base path before /reader/. */
     val server: String = apiBase()
@@ -109,8 +109,8 @@ class WebPlatform : Platform {
     override fun client(server: String, cookies: StoredCookies): WordPerchClient = WordPerchClient(server, BrowserCookies)
 
     companion object {
-        fun deviceFor(width: Int): Device = when {
-            width < 600 -> Device.PHONE
+        fun deviceFor(width: Int, phone: Boolean = false): Device = when {
+            width < 600 || (phone && width < 1100) -> Device.PHONE
             width < 1100 -> Device.TABLET
             else -> Device.WEB
         }
@@ -128,6 +128,11 @@ private object BrowserCookies : CookiesStorage {
 }
 
 private fun innerWidth(): Int = js("window.innerWidth")
+// The physical screen's short edge stays stable when a tablet's keyboard reduces its viewport.
+private fun phoneScreen(): Boolean = js("""
+    (navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches) &&
+        Math.min(screen.width, screen.height) > 0 && Math.min(screen.width, screen.height) < 600
+""")
 /** Opens the browser's file chooser and hands back the chosen file as base64, or null when it's closed. */
 private fun chooseFile(accept: String, done: (String?) -> Unit): Unit = js("""{
     const input = document.createElement('input');

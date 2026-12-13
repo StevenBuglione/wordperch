@@ -16,7 +16,7 @@ Choose the device and screen in the sidebar. Save shared UI changes to reload. F
 
 1. Start in the library. Select a cover and go back. Confirm that the image stays anchored, the shelf returns to its scroll position and keyboard or remote focus returns to the selected book.
 2. Open a book. The reader waits for the user to start timed reading or speech. Check Page, Focus and Listen, the saved position, seeking, pause, interruption and direct exit to the app.
-3. On a phone, open Display and Contents, scroll to the end, change a setting and swipe the sheet down. Test the keyboard, safe areas, landscape, large type and reduced motion.
+3. On a phone, open Display and Contents, scroll to the end, change a setting and swipe the sheet down. Long-press a word, choose Translate and rotate both ways. The sheet should cover the home indicator and both landscape edges. Its buttons should stay above the indicator and inside the cutout margins. Release a short drag and check for a gap, then swipe down to return to the same passage. Test the keyboard, large type and reduced motion.
 4. On a tablet and web, resize with the book, navigation and notes open. Check back, escape, keyboard traversal and deep links. Verify the production Wasm build separately.
 5. On TV, use the directional remote for pairing, book selection, playback, sheets and back. Every action needs a visible focus target. Check that the active reader and private material remain separate across accounts.
 6. Save a highlight, edit the note, leave and return to the source. Check study with sources only. Use synthetic material for [provider trials](../v2.0/intelligence/implementation.md).
@@ -31,7 +31,7 @@ Choose the device and screen in the sidebar. Save shared UI changes to reload. F
 For a smaller run across phone portrait, phone landscape, tablet, TV and web, use the scene keys in [Render.kt](../../ui/catalog/src/desktopMain/kotlin/wordperch/ui/catalog/Render.kt). The following command uses the sample library. Its images and text records go to `ui/catalog/build/catalog/`.
 
 ```sh
-WP_LIVE=1 WP_PARITY_ONLY=home,book,notebook,focus,listen,page-display,page-contents,settings,quiz,sign-in ./gradlew :ui:catalog:render
+WP_LIVE=1 WP_PARITY_ONLY=home,book,notebook,focus,listen,page-display,page-contents,word-define,word-translate,xray-entry,passage-note,settings,quiz,sign-in ./gradlew :ui:catalog:render
 ```
 
 Inspect the affected screens and transitions. Record device, build, input, transport and any untested states in the handoff. Follow the [platform instructions](../contributing/README.md#choose-a-client) for device verification. [Earlier design work](https://github.com/StevenBuglione/wordperch/tree/f86a1a24c88119d4d1da02a0d471597c9531cca4/docs/tv-redesign) is available in Git history.

@@ -118,7 +118,7 @@ fun Modifier.pullToDismiss(onDismiss: (() -> Unit)?): Modifier {
             }
         }
     }.graphicsLayer {
-        translationY = if (reduced) 0f else offset
+        translationY = if (reduced) 0f else offset.coerceAtLeast(0f)
         alpha = 1f - (offset / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f) * if (leaving) 1f else 0.45f
     }
 }

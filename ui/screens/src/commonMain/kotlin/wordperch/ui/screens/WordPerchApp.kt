@@ -29,7 +29,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +50,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import wordperch.ui.kit.LocalGlass
+import wordperch.ui.kit.LocalSafeInsets
 import wordperch.ui.kit.WpAmbientBackdrop
 import wordperch.ui.kit.WpText
 import wordperch.ui.kit.WpTheme
@@ -94,12 +94,6 @@ import wordperch.ui.screens.tv.RemoteScreen
 import wordperch.ui.screens.tv.TvSearchScreen
 import wordperch.ui.tokens.Device
 import wordperch.ui.tokens.Motion
-
-/**
- * The safe area the app keeps clear of system bars. Null means the platform's own; the catalog
- * renderer sets the prototype's status bar and home indicator here.
- */
-val LocalSafeInsets = staticCompositionLocalOf<WindowInsets?> { null }
 
 /** The whole app. Each platform supplies a [Platform] and hands system Back to [AppModel.back]. */
 @Composable
@@ -214,6 +208,9 @@ private fun App(model: AppModel) {
                         }
                         val padding = when {
                             current is Route.Reader -> Modifier
+                            // These screens host a bottom sheet outside their inset content.
+                            wp.isPhone && (current is Route.Book || current is Route.Home && current.tab == "settings") ->
+                                Modifier.windowInsetsPadding(safe.only(WindowInsetsSides.Top))
                             wp.isPhone && record -> Modifier.windowInsetsPadding(safe.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                             else -> insets
                         }
@@ -242,6 +239,12 @@ private fun App(model: AppModel) {
         }
     }
 }
+
+/** Keep the content beside the cutout while a phone sheet can cover the whole width. */
+@Composable
+internal fun Modifier.phoneContentInsets(): Modifier = if (wp.isPhone) windowInsetsPadding(
+    (LocalSafeInsets.current ?: WindowInsets.safeDrawing).only(WindowInsetsSides.Horizontal)
+) else this
 
 /** A landscape IME can leave less than 180 dp for the editor and its actions. */
 @Composable

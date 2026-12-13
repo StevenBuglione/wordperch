@@ -82,6 +82,7 @@ import wordperch.ui.kit.rememberInteraction
 import wordperch.ui.kit.wp
 import wordperch.ui.kit.wpTap
 import wordperch.ui.screens.AppVersion
+import wordperch.ui.screens.phoneContentInsets
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Failed
 import wordperch.ui.screens.HomeRow
@@ -609,7 +610,9 @@ fun SettingsScreen(model: AppModel) {
     Box(Modifier.fillMaxSize()) {
         when {
             wp.isTv -> TvSettings(categories, chosen ?: 0, { choose(it) }, ui, model.serverName)
-            phone -> PhoneSettings(categories, chosen, choose, name, ui) { model.tab("home") }
+            phone -> Box(Modifier.fillMaxSize().phoneContentInsets()) {
+                PhoneSettings(categories, chosen, choose, name, ui) { model.tab("home") }
+            }
             else -> TabletSettings(categories, chosen ?: 0, { choose(it) }, name, ui)
         }
         Overlays(ui, model, client, tvSession != null)

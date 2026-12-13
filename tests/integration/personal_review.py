@@ -3,6 +3,7 @@
 All runs use the synthetic account. There is intentionally no live option in this test.
 """
 import argparse
+from base64 import b64encode
 import json
 import os
 from pathlib import Path
@@ -144,7 +145,8 @@ def reopen_saved_explanation(browser, wp, kept, folder):
     """A new reader session can review the saved copy without the personal connector."""
     _, session = wp.request("auth/kavita", body={"key": "synthetic-reader"})
     name, value = session.split("=", 1)
-    context = browser.new_context(service_workers="block", viewport={"width":1194, "height":834}, has_touch=True)
+    context = browser.new_context(service_workers="block", viewport={"width":1194, "height":834},
+                                  screen={"width":402, "height":874}, has_touch=True)
     try:
         context.route("**/*", lambda r: r.continue_() if r.request.url.startswith(wp.origin + "/") else r.abort())
         context.add_cookies([dict(name=name, value=value, url=wp.origin, httpOnly=True)])
@@ -165,6 +167,9 @@ def reopen_saved_explanation(browser, wp, kept, folder):
         page.get_by_role("heading", name=title, exact=True).wait_for()
         page.get_by_text(kept["quote"], exact=True).first.wait_for()
         capture(page, folder, "saved-tablet")
+        # Exercise the production Compose insets bridge, including the home indicator.
+        devtools = context.new_cdp_session(page)
+        devtools.send("Emulation.setSafeAreaInsetsOverride", {"insets": {"top": 54, "bottom": 34}})
         page.set_viewport_size(dict(width=402, height=874))
         capture(page, folder, "saved-phone")
         page.get_by_role("button", name="Read passage", exact=True).tap(force=True)
@@ -193,9 +198,52 @@ def reopen_saved_explanation(browser, wp, kept, folder):
         assert target["location"] == location and target["translateTo"] == "es" and not target["define"]
         assert target["operationId"] != payload["operationId"] and "sentence" not in target
         capture(page, folder, "word-translation")
+        search = page.get_by_role("textbox", name="Find a language")
+        search.wait_for()
         page.get_by_text("Define", exact=True).first.tap(force=True)
+        # Define is shorter. Wait for the new layout before tapping the shifted tab,
+        # otherwise the tap lands on the reader and correctly dismisses the sheet.
+        search.wait_for(state="detached")
         page.get_by_text("Translate", exact=True).first.tap(force=True)
+        search.wait_for()
         page.wait_for_timeout(450)
+
+        def check_drawer(side, bottom):
+            # Check the visible frame as well as the accessibility tree. An inset
+            # applied outside the surface leaves a gap despite correct button bounds.
+            viewport = page.viewport_size
+            floor = viewport["height"] - bottom
+            bounds = page.get_by_role("button", name="Save word", exact=True).bounding_box()
+            assert bounds and side <= bounds["x"] and bounds["x"] + bounds["width"] <= viewport["width"] - side, bounds
+            assert bounds["y"] + bounds["height"] <= floor, bounds
+            png = b64encode(page.screenshot(scale="css")).decode("ascii")
+            covered = page.evaluate("""async ([png, side, floor]) => {
+                const image = new Image()
+                image.src = "data:image/png;base64," + png
+                await image.decode()
+                const canvas = document.createElement("canvas")
+                canvas.width = image.width
+                canvas.height = image.height
+                const ctx = canvas.getContext("2d")
+                ctx.drawImage(image, 0, 0)
+                const { width, height } = canvas
+                const pixels = new Uint32Array(ctx.getImageData(0, 0, width, height).data.buffer)
+                const surface = pixels[(floor - 5) * width + Math.floor(width / 2)]
+                const row = (floor - 32) * width
+                return pixels.subarray(floor * width).every(p => p === surface)
+                    && pixels.subarray(row, row + side).every(p => p === surface)
+                    && pixels.subarray(row + width - side, row + width).every(p => p === surface)
+            }""", [png, side, floor])
+            assert covered, f"Translate does not cover the safe area on {viewport}"
+        check_drawer(0, 34)
+        devtools.send("Emulation.setSafeAreaInsetsOverride", {"insets": {"left": 54, "right": 54, "bottom": 21}})
+        page.set_viewport_size(dict(width=874, height=402))
+        capture(page, folder, "word-translation-landscape")
+        check_drawer(54, 21)
+        devtools.send("Emulation.setSafeAreaInsetsOverride", {"insets": {"top": 54, "bottom": 34}})
+        page.set_viewport_size(dict(width=402, height=874))
+        capture(page, folder, "word-translation-return")
+        check_drawer(0, 34)
         assert sum(r.url.endswith("/word") for r in writes) == 2
         assert not errors, errors
         for request in writes:
