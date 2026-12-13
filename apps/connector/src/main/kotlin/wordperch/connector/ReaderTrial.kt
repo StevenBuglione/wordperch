@@ -22,7 +22,7 @@ internal class ReaderTrial(
 
     private fun current(): String = vault.exclusive {
         val connection = requireNotNull(vault.connection(account))
-        val session = requireNotNull(connection.session)
+        val session = requireNotNull(connection.usableSession)
         require(connection.registration != null && session.plan && session.expires > now() + 90)
         connection.revision
     }

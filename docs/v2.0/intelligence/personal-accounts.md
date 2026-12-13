@@ -47,7 +47,15 @@ The [current limits](https://developers.openai.com/siwc/token-sharing-open-sourc
 
 Choose **How to disconnect** for [OpenAI’s current instructions](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites). In the right ChatGPT account, go to **Settings → Security and login → Login connections → Sign in with ChatGPT**. Check the WordPerch connection before disconnecting it. Some identity-only connections have no disconnect option. A provider-wide disconnect can affect other sessions.
 
-In the Apple preview, an unresolved sign-in or sign-out keeps a warning on that account across restarts. The account list prioritizes it for review. **Dismiss warning** only clears the reminder on this device. It cannot revoke a grant. If storage is locked, unlock the device and check again. For an expired or interrupted session, choose **Sign out and revoke** before signing back in.
+The account previews remember an unfinished sign-in or sign-out on the affected device. Open **Intelligence** and choose the provider with the warning. You can switch ChatGPT accounts while a different account needs attention. If storage is locked, unlock it and check again.
+
+| In Settings | What to do |
+| --- | --- |
+| **Finish sign-out** | Choose **Sign out and revoke** again. WordPerch has disabled the session and kept the information it needs to retry. |
+| **Review access** | Check the matching connection in ChatGPT using **How to disconnect**. WordPerch could not confirm that provider access ended. |
+| **Review keys** | Choose **Manage keys**. Check the matching OpenRouter key even if the browser never returned to WordPerch. Removing the local key leaves the remote key under your control. |
+
+Once you have reviewed the provider account, **Dismiss warning** clears just this reminder and allows another sign-in. It cannot revoke a grant or disable a key. [Recovery after restart](qualification.md#account-recovery-after-restart) describes which devices were tested.
 
 ### Practice across two screens
 
@@ -66,7 +74,7 @@ The builder runs `tools/dev/package-personal-desktop` on Linux. It produces a de
 
 ## Dashboard checks
 
-On December 13, 2026, the production Kotlin/Wasm UI in Chromium 156 on Linux used simulated accounts on a disposable library. [The packaged trial](../../../tests/integration/intelligence_demo.py) checked all four status reads, switching workspaces, sign-in, confirmed revocation, explicit cancellation and leaving with Escape during sign-in. It also checked that the Claude link passed no reading material and browser storage contained no test credentials. No provider was contacted. Compose catalog captures covered phone portrait and landscape, tablet, web and the read-only TV summary. Android debug compiled. These checks leave real account persistence, TV handoff and physical input verification open.
+On December 13, 2026, the production Kotlin/Wasm UI in Chromium 156 on Linux used simulated accounts on a disposable library. [The packaged account checks](../../../tests/integration/intelligence_demo.py) covered all four status reads, switching workspaces, sign-in, confirmed revocation, explicit cancellation and leaving with Escape during sign-in. Removing a key kept **Review keys** visible across navigation until explicit dismissal. The Claude link passed no reading material and browser storage contained no test credentials. No provider was contacted. Compose catalog captures covered phones and tablets in both orientations, web and the read-only TV summary. Real account persistence, TV handoff and physical input verification remain open.
 
 ## Live account checks
 

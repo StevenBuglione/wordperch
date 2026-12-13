@@ -136,7 +136,7 @@ internal class RouterExplain private constructor(
         if (account.route != Route.OPENROUTER || account.slot != review.slot || cancelled.get() || time >= end)
             throw ProviderFailure(Problem.STALE)
         val record = vault.connection(account)
-        val session = record?.session
+        val session = record?.usableSession
         if (record?.revision != review.revision || session?.limitCents != labLimitCents ||
             session.expires <= end) throw ProviderFailure(Problem.STALE)
     }

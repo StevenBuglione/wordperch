@@ -16,7 +16,9 @@ internal class OpenRouter(
 
     fun connect(account: Account, login: BrowserLogin, limitCents: Long): Balance = checked(Problem.STORAGE) {
         require(account.route == Route.OPENROUTER)
-        vault.exclusive { check(vault.connection(account) == null) }
+        // A real key may have been created even if the browser never returns.
+        val reserved = vault.beginExchange(account, null)
+        if (!account.personal) vault.exclusive { check(vault.connection(account) == null) }
         val auth = login.openRouter(limitCents)
         val body = buildJsonObject {
             put("code", auth.code)
@@ -28,7 +30,7 @@ internal class OpenRouter(
         }
         val balance = inspect(key, limitCents)
         vault.exclusive {
-            if (vault.connection(account) != null) throw ProviderFailure(Problem.STALE)
+            if (vault.connection(account)?.revision != reserved?.revision) throw ProviderFailure(Problem.STALE)
             vault.save(account, Connection(session = Session(key, balance.expires, limitCents = limitCents)))
         }
         balance
@@ -55,11 +57,14 @@ internal class OpenRouter(
     fun balance(account: Account): Balance = checked(Problem.STORAGE) {
         require(account.route == Route.OPENROUTER)
         vault.exclusive {
-            val session = vault.connection(account)?.session ?: throw ProviderFailure(Problem.SIGN_IN)
+            val session = vault.connection(account)?.usableSession ?: throw ProviderFailure(Problem.SIGN_IN)
             try {
                 inspect(session.bearer, requireNotNull(session.limitCents))
             } catch (failure: ProviderFailure) {
-                if (failure.problem == Problem.SIGN_IN || failure.problem == Problem.LIMIT) vault.remove(account.slot)
+                if (failure.problem == Problem.SIGN_IN || failure.problem == Problem.LIMIT) {
+                    if (account.personal) vault.save(account, Connection(recovery = Recovery.CHECK_PROVIDER))
+                    else vault.remove(account.slot)
+                }
                 throw failure
             }
         }
@@ -89,6 +94,10 @@ internal class OpenRouter(
     /** Local erase only. The reader retains exclusive control of provider-side key removal. */
     fun disconnect(account: Account) = checked(Problem.STORAGE) {
         require(account.route == Route.OPENROUTER)
-        vault.exclusive { if (vault.read(account.slot) != null) vault.remove(account.slot) }
+        vault.exclusive {
+            if (vault.connection(account)?.session == null) return@exclusive
+            if (account.personal) vault.save(account, Connection(recovery = Recovery.LOCAL_ONLY))
+            else vault.remove(account.slot)
+        }
     }
 }

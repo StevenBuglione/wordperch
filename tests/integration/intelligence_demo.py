@@ -364,7 +364,8 @@ def binary(tmp, project, name, root=ROOT):
                     assert not entry.startswith(("wordperch/connector/ProviderLab", "wordperch/connector/LoginTransport",
                                                  "wordperch/connector/PersonalFixture", "wordperch/connector/PersonalLiveLab", "wordperch/connector/ReaderFixture", "wordperch/connector/TrialLab",
                                                  "wordperch/connector/ExplainLab", "wordperch/connector/LabVault",
-                                                 "wordperch/connector/ApprovalLab")), "Sign-in lab in connector distribution"
+                                                 "wordperch/connector/ApprovalLab", "wordperch/connector/AccountRecoveryLab",
+                                                 "wordperch/connector/AccountRecoveryScenario")), "Sign-in lab in connector distribution"
     executable.chmod(0o700)
     return str(executable)
 
@@ -1235,6 +1236,34 @@ def check_accounts(wp, reader, output, connector, env):
                 if not navigate:
                     assert "Sign-in cancelled" in page.locator("body").aria_snapshot()
                     page.screenshot(path=str(output / "account-cancelled.png"))
+            # Local removal must stay distinct from provider revocation across navigation.
+            def router(caption, label, action, state, notice="NONE"):
+                with page.expect_response(lambda r: r.url == bridge + "/account" and r.request.method == "POST"
+                                          and r.request.post_data_json["provider"] == "OPENROUTER"
+                                          and r.request.post_data_json["action"] == action) as reply:
+                    page.get_by_role("button", name=label).click(force=True)
+                value = reply.value.json()
+                assert reply.value.ok and (value["state"], value.get("notice", "NONE")) == (state, notice)
+                assert "fixture-local-key" not in reply.value.text()
+                page.wait_for_timeout(600)
+                page.screenshot(path=str(output / (caption + ".png")))
+
+            router("key-connected", "OpenRouter Personal credits", "STATUS", "KEY")
+            router("key-removed", "Remove from this device", "REMOVE", "SIGNED_OUT", "LOCAL_ONLY")
+            for step in range(2):
+                page.keyboard.press("Escape")
+                row = page.get_by_role("button", name="OpenRouter Personal credits · Review keys")
+                row.wait_for()
+                page.wait_for_timeout(500)
+                if step == 0:
+                    page.screenshot(path=str(output / "key-reminder.png"))
+                router("key-review", "OpenRouter Personal credits", "STATUS", "SIGNED_OUT", "LOCAL_ONLY")
+                snapshot = page.locator("body").aria_snapshot()
+                assert "Manage keys" in snapshot and "Dismiss warning" in snapshot and "Connect OpenRouter" not in snapshot
+            router("key-dismissed", "Dismiss warning", "ACKNOWLEDGE", "SIGNED_OUT")
+            page.get_by_role("button", name="Connect OpenRouter").wait_for()
+            page.keyboard.press("Escape")
+            page.get_by_role("button", name="OpenRouter Personal credits · Sign in").wait_for()
             # A subscription opens Claude itself without any auth command or reading data.
             # Intercept the navigation before any external network access.
             outgoing = []
@@ -1250,9 +1279,10 @@ def check_accounts(wp, reader, output, connector, env):
             page.wait_for_timeout(500)
             assert outgoing == [("https://claude.ai/new", "GET", None, None)]
             actions = [a for a in attempts if a != "STATUS"]
-            assert actions == ["CONNECT", "REVOKE", "CONNECT", "CANCEL", "CONNECT", "CANCEL"] and not errors, (attempts, errors)
+            assert actions == ["CONNECT", "REVOKE", "CONNECT", "CANCEL", "CONNECT", "CANCEL",
+                               "REMOVE", "ACKNOWLEDGE"] and not errors, (attempts, errors)
             storage = page.evaluate("JSON.stringify([localStorage,sessionStorage,history.state])")
-            assert ticket not in storage and attachment not in storage
+            assert ticket not in storage and attachment not in storage and "fixture-local-key" not in storage
             assert wp.request("me/intelligence/usage", session=reader)[0] == []
             browser.close()
     finally:

@@ -8,7 +8,7 @@ import wordperch.intelligence.digest
 import wordperch.intelligence.nonce
 
 /** Opaque local handle. Keys from two readers, servers or device enrollments never share an item. */
-internal class Account(val link: Binding, val route: Route, val handle: String = nonce()) {
+internal class Account(val link: Binding, val route: Route, val handle: String = nonce(), val personal: Boolean = false) {
     init { require(handle.matches(Regex("[a-zA-Z0-9_-]{43}"))) }
     val slot = digest("account", link.fingerprint(), route.name, handle)
 }
@@ -31,12 +31,20 @@ internal data class Session(
     override fun toString() = "Session(redacted)"
 }
 
+/** Only a closing record retains credentials, solely so the user can retry revocation. */
+internal enum class Recovery { CHECK_PROVIDER, CLOSING, LOCAL_ONLY }
+
 @Serializable
 internal data class Connection(
     val registration: Registration? = null,
     val session: Session? = null,
     val revision: String = nonce(),
+    val recovery: Recovery? = null,
 ) {
+    init {
+        require(recovery == null || (recovery == Recovery.CLOSING) == (session != null))
+    }
+    val usableSession get() = session.takeIf { recovery == null }
     override fun toString() = "Connection(redacted)"
 }
 
@@ -49,6 +57,23 @@ internal interface Vault {
 
 internal fun Vault.connection(account: Account) = read(account.slot)?.let { Json.decodeFromString<Connection>(it) }
 internal fun Vault.save(account: Account, connection: Connection) = replace(account.slot, Json.encodeToString(connection))
+
+/** Reserve this exact slot before a single-use exchange. No credentials in the marker.
+ * Compare revisions again on completion, including after another app instance dismissed it. */
+internal fun Vault.beginExchange(account: Account, previous: Connection?): Connection? {
+    if (!account.personal) return previous
+    return exclusive {
+        check(previous?.session == null && previous?.recovery == null)
+        if (connection(account)?.revision != previous?.revision) throw ProviderFailure(Problem.STALE)
+        Connection(previous?.registration, recovery = Recovery.CHECK_PROVIDER).also { save(account, it) }
+    }
+}
+
+/** Called inside the vault lock. Preserve only a verified registration for returning sign-in. */
+internal fun Vault.clearReview(account: Account, saved: Connection) {
+    check(saved.recovery != null && saved.session == null)
+    if (saved.registration == null) remove(account.slot) else save(account, Connection(saved.registration))
+}
 
 // Independent of the installation, device enrollment, account and registration.
 internal fun Vault.hostId(): String = exclusive {

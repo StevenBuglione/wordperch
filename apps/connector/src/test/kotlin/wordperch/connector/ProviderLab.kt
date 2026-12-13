@@ -39,7 +39,7 @@ internal class LabVault(
             store.replace(slot, value)
         } else {
             val state = kotlinx.serialization.json.Json.decodeFromString<Connection>(value)
-            if (account.route == Route.CHATGPT) {
+            if (account.route == Route.CHATGPT && state.recovery == null) {
                 require(state.registration != null)
                 store.save(registration, state.copy(session = null))
             }
@@ -47,7 +47,11 @@ internal class LabVault(
         }
     }
     override fun remove(slot: String) {
-        check(slot == account.slot && account.route == Route.OPENROUTER)
+        check(slot == account.slot)
+        if (account.route == Route.CHATGPT) {
+            val saved = kotlinx.serialization.json.Json.decodeFromString<Connection>(checkNotNull(transient))
+            check(saved.recovery == Recovery.CHECK_PROVIDER && saved.session == null && saved.registration == null)
+        }
         transient = null
     }
 }

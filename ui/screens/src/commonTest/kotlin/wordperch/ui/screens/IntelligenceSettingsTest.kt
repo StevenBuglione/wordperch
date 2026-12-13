@@ -8,6 +8,22 @@ import wordperch.study.providers.AccountState.*
 import wordperch.ui.screens.settings.*
 
 class IntelligenceSettingsTest {
+    @Test fun removingAKeyAndLosingAnExchangeBothRequireReviewInsteadOfOfferingSignIn() = runTest {
+        val actions = mutableListOf<AccountAction>()
+        for (notice in listOf(Notice.CHECK_KEYS, Notice.LOCAL_ONLY)) {
+            val accounts = object : PersonalAccounts {
+                override val supported = setOf(Provider.OPENROUTER)
+                override suspend fun perform(provider: Provider, action: AccountAction, slot: Int): AccountResult {
+                    actions += action
+                    return AccountResult(SIGNED_OUT, if (action == AccountAction.ACKNOWLEDGE) Notice.NONE else notice)
+                }
+            }
+            assertEquals(AccountSummary("Review keys", needsReview = true), accounts.overview(Provider.OPENROUTER))
+            assertEquals(AccountResult(SIGNED_OUT), accounts.acknowledgeRevocationWarning(Provider.OPENROUTER, 0))
+        }
+        assertEquals(List(2) { listOf(AccountAction.STATUS, AccountAction.ACKNOWLEDGE) }.flatten(), actions)
+    }
+
     @Test fun unresolvedLogoutInSecondarySlotTakesPriorityUntilExplicitDismissal() = runTest {
         val provider = Provider.CHATGPT
         var warning = true
@@ -27,10 +43,11 @@ class IntelligenceSettingsTest {
                 return perform(provider, AccountAction.STATUS, slot)
             }
         }
-        suspend fun summary() = accountSummary((0..2).map { accounts.status(provider, it) })
-        repeat(2) { assertEquals(AccountSummary("Check connection", 2), summary()) }
+        repeat(2) { assertEquals(AccountSummary("Review access", 2, needsReview = true), accounts.overview(provider)) }
         assertEquals(AccountResult(SIGNED_OUT), accounts.acknowledgeRevocationWarning(provider, 2))
-        assertEquals(AccountSummary("Plan connected", 0, true), summary())
+        assertEquals(AccountSummary("Plan connected", 0, true), accounts.overview(provider))
+        assertEquals(AccountSummary("Finish sign-out", 2, needsReview = true), accountOverview(listOf(
+            AccountResult(EXPIRED), AccountResult(PLAN), AccountResult(EXPIRED, Notice.CHECK_CHATGPT))))
     }
 
     private val first = ModelOption("local:a", "First", "Ollama", "local", readingTasks)

@@ -44,7 +44,9 @@ private fun Brand(provider: Provider) {
 
 /** A status read is local to this device and never refreshes a token. Keep
  * secondary accounts visible without disclosing an email or workspace name. */
-internal data class AccountSummary(val label: String, val slot: Int = 0, val connected: Boolean = false)
+internal data class AccountSummary(
+    val label: String, val slot: Int = 0, val connected: Boolean = false, val needsReview: Boolean = false,
+)
 
 internal fun accountSummary(states: List<AccountState>): AccountSummary {
     val active = states.withIndex().filter { it.value in setOf(AccountState.PLAN, AccountState.IDENTITY, AccountState.KEY) }
@@ -66,13 +68,29 @@ internal fun accountSummary(states: List<AccountState>): AccountSummary {
     }
 }
 
-internal suspend fun PersonalAccounts.status(provider: Provider, slot: Int) = try {
-    val reply = perform(provider, AccountAction.STATUS, slot)
-    if (reply.notice == Notice.CHECK_CHATGPT) AccountState.UNKNOWN else reply.state
+private suspend fun PersonalAccounts.localStatus(provider: Provider, slot: Int) = try {
+    perform(provider, AccountAction.STATUS, slot)
 } catch (e: CancellationException) {
     throw e
 } catch (_: Exception) {
-    AccountState.UNKNOWN
+    AccountResult(AccountState.UNKNOWN)
+}
+
+internal fun accountOverview(slots: List<AccountResult>): AccountSummary {
+    for ((slot, reply) in slots.withIndex()) {
+        val label = when (reply.notice) {
+            Notice.CHECK_CHATGPT -> if (reply.state == AccountState.EXPIRED) "Finish sign-out" else "Review access"
+            Notice.CHECK_KEYS, Notice.LOCAL_ONLY -> "Review keys"
+            else -> continue
+        }
+        return AccountSummary(label, slot, needsReview = true)
+    }
+    return accountSummary(slots.map { it.state })
+}
+
+internal suspend fun PersonalAccounts.overview(provider: Provider): AccountSummary {
+    val slots = if (provider == Provider.CHATGPT) 0..2 else 0..0
+    return accountOverview(slots.map { localStatus(provider, it) })
 }
 
 @Composable
@@ -86,8 +104,7 @@ internal fun ProviderList(accounts: PersonalAccounts?, open: (Provider, Int) -> 
                 var summary by remember(manager) { mutableStateOf<AccountSummary?>(null) }
                 LaunchedEffect(manager) {
                     if (manager == null) return@LaunchedEffect
-                    val slots = if (provider == Provider.CHATGPT) 0..2 else 0..0
-                    summary = accountSummary(slots.map { manager.status(provider, it) })
+                    summary = manager.overview(provider)
                 }
                 val state = summary ?: AccountSummary(when {
                     manager != null -> "Checking…"
@@ -104,8 +121,10 @@ internal fun ProviderList(accounts: PersonalAccounts?, open: (Provider, Int) -> 
                     Brand(provider)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         WpText(provider.title, 16f, c.text1, weight = FontWeight.SemiBold)
-                        WpText(provider.summary + " · " + state.label, 14f, c.text2, lineHeight = 1.28f)
+                        WpText(provider.summary + " · " + state.label, 14f,
+                            if (state.needsReview) c.text1 else c.text2, lineHeight = 1.28f)
                     }
+                    if (state.needsReview) WpIconView(WpIcons.circleAlert, 20f, c.text1)
                     if (state.connected) WpIconView(WpIcons.circleCheck, 20f, c.position)
                     WpIconView(WpIcons.chevronRight, 16f, c.text3)
                 }
@@ -199,12 +218,12 @@ private fun Disclosure(label: String, content: @Composable ColumnScope.(() -> Un
 }
 
 @Composable
-private fun Workspaces(accounts: PersonalAccounts, current: Int, state: AccountState, choose: (Int) -> Unit) {
+private fun Workspaces(accounts: PersonalAccounts, current: Int, state: AccountResult, choose: (Int) -> Unit) {
     val c = wp.colors
     Disclosure("Account ${current + 1} · Switch or add") { close ->
         val states = remember(accounts, current, state) { mutableStateMapOf(current to state) }
         LaunchedEffect(accounts, current, state) {
-            for (slot in 0..2) if (slot != current) states[slot] = accounts.status(Provider.CHATGPT, slot)
+            for (slot in 0..2) if (slot != current) states[slot] = accounts.localStatus(Provider.CHATGPT, slot)
         }
         for (slot in 0..2) key(slot) {
             val i = rememberInteraction()
@@ -217,7 +236,7 @@ private fun Workspaces(accounts: PersonalAccounts, current: Int, state: AccountS
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 WpIconView(if (active) WpIcons.check else WpIcons.user, 18f, c.text2)
                 WpText("Account ${slot + 1}", 15f, c.text1, Modifier.weight(1f))
-                WpText(status?.let { accountSummary(listOf(it)).label } ?: "Checking…", 14f, c.text2)
+                WpText(status?.let { accountOverview(listOf(it)).label } ?: "Checking…", 14f, c.text2)
             }
         }
         WpText("Each account or workspace has its own sign-in on this device.", 14f, c.text2, lineHeight = 1.35f)
@@ -325,9 +344,10 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
             "The desktop link closed. Reopen WordPerch Personal to reconnect."
             else "Can’t verify local storage. Unlock your device or keyring and try again."
         note == Notice.REVOKED -> "Signed out. ChatGPT confirmed revocation of this session."
+        note == Notice.CHECK_CHATGPT && canRemove -> "Sign-out was interrupted. Try again to revoke this session."
         note == Notice.CHECK_CHATGPT -> reviewConnection
         note == Notice.LOCAL_ONLY -> "Key removed from this device. Disable or delete it in OpenRouter to end provider access."
-        note == Notice.CHECK_KEYS -> "Connection incomplete. Check OpenRouter for a newly issued key and disable it."
+        note == Notice.CHECK_KEYS -> "We couldn’t verify the key. Check OpenRouter and disable the matching WordPerch key if present."
         note == Notice.FAILED -> "Couldn’t complete that action. Check your connection and try again."
         note == Notice.BUSY -> "Another account change is in progress. Check again in a moment."
         note == Notice.CANCELLED -> "Sign-in cancelled."
@@ -355,12 +375,15 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
             WpButton("Check again", { run(AccountAction.STATUS) }, Modifier.fillMaxWidth())
         note == Notice.CHECK_CHATGPT && !canRemove -> {
             DisconnectHelp(model)
+            WpText("Dismissing this reminder won’t revoke access at ChatGPT.", 13f, c.text3, lineHeight = 1.38f)
             WpButton("Dismiss warning", { scope.launch { submit(AccountAction.STATUS, dismissWarning = true) } },
                 Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
         }
-        note == Notice.CHECK_KEYS || note == Notice.LOCAL_ONLY -> {
+        !canRemove && (note == Notice.CHECK_KEYS || note == Notice.LOCAL_ONLY) -> {
             WpButton("Manage keys", { model.platform.openUrl("https://openrouter.ai/settings/keys") }, Modifier.fillMaxWidth())
-            WpButton("Done", { run(AccountAction.STATUS) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
+            WpText("Dismissing this reminder won’t disable a key at OpenRouter.", 13f, c.text3, lineHeight = 1.38f)
+            WpButton("Dismiss warning", { scope.launch { submit(AccountAction.STATUS, dismissWarning = true) } },
+                Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
         }
         canRemove -> {
             WpButton(if (chat) "Sign out and revoke" else "Remove from this device",
@@ -381,7 +404,6 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
                 model.platform.openUrl(if (chat) "https://chatgpt.com/settings/usage" else "https://openrouter.ai/settings/keys")
             }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
         }
-        if (chat && sample == null && note != Notice.CHECK_CHATGPT)
-            Workspaces(accounts, slot, reply.state) { slot = it }
+        if (chat && sample == null) Workspaces(accounts, slot, reply) { slot = it }
     }
 }

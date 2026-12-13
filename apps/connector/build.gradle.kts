@@ -22,3 +22,7 @@ dependencyLocking { lockAllConfigurations() }
 kotlin.sourceSets.main {
     kotlin.srcDir("../../shared/accounts/src/main/kotlin")
 }
+
+kotlin.sourceSets.test {
+    kotlin.srcDir("../../shared/accounts/src/test/kotlin")
+}

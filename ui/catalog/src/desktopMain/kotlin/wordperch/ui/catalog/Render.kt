@@ -173,6 +173,9 @@ private val shots = listOf(
     Shot("account-expired", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
     Shot("account-switch", clicks = listOf("ChatGPT", "Account 2 · Switch or add", "Account 1")) { it.tour = "settings:Intelligence" },
     Shot("account-uncertain", clicks = listOf("ChatGPT", "Sign out and revoke")) { it.tour = "settings:Intelligence" },
+    Shot("account-closing", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
+    Shot("account-review") { it.tour = "settings:Intelligence" },
+    Shot("account-key-review", clicks = listOf("OpenRouter")) { it.tour = "settings:Intelligence" },
     Shot("account-dismiss", clicks = listOf("ChatGPT", "Dismiss warning")) { it.tour = "settings:Intelligence" },
     Shot("account-limits", clicks = listOf("ChatGPT", "Model capabilities")) { it.tour = "settings:Intelligence" },
     Shot("account-signed-in", clicks = listOf("ChatGPT", "Continue with ChatGPT")) { it.tour = "settings:Intelligence" },
@@ -257,6 +260,8 @@ internal class FakePlatform(override val device: Device, private val server: Fak
                 }
                 if (provider == Provider.CHATGPT) {
                     if (action == AccountAction.STATUS && slot == 1) when (preview) {
+                        "account-review" -> return AccountResult(AccountState.SIGNED_OUT, Notice.CHECK_CHATGPT)
+                        "account-closing" -> return AccountResult(AccountState.EXPIRED, Notice.CHECK_CHATGPT)
                         "account-dismiss" -> if (warning) return AccountResult(AccountState.SIGNED_OUT, Notice.CHECK_CHATGPT)
                         "account-expired" -> return AccountResult(AccountState.EXPIRED)
                         "account-switch", "account-uncertain" -> return AccountResult(AccountState.PLAN)
@@ -265,6 +270,10 @@ internal class FakePlatform(override val device: Device, private val server: Fak
                         check(slot == 1)
                         return AccountResult(AccountState.SIGNED_OUT, Notice.CHECK_CHATGPT)
                     }
+                }
+                if (provider == Provider.OPENROUTER && action == AccountAction.STATUS) when (preview) {
+                    "account-review" -> return AccountResult(AccountState.SIGNED_OUT, Notice.LOCAL_ONLY)
+                    "account-key-review" -> return AccountResult(AccountState.SIGNED_OUT, Notice.CHECK_KEYS)
                 }
                 return when (action) {
                     AccountAction.CONNECT -> when {
@@ -695,6 +704,17 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 onAllNodes(androidx.compose.ui.test.hasText("Manage usage")).onFirst().assertDoesNotExist()
                 onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertDoesNotExist()
             }
+            "account-closing" -> {
+                visible("Sign out and revoke")
+                onAllNodes(androidx.compose.ui.test.hasText("Dismiss warning")).onFirst().assertDoesNotExist()
+                onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertDoesNotExist()
+            }
+            "account-review" -> {
+                val keys = onAllNodes(androidx.compose.ui.test.hasText("Personal credits · Review keys")).onFirst()
+                keys.performScrollTo()
+                keys.assertIsDisplayed()
+                visible("ChatGPT plan · Review access")
+            }
             "account-dismiss" -> {
                 onAllNodes(androidx.compose.ui.test.hasText("Account 2 · Switch or add")).onFirst().assertExists()
                 onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertExists()
@@ -709,7 +729,13 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             }
             "account-signed-in", "account-identity" -> onAllNodes(androidx.compose.ui.test.hasText("Sign out and revoke")).onFirst().assertExists()
             "account-revoked" -> onAllNodes(androidx.compose.ui.test.hasText("Signed out. ChatGPT confirmed revocation of this session.")).onFirst().assertExists()
-            "account-removed" -> onAllNodes(androidx.compose.ui.test.hasText("Manage keys")).onFirst().assertExists()
+            "account-removed", "account-key-review" -> {
+                val message = if (shot.key == "account-removed") "Key removed from this device" else "We couldn’t verify the key"
+                onAllNodes(androidx.compose.ui.test.hasText(message, substring = true)).onFirst().assertExists()
+                onAllNodes(androidx.compose.ui.test.hasText("Manage keys")).onFirst().assertExists()
+                onAllNodes(androidx.compose.ui.test.hasText("Dismiss warning")).onFirst().assertExists()
+                onAllNodes(androidx.compose.ui.test.hasText("Connect OpenRouter")).onFirst().assertDoesNotExist()
+            }
             "connector" -> visible("Check both screens")
             "plan-ready" -> visible("Model")
             "plan-choices" -> visible("Sample B")

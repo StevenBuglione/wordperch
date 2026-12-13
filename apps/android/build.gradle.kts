@@ -55,3 +55,7 @@ android.sourceSets.named("main") {
     kotlin.srcDir("../../shared/accounts/src/main/kotlin")
     kotlin.srcDir("../../shared/intelligence/src/binding/kotlin")
 }
+
+android.sourceSets.named("androidTest") {
+    kotlin.srcDir("../../shared/accounts/src/test/kotlin")
+}

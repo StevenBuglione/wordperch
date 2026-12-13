@@ -1,12 +1,10 @@
 """Check paired study on a disposable Android TV. No physical device, private server or provider."""
 import argparse
-from contextlib import closing, contextmanager
+from contextlib import closing
 import json
-import os
 from pathlib import Path
 import re
 import signal
-import socket
 import sqlite3
 import subprocess
 import sys
@@ -15,10 +13,9 @@ from uuid import uuid4
 from xml.etree import ElementTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from intelligence_demo import ROOT, STORY, fixture_server, sample_publication, stop, synthetic_reading, wait_for_server
+from android_emulator import emulator_app
+from intelligence_demo import STORY, fixture_server, sample_publication, stop, synthetic_reading, wait_for_server
 
-APK = ROOT / "apps/android/build/outputs/apk/debug/android-debug.apk"
-IMAGE = "system-images;android-36;android-tv;x86_64"
 EXPLANATION = "Mara left the iron key with Jory."
 RECAP = "Jory promised to keep the lantern lit until morning."
 OPENING = "By noon the last ferry had crossed the channel."
@@ -49,79 +46,6 @@ CHAPTER = (
     "He went outside and listened for the sound of oars.",
     "A curl of white water appeared between the reeds.",
 )
-
-
-def free_pair():
-    for port in range(5584, 5680, 2):
-        with socket.socket() as console, socket.socket() as device:
-            try:
-                console.bind(("127.0.0.1", port))
-                device.bind(("127.0.0.1", port + 1))
-                return port
-            except OSError:
-                continue
-    raise RuntimeError("No free emulator port pair")
-
-
-@contextmanager
-def television(tmp):
-    sdk = Path(os.environ.get("ANDROID_HOME", ROOT / ".android-sdk/libexec/android-sdk")).resolve()
-    manager = next((sdk / "cmdline-tools").glob("*/bin/avdmanager"), None)
-    if not manager or not APK.is_file():
-        raise RuntimeError("Build :apps:android:assembleDebug and install Android SDK command line tools first")
-    name = "Study" + uuid4().hex[:12]
-    avd, home = tmp / "avd", tmp / "android"
-    avd.mkdir()
-    home.mkdir()
-    env = dict(os.environ, ANDROID_HOME=str(sdk), ANDROID_SDK_ROOT=str(sdk),
-               ANDROID_AVD_HOME=str(avd), ANDROID_EMULATOR_HOME=str(home))
-    subprocess.run([manager, "create", "avd", "-n", name, "-k", IMAGE, "-d", "tv_1080p"],
-                   env=env, input=b"no\n", stdout=subprocess.DEVNULL, check=True, timeout=45)
-    port = free_pair()
-
-    def adb(*args):
-        return subprocess.check_output([sdk / "platform-tools/adb", "-s", f"emulator-{port}", *args],
-                                       env=env, timeout=40, stderr=subprocess.DEVNULL)
-
-    def ours():
-        try:
-            return name.encode() in adb("emu", "avd", "name").splitlines()
-        except subprocess.SubprocessError:
-            return False
-
-    emulator = subprocess.Popen([sdk / "emulator/emulator", "@" + name, "-port", str(port),
-                                 "-no-window", "-no-snapshot", "-no-audio", "-no-boot-anim", "-no-metrics",
-                                 "-gpu", "swiftshader", "-cores", "4", "-memory", "3072"],
-                                env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
-    try:
-        deadline = time.monotonic() + 150
-        while time.monotonic() < deadline and emulator.poll() is None:
-            try:
-                if (ours() and adb("shell", "getprop", "sys.boot_completed").strip() == b"1"
-                        and b"android.hardware.type.television" in adb("shell", "pm", "list", "features")):
-                    break
-            except subprocess.SubprocessError:
-                pass  # ADB reconnects while Android boots.
-            time.sleep(1)
-        else:
-            raise RuntimeError("Disposable Android TV failed to boot")
-        if b"Success" not in adb("install", "--no-streaming", APK):
-            raise RuntimeError("Debug app installation failed")
-        yield adb
-    finally:
-        if emulator.poll() is None:
-            if ours():
-                try:
-                    adb("emu", "kill")
-                except subprocess.SubprocessError:
-                    pass
-            else:
-                emulator.terminate()
-            try:
-                emulator.wait(timeout=15)
-            except subprocess.TimeoutExpired:
-                emulator.kill()
-                emulator.wait()
 
 
 class Remote:
@@ -303,7 +227,7 @@ def main(screens):
             _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
             book, started = seed(tmp / "db", wp, reader)
             receipts = wp.request("me/intelligence/usage", session=reader)[0]
-            with television(tmp) as adb:
+            with emulator_app(tmp, tv=True) as adb:
                 tv = Remote(adb, screens)
                 tv.pair(env["WORDPERCH_PORT"], wp, reader)
                 study(tv, tmp / "db", wp, reader, book, started)

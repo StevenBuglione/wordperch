@@ -80,6 +80,7 @@ class ProviderTest {
                     assertEquals("fixture-code", fields["code"])
                     assertEquals(browser.fields["redirect_uri"], fields["redirect_uri"])
                     browser.verify(fields.getValue("code_verifier"))
+                    if (problem == "lost-exchange") throw ProviderFailure(Problem.NETWORK)
                 }
                 buildJsonObject {
                     put("token_type", "Bearer")
@@ -287,6 +288,121 @@ class ProviderTest {
         assertEquals(AccountResult(AccountState.SIGNED_OUT, Notice.CHECK_CHATGPT), perform(AccountAction.REVOKE))
         assertFalse(vault.records.values.any { it.contains("fixture-secret") })
         assertFalse(Endpoint.MODELS in routes)
+        val restarted = personal(link.origin, "reader")
+        fun again(action: AccountAction) = restarted.run(AccountCommand("reader", Provider.CHATGPT, action))
+        routes.clear()
+        repeat(2) { assertEquals(Notice.CHECK_CHATGPT, again(AccountAction.STATUS).notice) }
+        assertEquals(Notice.CHECK_CHATGPT, again(AccountAction.CONNECT).notice)
+        assertEquals(AccountResult(AccountState.SIGNED_OUT), again(AccountAction.ACKNOWLEDGE))
+        assertTrue(routes.isEmpty())
+        problem = ""
+        assertEquals(AccountResult(AccountState.PLAN), again(AccountAction.CONNECT))
+        assertEquals("oaiapp_fixture", browser.fields["client_id"])
+        assertEquals(Notice.REVOKED, again(AccountAction.REVOKE).notice)
+    }
+
+    @Test fun oldRecordsCanStillBeReadAndInterruptedRotationRequiresReview() {
+        val command = AccountCommand("reader", Provider.CHATGPT, AccountAction.STATUS)
+        val slot = personalAccount(personalScope(link.origin, command.reader), command)
+        val runtime = personal(link.origin, "reader")
+        assertEquals(AccountState.PLAN, runtime.run(command.copy(action = AccountAction.CONNECT)).state)
+        assertFalse(requireNotNull(vault.read(slot.slot)).contains("recovery"))
+        assertEquals(AccountResult(AccountState.PLAN), personal(link.origin, "reader").run(command))
+        clock += 260
+        problem = "lost"
+        repeat(2) { assertFailsWith<ProviderFailure> { chat.visible(slot) } }
+        assertEquals(1, refreshes)
+        assertFalse(vault.records.values.any { it.contains("fixture-secret") })
+        val warning = AccountResult(AccountState.SIGNED_OUT, Notice.CHECK_CHATGPT)
+        val restarted = personal(link.origin, "reader")
+        assertEquals(warning, restarted.run(command))
+        assertEquals(warning, restarted.run(command.copy(action = AccountAction.CONNECT)))
+        assertEquals(2, routes.count { it == Endpoint.TOKEN })
+    }
+
+    @Test fun capChangeAfterSignInRemovesTheKeyAndRequiresProviderReview() {
+        val command = AccountCommand("reader", Provider.OPENROUTER, AccountAction.CONNECT)
+        val slot = personalAccount(personalScope(link.origin, command.reader), command)
+        assertEquals(AccountState.KEY, personal(link.origin, "reader").run(command).state)
+        limit = "0.02"
+        repeat(2) { assertFailsWith<ProviderFailure> { or.balance(slot) } }
+        assertFalse(vault.records.values.any { it.contains("fixture-secret") })
+        val restarted = personal(link.origin, "reader")
+        val warning = AccountResult(AccountState.SIGNED_OUT, Notice.CHECK_KEYS)
+        assertEquals(warning, restarted.run(command.copy(action = AccountAction.STATUS)))
+        assertEquals(warning, restarted.run(command))
+        assertEquals(listOf(Endpoint.ROUTER_EXCHANGE, Endpoint.ROUTER_KEY, Endpoint.ROUTER_KEY), routes)
+    }
+
+    @Test fun lostExchangeRequiresReviewOnlyOnTheAffectedReaderDeviceAndSlot() {
+        val command = AccountCommand("reader", Provider.CHATGPT, AccountAction.CONNECT, 2)
+        val slot = personalAccount(personalScope(link.origin, command.reader), command)
+        problem = "lost-exchange"
+        val warning = AccountResult(AccountState.SIGNED_OUT, Notice.CHECK_CHATGPT)
+        assertEquals(warning, personal(link.origin, "reader").run(command))
+        assertEquals(listOf(Endpoint.TOKEN), routes)
+        val restored = personal(link.origin, "reader")
+        val check = command.copy(action = AccountAction.STATUS)
+        val empty = AccountResult(AccountState.SIGNED_OUT)
+        assertEquals(empty, restored.run(check.copy(slot = 1)))
+        assertEquals(empty, personal("https://elsewhere.test", "reader").run(check))
+        assertEquals(empty, personal(link.origin, "other").run(check.copy(reader = "other")))
+        val dismiss = check.copy(action = AccountAction.ACKNOWLEDGE)
+        assertEquals(warning, restored.run(dismiss)) // This manager hasn't seen this warning yet.
+        assertEquals(warning, restored.run(check))
+        assertEquals(warning, restored.run(command))
+        assertNull(vault.connection(slot)?.session)
+        assertFalse(vault.records.values.any { it.contains("fixture-code") || it.contains("fixture-secret") })
+        // A new failure in the same slot invalidates a stale dismissal.
+        vault.save(slot, Connection(recovery = Recovery.CHECK_PROVIDER))
+        assertEquals(warning, restored.run(dismiss))
+        assertEquals(empty, restored.run(dismiss))
+        assertNull(vault.connection(slot))
+        assertEquals(listOf(Endpoint.TOKEN), routes)
+    }
+
+    @Test fun interruptedRevocationCannotResumeOrBeDismissedWhileTheRefreshTokenRemains() {
+        val command = AccountCommand("reader", Provider.CHATGPT, AccountAction.CONNECT)
+        val slot = personalAccount(personalScope(link.origin, command.reader), command)
+        val crash = object : Error() {}
+        val runtime = PersonalRuntime(link.origin, command.reader, vault, browser) {
+            Transport { call -> if (call.endpoint == Endpoint.REVOKE) throw crash else transport.send(call) }
+        }
+        assertEquals(AccountState.PLAN, runtime.run(command).state)
+        val revoke = command.copy(action = AccountAction.REVOKE)
+        assertSame(crash, assertFails { runtime.run(revoke) })
+        val saved = assertNotNull(vault.connection(slot))
+        assertEquals(Recovery.CLOSING, saved.recovery)
+        assertNull(saved.usableSession)
+        assertFalse(vault.records.values.any { "fixture-secret-access" in it })
+        val recovered = personal(link.origin, "reader")
+        routes.clear()
+        assertFailsWith<ProviderFailure> { ChatGpt(vault, transport).visible(slot) }
+        for (action in listOf(AccountAction.STATUS, AccountAction.ACKNOWLEDGE, AccountAction.CONNECT)) {
+            assertEquals(AccountResult(AccountState.EXPIRED, Notice.CHECK_CHATGPT), recovered.run(command.copy(action = action)))
+        }
+        assertTrue(routes.isEmpty())
+        assertEquals(Notice.REVOKED, recovered.run(revoke).notice)
+        assertEquals(listOf(Endpoint.REVOKE), routes)
+        assertNull(vault.connection(slot)?.session)
+        assertNull(vault.connection(slot)?.recovery)
+    }
+
+    @Test fun keyInspectionFailureDoesNotStoreASecretOrSilentlyIssueASecondKey() {
+        val command = AccountCommand("reader", Provider.OPENROUTER, AccountAction.CONNECT)
+        val slot = personalAccount(personalScope(link.origin, command.reader), command)
+        val runtime = personal(link.origin, "reader")
+        limit = "0.02"
+        val warning = AccountResult(AccountState.SIGNED_OUT, Notice.CHECK_KEYS)
+        assertEquals(warning, runtime.run(command))
+        assertNull(vault.connection(slot)?.session)
+        assertFalse(vault.records.values.any { it.contains("fixture-secret") })
+        val restarted = personal(link.origin, "reader")
+        assertEquals(warning, restarted.run(command.copy(action = AccountAction.STATUS)))
+        assertEquals(warning, restarted.run(command))
+        assertEquals(AccountResult(AccountState.SIGNED_OUT), restarted.run(command.copy(action = AccountAction.ACKNOWLEDGE)))
+        assertEquals(listOf(Endpoint.ROUTER_EXCHANGE, Endpoint.ROUTER_KEY), routes)
+        assertTrue(vault.records.isEmpty())
     }
 
     @Test fun expiredSessionDoesNotAppearReadyOrRefreshDuringStatusAndCanStillBeRevoked() {
@@ -315,6 +431,12 @@ class ProviderTest {
         assertEquals("0.01", browser.fields["limit"])
         assertEquals(Notice.FAILED, perform(AccountAction.REVOKE).notice)
         assertEquals(AccountResult(AccountState.SIGNED_OUT, Notice.LOCAL_ONLY), perform(AccountAction.REMOVE))
+        val restored = personal(link.origin, "reader")
+        fun afterRestart(action: AccountAction) = restored.run(AccountCommand("reader", Provider.OPENROUTER, action))
+        repeat(2) { assertEquals(AccountResult(AccountState.SIGNED_OUT, Notice.LOCAL_ONLY), afterRestart(AccountAction.STATUS)) }
+        assertEquals(Notice.LOCAL_ONLY, afterRestart(AccountAction.CONNECT).notice)
+        assertFalse(vault.records.values.any { it.contains("fixture-secret") })
+        assertEquals(AccountResult(AccountState.SIGNED_OUT), afterRestart(AccountAction.ACKNOWLEDGE))
         assertEquals(listOf(Endpoint.ROUTER_EXCHANGE, Endpoint.ROUTER_KEY), routes)
         assertTrue(vault.records.isEmpty())
     }

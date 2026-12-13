@@ -31,7 +31,7 @@ internal class PlanExplain private constructor(
         fun prepare(vault: Vault, account: Account, choice: Choice, now: Long): PlanExplain = vault.exclusive {
             require(account.route == Route.CHATGPT)
             val record = requireNotNull(vault.connection(account))
-            val session = requireNotNull(record.session)
+            val session = requireNotNull(record.usableSession)
             require(record.registration != null && session.plan && session.expires > now + 90)
             if (!choice.supportsPlanExplain(session.plan)) throw ProviderFailure(Problem.MODEL)
             PlanExplain(account.slot, record.revision, now + 90, choice)
@@ -47,7 +47,7 @@ internal class PlanExplain private constructor(
         fun authorized() = checked(Problem.STORAGE) {
             vault.exclusive {
                 val current = vault.connection(account)
-                val session = current?.session
+                val session = current?.usableSession
                 val time = now()
                 if (cancelled.get() || time >= end || current?.revision != revision ||
                     current.registration == null || session == null || !choice.supportsPlanExplain(session.plan) ||

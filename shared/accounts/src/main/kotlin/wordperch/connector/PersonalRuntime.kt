@@ -18,7 +18,7 @@ internal fun personalAccount(scope: Binding, command: AccountCommand): Account {
         Provider.OPENROUTER -> Route.OPENROUTER
         else -> error("Not supported")
     }
-    return Account(scope, route, digest("personal-account-v1", route.name, command.slot.toString()))
+    return Account(scope, route, digest("personal-account-v1", route.name, command.slot.toString()), personal = true)
 }
 
 internal class PersonalRuntime(
@@ -37,23 +37,38 @@ internal class PersonalRuntime(
     }
     private val current = AtomicReference<Attempt?>()
 
-    private fun state(account: Account): AccountState {
-        val connection = vault.exclusive { vault.connection(account) }
-        val session = connection?.session ?: return AccountState.SIGNED_OUT
-        return when {
+    // Only a warning already reported by this local manager can be dismissed. Never
+    // put its revision or any other storage handle into the browser protocol.
+    private val reported = mutableMapOf<String, String>()
+
+    private fun status(account: Account, notice: Notice): AccountResult = vault.exclusive {
+        val connection = vault.connection(account)
+        val session = connection?.session
+        val state = when {
+            connection?.recovery == Recovery.CLOSING -> AccountState.EXPIRED
+            session == null -> AccountState.SIGNED_OUT
             // Status never refreshes, exchanges credentials or spends allowance.
             session.expires <= System.currentTimeMillis() / 1000 -> AccountState.EXPIRED
             account.route == Route.OPENROUTER -> AccountState.KEY
             session.plan -> AccountState.PLAN
             else -> AccountState.IDENTITY
         }
+        val warning = when (connection?.recovery) {
+            null -> null
+            Recovery.CLOSING -> Notice.CHECK_CHATGPT
+            Recovery.LOCAL_ONLY -> Notice.LOCAL_ONLY
+            Recovery.CHECK_PROVIDER -> if (account.route == Route.CHATGPT) Notice.CHECK_CHATGPT else Notice.CHECK_KEYS
+        }
+        if (warning != null) reported[account.slot] = checkNotNull(connection).revision else reported.remove(account.slot)
+        AccountResult(state, warning ?: notice)
     }
 
     override fun run(command: AccountCommand): AccountResult {
         require(command.reader == reader)
         val account = personalAccount(scope, command)
         val action = command.action
-        fun result(notice: Notice) = AccountResult(runCatching { state(account) }.getOrDefault(AccountState.UNKNOWN), notice)
+        fun result(notice: Notice) = try { status(account, notice) }
+            catch (_: Exception) { AccountResult(AccountState.UNKNOWN, Notice.FAILED) }
         if (action == AccountAction.STATUS) return result(Notice.NONE)
         if (action == AccountAction.CANCEL) {
             current.get()?.takeIf { it.request == command.copy(action = AccountAction.CONNECT) }?.apply {
@@ -66,8 +81,19 @@ internal class PersonalRuntime(
         if (!current.compareAndSet(null, attempt)) return result(Notice.BUSY)
         val chat = account.route == Route.CHATGPT
         return try {
+            val previous = vault.exclusive {
+                val saved = vault.connection(account)
+                if (action == AccountAction.ACKNOWLEDGE && saved?.recovery != null &&
+                    saved.session == null && saved.revision == reported[account.slot]) {
+                    vault.clearReview(account, saved)
+                }
+                saved
+            }
+            if (action == AccountAction.ACKNOWLEDGE || (previous?.recovery != null &&
+                    !(previous.recovery == Recovery.CLOSING && action == AccountAction.REVOKE))) {
+                return result(Notice.NONE)
+            }
             val http = transport(account.route)
-            val previous = vault.exclusive { vault.connection(account) }
             val notice = when {
                 action == AccountAction.CONNECT && previous?.session != null -> Notice.NONE
                 action == AccountAction.CONNECT && chat -> {
@@ -80,7 +106,7 @@ internal class PersonalRuntime(
                 }
                 action == AccountAction.REVOKE && chat && previous?.session != null ->
                     if (ChatGpt(vault, http).disconnect(account)) Notice.REVOKED else Notice.CHECK_CHATGPT
-                action == AccountAction.REMOVE && !chat -> {
+                action == AccountAction.REMOVE && !chat && previous?.session != null -> {
                     OpenRouter(vault, http).disconnect(account)
                     Notice.LOCAL_ONLY
                 }

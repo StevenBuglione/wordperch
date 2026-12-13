@@ -20,9 +20,10 @@ internal class ChatGpt(
     fun connect(account: Account, login: BrowserLogin): Grant = checked(Problem.STORAGE) {
         require(account.route == Route.CHATGPT)
         val previous = vault.exclusive { vault.connection(account) }
-        check(previous?.session == null)
+        check(previous?.session == null && previous?.recovery == null)
         val authorization = login.chatGPT(vault.hostId(), previous?.registration)
         val client = requireNotNull(authorization.client)
+        val reserved = vault.beginExchange(account, previous)
         val response = http.json(Call(Endpoint.TOKEN, form(
             "grant_type" to "authorization_code", "client_id" to client, "code" to authorization.code,
             "code_verifier" to authorization.verifier, "redirect_uri" to authorization.redirect,
@@ -33,12 +34,16 @@ internal class ChatGpt(
             if (previous != null && registration != previous.registration) throw ProviderFailure(Problem.IDENTITY)
             val session = session(response)
             vault.exclusive {
-                if (vault.connection(account)?.revision != previous?.revision) throw ProviderFailure(Problem.STALE)
+                if (vault.connection(account)?.revision != reserved?.revision) throw ProviderFailure(Problem.STALE)
                 vault.save(account, Connection(registration, session))
             }
             if (session.plan) Grant.PLAN else Grant.IDENTITY_ONLY
         } catch (failure: Exception) {
             revokeIssued(client, response)
+            // Only a confirmed cleanup can resolve an interrupted exchange automatically.
+            if (reserved?.recovery == Recovery.CHECK_PROVIDER) vault.exclusive {
+                if (vault.connection(account)?.revision == reserved.revision) vault.clearReview(account, reserved)
+            }
             throw failure
         }
     }
@@ -74,12 +79,13 @@ internal class ChatGpt(
      * requires deliberate reauthorization rather than replay of a possibly rotated token. */
     private fun active(account: Account): Session {
         val current = vault.connection(account) ?: throw ProviderFailure(Problem.SIGN_IN)
-        val session = current.session ?: throw ProviderFailure(Problem.SIGN_IN)
+        val session = current.usableSession ?: throw ProviderFailure(Problem.SIGN_IN)
         if (!session.plan) throw ProviderFailure(Problem.PLAN)
         if (session.expires > now() + 60) return session
         val client = requireNotNull(current.registration).client
         val refresh = session.refresh ?: throw ProviderFailure(Problem.SIGN_IN)
-        vault.save(account, Connection(current.registration))
+        val pending = Connection(current.registration, recovery = if (account.personal) Recovery.CHECK_PROVIDER else null)
+        vault.save(account, pending)
         val response = http.json(Call(Endpoint.TOKEN, form(
             "grant_type" to "refresh_token", "client_id" to client, "refresh_token" to refresh, "resource" to RESOURCE,
         )))
@@ -89,6 +95,7 @@ internal class ChatGpt(
             session(response, session).also { vault.save(account, Connection(current.registration, it)) }
         } catch (failure: Exception) {
             revokeIssued(client, response)
+            if (account.personal) vault.clearReview(account, pending)
             throw failure
         }
         if (!next.plan) throw ProviderFailure(Problem.PLAN)
@@ -129,9 +136,17 @@ internal class ChatGpt(
 
     private fun disconnectLocked(account: Account): Boolean {
         val current = vault.connection(account) ?: return false
+        val session = current.session ?: return false
         val registration = requireNotNull(current.registration)
-        return try { revoke(registration.client, current.session?.refresh) }
-        finally { vault.save(account, Connection(registration)) }
+        if (!account.personal) return try { revoke(registration.client, session.refresh) }
+            finally { vault.save(account, Connection(registration)) }
+        // A retry only needs the refresh token. Discard the access token before I/O.
+        val closing = Session("", 0, refresh = session.refresh)
+        vault.save(account, Connection(registration, closing, recovery = Recovery.CLOSING))
+        val confirmed = revoke(registration.client, session.refresh)
+        val review = if (confirmed) null else Recovery.CHECK_PROVIDER
+        vault.save(account, Connection(registration, recovery = review))
+        return confirmed
     }
 
     private fun revokeIssued(client: String, response: JsonObject) {

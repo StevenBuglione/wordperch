@@ -46,7 +46,7 @@ enum class Provider(
     }
 }
 
-enum class AccountAction { STATUS, CONNECT, REVOKE, REMOVE, CANCEL }
+enum class AccountAction { STATUS, CONNECT, REVOKE, REMOVE, CANCEL, ACKNOWLEDGE }
 enum class AccountState { SIGNED_OUT, PLAN, IDENTITY, KEY, EXPIRED, UNKNOWN }
 /** Display only. The signed pairing and a separate local decision authorize the sample. */
 enum class AccountSample { NONE, PRACTICE, PLAN, NOTES_PRACTICE, NOTES_PLAN }
@@ -68,7 +68,7 @@ interface PersonalAccounts {
 
     /** Only an explicit dismissal may clear a persistent warning. This never confirms a provider action. */
     suspend fun acknowledgeRevocationWarning(provider: Provider, slot: Int): AccountResult =
-        perform(provider, AccountAction.STATUS, slot)
+        perform(provider, AccountAction.ACKNOWLEDGE, slot)
 }
 
 @Serializable

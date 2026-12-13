@@ -65,7 +65,7 @@ private class AndroidTransport(private val route: Route) : Transport {
 }
 
 /** Slot-bound AES-GCM records. Keystore keys stay non-exportable. No backup or preferences. */
-private class AndroidVault(private val context: Context) : Vault {
+internal class AndroidVault(private val context: Context) : Vault {
     private val key by lazy {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         store.getKey(ALIAS, null) as? SecretKey ?: KeyGenerator.getInstance("AES", "AndroidKeyStore").run {

@@ -197,6 +197,28 @@ On December 13, 2026, Chromium 156 on Linux ran the production Kotlin/Wasm bundl
 | A different reader signed in before reconnection | The other notebook was empty. No grade was sent. Each returning session acknowledged only its own grade. Each schedule advanced exactly once. |
 | Two open editors changed the same revision offline | Both drafts stayed visible. The first retry succeeded. The second opened **Compare edits** with both versions. **Keep mine** applied only to the displayed revision. Closing an editor with an unsaved draft can still discard it. |
 
+### Account recovery after restart
+
+Use JDK 17, Python 3 and disposable storage. The [Android check](../../../tests/integration/android_accounts.py) needs the Android SDK command-line tools, emulator, hardware virtualization and `system-images;android-36;default;x86_64`. The [Linux check](../../../tests/integration/linux_accounts.py) needs `dbus-run-session`, `dbus-send`, `gnome-keyring-daemon` and `secret-tool` on PATH. It creates its own login collection, session bus and home directory. Neither check needs a provider login.
+
+```sh
+tools/dev/gradlew :apps:connector:test :apps:connector:distZip \
+  :apps:android:assembleDebug :apps:android:assembleDebugAndroidTest
+python3 -I tests/integration/android_accounts.py
+python3 -I tests/integration/linux_accounts.py
+WP_LIVE=1 WP_PARITY_ONLY=account-review,account-key-review,account-removed,account-closing,account-uncertain,phone-account-dismiss,tv-intelligence tools/dev/gradlew :ui:catalog:render
+```
+
+On December 13, 2026, the [same synthetic scenario](../../../shared/accounts/src/test/kotlin/wordperch/connector/AccountRecoveryScenario.kt) ran in three successive processes on each platform. Android 0.1.0 Debug build 200 used a disposable Pixel 6 API 36 x86_64 emulator and an Android Keystore key. Linux x86_64 used the packaged connector libraries and Secret Service. All provider responses came from test code.
+
+1. The first process removed an OpenRouter key and simulated a failed ChatGPT revocation on a secondary account.
+2. The next process saw both warnings, no usable credentials and an unaffected first account. Neither attempt to reconnect issued another request. Acknowledging one warning left the other in place.
+3. The last process verified both reminders had cleared. Only the ChatGPT client registration remained. Test cleanup removed it. The isolated Linux collection was empty before and after the run.
+
+[Connector tests](../../../apps/connector/src/test/kotlin/wordperch/connector/ProviderTest.kt) also covered a lost exchange, interrupted refresh, changed key limit, dismissal of a superseded warning and a crash during revocation. A closing record allows only a revocation retry. A subsequent unconfirmed response clears the local token and keeps a reminder. The [Kotlin/Wasm dashboard check](personal-accounts.md#dashboard-checks) exercised navigation with the packaged server over loopback HTTP. The TV summary exposed no accounts. No private books, live provider, paid use or physical device participated. A successful fixture cannot qualify a real provider or a release build.
+
+**Rollback.** Existing normal records still load. Earlier clients may reject a record carrying a recovery marker. Before downgrading, finish sign-out or review provider access in the current preview and dismiss resolved reminders. If storage is unavailable, leave it intact and disable the preview until recovery is possible. Reading and saved study need no vault changes.
+
 ### Native Apple account preview
 
 [#20](https://github.com/StevenBuglione/wordperch/issues/20) and [#27](https://github.com/StevenBuglione/wordperch/issues/27) · Development only. The [Compose account controls](../../../ui/screens/src/commonMain/kotlin/wordperch/ui/screens/settings/AccountSettings.kt) ask the [Kotlin/Native bridge](../../../ui/screens/src/iosMain/kotlin/wordperch/ui/screens/IosAccounts.kt) for a state and notice. The [iOS host](../../../apps/ios/WordPerch/Accounts) owns the browser, loopback listener and Keychain. No provider URL, credential, account name, passage or provider error travels through the result or to the household server.
