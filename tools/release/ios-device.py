@@ -1,0 +1,101 @@
+"""Runs on the signing Mac over SSH. Use the household command on the release host."""
+from datetime import datetime, timezone
+import json
+import os
+import time
+from pathlib import Path
+import plistlib
+import subprocess
+import tempfile
+
+
+def require(ok, message):
+    if not ok:
+        raise RuntimeError(message)
+
+
+def device(*args):
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "result.json"
+        result = subprocess.run(["xcrun", "devicectl", *args, "--json-output", str(path), "--timeout", "90"],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=105)
+        if result.returncode:
+            locked = b"locked" in (result.stdout + result.stderr).lower()
+            reason = "Unlock the iPhone." if locked else "Check pairing, reachability and Developer Mode."
+            raise RuntimeError("iPhone " + " ".join(args[:3]) + " failed. " + reason)
+        return json.loads(path.read_text())["result"]
+
+
+def verify_app(app, number, version, config):
+    check = subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], capture_output=True)
+    require(check.returncode == 0, "Invalid archive signature")
+    info = plistlib.loads((app / "Info.plist").read_bytes())
+    require(info["CFBundleIdentifier"] == "com.wordperch.app" and info["CFBundleVersion"] == str(number)
+            and info["CFBundleShortVersionString"] == version, "Archive identity or version mismatch")
+    signed = plistlib.loads(subprocess.check_output(
+        ["codesign", "-d", "--entitlements", ":-", str(app)], stderr=subprocess.DEVNULL))
+    team = config["team"]
+    require(signed.get("com.apple.developer.team-identifier") == team and
+            signed.get("application-identifier") == team + ".com.wordperch.app", "Signing identity changed")
+    profile = plistlib.loads(subprocess.check_output(
+        ["security", "cms", "-D", "-i", str(app / "embedded.mobileprovision")], stderr=subprocess.DEVNULL))
+    require(profile["ExpirationDate"].replace(tzinfo=timezone.utc) > datetime.now(timezone.utc), "Expired iPhone provisioning profile")
+    require(team in profile["TeamIdentifier"] and config["udid"] in profile["ProvisionedDevices"],
+            "The selected iPhone is outside the signed profile")
+
+
+def install(app, number, version, udid):
+    matches = [d for d in device("list", "devices")["devices"]
+               if d["hardwareProperties"].get("udid") == udid
+               and d["hardwareProperties"].get("deviceType") == "iPhone"
+               and d["connectionProperties"].get("pairingState") == "paired"]
+    require(len(matches) == 1, "The configured iPhone must be paired with this Mac")
+    target = matches[0]["identifier"]
+
+    def current():
+        apps = device("device", "info", "apps", "--device", target, "--bundle-id", "com.wordperch.app")["apps"]
+        require(len(apps) == 1 and apps[0]["bundleIdentifier"] == "com.wordperch.app",
+                "Existing WordPerch installation not found. Update stopped.")
+        return int(apps[0]["bundleVersion"]), apps[0]["version"]
+
+    prior, installed_version = current()
+    require(prior <= number, "Refusing to downgrade the iPhone")
+    if prior == number:
+        require(installed_version == version, "The installed version does not match this build number")
+        print("iPhone already on build", number)
+        return
+    device("device", "install", "app", "--device", target, str(app))
+    require(current() == (number, version), "Could not confirm the installed version")
+    print(f"Verified iPhone update from {prior} to {number} ({version})")
+
+
+def main(action, commit, number, version, config):
+    directory = Path.home() / "WordPerchReleases" / f"{commit}-{number}"
+    if action == "check" and not directory.exists():
+        raise SystemExit(42)  # No archive yet. The Linux host may start a local signing job.
+    exit_file = directory / "build.exit"
+    # A dropped SSH connection does not imply the signing job has failed. Rejoin
+    # only the specific job recorded by ios-archive for this revision and build.
+    job = directory / "build.plist"
+    if not exit_file.exists() and job.is_file() and action == "check":
+        label = plistlib.loads(job.read_bytes())["Label"]
+        require(label.startswith(f"com.wordperch.localarchive.{number}."), "Unexpected signing job")
+        print("Checking the existing Mac signing job", number, flush=True)
+        deadline = time.monotonic() + 2700
+        while not exit_file.exists():
+            state = subprocess.run(["launchctl", "print", f"gui/{os.getuid()}/{label}"], capture_output=True)
+            if state.returncode or b"state = not running" in state.stdout:
+                break
+            require(time.monotonic() < deadline, "Mac is still building. Rerun update later.")
+            time.sleep(3)
+    if exit_file.is_file() and exit_file.read_text().strip().isdigit() and int(exit_file.read_text()) > 0 and action == "check":
+        directory.rename(directory.with_name(directory.name + f".failed-{time.time_ns()}"))
+        print("Preserved failed archive for diagnosis. Retrying the same revision.", flush=True)
+        raise SystemExit(42)
+    require(exit_file.is_file() and exit_file.read_text().strip() == "0",
+            "Incomplete archive. Check archive.log and the Mac signing session before retrying.")
+    app = directory / "WordPerch.xcarchive/Products/Applications/WordPerch.app"
+    verify_app(app, number, version, config)
+    print("Verified signed iPhone archive", number, flush=True)
+    if action == "install":
+        install(app, number, version, config["udid"])

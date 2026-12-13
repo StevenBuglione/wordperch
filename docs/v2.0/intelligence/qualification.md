@@ -137,6 +137,8 @@ The [production browser test](../../../tests/integration/personal_review.py) use
 
 A second rotation run used the production Wasm build on WebKit 27.2 and Chromium 156 with an iPhone user agent. Both retained the phone sheet. WebKit reported a coarse pointer with zero touch points and no hardware insets. Only Chromium simulated the cutout and home indicator. Its action row ended 20 CSS pixels above each safe boundary. The physical iPhone Safari check confirmed startup. Drawer verification on that device is still pending.
 
+On December 13, the packaged beta at `219aadc` also ran in Safari on the iOS 26.5 iPhone 17 simulator over loopback HTTP. A disposable book supported a long press on the first word, switching from Define to Translate, verifying the language options and swiping down to return to the same passage. The sheet filled the browser viewport down to Safari’s toolbar. The simulator stayed in portrait after both rotation requests. The landscape checks above remain browser emulation and desktop catalog evidence.
+
 ### Scheduled work after revocation
 
 Run `tools/dev/gradlew :services:server:test --tests '*BackgroundIntelligenceTest' --tests '*EnrichmentWorkflowTest'` with the test fixtures only. December 13 verification used a generated two-chapter EPUB, two readers, temporary SQLite files and loopback HTTP servers for Kavita and a counting provider.

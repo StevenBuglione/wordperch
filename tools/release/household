@@ -103,7 +103,13 @@ def backup(reason):
         for folder in ("assets", "plugins"):
             shutil.copytree(LIVE / folder, data / folder, symlinks=True)
         shutil.copy2(LIVE / "key.tink", data / "key.tink")
-        info = dict(build=CURRENT.resolve(strict=True).name, schema=inspect(data), files=files(data))
+        active = CURRENT.resolve(strict=True)
+        info = dict(build=active.name, schema=inspect(data), files=files(data))
+        # An emergency web-only repair still belongs to the previous build number.
+        # Keep the exact verified browser files available on an explicit restore.
+        if active.parent != BUILDS:
+            info["webPatch"] = active.parent.name
+            require(snapshot_release(info) == active, "Unknown web patch")
         (tmp / "manifest.json").write_text(json.dumps(info, sort_keys=True))
         verify(tmp)
         tmp.rename(dest)
@@ -118,8 +124,22 @@ def verify(snapshot):
     return info["build"]
 
 
+def snapshot_release(info):
+    number = int(info["build"])
+    if "webPatch" not in info:
+        return release(number)
+    revision = info["webPatch"]
+    require(re.fullmatch("[0-9a-f]{40}", revision), "Invalid web patch reference")
+    root = HOME / "web-patches" / revision
+    require(root.resolve() == root, "Unexpected web patch link")
+    return verify_release(number, root / str(number))
+
+
 def release(number):
-    build = BUILDS / str(number)
+    return verify_release(number, BUILDS / str(number))
+
+
+def verify_release(number, build):
     require(build.is_dir() and not build.is_symlink(), "No such build")
     info = json.loads((build / "release.json").read_text())
     expected = info["files"]
@@ -159,12 +179,19 @@ def ready():
     opener = build_opener(ProxyHandler({}))
     for _ in range(60):
         try:
-            paths = ["health/ready", "reader/", "reader/wordperch.js"]
-            if (CURRENT / "web/manifest.webmanifest").is_file():
-                paths.append("reader/manifest.webmanifest")
-            for path in paths:
-                with opener.open("http://127.0.0.1:18790/" + path, timeout=2) as resp:
-                    require(resp.status == 200 and resp.read(1), "Unexpected server response")
+            web = CURRENT / "web"
+            paths = {"health/ready": None, "reader/": web / "index.html", "reader/wordperch.js": web / "wordperch.js"}
+            for asset in [*web.glob("*.wasm"), web / "sw.js", web / "manifest.webmanifest"]:
+                if asset.is_file():
+                    paths["reader/" + asset.name] = asset
+            for path, expected in paths.items():
+                with opener.open("http://127.0.0.1:18790/" + path, timeout=5) as resp:
+                    require(resp.status == 200, "Unexpected server response")
+                    if expected is None:
+                        require(resp.read(1), "Empty readiness response")
+                    else:
+                        require(file_digest(resp, "sha256").hexdigest() == sha(expected),
+                                "Served bytes differ from the active build for " + path)
             return
         except OSError:
             time.sleep(1)
@@ -192,7 +219,8 @@ def restore(name, damaged=False):
     snapshot = SNAPS / name
     require(name == snapshot.name and snapshot.resolve().parent == SNAPS and not snapshot.is_symlink(),
             "Select a local snapshot by name")
-    build = release(int(verify(snapshot)))
+    verify(snapshot)
+    build = snapshot_release(json.loads((snapshot / "manifest.json").read_text()))
     with tempfile.TemporaryDirectory(dir=HOME) as work:
         new = Path(work) / "data"
         shutil.copytree(snapshot / "data", new)
@@ -264,9 +292,115 @@ def build(number):
             ":apps:android:assembleHousehold", ":apps:android:lintHousehold", cwd=src)
         run("python3", "-I", "tests/integration/database_backup.py", cwd=src)
         run("tools/verify", "household", cwd=src)
+        env = os.environ.copy()
+        env.setdefault("CHROME_BIN", shutil.which("chromium") or "chromium")
+        run("python3", "-I", "tests/integration/browser_startup.py", "--chromium", cwd=src, env=env)
         stage(number, commit, src / "services/server/build/install/wordperch",
               src / "apps/web-kmp/build/dist/wasmJs/productionExecutable",
               src / "apps/android/build/outputs/apk/household/android-household.apk")
+
+
+def iphone_config():
+    path = HOME / "iphone.json"
+    require(path.is_file() and not path.is_symlink() and path.stat().st_uid == os.getuid()
+            and not path.stat().st_mode & 0o077, "Set up private iphone.json (mode 0600). See deploy/household.")
+    config = json.loads(path.read_text())
+    for name, pattern in (("mac", r"[a-zA-Z0-9_][a-zA-Z0-9_.@-]+"), ("team", "[A-Z0-9]{10}"),
+                          ("udid", "[0-9a-fA-F-]{20,50}")):
+        require(re.fullmatch(pattern, config.get(name, "")), f"Invalid {name} in iphone.json")
+    return {k: config[k] for k in ("mac", "team", "udid")}
+
+
+def iphone(number, *, install=False):
+    info = json.loads((release(number) / "release.json").read_text())
+    commit = info["commit"]
+    require(re.fullmatch("[0-9a-f]{40}", commit), "Expected a release commit")
+    version = output("git", "show", commit + ":gradle/wordperch-version.txt")
+    config = iphone_config()
+    helper = Path(__file__).resolve().with_name("ios-device.py").read_text()
+
+    def remote(action):
+        # Send device configuration via standard input so it stays out of the process list.
+        source = helper + f"\nmain({action!r}, {commit!r}, {number}, {version!r}, {config!r})\n"
+        result = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", config["mac"],
+                                 "python3 -"], input=source, text=True, timeout=3060)
+        if result.returncode == 42:
+            return False
+        require(result.returncode == 0, "Mac or iPhone verification failed")
+        return True
+
+    if install:
+        require(CURRENT.resolve() == release(number), "Active server changed. Check the current build.")
+    if not remote("check"):
+        # A phone-only retry must always archive the server revision, even if the
+        # developer has moved on to a different checkout since promotion.
+        run("tools/release/ios-archive", str(number), config["team"], config["mac"],
+            env=dict(os.environ, WORDPERCH_ARCHIVE_COMMIT=commit))
+        require(remote("check"), "Missing signed archive")
+    if install:
+        require(remote("install"), "Archive disappeared before installation")
+
+
+def active_build():
+    active = CURRENT.resolve(strict=True)
+    number = int(active.name)
+    require(active == release(number), "Expected a numbered server release")
+    return number
+
+
+def maintenance_only(previous, commit):
+    """Skip a restart for unchanged runtime sources, including this command's own documentation."""
+    if not re.fullmatch("[0-9a-f]{40}", previous):
+        return False
+    changed = output("git", "diff", "--name-only", "--no-renames", previous, commit, "--").splitlines()
+    return all(path.startswith("docs/") or path in {
+        "AGENTS.md", "README.md", "deploy/household/README.md", "tests/integration/test_household.py",
+        "tools/release/household", "tools/release/ios-device.py", "tools/release/ios-archive",
+    } for path in changed)
+
+
+def update(server_only=False):
+    """One immutable build per main commit. Retrying after an interruption reuses verified outputs."""
+    require(not output("git", "status", "--porcelain", "--untracked-files=no"), "Commit tracked changes first")
+    run("git", "fetch", "origin", "main")
+    commit = output("git", "rev-parse", "HEAD")
+    require(commit == output("git", "rev-parse", "origin/main"), "Update from the tested origin/main commit")
+    if not server_only:
+        iphone_config()
+    current = int(CURRENT.resolve(strict=True).name)
+    numbers = sorted(int(path.name) for path in BUILDS.iterdir() if path.name.isdecimal())
+    latest = max([current, *numbers])
+    previous = json.loads((release(latest) / "release.json").read_text())["commit"]
+    if previous == commit:
+        number = latest
+    elif current == latest and maintenance_only(previous, commit):
+        number = current
+        commit = previous
+        print("Runtime unchanged. Keeping the active release.")
+    else:
+        number = latest + 1
+        print(f"Building {number} at {commit[:12]} from origin/main", flush=True)
+        build(number)
+    candidate = release(number)
+    require(json.loads((candidate / "release.json").read_text())["commit"] == commit, "Candidate commit changed")
+    if current < number:
+        if not server_only:
+            iphone(number)
+        run("git", "fetch", "origin", "main")
+        require(output("git", "rev-parse", "origin/main") == commit, "Main advanced. Rerun update.")
+        print("Rehearsing on a copy before promotion", flush=True)
+        promote(number)
+    else:
+        require(active_build() == number, "Unexpected active build")
+        ready()
+        print("Web and server already on build", number)
+    if not server_only:
+        try:
+            iphone(number, install=True)
+        except (RuntimeError, subprocess.SubprocessError):
+            print(f"Server {number} is ready. Retry only the phone with tools/release/household push-iphone.",
+                  flush=True)
+            raise
 
 
 def push_tv():
@@ -316,7 +450,9 @@ def main():
     cmd = parser.add_subparsers(dest="action", required=True)
     for name in ("build", "promote", "rehearse", "ship"):
         cmd.add_parser(name).add_argument("number", type=int)
-    for name in ("status", "backup", "daily", "push-tv"):
+    batch = cmd.add_parser("update", help="Build main, verify and update the server, browser and paired iPhone")
+    batch.add_argument("--server-only", action="store_true", help="Skip the Mac and iPhone")
+    for name in ("status", "backup", "daily", "push-tv", "push-iphone"):
         cmd.add_parser(name)
     recovery = cmd.add_parser("restore")
     recovery.add_argument("snapshot")
@@ -325,7 +461,9 @@ def main():
     arg = parser.parse_args()
     require(HOME.is_dir() and HOME.stat().st_uid == os.getuid() and HOME.stat().st_mode & 0o077 == 0,
             "Use a private, owner-only WordPerch home")
-    if arg.action in ("ship", "build", "push-tv"):
+    if arg.action in ("update", "push-iphone"):
+        os.chdir(Path(__file__).resolve().parents[2])
+    if arg.action in ("ship", "build", "push-tv", "update"):
         java = HOME / "jdk/lib/openjdk"
         require((java / "bin/java").is_file(), "Missing pinned Java runtime")
         os.environ["JAVA_HOME"] = str(java)
@@ -340,6 +478,11 @@ def main():
             print("Serving", active.name, json.loads((active / "release.json").read_text())["commit"])
             print("Last snapshot", max((p.parent for p in SNAPS.glob("*/manifest.json")),
                   key=lambda p: p.stat().st_mtime, default="none"))
+        elif arg.action == "update":
+            update(arg.server_only)
+        elif arg.action == "push-iphone":
+            ready()
+            iphone(active_build(), install=True)
         elif arg.action == "ship":
             build(arg.number)
             promote(arg.number)

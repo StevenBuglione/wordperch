@@ -27,7 +27,8 @@ if [[ ${3:-} == --extracted || ${3:-} == --mac-session ]]; then
             plutil -insert ProgramArguments -string "$arg" -append "$plist"
         done
         launchctl bootstrap "$domain" "$plist"
-        trap 'launchctl bootout "$domain/$label" 2>/dev/null || true' EXIT
+        # Leave a running job available for a later household update to rejoin.
+        trap 'if [[ -s $out/build.exit ]]; then launchctl bootout "$domain/$label" 2>/dev/null || true; fi' EXIT
         echo "Archiving on the Mac. Build log: $out/archive.log"
         while [[ ! -s $out/build.exit ]]; do
             state=$(launchctl print "$domain/$label")
@@ -43,7 +44,9 @@ if [[ ${3:-} == --extracted || ${3:-} == --mac-session ]]; then
     exec >"$out/archive.log" 2>&1
     trap 'echo "$?" > "$out/build.exit"' EXIT
 else
-    revision=$(git rev-parse HEAD)
+    requested=${WORDPERCH_ARCHIVE_COMMIT:-HEAD}
+    [[ $requested == HEAD || $requested =~ ^[0-9a-f]{40}$ ]] || exit 2
+    revision=$(git rev-parse --verify "$requested^{commit}")
     folder="WordPerchReleases/$revision-$1"
     sources() {
         git archive "$revision" -- apps build-logic build.gradle.kts gradle gradle.properties gradlew \

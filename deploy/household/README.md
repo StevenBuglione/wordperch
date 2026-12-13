@@ -4,20 +4,44 @@ Use one Kotlin server for the browser, iPhone and Android TV. Keep your server a
 
 The Playground has separate data and a separate port. A Git push never changes the reading installation. GitHub Actions runs only [Release Please](../../docs/contributing/releases.md). A release tag records the source version. Continue increasing the private device build number on every update, even after the switch to `0.x` beta versions.
 
-## Publish a tested build to the household
+## Update the server, browser and iPhone together
 
-On the configured Linux host, use a clean checkout at the intended `origin/main` commit. Run the following from the repository root. Pick a build number higher than both the server and TV versions. The example assumes build 201 is live.
+Batch finished changes on the configured Linux host. Use a clean checkout of the tested `origin/main` commit. With the one-time setup below, run this command from the repository root.
 
 ```sh
-./tools/release/household status
-./tools/release/household ship 202
+./tools/release/household update
 ```
+
+The command serializes maintenance, chooses the next private build number and reuses a verified package on a retry. It verifies the signed iPhone archive on the Mac before switching the server. It checks the active server and browser files, then installs in place on the **one configured iPhone** and reads the installed version back. Rerunning the same commit skips an already active server and a matching installed version. Changes confined to documentation and the household release scripts keep the active build. The TV, the Playground, GitHub releases and TestFlight are separate.
+
+| Situation | Command |
+| --- | --- |
+| Check the active build, browser files and latest backup | `./tools/release/household status` |
+| Update just the server and browser | `./tools/release/household update --server-only` |
+| The server is ready and the phone was locked or unreachable | Unlock or reconnect it, then run `./tools/release/household push-iphone` |
+| The Mac disconnected while compiling | Rerun `update` from the same commit. It waits for the existing archive job. Inspect that revision's private `archive.log` on the Mac if the job stopped. |
+| The phone already has a higher build or the identity changed | Stop and check the target and signing identity. Preserve the installed app. |
+| Apply the active build to a separately approved TV | `./tools/release/household push-tv` |
+
+### One-time iPhone setup
+
+Use the [local signing prerequisites](#native-iphone) and an existing installation of `com.wordperch.app`. The Linux host needs batch-mode SSH to the Mac. On the Mac, check the paired device with Xcode's Devices and Simulators window. Use its hardware identifier (UDID) and the development team that signed the installed app. These identifiers stay outside Git. Create `~/wordperch-stable/iphone.json` on the Linux host with mode 0600, substituting the local values.
+
+```json
+{"mac":"user@mac-alias","team":"TEAMIDENTIFIER","udid":"PAIRED_IPHONE_UDID"}
+```
+
+The [Mac helper](../../tools/release/ios-device.py) verifies the app signature, bundle, marketing version, build number, signing team, application identifier, profile expiration and device membership. The Mac requires Python 3 and a signed-in desktop session. A local update uses the installed signing profile and Xcode device tools. If a signing prompt appears, review it on the Mac. Keep signing keys in Keychain. A failed device check leaves the live server and its data intact.
+
+### Manual stages and Android TV
+
+For the existing TV-inclusive flow, choose a number higher than the active server and installed TV, then run `./tools/release/household ship NUMBER`. This flow updates the server and TV only. Use the staged commands when the devices need separate windows.
 
 The [release command](../../tools/release/household) fetches main, builds from tracked files in an isolated directory, runs Gradle checks, checks installed backup and restore commands, and opens the production reader against disposable Kavita in Chromium. It needs the [developer toolchain](../../docs/contributing/README.md), Python 3.11+, Docker, Playwright, Chromium and the host's Android signing identity. Use the same workstation and SDK for every TV release.
 
 The candidate must successfully upgrade a copy of the database, verify original EPUBs and retain existing reader records. Promotion briefly stops the server, takes another verified snapshot, switches the active build and checks readiness. The TV step checks the paired model, package, signing certificate and build number, then updates in place. The browser receives new files on reload. Reopen the iPhone Home Screen app after syncing. Native iOS follows the separate signing process below.
 
-To pause between steps, use `build 202`, `rehearse 202`, `promote 202` and `push-tv` individually. Promotion always performs its own rehearsal. If the TV is unavailable, leave the working server in place and rerun `./tools/release/household push-tv` when the TV is awake. Do not uninstall the app to resolve a certificate mismatch. Preserve the original signing key privately. The non-debuggable household APK uses the original workstation's development signing identity solely for this private upgrade path. The normal release variant remains HTTPS-only and needs separate distribution signing.
+To pause between steps, use `build NUMBER`, `rehearse NUMBER`, `promote NUMBER` and `push-tv` individually. Promotion always performs its own rehearsal. If the TV is unavailable, leave the working server in place and rerun `./tools/release/household push-tv` when the TV is awake. Do not uninstall the app to resolve a certificate mismatch. Preserve the original signing key privately. The non-debuggable household APK uses the original workstation's development signing identity solely for this private upgrade path. The normal release variant remains HTTPS-only and needs separate distribution signing.
 
 ## Storage and recovery
 
@@ -35,6 +59,8 @@ systemctl --user status wordperch-stable wordperch-tv wordperch-backup.timer
 journalctl --user -u wordperch-stable -n 40
 ./tools/release/household backup
 ```
+
+Recovery snapshots made from a web-patched build also reference the exact verified browser repair. Keep its directory under `web-patches/` alongside the corresponding numbered release. A missing or altered repair stops recovery before switching the data directory.
 
 The timer runs shortly after 04:15 local time and catches up after downtime. It keeps the latest 14 daily copies. Manual and upgrade snapshots are retained separately. Monitor disk space. Keep encrypted copies of the stable folder, signing key, and Kavita's own configuration and media on independent storage. Local snapshots cover WordPerch server data. They cannot recover lost host storage, unsynced device changes, or files held only in Kavita.
 
@@ -62,3 +88,15 @@ Sign in to the Mac desktop with the account that owns the signing identity. The 
 On a Mac with Xcode, XcodeGen, JDK 17 and an existing signing identity and profile, use a checkout at the intended commit. Run `./tools/release/ios-archive 202 TEAM_ID` on the Mac, or `./tools/release/ios-archive 202 TEAM_ID user@mac` from the Linux checkout to send just the tracked build sources over SSH. The [archive script](../../tools/release/ios-archive) builds the tracked source locally, checks the signature, bundle ID and build number, and writes a local archive under `~/WordPerchReleases/`. It does not register IDs, upload to Apple or invite testers.
 
 For a separately authorized TestFlight release, verify active program membership, the app record and signing for `com.wordperch.app`. Upload the verified archive through Xcode Organizer to App Store Connect for internal testing. Check processing and compliance, then assign only the intended internal group. Install through TestFlight and enable automatic updates there. [Apple limits each TestFlight build to 90 days](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/). Plan a replacement before expiry. The [Home Screen web app](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/27/ios/27) remains available at the same private address independently.
+
+
+### Check a device update
+
+| Target | Before and after the update |
+| --- | --- |
+| Server and Safari | Sync pending edits. Check the private HTTPS address, identity, a known note and a reading position. Reload the existing tab normally. Open a word, switch to Translate, rotate and dismiss. Preserve site storage. |
+| Local iPhone | Record the build and a synced book position. Confirm the new version with Xcode, launch from the icon and check that the server, sign-in, reading position and note are retained. Verify a new bookmark appears in the web reader after sync. |
+| Internal TestFlight | With separate approval, check team membership, bundle and App Store Connect record, provisioning, processing and tester access. Record the installed TestFlight build. Repeat the iPhone continuity checks and verify the next update before expiry. |
+| Android phone and TV | Preserve the signing key, application ID and data. Check the installed version code, certificate and UID. Upgrade in place with a higher code. Verify the UID and APK hash, then reopen the paired library, resume a synced book and find a saved note. On TV check remote focus, Back and resume after standby. |
+
+**Evidence and limits.** The household tool checks database integrity, original book hashes, retained records and served reader bytes. Android TV updates check the application ID, non-debuggable build, matching certificate, unchanged UID and installed APK hash. These checks cannot establish the contents of a device's unsynced storage. iPhone installation readback confirms the version only. First launch, offline edits, cross-device sync, physical Android phone updates and TestFlight distribution each require their own evidence. The [release tests](../../tests/integration/test_household.py) exercise interrupted updates, retries, wrong devices, stale versions and recovery with synthetic data.

@@ -39,6 +39,8 @@ Use the [release plan](planning.md#plan-a-release) to check scope and unresolved
 3. Merge the release PR with its generated title and keep the `autorelease: pending` label intact. On the resulting push to `main`, the same workflow creates the `vX.Y.Z` tag and publishes the GitHub prerelease. Confirm the tag, release notes and successful workflow run. If it fails, check the run and rerun it after fixing the cause. Avoid hand-creating a competing tag.
 4. [Device distribution](../../deploy/household/README.md) is a separate, explicit step. Use the tested release commit. Android version codes and Apple build numbers must keep increasing independently of the marketing version. A GitHub release never installs an APK, uploads to Apple, or updates the reading server.
 
+For an approved household batch, follow [the one-command update guide](../../deploy/household/README.md#update-the-server-browser-and-iphone-together). Use `./tools/release/household update` for the server, browser and configured iPhone. Use `push-iphone` to retry only the active build on that device. Run these locally.
+
 ## Maintain the configuration
 
 - [Release Please configuration](../../.github/release-please-config.json) defines a single root package. The bootstrap SHA excludes older development commits. The [manifest](../../.github/.release-please-manifest.json) starts at `0.0.0` because there are no previous releases. After the first merge, Release Please maintains it. Leave the bootstrap point in place.

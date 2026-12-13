@@ -105,3 +105,178 @@ class HouseholdTest(unittest.TestCase):
         self.assertEqual(["stop", "start", "stop", "start"], calls)
         self.assertEqual(b"damaged", next(self.root.glob("retained-damaged-*/state/*.sqlite3")).read_bytes())
         self.assertEqual("42", self.h["inspect"](self.root / "data"))
+
+    def test_recovery_uses_the_exact_patched_browser_and_refuses_corruption(self):
+        import shutil
+        patched = self.root / "web-patches" / ("a" * 40) / "200"
+        shutil.copytree(self.h["release"](200), patched)
+        self.h["select"](patched)
+        snap = self.h["backup"]("before-201")
+        self.h["select"](self.h["release"](201))
+        with patch.dict(self.h["restore"].__globals__, service=lambda _: None, ready=lambda: None):
+            self.h["restore"](snap.name)
+        self.assertEqual(patched, (self.root / "current").resolve())
+        (patched / "web/index.html").write_text("corrupt")
+        with self.assertRaisesRegex(RuntimeError, "verification"):
+            self.h["backup"]("manual")
+
+    def test_batch_checks_the_archive_first_then_resumes_without_another_restart(self):
+        calls = []
+        def phone(number, install=False):
+            calls.append(("install" if install else "check", number))
+            if install and calls.count(("install", number)) == 1:
+                raise RuntimeError("offline")
+        def promote(number):
+            calls.append(("server", number))
+            self.h["select"](self.h["release"](number))
+        def git(*args):
+            return "" if args[1] == "status" else "fixture"
+        with patch.dict(self.h["update"].__globals__, run=lambda *_: None, output=git,
+                        iphone_config=lambda: {}, iphone=phone, promote=promote, ready=lambda: None):
+            with self.assertRaisesRegex(RuntimeError, "offline"):
+                self.h["update"]()
+            self.assertEqual(201, self.h["active_build"]())
+            self.h["update"]()
+            self.h["update"](server_only=True)
+        self.assertEqual([("check", 201), ("server", 201), ("install", 201),
+                          ("install", 201)], calls)
+
+    def test_wrong_revision_or_failed_signing_never_stops_the_server(self):
+        def reject(*args, **kwargs):
+            raise RuntimeError("invalid archive")
+        with patch.dict(self.h["update"].__globals__, run=lambda *_: None,
+                        output=lambda *a: "" if a[1] == "status" else "fixture",
+                        iphone_config=lambda: {}, iphone=reject, promote=lambda _: self.fail("promoted")):
+            with self.assertRaisesRegex(RuntimeError, "invalid archive"):
+                self.h["update"]()
+        self.assertEqual(200, self.h["active_build"]())
+
+    def test_iphone_uses_the_exact_paired_device_and_verifies_the_installed_version(self):
+        helper = runpy.run_path(str(ROOT / "tools/release/ios-device.py"))
+        phone = dict(hardwareProperties=dict(deviceType="iPhone", udid="selected"),
+                     connectionProperties=dict(pairingState="paired"), identifier="paired phone")
+        versions, installs = [200, 201, 201, 202], []
+        def device(*args):
+            if args[:2] == ("list", "devices"):
+                return dict(devices=[phone])
+            self.assertIn("paired phone", args)
+            if args[1] == "install":
+                installs.append(args)
+                return {}
+            return dict(apps=[dict(bundleVersion=str(versions.pop(0)), version="0.1.0",
+                                   bundleIdentifier="com.wordperch.app")])
+        with patch.dict(helper["install"].__globals__, device=device):
+            for _ in range(2):
+                helper["install"]("fixture.app", 201, "0.1.0", "selected")
+            with self.assertRaisesRegex(RuntimeError, "downgrade"):
+                helper["install"]("fixture.app", 201, "0.1.0", "selected")
+            with self.assertRaisesRegex(RuntimeError, "paired"):
+                helper["install"]("fixture.app", 201, "0.1.0", "other")
+        self.assertEqual(len(installs), 1)
+
+    def test_new_batch_uses_the_next_number_and_rechecks_main_before_promotion(self):
+        builds, pushes = [], []
+        def build(number):
+            builds.append(number)
+            self.h["stage"](number, "new", self.root / "server", self.root / "web", self.root / "app.apk")
+        tips = iter(["new", "new", "advanced", "new", "new", "new"])
+        def git(*args):
+            return "" if args[1] == "status" else next(tips)
+        with patch.dict(self.h["update"].__globals__, run=lambda *_: None, output=git, build=build,
+                        iphone=lambda *a, **kw: self.fail("phone contacted"), promote=pushes.append):
+            with self.assertRaisesRegex(RuntimeError, "Main advanced"):
+                self.h["update"](server_only=True)
+            self.assertEqual([], pushes)
+            self.h["update"](server_only=True)
+        self.assertEqual([202], builds)
+        self.assertEqual([202], pushes)
+
+    def test_iphone_config_rejects_unsafe_permissions_or_shell_arguments(self):
+        import json
+        f = self.root / "iphone.json"
+        values = dict(mac="user@mac", team="A" * 10, udid="a" * 25)
+        f.write_text(json.dumps(values))
+        f.chmod(0o644)
+        with self.assertRaisesRegex(RuntimeError, "private"):
+            self.h["iphone_config"]()
+        f.chmod(0o600)
+        self.assertEqual(values, self.h["iphone_config"]())
+        for name in values:
+            f.write_text(json.dumps({**values, name: "-o invalid"}))
+            with self.assertRaisesRegex(RuntimeError, "Invalid"):
+                self.h["iphone_config"]()
+
+    def test_failed_reconnection_checks_before_retrying_an_install(self):
+        helper = runpy.run_path(str(ROOT / "tools/release/ios-device.py"))
+        installs = []
+        def device(*args):
+            if args[:2] == ("list", "devices"):
+                return {"devices": [dict(hardwareProperties=dict(deviceType="iPhone", udid="selected"),
+                     connectionProperties=dict(pairingState="paired"), identifier="phone")]}
+            if args[1] == "install":
+                installs.append(args)
+                raise RuntimeError("disconnected")
+            return dict(apps=[dict(bundleVersion="201" if installs else "200", version="0.1.0",
+                                   bundleIdentifier="com.wordperch.app")])
+        with patch.dict(helper["install"].__globals__, device=device):
+            with self.assertRaisesRegex(RuntimeError, "disconnected"):
+                helper["install"]("fixture.app", 201, "0.1.0", "selected")
+            helper["install"]("fixture.app", 201, "0.1.0", "selected")
+        self.assertEqual(1, len(installs))
+
+    def test_running_signing_job_is_rejoined_and_failed_build_is_preserved(self):
+        import plistlib
+        from subprocess import CompletedProcess
+        from unittest.mock import Mock
+        helper = runpy.run_path(str(ROOT / "tools/release/ios-device.py"))
+        src = self.root / "WordPerchReleases" / "fixture-201"
+        src.mkdir(parents=True)
+        (src / "build.plist").write_bytes(plistlib.dumps({"Label": "com.wordperch.localarchive.201.123"}))
+        result = src / "build.exit"
+        checked = Mock()
+        with patch.object(Path, "home", return_value=self.root), \
+                patch("subprocess.run", return_value=CompletedProcess([], 0, stdout=b"state = running")), \
+                patch("time.sleep", side_effect=lambda _: result.write_text("0")), \
+                patch.dict(helper["main"].__globals__, verify_app=checked):
+            helper["main"]("check", "fixture", 201, "0.1.0", {})
+            checked.assert_called_once()
+            result.write_text("1")
+            with self.assertRaises(SystemExit) as stop:
+                helper["main"]("check", "fixture", 201, "0.1.0", {})
+            self.assertEqual(42, stop.exception.code)
+            self.assertEqual("1", next(src.parent.glob("fixture-201.failed-*/build.exit")).read_text())
+
+    def test_ready_rejects_stale_browser_assets_even_when_health_is_green(self):
+        from io import BytesIO
+        from unittest.mock import Mock
+        def reply(url, **kwargs):
+            response = BytesIO(b"stale browser" if url.endswith("/reader/") else b"ready")
+            response.status = 200
+            return response
+        opener = Mock(open=reply)
+        with patch.dict(self.h["ready"].__globals__, build_opener=lambda *_: opener):
+            with self.assertRaisesRegex(RuntimeError, "Served bytes differ"):
+                self.h["ready"]()
+
+    def test_maintenance_changes_skip_a_deployment_but_runtime_deletions_count(self):
+        fn = self.h["maintenance_only"]
+        files = ["docs/notes.md", "tools/release/household", "tools/release/ios-device.py"]
+        with patch.dict(fn.__globals__, output=lambda *_: "\n".join(files)):
+            self.assertTrue(fn("a" * 40, "b" * 40))
+            files.append("ui/screens/src/commonMain/Old.kt")
+            self.assertFalse(fn("a" * 40, "b" * 40))
+
+    def test_phone_only_retry_archives_the_active_commit_after_checkout_changes(self):
+        from subprocess import CompletedProcess
+        sha = "a" * 40
+        self.h["stage"](202, sha, self.root / "server", self.root / "web", self.root / "app.apk")
+        self.h["select"](self.h["release"](202))
+        config = dict(mac="tester@mac", team="X" * 10, udid="a" * 24)
+        built = []
+        def capture(*args, **opts):
+            built.append(opts["env"]["WORDPERCH_ARCHIVE_COMMIT"])
+        with patch.dict(self.h["iphone"].__globals__, run=capture, output=lambda *_: "0.1.0",
+                        iphone_config=lambda: config), patch("subprocess.run", side_effect=[
+                            CompletedProcess([], code) for code in (42, 0, 0)]):
+            self.h["iphone"](202, install=True)
+        self.assertEqual([sha], built)
