@@ -9,10 +9,12 @@ The Playground has separate data and a separate port. A Git push never changes t
 Batch finished changes on the configured Linux host. Use a clean checkout of the tested `origin/main` commit. With the one-time setup below, run this command from the repository root.
 
 ```sh
-./tools/release/household update
+./tools/release/household update --wait
 ```
 
-For long builds or an SSH session, use `./tools/release/household update --background`. This runs the same batch as a transient systemd user service. It survives closing the terminal and prints the path to a private log. Use the host's existing startup-without-login configuration for a full logout. A reboot still requires checking status and resuming. The worker verifies the requested commit again after it acquires the maintenance lock. Keep the checkout on that revision until it finishes.
+Use `--wait` to start a transient systemd user service, wait for its exit and check the private log for completion. A real update then runs `status --iphone` automatically. A server-only update uses plain `status`. A failed worker, incomplete log or failed status check returns a nonzero exit code. To test the same path without a deployment or a device connection, use `./tools/release/household update --wait --dry-run`. Plain `update` runs in the current terminal.
+
+Use `./tools/release/household update --background` to return as soon as the service starts. Both service modes print a private log path and keep the worker running if you close the terminal. Use the host's existing startup-without-login configuration for a full logout. A reboot still requires checking status and resuming. The worker verifies the requested commit again after it acquires the maintenance lock. Keep the checkout on that revision until it finishes.
 
 Starting a background job confirms only that systemd accepted it. Follow the printed log and wait for **Household update verified.** Then run `./tools/release/household status --iphone`. If the log stops early, check `systemctl --user is-active wordperch-household-update` before retrying. The service exits after one batch and never schedules future deployments. To test just the background path, use `update --background --dry-run` and look for **Dry run complete.** Add `--server-only` to omit the phone.
 

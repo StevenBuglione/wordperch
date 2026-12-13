@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -237,6 +237,41 @@ esac
             self.assertNotIn("--dry-run", command)
             self.assertNotIn("--server-only", command)
             self.assertEqual(2, len(list(self.root.glob("update-*.log"))))
+
+    def test_wait_checks_worker_completion_then_only_the_requested_targets(self):
+        fn = self.h["background_update"]
+        script = ROOT / "tools/release/household"
+
+        def git(*args):
+            return "" if args[1] == "status" else "c" * 40
+
+        def execute(*args):
+            if args[0] == script:
+                return
+            self.assertIn("--wait", args)
+            self.assertNotIn("--wait", args[args.index(script):])
+            path = next(a.split("append:", 1)[1] for a in args if str(a).startswith("--property=StandardOutput="))
+            Path(path).write_text("private messages\n" + marker + "\n")
+
+        check = Mock(side_effect=execute)
+        with patch.dict(fn.__globals__, output=git, run=check), patch("builtins.print") as notice:
+            for server_only, flags in ((True, ()), (False, ("--iphone",))):
+                marker = "Household update verified."
+                check.reset_mock()
+                fn(server_only, False, wait=True)
+                self.assertEqual(2, check.call_count)
+                check.assert_called_with(script, "status", *flags)
+            marker = "Would keep build 204.\nDry run complete."
+            check.reset_mock()
+            fn(False, True, wait=True)
+            check.assert_called_once()
+            notice.assert_any_call("Would keep build 204.")
+            self.assertNotIn("private messages", str(notice.call_args_list))
+            for marker in ("", "Dry run complete.", "Household update verified.\nFailure"):
+                check.reset_mock()
+                with self.assertRaisesRegex(RuntimeError, "Incomplete update"):
+                    fn(False, False, wait=True)
+                check.assert_called_once()
 
     def test_background_batch_refuses_dirty_or_changed_checkout(self):
         fn = self.h["background_update"]
