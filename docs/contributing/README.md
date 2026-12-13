@@ -19,8 +19,14 @@ One [Gradle build](../../settings.gradle.kts) connects the clients and server. F
 | A plugin or its runtime | [Plugin API](../../plugins/api), [Open Library example](../../plugins/open-library), [host](../../services/plugin-host) |
 | AI or optional personal accounts | [Implementation and safety checks](../v2.0/intelligence/implementation.md), [JVM contracts](../../shared/intelligence) and [connector](../../apps/connector) |
 | Launcher artwork | [App icon masters and exports](../../design/brand) |
-| Fixtures, install or recovery checks | [Synthetic fixtures](../../tests/fixtures), [integration tests](../../tests/integration), [operator commands](../../ops) and [deployment](../../deploy) |
+| Fixtures, install or recovery checks | [Synthetic fixtures](../../tests/fixtures), [integration tests](../../tests/integration), [verification commands](../../tools/verify) and [deployment](../../deploy) |
 | Build conventions and dependency versions | [Build logic](../../build-logic/src/main/kotlin), [version catalog](../../gradle/libs.versions.toml) |
+
+### Repository root
+
+Keep the root for project documentation, tool configuration and commands that run from a fresh checkout. Gradle owns the wrapper, build scripts, lockfiles and `kotlin-js-store/`. Docker Compose starts from [compose.yaml](../../compose.yaml). Put optional overrides in [deploy/](../../deploy), developer commands in [tools/](../../tools) and longer guides in [docs/](..).
+
+Local `.dev-stack*` directories hold sample or private Playground state. The default `books/` mount and the server’s `data/` directory can contain personal reading data. Leave these out of Git and preserve them when cleaning build output.
 
 ### Run a sample library
 
@@ -49,14 +55,14 @@ GitHub Actions is disabled. Run the applicable checks locally from the repositor
 | Scope | Command |
 | --- | --- |
 | Kotlin build and tests, including Android | `./gradlew check` |
-| Shared reading vectors on JVM and Wasm | `./ops/verify fixture-parity` |
+| Shared reading vectors on JVM and Wasm | `./tools/verify fixture-parity` |
 | Reader and UI | `./gradlew :shared:client:desktopTest :ui:kit:desktopTest :ui:screens:desktopTest` |
 | Browser bundle | `./gradlew :apps:web-kmp:verifyWebDistribution` |
 | Server and connector | `./gradlew :services:server:test :apps:connector:test` |
 | Reading fixtures and repository checks | `python3 -m unittest discover -s tests/integration` |
-| End-to-end household and browser | `./ops/verify household` after the sample build, with Docker, Python Playwright and Chromium available |
+| End-to-end household and browser | `./tools/verify household` after the sample build, with Docker, Python Playwright and Chromium available |
 | Backup and restore | Run `python3 -I tests/integration/database_backup.py` after `:services:server:installDist`. See [recovery procedures](../v2.0/WP-10-OPERATIONS.md). |
 
-For the household test, install Playwright in a Python virtual environment. Set `CHROME_BIN` to a Chromium executable or run `python -m playwright install chromium` in that environment. The test uses its own server and books. Use `./ops/verify household --private-ca --subpath` for the private TLS fixture or `./ops/verify household --same-origin-replacement` to exercise recovery after replacing the upstream server. For image tests, see [installation checks](../../deploy/README.md#reproduce-the-local-development-evidence).
+For the household test, install Playwright in a Python virtual environment. Set `CHROME_BIN` to a Chromium executable or run `python -m playwright install chromium` in that environment. The test uses its own server and books. Use `./tools/verify household --private-ca --subpath` for the private TLS fixture or `./tools/verify household --same-origin-replacement` to exercise recovery after replacing the upstream server. For image tests, see [installation checks](../../deploy/README.md#reproduce-the-local-development-evidence).
 
 Record what ran, including the build, transport and device for user-facing changes. See [current scope](../v2.0/IMPLEMENTATION_STATUS.md) and [agent publishing instructions](../../AGENTS.md#finish-and-publish-completed-work).

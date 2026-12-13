@@ -24,7 +24,7 @@ The only supported web client is [`apps/web-kmp`](apps/web-kmp), built with Kotl
 - Implement shared screens in `ui/screens`, reusable controls in `ui/kit`, design tokens in `ui/tokens` and client behavior in `shared/client`. The browser, Android phone/tablet/TV and iPhone/iPad share the Compose UI. Keep browser integration in the Wasm source sets and web host.
 - Use `ui/catalog` for the desktop Playground and screenshot review. Verify browser-specific behavior in the production Wasm build as well.
 - Keep reading and study rules in `shared/core`. The Kotlin server in `services/server` owns durable state. Keep previously applied database migrations intact so existing libraries can upgrade. Keep prior applications, gateways and their build tooling in Git history.
-- Put original test inputs in `tests/fixtures` and end-to-end checks in `tests/integration`. Run `./ops/verify fixture-parity` when reading positions or coverage change.
+- Put original test inputs in `tests/fixtures` and end-to-end checks in `tests/integration`. Run `./tools/verify fixture-parity` when reading positions or coverage change.
 - Build and check the browser distribution with `./gradlew :apps:web-kmp:verifyWebDistribution`. Use `tools/dev/gradlew` on the NixOS workstation. For shared UI changes run `:ui:kit:desktopTest`, `:ui:screens:desktopTest` and the relevant [Playground checks](docs/tv-redesign/ux-lockdown-handoff.md).
 
 See [the contributor guide](docs/contributing/README.md#wordperch-20) for the production output, local server and other platform checks.

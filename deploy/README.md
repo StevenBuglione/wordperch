@@ -4,7 +4,7 @@ This checkout builds a development image with the browser owner-setup page. See 
 
 ## Start and claim
 
-From the repository root with Docker Engine and Compose v2 available:
+Run these commands from the repository root with Docker Engine and Compose v2. Compose reads [the base configuration](../compose.yaml) by default. Optional overrides live in this directory. Pass the base file first so relative paths resolve from the repository root.
 
 ```sh
 docker compose up --build -d --wait
@@ -42,10 +42,10 @@ The mounted trust bundle applies to WordPerch's Kavita client and replaces that 
 
 A reverse proxy needs to preserve the configured base path and provide trusted HTTPS. Set `WORDPERCH_PUBLIC_ORIGIN` to the browser's exact HTTPS origin without a path. Optionally set `WORDPERCH_BASE_PATH=/wordperch` and forward that path to WordPerch unchanged. Recreate WordPerch after changing either value.
 
-An existing private Tailscale Serve configuration can proxy host loopback. The optional `compose.tailnet.yaml` uses a distinct node in the WordPerch container's network namespace and maps port 443 to the core server. Render it with:
+An existing private Tailscale Serve configuration can proxy host loopback. The optional [Tailscale override](compose.tailnet.yaml) uses a distinct node in the WordPerch container's network namespace and maps port 443 to the core server. Render it with:
 
 ```sh
-docker compose -f compose.yaml -f compose.tailnet.yaml config
+docker compose -f compose.yaml -f deploy/compose.tailnet.yaml config
 ```
 
 For that mode, enroll the sidecar in an operator-authorized tailnet, enable tailnet HTTPS, set the resulting HTTPS origin and check reachability from a second enrolled device. Sidecar and real second-device acceptance are still open. The core needs neither Tailscale nor model access for local recovery. [Tailscale container parameters](https://tailscale.com/docs/features/containers/docker/docker-params) · [Tailnet HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates)
@@ -78,8 +78,8 @@ Use Docker Compose, Node.js with built-in fetch and Python 3. Run from the repos
 
 ```sh
 docker compose -p wordperch-v2-build build wordperch
-./ops/verify install --library external --ingress loopback
-./ops/verify install --library managed --ingress loopback
+./tools/verify install --library external --ingress loopback
+./tools/verify install --library managed --ingress loopback
 ```
 
 The external case checks recovery without Kavita. Set `WORDPERCH_TEST_EXTERNAL_STOCK=1` to add a separate stock Kavita instance. The managed case verifies two readers with different library grants, EPUB checksums and saved positions. Add `WORDPERCH_TEST_MANAGED_RESTORE=1` to restore the Kavita configuration to a new volume and verify both readers again. Use `--ingress private-https` with OpenSSL to run through a disposable TLS proxy.

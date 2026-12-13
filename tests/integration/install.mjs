@@ -6,7 +6,7 @@ import https from 'node:https'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 
 const flags = process.argv.slice(2)
 assert.equal(flags.length, 4, 'Use --library external|managed --ingress loopback|private-https')
@@ -18,9 +18,6 @@ assert.ok(['loopback', 'private-https'].includes(ingress), 'A second enrolled de
 
 const project = 'wpfixture-' + randomBytes(6).toString('hex')
 const directory = mkdtempSync(join(tmpdir(), 'wordperch-compose-'))
-const bundle = process.env.WORDPERCH_TEST_BUNDLE_DIR
-const composeFile = bundle ? resolve(bundle, 'compose.yaml') : 'compose.yaml'
-const bundledImage = bundle ? JSON.parse(readFileSync(resolve(bundle, 'manifest.json'), 'utf8')).image : undefined
 const externalStock = library === 'external' && process.env.WORDPERCH_TEST_EXTERNAL_STOCK === '1'
 const testReading = library === 'managed' || externalStock
 const restoreManaged = process.env.WORDPERCH_TEST_MANAGED_RESTORE === '1'
@@ -46,7 +43,7 @@ const origin = privateHttps ? `https://127.0.0.1:${httpsPort}` : loopback
 const base = library === 'managed' ? '/private' : ''
 const composeEnv = {
   ...process.env,
-  WORDPERCH_IMAGE: bundledImage ?? process.env.WORDPERCH_IMAGE ?? 'wordperch:v2-development',
+  WORDPERCH_IMAGE: process.env.WORDPERCH_IMAGE ?? 'wordperch:v2-development',
   WORDPERCH_ALLOW_READER_ADMISSION: 'false',
   COMPOSE_PROFILES: '',
   WORDPERCH_HOST_PORT: String(port),
@@ -63,7 +60,7 @@ let restoreOverlay
 function compose(...args) {
   const profile = library === 'managed' ? ['--profile', 'kavita'] : []
   const overlay = restoreOverlay ? ['-f', restoreOverlay] : []
-  const result = spawnSync('docker', ['compose', '--env-file', '/dev/null', '-f', composeFile, ...overlay, '-p', project, ...profile, ...args],
+  const result = spawnSync('docker', ['compose', '--env-file', '/dev/null', '-f', 'compose.yaml', ...overlay, '-p', project, ...profile, ...args],
     {env: composeEnv, encoding: 'utf8', timeout: 180_000})
   if (result.status !== 0) throw new Error(`Compose ${args[0]} failed: ${result.error ?? result.stderr}`)
   return result.stdout.trim()
@@ -181,7 +178,7 @@ try {
   compose('config', '--quiet')
   started = true
   try {
-    compose('up', '--no-build', ...(bundle ? ['--pull', 'never'] : []), '-d', '--wait', '--wait-timeout', '80')
+    compose('up', '--no-build', '-d', '--wait', '--wait-timeout', '80')
   } catch (error) {
     console.error(compose('logs', '--no-color', '--tail=25', 'wordperch'))
     throw error
