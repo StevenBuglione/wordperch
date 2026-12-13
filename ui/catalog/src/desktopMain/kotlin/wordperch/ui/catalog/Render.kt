@@ -526,6 +526,20 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             check(server.log.count { it.endsWith("intelligence/run") } == if ("Send for approval" in shot.clicks) 2 else 1)
             check(server.log.count { it.endsWith("intelligence/save") } == if (shot.key == "highlight-saved") 1 else 0)
         }
+        if (shot.key == "sign-in" && !model.isTv) {
+            fun field(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().fetchSemanticsNode().boundsInRoot
+            val title = field("Sign in to your library")
+            val change = field("Change")
+            val username = field("Username")
+            val password = field("Password")
+            val submit = field("Sign in")
+            check(listOf(title, change, username, password, submit).all { it.width > 0 && it.height > 0 && it.bottom <= size.height })
+            check(change.top >= title.bottom && password.top >= username.bottom && submit.top >= password.bottom)
+            if (size.height < 540) {
+                val invitation = field("I have an invitation code")
+                check(change.right < username.left && invitation.left < username.left && invitation.top >= change.bottom)
+            }
+        }
         if (shot.key == "explain" && model.isTv)
             onAllNodes(androidx.compose.ui.test.hasText("My computer")).onFirst().assertDoesNotExist()
         if (shot.key == "compare-pick") onAllNodes(androidx.compose.ui.test.hasText("Compare with Gemma 3")).onFirst().assertExists()
