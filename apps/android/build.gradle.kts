@@ -14,7 +14,7 @@ android {
         applicationId = "com.wordperch.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 200
+        versionCode = providers.gradleProperty("wordperchBuild").orNull?.toInt() ?: 200
         versionName = "2.0.0"
     }
     buildFeatures { compose = true; buildConfig = true }
@@ -24,6 +24,14 @@ android {
         release {
             manifestPlaceholders["cleartext"] = "false"
             isMinifyEnabled = false
+        }
+        // Private in-place upgrades for a TV originally paired with this workstation's debug build.
+        // The store build remains separate and HTTPS-only. Never distribute this variant publicly.
+        create("household") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            signingConfig = signingConfigs.getByName("debug")
+            isDebuggable = false
         }
     }
     compileOptions {
