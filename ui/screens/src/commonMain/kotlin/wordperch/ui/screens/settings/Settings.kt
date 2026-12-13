@@ -40,6 +40,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -221,6 +222,11 @@ fun SettingsScreen(model: AppModel) {
     val tvSession = model.session as? Session.Display
     val scope = rememberCoroutineScope()
     val ui = remember(client, model.session, model.server) { SettingsUi() }
+    // Moving between the phone and split layouts must not tear down an active
+    // account flow or lose an action receipt. A new reader gets a new instance.
+    val intelligence = remember(model, ui) {
+        movableContentOf { IntelligenceSettings(model, ui) }
+    }
     val server = remember(client) {
         ServerSide(client, tvSession != null, scope) { prefs ->
             // Alerts follow the account's notification choices: this device re-reads them and tells the server again.
@@ -335,7 +341,7 @@ fun SettingsScreen(model: AppModel) {
             }
         })
         add(Category("Intelligence", WpIcons.sparkles, if (tvSession != null) "On this server" else "Models and privacy") {
-            IntelligenceSettings(model, ui)
+            intelligence()
         })
         add(Category("Voice and Ask", WpIcons.mic, null) {
             var rate by remember { mutableStateOf(store.get("listen.rate")?.toFloatOrNull()?.takeIf { it in listenRates } ?: 1.0f) }

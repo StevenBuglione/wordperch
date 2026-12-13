@@ -173,6 +173,16 @@ class WordPerchClient(
             mutation(); contentType(ContentType.Application.Json); setBody(grant)
         }.ok()
 
+    internal suspend fun undoVoiceBookmark(bookId: String, grant: VoiceBookmarkGrant) {
+        val response = http.post("api/v2/books/$bookId/intelligence/bookmark/undo") {
+            mutation(); contentType(ContentType.Application.Json); setBody(grant)
+        }
+        if (response.status.value != 204) {
+            response.ok<Unit>()
+            throw ApiException(response.status.value, "undo_unconfirmed")
+        }
+    }
+
     internal suspend fun cancelVoiceBookmark(bookId: String, grant: VoiceBookmarkGrant) {
         http.post("api/v2/books/$bookId/intelligence/bookmark/cancel") {
             mutation(); contentType(ContentType.Application.Json); setBody(grant)

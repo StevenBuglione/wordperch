@@ -57,6 +57,67 @@ class VoiceBookmarkTurnTest {
         }
     }
 
+    @Test fun manualRecoveryAfterTeardownIsSilentAndUndoCannotReplay() = runTest {
+        withContext(Dispatchers.Default) {
+            for (scenario in listOf("recovered", "wrong", "expired", "lost undo", "unexpected acknowledgment")) {
+                lateinit var turn: VoiceBookmarkTurn
+                val paths = mutableListOf<String>()
+                val http = HttpClient(MockEngine { req ->
+                    val path = req.url.encodedPath.substringAfterLast('/')
+                    paths += path
+                    if (path != "prepare") assertEquals(Json.encodeToString(ticket), req.body.toByteArray().decodeToString())
+                    val headers = headersOf(HttpHeaders.ContentType, "application/json")
+                    when (path) {
+                        "prepare" -> respond(Json.encodeToString(ticket), headers = headers)
+                        "commit" -> respond(Json.encodeToString(mark), headers = headers)
+                        "cancel" -> respond("", HttpStatusCode.NoContent)
+                        "receipt" -> {
+                            if (paths.count { it == "receipt" } == 1) throw Error("Receipt lost")
+                            assertFalse(turn.checkSaved())
+                            if (scenario == "expired") respond("{}", HttpStatusCode.Conflict, headers)
+                            else respond(Json.encodeToString(if (scenario == "wrong") mark.copy(offset = 999) else mark), headers = headers)
+                        }
+                        "undo" -> {
+                            assertFalse(turn.undo())
+                            if (scenario == "lost undo") throw Error("Receipt lost")
+                            respond("", if (scenario == "unexpected acknowledgment") HttpStatusCode.OK else HttpStatusCode.NoContent)
+                        }
+                        else -> fail("Unexpected request")
+                    }
+                })
+                try {
+                    turn = VoiceBookmarkTurn(WordPerchClient("https://example.test", engine = http), "alice", "book", place)
+                    assertTrue(turn.prepare())
+                    assertFalse(turn.checkSaved())
+                    assertFalse(turn.undo())
+                    assertTrue(runCatching { turn.save(command) }.isFailure)
+                    assertEquals(VoiceBookmarkTurn.Receipt.UNCONFIRMED, turn.receipt)
+                    assertFalse(turn.undo())
+                    val ok = scenario !in listOf("wrong", "expired")
+                    assertEquals(ok, runCatching { turn.checkSaved() }.getOrDefault(false))
+                    assertFalse(turn.acceptsReply("Bookmark saved."))
+                    assertFalse(turn.checkSaved())
+                    assertFalse(turn.prepare())
+                    assertFalse(turn.save(command))
+                    assertEquals(listOf("prepare", "commit", "receipt", "cancel", "receipt"), paths)
+                    if (ok) {
+                        assertEquals(VoiceBookmarkTurn.Receipt.VERIFIED, turn.receipt)
+                        val removed = runCatching { turn.undo() }
+                        if (scenario == "recovered") {
+                            assertTrue(removed.getOrThrow())
+                            assertEquals(VoiceBookmarkTurn.Receipt.REMOVED, turn.receipt)
+                        } else {
+                            assertTrue(removed.isFailure)
+                            assertEquals(VoiceBookmarkTurn.Receipt.REMOVAL_UNKNOWN, turn.receipt)
+                        }
+                    } else assertEquals(VoiceBookmarkTurn.Receipt.UNAVAILABLE, turn.receipt)
+                    assertFalse(turn.undo())
+                    assertEquals(if (ok) 1 else 0, paths.count { it == "undo" })
+                } finally { http.close() }
+            }
+        }
+    }
+
     @Test fun onlyOneVerifiedReadbackCanPermitPlayback() = runTest {
         // MockEngine dispatches on a real clock. A virtual-time timeout can skip
         // directly to expiry before the simulated cancellation even reaches it.
@@ -117,13 +178,14 @@ class VoiceBookmarkTurnTest {
             assertFalse(turn.save(command))
             assertFalse(turn.acceptsReply("Your place is not saved."))
             assertEquals(verified, turn.acceptsReply("Your place is saved."))
+            assertFalse(turn.undo())
             turn.stop()
             turn.cancelPending()
             assertFalse(turn.acceptsReply("Bookmark saved."))
             assertEquals(when (scenario) {
                 "mismatch" -> listOf("prepare")
                 "stop", "negated" -> listOf("prepare", "cancel")
-                "denied", "interrupt" -> listOf("prepare", "commit", "cancel")
+                "denied", "interrupt", "wrong place" -> listOf("prepare", "commit", "cancel")
                 "ok", "lost", "fetch" -> listOf("prepare", "commit", "receipt")
                 else -> listOf("prepare", "commit", "receipt", "cancel")
             }, requests, scenario)

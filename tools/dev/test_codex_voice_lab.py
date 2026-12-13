@@ -8,6 +8,20 @@ import unittest
 lab = runpy.run_path(str(Path(__file__).with_name("codex_voice_lab.py")))
 
 
+class OfflineRecovery(unittest.TestCase):
+    def test_injected_failures_and_automated_undo_are_offline_only(self):
+        for mode, options in [
+            ("mic", dict(recovery=True)),
+            ("sample", dict(recovery=True, lost_undo=True)),
+            ("offline", dict(recovery=True, interactive=True)),
+            ("offline", dict(lost_undo=True)),
+            ("offline", dict(recovery=True, interrupt=True)),
+        ]:
+            with self.subTest(mode=mode, options=options):
+                with self.assertRaisesRegex(RuntimeError, "isolated peer|recovery fixture"):
+                    lab["run"](mode, None, **options)
+
+
 class VoiceAccounts(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.dict(lab["Client"].login.__globals__, {"report": Mock()}))

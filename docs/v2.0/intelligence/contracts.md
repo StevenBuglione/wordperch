@@ -195,7 +195,7 @@ Run submits the operation and preparation IDs and the user's disclosure decision
 
 ### Voice bookmark in the private preview
 
-The [Kotlin voice trial](provider-lab.md#live-kotlin-voice-preview) uses four reader-only POST operations under `books/{id}/intelligence/bookmark`. They require the WordPerch session and a trusted origin. They return 404 on a normal installation. There is no display route. The private launcher sets `WORDPERCH_VOICE_TRIAL=1` on a disposable loopback server without an external origin. Leave the flag unset everywhere else.
+The [Kotlin voice trial](provider-lab.md#live-kotlin-voice-preview) uses five reader-only POST operations under `books/{id}/intelligence/bookmark`. They require the WordPerch session and a trusted origin. They return 404 on a normal installation. There is no display route. The private launcher sets `WORDPERCH_VOICE_TRIAL=1` on a disposable loopback server without an external origin. Leave the flag unset everywhere else.
 
 | Operation | Input | Effect |
 | --- | --- | --- |
@@ -203,6 +203,9 @@ The [Kotlin voice trial](provider-lab.md#live-kotlin-voice-preview) uses four re
 | `commit` | Operation ID | Recheck authority, policy revision, edition, server lifetime and expected empty state. Save the first position in the sample EPUB and its receipt in one transaction. A duplicate with a matching live receipt returns the original bookmark. |
 | `receipt` | Operation ID | Read an existing result for the original reader session for up to two minutes. An interrupted client can recover a save even after a process restart. A pending grant can never cause a write through this operation. |
 | `cancel` | Operation ID | Remove a pending permission. A completed bookmark survives cancellation. |
+| `undo` | Operation ID | Recheck the completed receipt in the original reader session and remove only its exact bookmark. Both checks and removal share one transaction. A late commit cannot recreate the bookmark. |
+
+After voice closes, **Check bookmark** reads the same receipt on demand. Only an exact match can unlock **Undo bookmark**. A recovered receipt cannot authorize audio. The UI stops offering these actions two minutes after the original save attempt at the latest. The server independently enforces receipt expiry, book access, edition, position, privacy revision and session. An unconfirmed removal stays unconfirmed. The client never repeats it automatically.
 
 The authenticated client keeps the grant out of the audio channel. It requests a read-only receipt even after an uncertain commit response and checks its ID, book, position and excerpt before asking for speech. The media transport has no bookmark endpoint or credentials. These checks establish the recorded action independently of any spoken claim. This narrow operation grants no general tool access.
 

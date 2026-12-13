@@ -346,7 +346,7 @@ def verify(wp, reader, book):
 def verify_rollback(wp, reader, book):
     verify(wp, reader, book)
     saved = wp.request("books/" + book + "/bookmarks", session=reader)[0]["bookmarks"]
-    for action in ("prepare", "commit", "receipt", "cancel"):
+    for action in ("prepare", "commit", "receipt", "cancel", "undo"):
         body = {"readerId":"disabled"} if action == "prepare" else {"operationId":saved[0]["id"]}
         wp.request(f"books/{book}/intelligence/bookmark/{action}", body=body, session=reader, status=404)
     require(saved == wp.request("books/" + book + "/bookmarks", session=reader)[0]["bookmarks"],
@@ -366,7 +366,7 @@ def press(page, label):
     page.get_by_role("button", name=label, exact=True).click(force=True, timeout=4500)
 
 
-def exercise(page, fixture, client, mode, capture, interactive, *, ambiguous=False, interrupt=False):
+def exercise(page, fixture, client, mode, capture, interactive, *, ambiguous=False, interrupt=False, lost_receipt=False):
     offline = mode == "offline"
     if not interactive:
         press(page, "Try sample")
@@ -430,6 +430,11 @@ def exercise(page, fixture, client, mode, capture, interactive, *, ambiguous=Fal
     page.evaluate("wpVoice.event('bookmark')")
     if offline:
         page.evaluate("wpVoice.event('bookmark')")  # duplicate delivery cannot create another write
+    if lost_receipt:
+        page.wait_for_function("wpVoice.phase === 'closed'", timeout=6000)
+        require(not page.evaluate("wpVoice.played || wpVoice.offer"), "Receipt loss left voice active")
+        verify(*fixture)
+        return
     wait(page, "wpVoice.phase === 'saved'")
     verify(*fixture)
     if not page.evaluate("wpVoice.spoken"):
@@ -574,18 +579,78 @@ def exercise(page, fixture, client, mode, capture, interactive, *, ambiguous=Fal
     capture("saved")
 
 
-def run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, silent=False):
-    from playwright.sync_api import Error, sync_playwright
+def check_recovery(page, fixture, endpoint, actions, capture, lost_undo):
+    """The sample has ended. Neither checking nor undoing can authorize a media turn."""
+    wp, reader, book = fixture
+    page.get_by_role("button", name="Check bookmark").wait_for(timeout=4500)
+    require(not page.get_by_role("button", name="Undo bookmark").count(), "Undo offered before verification")
+    capture("check")
+    page.route(endpoint + "receipt", lambda r: r.abort(), times=1)
+    press(page, "Check bookmark")
+    page.get_by_text("Couldn’t reach the server.", exact=False).wait_for(timeout=4500)
+    capture("check-offline")
+    # A second tap at the same position must not become an unintended Undo.
+    check = page.get_by_role("button", name="Check bookmark", exact=True).bounding_box(timeout=2500)
+    press(page, "Check bookmark")
+    page.get_by_text("Bookmark verified in The Lantern", exact=True).wait_for(timeout=4500)
+    page.wait_for_timeout(110)
+    page.mouse.click(check["x"] + check["width"] / 2, check["y"] + check["height"] / 2)
+    page.wait_for_timeout(450)
+    require("undo" not in actions, "A second tap on Check bookmark undid the verified save")
+    page.wait_for_timeout(250)
+    require(page.get_by_role("button", name="Undo bookmark", exact=True).is_enabled(),
+            "Undo never became available after recovery")
+    verify(*fixture)
+    require(actions == ["prepare", "commit", "receipt", "cancel", "receipt", "receipt"],
+            "Recovery repeated a write or used a different action")
+    require(not page.get_by_role("button", name="Check bookmark").count(), "Verified save still offers recovery")
+    for width, height in [(402, 874), (320, 568), (1194, 834), (1440, 900), (874, 402)]:
+        page.set_viewport_size(dict(width=width, height=height))
+        page.wait_for_timeout(400)
+        capture("verified-" + str(width))
+        for label in ("Undo bookmark", "Back to Home"):
+            box = page.get_by_role("button", name=label, exact=True).bounding_box(timeout=3000)
+            require(box and box["x"] >= 0 and box["x"] + box["width"] <= width+1 and
+                    box["height"] >= 44 and box["width"] >= 188,
+                    "Action out of bounds at %d" % width)
+    page.set_viewport_size(dict(width=402, height=874))
+    page.wait_for_timeout(450)
+    if lost_undo:
+        def drop_removal(route):
+            response = route.fetch(max_redirects=0, max_retries=0)
+            require(response.status == 204, "Expected a completed removal")
+            response.dispose()
+            route.abort()
+        page.route(endpoint + "undo", drop_removal, times=1)
+    press(page, "Undo bookmark")
+    label = "Removal unconfirmed" if lost_undo else "Bookmark removed"
+    page.get_by_text(label, exact=True).wait_for(timeout=4500)
+    capture("removal")
+    require(not page.get_by_role("button", name="Undo bookmark").count(), "Removal offered twice")
+    page.evaluate("wpVoice.event('bookmark'); wpVoice.event('complete')")
+    page.wait_for_timeout(350)
+    require(actions[6:] == ["undo"] and not wp.request("books/" + book + "/bookmarks", session=reader)[0]["bookmarks"],
+            "Unexpected write or bookmark after undo")
+    require(page.evaluate("wpVoice.phase==='closed' && !wpVoice.offer && !wpVoice.played"),
+            "Receipt review restarted voice or played audio")
+    report("Verified read-only recovery, a single scoped undo and no late speech or write.")
+
+
+def run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, silent=False, recovery=False, lost_undo=False):
+    require(not lost_undo or recovery, "Lost undo needs a recovery fixture")
+    require(not recovery or mode == "offline" and not (interactive or ambiguous or interrupt or silent),
+            "Recovery fixtures require an isolated peer")
     require(not silent or mode == "offline" and not (ambiguous or interrupt or interactive),
             "Screen-only fixtures require an isolated peer")
     require(not (ambiguous or interrupt) or mode == "offline", "Reply fixtures require an offline peer")
     require(not (ambiguous and interrupt), "Use one reply scenario at a time")
-    full = mode == "offline" and not ambiguous and not interrupt and not silent
+    from playwright.sync_api import Error, sync_playwright
+    full = mode == "offline" and not ambiguous and not interrupt and not silent and not recovery
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     os.umask(0o077)
     if output:
         output.mkdir(mode=0o700, parents=True, exist_ok=True)
-    rollback = verify_rollback if mode == "offline" and not ambiguous else None
+    rollback = verify_rollback if mode == "offline" and not ambiguous and not recovery else None
     with tempfile.TemporaryDirectory() as work, library(voice=True, after_disable=rollback) as fixture, sync_playwright() as pw:
         wp, reader, book = fixture
         samples = None
@@ -705,6 +770,7 @@ def run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, si
                     "Late completion or unexpected audio after exit")
 
         client = Client(online=mode != "offline")
+        check_after_shutdown = False
         try:
             client.initialize()
             if full and output:
@@ -765,6 +831,12 @@ def run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, si
                 page.wait_for_timeout(300)
                 require(moving() and actions == ["prepare"], "Motion change restarted voice or lost the request")
                 report("Verified live motion preference changes without restarting the turn.")
+                for width, height in [(1194, 834), (402, 874)]:
+                    page.set_viewport_size(dict(width=width, height=height))
+                    page.wait_for_timeout(500)
+                    require(page.evaluate("wpVoice.phase==='starting' && wpVoice.mounted") and actions == ["prepare"],
+                            "Crossing the split layout ended or restarted voice")
+                    capture("active-" + str(width))
                 press(page, "Stop")
                 page.wait_for_function("wpVoice.phase==='closed'", timeout=3000)
                 page.evaluate("wpVoice.event('bookmark')")
@@ -800,8 +872,11 @@ def run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, si
                 require(not actions and not mutations and not page.evaluate("wpVoice.offer"),
                         "Changing reply preference started a request")
                 capture("selected")
+            if recovery:
+                page.route(endpoint + "receipt", lambda route: route.abort(), times=1)
             try:
-                exercise(page, fixture, client, mode, capture, interactive, ambiguous=ambiguous, interrupt=interrupt)
+                exercise(page, fixture, client, mode, capture, interactive, ambiguous=ambiguous,
+                         interrupt=interrupt, lost_receipt=recovery)
             except UnverifiedReply:
                 if ambiguous:
                     require(page.evaluate("wpVoice.conflict") == (ambiguous == "conflict"), "Wrong rejection reason")
@@ -819,8 +894,10 @@ def run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, si
             require(mutations == ["POST"] and not errors, "Unexpected KMP mutation or error")
             if silent:
                 require(not page.evaluate("wpVoice.spoken || wpVoice.played"), "Unexpected spoken confirmation")
-            require(actions == ["prepare", "commit", "receipt"], "Unexpected bookmark action requests")
-            report("Verified one grant, one commit and one read-only receipt.")
+            expected_actions = ["prepare", "commit", "receipt"] + (["cancel"] if recovery else [])
+            require(actions == expected_actions, "Unexpected bookmark action requests")
+            check_after_shutdown = recovery
+            report("Verified one grant, one commit and one read-only receipt request.")
             report("Verified KMP voice flow and teardown on Chromium " + browser.version)
         except VoiceStopped:
             if not interactive:
@@ -828,7 +905,7 @@ def run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, si
             report("Reader stopped the preview.")
         except Exception:
             if mode == "offline":
-                known = ("prepare", "commit", "receipt", "cancel")
+                known = ("prepare", "commit", "receipt", "cancel", "undo")
                 report("Offline diagnostics • %d page errors • actions %s" %
                        (len(errors), [name for name in actions if name in known]))
             if not page.is_closed():
@@ -853,6 +930,9 @@ def run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, si
                             require(expected in text and "Bookmark saved" in text,
                                     "Missing session receipt or verified save")
                         capture("signed-out" if confirmed else "signout-failed")
+                        if check_after_shutdown:
+                            check_recovery(page, fixture, endpoint, actions, capture, lost_undo)
+                            require(not errors and mutations == ["POST"], "Recovery changed another bookmark")
                         if interactive:
                             # Let the reader check the receipt at their own pace.
                             # Codex, the audio tracks and the account are already closed.
@@ -870,11 +950,13 @@ def run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, si
 
 if __name__ == "__main__":
     options = {"--offline":"offline", "--offline-screen":"offline", "--offline-interrupt":"offline", "--offline-unconfirmed":"offline", "--offline-incomplete":"offline",
+               "--offline-recovery":"offline", "--offline-undo-loss":"offline",
                "--offline-conflict":"offline", "--live-bookmark":"sample", "--try-sample":"sample", "--try-voice":"mic"}
     require(len(sys.argv) in (2, 3) and sys.argv[1] in options, "Choose a supported voice check")
     try:
         run(options[sys.argv[1]], Path(sys.argv[2]) if len(sys.argv)==3 else None,
             sys.argv[1].startswith("--try-"), silent=sys.argv[1] == "--offline-screen", interrupt=sys.argv[1] == "--offline-interrupt",
+            recovery=sys.argv[1] in ("--offline-recovery", "--offline-undo-loss"), lost_undo=sys.argv[1] == "--offline-undo-loss",
             ambiguous={"--offline-unconfirmed": "question",
                 "--offline-conflict": "conflict", "--offline-incomplete": "incomplete"}.get(sys.argv[1]))
     except UnverifiedReply:

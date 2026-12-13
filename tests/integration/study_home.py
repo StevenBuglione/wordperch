@@ -346,6 +346,13 @@ def check_book_privacy(page, wp, reader, book, capture):
     assert latest["bookPrivate"] and latest["bookRevision"] == 3
     # Fail both the change and the recovery read. Recovery must stay read-only.
     activate(privacy)
+    confirm.wait_for()
+    for width, height in [(402, 874), (1194, 834), (1440, 900)]:
+        page.set_viewport_size(dict(width=width, height=height))
+        page.wait_for_timeout(450)
+        assert confirm.is_visible() and privacy.get_attribute("aria-checked") == "true"
+        assert len(changes) == 3
+        capture(f"privacy-resize-{width}")
     page.route("**/" + path, lambda route: route.abort(), times=1)
     page.route("**/" + lookup, lambda route: route.abort(), times=1)
     activate(confirm)

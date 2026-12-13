@@ -152,14 +152,15 @@ internal fun Route.catalogRoutes(ctx: ServerContext) {
             val start = call.sourceRequest<VoiceBookmarkStart>("invalid_bookmark", 256) ?: return@post
             call.respond(library.prepareVoiceBookmark(call.request.cookies[readerCookie], requireNotNull(call.parameters["id"]), start))
         }
-        for (action in listOf("commit", "receipt", "cancel")) post("/" + action) {
+        for (action in listOf("commit", "receipt", "cancel", "undo")) post("/" + action) {
             if (!call.trustedMutation(config)) return@post
             val library = call.voiceLibrary()
             val turn = call.sourceRequest<VoiceBookmarkGrant>("invalid_bookmark", 256) ?: return@post
             val token = call.request.cookies[readerCookie]
             val book = requireNotNull(call.parameters["id"])
-            if (action == "cancel") {
-                library.cancelVoiceBookmark(token, book, turn)
+            if (action == "cancel" || action == "undo") {
+                if (action == "undo") library.undoVoiceBookmark(token, book, turn)
+                else library.cancelVoiceBookmark(token, book, turn)
                 call.respond(HttpStatusCode.NoContent)
             } else call.respond(library.voiceBookmarkResult(token, book, turn, commit = action == "commit"))
         }

@@ -1419,6 +1419,16 @@ internal class Library(
             voiceBookmarks.result(db, grant.id, grant.session, book, turn.operationId, now, commit)
         }
 
+    /** An explicit reader tap can undo only this session's completed action.
+     * Verify the original receipt and remove its exact bookmark in one transaction.
+     * Deletion also invalidates the grant, so a late commit cannot recreate it. */
+    suspend fun undoVoiceBookmark(token: String?, book: String, turn: VoiceBookmarkGrant) {
+        withVoiceBook(token, book) { db, grant, now ->
+            val saved = voiceBookmarks.result(db, grant.id, grant.session, book, turn.operationId, now, commit = false)
+            ReaderBookmarkStore.delete(db, grant.id, saved.id)
+        }
+    }
+
     suspend fun cancelVoiceBookmark(token: String?, book: String, turn: VoiceBookmarkGrant) {
         // Cancellation does not depend on a healthy upstream.
         val grant = grant(token)

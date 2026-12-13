@@ -36,10 +36,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeViewport
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import wordperch.study.HighlightTarget
 import wordperch.client.ReaderBookmarkInput
 import wordperch.client.WordPerchClient
 import wordperch.client.VoiceBookmarkTurn
+import wordperch.client.VoiceBookmarkTurn.Receipt
 import wordperch.ui.kit.*
 import wordperch.ui.screens.settings.LocalVoicePreview
 import wordperch.ui.screens.startWordPerchWeb
@@ -85,11 +89,16 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
     var phase by remember { mutableStateOf(Phase.READY) }
     var spoken by remember { mutableStateOf(true) }
     var saved by remember { mutableStateOf(false) }
-    var pendingReceipt by remember { mutableStateOf(false) }
+    var receipt by remember(turn) { mutableStateOf(Receipt.NONE) }
+    var reviewing by remember(turn) { mutableStateOf(false) }
+    var recovered by remember(turn) { mutableStateOf(false) }
+    var retry by remember(turn) { mutableStateOf(false) }
+    var expired by remember(turn) { mutableStateOf(false) }
     var interrupted by remember { mutableStateOf(false) }
     val active = phase in setOf(Phase.STARTING, Phase.LISTENING, Phase.SAVING, Phase.REPLY, Phase.SPEAKING)
     fun closeTurn() {
         turn.stop()
+        receipt = turn.receipt
         scope.launch(start = CoroutineStart.UNDISPATCHED) { turn.cancelPending() }
     }
     fun end(next: Phase) {
@@ -139,11 +148,12 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
                 event == "listening" && phase == Phase.STARTING -> phase = Phase.LISTENING
                 event == "bookmark" && phase == Phase.LISTENING -> {
                     phase = Phase.SAVING
-                    pendingReceipt = true
+                    // The server retains a completed receipt for two minutes. Start
+                    // this shorter local window before sending the commit.
+                    scope.launch { delay(120_000); expired = true }
                     scope.launch {
                         try {
                             check(bookmarkAvailable() && turn.save(command))
-                            pendingReceipt = false
                             saved = true
                             if (phase == Phase.SAVING) {
                                 phase = Phase.REPLY
@@ -175,6 +185,36 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
     val connected = account == "connected"
     val idle = phase == Phase.READY
     val settled = account == "ended" || account == "unknown"
+    val pendingReceipt = receipt == Receipt.UNCONFIRMED
+    val canReview = settled && !active && !expired && (pendingReceipt || receipt == Receipt.VERIFIED)
+    // Stop and Check can occupy the same spot as Undo. Finish a double tap
+    // or key repeat on the old action before accepting a removal.
+    var undoReady by remember(turn, receipt, canReview) { mutableStateOf(false) }
+    if (canReview && receipt == Receipt.VERIFIED) LaunchedEffect(turn) {
+        delay(600)
+        undoReady = true
+    }
+    fun review(expected: Receipt) {
+        if (!canReview || reviewing || receipt != expected || expired) return
+        if (expected == Receipt.VERIFIED && !undoReady) return
+        reviewing = true
+        scope.launch {
+            try {
+                withTimeoutOrNull(8_000) {
+                    if (expected == Receipt.VERIFIED) turn.undo() else turn.checkSaved()
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Throwable) {
+                // The turn records ambiguous responses. Never retry a removal.
+            } finally {
+                receipt = turn.receipt
+                saved = receipt == Receipt.VERIFIED
+                recovered = saved && expected == Receipt.UNCONFIRMED
+                retry = receipt == Receipt.UNCONFIRMED
+                reviewing = false
+            }
+        }
+    }
     val title = when {
         practice -> "Voice practice"
         else -> "ChatGPT voice"
@@ -216,7 +256,7 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
             WpIconButton(WpIcons.x, "Exit voice preview", ::leave)
         }
         if (!compact && !settled && account != "ending" && !saved) VoiceWave(active)
-        WpText(when (phase) {
+        val headline = when (phase) {
             Phase.READY -> when {
                 signingIn && !practice -> "Continue in your browser"
                 account == "ending" || account == "ended" -> "Voice stayed off"
@@ -236,6 +276,14 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
                 else -> "Voice stopped"
             }
             Phase.FAILED -> if (saved) "Bookmark saved in The Lantern" else "Session ended without a verified bookmark."
+        }
+        WpText(when {
+            reviewing -> if (pendingReceipt) "Checking your bookmark…" else "Removing your bookmark…"
+            receipt == Receipt.REMOVED -> "Bookmark removed"
+            receipt == Receipt.REMOVAL_UNKNOWN -> "Removal unconfirmed"
+            recovered -> "Bookmark verified in The Lantern"
+            pendingReceipt && !active -> "Voice stopped • Save unconfirmed"
+            else -> headline
         }, if (idle && connected) 25f else 20f, c.text1, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             weight = if (idle && connected) FontWeight.Normal else FontWeight.SemiBold, book = idle && connected, lineHeight = 1.25f)
         WpText(when {
@@ -246,7 +294,13 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
             idle && account in setOf("ended", "ending") -> "No audio request was made. You can close this preview."
             idle && !connected && practice -> "Practice connecting, saving your place and signing out. No account or microphone needed."
             idle && !connected -> "Sign in for one voice session. Starting voice may use your plan or credits. Your library stays private."
-            pendingReceipt && !active -> "The save may have finished. Check your bookmarks before trying again. Nothing will be retried."
+            receipt == Receipt.REMOVED -> "Your reading position is unchanged. Voice is off."
+            receipt == Receipt.REMOVAL_UNKNOWN -> "Check your bookmarks in The Lantern. WordPerch won’t repeat the removal."
+            expired && pendingReceipt -> "The receipt has expired. Check your bookmarks in The Lantern."
+            pendingReceipt && retry -> "Couldn’t reach the server. Check again when you’re online."
+            pendingReceipt && !active -> "Check the original save without repeating the command or restarting voice."
+            receipt == Receipt.UNAVAILABLE -> "WordPerch couldn’t verify this action. Check your bookmarks in The Lantern."
+            recovered -> "The original save was confirmed. No more audio will play."
             interrupted -> "Your bookmark is in The Lantern. No more audio will play."
             phase == Phase.FAILED && saved && !spoken -> "Your bookmark was verified. The connection ended."
             phase == Phase.FAILED && saved -> "WordPerch checked your bookmark. We couldn’t verify the spoken reply. No need to repeat the command."
@@ -304,8 +358,28 @@ private fun VoiceSample(client: WordPerchClient, reader: String, exit: () -> Uni
                 end(Phase.STOPPED)
             }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = if (replying) WpIcons.pause else WpIcons.x)
         }
-        if (settled) WpButton("Back to Home", ::leave,
-            Modifier.fillMaxWidth(), icon = WpIcons.bookOpen)
+        if (settled) BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val reviewAction: @Composable (Modifier) -> Unit = { modifier ->
+                val expected = receipt
+                key(expected) {
+                    WpButton(if (pendingReceipt) "Check bookmark" else "Undo bookmark", { review(expected) },
+                        modifier, kind = if (pendingReceipt) ButtonKind.PRIMARY else ButtonKind.SECONDARY,
+                        enabled = !reviewing && (pendingReceipt || undoReady))
+                }
+            }
+            val home: @Composable (Modifier) -> Unit = { modifier ->
+                WpButton("Back to Home", ::leave, modifier, icon = WpIcons.bookOpen,
+                    kind = if (pendingReceipt && canReview) ButtonKind.SECONDARY else ButtonKind.PRIMARY)
+            }
+            if (!canReview) home(Modifier.fillMaxWidth())
+            else if (maxWidth >= 440.dp) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                reviewAction(Modifier.weight(1f))
+                home(Modifier.weight(1f))
+            } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                reviewAction(Modifier.fillMaxWidth())
+                home(Modifier.fillMaxWidth())
+            }
+        }
     }
 }
 

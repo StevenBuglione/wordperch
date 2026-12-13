@@ -2292,6 +2292,63 @@
         }
       }
     },
+    "/api/v2/books/{id}/intelligence/bookmark/undo": {
+      "post": {
+        "operationId": "undoVoiceBookmark",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceBookmarkGrant"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Remove only the verified bookmark from the active preview session. Requires an explicit tap after voice stops."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v2/books/{id}/intelligence/bookmark/cancel": {
       "post": {
         "operationId": "cancelVoiceBookmark",

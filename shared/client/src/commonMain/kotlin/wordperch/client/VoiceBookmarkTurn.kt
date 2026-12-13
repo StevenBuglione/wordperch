@@ -17,6 +17,12 @@ class VoiceBookmarkTurn(
     private enum class State { NEW, PREPARING, READY, SAVING, VERIFIED, CLOSED }
     private var state = State.NEW
     private var grant: VoiceBookmarkGrant? = null
+    enum class Receipt { NONE, UNCONFIRMED, VERIFIED, UNAVAILABLE, REMOVAL_UNKNOWN, REMOVED }
+    var receipt = Receipt.NONE
+        private set
+    private var retained: VoiceBookmarkGrant? = null
+    private var reported: ReaderBookmark? = null
+    private var checking = false
 
     fun stop() { state = State.CLOSED }
 
@@ -51,13 +57,40 @@ class VoiceBookmarkTurn(
         }
     }
 
-    /** A lost response permits one read of the original receipt and no second write. */
+    private fun unavailable(): Boolean {
+        retained = null
+        reported = null
+        receipt = Receipt.UNAVAILABLE
+        return false
+    }
+
+    private fun matches(ticket: VoiceBookmarkGrant, row: ReaderBookmark): Boolean =
+        row.id == ticket.operationId && row.bookId == book && row.href == place.href &&
+            row.offset == place.offset && row.excerpt == place.excerpt
+
+    private suspend fun readReceipt(ticket: VoiceBookmarkGrant, expected: State): Boolean {
+        val row = try {
+            client.voiceBookmark(book, ticket, commit = false)
+        } catch (e: ApiException) {
+            if (state == expected && e.status in 400..499) unavailable()
+            throw e
+        }
+        if (state != expected) return false
+        if (!matches(ticket, row) || (reported != null && reported != row)) return unavailable()
+        receipt = Receipt.VERIFIED
+        reported = null
+        return true
+    }
+
+    /** A lost response permits one automatic receipt read and no second write. */
     suspend fun save(completedCommand: String): Boolean {
         if (state != State.READY) return false
         val ticket = grant ?: return false
         state = State.SAVING
         try {
             if (!command(completedCommand)) return false
+            retained = ticket
+            receipt = Receipt.UNCONFIRMED
             val added = try {
                 client.voiceBookmark(book, ticket, commit = true)
             } catch (cancel: CancellationException) {
@@ -65,14 +98,16 @@ class VoiceBookmarkTurn(
             } catch (failure: Throwable) {
                 // A rejected browser fetch can surface as a JS throwable outside
                 // Kotlin's Exception hierarchy. Only read the original receipt.
-                if (failure is ApiException && failure.status < 500) throw failure
+                if (failure is ApiException && failure.status < 500) {
+                    if (state == State.SAVING) unavailable()
+                    throw failure
+                }
                 null
             }
             if (state != State.SAVING) return false
-            val row = client.voiceBookmark(book, ticket, commit = false)
-            if (state != State.SAVING || (added != null && row != added) || row.id != ticket.operationId ||
-                row.bookId != book || row.href != place.href || row.offset != place.offset ||
-                row.excerpt != place.excerpt) return false
+            if (added != null && !matches(ticket, added)) return unavailable()
+            reported = added
+            if (!readReceipt(ticket, State.SAVING)) return false
             grant = null
             state = State.VERIFIED
             return true
@@ -82,6 +117,25 @@ class VoiceBookmarkTurn(
                 cancelPending()
             }
         }
+    }
+
+    /** User-initiated checks can update the screen only. The voice session remains closed. */
+    suspend fun checkSaved(): Boolean {
+        if (state != State.CLOSED || receipt != Receipt.UNCONFIRMED || checking) return false
+        val ticket = retained ?: return false
+        checking = true
+        return try { readReceipt(ticket, State.CLOSED) } finally { checking = false }
+    }
+
+    /** Only a separate tap after shutdown can request removal. Never replay an ambiguous undo. */
+    suspend fun undo(): Boolean {
+        if (state != State.CLOSED || receipt != Receipt.VERIFIED || checking) return false
+        val ticket = retained ?: return false
+        retained = null
+        receipt = Receipt.REMOVAL_UNKNOWN
+        client.undoVoiceBookmark(book, ticket)
+        receipt = Receipt.REMOVED
+        return true
     }
 
     fun acceptsReply(transcript: String): Boolean = state == State.VERIFIED && confirmation(transcript)

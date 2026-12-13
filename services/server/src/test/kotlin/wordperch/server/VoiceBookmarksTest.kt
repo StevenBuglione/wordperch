@@ -44,6 +44,28 @@ class VoiceBookmarksTest {
         assertTrue(library.bookmarks(reader, "book").bookmarks.isEmpty())
     }
 
+    @Test fun undoOnlyRemovesTheOriginalVerifiedBookmarkAndCannotResurrectIt() = scenario {
+        val grant = prepare()
+        assertFailsWith<ReaderFailure> { library.undoVoiceBookmark(reader, "book", grant) }
+        library.voiceBookmarkResult(reader, "book", grant, true)
+        val otherGrant = library.prepareVoiceBookmark(other, "book", VoiceBookmarkStart("two"))
+        val theirMark = library.voiceBookmarkResult(other, "book", otherGrant, true)
+        val both = coroutineScope {
+            List(2) { async { runCatching { library.undoVoiceBookmark(reader, "book", grant) } } }.awaitAll()
+        }
+        assertEquals(1, both.count { it.isSuccess })
+        assertFailsWith<ReaderFailure> { library.voiceBookmarkResult(reader, "book", grant, true) }
+        assertTrue(library.bookmarks(reader, "book").bookmarks.isEmpty())
+        assertEquals(listOf(theirMark), library.bookmarks(other, "book").bookmarks)
+        val next = prepare()
+        val newMark = library.voiceBookmarkResult(reader, "book", next, true)
+        assertFailsWith<ReaderFailure> { library.undoVoiceBookmark(reader, "book", grant) }
+        library.bookPrivacy(reader, "book", BookPrivacy(0, true))
+        assertFailsWith<ReaderFailure> { library.undoVoiceBookmark(reader, "book", next) }
+        assertEquals(listOf(newMark), library.bookmarks(reader, "book").bookmarks)
+        assertTrue(calls.isEmpty())
+    }
+
     @Test fun permissionDoesNotTransferEvenBetweenSessionsOfOneReader() = scenario {
         val second = "x".repeat(43)
         store.transaction { db ->
@@ -62,6 +84,7 @@ class VoiceBookmarksTest {
         val saved = library.voiceBookmarkResult(reader, "book", grant, true)
         for (who in listOf(other, tv, second)) {
             assertFailsWith<ReaderFailure> { library.voiceBookmarkResult(who, "book", grant, false) }
+            assertFailsWith<ReaderFailure> { library.undoVoiceBookmark(who, "book", grant) }
         }
         library.clearAskHistory(reader)
         assertFailsWith<ReaderFailure> { library.voiceBookmarkResult(reader, "book", grant, false) }
@@ -183,7 +206,15 @@ class VoiceBookmarksTest {
                         assertEquals(HttpStatusCode.Conflict, post("receipt", turn).status)
                         assertEquals(HttpStatusCode.NoContent, post("cancel", turn).status)
                         assertEquals(HttpStatusCode.Conflict, post("commit", turn).status)
-                    } else assertEquals(HttpStatusCode.NotFound, answer.status)
+                        val completed = post("prepare", start).bodyAsText()
+                        assertEquals(HttpStatusCode.OK, post("commit", completed).status)
+                        assertEquals(HttpStatusCode.Forbidden, post("undo", completed, "https://elsewhere.test").status)
+                        assertEquals(HttpStatusCode.NoContent, post("undo", completed).status)
+                        assertEquals(HttpStatusCode.Conflict, post("undo", completed).status)
+                    } else {
+                        assertEquals(HttpStatusCode.NotFound, answer.status)
+                        assertEquals(HttpStatusCode.NotFound, post("undo", "{}").status)
+                    }
                 } finally { setup.active?.close() }
             }
         }
