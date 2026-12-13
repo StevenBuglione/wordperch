@@ -81,6 +81,24 @@
         catch (_) { /* Keep native scaling if the browser locks this property. */ }
       }
 
+      // Compose Multiplatform 1.13 can hand a text field's previous selection to its hidden
+      // browser input after typing has already shortened the text. The browser rejects offsets
+      // past the end, and the uncaught error stops the page from updating (#116). Keep them in
+      // range; Compose sets the right selection on its next pass. Remove once Compose fixes this.
+      var setSelection = Selection.prototype.setBaseAndExtent;
+      function within(node, offset) {
+        var end = node.nodeType === Node.ELEMENT_NODE || node.nodeType === Node.DOCUMENT_NODE ||
+          node.nodeType === Node.DOCUMENT_FRAGMENT_NODE ? node.childNodes.length : node.length;
+        return typeof end === 'number' && offset > end ? end : offset;
+      }
+      Selection.prototype.setBaseAndExtent = function (anchor, anchorOffset, focus, focusOffset) {
+        if (anchor && focus) {
+          anchorOffset = within(anchor, anchorOffset);
+          focusOffset = within(focus, focusOffset);
+        }
+        return setSelection.call(this, anchor, anchorOffset, focus, focusOffset);
+      };
+
       var canvas;
       var failed = false;
       function fail() {

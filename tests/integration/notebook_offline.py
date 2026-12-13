@@ -72,8 +72,6 @@ def check(browser, wp, reader, book, profile, screens):
         page.wait_for_timeout(500)
         page.keyboard.press("Home")
         page.keyboard.press("Shift+End")
-        # Typing over a selection at once stops Compose for the web from updating the page (#116).
-        page.wait_for_timeout(200)
         page.keyboard.type(mine, delay=30)
         page.wait_for_timeout(300)
         assert save.is_enabled(), label + " did not take the edit"
