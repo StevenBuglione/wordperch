@@ -1,7 +1,5 @@
 """Disposable WordPerch/Kavita and a pinned local-only Ollama smoke."""
 import os
-import json
-import subprocess
 from time import monotonic, sleep, time
 from urllib.parse import urlencode
 from uuid import uuid4
@@ -21,8 +19,7 @@ def check(wp, edition_id, reader, other, owner, reader_key):
     assert wp.request(grants, session=reader, status=403)[0]["code"] == "owner_required"
     assert wp.request(decision, session=reader, method="PUT", body={"allowed": True}, status=403)[0]["code"] == "owner_required"
     assert wp.request(question, session=reader, body={"href": href, "consent": True}, status=403)[0]["code"] == "provider_grant_required"
-    subprocess.run(["node", str(fixture.ROOT / "tests/integration/provider_grants_browser.mjs")], text=True,
-                   input=json.dumps([wp.origin + "/reader/", owner]), check=True, timeout=20)
+    assert not next(item for item in wp.request(grants, session=owner)[0] if item["id"] == reader_id)["allowed"]
     assert wp.request(decision, session=owner, method="PUT", body={"allowed": True})[0]["allowed"]
     assert next(item for item in wp.request(grants, session=owner)[0] if item["id"] == reader_id)["allowed"]
     assert wp.request("reader/local-provider", session=reader)[0]["ready"]

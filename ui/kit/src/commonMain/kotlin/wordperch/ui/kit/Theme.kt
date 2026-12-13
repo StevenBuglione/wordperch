@@ -22,7 +22,7 @@ import wordperch.ui.tokens.Mode
 import wordperch.ui.tokens.SizeTokens
 import wordperch.ui.tokens.Tokens
 
-/** Theme colors as Compose colors. Names follow the Pencil kit's `$color.*` variables. */
+/** Theme colors as Compose colors. Names follow the `$color.*` variables in design/kit. */
 @Immutable
 class WpColors(t: ColorTokens, page: Color? = null, private val ink: Color? = null, solid: Boolean = false) {
     val canvas = page ?: Color(t.canvas)

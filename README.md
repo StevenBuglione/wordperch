@@ -47,7 +47,7 @@ WordPerch 2.0 is in active development. The table describes what you can build a
 | Android TV | Pair the TV with your reader account and navigate with a directional remote. | Same Android APK with a TV layout. Tested in the emulator. |
 | iPhone or iPad | Build the [native app](apps/ios) or use the web reader in a compatible browser. | Native target is iOS and iPadOS 17 or later. Current native builds and Safari still need device verification. |
 
-The original Even G2 glasses and R1 ring integration belongs to [WordPerch 1.x](docs/contributing/v1-reader.md). See the [migration guide](docs/v2.0/WP-09-MIGRATION.md) before moving an existing library.
+Moving from [WordPerch 1.x](https://github.com/StevenBuglione/wordperch/tree/f86a1a24c88119d4d1da02a0d471597c9531cca4)? Read the [migration guide](docs/v2.0/WP-09-MIGRATION.md) before importing bookmarks and notes.
 
 ## Try WordPerch
 
@@ -77,7 +77,9 @@ Model-backed features depend on the permissions and models available to each rea
 
 WordPerch uses Kotlin Multiplatform and Compose for the shared reading experience. The [Kotlin server](services/server) serves the [web client](apps/web-kmp) and connects to Kavita. Android and Apple clients share the same [screens](ui/screens) and [UI kit](ui/kit).
 
-Start with the [contributor handbook](docs/contributing/README.md#wordperch-20) for prerequisites, local builds and the sample Playground. The [2.0 implementation plan](docs/v2.0/README.md) tracks upcoming work. GitHub Actions is disabled for this repository, so run the relevant checks locally before pushing.
+Start with the [code map](docs/contributing/README.md#find-the-code), [run a sample library](docs/contributing/README.md#run-a-sample-library) or [open the Playground](docs/tv-redesign/ux-lockdown-handoff.md). The [2.0 implementation plan](docs/v2.0/README.md) tracks upcoming work. GitHub Actions is disabled for this repository, so run the relevant checks locally before pushing.
+
+Read [how WordPerch handles your data](PRIVACY.md) before connecting a private library or optional service.
 
 ## License and acknowledgments
 

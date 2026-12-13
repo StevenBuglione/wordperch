@@ -1,11 +1,24 @@
 package wordperch.ui.screens
 
-import kotlin.test.*
 import wordperch.client.AskAnswer
 import wordperch.client.AskMoment
 import wordperch.client.BlockDescriptor
 import wordperch.client.DisplayNote
 import wordperch.client.MemoryStore
+import wordperch.ui.screens.notebook.NoteIndex
+import wordperch.ui.screens.notebook.NoteKind
+import wordperch.ui.screens.notebook.NotePins
+import wordperch.ui.screens.notebook.category
+import wordperch.ui.screens.notebook.paragraphAt
+import wordperch.ui.screens.notebook.recallPrompt
+import wordperch.ui.screens.reader.paragraphs
+import wordperch.ui.screens.settings.Appearance
+import wordperch.ui.screens.settings.NoteOrder
+import wordperch.ui.screens.settings.Personalization
+import wordperch.ui.screens.study.AnswerBlock
+import wordperch.ui.screens.study.Sources
+import wordperch.ui.screens.study.answerLayout
+import kotlin.test.*
 
 class NotebookTest {
     @Test

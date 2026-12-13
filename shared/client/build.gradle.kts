@@ -1,4 +1,4 @@
-// The typed WordPerch API client the native apps share: session, catalog, reading and plugin views.
+// The typed WordPerch API client the Compose apps share: session, catalog, reading and plugin views.
 plugins {
     id("wordperch.kmp")
     alias(libs.plugins.kotlin.serialization)
@@ -6,8 +6,8 @@ plugins {
 
 kotlin {
     sourceSets {
-        commonMain { kotlin.srcDir("../study/src/commonMain/kotlin") }
         commonMain.dependencies {
+            api(project(":shared:core"))
             api(libs.ktor.client.core)
             implementation(libs.ktor.client.content)
             implementation(libs.ktor.client.json)

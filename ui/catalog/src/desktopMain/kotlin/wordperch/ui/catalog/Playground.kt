@@ -195,8 +195,8 @@ fun main() = application {
     }
     // The optional local artwork never leaves this desktop or enters a production build.
     val artwork = remember {
-        listOfNotNull(System.getProperty("wp.covers"), "docs/tv-redesign/pen/local-library/kavita/covers",
-            "../../docs/tv-redesign/pen/local-library/kavita/covers").map(::File).firstOrNull { it.isDirectory }
+        (System.getProperty("wp.covers") ?: System.getenv("WORDPERCH_PREVIEW_COVERS"))
+            ?.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it.isDirectory }
     }
     var showArt by remember { mutableStateOf(artwork != null) }
     val covers = artwork.takeIf { showArt }

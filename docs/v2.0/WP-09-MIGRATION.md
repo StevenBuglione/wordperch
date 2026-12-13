@@ -1,4 +1,8 @@
-# Reviewed V1 bookmark migration
+# Import an existing WordPerch 1.x archive
+
+Back up the [target installation](WP-10-OPERATIONS.md) first. Use a copy of each source ZIP. Build the Kotlin CLI with `./gradlew :services:server:installDist`. Its executable is `services/server/build/install/wordperch/bin/wordperch`.
+
+## Reviewed bookmarks
 
 Use an operator-approved copy of a V1 NAS snapshot. Run `wordperch legacy dry-run <snapshot.zip>` to inventory the archive and find a record with `reanchor_review_required`. Prepare the same EPUB edition in the target v2 reader. The target edition fingerprint must match the V1 record. Compare the original reader position with the canonical section and record an exact excerpt starting at the intended UTF-16 offset.
 
@@ -20,4 +24,8 @@ Run `wordperch legacy apply-assets <snapshot.zip> <review.json>` (where `review.
 
 Run `wordperch legacy reconcile <snapshot.zip>` against the target state directory to compare every counted V1 input (`bookmarks`, `structured_notes`, `markdown_notes`, `boards`, `recordings`, and ephemeral `display_drafts`) to its disposition (`imported`, `quarantined`, `pendingReview`, `expired`, `unaccounted`).
 
-For device-local pending IndexedDB exports (`web.json`, `iphone.json`), run `wordperch legacy apply-outbox <device-export.json> <review.json>` (where `review.json` provides `origin`, `reader` and `payloadSha256`) to store verified per-origin pending checkpoints, note drafts and pending recording references idempotently under `legacy_client_outbox`. `./ops/verify migration` (and `./ops/verify legacy-inventory`) verifies sparse and populated snapshots, conflict quarantine, zero-unaccounted reconciliation, per-origin device outbox import, and online backup/restore of all migrated records. Additionally, `tests/integration/migration_cutover_rehearsal.py` rehearsed a full live operator cutover against stock Kavita 0.9.1.4 and live WordPerch 2.0 (maintenance stop, `legacy apply-*` + `reconcile` with `totalUnaccounted = 0`, matched backup/restore into a fresh state directory, live Web HTTP readback of migrated bookmark and 2-revision study note history, and live Apple TV+ Cinema Home readback displaying migrated progress, 2 notes and 1 board with cross-reader denial).
+For device-local pending IndexedDB exports (`web.json`, `iphone.json`), run `wordperch legacy apply-outbox <device-export.json> <review.json>` (where `review.json` provides `origin`, `reader` and `payloadSha256`) to store verified per-origin pending checkpoints, note drafts and pending recording references idempotently under `legacy_client_outbox`. `./ops/verify migration` (and `./ops/verify legacy-inventory`) verifies sparse and populated snapshots, conflict quarantine, zero-unaccounted reconciliation, per-origin device outbox import, and online backup/restore of all migrated records.
+
+## Rehearse a cutover
+
+With Docker available, run `python3 -I tests/integration/migration_cutover_rehearsal.py` after building the server and web distribution. It uses disposable Kavita and WordPerch instances. The test applies reviewed imports, reconciles records, restores a backup into a new state directory, then checks bookmark and note history through the reader API and boards through the paired display API. It verifies that another reader has no access.

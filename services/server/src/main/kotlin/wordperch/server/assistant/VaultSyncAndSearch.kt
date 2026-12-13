@@ -67,22 +67,6 @@ internal fun indexNoteInFts(db: Connection, principal: String, editionId: String
     }
 }
 
-internal fun rebuildNoteFtsIndex(db: Connection, principal: String) {
-    db.prepareStatement("DELETE FROM note_search_fts WHERE principal_id=?").use {
-        it.setString(1, principal)
-        it.executeUpdate()
-    }
-    val editions = db.prepareStatement("SELECT DISTINCT edition_id FROM saved_study_note WHERE principal_id=?").use {
-        it.setString(1, principal)
-        it.executeQuery().use { rs -> buildList { while (rs.next()) add(rs.getString(1)) } }
-    }
-    for (ed in editions) {
-        for (note in listStudyNotes(db, principal, ed)) {
-            indexNoteInFts(db, principal, ed, note)
-        }
-    }
-}
-
 /**
  * Owner-scoped and spoiler-filtered FTS5 search over saved study notes.
  * Applies principal + edition ACL + confirmed coverage BEFORE ranking and returning hits.

@@ -1,7 +1,5 @@
 {
  "kit": "1.0.0",
- "file": "docs/tv-redesign/pen/Wordperch-TV-v2.pen",
- "page": "WordPerch Kit",
  "components": [
   {
    "name": "Button",

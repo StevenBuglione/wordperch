@@ -1,0 +1,16 @@
+# WordPerch server
+
+[Main.kt](src/main/kotlin/wordperch/server/Main.kt) is the entry point for the Ktor server, maintenance commands and optional notification relay. The application serves the production Kotlin/Wasm reader at `/reader/` and the [v2 API](../../contracts/v2/setup.openapi.json) under `/api/v2/`. Both can be mounted beneath a configured base path.
+
+| Concern | Source |
+| --- | --- |
+| Installation, owner and HTTP behavior | [install](src/main/kotlin/wordperch/server/install), [admin](src/main/kotlin/wordperch/server/admin), [http](src/main/kotlin/wordperch/server/http) |
+| Reader sessions, Kavita permissions, catalog and EPUB import | [library](src/main/kotlin/wordperch/server/library), [content](src/main/kotlin/wordperch/server/content), [metadata](src/main/kotlin/wordperch/server/metadata) |
+| Positions, notes, study and paired TV sessions | [reading](src/main/kotlin/wordperch/server/reading), [study](src/main/kotlin/wordperch/server/study), [display](src/main/kotlin/wordperch/server/display) |
+| Ask, Intelligence and provider calls | [assistant](src/main/kotlin/wordperch/server/assistant), [intelligence](src/main/kotlin/wordperch/server/intelligence), [providers](src/main/kotlin/wordperch/server/providers) |
+| Integration points | [plugins](src/main/kotlin/wordperch/server/plugins), [push](src/main/kotlin/wordperch/server/push) |
+| Recovery and import | [ops](src/main/kotlin/wordperch/server/ops), [1.x snapshot importer](src/main/kotlin/wordperch/server/legacy) |
+
+Preserve reader and edition scope across routes and storage. The [shared core](../../shared/core) defines the reading anchors and study types used by both sides of the API. Add a migration to [the schema history](src/main/resources/db/migration) for a persistent change. Existing installations rely on earlier migrations.
+
+Run `./gradlew :services:server:test :services:server:installDist`. [Server tests](src/test/kotlin/wordperch/server) run on the JVM. The installed command is `services/server/build/install/wordperch/bin/wordperch`. Use the [sample stack](../../docs/contributing/README.md#run-a-sample-library) for a local browser and Kavita, or [Compose](../../deploy/README.md) for an isolated installation.

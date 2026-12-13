@@ -8,6 +8,7 @@ From the repository root with Docker Engine and Compose v2 available:
 
 ```sh
 docker compose up --build -d --wait
+docker compose exec wordperch wordperch admin init-key
 docker compose exec wordperch wordperch admin claim
 ```
 
@@ -73,11 +74,14 @@ The relay listens on `127.0.0.1:8786` (`WORDPERCH_RELAY_BIND_ADDRESS`, `WORDPERC
 
 ## Reproduce the local development evidence
 
-After `npm ci`, build the image with `docker compose -p wordperch-v2-build build wordperch`. Run each of these with Chromium available, or set `CHROME_BIN`.
+Use Docker Compose, Node.js with built-in fetch and Python 3. Run from the repository root. The checks create unique disposable projects and volumes. They exercise the production web shell and server API for owner recovery and restarts.
 
 ```sh
+docker compose -p wordperch-v2-build build wordperch
 ./ops/verify install --library external --ingress loopback
 ./ops/verify install --library managed --ingress loopback
 ```
 
-The checks create unique disposable projects and volumes, and test the real browser setup/recovery and container restart. The external case keeps Kavita absent to verify local recovery. The managed case checks Kavita opens alongside WordPerch. The managed read test opens, downloads and bookmarks EPUBs using two readers with different grants. Add `WORDPERCH_TEST_EXTERNAL_STOCK=1` to the external case to check the same workflow against a separately started stock Kavita container. Set `WORDPERCH_TEST_BUNDLE_DIR` to the extracted, verified install bundle after loading its image. Use `--ingress private-https` to check the same workflows through a disposable TLS proxy with a fixture certificate. [Verify a qualification bundle](../docs/v2.0/WP-10-OPERATIONS.md#verify-and-install-a-qualification-bundle)
+The external case checks recovery without Kavita. Set `WORDPERCH_TEST_EXTERNAL_STOCK=1` to add a separate stock Kavita instance. The managed case verifies two readers with different library grants, EPUB checksums and saved positions. Add `WORDPERCH_TEST_MANAGED_RESTORE=1` to restore the Kavita configuration to a new volume and verify both readers again. Use `--ingress private-https` with OpenSSL to run through a disposable TLS proxy.
+
+For browser rendering and saved-position checks, run [the household test](../docs/contributing/README.md#check-a-change). Review [backup and restore](../docs/v2.0/WP-10-OPERATIONS.md) before an upgrade.

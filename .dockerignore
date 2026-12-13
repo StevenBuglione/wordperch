@@ -10,8 +10,6 @@
 !services/**
 !shared/
 !shared/**
-!plugin/
-!plugin/**
 !plugins/
 !plugins/**
 !ui/

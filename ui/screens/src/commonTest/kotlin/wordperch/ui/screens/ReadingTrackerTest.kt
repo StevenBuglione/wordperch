@@ -6,6 +6,11 @@ import wordperch.client.BlockDescriptor
 import wordperch.client.ReadingAck
 import wordperch.client.ReadingReach
 import wordperch.client.ReadingWriter
+import wordperch.ui.screens.reader.ReadingReports
+import wordperch.ui.screens.reader.ReadingTracker
+import wordperch.ui.screens.reader.reachedTo
+import wordperch.ui.screens.reader.searchable
+import wordperch.ui.screens.reader.seenInList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

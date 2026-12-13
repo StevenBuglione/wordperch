@@ -1,10 +1,22 @@
 package wordperch.ui.screens
 
 import androidx.compose.ui.geometry.Rect
-import kotlin.test.*
 import wordperch.client.AskAnswer
 import wordperch.client.AskMoment
 import wordperch.client.DisplayNote
+import wordperch.ui.screens.library.coverFrame
+import wordperch.ui.screens.notebook.NoteKind
+import wordperch.ui.screens.notebook.category
+import wordperch.ui.screens.notebook.headline
+import wordperch.ui.screens.notebook.recallPrompt
+import wordperch.ui.screens.study.AnswerBlock
+import wordperch.ui.screens.study.StudyDraft
+import wordperch.ui.screens.study.StudyForm
+import wordperch.ui.screens.study.answerLayout
+import wordperch.ui.screens.study.defaultForms
+import wordperch.ui.screens.study.studyDraft
+import wordperch.ui.screens.study.studyForms
+import kotlin.test.*
 
 class StudyFormTest {
     @Test fun cardsKeepBothSidesAndReviewDoesNotRevealTheAnswer() {

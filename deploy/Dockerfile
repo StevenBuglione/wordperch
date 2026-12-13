@@ -10,7 +10,6 @@ COPY build-logic/ build-logic/
 COPY kotlin-js-store/ kotlin-js-store/
 COPY shared/ shared/
 COPY services/ services/
-COPY plugin/ plugin/
 COPY plugins/ plugins/
 COPY ui/ ui/
 COPY apps/web-kmp/ apps/web-kmp/

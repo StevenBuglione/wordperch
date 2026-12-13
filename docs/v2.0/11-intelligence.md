@@ -17,7 +17,7 @@ The baseline is the working tree on `codex/premium-reader` at `c117cdd`, includi
 | [Provider integrations](intelligence/providers.md) | Official account flows, actual restrictions, model discovery and provider-specific acceptance |
 | [Qualification and rollout](intelligence/qualification.md) | Tests, safety and quality thresholds, Playground captures, staged deployment and rollback |
 
-This extends [WP-06](WP-06-PROVIDERS.md), [WP-07](WP-07-METADATA.md) and [WP-08](WP-08-NOTEBOOK.md). Use the [official account rules](03-metadata-harness.md#official-account-connections) for personal connections. Keep the existing [release gates](06-delivery-verification.md) for the product as a whole.
+Use the [provider rules](intelligence/providers.md) for account connections and the [qualification plan](intelligence/qualification.md) for each task and distribution.
 
 ## Decisions
 

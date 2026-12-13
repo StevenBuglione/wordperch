@@ -233,7 +233,7 @@ internal class Library(
 
     /**
      * A page of the reader's books: all of them, a search, or one writer's or one series' books.
-     * [filter] is Kavita's own writer or collection ID, as [authors] and [seriesGroups] list them.
+     * Pagination must stay on the same source even if the initial catalog sync finishes between pages.
      */
     suspend fun shelf(token: String?, ask: ShelfAsk, cursor: String?): Shelf {
         val grant = grant(token)
@@ -251,18 +251,24 @@ internal class Library(
     /** Before the reader's first catalog sync finishes: Kavita's own list, newest first, with what Kavita can filter. */
     private suspend fun liveShelf(grant: Grant, ask: ShelfAsk, cursor: String?, bound: String): Shelf {
         if (ask.series != null || ask.status != "all") {
+            if (cursor != null) throw ReaderFailure("invalid_catalog_cursor")
             val view = readerView(grant)
             return Shelf(view.libraries.values.sorted(), emptyList(), null, 0, syncing = syncing(view))
         }
-        val shelf = shelfFor(grant, ask.query, cursor, ask.author?.let { KavitaFilter.Writer(it) }, bound)
+        val shelf = kavitaShelf(grant, ask, cursor, bound)
         val sync = withContext(Dispatchers.IO) { catalog.syncState(grant.id) }
         return shelf.copy(syncing = sync?.takeIf { it.running && it.seriesTotal > 0 && it.finishedAt == null }?.let { CatalogProgress(it.seriesDone, it.seriesTotal) })
     }
 
-    private suspend fun shelfFor(grant: Grant, query: String, cursor: String?, filter: KavitaFilter?, bound: String = ""): Shelf {
-        // A cursor belongs to the list it came from: its search and its filter.
-        val scope = bound + (filter?.let { "$query|${it.field}:${it.id}" } ?: query)
-        val page = if (cursor == null) 1 else decodeCursor(cursor, grant, scope)
+    // The prefix selects the source. The authenticated scope also binds it to the reader, device and filters.
+    private fun ShelfAsk.cursorScope(bound: String, source: String) =
+        bound + source + "|" + listOf(query, author, series, status, sort).joinToString("|")
+
+    private suspend fun kavitaShelf(grant: Grant, ask: ShelfAsk, cursor: String?, bound: String): Shelf {
+        val filter = ask.author?.let { KavitaFilter.Writer(it) }
+        val query = ask.query
+        val scope = ask.cursorScope(bound, "kavita")
+        val page = if (cursor == null) 1 else decodeCursor(cursor.removePrefix("live."), grant, scope)
         val upstream = withUpstream(grant) { key, libraries, _ ->
             val offset = (page - 1) * pageSize
             val result = when {
@@ -295,7 +301,8 @@ internal class Library(
             if (total != null && filter == null && query.isEmpty() && cursor == null) {
                 try { wordperch.server.admin.ServerSettings.rememberCatalogTotal(store, total) } catch (_: java.sql.SQLException) {}
             }
-            Shelf(libraries.values.sorted(), cards, if (more && page < 1000) encodeCursor(grant, scope, page + 1) else null, upstream.second.first)
+            val next = if (more && page < 1000) "live." + encodeCursor(grant, scope, page + 1) else null
+            Shelf(libraries.values.sorted(), cards, next, total)
         }
     }
 
@@ -343,9 +350,10 @@ internal class Library(
 
     /** A page of books from the catalog, or null while this reader has no catalog yet. */
     private suspend fun catalogShelf(grant: Grant, ask: ShelfAsk, cursor: String?, bound: String): Shelf? {
+        if (cursor?.startsWith("live.") == true) return null
         val view = readerView(grant)
         if (!view.ready) return null
-        val scope = bound + "catalog|" + listOf(ask.query, ask.author, ask.series, ask.status, ask.sort).joinToString("|")
+        val scope = ask.cursorScope(bound, "catalog")
         val page = if (cursor == null) 1 else decodeCursor(cursor, grant, scope)
         return withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db ->
@@ -524,7 +532,7 @@ internal class Library(
         if (q.isEmpty()) return SearchResults(q)
         val view = readerView(grant)
         if (!view.ready) {
-            val shelf = shelfFor(grant, q, null, null)
+            val shelf = kavitaShelf(grant, ShelfAsk(query = q), null, "")
             return SearchResults(q, shelf.books.firstOrNull(), shelf.books)
         }
         val series = catalogSeries(grant).orEmpty().filter { it.name.contains(q, ignoreCase = true) || it.author?.contains(q, ignoreCase = true) == true }.take(8)
@@ -2252,7 +2260,7 @@ internal class Library(
             input.depth !in setOf("quick", "standard", "deep") || input.lens !in lenses ||
             input.count !in 1..10 || input.noteId?.length?.let { it !in 1..256 } == true ||
             (input.mode == "explain" && input.noteId == null) || input.picks.size > 8 ||
-            (input.chapter != null && input.chapter < 1)) throw ReaderFailure("invalid_question")
+            (input.chapter ?: 1) < 1) throw ReaderFailure("invalid_question")
         withBook(grant, id) { _, _, _, _ -> Unit }
         if (HighlightTarget.from(input.choice) != null)
             return planHighlight(grant, id, input, broker ?: staleStudy())

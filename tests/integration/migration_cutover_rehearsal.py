@@ -13,11 +13,10 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "server"))
 sys.path.insert(0, str(ROOT / "tests/integration"))
 
 import kavita_contract as fixture
-from nas_backup import snapshot
+from snapshot_fixture import snapshot
 
 EXEC = ROOT / "services/server/build/install/wordperch/bin/wordperch"
 
@@ -68,7 +67,7 @@ def main():
         root = Path(tmp)
         os.chmod(root, 0o755)
         data = root / "fixtures"
-        subprocess.run(["python3", str(ROOT / "fixtures/v2/generate.py"), str(data)], check=True)
+        subprocess.run(["python3", str(ROOT / "tests/fixtures/generate.py"), str(data)], check=True)
 
         # Stage a clean single-edition library containing the exact EPUB fingerprinted in the populated V1 snapshot.
         lib_alice = root / "kavita-libs" / "AliceLibrary" / "Harbor"
@@ -222,7 +221,7 @@ def main():
 
             # 1. Migrated bookmark live readback.
             progress, _ = wp2.request(f"editions/{edition_id}/progress", session=alice_cookie2)
-            assert progress == {"href": "chapter-1.xhtml", "offset": 4, "revision": 1}, progress
+            assert progress["href"] == "chapter-1.xhtml" and progress["offset"] == 4 and progress["revision"] == 1
             wp2.request(f"editions/{edition_id}/progress", session=bob_cookie2, status=404)
 
             # 2. Migrated structured study note + full revision history live readback.

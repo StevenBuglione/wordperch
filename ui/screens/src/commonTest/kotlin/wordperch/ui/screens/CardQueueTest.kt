@@ -6,6 +6,8 @@ import wordperch.client.ApiException
 import wordperch.client.DisplayNote
 import wordperch.client.MemoryStore
 import wordperch.study.CardReview
+import wordperch.ui.screens.study.CardQueue
+import wordperch.ui.screens.study.dueCards
 import kotlin.test.*
 
 class CardQueueTest {

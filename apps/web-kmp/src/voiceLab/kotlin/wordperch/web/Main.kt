@@ -28,7 +28,7 @@ import wordperch.client.ReaderBookmarkInput
 import wordperch.client.WordPerchClient
 import wordperch.client.VoiceBookmarkTurn
 import wordperch.ui.kit.*
-import wordperch.ui.screens.LocalVoicePreview
+import wordperch.ui.screens.settings.LocalVoicePreview
 import wordperch.ui.screens.startWordPerchWeb
 
 @OptIn(ExperimentalComposeUiApi::class)

@@ -3,6 +3,9 @@ package wordperch.ui.screens
 import kotlinx.coroutines.test.runTest
 import wordperch.client.*
 import wordperch.study.CardReview
+import wordperch.ui.screens.notebook.NoteQueue
+import wordperch.ui.screens.notebook.NoteSender
+import wordperch.ui.screens.study.CardQueue
 import kotlin.test.*
 
 class QueueContinuityTest {

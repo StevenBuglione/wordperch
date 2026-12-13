@@ -35,7 +35,7 @@ class EpubTest {
     @Test
     fun preservesOrderedSpinesUnicodeAndIndependentCanonicalDigests() {
         val root = Path.of(System.getProperty("wordperch.projectRoot"))
-        val fixtures = root.resolve("fixtures/v2")
+        val fixtures = root.resolve("tests/fixtures")
         val output = directory.root.toPath().resolve("generated")
         val generator = ProcessBuilder("python3", fixtures.resolve("generate.py").toString(), output.toString())
             .inheritIO().start()

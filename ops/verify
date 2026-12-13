@@ -1,10 +1,13 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+gradle=./gradlew
+if [ -f /etc/NIXOS ] && [ -d .android-sdk ]; then
+    gradle=tools/dev/gradlew
+fi
 case "${1:-}" in
     fixture-parity)
-        ./gradlew --console=plain :shared:core:jvmTest :shared:core:compileProductionExecutableKotlinJs
-        exec python3 tests/integration/anchor_browser.py
+        exec "$gradle" --console=plain :shared:core:desktopTest :shared:core:wasmJsNodeTest
         ;;
     install)
         shift
@@ -19,8 +22,7 @@ case "${1:-}" in
         exec python3 tests/integration/kavita_contract.py --wordperch "$@"
         ;;
     enrichment)
-        ./gradlew --console=plain :services:server:test --tests wordperch.server.EnrichmentWorkflowTest --tests wordperch.server.ProviderBoundaryTest --tests wordperch.server.LocalReadingProviderTest --tests wordperch.server.StudyJobTest
-        exec node tests/integration/study_schedule_time.mjs
+        exec "$gradle" --console=plain :services:server:test --tests wordperch.server.EnrichmentWorkflowTest --tests wordperch.server.ProviderBoundaryTest --tests wordperch.server.LocalReadingProviderTest --tests wordperch.server.StudyJobTest
         ;;
     legacy-inventory|migration)
         exec python3 tests/integration/legacy_inventory.py

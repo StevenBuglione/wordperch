@@ -6,7 +6,6 @@ plugins {
 
 kotlin {
     jvmToolchain(17)
-    sourceSets.main { kotlin.srcDir("../../shared/study/src/commonMain/kotlin") }
 }
 
 application {

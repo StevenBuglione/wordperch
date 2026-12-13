@@ -3,11 +3,10 @@ import { spawnSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import http from 'node:http'
 import https from 'node:https'
-import { accessSync, constants, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { chromium } from 'playwright-core'
 
 const flags = process.argv.slice(2)
 assert.equal(flags.length, 4, 'Use --library external|managed --ingress loopback|private-https')
@@ -26,16 +25,6 @@ const externalStock = library === 'external' && process.env.WORDPERCH_TEST_EXTER
 const testReading = library === 'managed' || externalStock
 const restoreManaged = process.env.WORDPERCH_TEST_MANAGED_RESTORE === '1'
 assert.ok(!restoreManaged || library === 'managed')
-const executablePath = [process.env.CHROME_BIN, '/run/current-system/sw/bin/chromium', '/usr/bin/chromium', '/usr/bin/google-chrome']
-  .filter(Boolean).find(path => {
-    try {
-      accessSync(path, constants.X_OK)
-      return true
-    } catch {
-      return false
-    }
-  })
-assert.ok(executablePath, 'Install Chromium or set CHROME_BIN.')
 
 function availablePort() {
   return new Promise((resolve, reject) => {
@@ -57,7 +46,9 @@ const origin = privateHttps ? `https://127.0.0.1:${httpsPort}` : loopback
 const base = library === 'managed' ? '/private' : ''
 const composeEnv = {
   ...process.env,
-  WORDPERCH_IMAGE: bundledImage ?? 'wordperch:v2-development',
+  WORDPERCH_IMAGE: bundledImage ?? process.env.WORDPERCH_IMAGE ?? 'wordperch:v2-development',
+  WORDPERCH_ALLOW_READER_ADMISSION: 'false',
+  COMPOSE_PROFILES: '',
   WORDPERCH_HOST_PORT: String(port),
   KAVITA_HOST_PORT: String(kavitaPort),
   WORDPERCH_PUBLIC_ORIGIN: privateHttps ? origin : '',
@@ -72,7 +63,7 @@ let restoreOverlay
 function compose(...args) {
   const profile = library === 'managed' ? ['--profile', 'kavita'] : []
   const overlay = restoreOverlay ? ['-f', restoreOverlay] : []
-  const result = spawnSync('docker', ['compose', '-f', composeFile, ...overlay, '-p', project, ...profile, ...args],
+  const result = spawnSync('docker', ['compose', '--env-file', '/dev/null', '-f', composeFile, ...overlay, '-p', project, ...profile, ...args],
     {env: composeEnv, encoding: 'utf8', timeout: 180_000})
   if (result.status !== 0) throw new Error(`Compose ${args[0]} failed: ${result.error ?? result.stderr}`)
   return result.stdout.trim()
@@ -126,22 +117,39 @@ async function waitForKavita() {
   }
 }
 
-let browser
 let started = false
 let externalContainer
 let ingressServer
 let proxyCertificate
 
 async function webRequest(path, options = {}) {
-  if (!privateHttps) return fetch(origin + path, options)
+  const transport = privateHttps ? https : http
+  const {body, ...config} = options
   return new Promise((resolve, reject) => {
-    const request = https.request(origin + path, {ca: proxyCertificate, ...options}, response => {
-      response.resume()
-      response.on('end', () => resolve({status: response.statusCode, headers: response.headers}))
+    const request = transport.request(origin + path, {agent: false, ca: proxyCertificate, ...config}, response => {
+      const chunks = []
+      response.on('data', chunk => chunks.push(chunk))
+      response.on('error', reject)
+      response.on('end', () => resolve({
+        status: response.statusCode, headers: response.headers, data: Buffer.concat(chunks),
+      }))
     })
     request.on('error', reject)
-    request.end(options.body)
+    request.end(body)
   })
+}
+
+async function api(path, {cookie, body, method, status = 200, headers = {}} = {}) {
+  const response = await webRequest(base + '/api/v2/' + path, {
+    method: method ?? (body ? 'POST' : 'GET'),
+    headers: {Origin: origin, 'Content-Type': 'application/json', ...(cookie ? {Cookie: cookie} : {}), ...headers},
+    body: body && JSON.stringify(body),
+  })
+  assert.equal(response.status, status, path)
+  return {
+    value: response.data.length ? JSON.parse(response.data.toString()) : null,
+    cookie: response.headers['set-cookie']?.[0].split(';', 1)[0],
+  }
 }
 
 try {
@@ -154,7 +162,7 @@ try {
     assert.equal(generated.status, 0, generated.error?.message ?? generated.stderr)
     proxyCertificate = readFileSync(certificate)
     ingressServer = https.createServer({key: readFileSync(key), cert: proxyCertificate}, (req, res) => {
-      const upstream = http.request(loopback + req.url, {method: req.method, headers: req.headers}, response => {
+      const upstream = http.request(loopback + req.url, {agent: false, method: req.method, headers: req.headers}, response => {
         res.writeHead(response.statusCode, response.headers)
         response.pipe(res)
       })
@@ -167,7 +175,7 @@ try {
     })
   }
   if (testReading) {
-    const fixture = spawnSync('python3', ['fixtures/v2/generate.py', join(directory, 'books')], {encoding: 'utf8'})
+    const fixture = spawnSync('python3', ['tests/fixtures/generate.py', join(directory, 'books')], {encoding: 'utf8'})
     assert.equal(fixture.status, 0, fixture.stderr)
   }
   compose('config', '--quiet')
@@ -181,7 +189,7 @@ try {
   assert.equal(compose('exec', '-T', 'wordperch', 'id', '-u'), '10001')
   assert.deepEqual(await (await fetch(loopback + '/health/ready')).json(), {status: 'ok'})
   if (externalStock) {
-    const pin = JSON.parse(readFileSync('fixtures/v2/kavita-image.json', 'utf8'))
+    const pin = JSON.parse(readFileSync('tests/fixtures/kavita-image.json', 'utf8'))
     const image = `${pin.repository}@${pin.indexDigest}`
     externalContainer = docker('run', '--pull', 'never', '-d', '--name', `${project}-external-kavita`,
       '--network', `${project}_default`, '-p', `127.0.0.1:${kavitaPort}:5000`, '--tmpfs', '/kavita/config:rw',
@@ -199,16 +207,13 @@ try {
   assert.deepEqual(race.map(response => response.status).sort(), [201, 409])
   if (privateHttps) assert.match(race.find(response => response.status === 201).headers['set-cookie'][0], /;\s*Secure/i)
 
-  browser = await chromium.launch({executablePath})
-  const page = await browser.newPage({ignoreHTTPSErrors: privateHttps})
-  await page.goto(origin + '/wordperch/reader/')
-  assert.match(page.url(), /\/reader\/$/)
-  const recoveryField = page.getByRole('textbox', {name: 'Owner name'})
-  await recoveryField.fill('Fixture Owner')
+  const shell = await webRequest(base + '/reader/')
+  assert.equal(shell.status, 200)
+  assert.match(shell.data.toString(), /wordperch\.js/)
+  assert.match(shell.data.toString(), /manifest\.webmanifest/)
   const recovery = compose('exec', '-T', 'wordperch', 'wordperch', 'admin', 'recover')
-  await page.getByLabel('Recovery code').fill(recovery)
-  await page.getByRole('button', {name: 'Recover owner access'}).click()
-  await page.getByText('Signed in as Fixture Owner, the instance owner.').waitFor()
+  const {cookie: owner} = await api('setup/claim', {body: {code: recovery, name: 'Fixture Owner'}, status: 201})
+  assert.ok(owner)
   compose('restart', 'wordperch')
   const deadline = Date.now() + 30_000
   while (true) {
@@ -217,65 +222,63 @@ try {
     assert.ok(Date.now() < deadline, 'WordPerch did not return after restart')
     await new Promise(resolve => setTimeout(resolve, 250))
   }
-  await page.reload()
-  await page.getByText('Signed in as Fixture Owner, the instance owner.').waitFor()
-  assert.equal((await webRequest(base + '/api/v2/me')).status, 401)
-  console.log(`Compose ${library}, ${ingress}: healthy boot, first-claim race, browser recovery and owner after restart passed.`)
+  assert.equal((await api('me', {cookie: owner})).value.name, 'Fixture Owner')
+  await api('me', {status: 401})
+  console.log(`Compose ${library}, ${ingress} passed boot, web shell, first-claim race, recovery and owner restart checks.`)
   if (testReading) {
     const seed = spawnSync('python3', ['tests/integration/seed_managed_kavita.py', String(kavitaPort)],
       {encoding: 'utf8', timeout: 120_000})
     assert.equal(seed.status, 0, seed.error?.message ?? seed.stderr)
     const readers = JSON.parse(seed.stdout)
     assert.equal(compose('exec', '-T', 'wordperch', 'wordperch', 'admin', 'init-key'), '')
-    await page.getByLabel('Kavita server URL').fill(externalStock ? `http://${project}-external-kavita:5000` : 'http://kavita:5000')
-    await page.getByLabel('Verification Auth Key').fill(readers.alice)
-    await page.getByRole('button', {name: 'Verify and connect'}).click()
-    await page.getByText('Connected to Kavita', {exact: false}).waitFor()
+    await api('admin/library', {cookie: owner, body: {
+      origin: externalStock ? `http://${project}-external-kavita:5000` : 'http://kavita:5000',
+      authKey: readers.alice,
+    }})
     async function openBook(reader, invitation) {
-      const client = await browser.newPage({ignoreHTTPSErrors: privateHttps})
-      await client.goto(origin + base + '/reader/')
-      await client.getByLabel('Kavita Auth Key').fill(readers[reader])
-      if (invitation) {
-        await client.getByRole('button', {name: 'Use an invitation'}).click()
-        await client.getByLabel('Reader invitation code').fill(invitation)
-      }
-      await client.getByRole('button', {name: 'Sign in', exact: true}).click()
-      await client.getByText(`Signed in as ${reader}`, {exact: true}).waitFor()
-      await client.getByText(reader === 'alice' ? 'Alice Private' : 'Bob Private', {exact: true}).waitFor()
-      assert.equal(await client.getByText(reader === 'alice' ? 'Bob Private' : 'Alice Private', {exact: true}).count(), 0)
-      await client.getByText(reader === 'alice' ? 'Alice Private' : 'Bob Private', {exact: true}).click()
-      await client.getByText('A📖 red bird', {exact: false}).waitFor()
-      return client
+      const {cookie, value: profile} = await api('auth/kavita', {body: {key: readers[reader], invitation}})
+      assert.equal(profile.name, reader)
+      const {value: {books}} = await api('books', {cookie})
+      const own = reader === 'alice' ? 'Alice Private' : 'Bob Private'
+      const other = reader === 'alice' ? 'Bob Private' : 'Alice Private'
+      assert.ok(!books.some(book => book.library === other))
+      const book = books.find(book => book.library === own)
+      assert.ok(book)
+      const {value: copy} = await api(`books/${book.id}/prepare`, {cookie, body: {}})
+      const edition = 'editions/' + copy.editionId
+      const download = await webRequest(base + '/api/v2/' + edition + '/content', {headers: {Cookie: cookie}})
+      assert.equal(download.status, 200)
+      assert.equal(createHash('sha256').update(download.data).digest('hex'), copy.sourceSha256)
+      return {cookie, profile, edition}
     }
+    const saved = new Map()
     for (const reader of ['alice', 'bob']) {
-      await page.getByLabel('Exact Kavita username').fill(reader)
-      const issuing = page.waitForResponse(response => response.url().endsWith('/admin/reader-invitations'))
-      await page.getByRole('button', {name: 'Create invitation'}).click()
-      const result = await issuing
-      assert.equal(result.status(), 201)
-      const invitation = (await result.json()).code
-      await page.getByLabel('New invitation code').waitFor()
-      const client = await openBook(reader, invitation)
-      const download = client.waitForEvent('download')
-      await client.getByRole('link', {name: 'Download EPUB file'}).click()
-      assert.equal((await download).suggestedFilename(), 'book.epub')
-      await client.getByRole('button', {name: 'Save reading position'}).click()
-      await client.getByText('Reading position saved.', {exact: true}).waitFor()
-      await client.close()
+      const {value: {code}} = await api('admin/reader-invitations', {
+        cookie: owner, body: {upstreamName: reader}, status: 201,
+      })
+      const {cookie, profile, edition} = await openBook(reader, code)
+      const {value: position} = await api(edition + '/progress', {
+        method: 'PUT', cookie, body: {href: 'chapter-1.xhtml', offset: reader === 'alice' ? 4 : 8},
+        headers: {'WordPerch-Reader': profile.id, 'If-None-Match': '*', 'Idempotency-Key': randomBytes(20).toString('hex')},
+      })
+      assert.equal(position.revision, 1)
+      const {value: persisted} = await api(edition + '/progress', {cookie})
+      assert.equal(persisted.offset, position.offset)
+      assert.equal(persisted.href, position.href)
+      assert.equal(persisted.revision, position.revision)
+      saved.set(reader, persisted)
     }
-    console.log(`Compose ${library}: two stock Kavita readers with disjoint libraries opened their own EPUBs and saved a position.`)
+    console.log(`Compose ${library} verified two separate stock Kavita libraries, EPUB downloads and saved positions.`)
     if (restoreManaged) {
       const receipt = await restoreManagedLibrary()
-      for (const reader of ['alice', 'bob']) {
-        const fresh = await openBook(reader)
-        await fresh.getByRole('button', {name: 'Resume saved position'}).waitFor()
-        await fresh.close()
+      for (const [reader, position] of saved) {
+        const {cookie, edition} = await openBook(reader)
+        assert.deepEqual((await api(edition + '/progress', {cookie})).value, position)
       }
-      console.log('Managed Kavita restored to a fresh configuration volume. Fresh browser clients retained separate libraries and bookmarks.', receipt)
+      console.log('Fresh Kavita volume retained separate libraries and bookmarks.', receipt)
     }
   }
 } finally {
-  await browser?.close()
   if (ingressServer) await new Promise(resolve => ingressServer.close(resolve))
   try {
     try {

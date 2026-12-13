@@ -27,9 +27,6 @@ __pycache__/
 *.sqlite3-*
 *.mobileprovision
 
-# Local TV design review contains the reader's real covers, vault notes and boards.
-docs/tv-redesign/pen/local-library/
-
 .gradle/
 .kotlin/
 
@@ -43,3 +40,11 @@ docs/tv-redesign/pen/local-library/
 # Sign-in wall covers for personal builds (see the README there).
 /ui/kit/src/commonMain/composeResources/files/wall/*
 !/ui/kit/src/commonMain/composeResources/files/wall/README.md
+
+# Local design sources and previous builds that may survive a switch from 1.x.
+/docs/tv-redesign/pen/
+/design-refs/
+/ios/App/App/capacitor.config.json
+/ios/App/App/config.xml
+/ios/App/App/public/
+/ios/capacitor-cordova-ios-plugins/

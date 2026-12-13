@@ -4,7 +4,7 @@ The [local preview and connector trial](implementation.md) have a separate verif
 
 [Implementation plan](../11-intelligence.md) · [Integration contracts](contracts.md) · [Provider review record](providers.md#decision-record)
 
-This is a future test plan. No new provider, account, transport or physical device is certified here. Record new results alongside [implementation status](../IMPLEMENTATION_STATUS.md) and the relevant [G1–G8 release evidence](../06-delivery-verification.md).
+This is a future test plan. No new provider, account, transport or physical device is certified here. Record new results alongside [implementation status](../IMPLEMENTATION_STATUS.md) and the relevant [G1–G8 release evidence](https://github.com/StevenBuglione/wordperch/blob/f86a1a24c88119d4d1da02a0d471597c9531cca4/docs/v2.0/06-delivery-verification.md).
 
 ## Test setup
 
@@ -99,7 +99,7 @@ Choose the appropriate launcher per session. Use the synthetic fixture for conne
 | Browser 1440 × 900 | Keyboard order, long names, narrow resizing, browser Back and focus return |
 | TV 1920 × 1080 | Distance legibility, clear focus, directional escape, privacy and handoff recovery |
 
-Compare before and after, record each defect, fix it and recapture the affected flow plus adjacent states. Use the [prior study review](../../tv-redesign/premium-reader.md#study-review-december-12) as a reference. Record scene omissions and their reason. No blocked action, unreadable text, clipped control or focus trap passes.
+Compare before and after, record each defect, fix it and recapture the affected flow plus adjacent states. Use the [prior study review](https://github.com/StevenBuglione/wordperch/blob/f86a1a24c88119d4d1da02a0d471597c9531cca4/docs/tv-redesign/premium-reader.md#study-review-december-12) as a reference. Record scene omissions and their reason. No blocked action, unreadable text, clipped control or focus trap passes.
 
 ### Practice with a placed highlight
 

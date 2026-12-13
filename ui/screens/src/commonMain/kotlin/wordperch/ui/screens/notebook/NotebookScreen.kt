@@ -1,0 +1,342 @@
+package wordperch.ui.screens.notebook
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import wordperch.client.DisplayNote
+import wordperch.ui.kit.*
+import wordperch.ui.screens.AppModel
+import wordperch.ui.screens.CoverArt
+import wordperch.ui.screens.Failed
+import wordperch.ui.screens.Load
+import wordperch.ui.screens.LocalShortPhone
+import wordperch.ui.screens.Route
+import wordperch.ui.screens.Session
+import wordperch.ui.screens.Skeletons
+import wordperch.ui.screens.ToolbarButton
+import wordperch.ui.screens.library.loadHome
+import wordperch.ui.screens.library.pageTop
+import wordperch.ui.screens.rememberLoad
+import wordperch.ui.screens.settings.NoteOrder
+import wordperch.ui.screens.study.dueCards
+
+@Composable
+fun NotebookScreen(model: AppModel) {
+    val owner = model.noteOwner()
+    val book = rememberLoad(model.client, owner) { model.loadNotebook() }
+    when (val st = book.state) {
+        Load.Loading -> Column(Modifier.fillMaxSize().padding(top = pageTop())) { Skeletons(4) }
+        is Load.Failed -> Failed(model, st, book.retry, Modifier.fillMaxSize())
+        is Load.Ready -> key(owner) { Notebook(model, st.value, book.refresh) }
+    }
+}
+
+internal fun historyOf(model: AppModel, note: DisplayNote): (() -> Unit)? =
+    if (note.kind == "highlight" || note.kind == "note") ({ model.open(Route.NoteHistory(note.id, note.bookTitle)) }) else null
+
+internal fun passageOf(model: AppModel, note: DisplayNote): (() -> Unit)? {
+    val id = note.bookId ?: return null
+    val href = note.href ?: return null
+    return { model.open(Route.Reader(id, note.bookTitle, href)) }
+}
+
+@Composable
+private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
+    val c = wp.colors
+    val tv = wp.isTv
+    val style = model.style.value
+    val index = remember(data) { NoteIndex(data.notes, data.forms) }
+    val pins = remember { NotePins(model.platform.store, model.noteOwner()) }
+    val search = rememberTextFieldState()
+    var scope by rememberSaveable { mutableStateOf<String?>(null) }
+    var category by rememberSaveable { mutableStateOf("all") }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var panel by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(model.openDueCards) {
+        if (model.openDueCards) {
+            scope = null
+            category = "all"
+            expanded = false
+            search.setTextAndPlaceCursorAtEnd("")
+            panel = "due"
+            model.openDueCards = false
+        }
+    }
+    // On a wide screen the detail can have been open by default without a selected ID.
+    // Select that same note even if saving an explanation has since reordered the list.
+    val citation = remember { model.studyReturn?.takeIf { it.request.noteId != null } }
+    LaunchedEffect(citation) {
+        if (citation == null || model.studyReturn !== citation) return@LaunchedEffect
+        val target = data.notes.singleOrNull { it.id == citation.request.noteId && it.bookId == citation.book }
+        if (target == null || target.revision != citation.revision || passageOf(model, target) == null) {
+            model.studyReturn = null
+            model.notice = "The original note changed or is no longer available."
+        } else {
+            selectedId = target.id
+            expanded = true
+        }
+    }
+    val query = search.text.toString()
+    val scopeNote = data.notes.firstOrNull { it.sourceKey == scope }
+    val base = remember(index, scopeNote, query, style.noteOrder) {
+        index.filter(query, scopeNote?.sourceKey, "all", emptySet(), style.noteOrder)
+    }
+    val visible = remember(base, category, pins.ids) {
+        when (category) {
+            "all" -> base
+            "pinned" -> base.filter { it.id in pins.ids }
+            else -> base.filter { it.category.name == category }
+        }
+    }
+    val selected = visible.firstOrNull { it.id == selectedId } ?: visible.firstOrNull()
+    val list = rememberLazyListState()
+    val find = remember { FocusRequester() }
+    var findActive by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    var previousFilter by rememberSaveable { mutableStateOf("") }
+    val filter = "$query|$scope|$category|${style.noteOrder}"
+    LaunchedEffect(filter) {
+        if (previousFilter.isNotEmpty() && filter != previousFilter) list.scrollToItem(0)
+        previousFilter = filter
+    }
+    fun clear() {
+        scope = null
+        category = "all"
+        search.setTextAndPlaceCursorAtEnd("")
+        focus.clearFocus()
+    }
+    fun jump(n: DisplayNote) {
+        if (n !in visible) clear()
+        selectedId = n.id
+        expanded = true
+        panel = ""
+    }
+    val newNote = { panel = "new" }
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
+        val split = maxWidth >= 845.dp && maxHeight >= 525.dp
+        val short = maxHeight < 510.dp
+        val phone = wp.isPhone
+        val margin = if (tv) 96.dp else if (phone) 20.dp else 40.dp
+        val inspect = !split && expanded && selected != null
+        val overlay = panel.isNotEmpty() || inspect
+        val anchor = remember { FocusRequester() }
+        val top = if (phone) (if (short) 6.dp else 18.dp) else pageTop() + if (tv) 6.dp else 16.dp
+        val bottom = if (phone) 20.dp else if (tv) 60.dp else 32.dp
+        DisposableEffect(overlay) {
+            model.hideNavigation = overlay
+            model.backStep = {
+                when {
+                    panel.isNotEmpty() -> { panel = ""; true }
+                    inspect -> { expanded = false; true }
+                    search.text.isNotEmpty() -> { search.setTextAndPlaceCursorAtEnd(""); focus.clearFocus(); true }
+                    category != "all" || scope != null -> { clear(); true }
+                    else -> false
+                }
+            }
+            model.onFind = if (overlay || data.notes.isEmpty()) null else ({ find.requestFocus() })
+            onDispose { model.backStep = null; model.hideNavigation = false; model.onFind = null }
+        }
+        val select: (DisplayNote) -> Unit = { note ->
+            focus.clearFocus()
+            selectedId = note.id
+            expanded = true
+        }
+        val detail: @Composable (DisplayNote) -> Unit = { note ->
+            val compact = LocalShortPhone.current || (!tv && short && maxWidth >= 520.dp)
+            CompositionLocalProvider(LocalShortPhone provides compact) {
+                NoteDetail(model, index, note, pins, split, refresh = { selectedId = note.id; reload() },
+                    onBack = { expanded = false }, onEdit = { panel = "edit" },
+                    onTag = { tag -> clear(); search.setTextAndPlaceCursorAtEnd("#$tag"); expanded = false },
+                    related = ::jump)
+            }
+        }
+        if (overlay) {
+            NoteWorkspace(model, panel, selected, visible, index, scopeNote, reload, practiceAll = { panel = "review" },
+                close = { panel = "" }, selectSource = { scope = it; category = "all"; panel = ""; expanded = false },
+                selectNote = ::jump, category = category, choices = base, chooseCategory = { category = it; panel = ""; expanded = false },
+                onTag = { clear(); search.setTextAndPlaceCursorAtEnd("#$it"); panel = ""; expanded = false }, onSaved = { id ->
+                    panel = ""
+                    selectedId = id
+                    clear()
+                    reload()
+                }, fallback = { selected?.let { detail(it) } })
+            return@BoxWithConstraints
+        }
+        val action: (String) -> Unit = { panel = it }
+        val canWrite = model.session is Session.Reader && !tv
+        val hasNotes = data.notes.isNotEmpty()
+        val multiple = remember(index) { data.notes.distinctBy { it.sourceKey }.size > 1 }
+        val searchBox: @Composable (Modifier) -> Unit = { area ->
+            Row(area, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                WpField(search, "Search notes, books or #tags", Modifier.weight(1f).focusRequester(find).onFocusChanged { findActive = it.hasFocus },
+                    height = if (tv) 68.dp else 48.dp, radius = if (tv) 34.dp else 24.dp,
+                    textSize = if (tv) 24f else 15f, onDone = { focus.clearFocus() })
+                if (query.isNotEmpty()) ToolbarButton(WpIcons.x, "Clear search") { search.setTextAndPlaceCursorAtEnd("") }
+            }
+        }
+        val due by remember(visible, model.cardQueue) { derivedStateOf { model.cardQueue.dueCards(visible).size } }
+        val tools: @Composable () -> Unit = {
+            if (visible.isNotEmpty()) {
+                if (due > 0) WpButton(if (split) "Review  ·  $due" else "$due due", { action("due") },
+                    Modifier.semantics { contentDescription = "Review due flashcards" },
+                    kind = ButtonKind.SECONDARY, icon = if (split) WpIcons.circleCheck else null, compact = true)
+                else if (split) WpButton("Review", { action("review") }, kind = ButtonKind.SECONDARY, icon = WpIcons.sparkles, compact = true)
+                else ToolbarButton(WpIcons.sparkles, "Review notes") { action("review") }
+            }
+            ToolbarButton(WpIcons.ellipsis, "Note options") { action("options") }
+            if (canWrite) {
+                if (split) WpButton("New note", newNote, icon = WpIcons.plus, compact = true)
+                else ToolbarButton(WpIcons.plus, "New note", primary = true, action = newNote)
+            }
+        }
+        val head: @Composable () -> Unit = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (tv) 20.dp else 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    WpText("Notes", if (tv) 58f else if (short) 26f else if (phone) 34f else 40f, c.text1,
+                        Modifier.semantics { heading() }, weight = FontWeight.Bold, letterSpacing = -1f, maxLines = 1)
+                    if (!short && hasNotes) WpText(if (data.recentOnly) "Recent entries" else if (visible.size != data.notes.size) "${visible.size} of ${data.notes.size} entries" else
+                        "${data.notes.size} " + (if (data.notes.size == 1) "entry" else "entries") + "  ·  " +
+                        (if (style.noteOrder == NoteOrder.RECENT) "Latest first" else "By ${style.noteOrder.label.lowercase()}"),
+                        if (tv) 24f else 14f, c.text2, maxLines = 1)
+                }
+                if (short && hasNotes) searchBox(Modifier.weight(2.5f))
+                tools()
+            }
+        }
+        val filters: @Composable () -> Unit = {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (tv) 14.dp else 8.dp)) {
+                if (multiple) FilterButton(scopeNote?.bookTitle ?: "All books", Modifier.weight(1f), scopeNote != null) { action("sources") }
+                val label = NoteKind.entries.find { it.name == category }?.many ?: if (category == "pinned") "Pinned" else "All types"
+                FilterButton(label, Modifier.weight(1f), category != "all") { action("types") }
+                if (pins.ids.isNotEmpty()) {
+                    ToolbarButton(WpIcons.bookmark, if (category == "pinned") "Show all" else "Show pinned notes", primary = category == "pinned") {
+                        category = if (category == "pinned") "all" else "pinned"
+                    }
+                } else if (!multiple) WpText("${visible.size} " + if (visible.size == 1) "result" else "results",
+                    if (tv) 24f else 15f, c.text2, Modifier.padding(horizontal = 12.dp))
+            }
+        }
+        val results: @Composable (Modifier) -> Unit = { area ->
+            LazyColumn(area, state = list, contentPadding = PaddingValues(top = 4.dp, bottom = bottom),
+                verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (canWrite) item("suggestions") { SuggestionsRow(model) }
+                if (visible.isEmpty()) item("empty") {
+                    WpStateBlock(WpIcons.search, if (category == "pinned") "No pinned notes here" else "No matching notes",
+                        "Try another word or show all your notes.", Modifier.fillMaxWidth(), primary = StateAction("Show all", ::clear))
+                }
+                itemsIndexed(visible, key = { _, entry -> "n-${entry.id}" }) { index, n ->
+                    val active = split && selected?.id == n.id
+                    NoteRow(model, n, active, n.id in pins.ids, if (active) Modifier.focusRequester(anchor) else Modifier,
+                        sameBook = index > 0 && visible[index - 1].sourceKey == n.sourceKey,
+                        onFocus = { selectedId = n.id }, choose = {
+                            if (tv) passageOf(model, n)?.invoke() ?: run { selectedId = n.id }
+                            else select(n)
+                        })
+                }
+            }
+        }
+        Column(Modifier.align(Alignment.TopCenter).widthIn(max = if (tv) 1920.dp else 1500.dp)
+            .fillMaxSize().padding(horizontal = margin).padding(top = top), verticalArrangement = Arrangement.spacedBy(if (tv) 22.dp else if (short) 4.dp else 14.dp)) {
+            head()
+            val pending = model.cardQueue.waiting.size
+            if (pending > 0) WpText(if (pending == 1) "1 review waiting to sync" else "$pending reviews waiting to sync",
+                if (tv) 23f else 14f, c.text2)
+            val waiting = if (tv) 0 else model.waitingNotes.waiting.size
+            if (waiting > 0) WpText(if (waiting == 1) "1 note waiting to sync" else "$waiting notes waiting to sync", 14f, c.text2)
+            if (!hasNotes) EmptyNotebook(model, newNote, canWrite, bottom)
+            else if (split) {
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(if (tv) 52.dp else 30.dp)) {
+                    Column(Modifier.weight(if (tv) 0.94f else 0.88f), verticalArrangement = Arrangement.spacedBy(if (tv) 14.dp else 8.dp)) {
+                        searchBox(Modifier.fillMaxWidth())
+                        filters()
+                        results(Modifier.weight(1f))
+                    }
+                    Box(Modifier.weight(1.23f).padding(bottom = bottom)) {
+                        if (selected != null) key(selected.id) { detail(selected) }
+                    }
+                }
+            } else {
+                if (!short) searchBox(Modifier.fillMaxWidth())
+                filters()
+                results(Modifier.weight(1f))
+            }
+        }
+        LaunchedEffect(tv, filter, overlay) {
+            if (tv && !overlay && query.isEmpty() && !findActive) {
+                if (selected != null) {
+                    val at = visible.indexOf(selected)
+                    if (list.layoutInfo.visibleItemsInfo.none { it.index == at }) list.scrollToItem(at)
+                    withFrameNanos { }
+                    runCatching { anchor.requestFocus() }
+                } else if (hasNotes) find.requestFocus()
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyNotebook(model: AppModel, start: () -> Unit, canWrite: Boolean, bottom: androidx.compose.ui.unit.Dp) {
+    val tv = wp.isTv
+    val c = wp.colors
+    val home = rememberLoad(model.client) { model.loadHome() }
+    val data = (home.state as? Load.Ready)?.value
+    val books = (listOfNotNull(data?.featured) + data?.reading.orEmpty() + data?.books.orEmpty()).distinctBy { it.id }.take(3)
+    val short = LocalShortPhone.current
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottom, top = if (short) 4.dp else if (tv) 72.dp else 22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (short) 10.dp else if (tv) 28.dp else 18.dp)) {
+        if (books.isNotEmpty()) Box(Modifier.height(if (short) 94.dp else if (tv) 248.dp else 154.dp), contentAlignment = Alignment.Center) {
+            for (i in books.indices.reversed()) {
+                val b = books[i]
+                val sign = when (i) { 1 -> -1; 2 -> 1; else -> 0 }
+                val width = if (short) 52.dp else if (tv) 145.dp else 88.dp
+                WpCover(b.title, Modifier.offset(x = width * 0.76f * sign, y = (sign * sign * 9).dp)
+                    .rotate(sign * 11f), dimensions = DpSize(width, width * 1.5f), radius = 8.dp, lifted = true) { CoverArt(model, b.id) }
+            }
+        }
+        WpText("Keep a passage", if (tv) 44f else 29f, c.text1, book = true, weight = FontWeight.Medium)
+        WpText(if (canWrite) "Write at your place, or hold a passage while reading to highlight it."
+            else "Save a highlight or note while you read. You can revisit it here on your TV.",
+            if (tv) 26f else 16f, c.text2, Modifier.widthIn(max = if (tv) 760.dp else 374.dp),
+            lineHeight = 1.45f, align = androidx.compose.ui.text.style.TextAlign.Center)
+        if (canWrite) WpButton(if (model.lastBook == null) "Choose a book" else "New note", start, icon = WpIcons.bookOpen)
+        else WpButton("Browse library", { model.tab("library") }, icon = WpIcons.library)
+    }
+}
+
+
+@Composable
+private fun FilterButton(label: String, modifier: Modifier, on: Boolean, action: () -> Unit) {
+    val c = wp.colors
+    val tv = wp.isTv
+    val i = rememberInteraction()
+    val ink = if (i.focused) c.textOnPrimary else c.text1
+    Row(modifier.height(if (tv) 66.dp else 46.dp).clip(CircleShape).wpTap(i, action)
+        .background(if (i.focused) c.primary else if (on || i.hovered) c.selected else c.fill1)
+        .padding(horizontal = if (tv) 24.dp else 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        WpText(label, if (tv) 25f else 15f, ink, Modifier.weight(1f), weight = FontWeight.Medium, maxLines = 1)
+        WpIconView(WpIcons.chevronDown, if (tv) 22f else 16f, ink)
+    }
+}

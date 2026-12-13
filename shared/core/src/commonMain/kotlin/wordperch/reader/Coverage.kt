@@ -1,7 +1,5 @@
 package wordperch.reader
 
-import kotlin.js.ExperimentalJsExport
-import kotlin.js.JsExport
 
 data class ReadRange(val start: Int, val end: Int)
 
@@ -21,8 +19,6 @@ fun mergeReadRanges(text: String, ranges: List<ReadRange>): List<ReadRange>? {
 }
 
 /** Accepts flat pairs of UTF-16 offsets for a single resource. Returns -1 for invalid inputs. */
-@OptIn(ExperimentalJsExport::class)
-@JsExport
 fun confirmedPrefixEnd(text: String, offsets: IntArray): Int {
     if (offsets.size % 2 != 0) return -1
     val ranges = (offsets.indices step 2).map { ReadRange(offsets[it], offsets[it + 1]) }

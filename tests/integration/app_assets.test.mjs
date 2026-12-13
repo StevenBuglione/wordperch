@@ -72,5 +72,5 @@ test('launcher artwork stays out of shared screens, startup and alerts', () => {
     assert.doesNotMatch(source(android + 'drawable/ic_alert.xml'), /launcher|design\/brand/);
     assert.match(source(android + 'values-v31/themes.xml'), /windowSplashScreenAnimatedIcon">@android:color\/transparent/);
     assert.equal(existsSync(new URL('../../ui/kit/src/commonMain/composeResources/drawable/wordperch_mark.png', import.meta.url)), false);
-    assert.doesNotMatch(source('ui/screens/src/commonMain/kotlin/wordperch/ui/screens/SignIn.kt'), /WordPerchLockup|wordperch_mark/);
+    assert.doesNotMatch(source('ui/screens/src/commonMain/kotlin/wordperch/ui/screens/setup/SignIn.kt'), /WordPerchLockup|wordperch_mark/);
 });

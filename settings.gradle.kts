@@ -21,35 +21,16 @@ dependencyResolutionManagement {
     }
 }
 
-// Shared Kotlin logic used by the server, the web reader and the native apps.
-include(":shared:core")
+// Platform hosts. The Xcode project in apps/ios consumes the framework from ui/screens.
+include(":apps:android", ":apps:web-kmp", ":apps:connector")
 
-// The server and its plugin runtime.
-include(":services:server")
-include(":services:plugin-host")
+// Shared Compose UI and its desktop Playground.
+include(":ui:tokens", ":ui:kit", ":ui:screens", ":ui:catalog")
 
-// The plugin API, the only WordPerch code a plugin compiles against.
-include(":plugin:api")
+// Shared logic, API access and JVM Intelligence contracts.
+include(":shared:core", ":shared:client", ":shared:intelligence")
 
-// Plugins maintained with WordPerch, and the fixtures the plugin runtime's tests load.
-include(":plugins:open-library")
-include(":plugins:testing:greeter-v1")
-include(":plugins:testing:greeter-v2")
-include(":plugins:testing:broken")
-
-// The API client the native apps share, and the Compose design kit and screens.
-include(":shared:client")
-include(":ui:tokens")
-include(":ui:kit")
-include(":ui:screens")
-include(":ui:catalog")
-
-// The Android app: phone, tablet and Android TV.
-include(":apps:android")
-
-// The same app in a browser (Compose for Web, WebAssembly), served by the server at /reader/.
-include(":apps:web-kmp")
-
-// Personal runtime and JVM-only device proofs. Neither is a second web UI.
-include(":shared:intelligence")
-include(":apps:connector")
+// The Kotlin server and the plugin runtime.
+include(":services:server", ":services:plugin-host")
+include(":plugins:api", ":plugins:open-library")
+include(":plugins:testing:greeter-v1", ":plugins:testing:greeter-v2", ":plugins:testing:broken")

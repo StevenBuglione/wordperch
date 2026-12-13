@@ -1,6 +1,7 @@
 package wordperch.ui.screens
 
 import kotlinx.coroutines.suspendCancellableCoroutine
+import wordperch.ui.screens.setup.AdminHooks
 import kotlin.coroutines.resume
 
 /** Gives the admin what only a browser has here: a file picker for plugins and the clipboard. */

@@ -6,10 +6,13 @@ import wordperch.client.KeyValueStore
 import wordperch.client.ReaderNote
 import wordperch.client.ReaderNoteInput
 import wordperch.client.noteTags
+import wordperch.ui.screens.notebook.NoteQueue
+import wordperch.ui.screens.notebook.NoteSender
+import wordperch.ui.screens.notebook.noteSuggestion
 import kotlin.test.Test
-import kotlin.test.assertTrue
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class NoteQueueTest {
     private class Memory : KeyValueStore {

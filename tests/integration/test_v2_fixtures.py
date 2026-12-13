@@ -11,7 +11,7 @@ from xml.etree import ElementTree
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
-FIXTURES = ROOT / "fixtures/v2"
+FIXTURES = ROOT / "tests/fixtures"
 ORIGINAL = "library/Shared/Harbor/Harbor.epub"
 
 

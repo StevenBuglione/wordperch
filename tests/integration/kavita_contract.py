@@ -9,7 +9,6 @@ import json
 import os
 import shutil
 import sqlite3
-import signal
 import socket
 import ssl
 from pathlib import Path
@@ -23,7 +22,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parents[2]
-FIXTURES = ROOT / "fixtures/v2"
+FIXTURES = ROOT / "tests/fixtures"
 PIN = json.loads((FIXTURES / "kavita-image.json").read_text())
 IMAGE = PIN["repository"] + "@" + PIN["indexDigest"]
 
@@ -245,7 +244,6 @@ def exercise(api, directory, *, wordperch=False, same_origin_replacement=False, 
 
 
 study_prompt_probe = None
-display_probe = None
 
 
 class WordPerch(Kavita):
@@ -269,6 +267,51 @@ class WordPerch(Kavita):
             if binary:
                 return data, response.headers
             return (json.loads(data) if data else None), (response.headers.get("Set-Cookie") or "").split(";", 1)[0]
+
+    def indexed_books(self, session):
+        # The initial live list and the indexed shelf have separate sort orders and cursors.
+        deadline = monotonic() + 30
+        while True:
+            initial, _ = self.request("books", session=session)
+            if initial.get("counts") is not None:
+                break
+            assert monotonic() < deadline, "The reader catalog did not finish indexing"
+            sleep(0.25)
+        cards = list(initial["books"])
+        cursor = initial["nextCursor"]
+        while cursor is not None:
+            page, _ = self.request("books?" + urlencode({"cursor": cursor}), session=session)
+            cards.extend(page["books"])
+            cursor = page["nextCursor"]
+            assert len(cards) <= initial["counts"]["all"]
+        return initial, cards
+
+
+def verify_sync_transition(wp, database, reader_id, cookies):
+    # A Kavita series can contain several books. Compare the indexed book counts before and after.
+    counts = wp.request("books", session=cookies["alice"])[0]["counts"]
+    assert counts["all"] > 1
+    # Keep the completed fixture's freshness timestamp so the background job stays idle.
+    # A zero series count selects the live Kavita listing until the local index becomes ready.
+    with sqlite3.connect(database) as db:
+        total, done = db.execute(
+            "SELECT series_total, series_done FROM catalog_sync WHERE principal_id=?", (reader_id,)
+        ).fetchone()
+        assert total > 0
+        db.execute("UPDATE catalog_sync SET series_total=0, series_done=0 WHERE principal_id=?", (reader_id,))
+        db.commit()
+        try:
+            live, _ = wp.request("books", session=cookies["alice"])
+            assert live["nextCursor"] and live.get("counts") is None
+        finally:
+            db.execute("UPDATE catalog_sync SET series_total=?, series_done=? WHERE principal_id=?", (total, done, reader_id))
+    path = "books?" + urlencode({"cursor": live["nextCursor"]})
+    page, _ = wp.request(path, session=cookies["alice"])
+    assert page.get("counts") is None and len(page["books"]) == 1
+    assert page["books"][0]["id"] != live["books"][0]["id"]
+    wp.request(path, session=cookies["bob"], status=422)
+    wp.request(path + "&query=Harbor", session=cookies["alice"], status=422)
+    assert wp.request("books", session=cookies["alice"])[0]["counts"] == counts
 
 
 def create_private_ca(directory):
@@ -408,13 +451,11 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
                 finally:
                     ca_file.write_bytes(bundle)
                 code = subprocess.check_output([str(executable), "admin", "recover"], text=True, env=env).strip()
-            chrome = os.environ.get("CHROME_BIN") or shutil.which("chromium") or shutil.which("google-chrome")
-            if chrome is None:
-                raise RuntimeError("Install Chromium or set CHROME_BIN for WordPerch browser verification.")
-            subprocess.run(["node", str(ROOT / "tests/integration/shelf_browser.mjs")], text=True,
-                           input=json.dumps([wp.origin + "/reader/", alice_key, None, {
-                               "code": code, "origin": origin, "key": alice_key, "recovery": ca_file is not None,
-                           }]), env={**os.environ, "CHROME_BIN": chrome}, check=True, timeout=45)
+            _, initial_owner = wp.request("setup/claim", body={"code": code, "name": "Independent owner"}, status=201)
+            wp.request("admin/library", body=config, session=initial_owner)
+            invitation, _ = wp.request("admin/reader-invitations", body={"upstreamName": "alice"},
+                                       session=initial_owner, status=201)
+            wp.request("auth/kavita", body={"key": alice_key, "invitation": invitation["code"]})
             recovery = subprocess.check_output([str(executable), "admin", "recover"], text=True, env=env).strip()
             _, owner_cookie = wp.request("setup/claim", body={"code": recovery, "name": "Independent owner"}, status=201)
             wp.request("admin/library", body={**config, "authKey": "invalid-verification-key"}, session=owner_cookie, status=401)
@@ -451,9 +492,6 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
                 assert cookies[reader].startswith("wordperch-reader=")
             wp.request("reader/capabilities", status=401)
             wp.request("reader/capabilities", session=owner_cookie, status=401)
-            subprocess.run(["node", str(ROOT / "tests/integration/display_browser.mjs")], text=True,
-                           input=json.dumps([wp.origin + "/reader/", cookies["alice"], cookies["bob"]]),
-                           env={**os.environ, "CHROME_BIN": chrome}, check=True, timeout=35)
             state = wp.request("pairings", body={"name": "Fixture TV"}, status=201)[0]
             review_path = "pairings/review"
             exchange = "pairings/" + state["id"] + "/exchange"
@@ -474,29 +512,20 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             assert wp.request("reader/capabilities", session=cookies["viewer"])[0] == {
                 "canBrowse": True, "canRead": False, "reason": "download_denied",
             }
-            subprocess.run(["node", str(ROOT / "tests/integration/shelf_browser.mjs")], text=True,
-                           input=json.dumps([wp.origin + "/reader/", viewer_key, None, None, False, False, None, True]),
-                           env={**os.environ, "CHROME_BIN": chrome}, check=True, timeout=25)
             assert len({profile["id"] for profile in profiles.values()}) == 3
             wp.request("admin/library", body=config, session=cookies["alice"], status=403)
-            def all_books(reader):
-                initial, _ = wp.request("books", session=cookies[reader])
-                cards = list(initial["books"])
-                cursor = initial["nextCursor"]
-                while cursor is not None:
-                    page, _ = wp.request("books?" + urlencode({"cursor": cursor}), session=cookies[reader])
-                    cards.extend(page["books"])
-                    cursor = page["nextCursor"]
-                    assert len(cards) <= 5
-                return initial, cards
+
             for reader, allowed in {
                 "alice": {"Shared", "Alice Private"}, "bob": {"Shared", "Bob Private"}, "viewer": {"Shared"},
             }.items():
-                shelf, books = all_books(reader)
+                shelf, books = wp.indexed_books(cookies[reader])
                 assert set(shelf["libraries"]) == allowed
                 assert {book["library"] for book in books} == allowed
-                assert all(set(book) == {"id", "library", "title"} for book in books)
-            first_page, alice_books = all_books("alice")
+                fields = {"id", "library", "title", "author", "progressPercent", "series", "seriesId", "number", "year", "status"}
+                assert all({"id", "library", "title"} <= set(book) <= fields for book in books)
+                assert len(books) == len({book["id"] for book in books}) == shelf["counts"]["all"]
+            verify_sync_transition(wp, directory / "wp-state/wordperch.sqlite3", profiles["alice"]["id"], cookies)
+            first_page, alice_books = wp.indexed_books(cookies["alice"])
             cursor = first_page["nextCursor"]
             assert cursor and isinstance(cursor, str)
             wp.request("books?" + urlencode({"cursor": cursor}), session=cookies["bob"], status=422)
@@ -512,7 +541,7 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             wp.request("books/" + private_id + "/cover", session=cookies["bob"], status=404)
             prepared, _ = wp.request("books/" + private_id + "/prepare", body={}, session=cookies["alice"])
             same, _ = wp.request("books/" + private_id + "/prepare", body={}, session=cookies["alice"])
-            content_root = ROOT / "fixtures/v2"
+            content_root = ROOT / "tests/fixtures"
             hashes = json.loads((content_root / "sha256.json").read_text())
             assert prepared["sourceSha256"] == hashes["library/Alice Private/Harbor Other/Harbor Other.epub"]
             publication_path = "editions/" + prepared["editionId"] + "/publication"
@@ -576,7 +605,8 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             wp.request(block_path, session=cookies["bob"], status=404)
             wp.request(progress_path, session=cookies["bob"], status=404)
             wp.request(progress_path, session=cookies["alice"], status=204)
-            def checkpoint(offset, *, operation=None, rev=None, status=200, principal=profiles["alice"]["id"]):
+            def checkpoint(offset, *, operation=None, rev=None, status=200, principal=profiles["alice"]["id"],
+                           path=progress_path, session=cookies["alice"]):
                 headers = {"Idempotency-Key": operation or token_urlsafe(24)}
                 if principal is not None:
                     headers["WordPerch-Reader"] = principal
@@ -584,7 +614,7 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
                     headers["If-None-Match"] = "*"
                 else:
                     headers["If-Match"] = f'"{rev}"'
-                return wp.request(progress_path, method="PUT", session=cookies["alice"], status=status,
+                return wp.request(path, method="PUT", session=session, status=status,
                                   extra_headers=headers, body={"href": "chapter-1.xhtml", "offset": offset})[0]
             operation = token_urlsafe(24)
             checkpoint(4, status=428, principal=None)
@@ -600,8 +630,10 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             assert checkpoint(4, rev=1, status=412)["current"]["offset"] == 8
             rewound = checkpoint(4, rev=2)
             assert rewound["revision"] == 3 and rewound["offset"] == 4
-            assert wp.request(progress_path, session=cookies["alice"])[0] == rewound
-            _, bob_books = all_books("bob")
+            current, _ = wp.request(progress_path, session=cookies["alice"])
+            assert current["savedAt"] > 0
+            assert all(current[key] == rewound[key] for key in ("href", "offset", "revision"))
+            _, bob_books = wp.indexed_books(cookies["bob"])
             shared = next(book["id"] for book in bob_books if book["library"] == "Shared")
             wp.request("books/" + shared + "/prepare", body={}, session=cookies["viewer"], status=403)
             searched, _ = wp.request("books?query=Crossing", session=cookies["bob"])
@@ -631,71 +663,15 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             assert stored_key() != before_sign_in
             wp.request("books", session=cookie)
             wp.request("books", session=cookies["bob"])
-            marker = directory / "server-cycle"
-            restart_mode = os.environ.get("WORDPERCH_VERIFY_SERVER_CYCLE")
-            cycle_error = []
-            # Ask the browser to reload against an actually unavailable listener.
-            def cycle():
-                nonlocal process
-                stopped = marker.with_suffix(".stopped")
-                restart = marker.with_suffix(".restart")
-                ready = marker.with_suffix(".ready")
-                paused = False
-                try:
-                    deadline = monotonic() + 30
-                    while not marker.exists() and monotonic() < deadline:
-                        sleep(0.05)
-                    if not marker.exists():
-                        return
-                    if restart_mode == "restart":
-                        process.kill()
-                        process.wait(timeout=5)
-                    else:
-                        os.kill(process.pid, signal.SIGSTOP)
-                        paused = True
-                    stopped.write_text("offline")
-                    deadline = monotonic() + 15
-                    while not restart.exists() and monotonic() < deadline:
-                        sleep(0.05)
-                    if restart_mode == "restart":
-                        process = launch()
-                    else:
-                        os.kill(process.pid, signal.SIGCONT)
-                        paused = False
-                    wait_for_server(process)
-                    ready.write_text("ready")
-                except Exception as error:
-                    cycle_error.append(error)
-                finally:
-                    if paused:
-                        os.kill(process.pid, signal.SIGCONT)
-            # Chromium already exercises a disconnected browser in the routine suite.
-            # Process suspension uses a bounded browser fetch timeout in the optional run.
-            browser_args = [
-                wp.origin + "/reader/", bob_key, None, None,
-                os.environ.get("WORDPERCH_VERIFY_OFFLINE_CONFLICT") == "1",
-                os.environ.get("WORDPERCH_VERIFY_OFFLINE_EXPIRY") == "1",
-            ]
-            worker = None
-            if restart_mode in ("1", "restart"):
-                browser_args[2] = str(marker)
-                worker = Thread(target=cycle, daemon=True)
-                worker.start()
-            try:
-                subprocess.run(["node", str(ROOT / "tests/integration/shelf_browser.mjs")], text=True,
-                               input=json.dumps(browser_args),
-                               env={**os.environ, "CHROME_BIN": chrome}, check=True, timeout=65)
-            finally:
-                if worker is not None:
-                    worker.join(25)
-                    assert not worker.is_alive(), "Server restart worker did not finish"
-                    if cycle_error:
-                        raise cycle_error[0]
             # The host owns the fixture bytes. Kavita receives its normal forced scan.
             bob_private = next(book["id"] for book in bob_books if book["library"] == "Bob Private")
             bob_book_path = "books/" + bob_private + "/prepare"
             old_edition, _ = wp.request(bob_book_path, body={}, session=cookies["bob"])
-            old_progress, _ = wp.request("editions/" + old_edition["editionId"] + "/progress", session=cookies["bob"])
+            bob_scope = dict(path="editions/" + old_edition["editionId"] + "/progress",
+                             session=cookies["bob"], principal=profiles["bob"]["id"])
+            first_bob = checkpoint(4, **bob_scope)
+            checkpoint(8, rev=first_bob["revision"], **bob_scope)
+            old_progress, _ = wp.request(bob_scope["path"], session=cookies["bob"])
             assert old_progress["revision"] >= 2 and old_progress["href"] == "chapter-1.xhtml"
             replacement = (directory / "revisions/Night Crossing.epub").read_bytes()
             original_file = directory / "library/Bob Private/Night Crossing/Night Crossing.epub"
@@ -738,30 +714,6 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             wp.request(old_path + "/progress", session=cookies["bob"], status=404)
             api.call("Account/update", auth=admin, body={**grants, "libraries": [shared_library, bob_library]})
             assert wp.request(old_path + "/progress", session=cookies["bob"])[0] == retained
-            revoke_marker = directory / "revoke-cache"
-            if os.environ.get("WORDPERCH_VERIFY_OFFLINE_REVOCATION") == "1":
-                def revoke_cache():
-                    deadline = monotonic() + 40
-                    while not revoke_marker.exists() and monotonic() < deadline:
-                        sleep(0.05)
-                    if revoke_marker.exists():
-                        api.call("Account/update", auth=admin, body=grants)
-                        revoke_marker.with_suffix(".ready").write_text("ready")
-                        restore = revoke_marker.with_suffix(".restore")
-                        deadline = monotonic() + 30
-                        while not restore.exists() and monotonic() < deadline:
-                            sleep(0.05)
-                        api.call("Account/update", auth=admin, body={**grants, "libraries": [shared_library, bob_library]})
-                        revoke_marker.with_suffix(".restored").write_text("restored")
-
-                revoker = Thread(target=revoke_cache, daemon=True)
-                revoker.start()
-                subprocess.run(["node", str(ROOT / "tests/integration/shelf_browser.mjs")], text=True,
-                               input=json.dumps([wp.origin + "/reader/", bob_key, None, None, False, False, str(revoke_marker)]),
-                               env={**os.environ, "CHROME_BIN": chrome}, check=True, timeout=60)
-                revoker.join(timeout=5)
-                final, _ = wp.request("editions/" + updated["editionId"] + "/progress", session=cookies["bob"])
-                assert final["href"] == "chapter-1.xhtml" and final["offset"] == 0 and final["revision"] >= 3
             for secret in (alice_key, rotated, bob_key, viewer_key, bob_invite, viewer_invite):
                 db_file = directory / "wp-state" / "wordperch.sqlite3"
                 for file in db_file.parent.glob("wordperch.sqlite3*"):
@@ -773,13 +725,9 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
                 wait_for_server(process)
                 verify_same_origin_replacement(wp, api, replace, directory, origin, admin, owner_cookie,
                                                alice_key=rotated, alice_session=cookie)
-            # The shared reader writes real bookmarks. Perform this check after the independent checkpoint and migration probes.
-            if replace is None:
-                subprocess.run(["node", str(ROOT / "tests/integration/display_browser.mjs")], text=True,
-                               input=json.dumps([wp.origin + "/reader/", cookie, cookies["bob"], prepared["editionId"]]),
-                               env={**os.environ, "CHROME_BIN": chrome}, check=True, timeout=65)
-                if display_probe is not None:
-                    display_probe(wp, prepared["editionId"], cookie)
+            else:
+                from wasm_reader import verify_reader
+                verify_reader(wp.origin, cookie, private_id, prepared["editionId"])
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -811,14 +759,10 @@ def verify_same_origin_replacement(wp, original, replace, directory, origin, old
                                 body={"name": "Replacement generation review", "keyLength": 32})["key"]
         wp.request("admin/library", body={"origin": origin, "authKey": old_key}, session=owner)
         old_profile, _ = wp.request("me", session=alice_session)
+
         def titles(session):
-            result, cursor = {}, None
-            while True:
-                page, _ = wp.request("books" + ("?cursor=" + cursor if cursor else ""), session=session)
-                result.update({(row["title"], row["library"]): row["id"] for row in page["books"]})
-                cursor = page.get("nextCursor")
-                if not cursor:
-                    return result
+            _, books = wp.indexed_books(session)
+            return {(book["title"], book["library"]): book["id"] for book in books}
 
         before = titles(alice_session)
         old_copy, _ = wp.request("books/" + before[("The Glass Harbor", "Alice Private")] + "/prepare", body={}, session=alice_session)
@@ -882,7 +826,7 @@ def verify_same_origin_replacement(wp, original, replace, directory, origin, old
         assert matched == {"sourceGeneration": 1, "href": "chapter-1.xhtml", "offset": 4}
         wp.request(target + "/progress", session=cookie, status=204)
         restored, _ = wp.request(target + "/checkpoint-recovery/restore", body=arguments, session=cookie)
-        assert restored == {"href": "chapter-1.xhtml", "offset": 4, "revision": 1}
+        assert restored["href"] == "chapter-1.xhtml" and restored["offset"] == 4 and restored["revision"] == 1
         assert wp.request(target + "/checkpoint-recovery/restore", body=arguments, session=cookie)[0] == restored
         assert wp.request(target + "/read-ranges?href=chapter-1.xhtml", session=cookie)[0]["ranges"] == []
         invite, _ = wp.request("admin/reader-invitations", body={"upstreamName": "bob"}, session=owner, status=201)

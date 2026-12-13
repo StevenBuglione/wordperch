@@ -1,6 +1,11 @@
 package wordperch.ui.screens
 
 import wordperch.client.MemoryStore
+import wordperch.ui.screens.reader.FocusLine
+import wordperch.ui.screens.reader.ReaderLook
+import wordperch.ui.screens.reader.focusPivot
+import wordperch.ui.screens.reader.pageThemes
+import wordperch.ui.screens.reader.sentenceSpan
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

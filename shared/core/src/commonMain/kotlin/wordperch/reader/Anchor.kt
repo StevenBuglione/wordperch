@@ -1,7 +1,5 @@
 package wordperch.reader
 
-import kotlin.js.ExperimentalJsExport
-import kotlin.js.JsExport
 
 /** Validates resource-local half-open UTF-16 offsets before a seek or annotation. */
 fun validOffsets(text: String, start: Int, end: Int): Boolean =
@@ -15,10 +13,8 @@ private fun isBoundary(text: String, at: Int): Boolean =
 
 /**
  * Returns the exact source text or null for invalid coordinates.
- * The JS host must resolve the authorized edition and resource before using this.
+ * Callers must resolve the authorized edition and resource before using this.
  */
-@OptIn(ExperimentalJsExport::class)
-@JsExport
 fun anchorQuote(text: String, start: Double, end: Double): String? {
     if (start != start.toInt().toDouble() || end != end.toInt().toDouble()) return null
     val from = start.toInt()

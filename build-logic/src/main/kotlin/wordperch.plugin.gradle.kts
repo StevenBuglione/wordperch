@@ -11,9 +11,9 @@ plugins {
 val catalog = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
 dependencies {
-    "compileOnly"(project(":plugin:api"))
+    "compileOnly"(project(":plugins:api"))
     "compileOnly"(catalog.findLibrary("kotlinx-coroutines").get())
-    "testImplementation"(project(":plugin:api"))
+    "testImplementation"(project(":plugins:api"))
 }
 
 val provided = listOf("kotlin-stdlib", "annotations-", "kotlinx-coroutines", "kotlinx-serialization", "api.jar")

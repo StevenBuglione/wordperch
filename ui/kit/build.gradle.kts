@@ -1,4 +1,4 @@
-// The WordPerch design kit in Compose: the Pencil kit's components, sized per device from ui:tokens.
+// The WordPerch design kit in Compose: shared components sized per device from ui:tokens.
 plugins {
     id("wordperch.compose")
 }

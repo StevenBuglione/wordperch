@@ -5,7 +5,7 @@ plugins {
 }
 
 dependencies {
-    api(project(":plugin:api"))
+    api(project(":plugins:api"))
     implementation(libs.kotlinx.coroutines)
     testImplementation(libs.kotlinx.coroutines.test)
 }

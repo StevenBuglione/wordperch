@@ -13,8 +13,8 @@ With WORDPERCH_DEV_KAVITA=<origin> it starts only the server, for a Kavita you a
 claims the server with the code in .dev-stack/claim.code, then connects that Kavita on the owner page
 with its key, so the key is typed by its owner and never passes through this script.
 
-Writes .dev-stack/stack.json with the server address and the sample reader's key file. The key is
-a disposable test value for this stack only.
+Each sample run creates a private temporary directory in .dev-stack-sample/ and prints
+the server address and reader key path. Ctrl-C removes only that run's directory.
 """
 import io
 import json
@@ -28,6 +28,7 @@ import zlib
 from html import escape
 from pathlib import Path
 from secrets import token_urlsafe
+from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
@@ -168,13 +169,13 @@ def fixture_container():
             '<rootfiles><rootfile full-path="EPUB/book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
 
 
-def server_env():
+def server_env(state=STATE):
     return {
         **os.environ,
-        "WORDPERCH_STATE_DIR": str(STATE / "state"),
-        "WORDPERCH_ASSETS_DIR": str(STATE / "assets"),
-        "WORDPERCH_KEY_FILE": str(STATE / "key.tink"),
-        "WORDPERCH_PLUGINS_DIR": str(STATE / "plugins"),
+        "WORDPERCH_STATE_DIR": str(state / "state"),
+        "WORDPERCH_ASSETS_DIR": str(state / "assets"),
+        "WORDPERCH_KEY_FILE": str(state / "key.tink"),
+        "WORDPERCH_PLUGINS_DIR": str(state / "plugins"),
         "WORDPERCH_KAVITA_URL": "",
         "WORDPERCH_ALLOW_PRIVATE_HTTP": "true",
         "WORDPERCH_ALLOW_READER_ADMISSION": "true",
@@ -234,12 +235,19 @@ def main():
                 server.terminate()
                 server.wait(10)
             return
-        if STATE.exists():
-            shutil.rmtree(STATE)
+        if STATE.exists() and any(STATE.iterdir()):
+            sys.exit("This development directory contains another installation. Set WORDPERCH_DEV_STATE to a fresh path.")
         return external(executable, kavita)
-    if STATE.exists():
-        shutil.rmtree(STATE)
-    library = STATE / "library" / "Classics"
+
+    # Sample data must never replace a personal library or another running stack.
+    parent = ROOT / os.environ.get("WORDPERCH_DEV_STATE", ".dev-stack-sample")
+    parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="run-", dir=parent) as scratch:
+        sample(executable, plugin, Path(scratch))
+
+
+def sample(executable, plugin, state):
+    library = state / "library" / "Classics"
     for index, (title, author, rgb, *rest) in enumerate(SAMPLES):
         series = rest[0] if rest else None
         # The books of a series share a folder, as Kavita expects.
@@ -249,7 +257,7 @@ def main():
 
     label = "org.wordperch.devstack=" + token_urlsafe(8)
     container = fixture.docker("run", "--rm", "-d", "--label", label, "-p", "127.0.0.1::5000",
-                               "--mount", f"type=bind,source={STATE / 'library'},target=/books,readonly",
+                               "--mount", f"type=bind,source={state / 'library'},target=/books,readonly",
                                "--tmpfs", "/kavita/config:rw", "-e", "TZ=UTC", fixture.IMAGE)
     server = None
     try:
@@ -263,14 +271,14 @@ def main():
         api.call("Library/scan", auth=admin, method="POST", query={"libraryId": classics, "force": "true"}, status=(200, 204))
         fixture.wait_for_catalog(api, admin, [classics])
         _, reader_key, _ = fixture.create_reader(api, admin, "ada", [classics], True)
-        (STATE / "reader.key").write_text(reader_key)
-        os.chmod(STATE / "reader.key", 0o600)
+        (state / "reader.key").write_text(reader_key)
+        os.chmod(state / "reader.key", 0o600)
 
-        env = server_env()
-        (STATE / "plugins").mkdir(parents=True)
+        env = server_env(state)
+        (state / "plugins").mkdir(parents=True)
         subprocess.run([str(executable), "admin", "init-key"], check=True, env=env)
         code = subprocess.check_output([str(executable), "admin", "claim"], text=True, env=env).strip()
-        log = open(STATE / "server.log", "w")
+        log = open(state / "server.log", "w")
         server = subprocess.Popen([str(executable)], env=env, stdout=log, stderr=subprocess.STDOUT)
         wp = fixture.WordPerch(PORT)
         wp.origin = wp.origin.removesuffix("/private")
@@ -281,15 +289,15 @@ def main():
                 break
             except Exception:
                 if monotonic() > until or server.poll() is not None:
-                    raise RuntimeError("WordPerch did not start; see .dev-stack/server.log")
+                    raise RuntimeError("WordPerch did not start on the sample port")
                 sleep(0.3)
         _, owner = wp.request("setup/claim", body={"code": code, "name": "Owner"}, status=201)
         wp.request("admin/library", body={"origin": api.origin, "authKey": reader_key}, session=owner)
-        (STATE / "owner.cookie").write_text(owner)
-        os.chmod(STATE / "owner.cookie", 0o600)
+        (state / "owner.cookie").write_text(owner)
+        os.chmod(state / "owner.cookie", 0o600)
 
         # The plugin goes in by copying it to the plugins directory, then the owner approves it.
-        shutil.copy(plugin, STATE / "plugins" / "openlibrary.jar")
+        shutil.copy(plugin, state / "plugins" / "openlibrary.jar")
         until = monotonic() + 15
         while True:
             listed, _ = wp.request("admin/plugins", session=owner)
@@ -301,9 +309,9 @@ def main():
             sleep(0.5)
         wp.request("admin/plugins/openlibrary/approve", body={"permissions": found["permissions"]}, session=owner)
 
-        info = {"server": f"http://127.0.0.1:{PORT}", "kavita": api.origin, "readerKeyFile": str(STATE / "reader.key"),
-                "ownerCookieFile": str(STATE / "owner.cookie"), "books": [s[0] for s in SAMPLES]}
-        (STATE / "stack.json").write_text(json.dumps(info, indent=2))
+        info = {"server": f"http://127.0.0.1:{PORT}", "kavita": api.origin, "readerKeyFile": str(state / "reader.key"),
+                "ownerCookieFile": str(state / "owner.cookie"), "books": [s[0] for s in SAMPLES]}
+        (state / "stack.json").write_text(json.dumps(info, indent=2))
         print(json.dumps(info, indent=2), flush=True)
         print("Stack is up. Ctrl-C stops it.", flush=True)
         signal.sigwait({signal.SIGINT, signal.SIGTERM})

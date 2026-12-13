@@ -1,0 +1,567 @@
+package wordperch.ui.screens.study
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import wordperch.client.AskAnswer
+import wordperch.client.AskMoment
+import wordperch.client.missingStudyRoute
+import wordperch.study.*
+import wordperch.ui.kit.*
+import wordperch.ui.screens.AppModel
+import wordperch.ui.screens.CoverArt
+import wordperch.ui.screens.LocalShortPhone
+import wordperch.ui.screens.Route
+import wordperch.ui.screens.notebook.HighlightReview
+import wordperch.ui.screens.notebook.SaveParagraphButton
+import wordperch.ui.screens.notebook.SaveStudyCard
+import wordperch.ui.screens.reader.listenRates
+import wordperch.ui.screens.reader.operationUuid
+import wordperch.ui.screens.rememberCover
+import wordperch.ui.screens.say
+import wordperch.ui.screens.settings.ModelPicker
+
+internal fun studyIntent(question: String?): StudyRequest? {
+    val q = question?.trim()?.lowercase() ?: return null
+    val chapter = Regex("""\bchapter\s+(\d{1,5})\b""").find(q)?.groupValues?.get(1)?.toIntOrNull()
+    return when {
+        Regex("""^(?:please )?(?:quiz me|test me|quick quiz|give me a quiz|quiz on|quiz$)\b""").containsMatchIn(q) ->
+            StudyRequest("quiz", chapter, count = when {
+                chapter != null -> 3
+                "ten " in q || "10 " in q -> 10
+                "three " in q || "3 " in q -> 3
+                else -> 5
+            })
+        Regex("""^(?:(?:please )?(?:catch me up|recap|summari[sz]e (?:chapter|the book|what i)|give me a (?:two-minute |quick |deep )?recap))\b""").containsMatchIn(q) ->
+            StudyRequest("recap", chapter, depth = when { "quick" in q -> "quick"; "deep" in q -> "deep"; else -> "standard" })
+        else -> null
+    }
+}
+
+internal fun StudySource.moment() = AskMoment(chapter, "Chapter $chapter", quote, href, start, end)
+
+@Composable
+internal fun StudyMotion(model: AppModel, identity: Any, content: @Composable () -> Unit) {
+    val still = model.reduceMotion
+    val entry = remember(identity, still) { Animatable(if (still) 1f else 0f) }
+    LaunchedEffect(entry) { if (!still) entry.animateTo(1f, tween(235)) }
+    Box(Modifier.fillMaxWidth().graphicsLayer {
+        alpha = entry.value
+        translationY = (1f - entry.value) * 9.dp.toPx()
+    }) { content() }
+}
+
+@Composable
+internal fun StudySurface(
+    model: AppModel, book: AskBook, initial: StudyRequest, refresh: () -> Unit = {},
+    resetScroll: () -> Unit = {}, ask: ((String) -> Unit)? = null, restored: StudyReturn? = null,
+    revision: Int? = null, legacy: @Composable () -> Unit,
+) {
+    val api = model.client ?: return
+    var request by remember(api, book.id, initial) { mutableStateOf(restored?.request ?: initial) }
+    var attempt by remember(api, book.id, initial) { mutableIntStateOf(0) }
+    var returning by remember(api, book.id, initial) { mutableStateOf(restored) }
+    var parent by remember(api, book.id, initial) { mutableStateOf(restored?.parent) }
+    val previous = returning
+    var plan by remember(api, book.id, request, attempt) { mutableStateOf<PreparedStudy?>(null) }
+    var unavailable by remember(api, book.id, request, attempt) { mutableStateOf<String?>(null) }
+    var result by remember(api, book.id, request, attempt) { mutableStateOf<StudyPage?>(null) }
+    var failed by remember(api, book.id, request, attempt) { mutableStateOf(false) }
+    var oldServer by remember(api) { mutableStateOf(false) }
+    val c = wp.colors
+    val tv = wp.isTv
+    val scale = if (tv) 1.55f else 1f
+    fun change(next: StudyRequest) {
+        returning = null
+        if (next.mode != "quiz") parent = null
+        request = next
+        attempt++
+        resetScroll()
+    }
+    val actionId = remember(api, book.id, request, attempt) { previous?.plan?.operationId ?: operationUuid() }
+    LaunchedEffect(api, book.id, request, attempt) {
+        if (previous != null) {
+            try {
+                check(previous.book == book.id && previous.origin.noteId == initial.noteId &&
+                    previous.origin.mode == initial.mode && previous.revision == revision)
+                val restoredPage = api.restoreStudy(book.id, previous.plan, model.isTv, previous.quizSession)
+                if (request.mode == "quiz") check(previous.cursor in restoredPage.results.indices ||
+                    previous.cursor == restoredPage.questions.size && previous.cursor == restoredPage.results.size)
+                result = restoredPage
+                plan = previous.plan
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                unavailable = "This answer expired or couldn’t be verified. No new request was sent to a model."
+                failed = true
+            }
+            return@LaunchedEffect
+        }
+        try {
+            result = api.study(book.id, request.copy(operationId = actionId), model.isTv,
+                onPrepared = { plan = it }) { result = it }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (e is wordperch.client.ApiException && e.missingStudyRoute()) oldServer = true
+            else {
+                unavailable = when ((e as? wordperch.client.ApiException)?.code) {
+                    "provider_grant_required" -> "You no longer have access to this model. You can still review the original passages."
+                    "intelligence_confirmation_required" -> "This model needs approval before it can use your passages."
+                    "intelligence_conflict" -> "Your reading or model settings changed. Start again to use the latest version."
+                    else -> null
+                }
+                failed = true
+            }
+        }
+    }
+    if (oldServer) return legacy()
+    val page = result
+    val note = initial.noteId != null
+    if (failed || page?.message != null) {
+        val ahead = page?.mode == "catchUp"
+        val scope = rememberCoroutineScope()
+        val focus = remember { FocusRequester() }
+        var counting by remember { mutableStateOf(false) }
+        var problem by remember { mutableStateOf(false) }
+        val needsChoice = previous != null || unavailable != null && request.choice != "source"
+        val retry = failed || page?.mode == "error" || page?.mode == "progress"
+        StudyBand(model, book, Modifier.widthIn(max = if (tv) 1120.dp else 680.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                val width = if (tv) 108.dp else 64.dp
+                WpCover(book.title, dimensions = DpSize(width, width * 1.5f), radius = 8.dp) { CoverArt(model, book.id) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    WpText(book.title, 16f * scale, c.text2, maxLines = 2)
+                    val title = when {
+                        retry -> "Review paused"
+                        ahead -> "Read ahead elsewhere?"
+                        else -> "A little more to read"
+                    }
+                    WpText(title, 26f * scale, c.text1, Modifier.semantics { heading() }, book = true)
+                }
+            }
+            val message = when {
+                unavailable != null -> unavailable.orEmpty()
+                problem -> "Couldn’t update your reading history. Try again when you’re connected."
+                ahead -> "Your saved place is ahead of your reading history. If you’ve read everything up to it, you can count those pages for recaps, quizzes and Ask."
+                else -> page?.message ?: "Unable to finish this review."
+            }
+            WpText(message, 17f * scale, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.4f)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                WpButton(if (needsChoice) "Use passages" else if (retry) "Try again" else "Continue reading", {
+                    when {
+                        needsChoice -> change(request.copy(choice = "source", restart = false))
+                        retry -> attempt++
+                        model.askPane != null -> model.askPane = null
+                        else -> model.open(Route.Reader(book.id, book.title))
+                    }
+                }, Modifier.focusRequester(focus), compact = !tv)
+                if (retry && !needsChoice && request.choice != "source") WpButton("Use passages", {
+                    change(request.copy(choice = "source"))
+                }, kind = ButtonKind.SECONDARY, compact = !tv)
+                if (ahead) WpButton(if (counting) "Updating…" else "Count up to my place", {
+                    if (!counting) {
+                        counting = true
+                        scope.launch {
+                            try {
+                                api.countReadToPlace(book.id, tv)
+                                attempt++
+                            } catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { problem = true }
+                            finally { counting = false }
+                        }
+                    }
+                }, kind = ButtonKind.SECONDARY, enabled = !counting, compact = !tv)
+            }
+        }
+        LaunchedEffect(Unit) { if (tv) focus.requestFocus() }
+        return
+    }
+    if (page == null || page.preparing && request.mode == "quiz") {
+        StudyBand(model, book, Modifier.widthIn(max = if (tv) 1120.dp else 680.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                val width = if (tv) 98.dp else if (LocalShortPhone.current) 42.dp else 58.dp
+                WpCover(book.title, dimensions = DpSize(width, width * 1.5f), radius = 7.dp) { CoverArt(model, book.id) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    val scope = request.chapter?.let { "Chapter $it" } ?: page?.upTo?.let { "Through chapter $it" }
+                    WpText(listOfNotNull(book.title.takeIf { it.isNotBlank() }, scope).joinToString(" · "),
+                        15f * scale, c.text2, maxLines = 2)
+                    WpText(if (previous != null) "Checking this answer…" else when (request.mode) {
+                        "quiz" -> "Preparing your questions…"
+                        "explain" -> "Reading your passage…"
+                        else -> "Finding where you left off…"
+                    }, 24f * scale, c.text1, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, book = true)
+                }
+            }
+            if (page != null) StudyProgress(plan, page) { change(request.copy(choice = "source")) }
+        }
+        return
+    }
+    key(request, attempt) {
+        if (page.mode == "resume") {
+            val resume = remember { FocusRequester() }
+            StudyBand(model, book) {
+                WpText("Continue your last quiz?", 23f * scale, c.text1, book = true)
+                WpText("You’ve answered ${page.results.size} of ${page.questions.size}. A new quiz replaces this one.", 16f * scale, c.text2)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    WpButton("Continue", { change(StudyRequest("quiz")) }, Modifier.focusRequester(resume))
+                    WpButton("New quiz", { change(request.copy(restart = true)) }, kind = ButtonKind.SECONDARY)
+                }
+            }
+            LaunchedEffect(Unit) { if (tv) resume.requestFocus() }
+        } else if (page.mode == "quiz" && page.questions.isNotEmpty()) {
+            QuizSession(model, book, page, request, ::change, resetScroll, refresh, previous?.cursor,
+                read = { source, cursor ->
+                    val back = plan?.let { StudyReturn(book.id, revision, request, it, cursor, emptyList(),
+                        quizSession = page.session, parent = parent) }
+                    model.showCitation(book, source, back)
+                }) {
+                val story = parent
+                when {
+                    story != null -> {
+                        change(story.request)
+                        returning = story
+                    }
+                    note || initial.mode != "quiz" -> change(initial.copy(choice = "source"))
+                    model.askPane != null -> model.askPane = null
+                    else -> model.back()
+                }
+            }
+        } else if (page.blocks.isNotEmpty()) {
+            val kept = remember { previous?.saved.orEmpty().toMutableStateList() }
+            CompositionLocalProvider(LocalSavedParagraphs provides kept) {
+                StudyStory(model, book, page, request, ::change, ask, refresh, plan, resetScroll, previous, revision,
+                    beforeQuiz = { parent = it })
+            }
+        } else legacy()
+    }
+}
+
+@Composable
+internal fun StudyBand(
+    model: AppModel, book: AskBook, modifier: Modifier = Modifier, compact: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val c = wp.colors
+    val tv = wp.isTv
+    val art = rememberAmbient(rememberCover(model, book.id))
+    val tint = if (model.style.value.ambient && !wp.a11y.solid) art?.tint else null
+    val short = LocalShortPhone.current
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(if (tv) 36.dp else 24.dp)).background(c.raised)
+        .background(Brush.linearGradient(listOf(tint?.copy(alpha = 0.32f) ?: c.fill1, Color.Transparent)))
+        .padding(if (tv) 38.dp else if (compact) 12.dp else if (short) 16.dp else 22.dp),
+        verticalArrangement = Arrangement.spacedBy(if (tv) 22.dp else if (compact) 7.dp else if (short) 10.dp else 14.dp), content = content)
+}
+
+@Composable
+internal fun StudyColumns(main: @Composable ColumnScope.() -> Unit, side: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = if (wp.isTv) 32.dp else 18.dp
+        if (maxWidth >= (if (wp.isTv) 1080.dp else 650.dp)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            Column(Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(gap), content = main)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(gap), content = side)
+        } else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) { main(); side() }
+    }
+}
+
+@Composable
+internal fun StudyMeter(index: Int, count: Int) {
+    Row(Modifier.fillMaxWidth().semantics { stateDescription = "$index of $count" }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        repeat(count) { n ->
+            Box(Modifier.weight(1f).height(if (wp.isTv) 6.dp else 4.dp).clip(CircleShape)
+                .background(if (n < index) wp.colors.text1 else wp.colors.fill2))
+        }
+    }
+}
+
+@Composable
+private fun StudyProgress(plan: PreparedStudy?, page: StudyPage, stop: () -> Unit) {
+    val c = wp.colors
+    val tv = wp.isTv
+    val k = if (tv) 1.55f else 1f
+    val focus = remember { FocusRequester() }
+    val count = plan?.excerpts ?: page.sources.size
+    val scope = if (count == 1) "1 passage" else "$count passages"
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            WpText(plan?.model?.let { "Ollama · $it" } ?: "Preparing with AI…",
+                16f * k, c.text1, weight = FontWeight.SemiBold, maxLines = 2)
+            WpText(if (plan == null) scope else "Local · $scope · Free", 14f * k, c.text2)
+        }
+        WpButton("Stop", stop, Modifier.focusRequester(focus).heightIn(min = 44.dp)
+            .semantics { contentDescription = "Stop generation and use passages" },
+            kind = ButtonKind.SECONDARY, compact = !tv)
+    }
+    LaunchedEffect(Unit) { if (tv) focus.requestFocus() }
+}
+
+@Composable
+private fun StudyStory(
+    model: AppModel, book: AskBook, page: StudyPage, request: StudyRequest, change: (StudyRequest) -> Unit,
+    ask: ((String) -> Unit)?, refresh: () -> Unit, plan: PreparedStudy?, resetScroll: () -> Unit,
+    previous: StudyReturn?, revision: Int?, beforeQuiz: (StudyReturn?) -> Unit,
+) {
+    val c = wp.colors
+    val tv = wp.isTv
+    val short = LocalShortPhone.current
+    val k = if (tv) 1.55f else 1f
+    val explain = request.mode == "explain"
+    val paragraphs = page.blocks.filter { it.kind in setOf("Recap", "Detail", "Meaning", "Evidence", "Definition", "Reasoning", "TurningPoint", "Motivation", "Context", "Analogy") }
+    if (paragraphs.isEmpty()) return
+    var cursor by remember(page.blocks.first().ai) { mutableIntStateOf((previous?.cursor ?: 0).coerceIn(paragraphs.indices)) }
+    val current = paragraphs[cursor.coerceIn(paragraphs.indices)]
+    val source = page.sources[current.sources.first()]
+    val detail = current.kind == "Detail"
+    val passage = if (detail) source.quote else current.text
+    val selection = if (detail) passage.indexOf(current.text, ignoreCase = true).takeIf { it >= 0 }
+        ?.let { it until it + current.text.length } else null
+    val speaker = model.platform.speaker?.takeUnless { it.unavailable }
+    var playing by remember(page) { mutableStateOf(false) }
+    var word by remember { mutableStateOf<IntRange?>(null) }
+    val focus = remember { FocusRequester() }
+    val store = model.platform.store
+    LaunchedEffect(page, playing) {
+        word = null
+        if (playing && speaker != null) {
+            val speed = store.get("listen.rate")?.toFloatOrNull()?.takeIf { it in listenRates } ?: 1f
+            for (i in cursor..paragraphs.lastIndex) {
+                cursor = i
+                word = null
+                val line = paragraphs[i]
+                val spoken = if (line.kind == "Detail") page.sources[line.sources.first()].quote else line.text
+                if (!speaker.say(spoken, speed, store.get("listen.voice")) { a, b -> word = a until b }) break
+            }
+            playing = false
+        }
+    }
+    val kept = LocalSavedParagraphs.current
+    fun read(item: StudySource, highlight: PreparedStudy? = null, other: ComparisonReturn? = null) {
+        val back = plan?.let { StudyReturn(book.id, revision, request, it, cursor, kept.toList(), highlight, other) }
+        model.showCitation(book, item, back)
+    }
+    var priorHighlight by remember(plan) { mutableStateOf(previous?.highlight) }
+    var priorComparison by remember(plan) { mutableStateOf(previous?.comparison) }
+    var companion by remember(plan) { mutableStateOf(priorHighlight?.answerModel()?.let { listOf(it) }) }
+    var finishedPractice by remember(plan) { mutableStateOf(false) }
+    var comparison by remember(plan) { mutableStateOf(priorComparison?.selected) }
+    var returning by remember { mutableStateOf(false) }
+    val practice = companion
+    val noteId = request.noteId
+    if (practice != null && noteId != null) {
+        HighlightReview(model, book, noteId, page.sources.last(), practice, refresh, resetScroll,
+            priorHighlight, { item, completed -> read(item, highlight = completed) }) { attempted ->
+            priorHighlight = null
+            finishedPractice = attempted
+            companion = null
+            returning = true
+            resetScroll()
+        }
+        return
+    }
+    val second = comparison
+    if (second != null && plan != null) {
+        StudyComparison(model, book, request, page, plan, second, refresh, priorComparison,
+            { item, completed -> read(item, other = completed) }) {
+            priorComparison = null
+            comparison = null
+            returning = true
+            resetScroll()
+        }
+        return
+    }
+    val lenses = listOf("meaning" to "Meaning", "simple" to "Simplify", "context" to "Earlier", "people" to "Motives",
+        "reason" to "Reasoning", "analogy" to "Imagery", "terms" to "Terms")
+    if (explain) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            lenses.forEach { (id, label) ->
+                WpChip(label, id == request.lens, { if (id != request.lens) change(request.copy(lens = id)) },
+                    if (id == request.lens) Modifier.focusRequester(focus) else Modifier)
+            }
+        }
+    } else {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (!short) {
+                val width = if (tv) 82.dp else 48.dp
+                WpCover(book.title, dimensions = DpSize(width, width * 1.5f), radius = 6.dp) { CoverArt(model, book.id) }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                WpText(request.chapter?.let { "Chapter $it" } ?: "Previously in", 15f * k, c.text2, weight = FontWeight.Medium)
+                WpText(book.title.ifBlank { "Your reading" }, (if (short) 24f else 32f) * k, c.text1,
+                    Modifier.semantics { heading() }, book = true, maxLines = 2, lineHeight = 1.1f)
+            }
+            if (!wp.isPhone || short) DepthOptions(request, focus, change)
+        }
+        if (wp.isPhone && !short) DepthOptions(request, focus, change)
+    }
+    LaunchedEffect(focus, page.preparing) {
+        if ((tv || returning) && !page.preparing) focus.requestFocus()
+        returning = false
+    }
+    StudyColumns(main = {
+        StudyBand(model, book) {
+            if (page.preparing) StudyProgress(plan, page) { change(request.copy(choice = "source")) }
+            else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val status = when {
+                    detail -> "AI-selected detail"
+                    current.ai -> if (explain) "AI explanation" else "AI recap"
+                    explain -> "Source passage"
+                    else -> "From your reading"
+                }
+                WpText(status, 14f * k, c.text2, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, weight = FontWeight.SemiBold)
+                if (paragraphs.size > 1) WpText("${cursor + 1} / ${paragraphs.size}", 14f * k, c.text2)
+            }
+            if (!page.preparing) ModelPicker(model, request.mode, request.choice, { id -> change(request.copy(choice = id)) },
+                plan?.takeIf { paragraphs.any { it.ai } }, request.excerptCount(page),
+                highlightBook = book.id.takeIf { !tv && explain && noteId != null && !finishedPractice && request.lens == "meaning" },
+                highlightQuote = page.sources.singleOrNull()?.quote,
+                onHighlight = {
+                    playing = false
+                    companion = it
+                    resetScroll()
+                }) {
+                playing = false
+                comparison = it
+                resetScroll()
+            }
+            if (!page.preparing && paragraphs.size > 1) StudyMeter(cursor + 1, paragraphs.size)
+            StudyMotion(model, current) {
+                WpText(passage, (if (short || passage.length > 210) 19f else if (explain) 22f else 26f) * k,
+                    c.text1, book = true, lineHeight = 1.32f, marks = listOfNotNull(word ?: selection), mark = c.selected)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically) {
+                if (speaker != null && !page.preparing) WpButton(if (playing) "Stop" else "Listen", { playing = !playing },
+                    icon = if (playing) WpIcons.pause else WpIcons.play, compact = true)
+                if (cursor > 0) WpIconButton(WpIcons.chevronLeft, "Previous moment", { playing = false; cursor-- })
+                if (cursor < paragraphs.lastIndex) WpButton("Next", { playing = false; cursor++ },
+                    kind = ButtonKind.SECONDARY, compact = true)
+                WpButton("Ch. ${source.chapter}", { read(source) }, Modifier.semantics { contentDescription = "Read passage in chapter ${source.chapter}" }, icon = WpIcons.bookOpen, kind = ButtonKind.SECONDARY, compact = true)
+            }
+        }
+        if (!page.preparing) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (plan?.supportsSaving == true && current.canSave(page.mode)) {
+                val save = StudySave(plan.operationId, page.blocks.indexOf(current), "note")
+                SaveParagraphButton(model, book.id, save, if (explain) "Save explanation" else "Save moment", refresh)
+                if (explain) SaveParagraphButton(model, book.id, save.copy(format = "card"), "Make flashcard", refresh)
+            } else if (explain && current.ai && !detail && !tv) key(current) {
+                SaveStudyCard(model, book.id, AskAnswer("", title = "Passage", facts = listOf(current.text), moments = listOf(source.moment())),
+                    "What does this passage mean?\n“${source.quote.take(130)}”", refresh)
+            }
+            WpButton(if (explain) "Test myself" else "Quiz me", {
+                beforeQuiz(plan?.let { StudyReturn(book.id, revision, request, it, cursor, kept.toList()) })
+                change(StudyRequest("quiz", request.chapter, count = if (explain || request.chapter != null) 3 else 5, noteId = request.noteId))
+            }, kind = ButtonKind.SECONDARY, icon = WpIcons.circleQuestionMark, compact = true)
+        }
+    }, side = {
+        StudyEvidence(page, source, { read(it) }, current.ai && !detail)
+        if (!page.preparing) page.blocks.firstOrNull { it.kind == "Question" }?.let { prompt ->
+            WpText("Think about", 14f * k, c.text3, weight = FontWeight.Medium)
+            WpText(prompt.text, 19f * k, c.text1, book = true)
+            if (prompt.ai) WpButton("Explore this question", {
+                if (ask != null) ask(prompt.text) else model.ask(prompt.text, book.id, book.title)
+            }, compact = true, kind = ButtonKind.SECONDARY)
+        }
+    })
+}
+
+@Composable
+private fun DepthOptions(request: StudyRequest, focus: FocusRequester, change: (StudyRequest) -> Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("quick" to "Quick", "standard" to "Story", "deep" to "Deep").forEach { (id, title) ->
+            WpChip(title, request.depth == id, { if (request.depth != id) change(request.copy(depth = id)) },
+                if (id == request.depth) Modifier.focusRequester(focus) else Modifier)
+        }
+    }
+}
+
+/** Source scopes are indexes into this response only. Exploration never changes the reading checkpoint. */
+@Composable
+private fun StudyEvidence(page: StudyPage, current: StudySource, read: (StudySource) -> Unit, showSource: Boolean) {
+    val c = wp.colors
+    val k = if (wp.isTv) 1.55f else 1f
+    val layers = page.blocks.filter { it.kind in setOf("Timeline", "Contrast", "Connections", "Characters", "Highlights") }
+    val tabs = listOf(if (showSource) "Source" else "Passage") + layers.map { when (it.kind) {
+        "Contrast" -> "Earlier"
+        "Characters" -> "People"
+        "Connections" -> "Together"
+        else -> it.kind
+    } }
+    var tab by remember(layers) { mutableIntStateOf(0) }
+    val block = layers.getOrNull(tab - 1)
+    if (tabs.size > 1) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        tabs.forEachIndexed { index, title -> WpChip(title, tab == index, { tab = index }) }
+    }
+    val entries = block?.sources?.map { page.sources[it] }.orEmpty()
+    var selected by remember(block) { mutableIntStateOf(0) }
+    val item = entries.getOrNull(selected) ?: current
+    if (block?.kind == "Characters") {
+        val names = entries.flatMap { it.names }.distinct()
+        var person by remember(block) { mutableStateOf(names.firstOrNull()) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            names.take(12).forEach { name ->
+                WpChip(name, person == name, { person = name; selected = entries.indexOfFirst { name in it.names } })
+            }
+        }
+        WpText("Find each name in the text", 14f * k, c.text3)
+    } else if (entries.size > 1) {
+        val i = selected + 1
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            WpText("Moment $i of ${entries.size}", 15f * k, c.text2, Modifier.weight(1f))
+            if (selected > 0) WpIconButton(WpIcons.chevronLeft, "Earlier passage", { selected-- })
+            if (i < entries.size) WpIconButton(WpIcons.chevronRight, "Later passage", { selected++ })
+        }
+        StudyMeter(i, entries.size)
+    }
+    if (block?.kind == "Connections" && item.names.size >= 2) {
+        val names = item.names.take(3)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            names.forEachIndexed { i, name ->
+                if (i > 0) Box(Modifier.width(18.dp).height(2.dp).background(c.text3))
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(c.selected).padding(10.dp),
+                    contentAlignment = Alignment.Center) {
+                    WpText(name, 16f * k, c.text1, weight = FontWeight.SemiBold)
+                }
+            }
+        }
+        WpText("Named together in this passage", 14f * k, c.text3)
+    }
+    if (!showSource && block == null) {
+        val caption = when {
+            page.preparing -> "Chapter ${current.chapter} · Original passage"
+            page.blocks.any { it.kind == "Detail" } -> "The highlighted words come directly from your passage."
+            else -> "Showing the book’s own words."
+        }
+        WpText(caption, 15f * k, c.text2)
+    }
+    if (showSource || item != current || block != null) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.fill1).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            WpText("Chapter ${item.chapter}" + if (item.highlighted) "  ·  Your highlight" else "", 14f * k, c.text2, weight = FontWeight.SemiBold)
+            WpText(item.quote, 18f * k, c.text1, book = true, italic = true, lineHeight = 1.36f)
+            if (block != null || item != current) WpButton("Read passage", { read(item) },
+                kind = ButtonKind.SECONDARY, icon = WpIcons.bookOpen, compact = true)
+        }
+    }
+}

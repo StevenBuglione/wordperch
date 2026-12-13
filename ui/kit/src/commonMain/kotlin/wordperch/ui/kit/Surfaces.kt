@@ -229,33 +229,6 @@ fun WpSkeleton(modifier: Modifier = Modifier) {
     }
 }
 
-/** Kit "Catch-up card": one way back into a book (a recap, the cast, a quiz, new notes). */
-@Composable
-fun WpCatchUpCard(kind: String, body: String, modifier: Modifier = Modifier, quote: Boolean = false, onClick: (() -> Unit)? = null) {
-    val c = wp.colors
-    val i = rememberInteraction()
-    val tv = wp.isTv
-    val shape = RoundedCornerShape(wp.sizes.radiusCard.dp)
-    val lit = tv && i.focused
-    Column(
-        modifier = modifier
-            .wpTap(i, onClick)
-            .height(if (tv) 206.dp else if (wp.isPhone) 118.dp else 116.dp)
-            .then(if (tv) Modifier else Modifier.width(if (wp.isPhone) 230.dp else 266.dp))
-            .clip(shape)
-            .background(if (lit) c.primary else if (tv) c.fill2.copy(alpha = 0.08f) else c.fill2)
-            .focusEdge(i, shape)
-            .padding(horizontal = if (tv) 32.dp else 18.dp, vertical = if (tv) 30.dp else 16.dp),
-        verticalArrangement = if (tv) Arrangement.SpaceBetween else Arrangement.spacedBy(10.dp),
-    ) {
-        WpText(kind, if (tv) 24f else 13f, if (lit) c.textOnPrimary.copy(alpha = 0.7f) else c.text3Soft,
-            weight = if (tv) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
-        val size = if (tv) 30f else if (wp.isPhone) 17f else 18f
-        val line = if (tv) 38f else if (wp.isPhone) 22f else 23f
-        WpText(body, size, if (lit) c.textOnPrimary else c.text1, book = true, maxLines = 3, lineHeight = line / size, italic = quote)
-    }
-}
-
 /** Kit "Progress line": the reading position as a short gold track beside its caption. */
 @Composable
 fun WpProgressLine(

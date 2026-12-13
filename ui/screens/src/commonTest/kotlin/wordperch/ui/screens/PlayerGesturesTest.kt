@@ -1,5 +1,11 @@
 package wordperch.ui.screens
 
+import wordperch.ui.screens.reader.FocusLine
+import wordperch.ui.screens.reader.ReadingAxis
+import wordperch.ui.screens.reader.SeekTarget
+import wordperch.ui.screens.reader.pageAnchor
+import wordperch.ui.screens.reader.percent
+import wordperch.ui.screens.setup.ReadingWay
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

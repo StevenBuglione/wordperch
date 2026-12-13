@@ -10,8 +10,8 @@ from tempfile import TemporaryDirectory
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "server"))
-from nas_backup import snapshot
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from snapshot_fixture import snapshot
 
 EXEC = ROOT / "services/server/build/install/wordperch/bin/wordperch"
 
@@ -24,7 +24,7 @@ def main():
     with TemporaryDirectory(prefix="wordperch-v1-test-") as path:
         root = Path(path)
         data = root / "fixture"
-        subprocess.run(["python3", str(ROOT / "fixtures/v2/generate.py"), str(data)], check=True)
+        subprocess.run(["python3", str(ROOT / "tests/fixtures/generate.py"), str(data)], check=True)
         forbidden_state = root / "unexpected-v2-state"
         environment = {
             **os.environ,
