@@ -130,6 +130,8 @@ private val noteModels = listOf("Explain", "ChatGPT")
 private val notePlan = noteModels + "Sample B"
 private val noteSend = notePlan + "Send for approval"
 
+private val largeTextPreviews = setOf("account-leave-large", "account-switch-large", "study-home-large")
+
 private val shots = listOf(
     Shot("home"),
     Shot("library") { it.tab("library") },
@@ -186,6 +188,7 @@ private val shots = listOf(
     Shot("account-chatgpt", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
     Shot("account-expired", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
     Shot("account-switch", clicks = listOf("ChatGPT", "Account 2 · Switch or add", "Account 1")) { it.tour = "settings:Intelligence" },
+    Shot("account-switch-large", clicks = listOf("ChatGPT", "Account 2 · Switch or add")) { it.tour = "settings:Intelligence" },
     Shot("account-uncertain", clicks = listOf("ChatGPT", "Sign out and revoke")) { it.tour = "settings:Intelligence" },
     Shot("account-closing", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
     Shot("account-review") { it.tour = "settings:Intelligence" },
@@ -310,7 +313,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
                             models = PlanModelMenu(options))
                     }
                     if (action == AccountAction.STATUS && slot == 1) when (preview) {
-                        "account-review" -> return AccountResult(AccountState.SIGNED_OUT, Notice.CHECK_CHATGPT)
+                        "account-review", "account-switch-large" -> return AccountResult(AccountState.SIGNED_OUT, Notice.CHECK_CHATGPT)
                         "account-closing" -> return AccountResult(AccountState.EXPIRED, Notice.CHECK_CHATGPT)
                         "account-dismiss" -> if (warning) return AccountResult(AccountState.SIGNED_OUT, Notice.CHECK_CHATGPT)
                         "account-expired" -> return AccountResult(AccountState.EXPIRED)
@@ -343,7 +346,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
     override val store = MemoryStore().also {
         it.put("server", "https://books.example.com")
         it.put("welcomed", "1")
-        if (preview in setOf("account-leave-large", "study-home-large")) it.put("a11y.motion", "on")
+        if (preview in largeTextPreviews) it.put("a11y.motion", "on")
         if (server.noteConflict) {
             val edit = wordperch.client.WaitingNote("change", "75", "parallel",
                 body = "He knows someone is there just by the sound. A small detail that changes the tension in the room.",
@@ -439,7 +442,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             val scope = androidx.compose.runtime.rememberCoroutineScope()
             val model = androidx.compose.runtime.remember { make(scope).also { made = it } }
             androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalSafeInsets provides safeArea(size)) {
-                if (shot.key in setOf("account-leave-large", "study-home-large")) {
+                if (shot.key in largeTextPreviews) {
                     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(1f, 1.35f)) {
                         PreviewApp(model)
                     }
@@ -866,6 +869,16 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 onAllNodes(androidx.compose.ui.test.hasText("Account 2 · Switch or add")).onFirst().assertExists()
                 onAllNodes(androidx.compose.ui.test.hasText("Sign out and revoke")).onFirst().assertExists()
                 onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertDoesNotExist()
+            }
+            "account-switch-large" -> {
+                check(model.reduceMotion)
+                val warning = onAllNodes(androidx.compose.ui.test.hasText("Review access")).onFirst()
+                warning.performScrollTo().assertIsDisplayed()
+                check(warning.fetchSemanticsNode().config[SemanticsProperties.Selected])
+                for (number in listOf(1, 3)) {
+                    val choice = onAllNodes(androidx.compose.ui.test.hasText("Account $number")).onFirst()
+                    check(!choice.fetchSemanticsNode().config[SemanticsProperties.Selected])
+                }
             }
             "account-switch" -> {
                 onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertExists()

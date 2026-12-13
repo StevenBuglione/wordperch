@@ -15,11 +15,24 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.pm.PackageManager
 import java.io.File
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import wordperch.client.KeyValueStore
 import wordperch.ui.screens.FileStore
 import wordperch.ui.screens.Platform
 import wordperch.ui.tokens.Device
+
+/** Preserve the remote layout and the short landscape phone controls. */
+internal fun readerLayout(current: Device, window: DpSize): Device = when {
+    current == Device.TV || !window.isSpecified || window.width <= 0.dp || window.height <= 0.dp -> current
+    minOf(window.width, window.height) >= 600.dp -> Device.TABLET
+    else -> Device.PHONE
+}
 
 class AndroidPlatform(private val context: Context) : Platform {
     override val systemReduceMotion: Boolean get() = !android.animation.ValueAnimator.areAnimatorsEnabled()
@@ -33,7 +46,7 @@ class AndroidPlatform(private val context: Context) : Platform {
         return { resolver.unregisterContentObserver(observer) }
     }
 
-    override val device: Device = run {
+    override var device: Device by mutableStateOf(run {
         val ui = context.getSystemService(UiModeManager::class.java)
         val config = context.resources.configuration
         when {
@@ -42,6 +55,11 @@ class AndroidPlatform(private val context: Context) : Platform {
             config.smallestScreenWidthDp >= 600 -> Device.TABLET
             else -> Device.PHONE
         }
+    })
+        private set
+
+    fun resize(window: DpSize) {
+        device = readerLayout(device, window)
     }
 
     override val store: KeyValueStore = object : KeyValueStore {

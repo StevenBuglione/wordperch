@@ -4,7 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import wordperch.client.ApiException
 import wordperch.client.DisplayDevice
@@ -14,6 +16,10 @@ import wordperch.client.StoredCookies
 import wordperch.client.WordPerchClient
 import wordperch.client.capabilities
 import wordperch.client.identity
+import wordperch.study.providers.AccountAction
+import wordperch.study.providers.Notice
+import wordperch.study.providers.PersonalAccounts
+import wordperch.study.providers.Provider
 import wordperch.ui.kit.WpAccess
 import wordperch.ui.screens.library.CoverPositions
 import wordperch.ui.screens.library.LibraryOrigin
@@ -58,7 +64,7 @@ interface Platform {
     /** How this device names itself to the server, for example "Living room TV". */
     val deviceName: String
     /** Personal sign-in is supplied by the device. There is no server fallback. */
-    fun accounts(server: String, reader: String): wordperch.study.providers.PersonalAccounts? = null
+    fun accounts(server: String, reader: String): PersonalAccounts? = null
     val canExport: Boolean get() = true
     fun openUrl(url: String)
     /** Hands words to the system's share sheet: SHARED, COPIED where only the clipboard is there, or NONE (a TV). */
@@ -548,10 +554,15 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         reset(Route.Home())
     }
 
-    /** Leaving a sign-in screen releases its pending browser listener, even on a profile change. */
-    internal fun cancelSignIn(accounts: wordperch.study.providers.PersonalAccounts,
-        provider: wordperch.study.providers.Provider, slot: Int) {
-        scope.launch { runCatching { accounts.perform(provider, wordperch.study.providers.AccountAction.CANCEL, slot) } }
+    /** A requested stop must outlive the account page, including a simultaneous Back. */
+    internal fun cancelSignIn(accounts: PersonalAccounts, provider: Provider, slot: Int) = scope.async {
+        try {
+            accounts.perform(provider, AccountAction.CANCEL, slot).notice == Notice.CANCELLED
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
     }
 
     fun signOut() {

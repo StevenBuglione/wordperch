@@ -10,6 +10,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalWindowInfo
 import wordperch.ui.screens.WordPerchApp
 
 class MainActivity : ComponentActivity() {
@@ -66,7 +68,13 @@ class MainActivity : ComponentActivity() {
             intent.getStringExtra("wp.heard")?.let { (model.platform as? AndroidPlatform)?.heard = it }
         }
         openFrom(intent)
-        setContent { WordPerchApp(model) }
+        setContent {
+            // Window size can cross the split-layout threshold without an
+            // activity restart. Keep the reader and pending account work alive.
+            val window = LocalWindowInfo.current.containerDpSize
+            SideEffect { (model.platform as? AndroidPlatform)?.resize(window) }
+            WordPerchApp(model)
+        }
     }
 
     // An alert opens the Inbox, whether WordPerch was closed or already showing.

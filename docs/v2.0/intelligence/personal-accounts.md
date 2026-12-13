@@ -29,6 +29,10 @@ Signing out of WordPerch alone leaves provider access unchanged. A saved plan pe
 
 ## Choose a preferred ChatGPT model
 
+Use **Switch or add** at the top of ChatGPT to choose a numbered account. That number stays visible during sign-in. If only one plan is connected and no account needs attention, the Intelligence screen shows its preferred model beside its account number.
+
+You can rotate or resize the window while signing in or choosing a model. The open page keeps your place without asking for another list. Leaving the page during sign-in asks the device to cancel. If the device can’t confirm cancellation, close the sign-in window or tap **Cancel** again. Review the account before trying another sign-in.
+
 Open **Intelligence → ChatGPT** and check the account number. When plan permission is active, tap **Preferred model**. Only this step asks ChatGPT for the account’s [current model list](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference). It sends no question, book text or notes. Tap a model to remember it on this device. **Clear preference** works locally, even when the provider is unavailable.
 
 Each workspace keeps its own choice until sign-out. Reopening the list checks availability again. If your choice disappears, WordPerch keeps its name visible and leaves the decision to you. At a limit, use **Manage usage**. An expired menu requires opening the list again.

@@ -81,6 +81,28 @@ def check_departure(adb, screens):
             for label in ("Sign in", "Page", "Start reading", "Saved explanation", "Explain", "Sources only"):
                 tap(label)
             capture("explain-settings", "Back to explanation")
+            # Account 2 has an unresolved local reminder. Account 3 is empty.
+            # Opening either view must never start login or dismiss the reminder.
+            tap("ChatGPT")
+            capture("account-reminder", "How to disconnect")
+            tap("Account 2 · Switch or add")
+            tap("Account 3")
+            capture("account-third", "Account 3 · Switch or add")
+            # Simulate a device opening to tablet width and folding back without
+            # restarting the activity, selecting a new account or leaving Explain.
+            shell("wm", "size", "1944x2592")
+            time.sleep(2)
+            capture("account-tablet", "Account 3 · Switch or add")
+            find("Your Kavita account")
+            tap("Account 3 · Switch or add")
+            capture("account-choices-tablet", "Review access")
+            shell("wm", "size", "900x1956")
+            time.sleep(2)
+            capture("account-folded", "Review access")
+            tap("Account 2")
+            find("How to disconnect")
+            shell("input", "keyevent", "KEYCODE_BACK")
+            find("Back to explanation")
             private = "Keep this book private"
             available = "Turn on to block personal AI for this book across your devices."
             find(available)

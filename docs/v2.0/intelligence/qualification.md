@@ -374,6 +374,24 @@ The provider was simulated. No book, credential or model request went to an exte
 
 **Rollback.** Clear the saved preference and finish sign-out before downgrading. Older strict decoders can reject a record with a new preference. Close the personal launcher or use the ordinary client to disable the preview. No server migration is required.
 
+### Account changes during resize
+
+[#27](https://github.com/StevenBuglione/wordperch/issues/27) and [#31](https://github.com/StevenBuglione/wordperch/issues/31) · December 13, 2026. Run the [packaged browser trial](#personal-model-preferences) with both engines and the [Android account walkthrough](#account-review-before-leaving) with screenshots. These tests use disposable accounts and books.
+
+In the earlier build, widening a phone window during sign-in cancelled account 2 and returned to account 1. Pressing Back immediately after Cancel could also send two cancellations. The open provider page now moves between layouts. Leaving that page releases its listener. Only one cancellation can run at a time.
+
+The production Kotlin/Wasm bundle and test connector passed on Linux over isolated loopback HTTP in Chromium 156 and Playwright WebKit 27.2. Touch and keyboard checks covered the following.
+
+- Keep the open model list and missing preference at 320, 1194 and 402 pixels wide. No additional status or catalog request should occur. Show the saved name on the dashboard only when it belongs to a single unambiguous plan.
+- Keep account 2 selected and waiting at 402, 1194, 874 and 402 pixels wide. No request should occur during resize. Check Cancel and Back separately.
+- Drop a cancellation, check for recovery guidance, retry deliberately and press Back before delivering the retry. Verify that a single retry reaches the listener and the reply stays off the dashboard.
+
+Android 0.1.0 Debug (200) previously kept the phone layout at tablet width. On a disposable API 36 x86_64 phone with the Kotlin server over ADB reverse, the new build kept account 3 selected while opening the tablet sidebar at 864 × 1152 dp. At 400 × 869 dp the open list still showed the warning for account 2. Back led to the same Explain context. Phone review, profile exit and sign-out passed. A separate API 36 Android TV emulator passed the [remote walkthrough](../../../tests/integration/tv_study.py), including returning to the passage and resuming a quiz. Neither walkthrough used a physical device.
+
+For desktop Compose captures, include `account-switch-large` and `tablet-portrait-account-switch-large`. At 135% text with reduced motion, the selected account must be the one marked **Review access**. A headless WebKit dashboard capture still showed **Checking…** after its accessibility tree reported the saved model. Use Chromium for the visual comparison. Physical screen readers and iPhone Safari remain unverified for this interaction.
+
+These checks cover a running app. They do not restore a sign-in across process death. No credentials or personal data left the fixtures, and no external inference ran. To roll back, close pending sign-in windows, check the account, then return to the ordinary build. No new storage or migration is involved.
+
 ### Unconfirmed plan requests
 
 In **Settings → Intelligence → Recent activity**, check **Manage usage** before repeating an unconfirmed ChatGPT request. WordPerch shows the model and UTC start time. Only the provider can confirm actual plan usage. Opening this page reads receipts from the reading server. The external usage page opens only after selection.

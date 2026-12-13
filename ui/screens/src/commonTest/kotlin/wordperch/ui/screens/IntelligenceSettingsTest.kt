@@ -134,6 +134,19 @@ class IntelligenceSettingsTest {
             AccountResult(EXPIRED), AccountResult(PLAN), AccountResult(EXPIRED, Notice.CHECK_CHATGPT))))
     }
 
+    @Test fun preferenceBelongsOnlyToOneUnambiguousPersonalConnection() {
+        val plan = AccountResult(PLAN, preferredModel = "Birch")
+        val summary = accountOverview(listOf(AccountResult(SIGNED_OUT), plan))
+        assertEquals(1, summary.slot)
+        assertEquals("Birch", summary.preferredModel)
+        assertFalse("Birch" in summary.toString())
+        for (other in listOf(AccountResult(PLAN), AccountResult(IDENTITY), AccountResult(EXPIRED),
+            AccountResult(UNKNOWN), AccountResult(SIGNED_OUT, Notice.CHECK_CHATGPT))) {
+            assertNull(accountOverview(listOf(plan, other)).preferredModel)
+        }
+        assertNull(accountOverview(listOf(plan.copy(notice = Notice.CHECK_CHATGPT))).preferredModel)
+    }
+
     private val first = ModelOption("local:a", "First", "Ollama", "local", readingTasks)
     private val second = first.copy(id = "local:b", label = "Second")
     private val ready = IntelligenceState(models = listOf(first, second), automaticModelId = second.id)

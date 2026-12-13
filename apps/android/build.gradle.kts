@@ -48,6 +48,7 @@ dependencies {
     implementation(libs.nimbus.oauth)
     implementation(libs.okhttp)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.compose.ui)
     testImplementation(kotlin("test-junit"))
 }
 

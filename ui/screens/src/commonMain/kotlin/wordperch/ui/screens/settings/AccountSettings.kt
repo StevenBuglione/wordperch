@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.launch
 import wordperch.study.providers.*
 import wordperch.ui.kit.*
@@ -48,7 +49,10 @@ internal fun Brand(provider: Provider) {
  * secondary accounts visible without disclosing an email or workspace name. */
 internal data class AccountSummary(
     val label: String, val slot: Int = 0, val connected: Boolean = false, val needsReview: Boolean = false,
-)
+    val preferredModel: String? = null,
+) {
+    override fun toString() = "AccountSummary(slot=$slot, connected=$connected, needsReview=$needsReview)"
+}
 
 internal fun accountSummary(states: List<AccountState>): AccountSummary {
     val active = states.withIndex().filter { it.value in setOf(AccountState.PLAN, AccountState.IDENTITY, AccountState.KEY) }
@@ -87,7 +91,11 @@ internal fun accountOverview(slots: List<AccountResult>): AccountSummary {
         }
         return AccountSummary(label, slot, needsReview = true)
     }
-    return accountSummary(slots.map { it.state })
+    val summary = accountSummary(slots.map { it.state })
+    // Never imply one account's choice applies to another or to a reading task.
+    val active = slots.singleOrNull { it.connected }
+    return if (summary.connected && active?.state == AccountState.PLAN)
+        summary.copy(preferredModel = active.preferredModel) else summary
 }
 
 internal val Provider.accountSlots get() = if (this == Provider.CHATGPT) 0..2 else 0..0
@@ -109,6 +117,9 @@ internal fun AccountRow(index: Int, provider: Provider, title: String, subtitle:
             WpText(title, 16f, c.text1, weight = FontWeight.SemiBold)
             WpText(subtitle, 14f,
                 if (state.needsReview) c.text1 else c.text2, lineHeight = 1.28f)
+            state.preferredModel?.let { preferred ->
+                WpText("Preferred for account ${state.slot + 1} · $preferred", 14f, c.text2, lineHeight = 1.28f)
+            }
         }
         // At large type the label already conveys the state. Keep the account number with its name.
         if (LocalDensity.current.fontScale <= 1.2f) {
@@ -156,7 +167,9 @@ internal fun ProviderDetail(model: AppModel, provider: Provider, accounts: Perso
     val manager = accounts?.takeIf { provider in it.supported }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.fill2).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (provider != Provider.CHATGPT || manager == null) Row(
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Brand(provider)
             WpText(provider.summary, 17f, c.text1, weight = FontWeight.SemiBold)
         }
@@ -210,16 +223,25 @@ internal fun ProviderDetail(model: AppModel, provider: Provider, accounts: Perso
 }
 
 @Composable
-private fun Disclosure(label: String, content: @Composable ColumnScope.(() -> Unit) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
+private fun Disclosure(label: String, brand: Provider? = null, enabled: Boolean = true,
+                       content: @Composable ColumnScope.(() -> Unit) -> Unit) {
+    var expanded by remember(enabled) { mutableStateOf(false) }
     val i = rememberInteraction()
     val c = wp.colors
-    Row(Modifier.fillMaxWidth().wpTap(i, { expanded = !expanded })
-        .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+    Row(Modifier.fillMaxWidth().wpTap(i, if (enabled) ({ expanded = !expanded }) else null)
+        .semantics(mergeDescendants = true) { if (enabled) stateDescription = if (expanded) "Expanded" else "Collapsed" }
         .clip(RoundedCornerShape(10.dp)).background(if (i.focused || i.hovered) c.control else Color.Transparent)
-        .heightIn(min = 48.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        WpText(label, 15f, c.text1, Modifier.weight(1f), weight = FontWeight.Medium)
-        WpIconView(if (expanded) WpIcons.chevronDown else WpIcons.chevronRight, 16f, c.text3)
+        .heightIn(min = 48.dp).padding(horizontal = if (brand == null) 8.dp else 0.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (brand == null) WpText(label, 15f, c.text1, Modifier.weight(1f), weight = FontWeight.Medium)
+        else {
+            Brand(brand)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                WpText(brand.summary, 17f, c.text1, weight = FontWeight.SemiBold)
+                WpText(label, 14f, c.text2, lineHeight = 1.32f)
+            }
+        }
+        if (enabled) WpIconView(if (expanded) WpIcons.chevronDown else WpIcons.chevronRight, 16f, c.text3)
     }
     AnimatedVisibility(expanded,
         enter = if (wp.reduceMotion) EnterTransition.None else expandVertically(expandFrom = Alignment.Top),
@@ -231,9 +253,11 @@ private fun Disclosure(label: String, content: @Composable ColumnScope.(() -> Un
 }
 
 @Composable
-private fun Workspaces(accounts: PersonalAccounts, current: Int, state: AccountResult, choose: (Int) -> Unit) {
+private fun Workspaces(accounts: PersonalAccounts, current: Int, state: AccountResult?, choose: (Int) -> Unit) {
     val c = wp.colors
-    Disclosure("Account ${current + 1} · Switch or add") { close ->
+    val title = "Account ${current + 1}" + if (state == null) "" else " · Switch or add"
+    Disclosure(title, Provider.CHATGPT, enabled = state != null) { close ->
+        if (state == null) return@Disclosure
         val states = remember(accounts, current, state) { mutableStateMapOf(current to state) }
         LaunchedEffect(accounts, current, state) {
             for (slot in 0..2) if (slot != current) states[slot] = accounts.localStatus(Provider.CHATGPT, slot)
@@ -248,8 +272,12 @@ private fun Workspaces(accounts: PersonalAccounts, current: Int, state: AccountR
                 .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 WpIconView(if (active) WpIcons.check else WpIcons.user, 18f, c.text2)
-                WpText("Account ${slot + 1}", 15f, c.text1, Modifier.weight(1f))
-                WpText(status?.let { accountOverview(listOf(it)).label } ?: "Checking…", 14f, c.text2)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    WpText("Account ${slot + 1}", 15f, c.text1, weight = FontWeight.Medium)
+                    val info = status?.let { accountOverview(listOf(it)) }
+                    WpText((info?.label ?: "Checking…") + (info?.preferredModel?.let { " · $it" } ?: ""),
+                        14f, c.text2, lineHeight = 1.32f)
+                }
             }
         }
         WpText("Each account or workspace has its own sign-in on this device.", 14f, c.text2, lineHeight = 1.35f)
@@ -282,7 +310,8 @@ internal fun AccountControls(model: AppModel, provider: Provider, accounts: Pers
     var slot by remember(accounts, provider) { mutableIntStateOf(initialSlot) }
     var result by remember(accounts, slot) { mutableStateOf<AccountResult?>(null) }
     var busy by remember { mutableStateOf<AccountAction?>(null) }
-    var stopping by remember { mutableStateOf(false) }
+    var cancellation by remember { mutableStateOf<Deferred<Boolean>?>(null) }
+    var cancelFailed by remember { mutableStateOf(false) }
     val session = model.session
 
     suspend fun submit(action: AccountAction, dismissWarning: Boolean = false, choice: String? = null) {
@@ -300,11 +329,13 @@ internal fun AccountControls(model: AppModel, provider: Provider, accounts: Pers
             }
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { result = AccountResult(AccountState.UNKNOWN, Notice.FAILED) }
-        finally { busy = null; stopping = false }
+        finally { busy = null; cancellation = null; cancelFailed = false }
     }
     DisposableEffect(accounts, slot) {
         val activeSlot = slot
-        onDispose { if (busy == AccountAction.CONNECT) model.cancelSignIn(accounts, provider, activeSlot) }
+        onDispose {
+            if (busy == AccountAction.CONNECT && cancellation == null) model.cancelSignIn(accounts, provider, activeSlot)
+        }
     }
     LaunchedEffect(accounts, slot) { submit(AccountAction.STATUS) }
     fun run(action: AccountAction) { scope.launch { submit(action) } }
@@ -352,9 +383,16 @@ internal fun AccountControls(model: AppModel, provider: Provider, accounts: Pers
         return
     }
     val modelBusy = busy == AccountAction.LIST_MODELS || busy == AccountAction.PREFER_MODEL || busy == AccountAction.CLEAR_MODEL
+    if (chat && !reviewOnly && sample == null) {
+        Workspaces(accounts, slot, reply.takeIf { busy == null }) { if (busy == null) slot = it }
+    }
     val status = when {
         busy != null && reply?.sample in setOf(AccountSample.PRACTICE, AccountSample.NOTES_PRACTICE) -> if (busy == AccountAction.REVOKE) "Ending practice…" else "Preparing your sample…"
-        busy == AccountAction.CONNECT -> if (stopping) "Cancelling sign-in…" else "Finish sign-in in your browser."
+        busy == AccountAction.CONNECT -> when {
+            cancellation != null -> "Cancelling sign-in…"
+            cancelFailed -> "Couldn’t confirm cancellation. Close the sign-in window or try Cancel again."
+            else -> "Finish sign-in in your browser."
+        }
         busy == AccountAction.REVOKE -> "Revoking this session…"
         busy == AccountAction.REMOVE -> "Removing the key…"
         (busy != null && !modelBusy) || reply == null -> "Checking this device…"
@@ -392,13 +430,17 @@ internal fun AccountControls(model: AppModel, provider: Provider, accounts: Pers
     }
     when {
         busy == AccountAction.CONNECT -> WpButton("Cancel", {
-            stopping = true
-            scope.launch {
-                try { accounts.perform(provider, AccountAction.CANCEL, slot) }
-                catch (e: CancellationException) { throw e }
-                catch (_: Exception) { stopping = false }
+            if (busy == AccountAction.CONNECT && cancellation == null) {
+                val request = model.cancelSignIn(accounts, provider, slot)
+                cancellation = request
+                scope.launch {
+                    if (!request.await() && cancellation === request) {
+                        cancellation = null
+                        cancelFailed = true
+                    }
+                }
             }
-        }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, enabled = !stopping)
+        }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, enabled = cancellation == null)
         busy != null && !modelBusy || reply == null -> WpSkeleton(Modifier.fillMaxWidth().height(46.dp))
         reply.state == AccountState.UNKNOWN || note == Notice.BUSY || note == Notice.UNAVAILABLE ||
             (reviewOnly && !canRemove && note == Notice.FAILED) ->
@@ -435,6 +477,5 @@ internal fun AccountControls(model: AppModel, provider: Provider, accounts: Pers
                 model.platform.openUrl(if (chat) "https://chatgpt.com/settings/usage" else "https://openrouter.ai/settings/keys")
             }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
         }
-        if (chat && sample == null) Workspaces(accounts, slot, reply) { slot = it }
     }
 }

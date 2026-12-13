@@ -710,9 +710,12 @@ private fun ProviderSettings(model: AppModel, ui: SettingsUi, connectedAccounts:
         return
     }
     ProviderList(accounts) { provider, slot ->
-        ui.page = Page(provider.title) {
+        // This instance belongs to the open page, not either layout. Disposing
+        // AccountControls cancels browser sign-in, so only do it on a real exit.
+        val detail = movableContentOf {
             key(reader.id, accounts) { ProviderDetail(model, provider, accounts, slot) { ui.planInfo = true } }
         }
+        ui.page = Page(provider.title) { detail() }
     }
 }
 

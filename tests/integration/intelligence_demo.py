@@ -1194,16 +1194,16 @@ def check_browser(wp, reader, output, book, database, fixture=None):
         browser.close()
 
 
-def check_plan_preferences(page, bridge, output):
+def check_plan_preferences(page, bridge, output, attempts):
     """Model discovery is explicit. Preference changes stay local to the personal session."""
     def action(label, verb, caption, *, keyboard=False):
         button = page.get_by_role("button", name=label)
         with page.expect_response(lambda res: res.url == bridge + "/account" and res.request.method == "POST"
                                   and res.request.post_data_json["action"] == verb) as response:
             if keyboard:
-                # Use the real canvas focus path. From the touched screen, traverse Back,
-                # the menu and both rows. The next Enter must reopen the same menu.
-                for _ in range(4 if label == "Birch" else 0):
+                # Traverse Back, the account switcher, the menu and both choices.
+                # The next Enter must reopen the same menu.
+                for _ in range(5 if label == "Birch" else 0):
                     page.keyboard.press("Tab")
                     page.wait_for_timeout(120)
                 page.keyboard.press("Enter")
@@ -1225,7 +1225,18 @@ def check_plan_preferences(page, bridge, output):
     assert saved["notice"] == "MODEL_SAVED" and saved["preferredModel"] == "Birch"
     changed = action("Preferred model", "LIST_MODELS", "keyboard-return", keyboard=True)
     assert changed["preferredModel"] == "Birch"
+    count = len(attempts)
+    for width, height in ((320, 740), (1194, 834), (402, 874)):
+        page.set_viewport_size(dict(width=width, height=height))
+        page.wait_for_timeout(550)
+        assert page.get_by_role("button", name="Atlas", exact=True).is_visible()
+        assert "Birch" in page.locator("body").aria_snapshot()
+        assert not attempts[count:], ("Resizing refreshed the model list", attempts[count:])
+        page.screenshot(path=str(output / f"models-resize-{width}.png"))
     page.keyboard.press("Escape")
+    page.get_by_role("button", name="Preferred for account 1 · Birch").wait_for(timeout=2500)
+    page.wait_for_timeout(550)
+    page.screenshot(path=str(output / "account-preference.png"))
     with page.expect_response(lambda res: res.url == bridge + "/account" and res.request.method == "POST"
                               and res.request.post_data_json["action"] == "STATUS"
                               and res.request.post_data_json["provider"] == "CHATGPT"
@@ -1314,6 +1325,60 @@ def check_departure(page, output, attempts):
     page.get_by_role("button", name="OpenRouter Personal credits · Review keys").wait_for()
 
 
+def check_cancel_during_exit(page, bridge, output, attempts):
+    """The local listener gets one stop even when Back follows a delayed Cancel immediately."""
+    endpoint = bridge + "/account"
+    held = []
+    drops = []
+
+    def delay(route):
+        request = route.request
+        if request.method != "POST" or request.post_data_json["action"] != "CANCEL":
+            return route.continue_()
+        assert request.post_data_json["slot"] == 1
+        if not drops:
+            drops.append(True)
+            return route.abort()
+        held.append(route)
+
+    def tap(label):
+        page.get_by_role("button", name=label).tap(force=True)
+        page.wait_for_timeout(450)
+
+    page.get_by_role("button", name="ChatGPT ChatGPT plan").click(force=True)
+    page.get_by_role("button", name="Switch or add").click(force=True)
+    page.wait_for_timeout(650)
+    page.get_by_role("button", name="Account 2").click(force=True)
+    page.get_by_role("button", name="Account 2 · Switch or add").wait_for(timeout=3000)
+    page.wait_for_timeout(550)
+    start = len(attempts)
+    page.route(endpoint, delay)
+    with page.expect_response(lambda r: r.url == endpoint and r.request.method == "POST"
+                              and r.request.post_data_json["action"] == "CONNECT") as login:
+        page.get_by_role("button", name="Continue with ChatGPT").click(force=True)
+        page.get_by_role("button", name="Cancel", exact=True).wait_for(timeout=3000)
+        page.wait_for_timeout(350)
+        tap("Cancel")
+        page.get_by_text("Couldn’t confirm cancellation", exact=False).wait_for(timeout=3000)
+        page.screenshot(path=str(output / "account-cancel-retry.png"))
+        # This deliberate retry reaches the listener. The following Back must
+        # not retry it again, nor should leaving abort the outgoing request.
+        tap("Cancel")
+        assert len(held) == 1
+        page.keyboard.press("Escape")
+        page.get_by_role("button", name="ChatGPT ChatGPT plan").wait_for(timeout=3000)
+        page.wait_for_timeout(350)
+        assert len(held) == 1
+        with page.expect_response(lambda r: r.url == endpoint and r.request.method == "POST"
+                                  and r.request.post_data_json["action"] == "CANCEL") as stopped:
+            held[0].continue_()
+        assert stopped.value.ok
+        page.unroute(endpoint, delay)
+    assert login.value.ok and login.value.json()["notice"] == "CANCELLED"
+    assert [a for a in attempts[start:] if a != "STATUS"] == ["CONNECT", "CANCEL", "CANCEL"]
+    assert "Sign-in cancelled" not in page.locator("body").aria_snapshot()
+
+
 def check_accounts(wp, reader, output, connector, env, *, webkit=False):
     """Real KMP UI and local account bridge, simulated provider. All external network blocked."""
     from playwright.sync_api import sync_playwright
@@ -1359,7 +1424,7 @@ def check_accounts(wp, reader, output, connector, env, *, webkit=False):
                 if action == "REVOKE":
                     page.keyboard.press("Escape")
                     page.wait_for_timeout(500)
-                    check_plan_preferences(page, bridge, output)
+                    check_plan_preferences(page, bridge, output, attempts)
                 with page.expect_response(bridge + "/account") as reply:
                     page.get_by_role("button", name=label).click(force=True)
                 command = reply.value.request.post_data_json
@@ -1394,6 +1459,17 @@ def check_accounts(wp, reader, output, connector, env, *, webkit=False):
                     page.get_by_role("button", name="Cancel", exact=True).wait_for()
                     page.wait_for_timeout(350)
                     page.screenshot(path=str(output / "account-pending.png"))
+                    if not navigate:
+                        # Changing window classes isn't a departure. Keep the exact sign-in
+                        # and its slot until Cancel or Back is actually invoked.
+                        count = len(attempts)
+                        for width, height in ((1194, 834), (874, 402), (402, 874)):
+                            page.set_viewport_size(dict(width=width, height=height))
+                            page.wait_for_timeout(500)
+                            page.screenshot(path=str(output / f"account-pending-{width}.png"))
+                            assert not attempts[count:], ("Resizing changed sign-in", width, attempts[count:])
+                            assert page.get_by_role("button", name="Cancel", exact=True).is_visible()
+                            assert "Account 2" in page.locator("body").aria_snapshot()
                     with page.expect_response(lambda r: command(r.request, "CANCEL")) as cancelled:
                         if navigate:
                             page.keyboard.press("Escape")
@@ -1405,6 +1481,7 @@ def check_accounts(wp, reader, output, connector, env, *, webkit=False):
                 if not navigate:
                     assert "Sign-in cancelled" in page.locator("body").aria_snapshot()
                     page.screenshot(path=str(output / "account-cancelled.png"))
+            check_cancel_during_exit(page, bridge, output, attempts)
             # Local removal must stay distinct from provider revocation across navigation.
             def router(caption, label, action, state, notice="NONE"):
                 with page.expect_response(lambda r: r.url == bridge + "/account" and r.request.method == "POST"
@@ -1454,7 +1531,7 @@ def check_accounts(wp, reader, output, connector, env, *, webkit=False):
             actions = [a for a in attempts if a != "STATUS"]
             assert actions == ["CONNECT", "LIST_MODELS", "PREFER_MODEL", "LIST_MODELS", "LIST_MODELS", "LIST_MODELS", "CLEAR_MODEL",
                                "REVOKE", "CONNECT", "CANCEL", "CONNECT", "CANCEL",
-                               "REMOVE", "ACKNOWLEDGE"] and not errors, (attempts, errors)
+                               "CONNECT", "CANCEL", "CANCEL", "REMOVE", "ACKNOWLEDGE"] and not errors, (attempts, errors)
             storage = page.evaluate("JSON.stringify([localStorage,sessionStorage,history.state])")
             assert ticket not in storage and attachment not in storage and "fixture-local-key" not in storage
             assert wp.request("me/intelligence/usage", session=reader)[0] == []
