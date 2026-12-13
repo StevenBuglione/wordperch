@@ -1,5 +1,6 @@
 package wordperch.study
 
+import wordperch.study.providers.InferencePath
 import kotlinx.serialization.Serializable
 
 /** Opaque choice IDs are bound to model revisions. They never contain account secrets. */
@@ -64,10 +65,13 @@ data class TrialChoice(val id: String, val label: String)
 
 /** Fixed recipient and payer for each independently enrolled personal route.
  * No server-provided label can change the disclosure or silently switch payment. */
-enum class HighlightTarget(val prefix: String, val recipient: String, val destination: String, val billing: String) {
-    PRACTICE("practice:", "My computer", "companion-practice", "none"),
-    SAMPLE("notes-sample:", "My computer", "notes-sample", "none"),
-    CHATGPT("notes-chatgpt:", "OpenAI", "openai", "chatgpt-plan");
+enum class HighlightTarget(val prefix: String, val recipient: String, val path: InferencePath) {
+    PRACTICE("practice:", "My computer", InferencePath.PRACTICE),
+    SAMPLE("notes-sample:", "My computer", InferencePath.SAMPLE),
+    CHATGPT("notes-chatgpt:", "OpenAI", InferencePath.PLAN);
+
+    val destination get() = path.destination
+    val billing get() = path.payer
 
     fun accepts(choice: TrialChoice): Boolean = choice.id.startsWith(prefix) &&
         choice.id.removePrefix(prefix).matches(Regex("[a-zA-Z0-9_-]{43}")) &&

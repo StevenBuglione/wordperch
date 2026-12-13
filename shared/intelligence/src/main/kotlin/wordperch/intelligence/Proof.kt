@@ -123,15 +123,17 @@ object PlanTrial {
     fun validLabel(label: String): Boolean = label.length in 1..100 && label == label.trim() &&
         label.all { it.isLetterOrDigit() || it in " ._-+():/" } && "://" !in label && label.any(Char::isLetter)
 
-    fun validAnswer(text: String): Boolean {
-        if (text.length !in 10..360 || text.any { it.code !in 32..126 && it !in "’‘“”–—" }) return false
-        val words = Regex("[A-Za-z]+").findAll(text).map { it.value.lowercase() }.toList()
-        return words.containsAll(listOf("mara", "jory", "key", "river")) &&
-            words.indexOf("mara") < words.indexOf("jory") && "://" !in text &&
-            CustodyEvidence.preserved(Qualification.fixtureText, text) &&
-            words.none { it in setOf("never", "not", "no", "nobody", "nothing") } &&
-            text.none { it.isDigit() } && "n't" !in text && "n’t" !in text
-    }
+    // This recipe has one known source. Match who left what with whom and
+    // where. A bag of matching words also accepts "Mara took it from Jory".
+    // No result from this exercise qualifies arbitrary prose or other books.
+    private const val KEY = "the (?:old )?(?:iron )?key"
+    private const val PLACE = "(?:by|beside|near) the river"
+    private const val CUSTODY = "Mara left (?:Jory with $KEY|$KEY (?:with Jory|in Jory['’]s care))"
+    private const val OUTCOME = "(?:,? (?:so |meaning |which means )Jory (?:now )?has (?:it|$KEY)(?: now| afterward)?)?"
+    private val supported = Regex("(?:$CUSTODY $PLACE|$PLACE,? $CUSTODY)$OUTCOME[.]?", RegexOption.IGNORE_CASE)
+
+    fun validAnswer(text: String): Boolean = text.length in 10..360 &&
+        text.all { it.code in 32..126 || it == '’' } && supported.matches(text)
 }
 
 @Serializable

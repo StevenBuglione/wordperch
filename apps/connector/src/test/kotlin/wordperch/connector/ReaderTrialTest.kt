@@ -1,5 +1,6 @@
 package wordperch.connector
 
+import wordperch.study.providers.textOnly
 import kotlin.test.*
 import kotlinx.serialization.json.Json
 import wordperch.intelligence.*
@@ -12,7 +13,7 @@ class ReaderTrialTest {
     private var kind = PlanTrial.live
     private var clock = 10L
     private val record = Connection(Registration("client", "subject"), Session("secret-value", 600, plan = true))
-    private var choices = listOf(Choice("provider-slug", "Sample A"))
+    private var choices = listOf(Choice("provider-slug", "Sample A", textOnly))
     private var calls = 0
     private var challenge = nonce()
     private var release = true
@@ -50,6 +51,20 @@ class ReaderTrialTest {
     }
     private fun unexpected(token: String, body: String): String = fail("Unapproved exchange")
 
+    @Test fun noTextSupportCannotBeListedOrSilentlyLostDuringApproval() {
+        val withdrawn = Choice("provider-slug", "Sample A")
+        val eligible = choices.single()
+        choices = listOf(withdrawn)
+        assertFailsWith<IllegalArgumentException> { setup() }
+        assertTrue(events.isEmpty())
+        choices = listOf(Choice("image-only", "Not eligible"), eligible)
+        val trial = setup()
+        assertFailsWith<ProviderFailure> {
+            trial.poll({ choices = listOf(withdrawn); true }, ::unexpected)
+        }
+        assertEquals(listOf("catalog", "poll", "claim", "changed"), events)
+    }
+
     @Test fun declineConsumesRequestAndDoesNotRefreshOrDispatch() {
         val trial = setup()
         assertTrue(trial.poll({ false }, ::unexpected))
@@ -72,7 +87,7 @@ class ReaderTrialTest {
     @Test fun catalogChangeDuringConsentCancelsBeforeDispatch() {
         val trial = setup()
         assertFailsWith<ProviderFailure> {
-            trial.poll({ choices = listOf(Choice("provider-slug", "Another name")); true }, ::unexpected)
+            trial.poll({ choices = listOf(Choice("provider-slug", "Another name", textOnly)); true }, ::unexpected)
         }
         assertEquals(listOf("catalog", "poll", "claim", "changed"), events)
     }

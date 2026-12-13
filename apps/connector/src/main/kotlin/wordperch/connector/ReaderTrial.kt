@@ -34,9 +34,10 @@ internal class ReaderTrial(
 
     fun announce() {
         require(models.isEmpty())
-        val offered = visible()
-        require(offered.isNotEmpty() && offered.size <= 32 && current() == credential)
-        require(offered.map { it.title }.distinct().size == offered.size && offered.map { it.slug }.distinct().size == offered.size)
+        val catalog = visible()
+        require(current() == credential && catalog.distinctBy { it.slug }.size == catalog.size)
+        val offered = catalog.filter { it.supportsPlanExplain(true) }
+        require(offered.size in 1..32 && offered.distinctBy { it.title }.size == offered.size)
         for (model in offered) {
             require(PlanTrial.validLabel(model.title))
             models[nonce()] = model

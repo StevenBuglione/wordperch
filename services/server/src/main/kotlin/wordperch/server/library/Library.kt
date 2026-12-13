@@ -1903,6 +1903,7 @@ internal class Library(
         generate: suspend (LocalReadingProvider, suspend () -> Unit) -> T,
     ): T {
         check(ticket == null || publication == null)
+        if (choice.capability.task.id != task) throw ReaderFailure("provider_grant_required")
         val operation = operationId ?: java.util.UUID.randomUUID().toString()
         if (!uuidFormat.matches(operation)) throw ReaderFailure("invalid_question")
         var state = "failed"
@@ -2580,7 +2581,7 @@ internal class Library(
                 ModelOption(provider.choiceId, provider.model, "Ollama", "local", readingTasks,
                     status = if (available[provider] == true) "ready" else "offline")
             }
-            if (change != null) Intelligence.update(db, g.id, change, models.map { it.id }.toSet())
+            if (change != null) Intelligence.update(db, g.id, change, models)
             val prefs = Intelligence.preferences(db, g.id)
             val policy = book?.let { Intelligence.privacy(db, g.id, it) }
             val state = when {

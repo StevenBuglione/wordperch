@@ -167,6 +167,24 @@ class IntelligenceAccessTest {
         assertEquals(0, calls.size)
     }
 
+    @Test fun offlinePinCannotBeSelectedOrCopiedIntoAnotherPreference() = scenario {
+        val id = provider.choiceId
+        store.transaction { db ->
+            val offline = ModelOption(id, "Fixture", "Ollama", "local", readingTasks, status = "offline")
+            val partial = offline.copy(status = "ready", tasks = listOf("quiz"))
+            fun update(revision: Long, settings: IntelligencePreferences, option: ModelOption) =
+                Intelligence.update(db, "one", IntelligenceChange(revision, settings), listOf(option))
+            val prefs = IntelligencePreferences(tasks = mapOf("quiz" to id))
+            assertFailsWith<ReaderFailure> { update(0, prefs, offline) }
+            assertFailsWith<ReaderFailure> { update(0, prefs.copy(defaultModel = id), partial) }
+            update(0, prefs, partial)
+            assertFailsWith<ReaderFailure> { update(1, prefs.copy(tasks = mapOf("ask" to id)), partial) }
+            update(1, prefs.copy(defaultModel = "source"), offline)
+            assertFailsWith<ReaderFailure> { Intelligence.resolve(db, "one", "book", "unknown", models, id) }
+        }
+        assertTrue(calls.isEmpty())
+    }
+
     @Test fun preferencesArePrivateVersionedAndBoundToGrantedModels() = scenario {
         val initial = library.intelligence(reader, false, models)
         assertEquals("ready", initial.localState)

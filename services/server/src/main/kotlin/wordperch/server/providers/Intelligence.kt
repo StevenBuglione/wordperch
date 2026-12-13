@@ -1,12 +1,14 @@
 package wordperch.server.providers
 
+import wordperch.study.providers.*
 import java.sql.Connection
 import java.util.UUID
 import kotlinx.serialization.json.Json
 import wordperch.server.library.ReaderFailure
 import wordperch.study.*
 
-internal data class LocalChoice(val provider: LocalReadingProvider, val generation: String, val preferences: Long, val book: Long)
+internal data class LocalChoice(val provider: LocalReadingProvider, val generation: String, val preferences: Long,
+                                val book: Long, val capability: Capability)
 
 internal object Intelligence {
     fun generation(db: Connection, reader: String, profile: String): String? =
@@ -35,41 +37,52 @@ internal object Intelligence {
     fun ranked(settings: IntelligencePreferences, candidates: List<LocalReadingProvider>) =
         if (settings.rankFavorites) candidates.sortedBy { settings.rank(it.choiceId) } else candidates
 
+    private val serverCapabilities = (readingTasks + listOf("study_prompt", "chapter_summary"))
+        .map { Capability(requireNotNull(IntelligenceTask.from(it))) }.toSet()
+
+    private fun permitted(capability: Capability, generation: String?) = InferencePath.SERVER.permits(
+        capability, generation?.let { Permission.SERVER_GRANT }, Distribution.HOUSEHOLD, textOnly, serverCapabilities)
+
     /** Old requests and automatic selection can only use a granted, pinned local model. */
     fun resolve(db: Connection, reader: String, book: String, task: String, candidates: List<LocalReadingProvider>,
                 requested: String? = null): LocalChoice? {
         val pref = preferences(db, reader)
         val id = requested ?: pref.settings.selection(task)
         if (id == "source") return null
+        val capability = Capability(IntelligenceTask.from(task) ?: throw ReaderFailure("invalid_question"))
         for (provider in ranked(pref.settings, candidates)) {
             if (id != "auto" && id != provider.choiceId) continue
             val rev = generation(db, reader, provider.profile) ?: continue
-            return LocalChoice(provider, rev, pref.revision, privacy(db, reader, book).revision)
+            if (!permitted(capability, rev)) throw ReaderFailure("provider_grant_required")
+            return LocalChoice(provider, rev, pref.revision, privacy(db, reader, book).revision, capability)
         }
         if (requested != null && requested != "auto") throw ReaderFailure("provider_grant_required")
         return null
     }
 
     fun check(db: Connection, reader: String, book: String, choice: LocalChoice) {
-        if (generation(db, reader, choice.provider.profile) != choice.generation ||
+        val revision = generation(db, reader, choice.provider.profile)
+        if (revision != choice.generation || !permitted(choice.capability, revision) ||
             preferences(db, reader).revision != choice.preferences || privacy(db, reader, book).revision != choice.book)
             throw ReaderFailure("provider_grant_required")
     }
 
-    fun update(db: Connection, reader: String, change: IntelligenceChange, permitted: Set<String>) {
+    fun update(db: Connection, reader: String, change: IntelligenceChange, models: List<ModelOption>) {
         val settings = change.settings
         val current = preferences(db, reader)
         if (current.revision != change.revision) throw ReaderFailure("intelligence_conflict")
         // Revocation must not trap a reader in old settings. Unavailable models may stay in
         // their original slots, but cannot be chosen again or copied to another feature.
-        fun selectable(id: String, prior: String?) =
-            id == "source" || id == "auto" || id in permitted || id == prior
+        fun selectable(id: String, prior: String?, task: String? = null) =
+            id == "source" || id == "auto" || id == prior || models.any {
+                it.id == id && if (task == null) it.supportsDefault() else it.supports(task)
+            }
         val old = current.settings
         if (!settings.localOnly || settings.tasks.keys.any { it !in readingTasks } ||
             settings.favorites.size > 32 || settings.favorites.distinct() != settings.favorites ||
-            settings.favorites.any { it !in permitted && it !in old.favorites } ||
+            settings.favorites.any { id -> id !in old.favorites && models.none { it.id == id && readingTasks.any(it::supports) } } ||
             !selectable(settings.defaultModel, old.defaultModel) ||
-            settings.tasks.any { (task, id) -> !selectable(id, old.tasks[task]) })
+            settings.tasks.any { (task, id) -> !selectable(id, old.tasks[task], task) })
             throw ReaderFailure("invalid_preferences")
         db.prepareStatement("""INSERT INTO ai_preference VALUES(?,1,?)
             ON CONFLICT(principal_id) DO UPDATE SET revision=revision+1,settings=excluded.settings WHERE revision=?""").use {

@@ -1,5 +1,6 @@
 package wordperch.connector
 
+import wordperch.study.providers.textOnly
 import java.io.Console
 import java.util.concurrent.TimeUnit
 import wordperch.intelligence.PlanTrial
@@ -61,9 +62,9 @@ internal object ReaderFixture {
         vault.save(account, Connection(Registration(marker + "client", marker + "subject"),
             Session(marker + "bearer", Long.MAX_VALUE, plan = true)))
         val trial = ReaderTrial(runtime, PlanTrial.fixture, vault, account, {
-            val pair = listOf(Choice("fixture-a", "Sample A"), Choice("fixture-b", "Sample B"))
+            val pair = listOf(Choice("fixture-a", "Sample A", textOnly), Choice("fixture-b", "Sample B", textOnly))
             if (args.size == 1) pair else pair + (3..32).map {
-                Choice("fixture-$it", "書".repeat(98) + it.toString().padStart(2, '0'))
+                Choice("fixture-$it", "書".repeat(98) + it.toString().padStart(2, '0'), textOnly)
             }
         })
         var done = false

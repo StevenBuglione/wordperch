@@ -1,5 +1,7 @@
 package wordperch.ui.screens.settings
 
+import wordperch.study.providers.supports
+import wordperch.study.providers.supportsDefault
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -49,15 +51,15 @@ internal fun ModelPicker(
     val display = model.session is Session.Display
     val load = rememberLoad(client, model.session, highlightBook) { client.intelligence(display, highlightBook) }
     val state = (load.state as? Load.Ready)?.value ?: return
-    val eligible = state.models.filter { task in it.tasks }
+    val eligible = state.models.filter { it.supports(task) }
         .sortedBy { state.settings.rank(it.id) }
     val setting = choice ?: state.settings.selection(task)
-    val automatic = state.models.firstOrNull { task in it.tasks }
+    // A legacy server without automaticModelId used the first granted model.
+    val automatic = state.automaticModelId ?: state.models.firstOrNull()?.id
     val answered = original?.answerModel()
-    val resolved = answered?.id ?: if (setting == "auto") state.automaticModelId ?: automatic?.id ?: "source" else setting
+    val resolved = answered?.id ?: if (setting == "auto") automatic ?: "source" else setting
     val alternatives = if (original?.comparisonAllowed == true && answered != null && onCompare != null)
-        eligible.filter { it.id != answered.id && it.status == "ready" && it.destination == "local" &&
-            it.service == "Ollama" && it.billing == "local" && it.id.startsWith("local:") }
+        eligible.filter { it.id != answered.id }
         else emptyList()
     var comparing by remember { mutableStateOf(false) }
     val tv = wp.isTv
@@ -80,7 +82,7 @@ internal fun ModelPicker(
     val label = when {
         answered != null -> answered.label
         resolved == "source" -> "Sources only"
-        eligible.none { it.id == resolved && it.status == "ready" } -> "Model unavailable"
+        eligible.none { it.id == resolved } -> "Model unavailable"
         else -> state.nameOf(resolved)
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -183,12 +185,12 @@ internal fun ModelPicker(
                 }
             }
             for (item in eligible) {
-                val offline = item.status != "ready"
+                if (preference == 2 && !item.supportsDefault()) continue
                 val selected = item.id == resolved
-                WpButton(item.label + if (offline) "  ·  Offline" else "", { use(item.id) },
+                WpButton(item.label, { use(item.id) },
                     Modifier.fillMaxWidth().semantics { this.selected = selected },
                     kind = if (selected) ButtonKind.PRIMARY else ButtonKind.SECONDARY,
-                    icon = if (selected) WpIcons.check else null, enabled = !offline && !saving)
+                    icon = if (selected) WpIcons.check else null, enabled = !saving)
             }
             WpButton("Sources only", { use("source") }, Modifier.fillMaxWidth().semantics { selected = resolved == "source" },
                 kind = if (resolved == "source") ButtonKind.PRIMARY else ButtonKind.SECONDARY,

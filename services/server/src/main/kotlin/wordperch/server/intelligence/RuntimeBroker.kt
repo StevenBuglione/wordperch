@@ -1,5 +1,10 @@
 package wordperch.server.intelligence
 
+import wordperch.study.providers.Capability
+import wordperch.study.providers.Distribution
+import wordperch.study.providers.InferencePath
+import wordperch.study.providers.Permission
+import wordperch.study.providers.textOnly
 import java.security.SecureRandom
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
@@ -27,6 +32,24 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
         val highlight get() = kind == HighlightPractice.kind || NoteTrial.supported(kind)
         fun sameReader(who: Actor) = who.id == owner.id && (!personal || !who.display && who.session == owner.session)
     }
+    /** The link authorizes an exact recipe and recipient. Account and model
+     * capability checks also run independently in the personal runtime. */
+    private fun Device.explainPath(): InferencePath? {
+        val path = when (kind) {
+            PlanTrial.live -> InferencePath.PLAN.takeIf { planTrials }
+            PlanTrial.fixture -> InferencePath.SIMULATED_PLAN.takeIf { planTrials }
+            NoteTrial.live -> InferencePath.PLAN.takeIf { noteTrials }
+            NoteTrial.fixture -> InferencePath.SAMPLE.takeIf { noteTrials }
+            HighlightPractice.kind -> InferencePath.PRACTICE.takeIf { highlightPractice }
+            else -> null
+        } ?: return null
+        val plan = kind == PlanTrial.live || kind == NoteTrial.live
+        return path.takeIf { owner.current() && !owner.display && it.permits(Capability.explain,
+            if (plan) Permission.CHATGPT_PLAN else Permission.PAIRED_PRACTICE,
+            if (plan) Distribution.PERSONAL_PREVIEW else Distribution.FIXTURE,
+            textOnly, setOf(Capability.explain)) }
+    }
+
     private class Action(val owner: Actor, val task: PendingTask, val device: String, var status: String = "pending",
                          val highlight: HighlightWork? = null) {
         var answer: String? = null
@@ -137,7 +160,7 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
         return devices.values.filter { it.sameReader(who) && it.owner.current() }.map { device ->
             val state = device.operation?.let { id -> actions[id]?.let { describe(id, it, device, false) } }
             val online = !device.closed && now() - device.heartbeat <= 20
-            val choices = if (online && device.operation == null) device.models.map { TrialChoice(it.key, it.value) } else emptyList()
+            val choices = if (online && device.operation == null && device.explainPath() != null) device.models.map { TrialChoice(it.key, it.value) } else emptyList()
             LinkedDevice(device.binding.device, online, device.kind, choices, device.closed, state ?: device.outcome)
         }
     }
@@ -179,8 +202,9 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
         }
         if (actions.size >= 200 || device.operation != null || device.closed || request.model !in device.models) deny()
         if (now() - device.heartbeat > 20) return DemoResult(request.operation, "offline", kind = device.kind)
+        val path = device.explainPath() ?: deny()
         val task = PendingTask(request.operation, device.binding.fingerprint(), "Reader", digest("session", epoch, who.session),
-            Qualification.recipe, request.model, PlanTrial.destination(device.kind), PlanTrial.billing(device.kind),
+            Qualification.recipe, request.model, path.destination, path.payer,
             device.revision, Qualification.fixtureText, device.kind, now() + 90, nonce())
         device.operation = request.operation
         actions[request.operation] = Action(who, task, request.device)
@@ -222,6 +246,7 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
             HighlightPractice.kind -> HighlightTarget.PRACTICE
             else -> deny()
         }
+        if (target.path != device.explainPath()) return emptyList()
         val binding = device.binding.fingerprint()
         return device.models.map { (model, label) ->
             val id = target.prefix + digest("choice", binding, device.revision, model, device.kind)
@@ -370,6 +395,7 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
             return RuntimeReply("disconnected")
         }
         if (action == null || action.task.fingerprint() != event.plan) deny()
+        if (device.personal && device.explainPath()?.matches(action.task.destination, action.task.billing) != true) deny()
         if (device.highlight) {
             if (action.highlight == null) deny()
             if (device.kind == HighlightPractice.kind) {

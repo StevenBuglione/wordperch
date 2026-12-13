@@ -1,12 +1,13 @@
 package wordperch.connector
 
+import wordperch.study.providers.textOnly
 import kotlin.test.*
 import kotlinx.serialization.json.*
 import wordperch.intelligence.Binding
 import wordperch.intelligence.Qualification
 
 class PlanExplainTest {
-    private val choice = Choice("chosen", "Test")
+    private val choice = Choice("chosen", "Test", textOnly)
     private val account = Account(Binding("https://fixture.test", "install", "reader", "host", "key"), Route.CHATGPT)
     private val vault = TestVault()
     private val record = Connection(Registration("client", "subject"), Session("fixture", 600, plan = true))
@@ -61,7 +62,7 @@ class PlanExplainTest {
         val changed = prepare()
         vault.save(account, Connection(record.registration, record.session))
         assertFailsWith<ProviderFailure> { submit(changed) }
-        assertFailsWith<ProviderFailure> { submit(prepare(), models = listOf(Choice("new", "Test"))) }
+        assertFailsWith<ProviderFailure> { submit(prepare(), models = listOf(Choice("new", "Test", textOnly))) }
         assertEquals(0, calls)
     }
 
@@ -132,10 +133,25 @@ data: [DONE]""")
         }
     }
 
+    @Test fun acceptsOnlySupportedCustodyForTheFixedSample() {
+        for (claim in listOf(
+            "Mara left the old iron key with Jory by the river, so Jory has it now.",
+            "By the river, Mara left the key in Jory’s care.",
+            "Mara left Jory with the iron key by the river.",
+        )) assertEquals(claim, completedExplanation(response.replace(text, claim), "chosen"))
+    }
+
     @Test fun rejectsReversedActorsNegationAndPartialWordMatches() {
         for (claim in listOf(
             "Mara gave Jory the old iron key by the river.",
             "Mara sold the iron key to Jory by the river.",
+            "Mara took the key from Jory by the river.",
+            "Mara left Jory by the river and kept the iron key.",
+            "Mara left the iron key with Jory by the river so she could escape.",
+            "Mara left the iron key with Jory by the river, so Mara has it now.",
+            "Mara left the iron key with Jory by the river. Jory threw it away.",
+            "Mara left the key with Jory by the river for a week.",
+            "Mara left the key with Jory by the river?",
             "Mara left the key with Jory by the river forever.",
             "Jory gave Mara the iron key by the river.",
             "Mara never gave Jory the key by the river.",

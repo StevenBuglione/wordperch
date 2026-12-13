@@ -157,7 +157,7 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
     fun run(action: AccountAction) { scope.launch { submit(action) } }
     val reply = result
     val note = reply?.notice
-    val connected = reply?.connected == true
+    val canRemove = reply?.connected == true || reply?.state == AccountState.EXPIRED
     if (sample != null && reply != null && busy == null && reply.sample != AccountSample.NONE &&
         reply.state != AccountState.UNKNOWN && reply.state != AccountState.IDENTITY) {
         val live = reply.sample == AccountSample.PLAN || reply.sample == AccountSample.NOTES_PLAN
@@ -213,6 +213,9 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
         note == Notice.FAILED -> "Couldn’t complete that action. Check your connection and try again."
         note == Notice.BUSY -> "Another account change is in progress. Check again in a moment."
         note == Notice.CANCELLED -> "Sign-in cancelled."
+        reply.state == AccountState.EXPIRED -> if (chat)
+            "Session expired. Sign out and revoke before reconnecting. No reading requests are enabled."
+            else "This key has expired. Remove it from this device before reconnecting."
         reply.state == AccountState.IDENTITY -> "Signed in with identity access only. No plan permission."
         reply.state == AccountState.PLAN -> "Plan permission granted. No reading requests are enabled."
         reply.state == AccountState.KEY -> "Personal key saved on this device. Reading requests are off."
@@ -236,7 +239,7 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
             WpButton("Manage keys", { model.platform.openUrl("https://openrouter.ai/settings/keys") }, Modifier.fillMaxWidth())
             WpButton("Done", { run(AccountAction.STATUS) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
         }
-        connected -> {
+        canRemove -> {
             WpButton(if (chat) "Sign out and revoke" else "Remove from this device",
                 { run(if (chat) AccountAction.REVOKE else AccountAction.REMOVE) },
                 Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
@@ -250,7 +253,7 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
         }
     }
     if (busy == null && reply != null) {
-        if (connected || note == Notice.CHECK_CHATGPT) {
+        if (canRemove || note == Notice.CHECK_CHATGPT) {
             WpButton(if (chat) "Manage usage" else "Manage keys", {
                 model.platform.openUrl(if (chat) "https://chatgpt.com/settings/usage" else "https://openrouter.ai/settings/keys")
             }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)

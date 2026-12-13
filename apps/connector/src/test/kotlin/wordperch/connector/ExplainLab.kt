@@ -12,7 +12,7 @@ import java.util.zip.GZIPInputStream
 /** Separate from LoginTransport. This opt-in test can only send the fixed WordPerch fixture. */
 internal object ExplainLab {
     fun run(screen: Console, vault: Vault, account: Account, provider: ChatGpt) {
-        val models = provider.visible(account)
+        val models = provider.visible(account).filter { it.supportsPlanExplain(true) }
         check(models.isNotEmpty())
         screen.printf("%nUsing ChatGPT plan • Choose one model%n")
         models.forEachIndexed { index, model -> screen.printf("  %d  %s (%s)%n", index + 1, model.title, model.slug) }

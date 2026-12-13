@@ -2,6 +2,12 @@
 
 package wordperch.web
 
+import wordperch.study.providers.Capability
+import wordperch.study.providers.Distribution
+import wordperch.study.providers.InferencePath
+import wordperch.study.providers.Modalities
+import wordperch.study.providers.Modality
+import wordperch.study.providers.Permission
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -86,14 +92,28 @@ private fun VoiceSample(client: WordPerchClient, reader: String) {
             closeTurn()
         }
     }
+    // The media adapter handles its own Codex account. A text-only connection
+    // cannot authorize voice, and a sample can never switch to a paid session.
+    fun bookmarkAvailable(): Boolean {
+        if (account != "connected" || !eligible()) return false
+        val path = when (mode) {
+            "offline" -> InferencePath.VOICE_SAMPLE
+            "sample", "mic" -> InferencePath.CODEX
+            else -> return false
+        }
+        return path.permits(Capability.bookmark,
+            if (practice) Permission.OFFLINE_SAMPLE else Permission.CODEX_SESSION,
+            Distribution.VOICE_PREVIEW, Modalities(setOf(Modality.VOICE), setOf(Modality.VOICE), true),
+            setOf(Capability.bookmark))
+    }
     fun begin() {
-        if (phase != Phase.READY || account != "connected") return
+        if (phase != Phase.READY || !bookmarkAvailable()) return
         phase = Phase.STARTING
         start({ phase == Phase.REPLY && turn.acceptsReply(it) }) { event, command ->
             when {
                 event == "preparing" && phase == Phase.STARTING -> scope.launch {
                     try {
-                        check(turn.prepare())
+                        check(bookmarkAvailable() && turn.prepare() && bookmarkAvailable())
                         if (phase == Phase.STARTING) permitted()
                     } catch (_: Throwable) {
                         if (phase == Phase.STARTING) end(Phase.FAILED)
@@ -104,7 +124,7 @@ private fun VoiceSample(client: WordPerchClient, reader: String) {
                     phase = Phase.SAVING
                     scope.launch {
                         try {
-                            check(turn.save(command))
+                            check(bookmarkAvailable() && turn.save(command))
                             saved = true
                             if (phase == Phase.SAVING) {
                                 phase = Phase.REPLY

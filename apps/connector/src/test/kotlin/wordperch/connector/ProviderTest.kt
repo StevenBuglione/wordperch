@@ -289,6 +289,24 @@ class ProviderTest {
         assertFalse(Endpoint.MODELS in routes)
     }
 
+    @Test fun expiredSessionDoesNotAppearReadyOrRefreshDuringStatusAndCanStillBeRevoked() {
+        val runtime = personal(link.origin, "reader")
+        val status = AccountCommand("reader", Provider.CHATGPT, AccountAction.STATUS)
+        val selected = personalAccount(personalScope(link.origin, status.reader), status)
+        runtime.run(status.copy(action = AccountAction.CONNECT))
+        val record = requireNotNull(vault.connection(selected))
+        vault.save(selected, Connection(record.registration, requireNotNull(record.session).copy(expires = 1)))
+        routes.clear()
+        val result = runtime.run(status)
+        assertEquals(AccountState.EXPIRED, result.state)
+        assertFalse(result.connected)
+        assertEquals(AccountState.EXPIRED, runtime.run(status.copy(action = AccountAction.CONNECT)).state)
+        assertTrue(routes.isEmpty())
+        assertEquals(Notice.REVOKED, runtime.run(status.copy(action = AccountAction.REVOKE)).notice)
+        assertEquals(listOf(Endpoint.REVOKE), routes)
+        assertNull(vault.connection(selected)?.session)
+    }
+
     @Test fun personalKeyHasOnlyLocalRemoval() {
         val runtime = personal(link.origin, "reader")
         fun perform(action: AccountAction) = runtime.run(AccountCommand("reader", Provider.OPENROUTER, action))

@@ -1,5 +1,7 @@
 package wordperch.ui.screens.settings
 
+import wordperch.study.providers.supports
+import wordperch.study.providers.supportsDefault
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -678,7 +680,7 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
         }
     }
     val current by rememberUpdatedState(state)
-    val local = state.models.filter { it.status == "ready" }
+    val automatic = state.automaticModelId ?: state.models.firstOrNull()?.id
     fun save(update: IntelligencePreferences) {
         if (saving || update == current.settings || display) return
         saving = true
@@ -701,7 +703,8 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
         val choices = buildList {
             if (task != null) add("inherit" to "Use default")
             add("source" to "Sources only")
-            if (local.isNotEmpty()) add("auto" to "Automatic")
+            val local = current.models.filter { if (task == null) it.supportsDefault() else it.supports(task) }
+            if (local.any { it.id == automatic }) add("auto" to "Automatic")
             for (item in local.sortedBy { prefs.rank(it.id) }) add(item.id to item.label)
         }
         ui.pick = Pick(task?.let(::taskName) ?: "Default model", choices,
@@ -738,7 +741,8 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
         Option("Default model", if (display || saving) Trailing.Value(selected) else Trailing.Next(selected) { choose() },
             fallback ?: when (prefs.defaultModel) {
                 "source" -> "Use original passages and practice questions from the book."
-                "auto" -> "Uses ${state.automaticModelId?.let(state::nameOf) ?: state.models.firstOrNull()?.label} when available."
+                "auto" -> state.models.singleOrNull { it.id == automatic && it.supportsDefault() }
+                    ?.let { "Uses ${it.label} when available." } ?: "Automatic is unavailable. Choose a model or use sources only."
                 else -> "Applies across your devices, including paired TVs."
             })
         if (fallback != null) Option("Sources only", Trailing.Action("Check again") { saved = null; load.retry() },
@@ -770,6 +774,7 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
         }
         for (item in state.models.sortedBy { prefs.rank(it.id) }) {
             val on = item.id in prefs.favorites
+            if (!on && readingTasks.none(item::supports)) continue
             Option(item.label, Trailing.Toggle(on) {
                 save(prefs.copy(favorites = if (it) prefs.favorites + item.id else prefs.favorites - item.id))
             }, if (item.status == "ready") null else "Offline")

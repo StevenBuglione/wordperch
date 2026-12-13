@@ -1,8 +1,17 @@
 package wordperch.connector
 
+import wordperch.study.providers.Capability
+import wordperch.study.providers.Distribution
+import wordperch.study.providers.InferencePath
+import wordperch.study.providers.Permission
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.serialization.json.*
 import wordperch.intelligence.Qualification
+
+/** Only the isolated qualification runtime can send the fixed text request. */
+internal fun Choice.supportsPlanExplain(hasPlan: Boolean): Boolean =
+    InferencePath.PLAN.permits(Capability.explain, Permission.CHATGPT_PLAN.takeIf { hasPlan },
+        Distribution.PERSONAL_PREVIEW, advertised, setOf(Capability.explain))
 
 /** One user action, one selected registration and one immutable synthetic packet. No operator
  * parameters, library lookup, scheduling, alternate transport or fallback model. */
@@ -24,6 +33,7 @@ internal class PlanExplain private constructor(
             val record = requireNotNull(vault.connection(account))
             val session = requireNotNull(record.session)
             require(record.registration != null && session.plan && session.expires > now + 90)
+            if (!choice.supportsPlanExplain(session.plan)) throw ProviderFailure(Problem.MODEL)
             PlanExplain(account.slot, record.revision, now + 90, choice)
         }
     }
@@ -40,13 +50,15 @@ internal class PlanExplain private constructor(
                 val session = current?.session
                 val time = now()
                 if (cancelled.get() || time >= end || current?.revision != revision ||
-                    current.registration == null || session?.plan != true || session.expires <= time)
+                    current.registration == null || session == null || !choice.supportsPlanExplain(session.plan) ||
+                    session.expires <= time)
                     throw ProviderFailure(Problem.STALE)
                 session.bearer
             }
         }
         authorized()
-        val selected = catalog().singleOrNull { it.slug == choice.slug && it.title == choice.title }
+        val selected = catalog().singleOrNull { it.slug == choice.slug }
+            ?.takeIf { it.title == choice.title && it.supportsPlanExplain(true) }
             ?: throw ProviderFailure(Problem.STALE)
         val packet = buildJsonObject {
             put("model", selected.slug)

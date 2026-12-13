@@ -1,5 +1,6 @@
 package wordperch.connector
 
+import wordperch.study.providers.textOnly
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
@@ -68,7 +69,7 @@ internal object ApprovalLab {
                 val chat = ChatGpt(vault, AccountTransport(Route.CHATGPT))
                 val fetch: () -> List<Choice> = { chat.visible(account) }
                 fetch
-            } else ({ listOf(Choice("fixture-a", "Sample A"), Choice("fixture-b", "Sample B")) })
+            } else ({ listOf(Choice("fixture-a", "Sample A", textOnly), Choice("fixture-b", "Sample B", textOnly)) })
             val trial = ReaderTrial(runtime, kind, vault, account, visible)
             trial.announce()
             thread(isDaemon = true, name = "WordPerch one-time sample") {

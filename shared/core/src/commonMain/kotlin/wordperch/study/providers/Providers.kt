@@ -47,7 +47,7 @@ enum class Provider(
 }
 
 enum class AccountAction { STATUS, CONNECT, REVOKE, REMOVE, CANCEL }
-enum class AccountState { SIGNED_OUT, PLAN, IDENTITY, KEY, UNKNOWN }
+enum class AccountState { SIGNED_OUT, PLAN, IDENTITY, KEY, EXPIRED, UNKNOWN }
 /** Display only. The signed pairing and a separate local decision authorize the sample. */
 enum class AccountSample { NONE, PRACTICE, PLAN, NOTES_PRACTICE, NOTES_PLAN }
 enum class Notice { NONE, FIRST_PLAN, REVOKED, LOCAL_ONLY, CHECK_CHATGPT, CHECK_KEYS, FAILED, BUSY, CANCELLED, UNAVAILABLE }

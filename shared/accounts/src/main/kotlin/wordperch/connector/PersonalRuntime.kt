@@ -41,6 +41,8 @@ internal class PersonalRuntime(
         val connection = vault.exclusive { vault.connection(account) }
         val session = connection?.session ?: return AccountState.SIGNED_OUT
         return when {
+            // Status never refreshes, exchanges credentials or spends allowance.
+            session.expires <= System.currentTimeMillis() / 1000 -> AccountState.EXPIRED
             account.route == Route.OPENROUTER -> AccountState.KEY
             session.plan -> AccountState.PLAN
             else -> AccountState.IDENTITY

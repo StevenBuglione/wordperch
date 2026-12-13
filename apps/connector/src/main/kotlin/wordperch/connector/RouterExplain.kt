@@ -1,5 +1,9 @@
 package wordperch.connector
 
+import wordperch.study.providers.Capability
+import wordperch.study.providers.Distribution
+import wordperch.study.providers.InferencePath
+import wordperch.study.providers.Permission
 import java.math.BigDecimal
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.serialization.json.*
@@ -57,8 +61,8 @@ internal class RouterExplain private constructor(
             require(exact.matches(model) && !model.startsWith("openrouter/", true) &&
                 !model.endsWith("latest", true) && data.string("id") == model)
             val architecture = data.getValue("architecture").jsonObject
-            for (field in listOf("input_modalities", "output_modalities"))
-                require(JsonPrimitive("text") in architecture.getValue(field).jsonArray)
+            require(InferencePath.ROUTER.permits(Capability.explain, Permission.REVIEWED_KEY,
+                Distribution.FIXTURE, architecture.modalities(), setOf(Capability.explain)))
             val tag = review.tag
             require(tag.matches(Regex("[a-z0-9][a-z0-9_-]*(/[a-z0-9][a-z0-9_-]*){0,2}")))
             Choice(model, review.provider)
