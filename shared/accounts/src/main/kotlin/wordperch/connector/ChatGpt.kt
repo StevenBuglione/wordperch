@@ -92,7 +92,10 @@ internal class ChatGpt(
         val next = try {
             if ("id_token" in response && verifiedIdentity(response, client, null) != current.registration)
                 throw ProviderFailure(Problem.IDENTITY)
-            session(response, session).also { vault.save(account, Connection(current.registration, it)) }
+            session(response, session).also { updated ->
+                val preferred = if (updated.plan) current.preferred else null
+                vault.save(account, Connection(current.registration, updated, preferred = preferred))
+            }
         } catch (failure: Exception) {
             revokeIssued(client, response)
             if (account.personal) vault.clearReview(account, pending)
@@ -109,22 +112,26 @@ internal class ChatGpt(
 
     internal fun visible(account: Account): List<Choice> = checked(Problem.STORAGE) {
         require(account.route == Route.CHATGPT)
-        vault.exclusive {
-            val token = active(account)
-            val list = try {
-                http.json(Call(Endpoint.MODELS, bearer = token.bearer))
-            } catch (failure: ProviderFailure) {
-                if (failure.problem == Problem.SIGN_IN) disconnectLocked(account)
-                throw failure
-            }
-            checked(Problem.INCOMPATIBLE) {
-                list.getValue("models").jsonArray.mapNotNull {
-                    val model = it.jsonObject
-                    if (model.optional("visibility") != "list") return@mapNotNull null
-                    val slug = model.string("slug")
-                    Choice(slug, model.string("display_name"), model.modalities())
-                }.also { models -> require(models.distinctBy { it.slug }.size == models.size) }
-            }
+        vault.exclusive { visibleLocked(account) }
+    }
+
+    /** The menu and its authorizing session revision must be read under the same lock. */
+    internal fun visibleLocked(account: Account): List<Choice> {
+        require(account.route == Route.CHATGPT)
+        val token = active(account)
+        val list = try {
+            http.json(Call(Endpoint.MODELS, bearer = token.bearer))
+        } catch (failure: ProviderFailure) {
+            if (failure.problem == Problem.SIGN_IN) disconnectLocked(account)
+            throw failure
+        }
+        return checked(Problem.INCOMPATIBLE) {
+            list.getValue("models").jsonArray.mapNotNull {
+                val model = it.jsonObject
+                if (model.optional("visibility") != "list") return@mapNotNull null
+                val slug = model.string("slug")
+                Choice(slug, model.string("display_name"), model.modalities())
+            }.also { models -> require(models.distinctBy { it.slug }.size == models.size) }
         }
     }
 

@@ -22,11 +22,18 @@ internal class WebAccounts(private val port: Int, ticket: String, private val sa
     }
     fun forReader(reader: String) = object : PersonalAccounts {
         override val sampleOnly = sample
+        override val supportsPlanModels = !sample
         override val supported = if (sample) setOf(Provider.CHATGPT) else setOf(Provider.CHATGPT, Provider.OPENROUTER)
-        override suspend fun perform(provider: Provider, action: AccountAction, slot: Int): AccountResult {
+        override suspend fun perform(provider: Provider, action: AccountAction, slot: Int) =
+            send(AccountCommand(reader, provider, action, slot))
+        override suspend fun preferPlanModel(slot: Int, choice: String) =
+            send(AccountCommand(reader, Provider.CHATGPT, AccountAction.PREFER_MODEL, slot, choice))
+
+        private suspend fun send(command: AccountCommand): AccountResult {
             val unavailable = AccountResult(AccountState.UNKNOWN, Notice.UNAVAILABLE)
+            if (sample && command.action in setOf(AccountAction.LIST_MODELS, AccountAction.PREFER_MODEL, AccountAction.CLEAR_MODEL)) return unavailable
             val tab = access.await() ?: return unavailable
-            val body = Json.encodeToString(AccountCommand(reader, provider, action, slot))
+            val body = Json.encodeToString(command)
             return suspendCancellableCoroutine { pending ->
                 sendLocal(port, "account", tab, body) { response ->
                     val result = runCatching { Json.decodeFromString<AccountResult>(requireNotNull(response)) }

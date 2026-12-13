@@ -24,6 +24,7 @@ import wordperch.study.providers.*
 /** A handset or tablet is its own OAuth client. No app cookies or server-side credential relay. */
 internal class AndroidAccounts(context: Context, server: String, private val reader: String) : PersonalAccounts {
     override val supported = setOf(Provider.CHATGPT, Provider.OPENROUTER)
+    override val supportsPlanModels = true
     private val runtime = PersonalRuntime(server, reader, AndroidVault(context), Browser { target ->
         require(target.scheme == "https" && target.host in setOf("auth.openai.com", "openrouter.ai"))
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target.toASCIIString()))
@@ -32,6 +33,10 @@ internal class AndroidAccounts(context: Context, server: String, private val rea
 
     override suspend fun perform(provider: Provider, action: AccountAction, slot: Int) = withContext(Dispatchers.IO) {
         runtime.run(AccountCommand(reader, provider, action, slot))
+    }
+
+    override suspend fun preferPlanModel(slot: Int, choice: String) = withContext(Dispatchers.IO) {
+        runtime.run(AccountCommand(reader, Provider.CHATGPT, AccountAction.PREFER_MODEL, slot, choice))
     }
 }
 

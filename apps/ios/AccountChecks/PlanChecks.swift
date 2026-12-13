@@ -92,6 +92,12 @@ private final class Fixture: PlanTransport {
     var lostResponse = false
     var revoke = "ok"
     var calls = [PlanEndpoint]()
+    var catalog = """
+        {"models":[{"slug":"native-atlas","display_name":"Atlas","visibility":"list"},
+                   {"slug":"invisible","display_name":"Private","visibility":"hide"},
+                   {"slug":"native-birch","display_name":"Birch","visibility":"list"}]}
+        """
+    var catalogError: PlanListError?
     var delay: IssueDelay?
 
     init() throws {
@@ -114,9 +120,18 @@ private final class Fixture: PlanTransport {
         return data + "." + signature.url64
     }
 
+    func listModels(access: String) async throws -> Data {
+        verify(access == "fixture")
+        verify(PlanEndpoint.models.url.absoluteString == "https://api.openai.com/v1/models")
+        calls.append(.models)
+        if let catalogError { throw catalogError }
+        return Data(catalog.utf8)
+    }
+
     func send(_ endpoint: PlanEndpoint, body: String?) async throws -> Data {
         calls.append(endpoint)
         switch endpoint {
+        case .models: throw PlanFailure.invalid
         case .keys:
             verify(body == nil)
             return keys
@@ -307,14 +322,78 @@ private func interruptedSessions() async throws {
     verify(await run("CONNECT", at: 1120) == PlanResult("EXPIRED"))
     verify(fixture.calls.isEmpty)
     store.rejectRemoval = true
-    verify(await run("REVOKE") == PlanResult("EXPIRED","FAILED"))
-    verify(await run("STATUS") == PlanResult("EXPIRED"))
-    verify(await run("CONNECT") == PlanResult("EXPIRED"))
+    verify(await run("REVOKE") == PlanResult("EXPIRED","CHECK_CHATGPT"))
+    verify(await run("STATUS") == PlanResult("EXPIRED","CHECK_CHATGPT"))
+    verify(await run("CONNECT") == PlanResult("EXPIRED","CHECK_CHATGPT"))
+    verify(store.slots[slot.id]?.session?.access == "")
+    verify(store.slots[slot.id]?.session?.plan == false)
     verify(store.slots[slot.id]?.closing == true && fixture.calls == [.revoke])
     store.rejectRemoval = false
     verify(await run("REVOKE") == PlanResult("SIGNED_OUT","REVOKED"))
     verify(store.slots[slot.id]?.session == nil && store.slots[slot.id]?.hasPlanHistory == true)
     print("Verified lost exchange, plan upgrade, expiry and interrupted sign-out across restarts.")
+}
+
+@MainActor
+private func modelSelection() async throws {
+    let fixture = try Fixture()
+    let store = Store()
+    let browser = SampleBrowser(fixture)
+    var instant: Int64 = 1000
+    let a = try PlanSlot(server: "https://reader.invalid", reader: "demo", slot: 0)
+    let b = try PlanSlot(server: "https://reader.invalid", reader: "demo", slot: 1)
+    let runtime = PlanRuntime(storage: store, browser: browser, transport: fixture, now: { instant })
+    func run(_ action: String, _ choice: String? = nil, slot: PlanSlot = a) async -> PlanResult {
+        await runtime.perform(slot: slot, action: action, choice: choice)
+    }
+    func list() async throws -> PlanMenu {
+        guard let menu = await run("LIST_MODELS").models else { throw PlanFailure.invalid }
+        return menu
+    }
+    verify(await run("LIST_MODELS").models == nil)
+    verify(fixture.calls.isEmpty)
+    verify(await run("CONNECT").state == "PLAN")
+    verify(await run("CONNECT", slot: b).state == "PLAN")
+    fixture.calls.removeAll()
+    let menu = try await list()
+    verify(menu.rows.map { $0.title } == ["Atlas", "Birch"])
+    let encoded = String(decoding: try JSONEncoder().encode(menu), as: UTF8.self)
+    verify(!encoded.contains("native-") && !encoded.contains("Private") && !encoded.contains("fixture"))
+    verify(await run("PREFER_MODEL", menu.rows[1].choice, slot: b).notice == "MODEL_LIST_CHANGED")
+    let fresh = try await list()
+    verify(await run("PREFER_MODEL", fresh.rows[1].choice).notice == "MODEL_SAVED")
+    verify(await run("PREFER_MODEL", fresh.rows[0].choice).notice == "MODEL_LIST_CHANGED")
+    verify(await run("STATUS").preferred == "Birch")
+    verify(await run("STATUS", slot: b).preferred == nil)
+    verify(fixture.calls == [.models, .models])
+    verify(try await list().rows[1].selected)
+    let valid = fixture.catalog
+    fixture.catalog = #"{"models":[]}"#
+    let unavailable = try await list()
+    verify(unavailable.rows.isEmpty && store.slots[a.id]?.preferred?.slug == "native-birch")
+    fixture.catalogError = .limit
+    verify(await run("LIST_MODELS").notice == "MODEL_LIMIT")
+    let beforeClear = fixture.calls
+    verify(await run("CLEAR_MODEL").notice == "MODEL_CLEARED")
+    verify(fixture.calls == beforeClear)
+    fixture.catalogError = nil
+    for name in ["Atlas", "fixture", "https://unsafe.invalid"] {
+        fixture.catalog = valid.replacingOccurrences(of: "Birch", with: name)
+        verify(await run("LIST_MODELS").notice == "MODEL_LIST_FAILED")
+    }
+    fixture.catalog = valid
+    fixture.catalogError = .limit
+    verify(await run("LIST_MODELS").notice == "MODEL_LIMIT")
+    fixture.catalogError = .permission
+    verify(await run("LIST_MODELS").notice == "MODEL_ACCESS")
+    fixture.catalogError = .unauthorized
+    verify(await run("LIST_MODELS") == PlanResult("SIGNED_OUT", "REVOKED"))
+    verify(fixture.calls.suffix(2) == [.models, .revoke])
+    instant = 1120
+    fixture.calls.removeAll()
+    verify(await run("LIST_MODELS", slot: b).state == "EXPIRED")
+    verify(fixture.calls.isEmpty)
+    print("Verified native model order, selection, revision, isolation, availability and provider failures.")
 }
 
 #if targetEnvironment(simulator)
@@ -338,16 +417,24 @@ private func nativeStorage(stage: String) async throws {
         verify(try store.read(slot) == nil)
         verify(await engine.perform(slot: slot, action: "CONNECT") == PlanResult("PLAN","FIRST_PLAN"))
         verify(try store.read(slot)?.session?.plan == true)
+        let offered = await engine.perform(slot: slot, action: "LIST_MODELS")
+        guard let menu = offered.models else { throw PlanFailure.invalid }
+        verify(menu.rows.map { $0.title } == ["Atlas", "Birch"])
+        verify(await engine.perform(slot: slot, action: "PREFER_MODEL", choice: menu.rows[1].choice)
+               == PlanResult("PLAN", "MODEL_SAVED", preferred: "Birch"))
+        verify(try store.read(slot)?.preferred?.slug == "native-birch")
+        verify(fixture.calls == [.token, .keys, .models])
         UserDefaults.standard.set(Data(SHA256.hash(data: Data(host.utf8))), forKey: "host-check")
         UserDefaults.standard.synchronize()
     case "resume":
         verify(UserDefaults.standard.data(forKey: "host-check") == Data(SHA256.hash(data: Data(host.utf8))))
-        verify(await engine.perform(slot: slot, action: "STATUS") == PlanResult("PLAN"))
+        verify(await engine.perform(slot: slot, action: "STATUS") == PlanResult("PLAN", preferred: "Birch"))
         verify(fixture.calls.isEmpty)
         verify(await engine.perform(slot: slot, action: "REVOKE") == PlanResult("SIGNED_OUT","REVOKED"))
         verify(fixture.calls == [.revoke])
     case "cleared":
         let entry = try store.read(slot)
+        verify(entry?.preferred == nil && entry?.modelRevision == nil)
         verify(entry?.session == nil && entry?.client == "local" && entry?.subject == "reader")
         verify(await engine.perform(slot: slot, action: "STATUS") == PlanResult("SIGNED_OUT"))
         verify(fixture.calls.isEmpty)
@@ -367,6 +454,7 @@ private enum AccountChecks {
             try await loopback()
             try await lifecycle()
             try await interruptedSessions()
+            try await modelSelection()
             #endif
             print("Account checks passed.")
         } catch {

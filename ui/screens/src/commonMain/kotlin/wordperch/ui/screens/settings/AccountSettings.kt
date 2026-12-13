@@ -271,12 +271,15 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
     var stopping by remember { mutableStateOf(false) }
     val session = model.session
 
-    suspend fun submit(action: AccountAction, dismissWarning: Boolean = false) {
+    suspend fun submit(action: AccountAction, dismissWarning: Boolean = false, choice: String? = null) {
         if (session !== model.session || busy != null) return
         busy = action
         try {
-            val reply = if (dismissWarning) accounts.acknowledgeRevocationWarning(provider, slot)
-                        else accounts.perform(provider, action, slot)
+            val reply = when {
+                choice != null -> accounts.preferPlanModel(slot, choice)
+                dismissWarning -> accounts.acknowledgeRevocationWarning(provider, slot)
+                else -> accounts.perform(provider, action, slot)
+            }
             if (session === model.session) {
                 result = reply
                 if (reply.notice == Notice.FIRST_PLAN && reply.state == AccountState.PLAN) welcome()
@@ -334,12 +337,13 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
         }
         return
     }
+    val modelBusy = busy == AccountAction.LIST_MODELS || busy == AccountAction.PREFER_MODEL || busy == AccountAction.CLEAR_MODEL
     val status = when {
         busy != null && reply?.sample in setOf(AccountSample.PRACTICE, AccountSample.NOTES_PRACTICE) -> if (busy == AccountAction.REVOKE) "Ending practice…" else "Preparing your sample…"
         busy == AccountAction.CONNECT -> if (stopping) "Cancelling sign-in…" else "Finish sign-in in your browser."
         busy == AccountAction.REVOKE -> "Revoking this session…"
         busy == AccountAction.REMOVE -> "Removing the key…"
-        busy != null || reply == null -> "Checking this device…"
+        (busy != null && !modelBusy) || reply == null -> "Checking this device…"
         reply.state == AccountState.UNKNOWN -> if (note == Notice.UNAVAILABLE)
             "The desktop link closed. Reopen WordPerch Personal to reconnect."
             else "Can’t verify local storage. Unlock your device or keyring and try again."
@@ -351,6 +355,8 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
         note == Notice.FAILED -> "Couldn’t complete that action. Check your connection and try again."
         note == Notice.BUSY -> "Another account change is in progress. Check again in a moment."
         note == Notice.CANCELLED -> "Sign-in cancelled."
+        note == Notice.MODEL_LIST_FAILED && reply.state == AccountState.SIGNED_OUT ->
+            "Your session ended. Sign in again to see models."
         reply.state == AccountState.EXPIRED -> if (chat)
             "Session expired. Sign out and revoke before reconnecting. No reading requests are enabled."
             else "This key has expired. Remove it from this device before reconnecting."
@@ -361,6 +367,14 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
         else -> "Creates a real personal key. Keep the $0.01 limit with no reset. No credits will be spent here."
     }
     WpText(status, 15f, c.text1, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.4f)
+    if (chat && sample == null && accounts.supportsPlanModels && reply?.state == AccountState.PLAN &&
+        (busy == null || modelBusy)) {
+        PlanModelPicker(reply, busy,
+            show = { run(AccountAction.LIST_MODELS) },
+            clear = { run(AccountAction.CLEAR_MODEL) },
+            hide = { result = reply.copy(models = null, notice = Notice.NONE) },
+            prefer = { choice -> scope.launch { submit(AccountAction.PREFER_MODEL, choice = choice) } })
+    }
     when {
         busy == AccountAction.CONNECT -> WpButton("Cancel", {
             stopping = true
@@ -370,7 +384,7 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
                 catch (_: Exception) { stopping = false }
             }
         }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, enabled = !stopping)
-        busy != null || reply == null -> WpSkeleton(Modifier.fillMaxWidth().height(46.dp))
+        busy != null && !modelBusy || reply == null -> WpSkeleton(Modifier.fillMaxWidth().height(46.dp))
         reply.state == AccountState.UNKNOWN || note == Notice.BUSY ->
             WpButton("Check again", { run(AccountAction.STATUS) }, Modifier.fillMaxWidth())
         note == Notice.CHECK_CHATGPT && !canRemove -> {
@@ -388,7 +402,7 @@ private fun AccountControls(model: AppModel, provider: Provider, accounts: Perso
         canRemove -> {
             WpButton(if (chat) "Sign out and revoke" else "Remove from this device",
                 { run(if (chat) AccountAction.REVOKE else AccountAction.REMOVE) },
-                Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
+                Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, enabled = !modelBusy)
             if (!chat) WpText("Removing the local copy leaves the key active at OpenRouter.", 13f, c.text3, lineHeight = 1.38f)
         }
         else -> {

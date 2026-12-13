@@ -35,14 +35,24 @@ internal data class Session(
 internal enum class Recovery { CHECK_PROVIDER, CLOSING, LOCAL_ONLY }
 
 @Serializable
+internal class PreferredModel(val slug: String, private val label: ByteArray) {
+    // Secret Service records are ASCII. Keep the provider's UTF-8 display name intact.
+    constructor(choice: Choice) : this(choice.slug, choice.title.encodeToByteArray())
+    val title get() = label.decodeToString(throwOnInvalidSequence = true)
+    override fun toString() = "PreferredModel(redacted)"
+}
+
+@Serializable
 internal data class Connection(
     val registration: Registration? = null,
     val session: Session? = null,
     val revision: String = nonce(),
     val recovery: Recovery? = null,
+    val preferred: PreferredModel? = null,
 ) {
     init {
         require(recovery == null || (recovery == Recovery.CLOSING) == (session != null))
+        require(preferred == null || (recovery == null && session?.plan == true))
     }
     val usableSession get() = session.takeIf { recovery == null }
     override fun toString() = "Connection(redacted)"

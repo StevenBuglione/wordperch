@@ -1,4 +1,4 @@
-"""Exercise three desktop processes on an isolated Secret Service with no personal credentials."""
+"""Exercise fresh desktop processes on an isolated Secret Service with no personal credentials."""
 import os
 from pathlib import Path
 import secrets
@@ -45,7 +45,7 @@ def main():
                         fi
                     }
                     empty_collection
-                    for phase in remove review verify; do
+                    for phase in choose remove review verify; do
                         java -cp "$1" wordperch.connector.AccountRecoveryLab "$phase"
                         echo "Passed $phase in a fresh desktop process"
                     done

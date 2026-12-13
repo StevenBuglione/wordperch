@@ -50,9 +50,10 @@ enum PlanEndpoint: String {
     case token = "/api/accounts/oauth/token"
     case keys = "/.well-known/jwks.json"
     case revoke = "/api/accounts/oauth/revoke"
+    case models = "/models"
     static let issuer = "https://auth.openai.com"
     static let resource = "https://api.openai.com/v1"
-    var url: URL { URL(string: Self.issuer + rawValue)! }
+    var url: URL { URL(string: (self == .models ? Self.resource : Self.issuer) + rawValue)! }
 }
 
 struct PlanCode {

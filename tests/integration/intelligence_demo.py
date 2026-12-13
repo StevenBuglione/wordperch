@@ -1127,10 +1127,20 @@ def check_browser(wp, reader, output, book, database, fixture=None):
         previous = page.url
         page.goto(wp.origin + "/api/v2/setup/status")
         page.unroute(target)
+        # Capture the server's exact acknowledgement before Chromium can discard
+        # a consumed no-store body. Forward it unchanged to the real offline queue.
+        acknowledgements = []
+
+        def capture_review(route):
+            response = route.fetch(max_redirects=0)
+            acknowledgements.append(response.json())
+            route.fulfill(response=response)
+
+        page.route(target, capture_review, times=1)
         with page.expect_response(target) as synced:
             page.goto(previous)
         assert synced.value.ok and synced.value.request.post_data_json == lost
-        review = synced.value.json()
+        review, = acknowledgements
         assert review["revision"] == 1 and not review["due"]
         page.wait_for_function("""() => !Object.keys(localStorage).some(k => k.startsWith("wordperch.cards.waiting."))""")
         assert wp.request("notebook/review", body=lost, session=reader)[0] == review
@@ -1145,6 +1155,60 @@ def check_browser(wp, reader, output, book, database, fixture=None):
         assert not errors, errors
         print(f"Chromium {browser.version} passed • Wasm, five viewports, deep links, Escape, prepared study and review recovery")
         browser.close()
+
+
+def check_plan_preferences(page, bridge, output):
+    """Model discovery is explicit. Preference changes stay local to the personal session."""
+    def action(label, verb, caption, *, keyboard=False):
+        button = page.get_by_role("button", name=label)
+        with page.expect_response(lambda res: res.url == bridge + "/account" and res.request.method == "POST"
+                                  and res.request.post_data_json["action"] == verb) as response:
+            if keyboard:
+                # Use the real canvas focus path. From the touched screen, traverse Back,
+                # the menu and both rows. The next Enter must reopen the same menu.
+                for _ in range(4 if label == "Birch" else 0):
+                    page.keyboard.press("Tab")
+                    page.wait_for_timeout(120)
+                page.keyboard.press("Enter")
+            else:
+                # Compose renders the accessible button behind its input canvas. Send a real touch at its bounds.
+                button.tap(force=True)
+        reply = response.value
+        assert reply.ok and reply.json()["state"] == "PLAN"
+        assert reply.request.post_data_json.get("slot", 0) == 0
+        for protected in ("internal-", "private-model", "fixture-plan-", "Hidden"):
+            assert protected not in reply.text() and protected not in reply.request.post_data
+        page.wait_for_timeout(550)
+        page.screenshot(path=str(output / ("models-" + caption + ".png")))
+        return reply.json()
+
+    menu = action("Preferred model", "LIST_MODELS", "choices")
+    assert [row["title"] for row in menu["models"]["rows"]] == ["Atlas", "Birch"]
+    saved = action("Birch", "PREFER_MODEL", "saved", keyboard=True)
+    assert saved["notice"] == "MODEL_SAVED" and saved["preferredModel"] == "Birch"
+    changed = action("Preferred model", "LIST_MODELS", "keyboard-return", keyboard=True)
+    assert changed["preferredModel"] == "Birch"
+    page.keyboard.press("Escape")
+    with page.expect_response(lambda res: res.url == bridge + "/account" and res.request.method == "POST"
+                              and res.request.post_data_json["action"] == "STATUS"
+                              and res.request.post_data_json["provider"] == "CHATGPT"
+                              and res.request.post_data_json.get("slot", 0) == 0) as restored:
+        page.get_by_role("button", name="ChatGPT ChatGPT plan").tap(force=True)
+    assert restored.value.json()["preferredModel"] == "Birch" and "models" not in restored.value.json()
+    page.get_by_role("button", name="Preferred model").wait_for()
+    page.wait_for_timeout(450)
+    missing = action("Preferred model", "LIST_MODELS", "unavailable")
+    assert missing["preferredModel"] == "Birch" and not any(row.get("selected") for row in missing["models"]["rows"])
+    assert "Your saved model is unavailable" in page.locator("body").aria_snapshot()
+    page.get_by_role("button", name="Preferred model").tap(force=True)
+    page.wait_for_timeout(500)
+    assert action("Preferred model", "LIST_MODELS", "limit")["notice"] == "MODEL_LIMIT"
+    assert "ChatGPT reported a limit" in page.locator("body").aria_snapshot()
+    cleared = action("Clear preference", "CLEAR_MODEL", "cleared")
+    assert cleared["notice"] == "MODEL_CLEARED" and "preferredModel" not in cleared
+    storage = page.evaluate("JSON.stringify([localStorage,sessionStorage,history.state])")
+    assert all(row["choice"] not in storage for row in menu["models"]["rows"])
+    assert all(value not in storage for value in ("Birch", "internal-birch", "fixture-plan-"))
 
 
 def check_accounts(wp, reader, output, connector, env):
@@ -1164,7 +1228,7 @@ def check_accounts(wp, reader, output, connector, env):
         with sync_playwright() as play:
             browser = play.chromium.launch(executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
                                            args=["--disable-background-networking", "--enable-unsafe-swiftshader"])
-            context = browser.new_context(service_workers="block", viewport=dict(width=402, height=874))
+            context = browser.new_context(service_workers="block", viewport=dict(width=402, height=874), has_touch=True)
             context.route("**/*", lambda r: r.continue_() if r.request.url.startswith(
                 (wp.origin + "/", bridge + "/")) else r.abort())
             name, value = reader.split("=", 1)
@@ -1191,6 +1255,7 @@ def check_accounts(wp, reader, output, connector, env):
                 if action == "REVOKE":
                     page.keyboard.press("Escape")
                     page.wait_for_timeout(500)
+                    check_plan_preferences(page, bridge, output)
                 with page.expect_response(bridge + "/account") as reply:
                     page.get_by_role("button", name=label).click(force=True)
                 command = reply.value.request.post_data_json
@@ -1279,7 +1344,8 @@ def check_accounts(wp, reader, output, connector, env):
             page.wait_for_timeout(500)
             assert outgoing == [("https://claude.ai/new", "GET", None, None)]
             actions = [a for a in attempts if a != "STATUS"]
-            assert actions == ["CONNECT", "REVOKE", "CONNECT", "CANCEL", "CONNECT", "CANCEL",
+            assert actions == ["CONNECT", "LIST_MODELS", "PREFER_MODEL", "LIST_MODELS", "LIST_MODELS", "LIST_MODELS", "CLEAR_MODEL",
+                               "REVOKE", "CONNECT", "CANCEL", "CONNECT", "CANCEL",
                                "REMOVE", "ACKNOWLEDGE"] and not errors, (attempts, errors)
             storage = page.evaluate("JSON.stringify([localStorage,sessionStorage,history.state])")
             assert ticket not in storage and attachment not in storage and "fixture-local-key" not in storage

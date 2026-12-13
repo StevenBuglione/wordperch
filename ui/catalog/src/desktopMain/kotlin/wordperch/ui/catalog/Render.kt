@@ -176,6 +176,10 @@ private val shots = listOf(
     Shot("account-closing", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
     Shot("account-review") { it.tour = "settings:Intelligence" },
     Shot("account-key-review", clicks = listOf("OpenRouter")) { it.tour = "settings:Intelligence" },
+    Shot("account-models", clicks = listOf("ChatGPT", "Preferred model")) { it.tour = "settings:Intelligence" },
+    Shot("account-model-saved", clicks = listOf("ChatGPT", "Preferred model", "Birch")) { it.tour = "settings:Intelligence" },
+    Shot("account-model-missing", clicks = listOf("ChatGPT", "Preferred model")) { it.tour = "settings:Intelligence" },
+    Shot("account-model-limit", clicks = listOf("ChatGPT", "Preferred model")) { it.tour = "settings:Intelligence" },
     Shot("account-dismiss", clicks = listOf("ChatGPT", "Dismiss warning")) { it.tour = "settings:Intelligence" },
     Shot("account-limits", clicks = listOf("ChatGPT", "Model capabilities")) { it.tour = "settings:Intelligence" },
     Shot("account-signed-in", clicks = listOf("ChatGPT", "Continue with ChatGPT")) { it.tour = "settings:Intelligence" },
@@ -245,6 +249,11 @@ internal class FakePlatform(override val device: Device, private val server: Fak
         check(device != Device.TV)
         return object : PersonalAccounts {
             override val sampleOnly = notes
+            override val supportsPlanModels = !notes
+            override suspend fun preferPlanModel(slot: Int, choice: String): AccountResult {
+                check(slot == 0 && choice == "b".repeat(43))
+                return AccountResult(AccountState.PLAN, Notice.MODEL_SAVED, preferredModel = "Birch")
+            }
             private var warning = preview == "account-dismiss"
             override suspend fun acknowledgeRevocationWarning(provider: Provider, slot: Int): AccountResult {
                 check(warning && provider == Provider.CHATGPT && slot == 1)
@@ -259,6 +268,17 @@ internal class FakePlatform(override val device: Device, private val server: Fak
                     return AccountResult(AccountState.PLAN, sample = AccountSample.NOTES_PLAN)
                 }
                 if (provider == Provider.CHATGPT) {
+                    if (slot == 0 && preview.startsWith("account-model")) {
+                        val missing = preview == "account-model-missing"
+                        val selected = if (missing) "Willow" else "Atlas"
+                        if (action == AccountAction.STATUS) return AccountResult(AccountState.PLAN, preferredModel = selected)
+                        check(action == AccountAction.LIST_MODELS)
+                        if (preview == "account-model-limit") return AccountResult(AccountState.PLAN, Notice.MODEL_LIMIT)
+                        val options = listOf(PlanModelRow("Atlas", "a".repeat(43), !missing),
+                            PlanModelRow("Birch", "b".repeat(43)), PlanModelRow("Cedar", "c".repeat(43)))
+                        return AccountResult(AccountState.PLAN, preferredModel = selected,
+                            models = PlanModelMenu(options))
+                    }
                     if (action == AccountAction.STATUS && slot == 1) when (preview) {
                         "account-review" -> return AccountResult(AccountState.SIGNED_OUT, Notice.CHECK_CHATGPT)
                         "account-closing" -> return AccountResult(AccountState.EXPIRED, Notice.CHECK_CHATGPT)
@@ -708,6 +728,17 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 visible("Sign out and revoke")
                 onAllNodes(androidx.compose.ui.test.hasText("Dismiss warning")).onFirst().assertDoesNotExist()
                 onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertDoesNotExist()
+            }
+            "account-models", "account-model-missing" -> {
+                val last = if (shot.key == "account-models") "Cedar" else "Clear preference"
+                onAllNodes(androidx.compose.ui.test.hasText(last)).onFirst().performScrollTo().assertIsDisplayed()
+                onAllNodes(androidx.compose.ui.test.hasText("Birch")).onFirst().assertIsDisplayed()
+            }
+            "account-model-limit" -> visible("Preferred model")
+            "account-model-saved" -> {
+                visible("Birch")
+                onAllNodes(androidx.compose.ui.test.hasText("Clear preference")).onFirst().assertExists()
+                onAllNodes(androidx.compose.ui.test.hasText("Cedar")).onFirst().assertDoesNotExist()
             }
             "account-review" -> {
                 val keys = onAllNodes(androidx.compose.ui.test.hasText("Personal credits · Review keys")).onFirst()

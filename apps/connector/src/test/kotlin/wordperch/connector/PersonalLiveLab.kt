@@ -17,6 +17,7 @@ internal object PersonalLiveLab {
         private val cleanup = if (provider == Provider.CHATGPT) AccountAction.REVOKE else AccountAction.REMOVE
 
         override fun run(command: AccountCommand): AccountResult {
+            require(command.action !in setOf(AccountAction.LIST_MODELS, AccountAction.PREFER_MODEL, AccountAction.CLEAR_MODEL))
             // Dashboard status checks must never read a different real profile.
             if (command.action == AccountAction.STATUS && command != this.command)
                 return AccountResult(AccountState.SIGNED_OUT)

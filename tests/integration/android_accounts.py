@@ -1,4 +1,4 @@
-"""Run the account recovery checks in three Android processes on one disposable phone."""
+"""Run the account recovery checks in fresh Android processes on one disposable phone."""
 from pathlib import Path
 import re
 import signal
@@ -18,7 +18,7 @@ def main():
         if b"Success" not in adb("install", "--no-streaming", TEST):
             raise RuntimeError("Instrumentation installation failed")
         seen = set()
-        for phase in ("remove", "review", "verify"):
+        for phase in ("choose", "remove", "review", "verify"):
             report = adb("shell", "am", "instrument", "-w", "-e", "phase", phase,
                          "com.wordperch.app.test/wordperch.connector.AccountRecoveryCheck")
             process = re.search(rb"INSTRUMENTATION_RESULT: process=(\d+)", report)

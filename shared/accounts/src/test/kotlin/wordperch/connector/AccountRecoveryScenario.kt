@@ -15,8 +15,13 @@ internal fun checkRecovery(vault: Vault, phase: String) {
     val runtime = PersonalRuntime(origin, reader, vault, Browser { error("Unexpected sign-in") }) {
         Transport { call ->
             sends++
-            check(call.endpoint == Endpoint.REVOKE)
-            throw ProviderFailure(Problem.SIGN_IN)
+            if (phase == "choose") {
+                check(call.endpoint == Endpoint.MODELS && call.body == null && call.bearer == "sample")
+                """{"models":[{"slug":"sample-model","display_name":"Modèle A","visibility":"list"}]}"""
+            } else {
+                check(call.endpoint == Endpoint.REVOKE)
+                throw ProviderFailure(Problem.SIGN_IN)
+            }
         }
     }
     val missing = AccountResult(AccountState.SIGNED_OUT)
@@ -24,7 +29,7 @@ internal fun checkRecovery(vault: Vault, phase: String) {
     val removed = AccountResult(AccountState.SIGNED_OUT, Notice.LOCAL_ONLY)
     check(runtime.run(chat.copy(slot = 0)) == missing)
     when (phase) {
-        "remove" -> {
+        "choose" -> {
             vault.exclusive {
                 check(vault.connection(planSlot) == null && vault.connection(keySlot) == null)
                 vault.save(planSlot, Connection(Registration("test-client", "test-user"),
@@ -32,6 +37,15 @@ internal fun checkRecovery(vault: Vault, phase: String) {
                 vault.save(keySlot, Connection(session = Session("sample-key", Long.MAX_VALUE, limitCents = 1)))
             }
             check(runtime.run(chat).state == AccountState.PLAN)
+            val menu = checkNotNull(runtime.run(chat.copy(action = AccountAction.LIST_MODELS)).models)
+            val choice = menu.rows.single()
+            check(choice.title == "Modèle A" && !choice.selected)
+            check(runtime.run(chat.copy(action = AccountAction.PREFER_MODEL, choice = choice.choice)).notice == Notice.MODEL_SAVED)
+            check(sends == 1)
+        }
+        "remove" -> {
+            check(runtime.run(chat).preferredModel == "Modèle A" && sends == 0)
+            vault.exclusive { check(vault.connection(planSlot)?.preferred?.slug == "sample-model") }
             check(runtime.run(key).state == AccountState.KEY)
             check(runtime.run(chat.copy(action = AccountAction.REVOKE)) == uncertain)
             check(runtime.run(key.copy(action = AccountAction.REMOVE)) == removed)

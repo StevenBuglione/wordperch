@@ -24,6 +24,8 @@ struct PlanRecord: Codable {
     var closing = false
     var hasPlanHistory = false
     var needsReview = false
+    var preferred: PlanPreference?
+    var modelRevision: String?
 }
 
 protocol PlanStorage {
@@ -87,6 +89,7 @@ struct PlanKeychain: PlanStorage {
 
 protocol PlanTransport {
     func send(_ endpoint: PlanEndpoint, body: String?) async throws -> Data
+    func listModels(access: String) async throws -> Data
 }
 
 private final class NoForwarding: NSObject, URLSessionTaskDelegate {
@@ -99,7 +102,18 @@ private final class NoForwarding: NSObject, URLSessionTaskDelegate {
 
 struct PlanHTTP: PlanTransport {
     func send(_ endpoint: PlanEndpoint, body: String?) async throws -> Data {
+        try requirePlan(endpoint != .models)
         try requirePlan((endpoint == .keys) == (body == nil) && (body?.utf8.count ?? 0) <= 65536)
+        return try await request(endpoint, body: body)
+    }
+
+    func listModels(access: String) async throws -> Data {
+        try requirePlan(planOpaque(access, 16384))
+        return try await request(.models, body: nil, access: access)
+    }
+
+    private func request(_ endpoint: PlanEndpoint, body: String?, access: String? = nil) async throws -> Data {
+        try requirePlan((endpoint == .models) == (access != nil))
         let config = URLSessionConfiguration.ephemeral
         config.httpShouldSetCookies = false
         config.httpCookieStorage = nil
@@ -112,6 +126,7 @@ struct PlanHTTP: PlanTransport {
         var request = URLRequest(url: endpoint.url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let access { request.setValue("Bearer " + access, forHTTPHeaderField: "Authorization") }
         if let body {
             request.httpMethod = "POST"
             request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
@@ -120,9 +135,17 @@ struct PlanHTTP: PlanTransport {
         do {
             let (bytes, response) = try await client.bytes(for: request)
             guard let http = response as? HTTPURLResponse, http.url == endpoint.url else { throw PlanFailure.invalid }
+            if endpoint == .models {
+                switch http.statusCode {
+                case 401: throw PlanListError.unauthorized
+                case 403: throw PlanListError.permission
+                case 402, 429: throw PlanListError.limit
+                default: break
+                }
+            }
             if (500...599).contains(http.statusCode) { throw PlanFailure.unavailable }
             try requirePlan(http.statusCode == 200)
-            let limit = endpoint == .keys ? 262144 : 65536
+            let limit = endpoint == .models ? 1048576 : (endpoint == .keys ? 262144 : 65536)
             var result = Data()
             for try await byte in bytes {
                 try requirePlan(result.count < limit)

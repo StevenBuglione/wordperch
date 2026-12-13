@@ -17,7 +17,7 @@ cleanup() {
     rm -rf -- "$work"
 }
 trap cleanup EXIT
-sources=(apps/ios/WordPerch/Accounts/Plan{Authorization,Device,Identity,Loopback,Runtime}.swift
+sources=(apps/ios/WordPerch/Accounts/Plan{Authorization,Device,Identity,Loopback,Models,Runtime}.swift
          apps/ios/AccountChecks/PlanChecks.swift)
 compile=(xcrun swiftc -swift-version 5 -parse-as-library -DDEBUG -DWORDPERCH_ACCOUNT_PREVIEW)
 "${compile[@]}" -target "$(uname -m)-apple-macos14.0" "${sources[@]}" -o "$work/check"

@@ -40,6 +40,7 @@ internal class PersonalRuntime(
     // Only a warning already reported by this local manager can be dismissed. Never
     // put its revision or any other storage handle into the browser protocol.
     private val reported = mutableMapOf<String, String>()
+    private val models = PersonalModels(vault)
 
     private fun status(account: Account, notice: Notice): AccountResult = vault.exclusive {
         val connection = vault.connection(account)
@@ -60,7 +61,9 @@ internal class PersonalRuntime(
             Recovery.CHECK_PROVIDER -> if (account.route == Route.CHATGPT) Notice.CHECK_CHATGPT else Notice.CHECK_KEYS
         }
         if (warning != null) reported[account.slot] = checkNotNull(connection).revision else reported.remove(account.slot)
-        AccountResult(state, warning ?: notice)
+        models.observed(account, connection.takeIf { state == AccountState.PLAN })
+        AccountResult(state, warning ?: notice, preferredModel =
+            if (state == AccountState.PLAN) connection?.preferred?.title else null)
     }
 
     override fun run(command: AccountCommand): AccountResult {
@@ -93,6 +96,23 @@ internal class PersonalRuntime(
                     !(previous.recovery == Recovery.CLOSING && action == AccountAction.REVOKE))) {
                 return result(Notice.NONE)
             }
+            if (action in setOf(AccountAction.LIST_MODELS, AccountAction.PREFER_MODEL, AccountAction.CLEAR_MODEL)) {
+                return try {
+                    when (action) {
+                        AccountAction.CLEAR_MODEL -> models.clear(account)
+                        AccountAction.LIST_MODELS -> models.list(account, ChatGpt(vault, transport(account.route)))
+                        else -> models.prefer(account, requireNotNull(command.choice))
+                    }
+                } catch (e: Exception) {
+                    result(when ((e as? ProviderFailure)?.problem) {
+                        Problem.STALE -> Notice.MODEL_LIST_CHANGED
+                        Problem.LIMIT -> Notice.MODEL_LIMIT
+                        Problem.PLAN -> Notice.MODEL_ACCESS
+                        else -> Notice.MODEL_LIST_FAILED
+                    })
+                }
+            }
+            if (action == AccountAction.REVOKE || action == AccountAction.CONNECT) models.forget()
             val http = transport(account.route)
             val notice = when {
                 action == AccountAction.CONNECT && previous?.session != null -> Notice.NONE

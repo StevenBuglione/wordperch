@@ -46,25 +46,61 @@ enum class Provider(
     }
 }
 
-enum class AccountAction { STATUS, CONNECT, REVOKE, REMOVE, CANCEL, ACKNOWLEDGE }
+enum class AccountAction { STATUS, CONNECT, REVOKE, REMOVE, CANCEL, ACKNOWLEDGE, LIST_MODELS, PREFER_MODEL, CLEAR_MODEL }
 enum class AccountState { SIGNED_OUT, PLAN, IDENTITY, KEY, EXPIRED, UNKNOWN }
 /** Display only. The signed pairing and a separate local decision authorize the sample. */
 enum class AccountSample { NONE, PRACTICE, PLAN, NOTES_PRACTICE, NOTES_PLAN }
-enum class Notice { NONE, FIRST_PLAN, REVOKED, LOCAL_ONLY, CHECK_CHATGPT, CHECK_KEYS, FAILED, BUSY, CANCELLED, UNAVAILABLE }
+enum class Notice {
+    NONE, FIRST_PLAN, REVOKED, LOCAL_ONLY, CHECK_CHATGPT, CHECK_KEYS, FAILED, BUSY, CANCELLED, UNAVAILABLE,
+    MODEL_LIST_FAILED, MODEL_LIST_CHANGED, MODEL_LIMIT, MODEL_ACCESS, MODEL_SAVED, MODEL_CLEARED,
+}
+
+/** Display names and temporary menu choices only. A choice cannot authorize a request. */
+@Serializable
+data class PlanModelRow(val title: String, val choice: String, val selected: Boolean = false) {
+    init {
+        require(choice.matches(choicePattern))
+        require(title.isNotBlank() && title.length <= 140 && title == title.trim() && title.none {
+            it.isISOControl() || it.category in setOf(CharCategory.FORMAT, CharCategory.LINE_SEPARATOR,
+                CharCategory.PARAGRAPH_SEPARATOR, CharCategory.SURROGATE) || it in "@<>:/\\"
+        })
+    }
+    override fun toString() = "PlanModelRow(redacted)"
+}
+
+private val choicePattern = Regex("[A-Za-z0-9_-]{43}")
+
+@Serializable
+data class PlanModelMenu(val rows: List<PlanModelRow>) {
+    init {
+        require(rows.size <= 64 && rows.count { it.selected } <= 1)
+        require(rows.distinctBy { it.choice }.size == rows.size)
+        require(rows.distinctBy { it.title.lowercase() }.size == rows.size)
+    }
+    override fun toString() = "PlanModelMenu(${rows.size})"
+}
 
 @Serializable
 data class AccountResult(
     val state: AccountState, val notice: Notice = Notice.NONE,
     val sample: AccountSample = AccountSample.NONE, val ended: Boolean = false,
+    val preferredModel: String? = null, val models: PlanModelMenu? = null,
 ) {
+    init {
+        require((preferredModel == null && models == null) || (state == AccountState.PLAN && sample == AccountSample.NONE))
+    }
     val connected get() = state == AccountState.PLAN || state == AccountState.IDENTITY || state == AccountState.KEY
+    override fun toString() = "AccountResult($state, $notice, $sample)"
 }
 
 /** This boundary deliberately cannot carry URLs, tokens, free-form errors or reading content. */
 interface PersonalAccounts {
     val supported: Set<Provider>
     val sampleOnly: Boolean get() = false
+    val supportsPlanModels: Boolean get() = false
     suspend fun perform(provider: Provider, action: AccountAction, slot: Int = 0): AccountResult
+    suspend fun preferPlanModel(slot: Int, choice: String): AccountResult =
+        AccountResult(AccountState.UNKNOWN, Notice.UNAVAILABLE)
 
     /** Only an explicit dismissal may clear a persistent warning. This never confirms a provider action. */
     suspend fun acknowledgeRevocationWarning(provider: Provider, slot: Int): AccountResult =
@@ -72,10 +108,15 @@ interface PersonalAccounts {
 }
 
 @Serializable
-data class AccountCommand(val reader: String, val provider: Provider, val action: AccountAction, val slot: Int = 0) {
+data class AccountCommand(val reader: String, val provider: Provider, val action: AccountAction, val slot: Int = 0,
+                          val choice: String? = null) {
     init {
         require(reader.matches(Regex("[A-Za-z0-9_-]{1,128}")))
         require(slot in 0..2 && (slot == 0 || provider == Provider.CHATGPT))
+        require((choice != null) == (action == AccountAction.PREFER_MODEL))
+        if (choice != null) require(choice.matches(choicePattern))
+        if (choice != null || action == AccountAction.LIST_MODELS || action == AccountAction.CLEAR_MODEL)
+            require(provider == Provider.CHATGPT)
     }
     override fun toString() = "AccountCommand($provider, $action)"
 }

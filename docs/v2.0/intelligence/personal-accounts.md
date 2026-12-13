@@ -1,6 +1,6 @@
 # Personal accounts in WordPerch
 
-This preview connects accounts on a personal device. It makes no model requests. Keep using a disposable library for qualification. The [separate developer checks](provider-lab.md) are never a step in the reader's sign-in.
+This preview connects accounts on a personal device. You can check a ChatGPT plan’s available models without sending a reading request. Keep using a disposable library for qualification. The [separate developer checks](provider-lab.md) are never a step in the reader's sign-in.
 
 For an end-to-end sample on a private Linux computer, the [desktop Explain preview](provider-lab.md#desktop-explain-preview) has its own shortcuts, temporary reader and one-time review window. Practice is free. The ChatGPT shortcut can send one fixed fictional sentence after approval. Both close without changing your library.
 
@@ -18,6 +18,14 @@ Open **Settings → Intelligence** or **Settings → Connected accounts** on a s
 Use the account controls before removing the app or changing WordPerch profiles. Signing out of WordPerch, closing a browser tab, deleting the local files and ending a provider grant have different effects. A saved plan permission does not prove a session is still valid or authorize a particular model.
 
 The [Notes model preview](provider-lab.md#choose-a-model-in-notes) uses a separate temporary sign-in for the fictional passage. It does not read the ordinary account slots. Closing the launcher discards its sample notebook. Account management in a normal reader still cannot send your notes to a provider.
+
+## Choose a preferred ChatGPT model
+
+Open **Intelligence → ChatGPT** and check the account number. When plan permission is active, tap **Preferred model**. Only this step asks ChatGPT for the account’s [current model list](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference). It sends no question, book text or notes. Tap a model to remember it on this device. **Clear preference** works locally, even when the provider is unavailable.
+
+Each workspace keeps its own choice until sign-out. Reopening the list checks availability again. If your choice disappears, WordPerch keeps its name visible and leaves the decision to you. At a limit, use **Manage usage**. An expired menu requires opening the list again.
+
+This preference does not change **Default model**, grant reading access, start voice or send a sample. The preview can list a model before WordPerch has qualified it for a reading task. The separate Notes trial uses its own temporary account. See [test evidence and recovery](qualification.md#personal-model-preferences).
 
 ## Understand your settings
 

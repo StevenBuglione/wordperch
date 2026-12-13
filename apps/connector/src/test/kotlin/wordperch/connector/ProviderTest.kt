@@ -301,6 +301,73 @@ class ProviderTest {
         assertEquals(Notice.REVOKED, again(AccountAction.REVOKE).notice)
     }
 
+    @Test fun personalModelsAreExplicitOrderedAndLocalToOneGrant() {
+        val runtime = personal(link.origin, "reader")
+        val status = AccountCommand("reader", Provider.CHATGPT, AccountAction.STATUS)
+        val slot = personalAccount(personalScope(link.origin, status.reader), status)
+        fun list() = requireNotNull(runtime.run(status.copy(action = AccountAction.LIST_MODELS)).models)
+        fun select(key: String) = runtime.run(status.copy(action = AccountAction.PREFER_MODEL, choice = key))
+        runtime.run(status.copy(action = AccountAction.CONNECT))
+        repeat(3) { assertNull(runtime.run(status).models) }
+        assertFalse(Endpoint.MODELS in routes)
+        val offered = list()
+        assertEquals(listOf("Second choice", "First choice"), offered.rows.map { it.title })
+        assertFalse(offered.rows.any { it.selected })
+        val chosen = offered.rows.first().choice
+        assertEquals(Notice.MODEL_SAVED, select(chosen).notice)
+        assertEquals("second", vault.connection(slot)?.preferred?.slug)
+        assertEquals(Notice.MODEL_LIST_CHANGED, select(chosen).notice)
+        assertEquals("Second choice", personal(link.origin, "reader").run(status).preferredModel)
+        assertNull(runtime.run(status.copy(slot = 1)).preferredModel)
+        assertNull(personal("https://new.test", "reader").run(status).preferredModel)
+        assertEquals(1, routes.count { it == Endpoint.MODELS })
+        val next = list()
+        assertTrue(next.rows.first().selected)
+        model = "renamed-slug"
+        val changed = list()
+        assertFalse(changed.rows.any { it.selected })
+        assertEquals("second", vault.connection(slot)?.preferred?.slug)
+        assertEquals(Notice.MODEL_LIST_CHANGED, select(next.rows.last().choice).notice)
+        assertEquals(Notice.MODEL_CLEARED, runtime.run(status.copy(action = AccountAction.CLEAR_MODEL)).notice)
+        assertNull(runtime.run(status).preferredModel)
+        assertEquals(Notice.MODEL_SAVED, select(list().rows.last().choice).notice)
+        val stale = list()
+        val other = personal(link.origin, "reader")
+        other.run(status.copy(action = AccountAction.REVOKE))
+        other.run(status.copy(action = AccountAction.CONNECT))
+        assertEquals(Notice.MODEL_LIST_CHANGED, select(stale.rows.first().choice).notice)
+        assertNull(runtime.run(status).preferredModel)
+        assertFalse(vault.records.values.any { it.contains(chosen) })
+    }
+
+    @Test fun deniedOrStaleModelMenusCannotGrantAccessOrLeakAcrossSlots() {
+        val runtime = personal(link.origin, "reader")
+        val request = AccountCommand("reader", Provider.CHATGPT, AccountAction.LIST_MODELS)
+        val connect = request.copy(action = AccountAction.CONNECT)
+        assertNull(runtime.run(request).models)
+        allowed = false
+        runtime.run(connect)
+        assertEquals(AccountState.IDENTITY, runtime.run(request).state)
+        assertFalse(Endpoint.MODELS in routes)
+        allowed = true
+        for (slot in 1..2) runtime.run(connect.copy(slot = slot))
+        val first = requireNotNull(runtime.run(request.copy(slot = 1)).models).rows.first()
+        val choose = request.copy(action = AccountAction.PREFER_MODEL, slot = 2, choice = first.choice)
+        assertEquals(Notice.MODEL_LIST_CHANGED, runtime.run(choose).notice)
+        assertFails { choose.copy(provider = Provider.OPENROUTER, slot = 0) }
+        assertFails { choose.copy(choice = "slug supplied by a requester") }
+        assertFails { request.copy(choice = first.choice) }
+        problem = "quota"
+        val limited = runtime.run(request.copy(slot = 2))
+        assertEquals(Notice.MODEL_LIMIT, limited.notice)
+        assertNull(limited.models)
+        assertEquals(2, routes.count { it == Endpoint.MODELS })
+        problem = "unauthorized"
+        assertEquals(AccountState.SIGNED_OUT, runtime.run(request.copy(slot = 2)).state)
+        assertEquals(Endpoint.REVOKE, routes.last())
+        assertEquals(AccountState.PLAN, runtime.run(request.copy(action = AccountAction.STATUS, slot = 1)).state)
+    }
+
     @Test fun oldRecordsCanStillBeReadAndInterruptedRotationRequiresReview() {
         val command = AccountCommand("reader", Provider.CHATGPT, AccountAction.STATUS)
         val slot = personalAccount(personalScope(link.origin, command.reader), command)

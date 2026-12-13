@@ -99,6 +99,7 @@ internal object ApprovalLab {
         }
 
         override fun run(command: AccountCommand): AccountResult {
+            require(command.action !in setOf(AccountAction.LIST_MODELS, AccountAction.PREFER_MODEL, AccountAction.CLEAR_MODEL))
             require(command.copy(action = AccountAction.STATUS) == this.command)
             if (command.action == AccountAction.CANCEL) return accountHost.run(command).copy(sample = sample)
             if (command.action == AccountAction.REVOKE) return end()
