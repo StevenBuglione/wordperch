@@ -380,7 +380,7 @@ private fun StudyStory(
     fun returnPoint(highlight: PreparedStudy? = null, other: ComparisonReturn? = null): StudyReturn? {
         audio.pause()
         return plan?.let { StudyReturn(book.id, revision, request, it, cursor, kept.toList(), highlight, other,
-            listening = audio.point) }
+            listening = audio.point, bookTitle = book.title) }
     }
     fun read(item: StudySource, highlight: PreparedStudy? = null, other: ComparisonReturn? = null) {
         model.showCitation(book, item, returnPoint(highlight, other))

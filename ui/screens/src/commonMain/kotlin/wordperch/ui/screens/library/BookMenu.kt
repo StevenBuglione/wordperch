@@ -54,6 +54,7 @@ import wordperch.ui.screens.Route
 import wordperch.ui.screens.Session
 import wordperch.ui.screens.failure
 import wordperch.ui.screens.reader.MenuRow
+import wordperch.ui.screens.settings.BookPrivacyControl
 import wordperch.ui.screens.shortTyping
 
 /*
@@ -69,10 +70,10 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
     val display = model.session is Session.Display
     val scope = rememberCoroutineScope()
     var marks by remember { mutableStateOf<BookMarks?>(null) }
-    var privacy by remember(client, bookId) { mutableStateOf<wordperch.study.BookPrivacy?>(null) }
-    var changingPrivacy by remember { mutableStateOf(false) }
-    LaunchedEffect(client, bookId, display) {
-        if (!display) runCatching { client.intelligence(book = bookId) }.getOrNull()?.let {
+    val readerId = (model.session as? Session.Reader)?.profile?.id
+    var privacy by remember(client, readerId, bookId) { mutableStateOf<wordperch.study.BookPrivacy?>(null) }
+    LaunchedEffect(client, readerId, bookId) {
+        if (readerId != null) runCatching { client.intelligence(book = bookId, expectedReader = readerId) }.getOrNull()?.let {
             privacy = wordperch.study.BookPrivacy(it.bookRevision, it.bookPrivate)
         }
     }
@@ -218,20 +219,8 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
                                 }
                             }
                         }
-                        if (!display) privacy?.let { policy ->
-                            MenuRow(WpIcons.shieldCheck, if (policy.private) "Private book  ·  On" else "Keep this book private") {
-                                if (!changingPrivacy) {
-                                    changingPrivacy = true
-                                    scope.launch {
-                                        try {
-                                            privacy = client.bookPrivacy(bookId, policy.copy(private = !policy.private))
-                                            note = if (policy.private) "This book follows your usual privacy settings." else "This book will only use local models or sources."
-                                        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                                        catch (_: Exception) { note = "Couldn’t change privacy. Reopen this menu to refresh." }
-                                        finally { changingPrivacy = false }
-                                    }
-                                }
-                            }
+                        if (readerId != null) privacy?.let { policy ->
+                            BookPrivacyControl(client, readerId, bookId, policy) { privacy = it }
                         }
                         MenuRow(WpIcons.rotateCcw, "Start over") { note = null; page = "over" }
                         if (model.stack.lastOrNull() !is Route.Book) MenuRow(WpIcons.info, "Details") { onClose(); model.open(Route.Book(bookId, title)) }

@@ -71,7 +71,8 @@ internal fun Route.assistantRoutes(ctx: ServerContext) {
         call.privateResponse()
         val token = call.request.cookies[readerCookie]
         val book = call.request.queryParameters["book"]
-        val state = library.intelligence(token, false, registry.locals, book)
+        val state = library.intelligence(token, false, registry.locals, book,
+            expectedReader = call.request.headers["X-WordPerch-Reader"])
         val broker = ctx.demo
         val choices = if (book != null && !state.bookPrivate && broker != null && (broker.highlightPractice || broker.noteTrials)) {
             withContext(Dispatchers.IO) { broker.highlightRoutes(library.runtimeActor(token, false)).map { it.choice } }
@@ -99,7 +100,8 @@ internal fun Route.assistantRoutes(ctx: ServerContext) {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         val change = call.sourceRequest<wordperch.study.IntelligenceChange>("invalid_preferences", 4096) ?: return@patch
         call.privateResponse()
-        val state = library.intelligence(call.request.cookies[readerCookie], false, registry.locals, change = change)
+        val state = library.intelligence(call.request.cookies[readerCookie], false, registry.locals, change = change,
+            expectedReader = call.request.headers["X-WordPerch-Reader"])
         call.respond(state.copy(reviews = registry.reviews.visibleTo(state),
             pairingAvailable = ctx.demo != null, planTrialAvailable = ctx.demo?.planTrials == true))
     }
@@ -109,12 +111,12 @@ internal fun Route.assistantRoutes(ctx: ServerContext) {
         val id = call.parameters["id"] ?: throw ReaderFailure("book_not_found")
         val change = call.sourceRequest<wordperch.study.BookPrivacy>("invalid_preferences", 1024) ?: return@put
         call.privateResponse()
-        call.respond(library.bookPrivacy(call.request.cookies[readerCookie], id, change))
+        call.respond(library.bookPrivacy(call.request.cookies[readerCookie], id, change, call.request.headers["X-WordPerch-Reader"]))
     }
     get("/api/v2/me/intelligence/usage") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         call.privateResponse()
-        call.respond(library.modelUsage(call.request.cookies[readerCookie]))
+        call.respond(library.modelUsage(call.request.cookies[readerCookie], call.request.headers["X-WordPerch-Reader"]))
     }
     get("/api/v2/reader/local-provider") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")

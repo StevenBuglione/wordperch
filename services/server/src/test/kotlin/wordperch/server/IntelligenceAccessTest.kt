@@ -300,6 +300,26 @@ class IntelligenceAccessTest {
         assertFailsWith<ReaderFailure> { library.intelligence(reader, false, models, change = update(3, original)) }
     }
 
+    @Test fun staleTabCannotReadOrChangeAnotherReadersSettings() = scenario {
+        val before = library.intelligence(other, false, models, "book", expectedReader = "two")
+        assertEquals("checkpoint_reader_changed", assertFailsWith<ReaderFailure> {
+            library.intelligence(other, false, models, "book", expectedReader = "one")
+        }.reason)
+        assertEquals("checkpoint_reader_changed", assertFailsWith<ReaderFailure> {
+            library.modelUsage(other, "one")
+        }.reason)
+        assertEquals("checkpoint_reader_changed", assertFailsWith<ReaderFailure> {
+            val update = IntelligenceChange(before.revision, before.settings.copy(defaultModel = "source"))
+            library.intelligence(other, false, models, change = update, expectedReader = "one")
+        }.reason)
+        assertEquals("checkpoint_reader_changed", assertFailsWith<ReaderFailure> {
+            library.bookPrivacy(other, "book", BookPrivacy(before.bookRevision, true), "one")
+        }.reason)
+        assertEquals(before, library.intelligence(other, false, models, "book", expectedReader = "two"))
+        assertFalse(library.intelligence(reader, false, models, "book", expectedReader = "one").bookPrivate)
+        assertTrue(calls.isEmpty())
+    }
+
     @Test fun privateBookChangeInvalidatesPendingDispatchAndStaleEdit() = scenario {
         val stream = library.study(reader, false, "book", StudyRequest(), models)
         assertEquals(BookPrivacy(1, true), library.bookPrivacy(reader, "book", BookPrivacy(0, true)))

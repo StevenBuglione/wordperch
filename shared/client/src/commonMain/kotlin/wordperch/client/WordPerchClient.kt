@@ -202,18 +202,21 @@ class WordPerchClient(
         http.get("api/v2/home") { if (query.isNotBlank()) parameter("query", query) }.ok()
     suspend fun bookDetail(id: String): DisplayBookDetail = http.get("api/v2/books/$id/detail").ok()
 
-    suspend fun intelligence(display: Boolean = false, book: String? = null): IntelligenceState =
+    suspend fun intelligence(display: Boolean = false, book: String? = null, expectedReader: String? = null): IntelligenceState =
         http.get(if (display) "api/v2/display/intelligence" else "api/v2/me/intelligence") {
+            if (!display && expectedReader != null) header("X-WordPerch-Reader", expectedReader)
             book?.let { parameter("book", it) }
         }.ok()
 
-    suspend fun changeIntelligence(change: IntelligenceChange): IntelligenceState =
+    suspend fun changeIntelligence(change: IntelligenceChange, expectedReader: String? = null): IntelligenceState =
         http.patch("api/v2/me/intelligence") {
+            if (expectedReader != null) header("X-WordPerch-Reader", expectedReader)
             mutation(); contentType(ContentType.Application.Json); setBody(change)
         }.ok()
 
-    suspend fun bookPrivacy(book: String, change: BookPrivacy): BookPrivacy =
+    suspend fun bookPrivacy(book: String, change: BookPrivacy, expectedReader: String? = null): BookPrivacy =
         http.put("api/v2/me/books/$book/intelligence") {
+            if (expectedReader != null) header("X-WordPerch-Reader", expectedReader)
             mutation(); contentType(ContentType.Application.Json); setBody(change)
         }.ok()
 
@@ -255,7 +258,9 @@ class WordPerchClient(
     suspend fun cancelDemo(operation: String): DemoResult =
         http.post("api/v2/intelligence/operations/$operation/cancel") { mutation() }.ok()
 
-    suspend fun modelUsage(): List<ModelReceipt> = http.get("api/v2/me/intelligence/usage").ok()
+    suspend fun modelUsage(expectedReader: String? = null): List<ModelReceipt> = http.get("api/v2/me/intelligence/usage") {
+        if (expectedReader != null) header("X-WordPerch-Reader", expectedReader)
+    }.ok()
 
     private fun studyBase(display: Boolean) = if (display) "api/v2/display" else "api/v2"
     private fun operationPath(id: String, display: Boolean): String {

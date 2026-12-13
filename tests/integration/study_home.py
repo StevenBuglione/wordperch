@@ -15,6 +15,20 @@ import intelligence_demo as demo
 from tv_study import CHAPTER, EXPLANATION, RECAP, seed
 
 
+def check_profile_guard(wp, book, reader):
+    """Use only the disposable library, including during the pre-deployment citation check."""
+    wrong = {"X-WordPerch-Reader": "someone-else"}
+    lookup = f"me/intelligence?book={book}"
+    before = wp.request(lookup, session=reader)[0]
+    wp.request(lookup, session=reader, extra_headers=wrong, status=403)
+    wp.request("me/intelligence/usage", session=reader, extra_headers=wrong, status=403)
+    wp.request("me/intelligence", method="PATCH", session=reader, extra_headers=wrong, status=403,
+               body={"revision": before.get("revision", 0), "settings": {"defaultModel": "source"}})
+    wp.request(f"me/books/{book}/intelligence", method="PUT", session=reader, extra_headers=wrong, status=403,
+               body={"revision": before.get("bookRevision", 0), "private": True})
+    assert wp.request(lookup, session=reader)[0] == before
+
+
 @contextmanager
 def saved_study(*, with_position=False):
     """Grade up to a self-check on one reader, then let a different client resume it."""
@@ -33,6 +47,7 @@ def saved_study(*, with_position=False):
             wp.request("setup/claim", body=dict(code=owner, name="Synthetic"), status=201)
             _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
             book, started = seed(tmp / "db", wp, reader)
+            check_profile_guard(wp, book, reader)
             if with_position:
                 # Simulate a place saved by the first device well before the citation.
                 with closing(sqlite3.connect(tmp / "db/wordperch.sqlite3")) as db:
@@ -182,6 +197,11 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         page.wait_for_url(wp.origin + "/reader/#/settings/intelligence")
         back = button("Back to explanation")
         back.wait_for()
+        privacy = page.get_by_role("switch", name="Keep this book private")
+        privacy.wait_for()
+        assert privacy.get_attribute("aria-checked") == "false"
+        bounds = privacy.bounding_box()
+        assert bounds and bounds["height"] >= 44 and bounds["y"] + bounds["height"] <= sizes[-1][1], bounds
         page.wait_for_timeout(500)
         capture(f"{sizes[0][0]}-settings")
         activate(button("ChatGPT").first)
@@ -223,27 +243,134 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
             assert len(writes) == 1 and not picker.count()
             page.unroute("**/api/v2/notebook", newer)
 
-            # End the isolated walkthrough with the server's real private-book flag.
             book = explained.value.url.split("/books/")[1].split("/")[0]
-            privacy, _ = wp.request(f"me/books/{book}/intelligence", session=reader,
-                                    method="PUT", body={"revision": 0, "private": True})
-            assert privacy["private"]
-            # Reload the split notebook with the actual revision and updated policy.
-            page.reload()
-            page.get_by_role("heading", name=EXPLANATION, exact=True).wait_for()
-            page.wait_for_timeout(350)
-            activate(page.get_by_role("tab", name="Explain", exact=True))
-            picker.wait_for()
-            page.wait_for_timeout(350)
-            activate(picker)
-            page.get_by_role("heading", name="Choose a model").wait_for()
-            page.wait_for_timeout(400)
-            capture("private-book")
-            assert not button("Models and privacy").count()
-            assert page.url == wp.origin + "/reader/#/notebook"
+            check_book_privacy(page, wp, reader, book, capture)
+            assert [r.url.split("/")[-1] for r in writes[1:]] == ["prepare", "run", "restore", "restore"]
         assert not errors
     finally:
         context.close()
+
+
+def check_book_privacy(page, wp, reader, book, capture):
+    """Exercise the desktop switch, conflict resolution and read-only recovery."""
+    def activate(control):
+        control.click(force=True)
+
+    def button(name):
+        return page.get_by_role("button", name=name)
+
+    def stale_tab(route):
+        route.continue_(headers={**route.request.headers, "x-wordperch-reader": "someone-else"})
+
+    privacy = page.get_by_role("switch", name="Keep this book private")
+    picker = button("Sources only").first
+    back = button("Back to explanation")
+    path = f"me/books/{book}/intelligence"
+    lookup = f"me/intelligence?book={book}"
+    person = wp.request("me", session=reader)[0]["id"]
+    # A second session changes the policy before the first tab taps its switch.
+    _, peer = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+    changes = []
+    page.on("request", lambda r: changes.append(r) if r.method == "PUT" and r.url.endswith(path) else None)
+    page.reload()
+    page.get_by_role("heading", name=EXPLANATION, exact=True).wait_for()
+    page.wait_for_timeout(350)
+    activate(page.get_by_role("tab", name="Explain", exact=True))
+    picker.wait_for()
+    page.wait_for_timeout(350)
+    page.route("**/" + lookup, stale_tab, times=1)
+    activate(picker)
+    page.get_by_text("Your profile changed.", exact=False).wait_for()
+    assert not privacy.count() and not button("ChatGPT").count()
+    capture("profile-changed")
+    activate(button("Retry"))
+    privacy.wait_for()
+    with page.expect_response("**/me/intelligence/usage") as usage:
+        activate(button("Recent activity"))
+    assert usage.value.ok and usage.value.request.headers.get("x-wordperch-reader") == person
+    page.get_by_role("heading", name="Recent activity", exact=True).wait_for()
+    page.go_back()
+    privacy.wait_for()
+    assert privacy.get_attribute("aria-checked") == "false"
+    wp.request(path, session=peer, method="PUT", body={"revision": 0, "private": True})
+    with page.expect_response("**/" + lookup) as rechecked:
+        with page.expect_response("**/" + path) as conflict:
+            activate(privacy)
+    assert conflict.value.status == 409 and rechecked.value.ok
+    assert rechecked.value.request.headers.get("x-wordperch-reader") == person
+    page.get_by_text("Privacy changed on another device.", exact=False).wait_for()
+    assert privacy.get_attribute("aria-checked") == "true" and len(changes) == 1
+    page.wait_for_timeout(350)
+    capture("privacy-conflict")
+    activate(back)
+    picker.wait_for()
+    page.wait_for_timeout(350)
+    activate(picker)
+    page.get_by_role("heading", name="Choose a model").wait_for()
+    page.wait_for_timeout(400)
+    capture("private-book")
+    assert not button("Models and privacy").count()
+    assert page.url == wp.origin + "/reader/#/notebook"
+    assert privacy.get_attribute("aria-checked") == "true"
+    activate(privacy)
+    confirm = button("Use usual settings")
+    confirm.wait_for()
+    page.wait_for_timeout(350)
+    capture("privacy-confirm")
+    activate(page.get_by_role("button", name="Cancel", exact=True))
+    confirm.wait_for(state="detached")
+    assert len(changes) == 1
+    activate(privacy)
+    with page.expect_response("**/" + path) as relaxed:
+        activate(confirm)
+    assert relaxed.value.ok
+    page.get_by_role("heading", name="Choose a model").wait_for(state="detached")
+    picker.wait_for()
+    page.wait_for_timeout(350)
+    activate(picker)
+    privacy.wait_for()
+    assert privacy.get_attribute("aria-checked") == "false"
+
+    # Lose the response after the server has applied the switch. No second PUT.
+    def lose_receipt(route):
+        assert route.fetch().ok
+        route.abort()
+
+    page.route("**/" + path, lose_receipt, times=1)
+    with page.expect_response("**/" + lookup):
+        activate(privacy)
+    page.get_by_text("Checked the current setting on your server.").wait_for()
+    assert privacy.get_attribute("aria-checked") == "true" and len(changes) == 3
+    assert all(r.headers.get("x-wordperch-reader") == person for r in changes)
+    latest = wp.request(lookup, session=peer)[0]
+    assert latest["bookPrivate"] and latest["bookRevision"] == 3
+    # Fail both the change and the recovery read. Recovery must stay read-only.
+    activate(privacy)
+    page.route("**/" + path, lambda route: route.abort(), times=1)
+    page.route("**/" + lookup, lambda route: route.abort(), times=1)
+    activate(confirm)
+    retry = button("Check privacy")
+    retry.wait_for()
+    assert not privacy.count() and len(changes) == 4
+    capture("privacy-offline")
+    activate(retry)
+    privacy.wait_for()
+    assert privacy.get_attribute("aria-checked") == "true" and len(changes) == 4
+    assert wp.request(lookup, session=peer)[0]["bookRevision"] == 3
+    # A stale tab with a different active reader can only recheck its original profile.
+    activate(privacy)
+    page.route("**/" + path, stale_tab, times=1)
+    with page.expect_response("**/" + path) as stale:
+        activate(confirm)
+    assert stale.value.status == 403
+    page.get_by_text("Your profile changed.", exact=False).wait_for()
+    assert not privacy.count() and len(changes) == 5
+    capture("privacy-stale")
+    activate(retry)
+    privacy.wait_for()
+    assert privacy.get_attribute("aria-checked") == "true" and len(changes) == 5
+    activate(back)
+    picker.wait_for()
 
 
 def run(out, webkit, citation_only=False):

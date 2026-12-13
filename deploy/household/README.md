@@ -55,6 +55,8 @@ When WebKit is configured, the updater also opens the packaged reader with Reduc
 
 Both a full build and a web patch check a saved citation in Chromium and, when configured, WebKit. On a portrait tablet the last paragraphs of a book cannot always scroll to the top. The check opens a passage, waits through autosave and returns to the same explanation. Any change to the temporary library’s checkpoint, notes, quiz or usage stops staging. To repeat just this check on built files, run `python3 -I tests/integration/study_home.py --citation-only` and repeat with `--webkit` in the release environment.
 
+The citation check also exercises the reader identity guard on the disposable server. A tab with a mismatched reader ID must receive HTTP 403 when it requests model settings or activity, changes model preferences or edits book privacy. The check verifies that the original settings remain intact. Run the same commands without `--citation-only` for the full switch, cancellation, offline recovery and stale-tab walkthrough.
+
 ### Repair only the browser
 
 Use `./tools/release/household patch-web` from a clean checkout of the tested `origin/main` for a browser defect between full batches. It accepts UI changes and accompanying tests, docs and release instructions. Changes to shared contracts, server behavior or dependencies require a full update. The command checks the browser distribution and switches the host's static files under the maintenance lock. It verifies delivery and returns to the prior tree if that check fails. Keep the terminal open until it finishes.

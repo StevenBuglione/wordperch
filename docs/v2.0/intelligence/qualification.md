@@ -224,6 +224,19 @@ December 13, 2026 · Beta 0.1.0 with generated books and simulated accounts over
 
 Recovery uses the original note or its separately saved answer. Reopen Notes if the temporary result has expired. Do not resend automatically. To roll back, restore the previous client build. These changes add no database fields, provider permissions or persistent navigation state.
 
+### Book privacy from Explain
+
+December 13, 2026 · Beta 0.1.0 on isolated HTTP with a fictional book and disposable sessions.
+
+- [Saved study](../../../tests/integration/study_home.py) opens the book switch through **Explain** under reduced motion. In production Kotlin/Wasm, Chromium 156 and WebKit 27.2 showed the named switch on phone, tablet and desktop. The desktop test changed privacy from a second session and observed a conflict, one fresh lookup and the latest setting. The private picker hid the personal account shortcut. Canceling kept the policy unchanged. Confirming restored the usual settings.
+- Discarding the response to an applied change originally left the browser waiting indefinitely. Both engines now recover with a read, including after a second failed connection. A rejected profile change displays a recovery message. The test counts writes and verifies the server revision. The current quiz, saved notes, checkpoints and usage stayed intact.
+- The [server fixture](../../../services/server/src/test/kotlin/wordperch/server/IntelligenceAccessTest.kt) uses two different readers. The client sends its expected reader on settings, activity and policy requests. A mismatched session fails before access, including with a valid revision. The release citation check covers all four routes on the packaged server. Older clients and servers still require a coordinated update for this protection.
+- The [Android phone test](../../../tests/integration/android_accounts.py) checked cancellation, confirmation, the stored policy revision, system Back and account recovery on Android 36 x86_64. A paired TV emulator passed the [remote study walkthrough](../../../tests/integration/tv_study.py) without inference or new usage. Paired displays have no book policy editor.
+- [Native Apple tests](../../../apps/ios/WordPerchUITests/ReaderFlowTests.swift) on iPhone 17 and 11-inch iPad Pro M4 simulators with iOS 26.5 exercised the switch, cancel, confirmation, return to the source and relaunch into the same quiz. Ten captures per device included the named book, confirmation, restored source and the pending question. The separate stale-tab and Recent Activity checks ran in the browser.
+- A 60-second Linux load test with ten simulated readers acknowledged 120 checkpoints alongside 24 study jobs and an online backup. The test measured 12.7 ms at the 95th percentile on this host. The release browser checks also passed in both engines with phone and tablet note recovery and unchanged reading positions.
+
+If privacy cannot be verified, **Check privacy** reads the server policy. Reopen the app if the active profile changed. No new schema or provider grant is required. For rollback, retain the server guard and the existing policy records. Use the book menu in an earlier client. Avoid simultaneous profiles in the same browser on versions without the guard. No live account, real book or hardware accessibility qualification is implied.
+
 ### Resizing Notes during Explain
 
 Start in the split Notes view with the default note. Open **Explain**, play a few words, pause and select 1.2×. Narrow the window until the list disappears, then widen it again. The same explanation and highlighted word should remain on screen. Resume should use the remaining text and the selected rate. Opening a different note must still create a separate detail view. This is continuity within a running client. Closing the activity or process does not grant permission to run another request.

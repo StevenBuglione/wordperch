@@ -51,13 +51,16 @@ internal fun ModelPicker(
 ) {
     val client = model.client ?: return
     val display = model.session is Session.Display
-    val load = rememberLoad(client, model.session, highlightBook) { client.intelligence(display, highlightBook) }
+    val readerId = (model.session as? Session.Reader)?.profile?.id
+    val load = key(client, model.session, highlightBook) {
+        rememberLoad { client.intelligence(display, highlightBook, readerId) }
+    }
     val state = (load.state as? Load.Ready)?.value ?: return
     val eligible = state.models.filter { it.supports(task) }
         .sortedBy { state.settings.rank(it.id) }
     val answered = original?.answerModel()
     val resolved = answered?.id ?: state.resolvedId(task, choice)
-    val alternatives = if (original?.comparisonAllowed == true && answered != null && onCompare != null)
+    val alternatives = if (!state.bookPrivate && original?.comparisonAllowed == true && answered != null && onCompare != null)
         eligible.filter { it.id != answered.id }
         else emptyList()
     var comparing by remember(model.session, task) { mutableStateOf(false) }
@@ -156,6 +159,11 @@ internal fun ModelPicker(
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 10.dp)) {
             WpText("Choose a model", if (tv) 30f else 19f, c.text1,
                 Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+            if (!tv && readerId != null && state.bookPrivate && highlightBook != null) {
+                BookPrivacyControl(client, readerId, highlightBook, BookPrivacy(state.bookRevision, true)) {
+                    if (!it.private) load.retry()
+                }
+            }
             val help = when (state.localState) {
                 "restricted" -> "Ask the server owner to give you model access."
                 "unconfigured" -> "No model is connected. You can still use your book."
@@ -187,14 +195,14 @@ internal fun ModelPicker(
                 saving = true
                 scope.launch {
                     try {
-                        client.changeIntelligence(IntelligenceChange(state.revision, update))
+                        client.changeIntelligence(IntelligenceChange(state.revision, update), readerId)
                         load.refresh()
                         if (expanded) {
                             dismiss()
                             if (id != resolved && (target != 2 || task !in prefs.tasks)) onChoice(id)
                         }
                     } catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { problem = "Settings changed. Check your choices and try again."; load.refresh() }
+                    catch (_: Throwable) { problem = "Couldn’t confirm the change. Check the current settings."; load.refresh() }
                     finally { saving = false }
                 }
             }

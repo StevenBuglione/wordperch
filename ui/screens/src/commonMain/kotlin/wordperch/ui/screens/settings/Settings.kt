@@ -714,10 +714,10 @@ private fun ProviderSettings(model: AppModel, ui: SettingsUi, connectedAccounts:
 private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Boolean = false) {
     val client = model.client ?: return
     val voice = LocalVoicePreview.current
-    val voiceReader = (model.session as? Session.Reader)?.profile?.id
-    if (voice != null && !features && !model.isTv && voiceReader != null) {
+    val readerId = (model.session as? Session.Reader)?.profile?.id
+    if (voice != null && !features && !model.isTv && readerId != null) {
         key(model.session, client) {
-            voice(client, voiceReader) {
+            voice(client, readerId) {
                 model.settingsSection = null
                 model.tab("home")
             }
@@ -726,17 +726,28 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
     }
     val display = model.session is Session.Display
     val scope = rememberCoroutineScope()
-    val load = rememberLoad(client, model.session) { client.intelligence(display) }
+    val origin = if (!features && model.fromExplanation && !model.isTv && readerId != null) model.studyReturn else null
+    val load = key(client, model.session, origin?.book) {
+        rememberLoad { client.intelligence(display, origin?.book, readerId) }
+    }
     var saved by remember(client, model.session) { mutableStateOf<IntelligenceState?>(null) }
     var saving by remember { mutableStateOf(false) }
-    val state = saved ?: (load.state as? Load.Ready)?.value
+    val fetched = (load.state as? Load.Ready)?.value
+    val state = saved ?: fetched
     if (state == null) {
-        if (!features && load.state is Load.Failed) ProviderSettings(model, ui)
-        if (load.state is Load.Failed) Group(null) {
-            Option("Models unavailable", Trailing.Action("Retry", run = load.retry), "Check the connection and server version. You can keep reading.")
+        val problem = load.state as? Load.Failed
+        if (origin == null && !features && problem != null && !problem.profileChanged) ProviderSettings(model, ui)
+        if (problem != null) Group(null) {
+            if (problem.profileChanged) Option("Profile changed", Trailing.Action("Retry", run = load.retry), problem.message)
+            else if (origin != null) Option("Privacy unavailable", Trailing.Action("Retry", run = load.retry),
+                "Check your connection and make sure you’re still signed in to the same profile.")
+            else Option("Models unavailable", Trailing.Action("Retry", run = load.retry), "Check the connection and server version. You can keep reading.")
         } else wordperch.ui.kit.WpSkeleton(Modifier.fillMaxWidth().height(68.dp))
         return
     }
+    // A preferences PATCH has no book scope. Its defaults must never reset the book switch.
+    if (origin != null && readerId != null && fetched != null)
+        BookPrivacyControl(client, readerId, origin.book, wordperch.study.BookPrivacy(fetched.bookRevision, fetched.bookPrivate), origin.bookTitle)
     val prefs = state.settings
     if (state.pairingAvailable && !features && !display && !model.isTv) {
         val owner = (model.session as? Session.Reader)?.profile?.id
@@ -760,10 +771,10 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
         saving = true
         scope.launch {
             try {
-                saved = client.changeIntelligence(IntelligenceChange(current.revision, update))
+                saved = client.changeIntelligence(IntelligenceChange(current.revision, update), readerId)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 saved = null
                 load.retry()
                 ui.note = if ((e as? ApiException)?.code == "intelligence_conflict")
@@ -882,8 +893,9 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
 @Composable
 private fun RecentActivity(model: AppModel) {
     val client = model.client ?: return
-    if (model.session !is Session.Reader || model.isTv) return
-    val usage = rememberLoad(client, model.session) { client.modelUsage() }
+    val reader = (model.session as? Session.Reader)?.profile?.id ?: return
+    if (model.isTv) return
+    val usage = key(client, model.session) { rememberLoad { client.modelUsage(reader) } }
     when (val load = usage.state) {
         Load.Loading -> wordperch.ui.kit.WpSkeleton(Modifier.fillMaxWidth().height(68.dp))
         is Load.Failed -> Group(null) {

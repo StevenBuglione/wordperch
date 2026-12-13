@@ -19,6 +19,8 @@ class WordPerchClientTest {
         val seen = mutableListOf<String>()
         val engine = MockEngine { request ->
             seen += request.method.value + " " + request.url.encodedPath
+            val reader = if (request.url.encodedPath.contains("/me/")) "one" else null
+            assertEquals(reader, request.headers["X-WordPerch-Reader"])
             if (request.method != HttpMethod.Get) assertEquals("https://books.test", request.headers[HttpHeaders.Origin])
             val body = when {
                 request.method == HttpMethod.Put -> """{"revision":2,"private":true}"""
@@ -28,12 +30,12 @@ class WordPerchClientTest {
             respond(body, HttpStatusCode.OK, jsonHeaders)
         }
         val client = WordPerchClient("https://books.test/wp", engine = HttpClient(engine))
-        val state = client.intelligence()
+        val state = client.intelligence(expectedReader = "one")
         assertEquals("source", state.settings.defaultModel)
-        client.intelligence(true, "test")
-        client.changeIntelligence(wordperch.study.IntelligenceChange(state.revision, state.settings))
-        assertEquals(true, client.bookPrivacy("test", wordperch.study.BookPrivacy(1, true)).private)
-        client.modelUsage()
+        client.intelligence(true, "test", "one")
+        client.changeIntelligence(wordperch.study.IntelligenceChange(state.revision, state.settings), "one")
+        assertEquals(true, client.bookPrivacy("test", wordperch.study.BookPrivacy(1, true), "one").private)
+        client.modelUsage("one")
         assertEquals(listOf("GET /wp/api/v2/me/intelligence", "GET /wp/api/v2/display/intelligence",
             "PATCH /wp/api/v2/me/intelligence", "PUT /wp/api/v2/me/books/test/intelligence",
             "GET /wp/api/v2/me/intelligence/usage"), seen)

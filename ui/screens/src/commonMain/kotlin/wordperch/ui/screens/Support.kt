@@ -25,7 +25,10 @@ sealed interface Load<out T> {
     data object Loading : Load<Nothing>
     data class Ready<T>(val value: T) : Load<T>
     /** [unreachable]: the server itself did not answer, as opposed to answering with a problem. */
-    data class Failed(val message: String, val signedOut: Boolean = false, val unreachable: Boolean = false) : Load<Nothing>
+    data class Failed(
+        val message: String, val signedOut: Boolean = false, val unreachable: Boolean = false,
+        val profileChanged: Boolean = false,
+    ) : Load<Nothing>
 }
 
 /** [refresh] loads again while the page keeps showing what it has, for a change made on the page itself. */
@@ -51,6 +54,7 @@ fun <T> rememberLoad(vararg keys: Any?, block: suspend () -> T): Loaded<T> {
 
 fun failure(e: Throwable): Load.Failed = when (e) {
     is ApiException -> when (e.code) {
+        "checkpoint_reader_changed" -> Load.Failed("Your profile changed. Reopen WordPerch to continue.", profileChanged = true)
         "sign_in_required", "reader_session_expired" -> Load.Failed("Your session ended. Sign in again to keep reading.", signedOut = true)
         "reader_unavailable" -> Load.Failed("Your server's library isn't connected yet. The owner can connect it in the web app.")
         "book_not_found" -> Load.Failed("This book is no longer in your library.")

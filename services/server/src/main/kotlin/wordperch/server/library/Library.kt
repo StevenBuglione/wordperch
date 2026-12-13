@@ -2587,9 +2587,10 @@ internal class Library(
     }
 
     suspend fun intelligence(token: String?, display: Boolean, providers: List<LocalReadingProvider>,
-                             book: String? = null, change: IntelligenceChange? = null): IntelligenceState {
+                             book: String? = null, change: IntelligenceChange? = null, expectedReader: String? = null): IntelligenceState {
         if (display && change != null) throw ReaderFailure("sign_in_required")
         val who = if (display) displayGrant(token).second else grant(token)
+        if (expectedReader != null && who.id != expectedReader) throw ReaderFailure("checkpoint_reader_changed")
         if (book != null) withBook(who, book) { _, _, _, _ -> Unit }
         fun permitted(db: Connection) = providers.filter { canUseProvider(db, who.id, it.profile) }
         val allowed = withContext(Dispatchers.IO) {
@@ -2622,8 +2623,9 @@ internal class Library(
         }
     }
 
-    suspend fun bookPrivacy(token: String?, book: String, change: BookPrivacy): BookPrivacy {
+    suspend fun bookPrivacy(token: String?, book: String, change: BookPrivacy, expectedReader: String? = null): BookPrivacy {
         val who = grant(token)
+        if (expectedReader != null && who.id != expectedReader) throw ReaderFailure("checkpoint_reader_changed")
         withBook(who, book) { _, _, _, _ -> Unit }
         return account(token, false, write = true) { db, g ->
             if (g.id != who.id) throw ReaderFailure("sign_in_required")
@@ -2632,7 +2634,10 @@ internal class Library(
         }
     }
 
-    suspend fun modelUsage(token: String?) = account(token, false) { db, g -> Intelligence.usage(db, g.id, clock.instant().epochSecond) }
+    suspend fun modelUsage(token: String?, expectedReader: String? = null) = account(token, false) { db, g ->
+        if (expectedReader != null && g.id != expectedReader) throw ReaderFailure("checkpoint_reader_changed")
+        Intelligence.usage(db, g.id, clock.instant().epochSecond)
+    }
 
     suspend fun reorderUpNext(token: String?, books: List<String>, display: Boolean = false) {
         if (books.size > 200 || books.any { it.length !in 1..64 }) throw ReaderFailure("invalid_preferences")

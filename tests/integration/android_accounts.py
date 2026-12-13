@@ -63,7 +63,7 @@ def check_departure(adb, screens):
             demo.wait_for_server(wp, process)
             wp.request("setup/claim", body=dict(code=code, name="Synthetic"), status=201)
             _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
-            seed(folder / "db", wp, reader)
+            book, _ = seed(folder / "db", wp, reader)
             notes = wp.request("notebook", session=reader)[0]["notes"]
             profile = wp.request("me", session=reader)[0]["id"]
             port = env["WORDPERCH_PORT"]
@@ -81,6 +81,21 @@ def check_departure(adb, screens):
             for label in ("Sign in", "Page", "Start reading", "Saved explanation", "Explain", "Sources only"):
                 tap(label)
             capture("explain-settings", "Back to explanation")
+            private = "Keep this book private"
+            available = "Turn on to block personal AI for this book across your devices."
+            find(available)
+            tap(private)
+            capture("private", "Only sources and models on this server are available for this book on your profile.")
+            tap(private)
+            capture("private-confirm", "Use usual settings")
+            tap("Cancel")
+            policy = wp.request(f"me/intelligence?book={book}", session=reader)[0]
+            assert policy["bookPrivate"] and policy["bookRevision"] == 1
+            tap(private)
+            tap("Use usual settings")
+            find(available)
+            policy = wp.request(f"me/intelligence?book={book}", session=reader)[0]
+            assert not policy.get("bookPrivate") and policy["bookRevision"] == 2
             shell("input", "keyevent", "KEYCODE_BACK")
             capture("explain-return", "Sources only")
             assert wp.request("notebook", session=reader)[0]["notes"] == notes and not books.inferences

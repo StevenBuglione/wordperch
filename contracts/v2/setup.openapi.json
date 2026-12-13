@@ -3379,6 +3379,7 @@
       "get": {
         "operationId": "readerIntelligence",
         "parameters": [
+          {"name": "X-WordPerch-Reader", "in": "header", "description": "Reject the lookup if the active reader changed.", "schema": {"type": "string"}},
           {
             "name": "book",
             "in": "query",
@@ -3401,6 +3402,9 @@
           "401": {
             "$ref": "#/components/responses/Error"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           },
@@ -3411,6 +3415,7 @@
       },
       "patch": {
         "operationId": "changeReaderIntelligence",
+        "parameters": [{"name": "X-WordPerch-Reader", "in": "header", "description": "Reject the update if the active reader changed.", "schema": {"type": "string"}}],
         "requestBody": {
           "required": true,
           "content": {
@@ -3495,6 +3500,7 @@
       "put": {
         "operationId": "changeBookPrivacy",
         "parameters": [
+          {"name": "X-WordPerch-Reader", "in": "header", "description": "Reject the privacy change if the active reader changed.", "schema": {"type": "string"}},
           {
             "name": "id",
             "in": "path",
@@ -3552,6 +3558,7 @@
     "/api/v2/me/intelligence/usage": {
       "get": {
         "operationId": "readerModelUsage",
+        "parameters": [{"name": "X-WordPerch-Reader", "in": "header", "description": "Reject the activity lookup if the active reader changed.", "schema": {"type": "string"}}],
         "responses": {
           "200": {
             "description": "The most recent twenty requests for this reader",
@@ -3567,6 +3574,9 @@
             }
           },
           "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
             "$ref": "#/components/responses/Error"
           },
           "404": {
