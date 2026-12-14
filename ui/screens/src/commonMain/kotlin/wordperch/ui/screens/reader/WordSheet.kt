@@ -195,7 +195,7 @@ internal fun WordSheet(
         val tight = wp.isPhone
         androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            WpButton("Ask", { model.ask("What does “${picked.word}” mean here?", bookId) }, kind = ButtonKind.SECONDARY, icon = if (tight) null else WpIcons.sparkles, compact = true)
+            if (model.canAsk) WpButton("Ask", { model.ask("What does “${picked.word}” mean here?", bookId) }, kind = ButtonKind.SECONDARY, icon = if (tight) null else WpIcons.sparkles, compact = true)
             WpButton("Save word", { onSave(found) }, kind = ButtonKind.SECONDARY, icon = if (tight) null else WpIcons.bookmark, compact = true)
             WpButton(highlightLabel, onHighlight, icon = if (tight) null else WpIcons.highlighter, compact = true)
         }

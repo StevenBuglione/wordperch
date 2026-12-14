@@ -127,7 +127,12 @@ internal fun Route.displayRoutes(ctx: ServerContext) {
         val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches)
             ?: throw ReaderFailure("sign_in_required")
         val display = withContext(Dispatchers.IO) {
-            store.dataSource.connection.use { db -> displaySelf(db, token, Instant.now().epochSecond) }
+            store.dataSource.connection.use { db ->
+                val now = Instant.now().epochSecond
+                val self = displaySelf(db, token, now)
+                val principal = wordperch.server.auth.ReaderPermissionStore.principalFor(db, null, token, now)
+                self.copy(permissions = principal?.let { wordperch.server.auth.ReaderPermissionStore.read(db, it) })
+            }
         }
         call.privateResponse()
         call.respond(display)

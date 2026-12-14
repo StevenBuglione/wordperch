@@ -495,6 +495,9 @@ internal class ReaderSignInTest {
         assertTrue(denied(client.post("/api/v2/display/books/book/ask") {
             header(HttpHeaders.Cookie, "wordperch-display=$oneTv"); header(HttpHeaders.Origin, origin); header(HttpHeaders.ContentType, "application/json"); setBody("{}")
         }))
+        // The TV learns its reader's limits, so it can hide what it may not do.
+        val tv = Json.parseToJsonElement(client.get("/api/v2/display") { header(HttpHeaders.Cookie, "wordperch-display=$oneTv") }.bodyAsText()).jsonObject
+        assertEquals("false", tv["permissions"]!!.jsonObject["intelligence"]!!.jsonPrimitive.content, tv.toString())
         // Reading what was there stays possible.
         assertEquals(HttpStatusCode.OK, asReader(oneSession, "GET", "/api/v2/me/intelligence").status)
 

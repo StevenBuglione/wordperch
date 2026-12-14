@@ -237,6 +237,13 @@ private val shots = listOf(
     Shot("oidc-sign-in-not-linked", signedIn = false) { it.signInResult = "oidc_not_linked" },
     Shot("oidc-account-link") { it.tour = "settings:Account" },
     Shot("oidc-admin-permissions", clicks = listOf("Permissions")) { it.reset(wordperch.ui.screens.Route.Admin("readers")) },
+    // The owner turned off Intelligence, downloads and uploads for this reader: compare with home, search, settings,
+    // the reader's controls and the book menu, which offer them.
+    Shot("limits-home"),
+    Shot("limits-search", type = mapOf("phone" to "dun", "tablet" to "dun", "tv" to "andy")) { it.tab("search") },
+    Shot("limits-settings") { it.tab("settings") },
+    Shot("limits-reader") { it.tour = "reader:75:controls" },
+    Shot("limits-book-menu") { it.tour = "book:75:menu" },
     Shot("errors", state = ServerState.UNREACHABLE),
     Shot("loading", state = ServerState.SLOW),
     // The reader's modes, for the live review.
@@ -493,7 +500,8 @@ fun main(args: Array<String>) {
         noteConflict = shot.key in setOf("note-conflict", "note-later"),
         proposalFixture = shot.key.takeIf { it.startsWith("note-proposal") },
         inboxFixture = when (shot.key) { "inbox-loading" -> "hold"; "inbox-failed" -> "down"; "inbox-empty" -> "empty"; else -> null },
-        oidcFixture = shot.key.startsWith("oidc-"))
+        oidcFixture = shot.key.startsWith("oidc-"),
+        limitsFixture = shot.key.startsWith("limits-"))
     // The live review: only the shots asked for, in every frame including phone landscape and the web.
     if (System.getenv("WP_LIVE") != null) {
         // Explicit portrait captures exercise the narrow split view without expanding every parity run.

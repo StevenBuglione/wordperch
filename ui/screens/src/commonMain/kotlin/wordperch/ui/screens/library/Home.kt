@@ -153,8 +153,10 @@ private fun catchUpCards(model: AppModel, home: DisplayHome, book: DisplayBook, 
     val started = book.progressPercent > 0
     fun ask(q: String) = { model.ask(q, book.id, book.title) }
     val active = history?.takeIf { it.total > it.pending }
+    // Quizzes, recaps and Who's who are Intelligence; saved notes and due cards are the reader's own.
+    val asks = model.canAsk
     return buildList {
-        if (active != null) {
+        if (asks && active != null) {
             val count = "${active.pending + 1}/${active.total}"
             add(CatchUpCard("resume", if (model.isTv) "Resume quiz  ·  $count" else "Resume quiz $count", ask(CatchUpAsk.RESUME)))
         }
@@ -162,9 +164,9 @@ private fun catchUpCards(model: AppModel, home: DisplayHome, book: DisplayBook, 
         for (saved in recentStudy(home.notes, book.id)) {
             add(CatchUpCard(saved.study.name, saved.study.shortcut, { model.openNotebook(saved) }, saved))
         }
-        if (started || "recap" in built) add(CatchUpCard("recap", "Recap", ask(CatchUpAsk.RECAP)))
-        if (started || "cast" in built) add(CatchUpCard("cast", "Who’s who", ask(CatchUpAsk.CAST)))
-        if (active == null && (started || "quiz" in built)) {
+        if (asks && (started || "recap" in built)) add(CatchUpCard("recap", "Recap", ask(CatchUpAsk.RECAP)))
+        if (asks && (started || "cast" in built)) add(CatchUpCard("cast", "Who’s who", ask(CatchUpAsk.CAST)))
+        if (asks && active == null && (started || "quiz" in built)) {
             val label = if (history?.weak.isNullOrEmpty()) "Quick quiz" else "Practice again"
             add(CatchUpCard("quiz", label, ask(CatchUpAsk.QUIZ)))
         }
@@ -272,7 +274,7 @@ private fun PhoneHome(model: AppModel, home: DisplayHome, book: DisplayBook, nam
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         AccountButton(name, { model.tab("settings") })
                         InboxButton(model)
-                        wordperch.ui.kit.WpIconButton(WpIcons.mic, "Ask", model::voice)
+                        if (model.canAsk) wordperch.ui.kit.WpIconButton(WpIcons.mic, "Ask", model::voice)
                     }
                 }
             } else {
@@ -281,7 +283,7 @@ private fun PhoneHome(model: AppModel, home: DisplayHome, book: DisplayBook, nam
                         InboxButton(model)
                         AccountButton(name, { model.tab("settings") })
                     }
-                    wordperch.ui.kit.WpIconButton(WpIcons.mic, "Ask", model::voice, Modifier.align(Alignment.TopStart).padding(top = 8.dp, start = 20.dp))
+                    if (model.canAsk) wordperch.ui.kit.WpIconButton(WpIcons.mic, "Ask", model::voice, Modifier.align(Alignment.TopStart).padding(top = 8.dp, start = 20.dp))
                     WpCover(book.title, Modifier.align(Alignment.TopCenter).padding(top = 40.dp).bookMotion(model, book.id).graphicsLayer {
                         if (!still) {
                             val distance = (scroll.value / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f)
@@ -402,8 +404,9 @@ private fun openYourWay(model: AppModel, book: DisplayBook) {
 @Composable
 private fun CatchUpRow(model: AppModel, home: DisplayHome, book: DisplayBook, modifier: Modifier = Modifier,
                        origin: TvStudyOrigin? = null, fallback: FocusRequester? = null) {
-    val progress = rememberLoad(model.client, book.id) {
-        checkNotNull(model.client).study(book.id, wordperch.study.StudyRequest("progress"), model.isTv).record
+    val asks = model.canAsk
+    val progress = rememberLoad(model.client, book.id, asks) {
+        if (asks) checkNotNull(model.client).study(book.id, wordperch.study.StudyRequest("progress"), model.isTv).record else null
     }
     val history = (progress.state as? Load.Ready)?.value
     val shortcuts = catchUpCards(model, home, book, history)

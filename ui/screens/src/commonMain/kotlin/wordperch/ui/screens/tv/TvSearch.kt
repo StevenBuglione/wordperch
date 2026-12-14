@@ -219,15 +219,16 @@ private fun Results(model: AppModel, found: Found, query: String, onSuggest: (St
     val r = found.results
     var scope by remember { mutableStateOf("top") }
     val scopes = listOf("top" to "Top results", "books" to "Books", "people" to "People", "series" to "Series", "authors" to "Authors", "notes" to "Notes")
-        .filter { (k, _) -> when (k) { "books" -> r.books.isNotEmpty(); "people" -> r.people.isNotEmpty(); "series" -> r.series.isNotEmpty(); "authors" -> r.authors.isNotEmpty(); "notes" -> found.notes.isNotEmpty(); else -> true } }
+        .filter { (k, _) -> when (k) { "books" -> r.books.isNotEmpty(); "people" -> r.people.isNotEmpty() && model.canAsk; "series" -> r.series.isNotEmpty(); "authors" -> r.authors.isNotEmpty(); "notes" -> found.notes.isNotEmpty(); else -> true } }
     Row(Modifier.height(88.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         scopes.forEach { (k, label) -> WpChip(label, scope == k, { scope = k }) }
     }
-    if (r.books.isEmpty() && r.series.isEmpty() && r.authors.isEmpty() && r.people.isEmpty() && found.notes.isEmpty()) {
+    // People come from X-Ray and Ask is Intelligence: neither shows when the owner turned it off.
+    if (r.books.isEmpty() && r.series.isEmpty() && r.authors.isEmpty() && (r.people.isEmpty() || !model.canAsk) && found.notes.isEmpty()) {
         WpText("No matches for “$query”", 34f, c.text1, weight = FontWeight.SemiBold)
         r.suggestion?.let { near -> WpChip("Did you mean \u201C$near\u201D?", false, { onSuggest(near) }) }
             ?: WpText("Try a shorter word, or the author's last name.", 26f, c.text3)
-        AskRow(query, Modifier.width(720.dp)) { askAbout(model, query) }
+        if (model.canAsk) AskRow(query, Modifier.width(720.dp)) { askAbout(model, query) }
         return
     }
     val top = scope == "top"
@@ -255,7 +256,7 @@ private fun Results(model: AppModel, found: Found, query: String, onSuggest: (St
             }
         }
     }
-    if ((top || scope == "people") && r.people.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    if ((top || scope == "people") && r.people.isNotEmpty() && model.canAsk) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         WpText("People", 24f, c.text3, weight = FontWeight.SemiBold)
         r.people.take(if (top) 2 else 6).forEach { p ->
             PersonRow(p, Modifier) { model.openXrayOn = p.name; model.open(Route.Reader(p.bookId, p.bookTitle)) }
@@ -264,7 +265,7 @@ private fun Results(model: AppModel, found: Found, query: String, onSuggest: (St
     if ((top || scope == "notes") && found.notes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         found.notes.take(if (top) 1 else 2).forEach { NoteResult(model, it, Modifier.weight(1f)) }
     }
-    if (top) AskRow(query, Modifier.width(720.dp)) { askAbout(model, query) }
+    if (top && model.canAsk) AskRow(query, Modifier.width(720.dp)) { askAbout(model, query) }
 }
 
 @Composable

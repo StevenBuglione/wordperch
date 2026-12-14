@@ -141,7 +141,7 @@ internal fun BoxScope.PhoneNavigation(model: AppModel, tab: String, safe: Window
                         }
                     }
                     DockButton(WpIcons.play, "Resume " + book.title, open)
-                    if (style.ask) DockButton(if (model.platform.canListen) WpIcons.mic else WpIcons.sparkles, "Ask about " + book.title, { model.lastBook = book.id to book.title; model.voice() })
+                    if (style.ask && model.canAsk) DockButton(if (model.platform.canListen) WpIcons.mic else WpIcons.sparkles, "Ask about " + book.title, { model.lastBook = book.id to book.title; model.voice() })
                 }
             }
         }
@@ -221,8 +221,9 @@ internal fun TopNav(model: AppModel, selected: String, modifier: Modifier = Modi
     val c = wp.colors
     val tv = wp.isTv
     val h = if (tv) 64.dp else 46.dp
-    val tabs = remember(style, model.platform.canListen) {
-        style.destinations(false) + if (style.ask) listOf(NavTab("listen", "Ask", if (model.platform.canListen) WpIcons.mic else WpIcons.sparkles)) else emptyList()
+    val canAsk = model.canAsk
+    val tabs = remember(style, model.platform.canListen, canAsk) {
+        style.destinations(false) + if (style.ask && canAsk) listOf(NavTab("listen", "Ask", if (model.platform.canListen) WpIcons.mic else WpIcons.sparkles)) else emptyList()
     }
     val sizes = tabs.map {
         when {

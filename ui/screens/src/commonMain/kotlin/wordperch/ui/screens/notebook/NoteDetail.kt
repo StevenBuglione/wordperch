@@ -122,7 +122,8 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
     val body = if (saved.mode != StudyForm.Note) saved.back.readingCopy() else n.prose.takeIf { it.isNotBlank() && it != title }
     val passage = n.quote?.trim()?.takeIf { it.isNotBlank() && it != title && it != body && !title.contains(it.trim('“', '”').take(60)) }
     val book = n.bookId
-    val tabs = if (book != null && open != null && n.kind in setOf("note", "highlight"))
+    // Explain is Intelligence: no tab for it when the owner turned it off for this reader.
+    val tabs = if (book != null && open != null && n.kind in setOf("note", "highlight") && model.canAsk)
         listOf("Note", "Explain", "Practice") else listOf("Note", "Practice")
     var restored by remember(n.id) { mutableStateOf(model.studyReturn?.takeIf {
         it.book == book && it.origin.noteId == n.id && it.revision == n.revision && "Explain" in tabs
@@ -215,7 +216,7 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (open != null) WpButton("Read passage", open, icon = WpIcons.bookOpen, compact = true)
                     else if (book != null) WpButton("Open book", { model.open(Route.Book(book, n.bookTitle)) }, icon = WpIcons.bookOpen, compact = true)
-                    if (book != null) {
+                    if (book != null && model.canAsk) {
                         val question = title.takeIf { it.endsWith("?") && it.length in 2..300 && saved.mode != StudyForm.Card }
                         WpButton(if (question != null) "Ask this question" else "Ask",
                             { model.ask(question, book, n.bookTitle) },

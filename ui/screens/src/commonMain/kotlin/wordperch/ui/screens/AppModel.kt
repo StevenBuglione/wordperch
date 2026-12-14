@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import wordperch.client.ApiException
 import wordperch.client.DisplayDevice
 import wordperch.client.KeyValueStore
+import wordperch.client.ReaderPermissions
 import wordperch.client.ReaderProfile
 import wordperch.client.StoredCookies
 import wordperch.client.WordPerchClient
@@ -384,6 +385,18 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     var notice: String? by mutableStateOf(null)
 
     /**
+     * What the server's owner lets this reader do, or the reader this TV is paired to. Everything until the server
+     * says otherwise; the server enforces it either way, so this only keeps what's turned off out of sight.
+     */
+    val permissions: ReaderPermissions get() = when (val current = session) {
+        is Session.Reader -> current.profile.permissions
+        is Session.Display -> current.device.permissions ?: ReaderPermissions()
+        null -> ReaderPermissions()
+    }
+    /** Intelligence is on for this reader: Ask, Talk, X-Ray, catch-up, study and Intelligence settings. */
+    val canAsk: Boolean get() = permissions.intelligence
+
+    /**
      * Start over: the server forgets where the reader is in the book (what they have read stays read),
      * then the reader opens at [href], its start.
      */
@@ -423,6 +436,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
      * was heard is searched for instead.
      */
     fun voice() {
+        if (!canAsk) { notice = INTELLIGENCE_OFF; return }
         if (!platform.canListen) { ask(); return }
         scope.launch {
             val words = platform.listen()?.trim()?.take(300)?.ifBlank { null } ?: return@launch
@@ -439,6 +453,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
 
     /** Opens Ask about [bookId], or the book being read. */
     fun ask(question: String? = null, bookId: String? = null, title: String? = null) {
+        if (!canAsk) { notice = INTELLIGENCE_OFF; return }
         val (id, name) = if (bookId != null) bookId to title.orEmpty() else lastBook ?: (null to "")
         // From a book that's open, Ask opens beside it rather than over it (F-16).
         if (!isTv && route is Route.Reader && id != null) {
@@ -615,6 +630,13 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         session = Session.Display(device)
         offline = false
         client?.let(::watchPairing)
+        // The pairing answer doesn't say what the reader may do; the TV's own view of itself does.
+        client?.let { c ->
+            scope.launch {
+                val self = try { c.display() } catch (e: Throwable) { null }
+                if (self != null && (session as? Session.Display)?.device?.id == self.id) session = Session.Display(self)
+            }
+        }
         reset(Route.Home())
     }
 
@@ -969,3 +991,6 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         }
     }
 }
+
+/** Said when something reaches Ask or Talk anyway, such as a shortcut, while the owner has Intelligence off. */
+internal const val INTELLIGENCE_OFF = "The server's owner has turned off Intelligence for your account."

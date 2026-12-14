@@ -7161,7 +7161,8 @@
         "properties": {
           "id": {"type": "string", "format": "uuid"},
           "name": {"type": "string"},
-          "expiresAt": {"type": "integer"}
+          "expiresAt": {"type": "integer"},
+          "permissions": {"$ref": "#/components/schemas/ReaderPermissions", "description": "What the owner lets this TV's reader do. Only in the TV's own GET /api/v2/display."}
         }
       },
       "DisplayDevices": {

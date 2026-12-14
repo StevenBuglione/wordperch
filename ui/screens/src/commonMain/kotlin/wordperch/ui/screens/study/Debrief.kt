@@ -75,10 +75,11 @@ fun DebriefScreen(model: AppModel, route: Route.Debrief) {
     }
     val keepReading = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(debrief != null) { if (tv && debrief != null) runCatching { keepReading.requestFocus() } }
+    // Recap, Quiz and Ask are Intelligence: the review keeps only saving and reading when it's off.
     val study: @Composable () -> Unit = {
-        WpButton("Recap", { model.ask("Recap chapter ${route.chapter}", route.bookId, route.title) },
+        if (model.canAsk) WpButton("Recap", { model.ask("Recap chapter ${route.chapter}", route.bookId, route.title) },
             kind = ButtonKind.SECONDARY, compact = !tv)
-        WpButton("Quiz", { model.ask("Quiz me on chapter ${route.chapter}", route.bookId, route.title) },
+        if (model.canAsk) WpButton("Quiz", { model.ask("Quiz me on chapter ${route.chapter}", route.bookId, route.title) },
             kind = ButtonKind.SECONDARY, compact = !tv)
     }
     val ready = debrief
@@ -121,7 +122,7 @@ fun DebriefScreen(model: AppModel, route: Route.Debrief) {
                             WpButton(if (done) "Saved" else "Save", { if (!done) save(m) }, kind = ButtonKind.SECONDARY,
                                 icon = WpIcons.notebookPen, compact = !tv, enabled = !done)
                         }
-                        WpButton("Ask", {
+                        if (model.canAsk) WpButton("Ask", {
                             val who = m.names.take(3).joinToString(" and ")
                             model.ask(if (who.isNotEmpty()) "What's happening with $who in Chapter ${route.chapter}?"
                                 else "What does this passage in Chapter ${route.chapter} mean: “${m.quote.take(160)}”", route.bookId, route.title)

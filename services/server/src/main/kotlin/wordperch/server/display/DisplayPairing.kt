@@ -13,7 +13,13 @@ import kotlinx.serialization.Serializable
 @Serializable internal data class DisplayApproval(val code: String)
 @Serializable internal data class DisplayCandidate(val id: String, val name: String, val expiresAt: Long)
 @Serializable internal data class DisplayExchange(val proof: String)
-@Serializable internal data class DisplayDevice(val id: String, val name: String, val expiresAt: Long)
+@Serializable internal data class DisplayDevice(
+    val id: String,
+    val name: String,
+    val expiresAt: Long,
+    /** What the owner lets the TV's reader do, so the TV shows only that. Only on the TV's own view of itself. */
+    val permissions: wordperch.server.auth.ReaderPermissions? = null,
+)
 internal data class DisplayCredential(val device: DisplayDevice, val token: String)
 
 private val pairingRandom = SecureRandom()

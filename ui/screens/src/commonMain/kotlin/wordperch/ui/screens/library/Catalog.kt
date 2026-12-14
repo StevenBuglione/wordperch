@@ -237,7 +237,7 @@ internal fun SeriesDetailPane(model: AppModel, id: Int, modifier: Modifier = Mod
             }
             // Ask is about one book; for a series it asks from the book the reader is in, so it knows how far they are.
             val about = reading ?: next ?: detail.books.firstOrNull()
-            if (about != null) WpButton(if (wp.isPhone) "Ask" else "Ask about the series", {
+            if (about != null && model.canAsk) WpButton(if (wp.isPhone) "Ask" else "Ask about the series", {
                 model.ask("Tell me about the ${detail.name} series so far, without spoilers past where I am.", about.id, about.title)
             }, kind = ButtonKind.SECONDARY, icon = WpIcons.messageCircle)
             else detail.authorId?.let { aid ->
@@ -250,7 +250,7 @@ internal fun SeriesDetailPane(model: AppModel, id: Int, modifier: Modifier = Mod
                 SectionHeading("Where you are")
                 val number = detail.books.indexOf(reading) + 1
                 WpText("Book $number, ${reading.title}. ${reading.progressPercent}% read.", if (tv) 26f else 16f, c.text1, book = true, maxLines = 2)
-                Row(horizontalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 10.dp)) {
+                if (model.canAsk) Row(horizontalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 10.dp)) {
                     WpButton("Recap ${detail.name} so far", { model.ask(CatchUpAsk.RECAP, reading.id, reading.title) }, kind = ButtonKind.DIMMED, compact = !tv)
                     WpButton("Who's who so far", { model.ask(CatchUpAsk.CAST, reading.id, reading.title) }, kind = ButtonKind.DIMMED, compact = !tv)
                 }
@@ -387,7 +387,7 @@ internal fun AuthorDetailPane(model: AppModel, id: Int, modifier: Modifier = Mod
             if (next != null) {
                 val verb = when (next.status) { "reading" -> "Continue"; "finished" -> "Read again"; else -> "Start" }
                 WpButton(if (wp.isPhone) verb else "$verb ${next.title}", { model.open(Route.Book(next.id, next.title)) }, icon = WpIcons.play)
-                WpButton(if (wp.isPhone) "Ask" else "Ask about ${detail.name}", { model.ask("What should I know about ${detail.name}'s books?", next.id, next.title) },
+                if (model.canAsk) WpButton(if (wp.isPhone) "Ask" else "Ask about ${detail.name}", { model.ask("What should I know about ${detail.name}'s books?", next.id, next.title) },
                     kind = ButtonKind.SECONDARY, icon = WpIcons.messageCircle)
             }
         }
@@ -401,7 +401,7 @@ internal fun AuthorDetailPane(model: AppModel, id: Int, modifier: Modifier = Mod
                 BookStrip(model, books, numbered = series != null)
             }
         }
-        if (next != null && detail.books.size > 1) Column(verticalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 8.dp)) {
+        if (next != null && detail.books.size > 1 && model.canAsk) Column(verticalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 8.dp)) {
             SectionHeading("Ask about their books")
             Row(horizontalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 10.dp)) {
                 WpButton("Where should I start next?", { model.ask("Of ${detail.name}'s books in my library, where should I start next?", next.id, next.title) },

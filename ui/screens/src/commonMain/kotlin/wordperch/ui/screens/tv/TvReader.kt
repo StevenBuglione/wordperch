@@ -211,7 +211,7 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
     val chapter = "Chapter ${numberOf(index)}"
     var busy by remember { mutableStateOf(false) }
     // Which panel is open over the page: controls, contents, type (Display), focus or xray.
-    var panel by remember { mutableStateOf(model.initialPanel(bookId, passage) ?: model.openXrayOn?.let { "xray" }) }
+    var panel by remember { mutableStateOf(model.initialPanel(bookId, passage) ?: model.openXrayOn?.takeIf { model.canAsk }?.let { "xray" }) }
     // One conversation about the passage at the top of the page, for this reader and book only.
     // A paired display has no reader profile of its own: its pairing is who the conversation belongs to.
     val talker = when (val who = model.session) {
@@ -227,7 +227,7 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
         else if (panel == null) fromTalk = false
     }
     // The person or place open in X-Ray, if any; Back returns to the list.
-    var xrayName by remember { mutableStateOf(model.openXrayOn.also { model.openXrayOn = null }) }
+    var xrayName by remember { mutableStateOf(model.openXrayOn.also { model.openXrayOn = null }?.takeIf { model.canAsk }) }
     // The current word or phrase, also used when Page is selected explicitly.
     var focusAt by remember { mutableIntStateOf(first) }
     val focusOffset = remember { mutableIntStateOf(open.offset) }
@@ -550,11 +550,12 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                         } },
                     ),
                     settings = pageMenu(look) { panel = "type" },
-                    actions = listOf(
+                    // Ask, X-Ray and Talk are Intelligence: gone when the owner turned it off for this reader.
+                    actions = listOfNotNull(
                         PageAction(WpIcons.list, "Contents") { panel = "contents" },
-                        PageAction(WpIcons.mic, "Ask") { panel = null; model.ask(bookId = bookId, title = open.title) },
-                        PageAction(WpIcons.sparkles, "X-Ray") { panel = "xray" },
-                    ) + listOfNotNull(talk?.let { voice -> PageAction(WpIcons.audioLines, "Talk") {
+                        if (model.canAsk) PageAction(WpIcons.mic, "Ask") { panel = null; model.ask(bookId = bookId, title = open.title) } else null,
+                        if (model.canAsk) PageAction(WpIcons.sparkles, "X-Ray") { panel = "xray" } else null,
+                    ) + listOfNotNull(talk?.takeIf { model.canAsk }?.let { voice -> PageAction(WpIcons.audioLines, "Talk") {
                         val from = list.firstVisibleItemIndex.coerceAtLeast(0)
                         val p = paras.drop(from).take(4).firstOrNull { it.text.trim().length >= 40 } ?: paras.getOrNull(from)
                         if (p != null && talker != null) {

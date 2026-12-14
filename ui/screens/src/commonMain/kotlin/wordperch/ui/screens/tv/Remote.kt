@@ -148,7 +148,7 @@ fun RemoteScreen(model: AppModel, route: Route.Remote) {
                         val bookId = shown.bookId!!
                         val title = shown.title.orEmpty()
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            WpButton("Ask about this", { model.ask(bookId = bookId, title = title) }, kind = ButtonKind.SECONDARY, icon = WpIcons.sparkles, compact = true)
+                            if (model.canAsk) WpButton("Ask about this", { model.ask(bookId = bookId, title = title) }, kind = ButtonKind.SECONDARY, icon = WpIcons.sparkles, compact = true)
                             WpButton("Save a note", { writing = !writing }, kind = ButtonKind.SECONDARY, icon = WpIcons.notebookPen, compact = true,
                                 enabled = shown.passage != null)
                         }

@@ -316,10 +316,10 @@ fun SettingsScreen(model: AppModel) {
                 Option("Arrange tabs", Trailing.Next { ui.page = Page("Arrange tabs") { ArrangeTabs(model) } })
                 if (wp.isPhone) {
                     Option("Resume in the tab bar", Trailing.Toggle(style.resume) { change(style.copy(resume = it)) })
-                    if (style.resume) Option("Ask beside Resume", Trailing.Toggle(style.ask) { change(style.copy(ask = it)) })
+                    if (style.resume && model.canAsk) Option("Ask beside Resume", Trailing.Toggle(style.ask) { change(style.copy(ask = it)) })
                 } else {
                     Option("Series and Authors", Trailing.Toggle(style.libraryTabs) { change(style.copy(libraryTabs = it)) })
-                    Option("Ask shortcut", Trailing.Toggle(style.ask) { change(style.copy(ask = it)) })
+                    if (model.canAsk) Option("Ask shortcut", Trailing.Toggle(style.ask) { change(style.copy(ask = it)) })
                 }
             }
             Group("Player") {
@@ -346,16 +346,18 @@ fun SettingsScreen(model: AppModel) {
                 })
             }
         })
-        add(Category("Intelligence", WpIcons.sparkles, if (tvSession != null) "On this server" else "Models and privacy") {
+        // Intelligence, Ask and X-Ray settings only matter while the owner lets this reader use them.
+        val asks = model.canAsk
+        if (asks) add(Category("Intelligence", WpIcons.sparkles, if (tvSession != null) "On this server" else "Models and privacy") {
             intelligence()
         })
-        add(Category("Voice and Ask", WpIcons.mic, null) {
+        add(Category(if (asks) "Voice and Ask" else "Voice", WpIcons.mic, null) {
             var rate by remember { mutableStateOf(store.get("listen.rate")?.toFloatOrNull()?.takeIf { it in listenRates } ?: 1.0f) }
             val speaker = model.platform.speaker
             var speaking by remember { mutableStateOf(false) }
             var failed by remember { mutableStateOf(false) }
             DisposableEffect(speaker) { onDispose { if (speaking) speaker?.stop() } }
-            Group("Listen", "Choose a voice in Listen. You can always type a question in Ask.") {
+            Group("Listen", if (asks) "Choose a voice in Listen. You can always type a question in Ask." else "Choose a voice in Listen.") {
                 if (speaker == null || speaker.unavailable || failed)
                     Option("Speech unavailable", Trailing.None, "Check that a voice is installed on this device.")
                 else Option("Voice sample", Trailing.Action(if (speaking) "Stop" else "Play") {
@@ -373,7 +375,7 @@ fun SettingsScreen(model: AppModel) {
                     ui.pick = Pick("Speed", listenRates.map { "$it" to speedLabel(it) }, "$rate") { store.put("listen.rate", it); rate = it.toFloat() }
                 })
             }
-            Group("Ask", "Answers use only the chapters you have read. The answers themselves are never kept.") {
+            if (asks) Group("Ask", "Answers use only the chapters you have read. The answers themselves are never kept.") {
                 Option("Speak a question", Trailing.Value(if (model.platform.canListen) "Mic ready" else "Type instead"),
                     if (model.platform.canListen) "Tap the mic anywhere to ask out loud." else "This device has no speech input.")
                 Option("Keep Ask history for", Trailing.Next(askKeep) {
@@ -394,11 +396,11 @@ fun SettingsScreen(model: AppModel) {
             }
             if (reader != null) Group("Take it with you") {
                 ExportOption(model, client, ui, scope)
-                if (model.platform.canPickFiles) Option("Import a WordPerch export", Trailing.Action("Import") { importAll(model, client, ui, scope) },
+                if (model.platform.canPickFiles && model.permissions.upload) Option("Import a WordPerch export", Trailing.Action("Import") { importAll(model, client, ui, scope) },
                     "Puts back notes, bookmarks, places and marks. Nothing already here changes.")
             }
         })
-        add(Category("X-Ray and spoilers", WpIcons.scanText, null) {
+        if (asks) add(Category("X-Ray and spoilers", WpIcons.scanText, null) {
             Group("Spoilers", "WordPerch never shows what comes after your place in a book.") {
                 Option("X-Ray", Trailing.Value("Up to your chapter"), "People, places and recaps appear once you reach them.")
                 Option("Ask", Trailing.Value("Up to your chapter"), "Answers draw only on the pages you have read.")
@@ -570,12 +572,13 @@ fun SettingsScreen(model: AppModel) {
         add(Category("Privacy", WpIcons.shieldCheck, "What the AI read") {
             YourData(model, client, data, askKeep, server, ui, scope, reader != null)
         })
-        add(Category("Connected accounts", WpIcons.link, if (reader == null) "Kavita" else "Kavita and AI") {
+        add(Category("Connected accounts", WpIcons.link, if (reader == null || !asks) "Kavita" else "Kavita and AI") {
             Group("Your library", "WordPerch adds nothing to Kavita and never changes its files.") {
                 Option("Kavita", Trailing.Value("Connected"), reader?.let { "Signed in as ${it.profile.name.trimEnd('.')}. Your books and Kavita reading progress come from here." }
                     ?: "This TV shows the library of the reader who paired it.")
             }
-            ProviderSettings(model, ui, connectedAccounts = true)
+            // AI accounts are Intelligence.
+            if (asks) ProviderSettings(model, ui, connectedAccounts = true)
         })
         if (reader != null) add(Category("Account", WpIcons.user, null) {
             Group("Account") {
@@ -1469,7 +1472,7 @@ private val featureNotes = listOf(
 @Composable
 private fun NewFeatures(model: AppModel) {
     Group("Things to try") {
-        Option("Ask about your book", Trailing.Next { model.voice() }, "Answers stay within your chapter.")
+        if (model.canAsk) Option("Ask about your book", Trailing.Next { model.voice() }, "Answers stay within your chapter.")
         Option("Study a passage", Trailing.Next { model.tab("notebook") }, "Review saved passages and make flashcards from explanations.")
         Option("Pick up a book", Trailing.Next { model.tab("library") }, "Change between Page, Focus and Listen without losing your place.")
     }
@@ -1482,13 +1485,14 @@ private fun GettingStarted(model: AppModel) {
             "1. Pick a book" to "Open Library to find any book on your server.",
             "2. Read your way" to "Turn pages or scroll. Open Display to adjust the theme, size, typeface and spacing.",
             "3. Keep what matters" to "Hold a passage to highlight it or add a note. Notebook gathers them by book.",
-            "4. Ask, listen, look up" to "Ask about the book, hear it read aloud, or open X-Ray. None of it goes past your place.",
+            if (model.canAsk) "4. Ask, listen, look up" to "Ask about the book, hear it read aloud, or open X-Ray. None of it goes past your place."
+            else "4. Listen" to "Hear the book read aloud from your place.",
             "5. Pick up anywhere" to "Your place follows you to your phone, tablet, TV and the web.",
         )) Option(title, when (title.first()) {
             '1' -> Trailing.Next { model.tab("library") }
             '2' -> model.lastBook?.let { (id, name) -> Trailing.Next { model.open(Route.Reader(id, name)) } } ?: Trailing.None
             '3' -> Trailing.Next { model.tab("notebook") }
-            '4' -> Trailing.Next { model.voice() }
+            '4' -> if (model.canAsk) Trailing.Next { model.voice() } else Trailing.Next { model.lastBook?.let { (id, name) -> model.open(Route.Reader(id, name)) } ?: model.tab("library") }
             else -> Trailing.Next { model.tab("home") }
         }, body)
     }

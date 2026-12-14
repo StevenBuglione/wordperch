@@ -161,7 +161,7 @@ fun SearchScreen(model: AppModel) {
         if (found != null) item {
             val r = found.results
             // A chip for each kind that matched, with how many.
-            val chips = listOf("top" to "Top results" to -1, "books" to "Books" to r.books.size, "people" to "People" to r.people.size,
+            val chips = listOf("top" to "Top results" to -1, "books" to "Books" to r.books.size, "people" to "People" to (if (model.canAsk) r.people.size else 0),
                 "series" to "Series" to r.series.size, "authors" to "Authors" to r.authors.size, "notes" to "Notes" to found.notes.size).filter { it.second != 0 }
             LazyRow(contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 chips.forEach { (k, n) -> item { WpChip(k.second, scope == k.first, { scope = k.first }, count = n.takeIf { it > 0 }) } }
@@ -194,7 +194,7 @@ fun SearchScreen(model: AppModel) {
                             SectionLabel("Current book", 0.dp)
                             WpButton(active.second, { model.open(Route.Book(active.first, active.second)) },
                                 kind = ButtonKind.SECONDARY, icon = WpIcons.bookOpen)
-                            WpButton("Ask about this book", { model.ask(null, active.first, active.second) },
+                            if (model.canAsk) WpButton("Ask about this book", { model.ask(null, active.first, active.second) },
                                 kind = ButtonKind.DIMMED, icon = WpIcons.sparkles)
                         }
                     } else WpStateBlock(WpIcons.search, "Search your library",
@@ -202,17 +202,23 @@ fun SearchScreen(model: AppModel) {
                         primary = StateAction("Browse library", { model.tab("library") }, WpIcons.library))
                 } else {
                     val r = f.results
-                    val nothing = r.books.isEmpty() && r.series.isEmpty() && r.authors.isEmpty() && r.people.isEmpty() && f.notes.isEmpty()
+                    // People come from X-Ray, which is Intelligence.
+                    val nothing = r.books.isEmpty() && r.series.isEmpty() && r.authors.isEmpty() && (r.people.isEmpty() || !model.canAsk) && f.notes.isEmpty()
                     if (nothing) item {
                         // Nothing matched: a near spelling when there is one, and Ask either way.
                         val near = r.suggestion
+                        val asks = model.canAsk
                         WpStateBlock(WpIcons.search, "No matches for “$filter”",
-                            if (near != null) "Did you mean “$near”? Or ask about it, up to where you are."
-                            else "Try a shorter word, or the author's last name. Or ask about it, up to where you are.",
+                            when {
+                                near != null && asks -> "Did you mean “$near”? Or ask about it, up to where you are."
+                                near != null -> "Did you mean “$near”?"
+                                asks -> "Try a shorter word, or the author's last name. Or ask about it, up to where you are."
+                                else -> "Try a shorter word, or the author's last name."
+                            },
                             Modifier.fillMaxWidth(),
                             primary = near?.let { StateAction("Search “$it”", { query.setTextAndPlaceCursorAtEnd(it) }, WpIcons.search) }
-                                ?: StateAction("Ask about “$filter”", { askAbout(model, filter) }, WpIcons.sparkles),
-                            secondary = near?.let { StateAction("Ask about “$filter”", { askAbout(model, filter) }, WpIcons.sparkles) })
+                                ?: if (asks) StateAction("Ask about “$filter”", { askAbout(model, filter) }, WpIcons.sparkles) else null,
+                            secondary = if (near != null && asks) StateAction("Ask about “$filter”", { askAbout(model, filter) }, WpIcons.sparkles) else null)
                     }
                     val top = scope == "top"
                     val best = r.top ?: r.books.firstOrNull()
@@ -222,7 +228,7 @@ fun SearchScreen(model: AppModel) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                 SectionLabel("Top result", 0.dp)
                                 BookResult(model, best)
-                                AskRow(filter, Modifier) { askAbout(model, filter) }
+                                if (model.canAsk) AskRow(filter, Modifier) { askAbout(model, filter) }
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                 SectionLabel("In your notes", 0.dp)
@@ -235,7 +241,7 @@ fun SearchScreen(model: AppModel) {
                         item { SectionLabel("Top result", margin) }
                         item { BookResult(model, best, Modifier.padding(horizontal = margin)) }
                     }
-                    if ((top || scope == "people") && r.people.isNotEmpty()) {
+                    if ((top || scope == "people") && r.people.isNotEmpty() && model.canAsk) {
                         item { SectionLabel("People", margin) }
                         items(if (top) r.people.take(3) else r.people, key = { "p" + it.bookId + it.name }) { p ->
                             PersonRow(p, Modifier.padding(horizontal = margin)) {
@@ -275,7 +281,7 @@ fun SearchScreen(model: AppModel) {
                         }
                     }
                     // After the results, Ask: about the words searched, in the book being read, up to where the reader is.
-                    if (top && !nothing && !paired) item { AskRow(filter, Modifier.padding(horizontal = margin)) { askAbout(model, filter) } }
+                    if (top && !nothing && !paired && model.canAsk) item { AskRow(filter, Modifier.padding(horizontal = margin)) { askAbout(model, filter) } }
                 }
             }
         }

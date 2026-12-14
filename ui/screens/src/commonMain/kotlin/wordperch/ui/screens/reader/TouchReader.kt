@@ -431,7 +431,8 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     var settled by remember(book) { mutableStateOf(start to startOffset) }
     val tourPanel = remember { model.initialPanel(bookId, jump != null || placingNote != null) }
     // A person picked in Search opens in X-Ray, counted up to the reader's place as always.
-    val xrayStart = remember { model.openXrayOn.also { model.openXrayOn = null } }
+    // X-Ray's people and places come from Intelligence; with it off, a link to X-Ray just opens the book.
+    val xrayStart = remember { model.openXrayOn.also { model.openXrayOn = null }?.takeIf { model.canAsk } }
     // Listen and Focus open on their own; other panels open over the controls.
     var controls by remember { mutableStateOf(xrayStart != null || tourPanel != null && tourPanel !in setOf("listen", "focus", "note", "word")) }
     var sheet by remember { mutableStateOf(tourPanel?.takeIf { it != "controls" } ?: xrayStart?.let { "xray" }) }
@@ -1050,16 +1051,16 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                 settings = emptyList(), onDisplay = { sheet = "type" },
                 pendingAction = if (deferred != null && pendingClash == deferred && !model.offline)
                     PageAction(WpIcons.notebookPen, "Compare note edits") { deferred = null } else null,
-                actions = listOf(
+                actions = listOfNotNull(
                     PageAction(WpIcons.list, "Contents") { sheet = "contents" },
-                    PageAction(WpIcons.mic, "Ask") { model.ask(bookId = model.currentBookId(blocks), title = title) },
-                ) + listOfNotNull(talk?.let { PageAction(WpIcons.audioLines, "Talk", talkFocus, ::talkHere) }),
+                    if (model.canAsk) PageAction(WpIcons.mic, "Ask") { model.ask(bookId = model.currentBookId(blocks), title = title) } else null,
+                ) + listOfNotNull(talk?.takeIf { model.canAsk }?.let { PageAction(WpIcons.audioLines, "Talk", talkFocus, ::talkHere) }),
                 more = listOfNotNull(
                     if (toPlace > 0) MenuRow(if (toPlace == 1) "Reattach a note" else "Reattach $toPlace notes",
                         icon = WpIcons.notebookPen) { model.open(Route.PlaceNotes(bookId, title)) } else null,
                     MenuRow("Search in book", icon = WpIcons.search) { findWords = ""; sheet = "find"; controls = false },
                     top?.let { MenuRow(if (here != null) "Remove bookmark" else "Bookmark this page", icon = WpIcons.bookmark, onClick = ::toggleMark) },
-                    MenuRow("X-Ray", icon = WpIcons.sparkles) { sheet = "xray" },
+                    if (model.canAsk) MenuRow("X-Ray", icon = WpIcons.sparkles) { sheet = "xray" } else null,
                     MenuRow("Notebook", icon = WpIcons.notebookPen) { model.tab("notebook") },
                     model.currentBookId(blocks)?.let { id -> MenuRow("About the book", icon = WpIcons.book) { model.open(Route.Book(id, title)) } },
                 ))

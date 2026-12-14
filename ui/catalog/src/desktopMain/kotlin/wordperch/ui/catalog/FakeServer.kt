@@ -103,7 +103,11 @@ class FakeServer(
     private val inboxFixture: String? = null,
     /** An "oidc-…" scene: the server offers sign-in with a household identity provider, and the owner's reader permissions. */
     private val oidcFixture: Boolean = false,
+    /** A "limits-…" scene: the owner has turned off Intelligence, downloads and uploads for this reader and their TV. */
+    private val limitsFixture: Boolean = false,
 ) {
+    private val limits = if (limitsFixture) ""","permissions":{"download":false,"upload":false,"metadata":false,"intelligence":false}""" else ""
+
     /** While true, the "down" Inbox fixture answers like a server that cannot be reached. */
     @Volatile var inboxDown = inboxFixture == "down"
     private val inFlight = java.util.concurrent.atomic.AtomicInteger()
@@ -330,8 +334,8 @@ class FakeServer(
                 "libraries":[{"id":2,"name":"Family shelf"},{"id":1,"name":"Fiction"}],"librariesAvailable":true,"oidcLinked":true}""")
             !signedIn && (path.endsWith("/me") || path.endsWith("/api/v2/display")) ->
                 respond("""{"code":"sign_in_required"}""", HttpStatusCode.Unauthorized, type)
-            path.endsWith("/me") -> ok("""{"id":"7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11","name":"${fixture.reader}","role":"reader"}""")
-            path.endsWith("/api/v2/display") -> ok("""{"id":"d1","name":"${fixture.display}","expiresAt":2000000000}""")
+            path.endsWith("/me") -> ok("""{"id":"7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11","name":"${fixture.reader}","role":"reader"$limits}""")
+            path.endsWith("/api/v2/display") -> ok("""{"id":"d1","name":"${fixture.display}","expiresAt":2000000000$limits}""")
             notePlan && path.endsWith("/intelligence/devices") ->
                 ok(json.encodeToString(listOf(LinkedDevice("sample", false, "notes-chatgpt-lab", emptyList(), true, trialResult))))
             trialScreen != null && path.endsWith("/intelligence/devices") -> {

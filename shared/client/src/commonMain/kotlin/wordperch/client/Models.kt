@@ -89,7 +89,13 @@ import kotlinx.serialization.json.JsonElement
 // for that reader with its own revocable session.
 @Serializable data class PairingCode(val id: String, val code: String, val proof: String, val expiresAt: Long)
 @Serializable data class PairingCandidate(val id: String, val name: String, val expiresAt: Long)
-@Serializable data class DisplayDevice(val id: String, val name: String, val expiresAt: Long)
+@Serializable data class DisplayDevice(
+    val id: String,
+    val name: String,
+    val expiresAt: Long,
+    /** What the owner lets this TV's reader do; only on the TV's own view of itself. */
+    val permissions: ReaderPermissions? = null,
+)
 
 @Serializable data class DisplayBook(
     val id: String, val title: String, val library: String, val author: String? = null, val editionId: String? = null,
