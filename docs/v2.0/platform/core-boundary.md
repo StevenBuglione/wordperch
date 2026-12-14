@@ -49,7 +49,7 @@ Core is everything whose failure would leak a reader's data, spoil a book, spend
 
 ## What becomes a plugin
 
-Each row is a capability contract, or *slot*. #106 owns the complete list and the per-slot data scopes; this record fixes the first ones and where today's code goes.
+Each row is a capability contract, or *slot*. #106 owns the complete list and the per-slot data scopes, recorded in [Extension points](extension-points.md); this record fixes the first ones and where today's code goes.
 
 | Slot | Contract | First implementations | Runs as | Today's code that moves |
 | --- | --- | --- | --- | --- |
@@ -88,7 +88,7 @@ A recipe contains no code that runs in the server. It is a manifest and a Contai
 - **Contracts.** Each slot is a Kotlin interface in `plugins/api`, versioned by the plugin API major and minor (`PluginApi`). A minor adds; a major breaks and keeps a shim for one major. When the Wasm host lands, WIT becomes the source of truth and the Kotlin interfaces are checked against it. The library contract is also published as an HTTP protocol (#89). All three are generated from or tested against one definition.
 - **Data in.** A plugin receives only what core already selected for one task: a fenced evidence packet inside an `ExecutionPlan` for AI, catalog fields for metadata, a reader's linked-account handle for a library. No plugin can ask for book text on its own.
 - **Data out.** Typed results only. Core validates quotes, offsets, sizes and categories before anything is shown or saved. A write to notes, highlights or the catalog is a proposal the reader or curator approves.
-- **Permissions.** The current names map as follows; #106 adds the per-slot data scopes.
+- **Permissions.** The current names map as follows. [Extension points](extension-points.md#permissions-per-slot) (#106) adds the per-slot data scopes when a slot first needs them.
 
   | Today | New model |
   | --- | --- |

@@ -58,7 +58,7 @@ dependencyLocking {
 }
 
 // The plugin tests install real plugin JARs built from the fixture projects.
-val pluginFixtures = listOf("greeter-v1", "greeter-v2", "hook-recorder", "view-lab").associateWith { name ->
+val pluginFixtures = listOf("greeter-v1", "greeter-v2", "hook-recorder", "view-lab", "boundary-lab").associateWith { name ->
     configurations.create("fixture-$name") {
         isCanBeConsumed = false
         isTransitive = false

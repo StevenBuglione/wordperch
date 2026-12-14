@@ -204,11 +204,12 @@ class PluginRegistryTest {
     private suspend fun ApplicationTestBuilder.listing(owner: String, registry: String) =
         parse(client.get("/api/v2/admin/plugin-registries/$registry/listing") { header(HttpHeaders.Cookie, owner) })["plugins"]!!.jsonArray.map { it.jsonObject }
 
-    private suspend fun ApplicationTestBuilder.install(owner: String, registry: String, version: String, permissions: List<String>) =
+    private suspend fun ApplicationTestBuilder.install(owner: String, registry: String, version: String, permissions: List<String>,
+                                                       plugin: String = "fixture.greeter") =
         client.post("/api/v2/admin/plugin-registries/$registry/install") {
             header(HttpHeaders.Origin, origin); header(HttpHeaders.Cookie, owner); contentType(ContentType.Application.Json)
             setBody(buildJsonObject {
-                put("plugin", "fixture.greeter"); put("version", version)
+                put("plugin", plugin); put("version", version)
                 put("permissions", buildJsonArray { permissions.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
             }.toString())
         }
@@ -216,7 +217,7 @@ class PluginRegistryTest {
     private suspend fun ApplicationTestBuilder.hello(session: String) =
         client.get("/api/v2/plugins/fixture.greeter/api/hello/Ada") { header(HttpHeaders.Cookie, "$readerCookie=$session") }
 
-    private suspend fun ApplicationTestBuilder.turn(session: String, on: Boolean) = client.put("/api/v2/me/plugins/fixture.greeter") {
+    private suspend fun ApplicationTestBuilder.turn(session: String, on: Boolean, plugin: String = "fixture.greeter") = client.put("/api/v2/me/plugins/$plugin") {
         header(HttpHeaders.Origin, origin); header(HttpHeaders.Cookie, "$readerCookie=$session"); contentType(ContentType.Application.Json)
         setBody("""{"on":$on}""")
     }
@@ -370,6 +371,31 @@ class PluginRegistryTest {
             assertTrue(wordperch.server.study.canUseProvider(db, "alice", profile))
             assertFalse(wordperch.server.study.canUseProvider(db, "bob", profile))
         }
+    }
+
+    /** #106: a registry plugin's hook is a target only for the readers who turned the plugin on. */
+    @Test fun aRegistryPluginsHookIsOfferedOnlyToReadersWhoTurnItOn() = scenario { world, owner ->
+        val trusted = key()
+        val registry = parse(addRegistry(owner, "${world.registry.base}/index.json", trusted.base64)).text("id")!!
+        val permissions = listOf("storage", "events:highlight.created", "events:book.finished")
+        world.registry.publish(listOf(Package("fixture.hooks", "1.0.0", permissions, fixture("hook-recorder"), api = "1.9")), trusted)
+        assertEquals(HttpStatusCode.Created, install(owner, registry, "1.0.0", permissions, plugin = "fixture.hooks").status)
+
+        suspend fun hooks(session: String) = parse(client.get("/api/v2/me/automations") { header(HttpHeaders.Cookie, "$readerCookie=$session") })["targets"]!!
+            .jsonArray.map { it.jsonObject }.filter { it.text("target") == "hook" }
+        assertTrue(hooks(alice).isEmpty(), "installed, but off until the reader turns it on")
+        assertEquals(HttpStatusCode.OK, turn(alice, true, plugin = "fixture.hooks").status)
+        assertEquals("fixture.hooks", hooks(alice).single().text("plugin"))
+        assertTrue(hooks(bob).isEmpty(), "another reader's choice opens nothing for Bob")
+    }
+
+    /** #106: an endpoint marked for the owner answers only the owner. */
+    @Test fun anOwnerOnlyEndpointAnswersOnlyTheOwner() = scenario { world, owner ->
+        world.host.install(fixture("boundary-lab"))
+        world.host.approve("fixture.boundary", listOf("network:127.0.0.1"))
+        suspend fun ask(cookie: String) = client.get("/api/v2/plugins/fixture.boundary/api/owner") { header(HttpHeaders.Cookie, cookie) }
+        assertEquals(HttpStatusCode.OK, ask(owner).status)
+        assertEquals(HttpStatusCode.Forbidden, ask("$readerCookie=$alice").status)
     }
 
     @Test fun uninstallingKeepsReadersDataUnlessTheOwnerDeletesIt() = scenario { world, owner ->
