@@ -21,6 +21,13 @@ class ContainerStatusTest {
         assertEquals("Not available", containerEngine(AgentRuntimeStatus()))
     }
 
+    @Test fun anEngineInItsOwnVirtualMachineIsNeverCalledRootful() {
+        assertEquals("Docker Desktop (virtual machine)",
+            containerEngine(AgentRuntimeStatus(ContainerEngine("docker", "29.3.1", rootless = false, virtualMachine = true))))
+        assertEquals("Podman (virtual machine)",
+            containerEngine(AgentRuntimeStatus(ContainerEngine("podman", "5.6.0", rootless = true, virtualMachine = true))))
+    }
+
     @Test fun eachHarnessStateHasPlainWords() {
         assertEquals(listOf("Ready", "Update available", "Not installed", "Needs Docker or Podman"),
             listOf("ready", "update_available", "not_installed", "needs_engine").map { harnessState(claude(it)) })

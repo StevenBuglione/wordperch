@@ -147,7 +147,7 @@ Agent programs such as Claude run only in containers that the server starts thro
 
 On Linux, the server and its engine must run as the same user. The socket must belong to that user, and a rootless engine must report itself rootless. On macOS, the engine runs its containers in a Linux virtual machine that belongs to the signed-in user. Root inside that machine is not root on the Mac, so Docker Desktop needs no rootful consent there. The socket must still belong to the server's user. The shared `/var/run/docker.sock` link is never used, because it can lead to another user's engine. If an engine is installed but not running, the server says so: "Docker or Podman is installed but not running on your server. Start it, then check again".
 
-Windows (Podman machine or Docker Desktop on their named pipes) is designed and tested only with stand-ins so far. See the [agent runtime record](../../docs/v2.0/platform/agent-runtime.md#macos-and-windows). Running the server inside WSL counts as Linux.
+The owner's AI page shows such an engine as "Docker Desktop (virtual machine)" or "Podman (virtual machine)", with no rootful warning. Windows (Podman machine or Docker Desktop on their named pipes) is designed and tested only with stand-ins so far. See the [agent runtime record](../../docs/v2.0/platform/agent-runtime.md#macos-and-windows). Running the server inside WSL counts as Linux.
 
 ## Native iPhone
 

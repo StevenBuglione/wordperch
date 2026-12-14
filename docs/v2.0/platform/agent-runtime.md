@@ -118,12 +118,12 @@ Claude then reported `SIGNED_OUT` in a new empty volume. One `--status` on rootl
 The server answers `GET /api/v2/admin/agent-runtime` for the owner only. It looks for an engine at the standard sockets, at most every 10 seconds. A rootful engine is reported with its warning; whether agents may use it stays the runtime's decision.
 
 The owner's **AI and X-Ray** page in the browser starts with an **Agent programs** block:
-- **Containers:** "Podman (rootless)", "Docker (rootless)", "Docker (rootful)" (or Podman), or "Not available".
+- **Containers:** "Podman (rootless)", "Docker (rootless)", "Docker (rootful)" (or Podman), "Docker Desktop (virtual machine)" or "Podman (virtual machine)" on macOS and Windows, or "Not available". An engine in the user's own virtual machine never shows the rootful warning.
 - **The rootful warning**, in plain words, when it applies.
 - **One row per harness:** Ready, Update available, Not installed, or Needs Docker or Podman.
 - **When no harness can run,** one sentence: tasks that use tools need Docker or Podman (or an installed program), and everything else still works.
 
-The Playground scenes `admin-containers-ready`, `admin-containers-rootful` and `admin-containers-unavailable` render the three states. Readers and TVs do not see this block.
+The Playground scenes `admin-containers-ready`, `admin-containers-rootful`, `admin-containers-vm` and `admin-containers-unavailable` render the four states. Readers and TVs do not see this block.
 
 ## macOS and Windows
 
@@ -138,14 +138,33 @@ The Playground scenes `admin-containers-ready`, `admin-containers-rootful` and `
 
 ### Verified on a Mac
 
-On December 14, 2026, the checks ran on an M1 Mac mini with 16 GB, macOS 26.4 (25E246) and Temurin 25.0.4. Docker Desktop 4.67.0 (CLI 29.3.1) was installed but not running. Its socket file was still at `~/.docker/run/docker.sock`, owned by the user.
+On December 14, 2026, the checks ran on an M1 Mac mini with 16 GB, macOS 26.4 (25E246) and Temurin 25.0.4, with Docker Desktop 4.67.0.
 
-- Detection on the Mac's own folders found that socket. It got no answer and reported "Docker or Podman is installed but not running on your server. Start it, then check again". Nothing was started.
+**Stopped engine.** At first Docker Desktop's engine was not running, but its socket file was still at `~/.docker/run/docker.sock`, owned by the user.
+- Detection on the Mac's own folders found that socket and got no answer. It reported "Docker or Podman is installed but not running on your server. Start it, then check again" and started nothing.
 - The detection and pipe tests passed on the Mac's Java: 14 tests, including refusing to start anything without an engine and finding the user id without `/proc`.
 
-The Mac's Gradle cache lacked two library jars, and `--offline` refused to fetch them. So the test classes and their jars were built on the workstation and copied to the Mac. JUnit then ran there directly. Nothing was downloaded or installed on the Mac.
+**Running engine.** Docker Desktop was then started: engine 29.3.1, API 1.54, `linux/arm64`, kernel 6.12.76-linuxkit, cgroup v2. It reports seccomp and cgroupns, and not rootless.
+- Detection on the Mac's own folders reported Docker, version 29.3.1, `virtualMachine`, with no rootful warning and no consent asked.
+- The live sandbox checks passed against `~/.docker/run/docker.sock` with `arm64` `alpine:3.22` and synthetic text only. Inside the agent container:
+  - the user was `1000:1000`;
+  - `CapEff` and `CapPrm` were zero, `NoNewPrivs` was 1 and `Seccomp` was 2;
+  - the root filesystem was read-only and `/work` was writable;
+  - `pids.max` and `memory.max` matched the request;
+  - there was no default route, either with no network or on the internal network;
+  - no engine socket was present, and standard input arrived.
+- Two synthetic readers each saw only their own `/profile`.
+- `destroy` stopped and removed a running agent.
+- An imported volume belonged to `1000`, and an image built from scratch carried its labels.
+- Afterwards no `wp-agent` container, volume or network was left.
 
-The live sandbox checks with a running engine are still open on macOS. They need Docker Desktop started and an `arm64` `alpine:3.22` image already on it.
+The three egress-proxy checks were skipped: the Mac has no proxy build, and no internet of its own for the allowed host.
+
+How it ran:
+- The Mac's Gradle cache lacks two library jars, and `--offline` refused to fetch them. So the test classes and jars were built on the workstation, and JUnit ran on the Mac directly.
+- The Mac's Docker Desktop cannot reach the internet. So the `arm64` `alpine:3.22` image (`sha256:08875776…`) was fetched on the workstation into a separate archive and loaded on the Mac with `docker load`.
+- Docker Desktop's earlier instance had hung, so it was quit and started fresh. It was stopped again after the checks. The image stays on the Mac.
+
 
 On December 14, 2026 the Claude lab's `--images` passed on rootless Podman and rootless Docker without an account. The lab's smoke test covers only what needs no plan: Claude's own `--version`, and a signed-out status in an empty volume. On each engine:
 
@@ -194,5 +213,5 @@ tools/dev/gradlew :shared:intelligence:test --tests 'wordperch.intelligence.sand
 2. Done: the egress proxy container ([#176](https://github.com/StevenBuglione/wordperch/issues/176)). Shipping the proxy binary with the server and turning its log into task receipts come with #155.
 3. Done: recipe images with verification, update and rollback ([#177](https://github.com/StevenBuglione/wordperch/issues/177)). Still to do: the vendor download source (it needs the owner's approval), signature checks, the provider's full smoke test, and the update schedule in the server (#155).
 4. Done: the owner's status for the engine and each harness ([#178](https://github.com/StevenBuglione/wordperch/issues/178), see *Owner status*). Recipe images and Claude's lab image carry the two harness labels.
-5. Check engines on macOS and Windows: detection is done, and a stopped Docker Desktop has been checked on a Mac. The live checks with a running engine on macOS, and everything on Windows hardware, are still to do (#179).
+5. Done on macOS: detection and the live checks with Docker Desktop (#179). Windows is designed and tested with stand-ins only; its live checks wait for Windows hardware.
 6. Move the OpenCode lab launcher onto the runtime.

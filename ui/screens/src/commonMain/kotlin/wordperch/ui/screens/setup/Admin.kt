@@ -1023,9 +1023,16 @@ private fun AgentContainers(status: Live<AgentRuntimeStatus>) {
     containersNote(value)?.let { WpText(it, 13f, c.text3, Modifier.padding(top = 14.dp, start = 4.dp), lineHeight = 18f / 13f) }
 }
 
-/** "Podman (rootless)", "Docker (rootful)" or "Not available". */
+/**
+ * "Podman (rootless)", "Docker (rootful)", "Docker Desktop (virtual machine)", "Podman (virtual machine)" or
+ * "Not available". An engine in the user's own virtual machine is never called rootful: its root is not this
+ * computer's (#179).
+ */
 internal fun containerEngine(status: AgentRuntimeStatus): String = status.engine?.let {
-    (if (it.kind == "podman") "Podman" else "Docker") + if (it.rootless) " (rootless)" else " (rootful)"
+    when {
+        it.virtualMachine -> (if (it.kind == "podman") "Podman" else "Docker Desktop") + " (virtual machine)"
+        else -> (if (it.kind == "podman") "Podman" else "Docker") + if (it.rootless) " (rootless)" else " (rootful)"
+    }
 } ?: "Not available"
 
 internal fun harnessState(harness: HarnessReadiness): String = when (harness.state) {

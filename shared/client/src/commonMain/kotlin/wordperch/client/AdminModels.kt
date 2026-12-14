@@ -37,7 +37,8 @@ import kotlinx.serialization.Serializable
 )
 
 /** The container engine the server found: `podman` or `docker`, and whether it runs rootless. */
-@Serializable data class ContainerEngine(val kind: String, val version: String, val rootless: Boolean)
+/** [virtualMachine]: Docker Desktop or a Podman machine, running in the signed-in user's own virtual machine (#179). */
+@Serializable data class ContainerEngine(val kind: String, val version: String, val rootless: Boolean, val virtualMachine: Boolean = false)
 
 /** One agent program: `ready`, `update_available`, `not_installed` or `needs_engine`. */
 @Serializable data class HarnessReadiness(

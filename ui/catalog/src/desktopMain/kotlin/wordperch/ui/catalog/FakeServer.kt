@@ -107,7 +107,7 @@ class FakeServer(
     private val oidcFixture: Boolean = false,
     /** A "limits-…" scene: the owner has turned off Intelligence, downloads and uploads for this reader and their TV. */
     private val limitsFixture: Boolean = false,
-    /** An "admin-containers-…" scene: the owner's AI page with a rootless engine ("ready"), a rootful one, or none. */
+    /** An "admin-containers-…" scene: the owner's AI page with a rootless engine ("ready"), a rootful one, Docker Desktop ("vm"), or none. */
     private val containersFixture: String? = null,
 ) {
     private val limits = if (limitsFixture) ""","permissions":{"download":false,"upload":false,"metadata":false,"intelligence":false}""" else ""
@@ -334,6 +334,8 @@ class FakeServer(
                 "rootful" -> """{"engine":{"kind":"docker","version":"28.0.1","rootless":false},
                     "warning":"The container engine runs as root. Anyone who can use it controls this computer. Agent programs still run as an unprivileged user without capabilities, but prefer rootless Podman or Docker.","unavailable":null,
                     "harnesses":[{"id":"claude","label":"Claude","version":"2.3.0","installed":"2.2.9","state":"update_available"}]}"""
+                "vm" -> """{"engine":{"kind":"docker","version":"29.3.1","rootless":false,"virtualMachine":true},"warning":null,"unavailable":null,
+                    "harnesses":[{"id":"claude","label":"Claude","version":"2.3.0","installed":"2.3.0","state":"ready"}]}"""
                 else -> """{"engine":null,"warning":null,"unavailable":"Needs Docker or Podman on your server",
                     "harnesses":[{"id":"claude","label":"Claude","version":"2.3.0","installed":null,"state":"needs_engine"}]}"""
             })

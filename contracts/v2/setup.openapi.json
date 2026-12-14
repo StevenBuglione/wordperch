@@ -8019,11 +8019,12 @@
       "ContainerEngine": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["kind", "version", "rootless"],
+        "required": ["kind", "version", "rootless", "virtualMachine"],
         "properties": {
           "kind": {"type": "string", "enum": ["podman", "docker"]},
           "version": {"type": "string"},
-          "rootless": {"type": "boolean"}
+          "rootless": {"type": "boolean"},
+          "virtualMachine": {"type": "boolean", "description": "Docker Desktop or a Podman machine on macOS or Windows, running in the user's own virtual machine."}
         }
       },
       "HarnessReadiness": {

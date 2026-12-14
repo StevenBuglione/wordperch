@@ -62,6 +62,19 @@ class AgentRuntimeStatusTest {
         assertEquals("ready", harness["state"]!!.jsonPrimitive.content)
     }
 
+    @Test fun anEngineInItsOwnVirtualMachineSaysSoWithoutAWarning() = serve(RuntimeReport(
+        EngineFacts(EngineKind.DOCKER, "29.3.1", "1.54", rootless = false, virtualMachine = true), null, null,
+        listOf(HarnessStatus(claude, "2.3.0", HarnessState.READY)),
+    )) { client, owner ->
+        val body = Json.parseToJsonElement(client.get("/api/v2/admin/agent-runtime") {
+            header(HttpHeaders.Cookie, "wordperch-owner=$owner")
+        }.bodyAsText()).jsonObject
+        val engine = body["engine"]!!.jsonObject
+        assertEquals("true", engine["virtualMachine"]!!.jsonPrimitive.content)
+        assertEquals("false", engine["rootless"]!!.jsonPrimitive.content)
+        assertTrue(body["warning"] == null || body["warning"] is kotlinx.serialization.json.JsonNull)
+    }
+
     @Test fun aRootfulEngineComesWithItsWarning() = serve(RuntimeReport(
         EngineFacts(EngineKind.DOCKER, "28.0.1", "1.48", rootless = false), EngineDiscovery.ROOTFUL_WARNING, null,
         listOf(HarnessStatus(claude, null, HarnessState.NOT_INSTALLED)),

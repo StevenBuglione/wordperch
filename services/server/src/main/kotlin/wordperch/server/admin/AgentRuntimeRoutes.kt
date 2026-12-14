@@ -18,7 +18,7 @@ import wordperch.server.http.privateResponse
 import wordperch.server.providers.ClaudeProvider
 
 /** The container engine WordPerch found. No socket path, image id or account detail. */
-@Serializable internal data class ContainerEngine(val kind: String, val version: String, val rootless: Boolean)
+@Serializable internal data class ContainerEngine(val kind: String, val version: String, val rootless: Boolean, val virtualMachine: Boolean)
 
 /** One agent program: the version its recipe expects, the version installed, and `ready`, `update_available`, `not_installed` or `needs_engine`. */
 @Serializable internal data class HarnessReadiness(
@@ -67,7 +67,7 @@ internal fun interface AgentRuntimeProbe {
 }
 
 internal fun RuntimeReport.view() = AgentRuntimeStatus(
-    engine = engine?.let { ContainerEngine(if (it.kind == EngineKind.PODMAN) "podman" else "docker", it.version, it.rootless) },
+    engine = engine?.let { ContainerEngine(if (it.kind == EngineKind.PODMAN) "podman" else "docker", it.version, it.rootless, it.virtualMachine) },
     warning = warning,
     unavailable = unavailable,
     harnesses = harnesses.map {

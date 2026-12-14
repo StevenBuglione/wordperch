@@ -244,6 +244,8 @@ private val shots = listOf(
     Shot("admin-containers-ready") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
     Shot("admin-containers-rootful") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
     Shot("admin-containers-unavailable") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
+    // Docker Desktop on a Mac: its own virtual machine, so no rootful warning (#179).
+    Shot("admin-containers-vm") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
     // The owner turned off Intelligence, downloads and uploads for this reader: compare with home, search, settings,
     // the reader's controls and the book menu, which offer them.
     Shot("limits-home"),
