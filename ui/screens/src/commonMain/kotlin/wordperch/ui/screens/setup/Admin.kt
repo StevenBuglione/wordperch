@@ -5,6 +5,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -419,17 +420,21 @@ private fun PageHeader(title: String, subtitle: String?, action: (@Composable ()
             subtitle?.let { WpText(it, 16f, c.text3, lineHeight = 23f / 16f) }
         }
     }
-    if (wp.isPhone) {
-        // A phone has no room beside the title, so the page's action sits under it.
-        Column(Modifier.fillMaxWidth().padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            words(Modifier.fillMaxWidth())
-            action?.invoke()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // A phone held upright has no room beside the title, so the page's action sits under it. Turned
+        // sideways it has the width but little height, so the action goes beside the title as on a tablet.
+        if (wp.isPhone && maxWidth < 600.dp) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                words(Modifier.fillMaxWidth())
+                action?.invoke()
+            }
+            return@BoxWithConstraints
         }
-        return
-    }
-    Row(Modifier.fillMaxWidth().padding(bottom = 36.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.Top) {
-        words(Modifier.weight(1f))
-        action?.let { Box(Modifier.padding(top = 18.dp)) { it() } }
+        Row(Modifier.fillMaxWidth().padding(bottom = if (wp.isPhone) 20.dp else 36.dp), horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalAlignment = Alignment.Top) {
+            words(Modifier.weight(1f))
+            action?.let { Box(Modifier.padding(top = if (wp.isPhone) 4.dp else 18.dp)) { it() } }
+        }
     }
 }
 
@@ -1016,12 +1021,27 @@ private fun ReadersPage(model: AppModel, ui: AdminUi) {
     if (list.isEmpty()) TableRow { WpText("No readers yet. Invite someone, or sign in to read yourself.", 15f, c.text3) }
     list.forEach { reader ->
         if (wp.isPhone) TableRow {
-            Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                WpText(reader.name, 17f, c.text1, weight = FontWeight.SemiBold)
-                val status = if (!reader.active) "Removed" else if (reader.signedIn) "Signed in" else "Signed out"
-                WpText("$status  ·  ${signInWith(reader)}  ·  ${plural(reader.devices.size, "paired TV", "paired TVs")}", 14f, c.text2)
-                totals[reader.id]?.usage?.let { WpText(usageLine(it), 14f, c.text2) }
-                WpButton("Permissions", { ui.permissionsFor = reader }, Modifier.padding(top = 6.dp), kind = ButtonKind.SECONDARY, compact = true)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val details: @Composable (Modifier) -> Unit = { modifier ->
+                    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        WpText(reader.name, 17f, c.text1, weight = FontWeight.SemiBold)
+                        val status = if (!reader.active) "Removed" else if (reader.signedIn) "Signed in" else "Signed out"
+                        WpText("$status  ·  ${signInWith(reader)}  ·  ${plural(reader.devices.size, "paired TV", "paired TVs")}", 14f, c.text2)
+                        totals[reader.id]?.usage?.let { WpText(usageLine(it), 14f, c.text2) }
+                    }
+                }
+                val permissions: @Composable (Modifier) -> Unit = { modifier ->
+                    WpButton("Permissions", { ui.permissionsFor = reader }, modifier, kind = ButtonKind.SECONDARY, compact = true)
+                }
+                // Sideways, Permissions sits beside the reader so it stays on the short screen.
+                if (maxWidth >= 600.dp) Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    details(Modifier.weight(1f))
+                    permissions(Modifier)
+                } else Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    details(Modifier.fillMaxWidth())
+                    permissions(Modifier)
+                }
             }
         } else TableRow {
             WpText(reader.name, 15f, c.text1, Modifier.weight(2f), weight = FontWeight.SemiBold, maxLines = 1)
