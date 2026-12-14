@@ -37,7 +37,7 @@ One gate checks `main`, so task lanes don't each run the full suite.
 
   A new migration also needs `UpgradeContinuityTest` and `InterruptedMigrationTest`. A change to `tools/release` still runs its full household checks first.
 - **After pushing,** don't rerun the full suite. `tools/dev/main-gate` runs it once for each new `main` commit on a builder:
-  - suite: every `test` and `desktopTest`, `verifyWebDistribution` and the Android debug build;
+  - suite: `check` for every module (as the household build runs it), `verifyWebDistribution` and the Android debug build;
   - results: one line per commit in `~/.cache/wordperch/main-gate.log`.
 - **When the gate fails,** the lane whose commit broke it fixes forward at once, and the other lanes keep going. Household updates take only commits the gate passed.
 

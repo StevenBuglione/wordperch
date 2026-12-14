@@ -19,7 +19,8 @@ log=$home/main-gate.log
 mkdir -p "$home"
 git -C "$repo" fetch -q origin main
 [[ -d $gate ]] || git -C "$repo" worktree add -q --detach "$gate" origin/main
-tasks=(--continue test desktopTest :apps:web-kmp:verifyWebDistribution :apps:android:assembleDebug)
+# The same check the household build runs, so a commit the gate passes builds for the household.
+tasks=(--continue check :apps:web-kmp:verifyWebDistribution :apps:android:assembleDebug)
 while :; do
   git -C "$gate" fetch -q origin main
   head=$(git -C "$gate" rev-parse FETCH_HEAD)
