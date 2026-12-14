@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Prepare a Linux machine to build WordPerch, in the user's home and without sudo.
+
+    tools/dev/remote setup <machine> --accept-android-license
+    # or on the machine itself:
+    python3 tools/dev/builder-setup --accept-android-license
+
+Installs into ~/wordperch-tools (or WORDPERCH_TOOLS):
+  - Eclipse Temurin JDK 17 from the Adoptium API, checked against its published SHA-256;
+  - Android command-line tools from Google's repository index, checked against its SHA-1;
+  - the SDK packages tools/android/sdk.nix pins: platforms 36, 37.0, 37.1 and 37.2 and build-tools 36.0.0.
+Then writes ~/wordperch-tools/env.sh with JAVA_HOME, ANDROID_HOME and a Gradle home of its own, whose
+daemon memory suits the machine. Gradle fetches JDK 21 and the
+build's dependencies on first use. Installing the SDK means accepting Google's Android SDK license,
+so the person who owns the machine has to agree: pass --accept-android-license only with their consent.
+Running it again skips what is already installed. See docs/contributing/parallel-work.md.
+"""
+import argparse
+import hashlib
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import tarfile
+import urllib.request
+import zipfile
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+PREFIX = Path(os.environ.get("WORDPERCH_TOOLS", Path.home() / "wordperch-tools"))
+REPOSITORY = "https://dl.google.com/android/repository/"
+# The packages tools/android/sdk.nix pins. Google's channel now lists the 37.x minor platforms too.
+PACKAGES = ["platforms;android-36", "platforms;android-37.0", "platforms;android-37.1", "platforms;android-37.2",
+            "build-tools;36.0.0"]
+
+
+def get(url):
+    # Adoptium's CDN refuses Python's default user agent.
+    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "wordperch-builder-setup"}))
+
+
+def fetch(url, dest: Path, digest: str, algorithm: str):
+    if dest.exists() and hashlib.file_digest(dest.open("rb"), algorithm).hexdigest() == digest:
+        return dest
+    print(f"Downloading {url}")
+    with get(url) as r, dest.open("wb") as out:
+        shutil.copyfileobj(r, out)
+    got = hashlib.file_digest(dest.open("rb"), algorithm).hexdigest()
+    if got != digest:
+        dest.unlink()
+        sys.exit(f"Checksum mismatch for {url}: expected {digest}, got {got}")
+    return dest
+
+
+def unzip(archive: Path, into: Path):
+    """Extract keeping Unix permissions, which zipfile alone drops (sdkmanager must stay executable)."""
+    with zipfile.ZipFile(archive) as z:
+        for info in z.infolist():
+            path = z.extract(info, into)
+            mode = (info.external_attr >> 16) & 0o777
+            if mode:
+                os.chmod(path, mode)
+
+
+def jdk(downloads: Path) -> Path:
+    home = PREFIX / "jdk-17"
+    if (home / "bin/java").exists():
+        return home
+    arch = {"x86_64": "x64", "aarch64": "aarch64"}[platform.machine()]
+    api = f"https://api.adoptium.net/v3/assets/latest/17/hotspot?architecture={arch}&image_type=jdk&os=linux&vendor=eclipse"
+    package = json.load(get(api))[0]["binary"]["package"]
+    archive = fetch(package["link"], downloads / package["name"], package["checksum"], "sha256")
+    with tarfile.open(archive) as t:
+        top = t.getnames()[0].split("/")[0]
+        t.extractall(PREFIX, filter="tar")
+    (PREFIX / top).rename(home)
+    return home
+
+
+def cmdline_tools(downloads: Path, sdk: Path) -> Path:
+    tool = sdk / "cmdline-tools/latest/bin/sdkmanager"
+    if tool.exists():
+        return tool
+    index = ET.fromstring(get(REPOSITORY + "repository2-3.xml").read())
+    package = next(p for p in index.iter("remotePackage") if p.get("path") == "cmdline-tools;latest")
+    archive = next(a for a in package.iter("archive") if a.findtext("host-os") == "linux")
+    url, sha1 = archive.findtext("complete/url"), archive.findtext("complete/checksum")
+    unzip(fetch(REPOSITORY + url, downloads / url, sha1, "sha1"), downloads / "cmdline")
+    (sdk / "cmdline-tools").mkdir(parents=True, exist_ok=True)
+    shutil.move(str(downloads / "cmdline/cmdline-tools"), str(sdk / "cmdline-tools/latest"))
+    return tool
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--accept-android-license", action="store_true",
+                        help="Accept Google's Android SDK license, with the machine owner's consent")
+    arg = parser.parse_args()
+    if not arg.accept_android_license:
+        sys.exit("Installing the Android SDK accepts Google's license. Rerun with --accept-android-license "
+                 "once the machine's owner agrees.")
+    downloads = PREFIX / "downloads"
+    downloads.mkdir(parents=True, exist_ok=True)
+    sdk = PREFIX / "android-sdk"
+
+    java = jdk(downloads)
+    sdkmanager = cmdline_tools(downloads, sdk)
+    env = {**os.environ, "JAVA_HOME": str(java)}
+    run = lambda *a, **k: subprocess.run([str(sdkmanager), f"--sdk_root={sdk}", *a], env=env, check=True, **k)
+    run("--licenses", input="y\n" * 20, text=True, stdout=subprocess.DEVNULL)
+    run(*PACKAGES, stdout=subprocess.DEVNULL)
+    # sdkmanager exits 0 even when it can't find a package, so check what arrived.
+    missing = [p for p in PACKAGES if not (sdk / p.replace(";", "/")).is_dir()]
+    if missing:
+        sys.exit(f"sdkmanager didn't install {', '.join(missing)}")
+
+    # WordPerch keeps its own Gradle home: its caches stay apart from other projects on the machine, and
+    # its daemons are sized to this machine's memory instead of the workstation defaults in gradle.properties.
+    gradle = PREFIX / "gradle-home"
+    gradle.mkdir(exist_ok=True)
+    memory = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") // 2**20
+    (gradle / "gradle.properties").write_text(
+        f"org.gradle.jvmargs=-Xmx{min(6144, memory * 2 // 5)}m -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8\n"
+        f"kotlin.daemon.jvmargs=-Xmx{min(4096, memory * 3 // 10)}m\n"
+        f"org.gradle.workers.max={os.cpu_count()}\n")
+    (PREFIX / "env.sh").write_text(f"export JAVA_HOME={java}\nexport ANDROID_HOME={sdk}\nexport ANDROID_SDK_ROOT={sdk}\n"
+                                   f"export GRADLE_USER_HOME={gradle}\n"
+                                   'export PATH="$JAVA_HOME/bin:$PATH"\n')
+    shutil.rmtree(downloads)
+    print(f"Ready: source {PREFIX}/env.sh (JDK 17 at {java}, Android SDK at {sdk})")
+
+
+if __name__ == "__main__":
+    main()

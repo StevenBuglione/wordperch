@@ -79,6 +79,26 @@ tools/dev/remote run builder --back ui/catalog/build/catalog -- tools/dev/gradle
 - **Who accepts work.** A machine needs the `build` role, or the role named with `--role`, and it must not be marked `no-dev`.
 - **Single-slot machines** are locked per job.
 - **Credentials stay at home.** Don't put Kavita keys, provider credentials or household files on a builder.
+- **Room to build.** `run` refuses a machine whose home has less than `min_free_gb` free (25 GB by default). A build keeps about 17 GB of Gradle caches, and a full disk breaks whatever else the machine runs.
+
+### Add a Linux builder
+
+1. Authorize your SSH key for an account on the machine, and add it to the inventory without the `build` role.
+2. Install the toolchain into that account's `~/wordperch-tools`, with no sudo. This accepts Google's Android SDK license, so get the machine owner's agreement first:
+
+   ```bash
+   tools/dev/remote setup builder --accept-android-license
+   ```
+
+   It installs Temurin JDK 17 and the Android SDK packages `tools/android/sdk.nix` pins, checking each download against its published checksum. It then writes `env.sh`, which `remote` sources before every command. On a machine without Nix, `tools/dev/gradlew` runs the plain wrapper with that JDK and SDK.
+3. Run a small build there, for example `tools/dev/remote run builder --role "" -- tools/dev/gradlew :shared:core:jvmTest`, then add the `build` role.
+
+**Machines without internet.** Mark a machine `relay = true` when its network can't reach the internet. For the length of each job, its HTTPS downloads then go through your computer:
+- A relay on your computer accepts only HTTPS tunnels.
+- SSH forwards the relay to the machine's loopback port `relay_port`.
+- `https_proxy` and `JAVA_TOOL_OPTIONS` point Gradle, the SDK manager and Python at it.
+
+Such a machine runs one job at a time. Nothing on the machine's own network settings changes.
 
 | Machine role | Use it for | Never |
 | --- | --- | --- |
@@ -89,7 +109,7 @@ tools/dev/remote run builder --back ui/catalog/build/catalog -- tools/dev/gradle
 
 ## Household releases without blocking work
 
-`household update` builds from a checkout sitting on `origin/main`. It also stops with "Main advanced" if `origin/main` moves before it finishes. Worktrees share remote refs, so a release started from a development worktree blocks that checkout, and a push from any task ends the release.
+`household update` builds from a checkout sitting on `origin/main`, so a release started from a development worktree holds that checkout for the whole batch. Before promoting, it checks that `main` still contains the tested commit. Pushes made during the batch are fine; a rewritten `main` stops it.
 
 Run releases from their own clone instead:
 
@@ -101,7 +121,7 @@ tools/release/household-detached --tv            # server, browser and iPhone, t
 - **The clone.** The script keeps one at `../wordperch-release`, or `WORDPERCH_RELEASE_CLONE`. It fetches `origin/main` only when a release starts.
 - **The unit.** It starts `household update --wait`, then `push-tv` if you passed `--tv`, as one transient systemd user unit. It returns at once.
 - **Following it.** It prints the unit name, a `journalctl` command and the batch's `household follow` command.
-- **Pushing during a release is fine.** The release clone keeps the commit it started with.
+- **Pushing during a release is fine.** The release clone keeps the commit it started with, and the batch ships that commit. The next batch picks up what was pushed meanwhile.
 
 A release still needs the owner's authorization. Batch verified fixes into one release; don't release per task. Report each target separately from the journal: server, browser, iPhone and TV. See [deploy/household](../../deploy/household/README.md).
 

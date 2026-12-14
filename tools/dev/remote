@@ -10,13 +10,22 @@ WORDPERCH_MACHINES. Start from tools/dev/machines.example.toml. `run` copies thi
 tracked and untracked (not ignored) files to the machine with rsync, runs the command there over
 key-only SSH, and copies any --back paths home. Only machines with the "build" role, or the role
 the command asks for with --role, accept work. A machine with one slot is locked while in use.
-See docs/contributing/parallel-work.md.
+
+    tools/dev/remote setup builder --accept-android-license   # install the JDK and Android SDK there
+
+A machine marked `relay = true` has no internet of its own. Its HTTPS downloads (Gradle, Maven,
+the Android SDK) then go through this computer for the length of the job: a relay here accepts only
+HTTPS tunnels, and SSH forwards it to the machine's loopback port relay_port (default 18443). Such a
+machine runs one job at a time. See docs/contributing/parallel-work.md.
 """
 import argparse
 import os
 import shlex
+import socket
+import socketserver
 import subprocess
 import sys
+import threading
 import tomllib
 from pathlib import Path
 
@@ -27,6 +36,85 @@ PROBE = ('echo "$(nproc 2>/dev/null || sysctl -n hw.ncpu) cores, '
          '$(if command -v free >/dev/null; then free -g | awk \'/Mem:/{print $2}\'; else echo $(( $(sysctl -n hw.memsize)/1073741824 )); fi) GB, '
          'load $(uptime | sed \'s/.*load average[s]*: //\' | tr -s \', \' \' \' | cut -d\' \' -f1), '
          '$(df -h ~ | awk \'NR==2{print $4}\') free"')
+# Sourced before every command when present; tools/dev/builder-setup writes it.
+TOOLS_ENV = '[ -f "${WORDPERCH_TOOLS:-$HOME/wordperch-tools}/env.sh" ] && . "${WORDPERCH_TOOLS:-$HOME/wordperch-tools}/env.sh"; '
+
+
+class Tunnel(socketserver.StreamRequestHandler):
+    """One HTTPS tunnel (HTTP CONNECT to port 443). Anything else is refused."""
+    rbufsize = 0
+
+    def handle(self):
+        request = self.rfile.readline(8192).decode("latin-1").split()
+        while self.rfile.readline(8192) not in (b"\r\n", b"\n", b""):
+            pass
+        host, _, port = (request[1] if len(request) > 1 else "").rpartition(":")
+        if request[:1] != ["CONNECT"] or port != "443" or not host:
+            self.wfile.write(b"HTTP/1.1 403 Forbidden\r\n\r\n")
+            return
+        try:
+            upstream = socket.create_connection((host.strip("[]"), 443), timeout=30)
+        except OSError:
+            self.wfile.write(b"HTTP/1.1 502 Bad Gateway\r\n\r\n")
+            return
+        upstream.settimeout(None)
+        self.wfile.write(b"HTTP/1.1 200 Connection established\r\n\r\n")
+
+        def pipe(a, b):
+            try:
+                while data := a.recv(65536):
+                    b.sendall(data)
+            except OSError:
+                pass
+            finally:
+                try:
+                    b.shutdown(socket.SHUT_WR)
+                except OSError:
+                    pass
+
+        back = threading.Thread(target=pipe, args=(upstream, self.connection), daemon=True)
+        back.start()
+        pipe(self.connection, upstream)
+        back.join()
+        upstream.close()
+
+
+class Relay(socketserver.ThreadingTCPServer):
+    daemon_threads = True
+
+
+def relayed(m):
+    """Start a relay for a machine without internet; return the ssh options and remote environment it needs."""
+    if not m.get("relay"):
+        return [], ""
+    server = Relay(("127.0.0.1", 0), Tunnel)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = int(m.get("relay_port", 18443))
+    proxy = f"http://127.0.0.1:{port}"
+    java = (f"-Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort={port} -Dhttp.proxyHost=127.0.0.1 "
+            f"-Dhttp.proxyPort={port} -Dhttp.nonProxyHosts=localhost|127.*|[::1]")
+    env = (f"export https_proxy={proxy} HTTPS_PROXY={proxy} http_proxy={proxy} HTTP_PROXY={proxy} "
+           f"no_proxy=localhost,127.0.0.1 JAVA_TOOL_OPTIONS={shlex.quote(java)}; ")
+    return ["-o", "ExitOnForwardFailure=yes", "-R", f"{port}:127.0.0.1:{server.server_address[1]}"], env
+
+
+def execute(name, m, remote, stdin=None):
+    """Run a shell command on the machine, with its relay and lock, and return the exit code."""
+    options, env = relayed(m)
+    script = f"bash -lc {shlex.quote(TOOLS_ENV + env + remote)}"
+    tty = ["-t"] if sys.stdout.isatty() and stdin is None else []
+    ssh = [*SSH, *options, *tty, m["ssh"], script]
+    if m.get("slots", 1) == 1 or m.get("relay"):
+        ssh = [str(REPO / "tools/dev/lock"), f"machine-{name}", "--", *ssh]
+    return subprocess.run(ssh, stdin=stdin).returncode
+
+
+def room(name, m):
+    # A full disk breaks whatever else the machine runs, so refuse work below the listed margin.
+    need = m.get("min_free_gb", 25)
+    free = subprocess.run([*SSH, m["ssh"], "df -Pk ~ | awk 'NR==2{print int($4/1048576)}'"], text=True, capture_output=True)
+    if free.returncode != 0 or int(free.stdout.strip() or 0) < need:
+        sys.exit(f"{name} has {free.stdout.strip() or '?'} GB free in its home; it needs {need} GB for WordPerch builds.")
 
 
 def machines():
@@ -49,32 +137,34 @@ def run(arg):
     roles = m.get("roles", [])
     if "no-dev" in roles:
         sys.exit(f"{arg.machine} is marked no-dev. Development work never runs there.")
-    if arg.role not in roles:
+    if arg.role and arg.role not in roles:
         sys.exit(f"{arg.machine} doesn't have the {arg.role} role ({', '.join(roles) or 'none'}).")
-    command = arg.command[1:] if arg.command[:1] == ["--"] else arg.command
+    command = arg.command
     if not command:
         sys.exit("Give the command after --")
     target, base = m["ssh"], m.get("dir", "wordperch-remote")
     where = f"{base}/{REPO.name}"
-    # A full disk breaks whatever else the machine runs, so refuse work below the listed margin.
-    need = m.get("min_free_gb", 25)
-    free = subprocess.run([*SSH, target, "df -Pk ~ | awk 'NR==2{print int($4/1048576)}'"], text=True, capture_output=True)
-    if free.returncode != 0 or int(free.stdout.strip() or 0) < need:
-        sys.exit(f"{arg.machine} has {free.stdout.strip() or '?'} GB free in its home; it needs {need} GB for WordPerch builds.")
+    room(arg.machine, m)
     files = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=REPO,
                            capture_output=True, check=True).stdout
     subprocess.run([*SSH, target, f"mkdir -p {shlex.quote(where)}"], check=True)
     subprocess.run(["rsync", "-a", "--from0", "--files-from=-", "-e", " ".join(SSH), "./", f"{target}:{where}/"],
                    cwd=REPO, input=files, check=True)
     env = " ".join(f"{k}={shlex.quote(str(v))}" for k, v in m.get("env", {}).items())
-    remote = f"cd {shlex.quote(where)} && {env + ' ' if env else ''}{shlex.join(command)}"
-    ssh = [*SSH, "-t", target, f"bash -lc {shlex.quote(remote)}"] if sys.stdout.isatty() else [*SSH, target, f"bash -lc {shlex.quote(remote)}"]
-    if m.get("slots", 1) == 1:
-        ssh = [str(REPO / "tools/dev/lock"), f"machine-{arg.machine}", "--", *ssh]
-    code = subprocess.run(ssh).returncode
+    code = execute(arg.machine, m, f"cd {shlex.quote(where)} && {env + ' ' if env else ''}{shlex.join(command)}")
     for path in arg.back:
         subprocess.run(["rsync", "-a", "-e", " ".join(SSH), f"{target}:{where}/{path}/", str(REPO / path) + "/"])
     sys.exit(code)
+
+
+def setup(arg):
+    m = machines().get(arg.machine) or sys.exit(f"{arg.machine} isn't in {INVENTORY}")
+    if "no-dev" in m.get("roles", []):
+        sys.exit(f"{arg.machine} is marked no-dev. Development work never runs there.")
+    room(arg.machine, m)
+    flags = " --accept-android-license" if arg.accept_android_license else ""
+    with open(REPO / "tools/dev/builder-setup", "rb") as script:
+        sys.exit(execute(arg.machine, m, "python3 -" + flags, stdin=script))
 
 
 def main():
@@ -83,11 +173,18 @@ def main():
     sub.add_parser("list", help="Show listed machines, roles and load")
     r = sub.add_parser("run", help="Copy this worktree to a machine and run a command there")
     r.add_argument("machine")
-    r.add_argument("--role", default="build", help="Role the machine must have (default build)")
+    r.add_argument("--role", default="build", help="Role the machine must have (default build; \"\" for none, to try a new builder)")
     r.add_argument("--back", action="append", default=[], help="Path to copy back afterwards; repeatable")
-    r.add_argument("command", nargs=argparse.REMAINDER)
-    arg = parser.parse_args()
-    show() if arg.action == "list" else run(arg)
+    s = sub.add_parser("setup", help="Install the JDK and Android SDK on a Linux machine (tools/dev/builder-setup)")
+    s.add_argument("machine")
+    s.add_argument("--accept-android-license", action="store_true",
+                   help="Accept Google's Android SDK license, with the machine owner's consent")
+    # Everything after -- is the command, so the options before it parse the same in any order.
+    argv = sys.argv[1:]
+    split = argv.index("--") if "--" in argv else len(argv)
+    arg = parser.parse_args(argv[:split])
+    arg.command = argv[split + 1:]
+    {"list": lambda: show(), "run": lambda: run(arg), "setup": lambda: setup(arg)}[arg.action]()
 
 
 if __name__ == "__main__":

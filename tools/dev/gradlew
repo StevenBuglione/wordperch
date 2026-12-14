@@ -4,6 +4,11 @@
 # Other machines can call ./gradlew directly with JAVA_HOME and ANDROID_HOME set.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# A machine without Nix (a builder prepared by tools/dev/builder-setup) uses its own JDK and SDK.
+if ! command -v nix >/dev/null && [[ -n "${ANDROID_HOME:-}" && -n "${JAVA_HOME:-}" ]]; then
+  cd "$root"
+  exec ./gradlew "$@"
+fi
 sdk="$root/.android-sdk/libexec/android-sdk"
 if [[ ! -d "$sdk" ]]; then
   echo "Build the Android SDK first: nix-build tools/android/sdk.nix -o .android-sdk" >&2
