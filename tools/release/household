@@ -57,6 +57,7 @@ class HouseholdError(RuntimeError):
 AI_CONFIG = HOME / "ai.json"
 AGENTS = HOME / "agents"
 AI_PROVIDERS = ("claude", "codex", "openrouter")
+CODEX_ARCHIVE = "codex-x86_64-unknown-linux-musl.tar.gz"
 # The loader and C libraries Claude's image holds (ClaudeImage.runtimeFiles).
 GLIBC_FILES = ("ld-linux-x86-64.so.2", "libc.so.6", "libm.so.6", "libpthread.so.0", "libdl.so.2", "librt.so.1")
 OPENROUTER_SETTINGS = {"model": "WORDPERCH_OPENROUTER_MODEL", "endpoint": "WORDPERCH_OPENROUTER_ENDPOINT",
@@ -105,6 +106,14 @@ def published_claude(source):
     return dict(re.findall(r'"(\d+\.\d+\.\d+)" to "([0-9a-f]{64})"', block.group(1))) if block else {}
 
 
+def published_codex(source):
+    """The Codex release this source pins (CodexRelease): its version and the archive's SHA-256, or None."""
+    path = source / "shared/intelligence/src/main/kotlin/wordperch/intelligence/codex/Codex.kt"
+    block = re.search(r"object CodexRelease \{(.*?)\n\}", path.read_text(), re.S) if path.is_file() else None
+    found = dict(re.findall(r'const val (VERSION|SHA256) = "([^"]+)"', block.group(1))) if block else {}
+    return (found["VERSION"], found["SHA256"]) if {"VERSION", "SHA256"} <= found.keys() else None
+
+
 def glibc_source(config):
     """The folder with Claude's C library: the one ai.json names, or the local Nix store's. Nothing is downloaded."""
     chosen = (config.get("claude") or {}).get("glibc")
@@ -118,9 +127,21 @@ def glibc_source(config):
     return Path(out) / "lib"
 
 
-def ai_plan(config, published=None):
+def ai_plan(config, published=None, codex_release=None):
     """What each listed provider needs, and why one can't be listed. Reads files only; changes nothing."""
     plan = {"providers": list(config["providers"]), "problems": {}}
+    if "codex" in plan["providers"]:
+        archive = Path(str((config.get("codex") or {}).get("archive", "")))
+        if not archive.is_absolute() or not archive.is_file():
+            plan["problems"]["codex"] = "Name OpenAI's Codex release archive in ai.json (codex.archive)"
+        else:
+            archive = archive.resolve()
+            digest = sha(archive)
+            pinned = codex_release is not None and codex_release[1] == digest
+            plan["codex"] = dict(archive=archive, sha256=digest, size=archive.stat().st_size,
+                                 version=codex_release[0] if pinned else None)
+            if codex_release is not None and not pinned:
+                plan["problems"]["codex"] = f"The Codex archive is not OpenAI's Codex {codex_release[0]} release this build pins"
     if "claude" in plan["providers"]:
         program = Path(str((config.get("claude") or {}).get("program", "")))
         if not program.is_absolute() or not program.is_file():
@@ -167,7 +188,7 @@ def install_copy(sources, folder, mode):
 
 
 def provision_ai(plan, config):
-    """Copies Claude and its C library into the install, and returns the environment for every usable provider."""
+    """Copies Claude, its C library and Codex's archive into the install, and returns every usable provider's settings."""
     env = {}
     if "claude" in plan["providers"] and "claude" not in plan["problems"]:
         claude = plan["claude"]
@@ -176,6 +197,11 @@ def provision_ai(plan, config):
         tag = sha256("".join(d for _, d in libraries.values()).encode()).hexdigest()[:16]
         glibc = install_copy(libraries, AGENTS / "claude" / ("glibc-" + tag), 0o444)
         env.update(WORDPERCH_CLAUDE_PROGRAM=str(program / "claude"), WORDPERCH_CLAUDE_GLIBC=str(glibc))
+    if "codex" in plan["providers"] and "codex" not in plan["problems"]:
+        # The server builds Codex's image only from this copy, after checking it against the release it pins (#170).
+        codex = plan["codex"]
+        folder = install_copy({CODEX_ARCHIVE: (codex["archive"], codex["sha256"])}, AGENTS / "codex" / codex["sha256"], 0o400)
+        env.update(WORDPERCH_CODEX_ARCHIVE=str(folder / CODEX_ARCHIVE))
     if "openrouter" in plan["providers"] and "openrouter" not in plan["problems"]:
         for key, name in OPENROUTER_SETTINGS.items():
             env[name] = str(config["openrouter"][key]).strip()
@@ -201,7 +227,8 @@ def check_ai(build, env, providers):
 
 def ai_fingerprint(config, plan, build):
     """What the AI settings were derived from: ai.json, the chosen program and the build."""
-    parts = [json.dumps(config, sort_keys=True), plan.get("claude", {}).get("sha256", ""), build.resolve().name]
+    parts = [json.dumps(config, sort_keys=True), plan.get("claude", {}).get("sha256", ""), build.resolve().name,
+             plan.get("codex", {}).get("sha256", "")]
     return sha256("\0".join(parts).encode()).hexdigest()
 
 
@@ -256,12 +283,19 @@ def install_start(build):
     temp.replace(HOME / "start")
 
 
-def write_ai_config(providers, claude_program=None, claude_glibc=None, openrouter=None):
+def write_ai_config(providers, claude_program=None, claude_glibc=None, openrouter=None, codex_archive=None, source=None):
     """Writes the owner's private ai.json. Only the next update or promotion applies it."""
     listed = [p.strip() for p in providers.split(",") if p.strip()]
     require(all(p in AI_PROVIDERS for p in listed) and len(set(listed)) == len(listed),
             "List providers from " + ", ".join(AI_PROVIDERS) + ", each once")
     config = {"providers": listed}
+    if codex_archive:
+        archive = Path(codex_archive).expanduser().resolve()
+        release = published_codex(source or Path(__file__).resolve().parents[2])
+        require(archive.is_file(), "There is no Codex archive at " + str(archive))
+        require(release is not None and sha(archive) == release[1],
+                "That is not the Codex release archive this source pins" + (f" (Codex {release[0]})" if release else ""))
+        config["codex"] = {"archive": str(archive)}
     if claude_program or claude_glibc:
         config["claude"] = {k: str(Path(v).expanduser().resolve()) for k, v in
                             (("program", claude_program), ("glibc", claude_glibc)) if v}
@@ -280,7 +314,7 @@ def ai_preview(source, report):
     if config is None:
         report("AI providers stay off: there is no ai.json.")
         return
-    plan = ai_plan(config, published_claude(source))
+    plan = ai_plan(config, published_claude(source), published_codex(source))
     for provider in plan["providers"]:
         if provider in plan["problems"]:
             report(f"Would leave {provider} off: {plan['problems'][provider]}")
@@ -289,7 +323,9 @@ def ai_preview(source, report):
             report(f"Would copy Claude {claude['version']} (sha256 {claude['sha256'][:12]}, {claude['size'] // 1_000_000} MB) "
                    f"and its C library into the install, then build and qualify its image before listing it.")
         elif provider == "codex":
-            report("Would list codex only if this build supports it.")
+            codex = plan["codex"]
+            report(f"Would copy Codex {codex['version'] or 'archive'} (sha256 {codex['sha256'][:12]}, "
+                   f"{codex['size'] // 1_000_000} MB) into the install, then build and qualify its image before listing it.")
         else:
             report(f"Would list {provider}.")
     runtime = Path(os.environ.get("XDG_RUNTIME_DIR", "/nonexistent"))
@@ -1171,6 +1207,7 @@ def main():
     ai.add_argument("--providers", required=True, help="Comma-separated: claude, codex, openrouter, or empty for none")
     ai.add_argument("--claude-program", help="Anthropic's Claude program, one of its published Linux builds")
     ai.add_argument("--claude-glibc", help="The folder with the C library Claude needs (default: the local Nix store's)")
+    ai.add_argument("--codex-archive", help="OpenAI's Codex release archive, the one this source pins by SHA-256")
     for key in ("model", "endpoint", "ceiling-usd"):
         ai.add_argument("--openrouter-" + key)
     recovery = cmd.add_parser("restore")
@@ -1186,7 +1223,8 @@ def main():
         return follow(arg.batch)
     if arg.action == "ai":
         return write_ai_config(arg.providers, arg.claude_program, arg.claude_glibc, {
-            "model": arg.openrouter_model, "endpoint": arg.openrouter_endpoint, "ceilingUsd": arg.openrouter_ceiling_usd})
+            "model": arg.openrouter_model, "endpoint": arg.openrouter_endpoint, "ceilingUsd": arg.openrouter_ceiling_usd},
+            arg.codex_archive)
     if arg.action == "status":
         return status(arg.iphone)
     if arg.action == "update" and (arg.background or arg.wait):

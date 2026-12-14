@@ -49,7 +49,7 @@ enum class CodexProblem {
 /** [detail] is safe for an operator: it never holds a token, code, passage or model output. */
 class CodexFailure(val problem: CodexProblem, val detail: String) : Exception("$problem: $detail")
 
-/** The release the recipe names. GitHub reports the archive's SHA-256; a sigstore bundle sits beside it. */
+/** The release the recipe names, pinned by the archive's SHA-256 as GitHub reports it. The asset has no sigstore bundle. */
 object CodexRelease {
     const val VERSION = "0.177.4"
     const val SOURCE = "https://github.com/openai/codex/releases/download/rust-v0.177.4/codex-x86_64-unknown-linux-musl.tar.gz"

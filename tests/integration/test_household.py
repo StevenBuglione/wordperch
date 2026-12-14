@@ -714,8 +714,11 @@ esac
         glibc.mkdir(exist_ok=True)
         for name in self.h["GLIBC_FILES"]:
             (glibc / name).write_text("synthetic " + name)
+        archive = self.root / "vendor/codex.tar.gz"
+        archive.write_bytes(b"synthetic codex archive stand-in")
         ai = self.root / "ai.json"
         ai.write_text(json.dumps({"providers": list(providers), "claude": {"program": str(program), "glibc": str(glibc)},
+                                  "codex": {"archive": str(archive)},
                                   "openrouter": {"model": "synthetic/free", "endpoint": "synthetic", "ceilingUsd": "0"}}))
         ai.chmod(0o600)
         return program
@@ -727,18 +730,25 @@ esac
         digest = self.h["sha"](program)
         (source / "Claude.kt").write_text(
             'object AnthropicBuilds {\n    val linuxX64 = mapOf(\n        "9.9.9" to "%s",\n    )\n}\n' % digest)
+        archive = self.root / "vendor/codex.tar.gz"
+        self.pin_codex(self.root / "source", self.h["sha"](archive))
         plan = []
         with patch.dict(os.environ, XDG_RUNTIME_DIR=str(self.root)):
             self.h["ai_preview"](self.root / "source", plan.append)
             text = "\n".join(plan)
             self.assertIn("Would copy Claude 9.9.9 (sha256 " + digest[:12], text)
-            self.assertIn("Would list codex only if this build supports it", text)
+            self.assertIn("Would copy Codex 8.8.8 (sha256 " + self.h["sha"](archive)[:12], text)
             self.assertIn("Would list openrouter.", text)
             self.assertIn("AI would stay off: no rootless Docker or Podman socket", text)
             (source / "Claude.kt").write_text("object AnthropicBuilds {\n}\n")
             plan.clear()
             self.h["ai_preview"](self.root / "source", plan.append)
             self.assertIn("Would leave claude off: The Claude program is not one of Anthropic's published builds",
+                          "\n".join(plan))
+            self.pin_codex(self.root / "source", "0" * 64)
+            plan.clear()
+            self.h["ai_preview"](self.root / "source", plan.append)
+            self.assertIn("Would leave codex off: The Codex archive is not OpenAI's Codex 8.8.8 release this build pins",
                           "\n".join(plan))
         self.assertFalse((self.root / "agents").exists())
         (self.root / "ai.json").chmod(0o644)
@@ -748,6 +758,50 @@ esac
         plan.clear()
         self.h["ai_preview"](self.root / "source", plan.append)
         self.assertEqual(["AI providers stay off: there is no ai.json."], plan)
+
+    def pin_codex(self, source, digest):
+        """A source tree whose CodexRelease pins [digest] as synthetic version 8.8.8."""
+        codex = source / "shared/intelligence/src/main/kotlin/wordperch/intelligence/codex"
+        codex.mkdir(parents=True, exist_ok=True)
+        (codex / "Codex.kt").write_text('object CodexRelease {\n    const val VERSION = "8.8.8"\n'
+                                        '    const val SHA256 = "%s"\n}\n' % digest)
+
+    def test_codex_is_copied_in_by_checksum_and_named_to_the_server(self):
+        self.ai_choice(("codex",))
+        archive = self.root / "vendor/codex.tar.gz"
+        checks = []
+        def check(build, env, providers):
+            checks.append((providers, sorted(env)))
+            return {"ready": True, "providers": {"codex": {"ready": True}}}
+        with patch.dict(self.h["promote"].__globals__, service=lambda _: None, ready=lambda: None,
+                        rehearse=lambda *_: None, check_ai=check), patch("builtins.print"):
+            self.h["promote"](201)
+        agents = (self.root / "agents/201.env").read_text()
+        self.assertIn("export WORDPERCH_AI_PROVIDERS=codex\n", agents)
+        copied = Path(re.search(r"WORDPERCH_CODEX_ARCHIVE=(\S+)", agents).group(1))
+        self.assertEqual(self.root / "agents/codex" / self.h["sha"](archive) / self.h["CODEX_ARCHIVE"], copied)
+        self.assertEqual(archive.read_bytes(), copied.read_bytes())
+        self.assertEqual(0o400, copied.stat().st_mode & 0o777)
+        self.assertEqual([(["codex"], ["WORDPERCH_CODEX_ARCHIVE"])], checks)
+        # A missing archive leaves Codex off and says why; the others are unaffected.
+        archive.unlink()
+        plan = self.h["ai_plan"](self.h["ai_config"]())
+        self.assertEqual("Name OpenAI's Codex release archive in ai.json (codex.archive)", plan["problems"]["codex"])
+
+    def test_the_ai_command_takes_only_the_codex_archive_this_source_pins(self):
+        archive = self.root / "vendor/codex.tar.gz"
+        archive.parent.mkdir(exist_ok=True)
+        archive.write_bytes(b"synthetic codex archive stand-in")
+        self.pin_codex(self.root / "source", "0" * 64)
+        with self.assertRaisesRegex(RuntimeError, "not the Codex release archive this source pins"):
+            self.h["write_ai_config"]("codex", codex_archive=str(archive), source=self.root / "source")
+        self.assertFalse((self.root / "ai.json").exists())
+        self.pin_codex(self.root / "source", self.h["sha"](archive))
+        with patch("builtins.print"):
+            self.h["write_ai_config"]("codex", codex_archive=str(archive), source=self.root / "source")
+        saved = json.loads((self.root / "ai.json").read_text())
+        self.assertEqual({"providers": ["codex"], "codex": {"archive": str(archive.resolve())}}, saved)
+        self.assertEqual(0o600, (self.root / "ai.json").stat().st_mode & 0o777)
 
     def test_promotion_lists_only_the_providers_its_build_checked_on_this_host(self):
         program = self.ai_choice()
