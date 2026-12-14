@@ -503,4 +503,6 @@
     <string name="notes_highlights_past_week">⟦Þåšţ ŵééķ ŏñé⟧</string>
     <string name="notes_highlights_past_month">⟦Þåšţ ɱöñţĥ ŏñé⟧</string>
     <string name="notes_highlights_past_year">⟦Þåšţ ýéåŕ ŏñé⟧</string>
+    <string name="notes_place_it">⟦Þļåçé îţ ŏñ⟧</string>
+    <string name="notes_anchored_elsewhere">⟦Åñçĥöŕéđ ţö åñöţĥéŕ éđîţîöñ ŏñé ţŵŏ⟧</string>
 </resources>

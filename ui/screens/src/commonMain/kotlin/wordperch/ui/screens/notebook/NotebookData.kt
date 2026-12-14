@@ -18,6 +18,7 @@ import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Session
 import wordperch.ui.screens.i18n.tr
 import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.notes_anchored_elsewhere
 import wordperch.ui.screens.resources.notes_kind_highlight
 import wordperch.ui.screens.resources.notes_kind_highlights
 import wordperch.ui.screens.resources.notes_kind_note
@@ -113,9 +114,12 @@ internal val DisplayNote.headline: String get() = when {
     category == NoteKind.QUESTION && title.trimEnd().endsWith("?") -> title
     else -> prose.ifBlank { quote?.takeUnless { it.isBlank() } ?: title }
 }
-internal val DisplayNote.location: String? get() = chapter.trim().takeIf {
+internal val DisplayNote.location: String? get() = if (placement == "review") anchoredElsewhere else chapter.trim().takeIf {
     it.isNotEmpty() && '/' !in it && !it.contains(".htm", ignoreCase = true) && !it.endsWith(".md")
 }
+
+/** A note whose passage isn't in the edition the reader reads (#188): it highlights nothing there until placed. */
+internal val anchoredElsewhere: String get() = tr(Res.string.notes_anchored_elsewhere)
 internal val DisplayNote.sourceKey: String get() = bookId ?: "title:$bookTitle"
 
 internal class NotePins(private val store: KeyValueStore, owner: String) {

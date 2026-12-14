@@ -1506,8 +1506,9 @@ internal class Library(
                 }
                 // A replaced file: the reader's notes follow their passages into it, or wait for them to review.
                 NoteCarryOver.carryOver(db, grant.id, id, edition, clock.instant().epochSecond)
-                NoteCarryOver.carryPlaces(db, grant.id, id, edition)
-                ReadingCopy(edition, staged.title, staged.digest, textVersion, staged.layout?.let { layoutName(it) })
+                val carried = NoteCarryOver.carryPlaces(db, grant.id, id, edition)
+                ReadingCopy(edition, staged.title, staged.digest, textVersion, staged.layout?.let { layoutName(it) },
+                    placeNotice = "another_edition".takeIf { carried.lostPlace })
             }
         }.also { copy ->
             // A fresh fetch starts the hour again; reusing the copy leaves its entry as it is, or gone if the check
@@ -2451,11 +2452,22 @@ internal class Library(
         }
     }
 
-    /** The newest prepared edition of a book: the text the reader's apps open. */
-    private fun newestEdition(db: java.sql.Connection, book: String): String? =
-        db.prepareStatement("SELECT id FROM reading_edition WHERE series_id=? ORDER BY rowid DESC LIMIT 1").use {
+    /**
+     * The edition of a book [principal] reads: the one with their latest saved place, since a book can have an
+     * edition in each library (#188), else the newest prepared one.
+     */
+    private fun newestEdition(db: java.sql.Connection, book: String, principal: String? = null): String? {
+        if (principal != null) db.prepareStatement("""
+            SELECT c.edition_id FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
+            WHERE c.principal_id=? AND e.series_id=? ORDER BY c.saved_at DESC LIMIT 1
+        """).use { st ->
+            st.setString(1, principal); st.setString(2, book)
+            st.executeQuery().use { r -> if (r.next()) return r.getString(1) }
+        }
+        return db.prepareStatement("SELECT id FROM reading_edition WHERE series_id=? ORDER BY rowid DESC LIMIT 1").use {
             it.setString(1, book); it.executeQuery().use { r -> if (r.next()) r.getString(1) else null }
         }
+    }
 
     /** Notes on [id] whose passage the book's new file no longer has, each with the closest spot found. */
     suspend fun noteReviews(token: String?, id: String): NoteReviews {
@@ -2464,7 +2476,7 @@ internal class Library(
         return withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db ->
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
-                val edition = newestEdition(db, id) ?: return@use NoteReviews(emptyList())
+                val edition = newestEdition(db, id, grant.id) ?: return@use NoteReviews(emptyList())
                 NoteReviews(NoteCarryOver.reviews(db, grant.id, id, edition))
             }
         }
@@ -2475,7 +2487,7 @@ internal class Library(
         return withContext(Dispatchers.IO) {
             store.transaction { db ->
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
-                val edition = newestEdition(db, NoteCarryOver.bookOf(db, note)) ?: throw ReaderFailure("note_not_found")
+                val edition = newestEdition(db, NoteCarryOver.bookOf(db, note), grant.id) ?: throw ReaderFailure("note_not_found")
                 NoteCarryOver.place(db, grant.id, note, edition, place, clock.instant().epochSecond)
             }
         }
@@ -4627,7 +4639,7 @@ internal class Library(
         fun validate(db: Connection) {
             if (work != null) requireStudyWork(db, work, studyJobTime())
             requireStudyGrant(db, grant.id, provider.profile, scheduled)
-            if (newestEdition(db, book) != edition) throw ReaderFailure("source_changed_reselect")
+            if (newestEdition(db, book, grant.id) != edition) throw ReaderFailure("source_changed_reselect")
             if (studySource(db, grant.id, edition, href) != source) throw ReaderFailure("study_prompt_needs_reading")
         }
         val publication = Publication<StudyPrompt>(edition) { db, result ->

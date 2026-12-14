@@ -137,6 +137,7 @@ import wordperch.ui.screens.i18n.LocalUiLocale
 import wordperch.ui.screens.i18n.number
 import wordperch.ui.screens.i18n.tr
 import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.reader_place_other_edition
 import wordperch.ui.screens.resources.reader_selection_word
 import wordperch.ui.screens.resources.reader_original_highlighted
 import wordperch.ui.screens.resources.common_back
@@ -511,6 +512,8 @@ internal fun TouchReader(model: AppModel, route: Route.Reader) {
     val opened = rememberLoad(route.id, client) {
         try {
             val copy = client.prepare(route.id)
+            // Their place was in another edition of the book, and its words aren't in this one (#188).
+            if (copy.placeNotice == "another_edition") model.notice = tr(Res.string.reader_place_other_edition)
             val detail = runCatching { client.bookDetail(route.id) }.getOrNull()
             TouchBook(copy.editionId, client.manifest(copy.editionId), client.progress(copy.editionId), detail, layout = copy.layout)
         } catch (e: kotlinx.coroutines.CancellationException) {

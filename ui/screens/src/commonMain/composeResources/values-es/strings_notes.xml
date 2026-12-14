@@ -534,4 +534,6 @@
     <string name="notes_highlights_past_week">Última semana</string>
     <string name="notes_highlights_past_month">Último mes</string>
     <string name="notes_highlights_past_year">Último año</string>
+    <string name="notes_place_it">Colocarla</string>
+    <string name="notes_anchored_elsewhere">Anclada a otra edición</string>
 </resources>

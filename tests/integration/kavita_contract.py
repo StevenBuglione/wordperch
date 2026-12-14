@@ -696,7 +696,9 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             old_download = "editions/" + old_edition["editionId"] + "/content"
             preserved, _ = wp.request(old_download, session=cookies["bob"], binary=True)
             assert sha256(preserved).hexdigest() == old_edition["sourceSha256"]
-            wp.request("editions/" + updated["editionId"] + "/progress", session=cookies["bob"], status=204)
+            # Chapter 1 is the same text in the new file, so the place follows its words there (#188).
+            carried, _ = wp.request("editions/" + updated["editionId"] + "/progress", session=cookies["bob"])
+            assert (carried["href"], carried["offset"]) == (old_progress["href"], old_progress["offset"]), carried
             retained, _ = wp.request("editions/" + old_edition["editionId"] + "/progress", session=cookies["bob"])
             assert retained == old_progress
             bob_account = api.call("Account", key=bob_key)

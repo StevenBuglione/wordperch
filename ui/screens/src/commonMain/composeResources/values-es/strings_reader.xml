@@ -451,4 +451,5 @@
     <string name="reader_chapter_brief_minutes_left">%1$d % · %2$d min</string>
     <!-- The selection menu's action that looks up the selected word. -->
     <string name="reader_selection_word">Palabra</string>
+    <string name="reader_place_other_edition">Tu lugar estaba en otra edición.</string>
 </resources>

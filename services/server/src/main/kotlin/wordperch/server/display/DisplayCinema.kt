@@ -57,6 +57,8 @@ internal data class DisplayCinemaNote(
     val href: String? = null,
     val revision: Int? = null,
     val review: wordperch.study.CardReview? = null,
+    /** A reader's note whose passage isn't in the edition they read: "review" (anchored to another edition) or "left". */
+    val placement: String? = null,
 )
 
 @Serializable
@@ -75,6 +77,7 @@ private fun readerNoteCard(n: wordperch.server.library.ReaderNote, bookTitle: St
     bookId = n.bookId,
     href = if (n.placement == null) "${n.href}#${n.start}" else null,
     revision = n.revision,
+    placement = n.placement,
 )
 
 @Serializable

@@ -44,6 +44,7 @@ import wordperch.ui.screens.resources.notes_edit_note
 import wordperch.ui.screens.resources.notes_history
 import wordperch.ui.screens.resources.notes_on_passage
 import wordperch.ui.screens.resources.notes_open_book
+import wordperch.ui.screens.resources.notes_place_it
 import wordperch.ui.screens.resources.notes_pin
 import wordperch.ui.screens.resources.notes_pinned
 import wordperch.ui.screens.resources.notes_pinned_from_ask
@@ -239,6 +240,8 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (open != null) WpButton(stringResource(Res.string.notes_read_passage), open, icon = WpIcons.bookOpen, compact = true)
+                    else if (book != null && n.placement == "review")
+                        WpButton(stringResource(Res.string.notes_place_it), { model.open(Route.PlaceNotes(book, n.bookTitle)) }, icon = WpIcons.notebookPen, compact = true)
                     else if (book != null) WpButton(stringResource(Res.string.notes_open_book), { model.open(Route.Book(book, n.bookTitle)) }, icon = WpIcons.bookOpen, compact = true)
                     if (book != null && model.canAsk) {
                         val question = title.takeIf { it.endsWith("?") && it.length in 2..300 && saved.mode != StudyForm.Card }

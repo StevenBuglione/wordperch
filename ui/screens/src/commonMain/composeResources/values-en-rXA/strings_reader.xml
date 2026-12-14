@@ -436,4 +436,5 @@
     <string name="reader_chapter_brief_under_a_minute">⟦%1$d% · &lt;1 ɱîñ ŏñé⟧</string>
     <string name="reader_chapter_brief_minutes_left">⟦%1$d% · %2$d ɱîñ ŏñ⟧</string>
     <string name="reader_selection_word">⟦Ŵöŕđ ŏ⟧</string>
+    <string name="reader_place_other_edition">⟦Ýöûŕ þļåçé ŵåš îñ åñöţĥéŕ éđîţîöñ. ŏñé ţŵŏ ţĥ⟧</string>
 </resources>

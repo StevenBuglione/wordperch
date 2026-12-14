@@ -12,7 +12,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** When Kavita replaces a book's file, notes follow their passages word for word, and wait for the reader otherwise (F-14). */
+/**
+ * When Kavita replaces a book's file (F-14), or the book has another edition in another library (#188), notes, the
+ * reader's place and their confirmed reading follow their text word for word, and nothing moves on a guess.
+ */
 class NoteCarryOverTest {
     @get:Rule val folder = TemporaryFolder()
     private val kept = "11111111-1111-4111-8111-111111111111"
@@ -110,6 +113,104 @@ class NoteCarryOverTest {
             assertFailsWith<ReaderFailure> { NoteCarryOver.leave(db, "bea", reworded) }
             assertFailsWith<ReaderFailure> { NoteCarryOver.place(db, "ada", reworded, "v2", NotePlace("c1.xhtml", 0, 10_000), 2100) }
             assertFailsWith<ReaderFailure> { NoteCarryOver.place(db, "ada", reworded, "v2", NotePlace("missing.xhtml", 0, 10), 2100) }
+        }
+    }
+
+    // Two editions of one book in two libraries: the second added a preface and reworded the harbour chapter's end.
+    private val arrival = "Arrival\n\nThe ferry left at dawn. Mara counted the gulls on the rail.\n\nThe bell rang twice. Nobody turned."
+    private val harbour = "The Harbour\n\nLamps came on along the quay one by one.\n\nEdda kept the letter folded in her coat."
+    private val harbourNew = "The Harbour\n\nLamps came on along the quay, slowly.\n\nEdda kept the letter in her coat."
+    // Even its first 24 characters changed: no part of "Edda kept the letter folded…" is in the new edition.
+
+    private fun editions(): Store {
+        val root = folder.newFolder().toPath()
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        store.transaction { db ->
+            val source = installSource(db, 1, "https://fixture.test", null)
+            db.createStatement().use {
+                it.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('ada','${source.id}',1,'Ada',X'00',1)")
+                it.addBook("book", "${source.id}", 1)
+                it.execute("INSERT INTO reading_edition VALUES('a','book','hash-a','text-v1')")
+                it.execute("INSERT INTO reading_edition VALUES('b','book','hash-b','text-v1')")
+            }
+            val texts = listOf("a" to listOf("one.xhtml" to arrival, "two.xhtml" to harbour),
+                "b" to listOf("preface.xhtml" to "Preface\n\nThis edition adds a map.", "ch1.xhtml" to arrival, "ch2.xhtml" to harbourNew))
+            for ((e, resources) in texts) for ((href, text) in resources)
+                db.prepareStatement("INSERT INTO reading_resource VALUES(?,?,?,'h')").use { it.setString(1, e); it.setString(2, href); it.setString(3, text); it.executeUpdate() }
+        }
+        return store
+    }
+
+    private fun java.sql.Connection.place(edition: String, href: String, offset: Int, at: Long) = createStatement().use {
+        it.execute("INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision,saved_at,saved_by) VALUES('ada','$edition','$href',$offset,1,$at,'Phone')")
+    }
+
+    private fun java.sql.Connection.confirmed(edition: String) =
+        prepareStatement("SELECT href, start_utf16, end_utf16 FROM confirmed_reading_range WHERE principal_id='ada' AND edition_id=? ORDER BY href, start_utf16").use {
+            it.setString(1, edition); it.executeQuery().use { r -> buildList { while (r.next()) add(Triple(r.getString(1), r.getInt(2), r.getInt(3))) } }
+        }
+
+    @Test
+    fun aPlaceFoundWordForWordOpensThereInTheOtherEdition() {
+        editions().transaction { db ->
+            db.place("a", "one.xhtml", arrival.indexOf("Mara counted"), 1000)
+            val carried = NoteCarryOver.carryPlaces(db, "ada", "book", "b")
+            assertEquals(false, carried.lostPlace)
+            val place = assertNotNull(checkpoint(db, "ada", "b"))
+            assertEquals("ch1.xhtml" to arrival.indexOf("Mara counted"), place.href to place.offset, "found once, in the renamed section")
+        }
+    }
+
+    @Test
+    fun aPlaceWhoseTextChangedOpensAtItsSectionAndSaysSo() {
+        editions().transaction { db ->
+            db.place("a", "two.xhtml", harbour.indexOf("Edda kept"), 1000)
+            val carried = NoteCarryOver.carryPlaces(db, "ada", "book", "b")
+            assertTrue(carried.lostPlace, "the reader is told their place was in another edition")
+            val place = assertNotNull(checkpoint(db, "ada", "b"))
+            assertEquals("ch2.xhtml" to 0, place.href to place.offset, "the start of the section with the same title")
+        }
+        editions().transaction { db ->
+            // A section no longer there by its title: the book's start, and no saved place to guess with.
+            db.createStatement().use { it.execute("UPDATE reading_resource SET text='Chapter Two' || substr(text, 12) WHERE edition_id='b' AND href='ch2.xhtml'") }
+            db.place("a", "two.xhtml", harbour.indexOf("Edda kept"), 1000)
+            assertTrue(NoteCarryOver.carryPlaces(db, "ada", "book", "b").lostPlace)
+            assertNull(checkpoint(db, "ada", "b"))
+        }
+    }
+
+    @Test
+    fun confirmedReadingCarriesOnlyWhereBothEndsAreFound() {
+        editions().transaction { db ->
+            db.place("a", "one.xhtml", 0, 1000)
+            // The whole of Arrival, and the harbour chapter up to its changed end.
+            saveRange(db, "ada", "a", "one.xhtml", arrival, wordperch.reader.ReadRange(0, arrival.length))
+            saveRange(db, "ada", "a", "two.xhtml", harbour, wordperch.reader.ReadRange(0, harbour.length))
+            NoteCarryOver.carryPlaces(db, "ada", "book", "b")
+            assertEquals(listOf(Triple("ch1.xhtml", 0, arrival.length)), db.confirmed("b"), "the reworded chapter isn't read in the new edition")
+            // Reading confirmed later in the other library's edition comes over too, and carrying again adds nothing twice.
+            db.createStatement().use { it.execute("DELETE FROM confirmed_reading_range WHERE edition_id='a' AND href='two.xhtml'") }
+            saveRange(db, "ada", "a", "two.xhtml", harbour, wordperch.reader.ReadRange(0, 11))
+            NoteCarryOver.carryPlaces(db, "ada", "book", "b")
+            NoteCarryOver.carryPlaces(db, "ada", "book", "b")
+            assertEquals(listOf(Triple("ch1.xhtml", 0, arrival.length), Triple("ch2.xhtml", 0, 11)), db.confirmed("b"))
+        }
+    }
+
+    @Test
+    fun aNoteAnchoredToAnotherEditionIsInPlaceAgainOnItsOwn() {
+        editions().transaction { db ->
+            val quote = "Lamps came on along the quay one by one."
+            val start = harbour.indexOf(quote)
+            ReaderNoteStore.insert(db, "ada", "book", "a", ReaderNoteInput("two.xhtml", start, start + quote.length, quote, "lovely", 1, kept), 1000)
+            NoteCarryOver.carryOver(db, "ada", "book", "b", 2000)
+            val anchored = ReaderNoteStore.forBook(db, "ada", "book").single()
+            val edition = db.prepareStatement("SELECT edition_id FROM reader_note WHERE id=?").use { it.setString(1, kept); it.executeQuery().use { r -> r.next(); r.getString(1) } }
+            assertEquals("review" to "a", anchored.placement to edition, "it keeps its own edition and highlights nothing in the other")
+            NoteCarryOver.carryOver(db, "ada", "book", "a", 3000)
+            val back = ReaderNoteStore.forBook(db, "ada", "book").single()
+            assertNull(back.placement, "opening its own edition shows it in place as before")
+            assertEquals(start, back.start)
         }
     }
 }
