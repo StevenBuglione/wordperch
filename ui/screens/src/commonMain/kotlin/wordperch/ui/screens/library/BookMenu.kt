@@ -75,6 +75,7 @@ import wordperch.ui.screens.shortTyping
 @Composable
 internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, onClose: () -> Unit, changed: () -> Unit) {
     val c = wp.colors
+    val screen = wordperch.ui.screens.screenPixels()
     val tv = wp.isTv
     val client = model.client ?: return
     val display = model.session is Session.Display
@@ -282,7 +283,7 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
                                 // Saving a copy is a download; it's gone when the owner turned downloads off.
                                 model.permissions.download -> MenuRow(WpIcons.download, "Keep on this device") {
                                     note = "Saving. You can close this menu."
-                                    model.saveBook(bookId, title) { why -> note = why ?: "Saved. You can read it here without your server." }
+                                    model.saveBook(bookId, title, screen) { why -> note = why ?: "Saved. You can read it here without your server." }
                                 }
                             }
                         }

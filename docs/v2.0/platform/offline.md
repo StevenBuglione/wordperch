@@ -25,7 +25,7 @@ Decision record for [#93](https://github.com/StevenBuglione/wordperch/issues/93)
 
 ### On devices
 
-- **Keep on this device.** This switch is in a book's **Details**, on phones, tablets and the web. It keeps the whole book: its text, chapter markup and place. The book's More menu offers the same action.
+- **Keep on this device.** This switch is in a book's **Details**, on phones, tablets and the web. It keeps the whole book: its text, chapter markup and place. A comic keeps its pages instead, as pictures drawn at the narrowest width that covers the device's window, with its next issue ([comic reading](comic-reading.md)). A scanned PDF can't be kept yet. The book's More menu offers the same action.
   - The owner's download permission governs it as before.
   - Turning it off, removing the book in Settings or the More menu, and Remove downloads all leave a book whose place read on the device hasn't reached the server yet. That book goes once the place is sent.
 - **Kept automatically.** While reading from the server, the reader keeps the current chapter and the next one as a single automatic entry. Opening another book replaces it.
@@ -71,5 +71,5 @@ Decision record for [#93](https://github.com/StevenBuglione/wordperch/issues/93)
   - storage that answers later, as IndexedDB does, still opens a kept book and sends a place read offline on reconnect;
   - removing one book, or all of them with Remove downloads, keeps only books with a place still to send.
 
-  `SavedPlacesTest` covers upgrading devices that kept places before this change.
-- Render scenes `offline-details`, `offline-kept`, `offline-covers`, `offline-library-down`, `offline-settings` and `admin-offline-copies` (phone and tablet; the TV has none of these).
+  `SavedPlacesTest` covers upgrading devices that kept places before this change. `OfflineComicTest` covers comics kept with their pages.
+- Render scenes `offline-details`, `offline-kept`, `offline-covers`, `offline-library-down`, `offline-settings`, `offline-comic` and `admin-offline-copies` (phone and tablet; the TV has none of these).

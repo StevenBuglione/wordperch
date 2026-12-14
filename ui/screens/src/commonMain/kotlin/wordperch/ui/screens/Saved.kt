@@ -18,6 +18,8 @@ import wordperch.client.ReadingMark
 import wordperch.client.SavedBook
 import wordperch.client.SavedEntry
 import wordperch.client.WordPerchClient
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 
 /** Where a device keeps whole files. Phones and tablets use their app folder; the browser keeps them in IndexedDB. */
 interface FileStore {
@@ -82,6 +84,14 @@ class SavedBooks(private val store: KeyValueStore, private val files: FileStore)
     fun book(bookId: String): SavedBook? = open[bookId] ?: files.read("book-$bookId")
         ?.let { runCatching { json.decodeFromString(SavedBook.serializer(), it) }.getOrNull() }?.also { open[bookId] = it }
 
+    /** Page [page] (from 1) of a comic kept here, as the picture the server drew at the device's width. */
+    @OptIn(ExperimentalEncodingApi::class)
+    suspend fun page(bookId: String, page: Int): ByteArray? = (files.read(pageFile(bookId, page)) ?: files.load(pageFile(bookId, page)))
+        ?.let { runCatching { Base64.decode(it) }.getOrNull() }
+
+    private fun pageFile(bookId: String, page: Int) = "page-$bookId-$page"
+    private fun deletePages(bookId: String, count: Int) { for (n in 1..count) files.delete(pageFile(bookId, n)) }
+
     /** A block's text from a saved copy of [edition], without asking the server. */
     fun text(edition: String, blockId: String): String? =
         entries.firstOrNull { it.editionId == edition }?.let { book(it.bookId) }?.texts?.get(blockId)
@@ -104,11 +114,16 @@ class SavedBooks(private val store: KeyValueStore, private val files: FileStore)
             val book = open(entry.bookId) ?: continue
             val mine = book.place ?: continue
             val theirs = runCatching { client.progress(book.editionId) }.getOrElse { if (it is CancellationException) throw it; return sent }
-            val expected = placeToSend(mine, theirs, book.manifest)
+            val expected = placeToSend(mine, theirs, book.manifest, book.pages)
             if (expected == null) { place(book.bookId, theirs ?: mine, unsent = false); continue }
             when (val result = runCatching { client.saveProgress(book.editionId, readerId, mine.href, mine.offset, expected, device) }
                 .getOrElse { if (it is CancellationException) throw it; return sent }) {
-                is wordperch.client.SaveResult.Saved -> { place(book.bookId, result.checkpoint, unsent = false); sent++ }
+                is wordperch.client.SaveResult.Saved -> {
+                    place(book.bookId, result.checkpoint, unsent = false); sent++
+                    // A comic read to its last page without the server is a finished issue once the place is in (#125).
+                    if (book.layout == "comic" && mine.href == book.pages?.pages?.lastOrNull()?.href)
+                        runCatching { client.completeChapter(book.editionId, mine.href, "page") }.onFailure { if (it is CancellationException) throw it }
+                }
                 // Moved again while this was on its way: the next round decides again.
                 is wordperch.client.SaveResult.Moved -> Unit
             }
@@ -172,18 +187,21 @@ class SavedBooks(private val store: KeyValueStore, private val files: FileStore)
         keep(entries.filterNot { it.automatic || it.bookId == bookId } + SavedEntry(bookId, title, book.author, edition, text.length.toLong(), now, automatic = true))
     }
 
-    /** Fetches the reading copy and every block, then keeps them. Returns a reason when it couldn't. */
-    suspend fun save(client: WordPerchClient, bookId: String, title: String, author: String?, now: Long): String? {
+    /**
+     * Fetches the reading copy and every block, then keeps them. A comic's pages are kept as pictures drawn for a
+     * screen [screenPixels] wide. Returns a reason when it couldn't.
+     */
+    suspend fun save(client: WordPerchClient, bookId: String, title: String, author: String?, now: Long, screenPixels: Float = 1080f): String? {
         if (saving.containsKey(bookId)) return null
         saving[bookId] = 0f
         return try {
             val copy = client.prepare(bookId)
             // A scan is only its drawn pages, which aren't kept on the device (#124).
             if (copy.layout == "pdf-scan") return "A scanned PDF can't be saved for offline reading yet. Open it while connected to your server."
-            if (copy.layout == "comic") return "A comic can't be saved for offline reading yet. Open it while connected to your server."
             val manifest = client.manifest(copy.editionId)
             val detail = runCatching { client.bookDetail(bookId) }.getOrNull()
             val place = runCatching { client.progress(copy.editionId) }.getOrNull()
+            if (copy.layout == "comic") return saveComic(client, bookId, title, author ?: detail?.book?.author, copy.editionId, manifest, place, detail, now, screenPixels)
             val total = manifest.blocks.size.coerceAtLeast(1)
             var done = 0
             val gate = Semaphore(6)
@@ -217,12 +235,56 @@ class SavedBooks(private val store: KeyValueStore, private val files: FileStore)
     }
 
     /**
+     * Keeps a comic: each page drawn at the width that covers this device's screen, beside the book, and the next
+     * issue as it stands, so the end of the issue still offers it. Nothing is kept unless every page is.
+     */
+    @OptIn(ExperimentalEncodingApi::class)
+    private suspend fun saveComic(client: WordPerchClient, bookId: String, title: String, author: String?, edition: String,
+        manifest: wordperch.client.ReadingManifest, place: Checkpoint?, detail: wordperch.client.DisplayBookDetail?, now: Long, screenPixels: Float): String? {
+        val layout = client.pdfLayout(edition)
+        val width = wordperch.ui.screens.reader.pageWidth(layout.widths, screenPixels)
+        val next = runCatching { client.nextIssue(bookId).book }.getOrNull()
+        val count = layout.pages.size
+        val before = entries.firstOrNull { it.bookId == bookId }?.pages ?: 0
+        var done = 0
+        var pageBytes = 0L
+        val gate = Semaphore(4)
+        val kept = runCatching {
+            coroutineScope {
+                (1..count).map { n ->
+                    async {
+                        gate.withPermit {
+                            val text = Base64.encode(client.pdfPage(edition, n, width) ?: error("page $n"))
+                            if (!files.store(pageFile(bookId, n), text)) return@withPermit false
+                            pageBytes += text.length; done++; saving[bookId] = done / count.toFloat()
+                            true
+                        }
+                    }
+                }.awaitAll().all { it }
+            }
+        }.getOrElse { if (it is CancellationException) { deletePages(bookId, count); throw it }; null }
+        if (kept != true) {
+            if (before == 0) deletePages(bookId, count)
+            return if (kept == false) "This device has no room for it. Remove a saved book and try again."
+            else "It couldn't be saved. Check the connection to your server and try again."
+        }
+        val book = SavedBook(bookId, title, author, edition, manifest, emptyMap(), now, place, detail, layout = "comic",
+            pages = layout, pageWidth = width, next = next)
+        val text = json.encodeToString(SavedBook.serializer(), book)
+        if (!files.store("book-$bookId", text)) { deletePages(bookId, count); return "This device has no room for it. Remove a saved book and try again." }
+        open[bookId] = book
+        keep(entries.filterNot { it.bookId == bookId } + SavedEntry(bookId, title, author, edition, text.length + pageBytes, now, pages = count))
+        return null
+    }
+
+    /**
      * Removes a kept book, unless a place read here hasn't reached the server yet: that book stays until the place is
      * sent, and this returns false.
      */
     fun remove(bookId: String): Boolean {
         if (entries.any { it.bookId == bookId && it.placeUnsent }) return false
         files.delete("book-$bookId")
+        deletePages(bookId, entries.firstOrNull { it.bookId == bookId }?.pages ?: 0)
         open.remove(bookId)
         if (keptChapters?.first == bookId) keptChapters = null
         keep(entries.filterNot { it.bookId == bookId })
@@ -235,12 +297,17 @@ class SavedBooks(private val store: KeyValueStore, private val files: FileStore)
      */
     fun removeAll(): Int {
         val waiting = entries.filter { it.placeUnsent }
-        for (e in entries) if (!e.placeUnsent) { files.delete("book-${e.bookId}"); open.remove(e.bookId) }
+        for (e in entries) if (!e.placeUnsent) { files.delete("book-${e.bookId}"); deletePages(e.bookId, e.pages); open.remove(e.bookId) }
         keptChapters = null
         keep(waiting)
         return waiting.size
     }
 }
+
+/** The width of this device's window in pixels: what a comic kept here is drawn for (#125). */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@androidx.compose.runtime.Composable
+internal fun screenPixels(): Float = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toFloat().takeIf { it > 0f } ?: 1080f
 
 /** "1.2 MB", "340 KB". */
 internal fun sizeLabel(bytes: Long): String = when {
@@ -253,10 +320,13 @@ internal fun sizeLabel(bytes: Long): String = when {
  * moved the book since ([theirs] is the revision this device last saw), or when [mine] is further in the book.
  * Null when another device has read further; that place stays.
  */
-internal fun placeToSend(mine: Checkpoint, theirs: Checkpoint?, manifest: wordperch.client.ReadingManifest): Int? {
+internal fun placeToSend(mine: Checkpoint, theirs: Checkpoint?, manifest: wordperch.client.ReadingManifest,
+    pages: wordperch.client.PdfLayout? = null): Int? {
     if (theirs == null) return 0
     if (theirs.revision == mine.revision) return theirs.revision
     fun order(cp: Checkpoint): Int {
+        // A comic's place is a page, with no text to order it by (#125).
+        if (pages != null) return pages.pages.indexOfFirst { it.href == cp.href }
         val blocks = manifest.blocks
         val inside = blocks.indexOfFirst { it.href == cp.href && cp.offset >= it.start && cp.offset < it.end }
         if (inside >= 0) return inside

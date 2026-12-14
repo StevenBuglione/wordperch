@@ -893,10 +893,13 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     /** A client for [server] that reads saved books from this device before asking the server. */
     private fun clientFor(server: String): WordPerchClient = platform.client(server, cookies).also { it.savedText = saved::text; it.savedMarkup = saved::markup }
 
-    /** Saves a book on this device in the background; [done] gets null when it's saved, or the reason it isn't. */
-    fun saveBook(bookId: String, title: String, done: (String?) -> Unit = {}) {
+    /**
+     * Saves a book on this device in the background; [done] gets null when it's saved, or the reason it isn't.
+     * A comic's pages are kept drawn for a screen [screenPixels] wide.
+     */
+    fun saveBook(bookId: String, title: String, screenPixels: Float = 1080f, done: (String?) -> Unit = {}) {
         val c = client ?: return done("Connect to your server to save a book.")
-        scope.launch { done(saved.save(c, bookId, title, null, kotlin.time.Clock.System.now().epochSeconds)) }
+        scope.launch { done(saved.save(c, bookId, title, null, kotlin.time.Clock.System.now().epochSeconds, screenPixels)) }
     }
 
     /**

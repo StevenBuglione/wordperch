@@ -108,7 +108,9 @@ internal fun clampPan(pan: Float, content: Float, view: Float): Float {
 }
 
 /** Pages drawn for one book, kept for a while so turning back is instant. */
-internal class PageImages(private val client: WordPerchClient, private val edition: String, private val display: Boolean, private val limit: Int = 12) {
+internal class PageImages(private val client: WordPerchClient, private val edition: String, private val display: Boolean, private val limit: Int = 12,
+    /** Pages kept on this device, read before asking the server (a comic kept for offline reading, #125). */
+    private val kept: (suspend (Int) -> ByteArray?)? = null) {
     private val images = LinkedHashMap<Pair<Int, Int>, ImageBitmap>()
 
     /** Any width of [page] already here, the widest first, to show while a sharper one loads. */
@@ -117,7 +119,8 @@ internal class PageImages(private val client: WordPerchClient, private val editi
     @OptIn(ExperimentalResourceApi::class)
     suspend fun get(page: Int, width: Int): ImageBitmap? {
         images[page to width]?.let { return it }
-        val image = runCatching { client.pdfPage(edition, page, width, display)?.decodeToImageBitmap() }.getOrNull() ?: return null
+        val image = runCatching { kept?.invoke(page)?.decodeToImageBitmap() }.getOrNull()
+            ?: runCatching { client.pdfPage(edition, page, width, display)?.decodeToImageBitmap() }.getOrNull() ?: return null
         images[page to width] = image
         while (images.size > limit) images.remove(images.keys.first())
         return image

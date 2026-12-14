@@ -582,6 +582,13 @@ sealed class ViewNode {
     val markup: Map<String, List<ReadingMark>> = emptyMap(),
     /** The place was read on this device while the server couldn't be reached, and hasn't been sent yet. */
     val placeUnsent: Boolean = false,
+    /** As [ReadingCopy.layout]: "comic" for a comic, whose pages are kept as pictures beside the book. */
+    val layout: String? = null,
+    /** A comic's pages, and the width in pixels they were kept at, the device's own (#125). */
+    val pages: PdfLayout? = null,
+    val pageWidth: Int? = null,
+    /** The comic's next issue when it was kept, so the end of the issue still offers it without the server. */
+    val next: ShelfBook? = null,
 )
 /** One line of what this device keeps: enough to list it without reading the whole book. */
 @Serializable data class SavedEntry(
@@ -590,6 +597,8 @@ sealed class ViewNode {
     val placeUnsent: Boolean = false,
     /** Kept automatically as the book being read: its current and next chapter only, replaced by the next book opened (#93). */
     val automatic: Boolean = false,
+    /** How many page pictures are kept beside a comic, so they go with it. */
+    val pages: Int = 0,
 )
 
 /** Something the plain text doesn't show: a heading, emphasis, a note with its words, or a picture (start == end). */

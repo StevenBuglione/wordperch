@@ -541,13 +541,14 @@ private fun KeepOnDevice(model: AppModel, id: String, title: String) {
         kept -> "Available offline. Uses ${sizeLabel(entry?.bytes ?: 0)} here."
         else -> "Read it here without your server."
     }
+    val screen = wordperch.ui.screens.screenPixels()
     Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         wordperch.ui.kit.WpSettingsRow("Keep on this device", wordperch.ui.kit.SettingTrailing.Switch(kept || saving != null),
             description = description, onClick = {
                 when {
                     saving != null -> Unit
                     kept -> note = if (saved.remove(id)) "Removed from this device. It's still on your server." else unsentPlace
-                    else -> { note = null; model.saveBook(id, title) { why -> note = why } }
+                    else -> { note = null; model.saveBook(id, title, screen) { why -> note = why } }
                 }
             })
         note?.let { WpText(it, 13f, wp.colors.text3, lineHeight = 18f / 13f) }

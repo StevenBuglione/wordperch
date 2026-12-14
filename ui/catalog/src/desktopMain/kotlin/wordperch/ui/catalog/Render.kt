@@ -266,6 +266,8 @@ private val shots = listOf(
     Shot("offline-kept", clicks = listOf("Details")) { it.open(Route.Book("75", "Dune")) },
     Shot("offline-covers") { it.tab("library") },
     Shot("offline-library-down"),
+    // A comic kept on this device opens while the server can't give it: pages, place and next issue from the device (#125).
+    Shot("offline-comic") { it.open(Route.Reader("75", "Sky Harbor #1")) },
     Shot("offline-settings") { it.tour = "settings:Library and server" },
     Shot("admin-offline-copies") { it.reset(wordperch.ui.screens.Route.Admin("settings")) },
     // Lending a book to another reader in the household (#100): a borrowed book, the lender's Lend page, the
@@ -571,7 +573,7 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "plugin-ui-book" -> device == Device.TV
     "plugin-ui-book-tv" -> device != Device.TV
     // A TV keeps no books of its own, so it has no toggle, mark or downloads (#93); it does say when the library is down.
-    "offline-details", "offline-kept", "offline-covers", "offline-settings" -> device == Device.TV
+    "offline-details", "offline-kept", "offline-covers", "offline-settings", "offline-comic" -> device == Device.TV
     // The admin is a browser's; a TV reads the list in Settings.
     "jobs-admin", "keys-admin", "keys-admin-made", "api-keys", "api-keys-made", "api-keys-list" -> device == Device.TV
     else -> false
@@ -672,7 +674,20 @@ internal class FakePlatform(override val device: Device, private val server: Fak
         it.put("welcomed", "1")
         if (preview in largeTextPreviews || preview == "talk-still") it.put("a11y.motion", "on")
         // Books kept on this device (#93): three the reader kept, and the one being read, kept automatically.
-        if (preview.startsWith("offline-") && preview != "offline-details") {
+        if (preview == "offline-comic") {
+            // Sky Harbor #1 kept whole, its pages drawn for this screen, read to page 2 without the server.
+            val layout = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(wordperch.client.PdfLayout.serializer(), FixtureComic.layout("sky"))
+            val width = 1440
+            val book = wordperch.client.SavedBook("75", "Sky Harbor #1", "WordPerch Fixtures", "e75",
+                wordperch.client.ReadingManifest("e75", "x", "wp-comic-1", emptyList()), emptyMap(), 1765700000,
+                wordperch.client.Checkpoint("comic-page-0002", 0, 1), layout = "comic", pages = layout, pageWidth = width,
+                next = wordperch.client.ShelfBook("76", "Sky Harbor #2", "Comics"))
+            it.put("file.book-75", kotlinx.serialization.json.Json.encodeToString(wordperch.client.SavedBook.serializer(), book))
+            for (n in 1..layout.pages.size) it.put("file.page-75-$n", java.util.Base64.getEncoder().encodeToString(FixtureComic.page("sky", n, width)))
+            it.put("saved.placesListed", "1")
+            it.put("saved.books", kotlinx.serialization.json.Json.encodeToString(listOf(
+                wordperch.client.SavedEntry("75", "Sky Harbor #1", "WordPerch Fixtures", "e75", 3_100_000, 1765700000, pages = layout.pages.size))))
+        } else if (preview.startsWith("offline-") && preview != "offline-details") {
             fun kept(id: String, title: String, author: String, bytes: Long, automatic: Boolean = false, unsent: Boolean = false) =
                 wordperch.client.SavedEntry(id, title, author, "ed-$id", bytes, 1765700000, placeUnsent = unsent, automatic = automatic)
             it.put("saved.placesListed", "1")

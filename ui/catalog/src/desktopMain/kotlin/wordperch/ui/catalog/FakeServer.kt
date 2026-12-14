@@ -1237,6 +1237,9 @@ class FakeServer(
             // Search has its own route: the best match on top, the rest below, from the same fixture books.
             path.endsWith("/search") -> ok(search(tv, request.url.parameters["query"].orEmpty()))
             longShelf && (path.endsWith("/api/v2/books") || path.endsWith("/api/v2/display/books")) -> ok(longShelfPage(request.url.parameters["cursor"]))
+            // The kept comic's server can't give it (#125): it opens from the device or not at all.
+            offlineFixture == "offline-comic" && ("/editions/" in path || path.endsWith("/prepare") || path.endsWith("/next-issue")) ->
+                respond("""{"code":"library_unavailable"}""", HttpStatusCode.ServiceUnavailable, type)
             path.endsWith("/api/v2/books") || path.endsWith("/api/v2/display/books") -> ok(buildJsonObject {
                 put("libraries", JsonArray(listOf(JsonPrimitive("Books"))))
                 put("books", JsonArray(fixture.books.map {

@@ -371,7 +371,7 @@ internal fun TouchReader(model: AppModel, route: Route.Reader) {
         } catch (e: Throwable) {
             // Without the server, a book saved on this device opens from its own copy, at the place last read here.
             val saved = model.saved.open(route.id) ?: throw e
-            TouchBook(saved.editionId, saved.manifest, saved.place, saved.detail, offline = true)
+            TouchBook(saved.editionId, saved.manifest, saved.place, saved.detail, offline = true, layout = saved.layout)
         }
     }
     val look = remember(route.id) { ReaderLook(model.platform.store, route.id) }

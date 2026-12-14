@@ -43,7 +43,7 @@ Pages use the PDF routes: `GET /api/v2/editions/{edition}/pages` for the layout 
 | Progress | The first page on screen is saved as the checkpoint once it has stayed a moment, so other devices open there. The percentage is the page's place in the issue. |
 | Completion | The issue is one chapter. Reaching the end saves the last page as the place and completes the issue as a chapter (`page` on touch devices, `tv` on a TV). The server refuses unless the request names the last page and the saved place is on it. |
 | Next issue | After the last page comes the end of the issue. `GET /api/v2/books/{id}/next-issue` (and its `display` twin) gives the next book in the library's series order. When the library keeps the book on its own, it uses the series and number ComicInfo gives, and finds the next number among books in that series or titled after it ("Series #2", "Series 002"). **Read next issue** opens it; with none, the screen says it's the last issue in the library. |
-| Offline | A comic can't be saved for offline reading yet; saving it says so. While the library is down, a comic the reader opened before still opens as pages from the server's kept original, as [offline reading](offline.md) describes. |
+| Offline | **Keep on this device** keeps a comic whole on a phone, tablet or browser: its layout, every page drawn at the narrowest width that covers the device's window, its place and the next issue as it stood. A comic is kept whole or not at all. Without the server it opens from those; the page read is kept and sent on reconnect, ordered by page against other devices' places, and an issue read to its last page is completed then. A TV keeps nothing. While the library is down, a comic the reader opened before still opens as pages from the server's kept original, as [offline reading](offline.md) describes. |
 
 ## Render scenes
 
@@ -56,10 +56,11 @@ Pages use the PDF routes: `GET /api/v2/editions/{edition}/pages` for the layout 
 - `sky-harbor-2.cb7`: four pages.
 - `lantern-alley-1.cbr`: a five-page manga, right to left, with a spread on page 3, in a folder.
 
+`OfflineComicTest` (shared UI) keeps a comic at the device's width, keeps nothing when a page fails or the device is full, removes the pictures with the book, and sends a place read offline, completing the issue when it is the last page. The `offline-comic` scene (phone, tablet, phone landscape and the web) opens a kept comic while the server refuses all of it.
+
 `ComicTest` (server) reads each through its library and through a library's prepare flow, and checks pages, completion, bookmarks, downloads and the next issue. `ComicTest` (reader) checks screens, turning and what a series keeps.
 
 ## Not yet
 
-- Saving comics for offline reading.
 - RAR 5 archives: junrar reads RAR up to version 4.
 - Reading a run of issues as one continuous scroll.

@@ -149,18 +149,17 @@ internal class ComicPrefs(private val store: KeyValueStore, key: String, fileDir
 internal val comicLayouts = setOf("single", "two", "scroll")
 
 /** Saves a page as the reader's place, and saves over a place another device saved since. */
-private class ComicPlace(private val model: AppModel, private val client: WordPerchClient, private val edition: String, var revision: Int) {
+private class ComicPlace(private val model: AppModel, private val client: WordPerchClient, private val bookId: String, private val edition: String, var revision: Int) {
     suspend fun save(href: String) {
-        val reader = (model.session as? Session.Reader)?.profile?.id ?: return
+        // A comic kept on this device keeps the place too, marked unsent until the server takes it (#93).
+        val keep = model.saved.holds(bookId)
+        val reader = (model.session as? Session.Reader)?.profile?.id
+            ?: return run { if (keep) model.saved.place(bookId, Checkpoint(href, 0, revision), unsent = true) }
         suspend fun once() = runCatching { client.saveProgress(edition, reader, href, 0, revision, model.platform.deviceName) }.getOrNull()
-        when (val result = once()) {
-            is SaveResult.Saved -> revision = result.checkpoint.revision
-            is SaveResult.Moved -> {
-                revision = result.current?.revision ?: revision
-                (once() as? SaveResult.Saved)?.let { revision = it.checkpoint.revision }
-            }
-            null -> Unit
-        }
+        var result = once()
+        if (result is SaveResult.Moved) { revision = result.current?.revision ?: revision; result = once() }
+        if (result is SaveResult.Saved) revision = result.checkpoint.revision
+        if (keep) model.saved.place(bookId, (result as? SaveResult.Saved)?.checkpoint ?: Checkpoint(href, 0, revision), unsent = result == null)
     }
 }
 
@@ -168,7 +167,8 @@ private class ComicPlace(private val model: AppModel, private val client: WordPe
 @OptIn(FlowPreview::class)
 @Composable
 internal fun ComicReader(model: AppModel, client: WordPerchClient, bookId: String, edition: String, title: String, checkpoint: Checkpoint?, look: ReaderLook) {
-    val loaded = rememberLoad(edition, client) { client.pdfLayout(edition) }
+    // A comic kept on this device has its pages' layout with it, so it opens without the server.
+    val loaded = rememberLoad(edition, client) { model.saved.open(bookId)?.takeIf { it.editionId == edition }?.pages ?: client.pdfLayout(edition) }
     val safe = LocalSafeInsets.current ?: WindowInsets.safeDrawing
     Box(Modifier.fillMaxSize().background(wp.colors.canvas).windowInsetsPadding(safe)) {
         when (val st = loaded.state) {
@@ -190,16 +190,21 @@ internal fun ComicReader(model: AppModel, client: WordPerchClient, bookId: Strin
 private fun ComicPages(model: AppModel, client: WordPerchClient, bookId: String, edition: String, title: String, checkpoint: Checkpoint?,
     look: ReaderLook, layout: PdfLayout) {
     val prefs = remember(layout, bookId) { ComicPrefs(look.deviceStore, comicKey(layout, bookId), layout.direction) }
-    val images = remember(edition) { PageImages(client, edition, display = false) }
+    val images = remember(edition) {
+        PageImages(client, edition, display = false, kept = { n -> model.saved.book(bookId)?.takeIf { it.editionId == edition }?.let { model.saved.page(bookId, n) } })
+    }
     val marks = remember(edition) { PageMarks(client, edition, display = false, text = false) }
     LaunchedEffect(bookId, edition) { marks.load(bookId) }
     var next by remember(bookId) { mutableStateOf<ShelfBook?>(null) }
     // What reading on skips: "Issue 4 isn't in your library" (#136).
     var skipped by remember(bookId) { mutableStateOf<String?>(null) }
     LaunchedEffect(bookId) {
-        runCatching { client.nextIssue(bookId) }.getOrNull()?.let { next = it.book; skipped = SeriesVolumes.skippedText(it.skipped, "Issue") }
+        runCatching { client.nextIssue(bookId) }
+            .onSuccess { next = it.book; skipped = SeriesVolumes.skippedText(it.skipped, "Issue") }
+            // Without the server, the next issue as it stood when the comic was kept here.
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; next = model.saved.book(bookId)?.next }
     }
-    val place = remember(edition) { ComicPlace(model, client, edition, checkpoint?.revision ?: 0) }
+    val place = remember(edition) { ComicPlace(model, client, bookId, edition, checkpoint?.revision ?: 0) }
     // The page the reader is on, which outlasts a change of layout; and whether they have reached the end.
     var page by remember(edition) { mutableIntStateOf(layout.pages.indexOfFirst { it.href == checkpoint?.href }.coerceAtLeast(0)) }
     var atEnd by remember(edition) { mutableStateOf(false) }
