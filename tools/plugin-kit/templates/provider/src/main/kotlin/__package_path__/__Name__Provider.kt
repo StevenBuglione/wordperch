@@ -6,6 +6,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import wordperch.plugin.api.AccountModel
+import wordperch.plugin.api.Branding
 import wordperch.plugin.api.Citation
 import wordperch.plugin.api.Destination
 import wordperch.plugin.api.Disclosure
@@ -13,6 +14,9 @@ import wordperch.plugin.api.Draft
 import wordperch.plugin.api.Execution
 import wordperch.plugin.api.Grounding
 import wordperch.plugin.api.IntelligenceProvider
+import wordperch.plugin.api.ModelDiscovery
+import wordperch.plugin.api.ModelInfo
+import wordperch.plugin.api.ModelSource
 import wordperch.plugin.api.ProviderDeclaration
 import wordperch.plugin.api.ProviderFailure
 import wordperch.plugin.api.ProviderProblem
@@ -30,6 +34,9 @@ import kotlin.coroutines.cancellation.CancellationException
  */
 class __Name__Provider(private val model: __Name__Model) : IntelligenceProvider {
     override val declaration = DECLARATION
+
+    /** The one model this provider runs, by the name core passes back as [TaskRequest.model]. */
+    override suspend fun models(reader: String) = listOf(ModelInfo(model.name, model.name.take(60)))
 
     override suspend fun run(request: TaskRequest): TaskResult {
         // Refuse anything undeclared before calling the model, so nothing is sent and nothing is charged.
@@ -87,6 +94,10 @@ class __Name__Provider(private val model: __Name__Model) : IntelligenceProvider 
                 dataHandling = "Passages stay on your server.",
                 licensing = "Under the plugin's own terms.",
             ),
+            // Core draws the badge in its own style from these letters; a local provider has no site of its own.
+            branding = Branding(monogram = "__monogram__"),
+            // The one model the owner configured. A provider whose readers choose from a list declares DECLARED or ACCOUNT.
+            models = ModelDiscovery(ModelSource.CONFIGURED),
         )
     }
 }

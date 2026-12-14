@@ -3,13 +3,14 @@ package wordperch.plugin.api
 /**
  * Speech, transcription and image description providers (#71): each modality has its own small interface, request and
  * result, so a provider for one never receives another's input. These are slots for Listen's voice providers (#104) and
- * figure descriptions (#72). Their shape may still change before those land, so using them needs an opt-in.
+ * figure descriptions (#72), and live voice conversations ([RealtimeVoiceProvider], #170, #202). Their shape may still
+ * change before those land, so using them needs an opt-in.
  *
  * Core keeps what it keeps for text: it decides who may ask and from where, checks consent and spend bounds, runs one
  * request per reader and provider, writes the receipt and falls back to the device's own voices. A book's images and
  * audio leave the server only in a request built from the reader's own [ReaderChoice] of that modality.
  */
-@RequiresOptIn("Speech, transcription and image description providers may change before #104 and #72 settle them.")
+@RequiresOptIn("Speech, transcription, image description and live voice providers may change before #104, #72 and #59 settle them.")
 @Retention(AnnotationRetention.BINARY)
 @Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY, AnnotationTarget.TYPEALIAS)
 annotation class ExperimentalModalities
@@ -29,6 +30,9 @@ interface ModalityProvider {
     /** Declares exactly one task from [TaskCapability.MODALITY_TASKS], with its exact modalities. */
     val declaration: ProviderDeclaration
     val accounts: ReaderAccounts? get() = null
+
+    /** The models [reader] may choose, as [IntelligenceProvider.models] lists them (#202). */
+    suspend fun models(reader: String): List<ModelInfo> = declaration.models?.models.orEmpty()
 }
 
 /** One voice a [SpeechProvider] offers. */
@@ -133,4 +137,84 @@ class ImageRequest(
 @ExperimentalModalities
 class ImageDescription(val description: String, val citations: List<Citation>, val usage: Usage = Usage()) {
     override fun toString() = "ImageDescription"
+}
+
+/**
+ * A live spoken conversation about one passage (#170, #202): the conversation task, voice both ways. The reader's speech
+ * reaches the provider only after they start talking, through core, which keeps no audio and records only the session's
+ * start, end and usage. Any action the provider proposes goes through core's [ActionGate].
+ */
+@ExperimentalModalities
+interface RealtimeVoiceProvider : ModalityProvider {
+    /**
+     * Opens one conversation. [events] receives, in order, what was heard and answered, the answer's audio, any action
+     * it proposes, and one [VoiceEvent.Ended] last. Cancelling the calling coroutine while it opens closes the upstream.
+     * Throws [ProviderFailure]: [ProviderProblem.UNSUPPORTED], with nothing opened, for a language, model or action the
+     * provider doesn't declare.
+     */
+    suspend fun open(request: VoiceRequest, events: (VoiceEvent) -> Unit): VoiceSession
+}
+
+/** What a [RealtimeVoiceProvider] hears and plays: 16-bit signed little-endian PCM, mono, at [SAMPLE_RATE]. */
+@ExperimentalModalities
+object VoiceAudio {
+    const val SAMPLE_RATE = 24_000
+}
+
+@ExperimentalModalities
+class VoiceRequest(
+    val reader: String,
+    /** The passage the conversation is about, fenced and approved by core. The only text from the book it gets. */
+    val passage: String,
+    val choice: ReaderChoice,
+    val language: String = "en",
+    /** The model core resolved from [IntelligenceProvider.models], or null for the provider's default. */
+    val model: String? = null,
+    /** The actions core offers in this session, each one the declaration lists. Empty offers none. */
+    val actions: List<String> = emptyList(),
+    val maxCost: Long? = null,
+) {
+    init { require(passage.isNotEmpty() && choice.modality == Modality.VOICE && (maxCost == null || maxCost > 0)) }
+    override fun toString() = "VoiceRequest(${choice.surface})"
+}
+
+/** One open conversation. Its calls may come from any thread, but never two at once. */
+@ExperimentalModalities
+interface VoiceSession {
+    /** More of the reader's speech, in [VoiceAudio]'s format. */
+    suspend fun audio(pcm: ByteArray)
+    /** A line the reader typed instead of speaking. */
+    suspend fun text(words: String)
+    /** Ends the conversation and closes the upstream, then delivers [VoiceEvent.Ended]. A second call does nothing. */
+    suspend fun end(): Usage
+}
+
+@ExperimentalModalities
+sealed interface VoiceEvent {
+    /**
+     * What the reader said. Pieces arrive with [final] false; the final one carries the whole line. [turn] names the
+     * reader's turn, the same for its pieces and unique in the session.
+     */
+    class Heard(val text: String, val final: Boolean, val turn: String) : VoiceEvent {
+        override fun toString() = "Heard($turn, final=$final)"
+    }
+
+    /** What the voice is saying, in pieces, then whole when [final]. */
+    class Answer(val text: String, val final: Boolean) : VoiceEvent {
+        override fun toString() = "Answer(final=$final)"
+    }
+
+    class Audio(val pcm: ByteArray) : VoiceEvent {
+        override fun toString() = "Audio(${pcm.size} bytes)"
+    }
+
+    /** An action the provider asks core to take for the reader. Core takes it only if [ActionGate] admits it. */
+    class Proposed(val action: ProposedAction) : VoiceEvent {
+        override fun toString() = "Proposed(${action.action})"
+    }
+
+    /** The conversation ended, always last. [problem] is null when it ended as asked, such as by [VoiceSession.end]. */
+    class Ended(val problem: ProviderProblem? = null) : VoiceEvent {
+        override fun toString() = "Ended($problem)"
+    }
 }

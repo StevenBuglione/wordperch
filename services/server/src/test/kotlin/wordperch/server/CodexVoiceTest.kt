@@ -21,6 +21,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
+import wordperch.plugin.api.ActionCapability
+import wordperch.plugin.api.ProviderDeclaration
+import wordperch.plugin.api.TaskCapability
 import wordperch.server.admin.ServerSettings
 import wordperch.server.admin.ServerSettingsChange
 import wordperch.server.http.readerCookie
@@ -44,12 +47,12 @@ class CodexVoiceTest {
     /** Where the test engine serves the app, for the apps' own client. */
     private val app = "http://localhost"
 
-    private class Bench(val f: IntelligenceFixture) : AutoCloseable {
+    private class Bench(val f: IntelligenceFixture, declaration: ProviderDeclaration = CodexProvider.VOICE_DECLARATION) : AutoCloseable {
         val codex = CodexStandIn()
         val vault = CredentialVault(f.store, { f.library.vaultKey })
         val provider = CodexProvider({ codex.containers }, vault)
         val route = AccountRoutes.codex(provider) { ServerSettings.codexOperator(f.store) }
-        val voice = CodexVoice(provider, { ServerSettings.codexVoice(f.store) }, { ServerSettings.codexOperator(f.store) })
+        val voice = CodexVoice(provider, { ServerSettings.codexVoice(f.store) }, { ServerSettings.codexOperator(f.store) }, declaration)
 
         init { f.library.accounts = AccountRoutes(listOf(route), voice = voice) }
 
@@ -66,10 +69,12 @@ class CodexVoiceTest {
         override fun close() = codex.close()
     }
 
-    private fun scenario(test: suspend ApplicationTestBuilder.(Bench) -> Unit) = testApplication {
-        val root = directory.root.toPath()
+    private fun scenario(declaration: ProviderDeclaration = CodexProvider.VOICE_DECLARATION,
+                         test: suspend ApplicationTestBuilder.(Bench) -> Unit) = testApplication {
+        // A folder of its own, so one test can run several scenarios.
+        val root = directory.newFolder().toPath()
         IntelligenceFixture(root.resolve("fixture")).use { f ->
-            Bench(f).use { bench ->
+            Bench(f, declaration).use { bench ->
                 // The server's own library over the fixture's store and key, as a running server would load it.
                 val setup = LibrarySetup(f.store, root.resolve("fixture/fixture.tink"), root.resolve("assets"), true, false, 30, null)
                 setup.accounts = AccountRoutes(listOf(bench.route), voice = bench.voice)
@@ -100,8 +105,38 @@ class CodexVoiceTest {
     private fun JsonObject.text(name: String) = this[name]!!.jsonPrimitive.content
     private val open = """{"type":"open","bookId":"book","href":"a.xhtml","offset":0,"replies":"spoken"}"""
 
+    /**
+     * A voice whose declaration names an unknown action, an action this route doesn't offer, a text conversation or a
+     * live Explain stays unavailable (#202): with both switches on and the operator signed in, Talk is refused before
+     * App Server starts.
+     */
+    @Test fun aVoiceWithUnknownOrConflictingCapabilitiesStaysUnavailable() {
+        val voice = CodexProvider.VOICE_DECLARATION
+        val conversation = voice.tasks.single()
+        for (wrong in listOf(
+            voice.copy(actions = listOf(ActionCapability("summon", TaskCapability.CONVERSATION))),
+            voice.copy(actions = listOf(ActionCapability(ActionCapability.BOOKMARK, TaskCapability.CONVERSATION))),
+            voice.copy(tasks = listOf(TaskCapability(TaskCapability.CONVERSATION))),
+            voice.copy(tasks = listOf(conversation.copy(task = "explain"))),
+            voice.copy(tasks = listOf(conversation, TaskCapability("explain"))),
+        )) scenario(wrong) { bench ->
+            val f = bench.f
+            assertFalse(bench.voice.declared)
+            assertTrue(bench.switches(plan = true, voice = true))
+            bench.signIn("one")
+            assertEquals("codex_voice_unavailable", availability(f.reader).text("code"))
+            talk(f.reader) {
+                val denied = json()
+                assertEquals("denied", denied.text("type"))
+                assertEquals("codex_voice_unavailable", denied.text("code"))
+            }
+            assertEquals(0, bench.codex.voices.size, "App Server never started")
+        }
+    }
+
     @Test fun theOperatorTalksAboutThePassageOnScreenAndOnlyItsStartAndEndAreKept() = scenario { bench ->
         val f = bench.f
+        assertTrue(bench.voice.declared, "the voice's own declaration is a live conversation core can offer")
         assertTrue(bench.switches(plan = true, voice = true))
         assertEquals("signed_out", availability(f.reader).text("code"))
         bench.signIn("one")

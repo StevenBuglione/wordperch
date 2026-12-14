@@ -22,9 +22,10 @@ TEMPLATES = pathlib.Path(__file__).resolve().parent / "templates"
 KINDS = ("library", "provider", "assistant")
 NAME = re.compile(r"[a-z][a-z0-9-]{1,39}")
 PACKAGE = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+")
-# The plugin API minor these templates are written against. tools/plugin-kit/check refuses a manifest whose minor the
-# server doesn't provide, so a scaffold always names one this checkout has.
-API_MINOR = 10
+# The plugin API minor each template is written against. tools/plugin-kit/check refuses a manifest whose minor the
+# server doesn't provide, so a scaffold always names one this checkout has. A provider declares its branding and model
+# discovery, which arrived in 1.13 (#202).
+API_MINOR = {"library": 10, "assistant": 10, "provider": 13}
 # Kotlin keywords can't be package segments.
 KEYWORDS = {"as", "break", "class", "continue", "do", "else", "false", "for", "fun", "if", "in", "interface", "is",
             "null", "object", "package", "return", "super", "this", "throw", "true", "try", "typealias", "val", "var",
@@ -72,9 +73,10 @@ def main():
         "__name__": args.name,
         "__Name__": "".join(word.capitalize() for word in args.name.split("-")),
         "__label__": label,
+        "__monogram__": next((c.upper() for c in label if c.isalnum() and c.isascii()), "P"),
         "__package__": package,
         "__package_path__": package.replace(".", "/"),
-        "__minor__": str(API_MINOR),
+        "__minor__": str(API_MINOR[args.kind]),
         "__gradle_path__": gradle_path,
         "__folder__": "/".join(into.parts + (args.name,)),
     }

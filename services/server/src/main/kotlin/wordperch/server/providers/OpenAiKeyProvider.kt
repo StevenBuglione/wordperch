@@ -25,12 +25,16 @@ import kotlinx.serialization.json.putJsonObject
 import wordperch.intelligence.PassagePlan
 import wordperch.plugin.api.AccountModel
 import wordperch.plugin.api.AccountStatus
+import wordperch.plugin.api.Branding
 import wordperch.plugin.api.Destination
 import wordperch.plugin.api.Disclosure
 import wordperch.plugin.api.Disconnection
 import wordperch.plugin.api.Draft
 import wordperch.plugin.api.Execution
 import wordperch.plugin.api.IntelligenceProvider
+import wordperch.plugin.api.ModelDiscovery
+import wordperch.plugin.api.ModelInfo
+import wordperch.plugin.api.ModelSource
 import wordperch.plugin.api.ProviderDeclaration
 import wordperch.plugin.api.ProviderFailure
 import wordperch.plugin.api.ProviderProblem
@@ -68,6 +72,9 @@ internal class OpenAiKeyProvider(
 
     override val declaration = DECLARATION
     override val accounts: ReaderAccounts get() = this
+
+    /** The one model the owner configured for this route (#202). */
+    override suspend fun models(reader: String) = listOf(ModelInfo(model, model.take(60)))
     override fun toString() = "OpenAiKeyProvider"
 
     private val host get() = base.host
@@ -259,6 +266,9 @@ internal class OpenAiKeyProvider(
             ),
             // The one host it reaches: its default address's (#71).
             hosts = listOf("api.openai.com"),
+            // Readers manage their keys on OpenAI's platform site, beside the API host (#202).
+            branding = Branding(monogram = "OA", site = "platform.openai.com"),
+            models = ModelDiscovery(ModelSource.CONFIGURED),
         )
     }
 }

@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.awaitCancellation
 import wordperch.plugin.api.AccountModel
 import wordperch.plugin.api.AccountStatus
+import wordperch.plugin.api.Branding
 import wordperch.plugin.api.Citation
 import wordperch.plugin.api.StudyItem
 import wordperch.plugin.api.Destination
@@ -14,6 +15,9 @@ import wordperch.plugin.api.Draft
 import wordperch.plugin.api.Execution
 import wordperch.plugin.api.Grounding
 import wordperch.plugin.api.IntelligenceProvider
+import wordperch.plugin.api.ModelDiscovery
+import wordperch.plugin.api.ModelInfo
+import wordperch.plugin.api.ModelSource
 import wordperch.plugin.api.ProviderDeclaration
 import wordperch.plugin.api.ProviderFailure
 import wordperch.plugin.api.ProviderProblem
@@ -27,6 +31,8 @@ import wordperch.plugin.api.Usage
 /**
  * A complete stand-in provider: the starting point for adding a real one (#71). It answers Explain, Ask, X-Ray, Word
  * and study sets from the first sentence of the passage, keeps each reader's sign-in in memory and accepts one code.
+ * It declares its branding and two models, one of which runs only some tasks (#202); declared with
+ * [ModelSource.ACCOUNT], it lists them only for a reader who is signed in, as an account's own list would.
  * Copy its shape, replace the in-memory parts with the provider's own client, and run [ProviderContract] against it.
  */
 class FakeProvider(
@@ -77,6 +83,12 @@ class FakeProvider(
         override fun cancel() { used.set(true) }
     }
 
+    override suspend fun models(reader: String): List<ModelInfo> {
+        val discovery = declaration.models ?: return emptyList()
+        if (discovery.source == ModelSource.ACCOUNT && reader !in signedIn) throw ProviderFailure(ProviderProblem.SIGNED_OUT)
+        return if (discovery.source == ModelSource.ACCOUNT) MODELS else discovery.models
+    }
+
     override suspend fun disconnect(reader: String): Disconnection {
         signedIn -= reader
         revoked -= reader
@@ -86,7 +98,8 @@ class FakeProvider(
     override suspend fun run(request: TaskRequest): TaskResult {
         // Everything that can be refused is refused before the "model" sees the request.
         if (declaration.tasks.none { it.task == request.task }) throw ProviderFailure(ProviderProblem.UNSUPPORTED)
-        if (request.model != null && request.model != MODEL) throw ProviderFailure(ProviderProblem.UNSUPPORTED, "another model")
+        val model = MODELS.firstOrNull { it.id == (request.model ?: MODEL) } ?: throw ProviderFailure(ProviderProblem.UNSUPPORTED, "another model")
+        if (model.tasks.isNotEmpty() && request.task !in model.tasks) throw ProviderFailure(ProviderProblem.UNSUPPORTED, "not on this model")
         if (declaration.account.perReader && request.reader in revoked) {
             signedIn -= request.reader
             revoked -= request.reader
@@ -100,7 +113,7 @@ class FakeProvider(
         if (interrupt.compareAndSet(true, false)) throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN, "the reply was lost")
         val passage = request.passages.first()
         val evidence = if (unground.compareAndSet(true, false)) "words that are not there" else passage.substringBefore('.').take(80).trim()
-        val usage = Usage(model = MODEL, reference = reference, destinations = listOf(
+        val usage = Usage(model = model.id, reference = reference, destinations = listOf(
             if (declaration.destination == Destination.LOCAL) LOCAL_HOST else HOST))
         val cited = listOf(Citation(0, "Where it happens"))
         val study = request.study
@@ -124,6 +137,8 @@ class FakeProvider(
         const val REFUSED_CODE = "fake-code-456"
         const val PASSAGE = "Mara left the old iron key with Jory beside the river. Then she walked home."
         const val MODEL = "fake-1"
+        /** Its models: the default, and a smaller one that only explains and defines words. */
+        val MODELS = listOf(ModelInfo(MODEL, "Fake one"), ModelInfo("fake-mini", "Fake mini", tasks = listOf("explain", "word")))
         /** The host the fake says it reached, which [DECLARATION] declares. */
         const val HOST = "provider.example"
         /** Where a local fake says it ran: the address a household model is configured with. */
@@ -145,6 +160,8 @@ class FakeProvider(
                 signIn = "A stand-in sign-in with one accepted code.",
             ),
             hosts = listOf(HOST),
+            branding = Branding(monogram = "FK", site = HOST),
+            models = ModelDiscovery(ModelSource.DECLARED, MODELS),
         )
     }
 }

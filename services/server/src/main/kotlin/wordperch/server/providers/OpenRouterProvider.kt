@@ -37,6 +37,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import wordperch.plugin.api.AccountModel
 import wordperch.plugin.api.AccountStatus
+import wordperch.plugin.api.Branding
 import wordperch.plugin.api.Destination
 import wordperch.plugin.api.Disclosure
 import wordperch.plugin.api.Disconnection
@@ -44,6 +45,9 @@ import wordperch.plugin.api.Draft
 import wordperch.plugin.api.Execution
 import wordperch.plugin.api.Grounding
 import wordperch.plugin.api.IntelligenceProvider
+import wordperch.plugin.api.ModelDiscovery
+import wordperch.plugin.api.ModelInfo
+import wordperch.plugin.api.ModelSource
 import wordperch.plugin.api.ProviderDeclaration
 import wordperch.plugin.api.ProviderFailure
 import wordperch.plugin.api.ProviderProblem
@@ -191,6 +195,9 @@ internal class OpenRouterProvider(
 ) : IntelligenceProvider, ReaderAccounts {
     override val declaration = DECLARATION
     override val accounts: ReaderAccounts get() = this
+
+    /** The named route's model, the only one it sends to (#202). */
+    override suspend fun models(reader: String) = listOf(ModelInfo(route.model, route.model.take(60)))
 
     init {
         // Plain HTTP only for a stand-in on this machine.
@@ -764,6 +771,9 @@ internal class OpenRouterProvider(
             ),
             // The one host it reaches: its default address's (#71).
             hosts = listOf("openrouter.ai"),
+            branding = Branding(monogram = "OR", site = "openrouter.ai"),
+            // The named route's one model (#17); a reader's own choice reaches it through OpenCode's route (#160).
+            models = ModelDiscovery(ModelSource.CONFIGURED),
         )
     }
 }

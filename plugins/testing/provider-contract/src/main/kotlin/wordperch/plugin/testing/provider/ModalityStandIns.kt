@@ -4,6 +4,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.awaitCancellation
 import wordperch.plugin.api.AccountModel
+import wordperch.plugin.api.ActionCapability
+import wordperch.plugin.api.Branding
 import wordperch.plugin.api.Citation
 import wordperch.plugin.api.Destination
 import wordperch.plugin.api.Disclosure
@@ -13,6 +15,9 @@ import wordperch.plugin.api.ImageDescription
 import wordperch.plugin.api.ImageDescriptionProvider
 import wordperch.plugin.api.ImageRequest
 import wordperch.plugin.api.Modality
+import wordperch.plugin.api.ModelDiscovery
+import wordperch.plugin.api.ModelInfo
+import wordperch.plugin.api.ModelSource
 import wordperch.plugin.api.ProviderDeclaration
 import wordperch.plugin.api.ProviderFailure
 import wordperch.plugin.api.ProviderProblem
@@ -45,18 +50,26 @@ abstract class StandInModality {
         if (maxCost != null && units > maxCost) throw ProviderFailure(ProviderProblem.QUOTA, "the request costs more than the reader's bound")
         count.incrementAndGet()
         if (stall.compareAndSet(true, false)) awaitCancellation()
-        return Usage(model = "stand-in-1", inputUnits = units.toLong(), cost = units.toLong(), currency = "USD", reference = "standin-$sent")
+        return Usage(model = MODEL, inputUnits = units.toLong(), cost = units.toLong(), currency = "USD", reference = "standin-$sent")
     }
 
-    protected fun declaration(id: String, label: String, task: String): ProviderDeclaration {
+    protected fun declaration(id: String, label: String, task: String, actions: List<String> = emptyList()): ProviderDeclaration {
         val (input, output) = TaskCapability.MODALITY_TASKS.getValue(task)
         return ProviderDeclaration(
             id = id, label = label, execution = Execution.IN_PROCESS, destination = Destination.LOCAL,
             recipient = "local", payer = "local", account = AccountModel.NONE,
-            tasks = listOf(TaskCapability(task, input = input.sorted(), output = output.sorted())),
+            tasks = listOf(TaskCapability(task, input = input.sorted(), output = output.sorted(), live = task == TaskCapability.CONVERSATION)),
             disclosure = Disclosure(cost = "Free. A stand-in for tests.", dataHandling = "Keeps nothing. A stand-in for tests.",
                 licensing = "Part of WordPerch's tests."),
+            branding = Branding(monogram = "S"),
+            models = ModelDiscovery(ModelSource.DECLARED, listOf(ModelInfo(MODEL, "Stand-in"))),
+            actions = actions.map { ActionCapability(it, task) },
         )
+    }
+
+    companion object {
+        /** The one model every stand-in declares. */
+        const val MODEL = "stand-in-1"
     }
 }
 

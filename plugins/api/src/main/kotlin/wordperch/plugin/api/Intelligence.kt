@@ -26,6 +26,14 @@ interface IntelligenceProvider {
     suspend fun run(request: TaskRequest): TaskResult
 
     /**
+     * The models [reader] may choose now, as [ProviderDeclaration.models] says where they come from (#202): its declared
+     * list, the one model this server's settings name, or the list the reader's own account has at the provider. Each id
+     * is what core passes back as [TaskRequest.model]. Listing reads no passage and sends none. Throws [ProviderFailure]
+     * with [ProviderProblem.SIGNED_OUT] when an account list needs a sign-in the reader doesn't have.
+     */
+    suspend fun models(reader: String): List<ModelInfo> = declaration.models?.models.orEmpty()
+
+    /**
      * The provider's own record of a request it already sent for [reader], read again without sending anything:
      * how a task that was cancelled or ended unclear is billed only as the provider reports (#17). [reference] is
      * what [TaskRequest.onReference] received. Null while the provider has no record, or when it keeps none.
@@ -61,6 +69,15 @@ data class ProviderDeclaration(
      * instead, and a local provider reaches only the address its owner configured.
      */
     val hosts: List<String> = emptyList(),
+    /** How core shows the provider in Settings and the model picker (#202). Null draws a plain badge from [label]. */
+    val branding: Branding? = null,
+    /** Where the models a reader may choose come from (#202). Null offers only the provider's own default. */
+    val models: ModelDiscovery? = null,
+    /**
+     * The reader actions it may propose, each from one task (#202). Core checks and performs every one, or not: a provider
+     * never acts on the library itself. Declaring voice never implies an action, and an action never implies voice.
+     */
+    val actions: List<ActionCapability> = emptyList(),
 ) {
     /** The reasons this declaration cannot be registered; empty when it is valid. */
     fun problems(): List<String> = buildList {
@@ -89,6 +106,16 @@ data class ProviderDeclaration(
             execution == Execution.IN_PROCESS && destination == Destination.REMOTE && hosts.isEmpty() ->
                 add("a remote provider declares the hosts it contacts")
         }
+        branding?.let { addAll(it.problems(this@ProviderDeclaration)) }
+        models?.let { addAll(it.problems(this@ProviderDeclaration)) }
+        for (action in actions) addAll(action.problems(tasks.map { it.task }))
+        if (actions.toSet().size != actions.size) add("actions repeat")
+    }
+
+    /** Whether [site] is a host this provider declares, or under the same domain as one, such as `platform.openai.com`. */
+    fun reaches(site: String): Boolean = declares(site) || (hosts + recipe?.egress.orEmpty()).map { it.removePrefix("*.") }.any {
+        val parent = it.substringAfter('.', "")
+        parent.contains('.') && (site == parent || site.endsWith(".$parent"))
     }
 
     /** Whether [host], as a task reported it, is one this provider declared: in [hosts], its recipe's egress or sign-in. */
@@ -182,16 +209,22 @@ data class TaskCapability(
         if (task !in TASKS && task !in MODALITY_TASKS) add("unknown task '$task'")
         if (input.isEmpty() || output.isEmpty()) add("task '$task' needs an input and an output")
         if (live && (Modality.VOICE !in input || Modality.VOICE !in output)) add("a live task '$task' needs voice both ways")
+        // A live conversation is the only live task, and the conversation is only ever live voice (#202).
+        if (live && task != CONVERSATION) add("only the conversation is live, not '$task'")
         // Describing an image is image input. Making one is not a capability any task has, so it stays unavailable.
         if (Modality.IMAGE in output) add("task '$task' can't make images")
         MODALITY_TASKS[task]?.let { (from, to) ->
-            if (input.toSet() != from || output.toSet() != to || live) add("task '$task' takes ${from.sorted()} and gives ${to.sorted()}")
+            if (input.toSet() != from || output.toSet() != to || live != (task == CONVERSATION))
+                add("task '$task' takes ${from.sorted()} and gives ${to.sorted()}" + if (task == CONVERSATION) ", live" else "")
         }
     }
 
     companion object {
-        /** The reading task names core knows. They match the shared `IntelligenceTask` wire names. */
-        val TASKS = setOf("explain", "ask", "recap", "quiz", "xray", "word", "study_prompt", "chapter_summary", "conversation")
+        /**
+         * The reading task names core knows, all text in and text out. They match the shared `IntelligenceTask` wire
+         * names, except the conversation, which is live voice and so one of the [MODALITY_TASKS].
+         */
+        val TASKS = setOf("explain", "ask", "recap", "quiz", "xray", "word", "study_prompt", "chapter_summary")
 
         /**
          * The modality tasks (#71), each with the exact input and output it takes: speech for Listen (#104), transcription
@@ -201,10 +234,134 @@ data class TaskCapability(
             SPEECH to (setOf(Modality.TEXT) to setOf(Modality.VOICE)),
             TRANSCRIPTION to (setOf(Modality.VOICE) to setOf(Modality.TEXT)),
             IMAGE_DESCRIPTION to (setOf(Modality.TEXT, Modality.IMAGE) to setOf(Modality.TEXT)),
+            // A live spoken conversation (#170, #202): the reader's speech in, the voice's speech out, and nothing else.
+            CONVERSATION to (setOf(Modality.VOICE) to setOf(Modality.VOICE)),
         )
         const val SPEECH = "speech"
         const val TRANSCRIPTION = "transcription"
         const val IMAGE_DESCRIPTION = "image_description"
+        const val CONVERSATION = "conversation"
+    }
+}
+
+/**
+ * How core shows a provider (#202). Core draws every badge in its own style: it never loads a provider's logo, colors or
+ * page, so a provider can't restyle WordPerch or make one service look like another. The name is the declaration's
+ * [ProviderDeclaration.label].
+ */
+@Serializable
+data class Branding(
+    /** One or two letters or digits for the provider's badge, such as `OR` for OpenRouter. */
+    val monogram: String,
+    /**
+     * The provider's own site, where the reader manages their account or key, such as `openrouter.ai`. It must be a host
+     * the provider declares, or under the same domain as one. Null for a local provider, whose site is this server.
+     */
+    val site: String? = null,
+    /**
+     * The program that carries the requests when it isn't the provider itself: a harness's agent, such as `OpenCode`
+     * for OpenRouter keys (#157). Shown as "OpenRouter through OpenCode", never in place of the provider.
+     */
+    val via: String? = null,
+) {
+    fun problems(declaration: ProviderDeclaration): List<String> = buildList {
+        if (!MONOGRAM.matches(monogram)) add("monogram must be one or two letters or digits")
+        site?.let { site ->
+            if (declaration.destination == Destination.LOCAL) add("a local provider has no site of its own")
+            else if (!SITE.matches(site) || !declaration.reaches(site)) add("site '$site' is not a host the provider declares")
+        }
+        via?.let { via ->
+            if (declaration.execution != Execution.HARNESS) add("only a harness carries requests through another program")
+            if (via.isBlank() || via.length > 40 || via.equals(declaration.label, ignoreCase = true)) add("via must name another program")
+        }
+    }
+
+    /** What Settings shows: the provider, and the program that carries its requests when there is one. */
+    fun name(label: String) = if (via == null) label else "$label through $via"
+
+    companion object {
+        private val MONOGRAM = Regex("[A-Za-z0-9]{1,2}")
+        private val SITE = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+")
+    }
+}
+
+/**
+ * Where the models a reader may choose come from (#202). [IntelligenceProvider.models] lists them; core shows them in
+ * the picker and passes the chosen id back as [TaskRequest.model]. A provider refuses any other model with
+ * [ProviderProblem.UNSUPPORTED] before sending anything.
+ */
+@Serializable
+data class ModelDiscovery(
+    val source: ModelSource,
+    /** Every model, for [ModelSource.DECLARED]. Empty for the others, which list theirs when asked. */
+    val models: List<ModelInfo> = emptyList(),
+) {
+    fun problems(declaration: ProviderDeclaration): List<String> = buildList {
+        val tasks = declaration.tasks.map { it.task }
+        when (source) {
+            ModelSource.DECLARED -> if (models.isEmpty()) add("declared models need at least one model")
+            else -> if (models.isNotEmpty()) add("only declared models are listed in the declaration")
+        }
+        if (source == ModelSource.ACCOUNT && !declaration.account.perReader) add("an account's models need an account for each reader")
+        models.forEach { addAll(it.problems(tasks)) }
+        if (models.map { it.id }.toSet().size != models.size) add("models repeat")
+    }
+}
+
+enum class ModelSource {
+    /** The provider's own default, which it names in [Usage.model]. The reader chooses no model; requests name none. */
+    DEFAULT,
+    /** Exactly the declaration's [ModelDiscovery.models]. */
+    DECLARED,
+    /**
+     * The one model this server's settings name for the reader: the owner's choice for a household model or key, or
+     * the model a reader chose for the recipe route, which pins one model per session (#160). It lists exactly that one.
+     */
+    CONFIGURED,
+    /** The models the reader's own account has at the provider, read with that reader's sign-in or key when asked. */
+    ACCOUNT,
+}
+
+/** One model a reader may choose: its id, as [TaskRequest.model] names it, and a short label for the picker. */
+@Serializable
+data class ModelInfo(
+    val id: String,
+    val label: String,
+    /** The declared tasks this model runs. Empty means all of them. */
+    val tasks: List<String> = emptyList(),
+) {
+    fun problems(declared: List<String>): List<String> = buildList {
+        if (!ID.matches(id)) add("model id '$id' is invalid")
+        if (label.isBlank() || label.length > 60) add("model label must be 1 to 60 characters")
+        for (task in tasks) if (task !in declared) add("model '$id' runs '$task', which the provider doesn't declare")
+    }
+
+    companion object {
+        private val ID = Regex("[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}")
+    }
+}
+
+/**
+ * One reader action a provider may propose, and the task it comes from (#202). Core decides whether to take it: only an
+ * action it offered in that session, for a turn the reader finished, once ([ActionGate]).
+ */
+@Serializable
+data class ActionCapability(val action: String, val task: String) {
+    fun problems(declared: List<String>): List<String> = buildList {
+        val from = ACTIONS[action]
+        when {
+            from == null -> add("unknown action '$action'")
+            task !in from -> add("action '$action' comes only from ${from.sorted()}, not '$task'")
+            task !in declared -> add("action '$action' needs the '$task' task declared")
+        }
+    }
+
+    companion object {
+        /** Save a bookmark where the reader is: the one action qualified so far, from a live conversation (#59). */
+        const val BOOKMARK = "bookmark"
+
+        /** The actions core knows, each with the tasks that may propose it. They match the shared `ReadingAction`. */
+        val ACTIONS: Map<String, Set<String>> = mapOf(BOOKMARK to setOf(TaskCapability.CONVERSATION))
     }
 }
 

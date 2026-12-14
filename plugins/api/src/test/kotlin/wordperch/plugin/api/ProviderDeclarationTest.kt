@@ -15,7 +15,8 @@ class ProviderDeclarationTest {
         launch = LaunchMode.ACP, egress = listOf("api.vendor.example", "*.vendor.example"),
         tools = listOf("wordperch:passage", "files:/work"), signIn = SignInMethod.DEVICE_CODE,
     )
-    private val harness = valid.copy(execution = Execution.HARNESS, recipe = recipe, hosts = emptyList())
+    private val harness = valid.copy(execution = Execution.HARNESS, recipe = recipe, hosts = emptyList(),
+        branding = Branding("V", site = "vendor.example", via = "Agent"))
 
     private fun refused(declaration: ProviderDeclaration, because: String) =
         assertTrue(declaration.problems().any { because in it }, "${declaration.problems()} should mention '$because'")
@@ -111,6 +112,91 @@ class ProviderDeclarationTest {
         refused(harness.copy(recipe = recipe.copy(tools = listOf("shell"))), "not allowed")
         refused(harness.copy(recipe = recipe.copy(tools = listOf("files:/"))), "not allowed")
         refused(harness.copy(recipe = recipe.copy(memoryMiB = 64_000)), "limits")
+    }
+
+    /** Core draws the badge from declared facts: a short monogram, a site the provider reaches, a carrier only for a harness. */
+    @Test fun brandingIsDrawnByCoreFromDeclaredFacts() {
+        refused(valid.copy(branding = Branding("FKX")), "monogram")
+        refused(valid.copy(branding = Branding("F!")), "monogram")
+        refused(valid.copy(branding = Branding("F", site = "elsewhere.example")), "not a host the provider declares")
+        refused(valid.copy(branding = Branding("F", site = "provider.example.evil")), "not a host the provider declares")
+        refused(valid.copy(branding = Branding("F", site = "https://provider.example")), "not a host the provider declares")
+        refused(valid.copy(branding = Branding("F", via = "OpenCode")), "only a harness")
+        refused(harness.copy(branding = Branding("F", via = valid.label)), "another program")
+        refused(valid.copy(destination = Destination.LOCAL, account = AccountModel.NONE, recipient = "local", payer = "local",
+            disclosure = valid.disclosure.copy(signIn = null), hosts = emptyList()), "no site of its own")
+        // The site may be the declared host's own domain, such as an account page beside the API host.
+        val api = valid.copy(hosts = listOf("api.provider.example"))
+        assertTrue(api.copy(branding = Branding("P", site = "platform.provider.example")).problems().isEmpty())
+        assertTrue(api.copy(branding = Branding("P", site = "provider.example")).problems().isEmpty())
+        assertTrue(harness.copy(branding = Branding("V", site = "vendor.example", via = "Agent")).problems().isEmpty())
+        assertEquals("OpenRouter through OpenCode", Branding("OR", via = "OpenCode").name("OpenRouter"))
+        assertEquals("OpenRouter", Branding("OR").name("OpenRouter"))
+    }
+
+    /** Where models come from is declared, and only declared models are listed in the declaration itself. */
+    @Test fun modelDiscoveryIsDeclaredWhereTheModelsComeFrom() {
+        for (source in ModelSource.entries.filter { it != ModelSource.DECLARED })
+            assertTrue(valid.copy(models = ModelDiscovery(source)).problems().isEmpty(), source.name)
+        refused(valid.copy(models = ModelDiscovery(ModelSource.DECLARED)), "at least one model")
+        refused(valid.copy(models = ModelDiscovery(ModelSource.CONFIGURED, listOf(ModelInfo("m-1", "M")))), "only declared models")
+        refused(valid.copy(account = AccountModel.HOUSEHOLD_KEY, disclosure = valid.disclosure.copy(signIn = null),
+            models = ModelDiscovery(ModelSource.ACCOUNT)), "an account for each reader")
+        refused(valid.copy(models = ModelDiscovery(ModelSource.DECLARED, listOf(ModelInfo("has spaces", "M")))), "is invalid")
+        refused(valid.copy(models = ModelDiscovery(ModelSource.DECLARED, listOf(ModelInfo("m-1", "")))), "label")
+        refused(valid.copy(models = ModelDiscovery(ModelSource.DECLARED, listOf(ModelInfo("m-1", "M", tasks = listOf("recap", "conversation"))))),
+            "doesn't declare")
+        refused(valid.copy(models = ModelDiscovery(ModelSource.DECLARED, listOf(ModelInfo("m-1", "M"), ModelInfo("m-1", "N")))), "models repeat")
+        // OpenRouter's ids, a namespaced free model included, are valid ids.
+        assertTrue(ModelInfo("meta/muse-ember-1.1:free", "Muse Ember").problems(listOf("explain")).isEmpty())
+    }
+
+    /** Live voice is the conversation alone, and the conversation is only ever live voice both ways (#202). */
+    @Test fun unknownOrConflictingVoiceIsRefused() {
+        val voice = TaskCapability(TaskCapability.CONVERSATION, listOf(Modality.VOICE), listOf(Modality.VOICE), live = true)
+        assertEquals(emptyList(), voice.problems())
+        assertTrue(voice.copy(live = false).problems().isNotEmpty(), "a conversation that isn't live")
+        assertTrue(TaskCapability(TaskCapability.CONVERSATION).problems().isNotEmpty(), "a text conversation")
+        assertTrue(voice.copy(input = listOf(Modality.VOICE, Modality.TEXT)).problems().isNotEmpty(), "voice with text")
+        assertTrue(voice.copy(output = listOf(Modality.VOICE, Modality.IMAGE)).problems().isNotEmpty(), "voice making images")
+        assertTrue(voice.copy(task = "explain").problems().any { "only the conversation is live" in it })
+        assertTrue(voice.copy(task = "duet").problems().any { "unknown task" in it })
+        assertFalse(TaskCapability.CONVERSATION in TaskCapability.TASKS, "a text provider can't declare the conversation")
+    }
+
+    /** An action must be known, come from the one task that may propose it, and that task must be declared (#202). */
+    @Test fun unknownOrConflictingActionsAreRefused() {
+        val voice = valid.copy(tasks = listOf(TaskCapability(TaskCapability.CONVERSATION, listOf(Modality.VOICE), listOf(Modality.VOICE), live = true)),
+            models = null)
+        val bookmark = ActionCapability(ActionCapability.BOOKMARK, TaskCapability.CONVERSATION)
+        assertEquals(emptyList(), voice.copy(actions = listOf(bookmark)).problems())
+        refused(voice.copy(actions = listOf(ActionCapability("summon", TaskCapability.CONVERSATION))), "unknown action")
+        refused(valid.copy(actions = listOf(ActionCapability(ActionCapability.BOOKMARK, "explain"))), "comes only from")
+        refused(valid.copy(actions = listOf(bookmark)), "needs the 'conversation' task")
+        refused(voice.copy(actions = listOf(bookmark, bookmark)), "actions repeat")
+        // Voice alone implies no action, and an invalid declaration's gate admits none.
+        val finished = { gate: ActionGate -> gate.heard("turn-1", true); gate.admit(ProposedAction(ActionCapability.BOOKMARK, "turn-1")) }
+        assertFalse(finished(ActionGate(voice, listOf(ActionCapability.BOOKMARK))))
+        assertFalse(finished(ActionGate(valid.copy(actions = listOf(bookmark)), listOf(ActionCapability.BOOKMARK))))
+    }
+
+    /** Core takes an action only when offered, declared, for a turn the reader finished, and once for that turn. */
+    @Test fun coresGateAdmitsAnOfferedActionOnceForAFinishedTurn() {
+        val voice = valid.copy(tasks = listOf(TaskCapability(TaskCapability.CONVERSATION, listOf(Modality.VOICE), listOf(Modality.VOICE), live = true)),
+            models = null, actions = listOf(ActionCapability(ActionCapability.BOOKMARK, TaskCapability.CONVERSATION)))
+        val gate = ActionGate(voice, listOf(ActionCapability.BOOKMARK, "summon"))
+        val proposal = { turn: String -> ProposedAction(ActionCapability.BOOKMARK, turn) }
+        assertFalse(gate.admit(proposal("turn-1")), "a turn not yet heard")
+        gate.heard("turn-1", false)
+        assertFalse(gate.admit(proposal("turn-1")), "a piece of a turn")
+        gate.heard("turn-1", true)
+        assertFalse(gate.admit(ProposedAction("summon", "turn-1")), "offered but not declared")
+        assertTrue(gate.admit(proposal("turn-1")))
+        assertFalse(gate.admit(proposal("turn-1")), "the same turn twice")
+        gate.heard("turn-2", true)
+        assertTrue(gate.admit(proposal("turn-2")))
+        val unoffered = ActionGate(voice, emptyList()).apply { heard("turn-1", true) }
+        assertFalse(unoffered.admit(proposal("turn-1")), "an action core didn't offer")
     }
 
     @Test fun requestsAndResultsNeverPrintTheirText() {

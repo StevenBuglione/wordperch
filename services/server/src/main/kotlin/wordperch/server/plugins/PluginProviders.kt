@@ -1,12 +1,15 @@
 package wordperch.server.plugins
 
 import wordperch.plugin.api.AccountModel
+import wordperch.plugin.api.Branding
 import wordperch.plugin.api.Destination
 import wordperch.plugin.api.Disclosure
 import wordperch.plugin.api.Draft
 import wordperch.plugin.api.Execution
 import wordperch.plugin.api.ExtensionPoint
 import wordperch.plugin.api.IntelligenceProvider
+import wordperch.plugin.api.ModelDiscovery
+import wordperch.plugin.api.ModelSource
 import wordperch.plugin.api.Passage
 import wordperch.plugin.api.ProviderDeclaration
 import wordperch.plugin.api.ProviderFailure
@@ -45,6 +48,9 @@ internal class ReadingAssistantProvider(private val extension: Extension<Reading
                 else "Passages go to the service the plugin uses.",
             licensing = "Under the plugin's own terms.",
         ),
+        // Core draws a plugin's badge from its id's first letter; it runs on the plugin's own default model (#202).
+        branding = Branding(monogram = facts.id.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "P"),
+        models = ModelDiscovery(ModelSource.DEFAULT),
     )
 
     override suspend fun run(request: TaskRequest): TaskResult {

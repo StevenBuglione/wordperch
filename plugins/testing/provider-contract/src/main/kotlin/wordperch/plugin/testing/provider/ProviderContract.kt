@@ -20,6 +20,7 @@ import wordperch.plugin.api.Draft
 import wordperch.plugin.api.Execution
 import wordperch.plugin.api.Grounding
 import wordperch.plugin.api.IntelligenceProvider
+import wordperch.plugin.api.ModelSource
 import wordperch.plugin.api.ProviderFailure
 import wordperch.plugin.api.ProviderProblem
 import wordperch.plugin.api.SignInMethod
@@ -195,12 +196,64 @@ abstract class ProviderContract {
     @Test fun anUndeclaredTaskIsRefusedBeforeAnythingRuns(): Unit = open().run {
         connect("reader-a")
         val before = countedSent()
-        val undeclared = TaskCapability.TASKS - declaration.tasks.map { it.task }.toSet()
+        // A text provider refuses the modality tasks too, the live conversation included.
+        val undeclared = TaskCapability.TASKS + TaskCapability.MODALITY_TASKS.keys - declaration.tasks.map { it.task }.toSet()
         for (task in undeclared) {
             assertEquals(ProviderProblem.UNSUPPORTED, failure { provider.run(request("reader-a", task)) }.problem, task)
         }
         assertEquals(before, countedSent(), "nothing was sent")
     }
+
+    /** Core draws every provider's badge and name itself, from what the declaration registers (#202). */
+    @Test fun theProviderIsBrandedForCoreToDraw(): Unit = open().run {
+        val branding = assertNotNull(declaration.branding, "declare the provider's branding")
+        // Its problems include: a monogram core can draw, a site the provider declares, and a carrying program only
+        // for a harness.
+        assertEquals(emptyList(), branding.problems(declaration))
+        assertTrue(branding.name(declaration.label).startsWith(declaration.label), "the provider's own name comes first")
+    }
+
+    /**
+     * The models it lists are ones it serves (#202): where they come from is declared, listing sends nothing, each one runs
+     * when named for a task it runs, and refuses the tasks it doesn't, before anything is sent.
+     */
+    @Test fun theModelsItListsAreOnesItServes(): Unit = open().run {
+        val discovery = assertNotNull(declaration.models, "declare where the models come from")
+        connect("reader-a")
+        val declared = declaration.tasks.map { it.task }
+        val before = countedSent()
+        val listed = runBlocking { provider.models("reader-a") }
+        assertEquals(before, countedSent(), "listing models sends nothing")
+        watch.saw(listed.map { it.id }, listed.map { it.label })
+        for (model in listed) assertEquals(emptyList(), model.problems(declared), model.id)
+        assertEquals(listed.size, listed.map { it.id }.toSet().size, "each model is listed once")
+        when (discovery.source) {
+            ModelSource.DEFAULT -> assertTrue(listed.isEmpty(), "a provider's own default lists no models")
+            ModelSource.DECLARED -> assertEquals(discovery.models, listed, "exactly the declared models")
+            ModelSource.CONFIGURED -> assertEquals(1, listed.size, "exactly the model this server names")
+            ModelSource.ACCOUNT -> assertTrue(listed.isNotEmpty(), "a connected account lists its models")
+        }
+        for (model in listed.take(3)) {
+            val runs = model.tasks.ifEmpty { declared }
+            val request = runs.firstNotNullOfOrNull { formatRequest("reader-a", it, single = true) } ?: continue
+            runTask(named(request, model.id))
+            val other = (declared - runs.toSet()).firstNotNullOfOrNull { formatRequest("reader-a", it, single = true) } ?: continue
+            val sent = countedSent()
+            assertEquals(ProviderProblem.UNSUPPORTED, failure { provider.run(named(other, model.id)) }.problem, "${model.id} ${other.task}")
+            assertEquals(sent, countedSent(), "a task the model doesn't run sends nothing")
+        }
+    }
+
+    /** An account's own model list needs that reader's sign-in or key, and listing it for a signed-out reader sends nothing. */
+    @Test fun aSignedOutReaderListsNoAccountModels(): Unit = open().run {
+        if (declaration.models?.source != ModelSource.ACCOUNT) return@run
+        val before = countedSent()
+        assertEquals(ProviderProblem.SIGNED_OUT, failure { provider.models("reader-a") }.problem)
+        assertEquals(before, countedSent())
+    }
+
+    private fun named(request: TaskRequest, model: String) = TaskRequest(request.reader, request.task, request.passages,
+        model = model, question = request.question, subject = request.subject, word = request.word)
 
     @Test fun aModelTheProviderDoesNotServeIsRefusedBeforeAnythingRuns(): Unit = open().run {
         connect("reader-a")

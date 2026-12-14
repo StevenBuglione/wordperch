@@ -86,7 +86,12 @@ abstract class ModalityContract<P : ModalityProvider> {
         assertEquals(listOf(task), declaration.tasks.map { it.task }, "one modality task")
         val (input, output) = TaskCapability.MODALITY_TASKS.getValue(task)
         assertEquals(input to output, declaration.tasks.single().input.toSet() to declaration.tasks.single().output.toSet())
+        assertEquals(task == TaskCapability.CONVERSATION, declaration.tasks.single().live, "only the conversation is live")
         assertEquals(declaration.account.perReader, provider.accounts != null, "reader accounts exactly when each reader has one")
+        // Core draws its badge and lists its models from what it declares (#202).
+        assertTrue(declaration.branding != null && declaration.models != null, "declare branding and where models come from")
+        val listed = runBlocking { connect("reader-a"); provider.models("reader-a") }
+        for (model in listed) assertEquals(emptyList(), model.problems(declaration.tasks.map { it.task }), model.id)
     }
 
     @Test fun whatTheProviderDoesNotSupportIsRefusedBeforeAnythingIsSent(): Unit = open().run {

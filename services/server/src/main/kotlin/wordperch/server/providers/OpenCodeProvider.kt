@@ -20,12 +20,15 @@ import wordperch.intelligence.opencode.OpenCodeProblem
 import wordperch.intelligence.opencode.OpenCodeRelay
 import wordperch.intelligence.opencode.OpenCodeRelease
 import wordperch.plugin.api.AccountModel
+import wordperch.plugin.api.Branding
 import wordperch.plugin.api.Destination
 import wordperch.plugin.api.Disclosure
 import wordperch.plugin.api.Execution
 import wordperch.plugin.api.HarnessRecipe
 import wordperch.plugin.api.IntelligenceProvider
 import wordperch.plugin.api.LaunchMode
+import wordperch.plugin.api.ModelDiscovery
+import wordperch.plugin.api.ModelSource
 import wordperch.plugin.api.ProviderDeclaration
 import wordperch.plugin.api.ProviderFailure
 import wordperch.plugin.api.ProviderProblem
@@ -62,6 +65,9 @@ internal class OpenCodeProvider(
     override val accounts: ReaderAccounts get() = router
 
     override suspend fun usage(reader: String, reference: String): Usage? = router.usage(reader, reference)
+
+    /** The one model this reader's route pins for the session (#160, #202). */
+    override suspend fun models(reader: String) = forReader(reader).models(reader)
 
     override suspend fun run(request: TaskRequest): TaskResult {
         // Every check before sending; a failure here means nothing was sent.
@@ -159,7 +165,7 @@ internal class OpenCodeProvider(
         /** Readers' OpenRouter keys: the id, account and consent stay OpenRouter's; OpenCode is the harness. */
         val DECLARATION = ProviderDeclaration(
             id = OpenCodeContainers.PROVIDER,
-            // The reader-facing wording, such as "OpenCode → OpenRouter", is the Settings work's (#207).
+            // Settings shows "OpenRouter through OpenCode" from the branding (#202, #207).
             label = "OpenRouter",
             execution = Execution.HARNESS,
             destination = Destination.REMOTE,
@@ -189,6 +195,10 @@ internal class OpenCodeProvider(
                 signIn = SignInMethod.PASTE_CODE,
                 memoryMiB = 1024,
             ),
+            // The account and its site stay OpenRouter's; OpenCode only carries the requests (#157).
+            branding = Branding(monogram = "OR", site = "openrouter.ai", via = "OpenCode"),
+            // One model per session, the one this reader's route names (#160): OpenCode is shown no other.
+            models = ModelDiscovery(ModelSource.CONFIGURED),
         )
     }
 }

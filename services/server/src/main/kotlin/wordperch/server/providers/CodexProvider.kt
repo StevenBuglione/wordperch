@@ -33,6 +33,7 @@ import wordperch.intelligence.codex.CodexStream
 import wordperch.intelligence.codex.DevicePrompt
 import wordperch.plugin.api.AccountModel
 import wordperch.plugin.api.AccountStatus
+import wordperch.plugin.api.Branding
 import wordperch.plugin.api.Destination
 import wordperch.plugin.api.Disclosure
 import wordperch.plugin.api.Disconnection
@@ -41,6 +42,10 @@ import wordperch.plugin.api.Execution
 import wordperch.plugin.api.HarnessRecipe
 import wordperch.plugin.api.IntelligenceProvider
 import wordperch.plugin.api.LaunchMode
+import wordperch.plugin.api.Modality
+import wordperch.plugin.api.ModelDiscovery
+import wordperch.plugin.api.ModelInfo
+import wordperch.plugin.api.ModelSource
 import wordperch.plugin.api.ProviderDeclaration
 import wordperch.plugin.api.ProviderFailure
 import wordperch.plugin.api.ProviderProblem
@@ -84,6 +89,9 @@ internal class CodexProvider(
     /** One step's containers: the image verified now, kept for the whole step. A refusal says why Codex can't run. */
     private fun pinned(): CodexContainers = try { host() } catch (problem: CodexFailure) { throw failure(problem) }
     override val declaration = DECLARATION
+
+    /** The one model this route names in its requests (#202). */
+    override suspend fun models(reader: String) = listOf(ModelInfo(routeModel, routeModel.take(60)))
 
     /** The model a route names in its requests: the qualified one, or [DEFAULT_MODEL] for Codex's own choice. */
     val routeModel: String get() = model ?: DEFAULT_MODEL
@@ -399,6 +407,26 @@ internal class CodexProvider(
                 signIn = SignInMethod.DEVICE_CODE,
                 memoryMiB = 1024,
             ),
+            branding = Branding(monogram = "CG", site = "chatgpt.com"),
+            // The qualified model this route pins, or Codex's own choice by name (#202).
+            models = ModelDiscovery(ModelSource.CONFIGURED),
+        )
+
+        /**
+         * The operator's ChatGPT voice (#170) as a live voice declaration (#202): the conversation alone, voice both ways,
+         * through App Server in the same sandbox, with no action. [CodexVoice] offers Talk only while it is valid.
+         */
+        val VOICE_DECLARATION = DECLARATION.copy(
+            id = "codex-voice",
+            label = CodexVoice.MODEL,
+            tasks = listOf(TaskCapability(TaskCapability.CONVERSATION, listOf(Modality.VOICE), listOf(Modality.VOICE), live = true)),
+            disclosure = DECLARATION.disclosure.copy(
+                cost = "Uses your own ChatGPT plan's Codex allowance, counted by the minute. WordPerch and your household pay nothing.",
+                dataHandling = "Your speech and the passage go to OpenAI through Codex only after you press Talk. Nothing is " +
+                    "recorded: your history keeps when the session started and ended.",
+            ),
+            recipe = DECLARATION.recipe!!.copy(launch = LaunchMode.APP_SERVER),
+            models = ModelDiscovery(ModelSource.DECLARED, listOf(ModelInfo("chatgpt-voice", CodexVoice.MODEL))),
         )
     }
 }

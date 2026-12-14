@@ -10,6 +10,7 @@ import kotlinx.coroutines.withContext
 import wordperch.intelligence.claude.*
 import wordperch.plugin.api.AccountModel
 import wordperch.plugin.api.AccountStatus
+import wordperch.plugin.api.Branding
 import wordperch.plugin.api.Destination
 import wordperch.plugin.api.Disclosure
 import wordperch.plugin.api.Disconnection
@@ -18,6 +19,8 @@ import wordperch.plugin.api.Execution
 import wordperch.plugin.api.HarnessRecipe
 import wordperch.plugin.api.IntelligenceProvider
 import wordperch.plugin.api.LaunchMode
+import wordperch.plugin.api.ModelDiscovery
+import wordperch.plugin.api.ModelSource
 import wordperch.plugin.api.ProviderDeclaration
 import wordperch.plugin.api.ProviderFailure
 import wordperch.plugin.api.ProviderProblem
@@ -174,6 +177,9 @@ internal class ClaudeProvider(
                     signIn = SignInMethod.PASTE_CODE,
                 )
             },
+            branding = Branding(monogram = "CL", site = "claude.ai"),
+            // Claude's own default for the reader's plan: requests name no model (#202).
+            models = ModelDiscovery(ModelSource.DEFAULT),
         )
     }
 }

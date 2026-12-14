@@ -32,8 +32,10 @@ import wordperch.intelligence.codex.CodexProblem
 import wordperch.intelligence.codex.CodexRealtime
 import wordperch.intelligence.codex.RealtimeEvent
 import wordperch.plugin.api.AccountStatus
+import wordperch.plugin.api.ProviderDeclaration
 import wordperch.plugin.api.ProviderFailure
 import wordperch.plugin.api.ProviderProblem
+import wordperch.plugin.api.TaskCapability
 import wordperch.plugin.api.Usage
 import wordperch.server.ServerContext
 import wordperch.server.http.error
@@ -52,9 +54,19 @@ internal class CodexVoice(
     private val speaker: () -> String?,
     /** The operator while the owner has their plan on, else null (`ServerSettings.codexOperator`). */
     private val operator: () -> String?,
+    /** What the voice declares (#202). Talk is offered only for a valid live conversation. */
+    val declaration: ProviderDeclaration = CodexProvider.VOICE_DECLARATION,
 ) {
+    /**
+     * Whether the declaration is a live voice conversation core can offer (#202): valid, the conversation alone, and no
+     * action, since this route offers none. Unknown or conflicting voice or action capabilities leave Talk unavailable.
+     */
+    val declared: Boolean = declaration.problems().isEmpty() &&
+        declaration.tasks.map { it.task } == listOf(TaskCapability.CONVERSATION) && declaration.actions.isEmpty()
+
     /** Why [reader] can't talk now, as a code and the words to show; null when they can. */
     fun refusal(reader: String): Pair<String, String>? = when {
+        !declared -> "codex_voice_unavailable" to UNAVAILABLE
         operator() != reader -> "codex_operator_only" to AccountRoutes.CODEX_NOT_FOR_YOU
         speaker() != reader -> "codex_voice_off" to OFF
         else -> null
@@ -62,6 +74,7 @@ internal class CodexVoice(
 
     companion object {
         const val OFF = "Talking with ChatGPT is off on this server. The owner can turn it on in Admin, AI and X-Ray."
+        const val UNAVAILABLE = "Talking with ChatGPT isn't available on this server's version."
         const val SIGNED_OUT = "Connect ChatGPT in Settings, Your AI accounts, then try Talk again."
         /** What the reader's history names a voice session. */
         const val MODEL = "ChatGPT voice"

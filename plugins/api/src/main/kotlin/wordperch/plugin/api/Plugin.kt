@@ -25,8 +25,11 @@ object PluginApi {
      * 11: [ProviderDeclaration.hosts], and the experimental speech, transcription and image description providers
      *     ([ExperimentalModalities]), each with its own contract suite (#71).
      * 12: [ProviderProblem.SIGN_IN_SETTING], for an account that must turn a setting on at the provider first (#170).
+     * 13: [ProviderDeclaration.branding], [ProviderDeclaration.models] with [IntelligenceProvider.models], and
+     *     [ProviderDeclaration.actions] with [ActionGate]; the experimental live voice provider ([RealtimeVoiceProvider]).
+     *     The conversation task is live voice only (#202).
      */
-    const val MINOR: Int = 12
+    const val MINOR: Int = 13
 }
 
 /**

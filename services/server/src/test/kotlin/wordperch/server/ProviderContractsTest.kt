@@ -19,6 +19,9 @@ import wordperch.intelligence.claude.ClaudeBinaries
 import wordperch.plugin.api.AccountModel
 import wordperch.plugin.api.AccountStatus
 import wordperch.plugin.api.Modality
+import wordperch.plugin.api.ModelDiscovery
+import wordperch.plugin.api.ModelInfo
+import wordperch.plugin.api.ModelSource
 import wordperch.plugin.api.TaskCapability
 import wordperch.plugin.api.TaskRequest
 import wordperch.plugin.testing.provider.FakeProvider
@@ -124,7 +127,9 @@ class ReaderProvidersTest {
         assertEquals("intelligence_conflict", failure { readers.run("reader-a", request("reader-a", "quiz")) })
         assertEquals("intelligence_conflict", failure { readers.run("reader-a", request("reader-a", "summon")) })
         // A provider that declares Explain only for images can't take a text request.
-        val images = FakeProvider(FakeProvider.DECLARATION.copy(tasks = listOf(TaskCapability("explain", input = listOf(Modality.IMAGE)))))
+        // Its one model runs that one task: a declared model may not claim a task the provider doesn't declare (#202).
+        val images = FakeProvider(FakeProvider.DECLARATION.copy(tasks = listOf(TaskCapability("explain", input = listOf(Modality.IMAGE))),
+            models = ModelDiscovery(ModelSource.DECLARED, listOf(ModelInfo(FakeProvider.MODEL, "Fake one")))))
         val imageReaders = ReaderProviders(images, Provider.CLAUDE) { clock }
         assertEquals("intelligence_conflict", failure { imageReaders.run("reader-a", request("reader-a")) })
         assertTrue(images.ran.isEmpty())

@@ -32,7 +32,11 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import wordperch.plugin.api.AccountModel
 import wordperch.plugin.api.AnswerForm
+import wordperch.plugin.api.Branding
 import wordperch.plugin.api.Citation
+import wordperch.plugin.api.ModelDiscovery
+import wordperch.plugin.api.ModelInfo
+import wordperch.plugin.api.ModelSource
 import wordperch.plugin.api.StudyItem
 import wordperch.plugin.api.StudySpec
 import wordperch.plugin.api.Destination
@@ -68,6 +72,9 @@ internal class OllamaProvider(private val origin: URI, val model: String, val di
     val profile = "$model@$digest"
 
     override val declaration = DECLARATION
+
+    /** The one pinned model the owner configured (#202). */
+    override suspend fun models(reader: String) = listOf(ModelInfo(model, model.take(60)))
 
     internal val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -531,6 +538,9 @@ internal class OllamaProvider(private val origin: URI, val model: String, val di
                 dataHandling = "Passages go only to the model on your server and never leave it.",
                 licensing = "Uses the model your server's owner installed, under that model's own licence.",
             ),
+            // A household model: drawn as Ollama's badge, with no site; the owner names its one pinned model (#202).
+            branding = Branding(monogram = "OL"),
+            models = ModelDiscovery(ModelSource.CONFIGURED),
         )
 
         /** Nothing answered at the address: Ollama is stopped, or listens elsewhere. */

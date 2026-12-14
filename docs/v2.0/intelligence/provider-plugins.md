@@ -9,6 +9,10 @@
 | Part | Type | What it carries |
 | --- | --- | --- |
 | Capability declaration | `ProviderDeclaration` | Id and label; `execution` (`IN_PROCESS` or `HARNESS`); destination, recipient and payer, which must match the shared `InferencePath`; account model; each task with its exact input and output modalities; the cost, data handling, licensing and sign-in text shown at consent and approval; and the recipe for a harness. `problems()` refuses an inconsistent or over-broad declaration before registration. |
+| Branding | `Branding` | A monogram of one or two letters or digits, the provider's own site and, for a harness, the program that carries its requests, such as OpenCode for OpenRouter keys. Core draws every badge and name itself, as "OpenRouter through OpenCode", and never loads a provider's logo, colors or page. The site must be a host the provider declares or under the same domain. (#202, plugin API 1.13) |
+| Model discovery | `ModelDiscovery`, `ModelInfo`, `IntelligenceProvider.models` | Where the models a reader may choose come from: `DEFAULT` (the provider's own, so requests name none: Claude), `DECLARED` (a fixed list), `CONFIGURED` (the one model this server names: Ollama, the OpenAI key, Codex, OpenRouter's named route, and OpenCode's one model per session, #160) or `ACCOUNT` (the reader's own account's list, read with their sign-in or key). `models(reader)` lists them; each id is what core passes back as `TaskRequest.model`, and a model may run only some of the declared tasks. (#202) |
+| Live voice | `RealtimeVoiceProvider`, `VoiceRequest`, `VoiceSession`, `VoiceEvent` | Experimental. The conversation task alone, live, voice both ways, as 24 kHz 16-bit mono PCM. A session takes the reader's speech or a typed line and delivers what was heard (in pieces, then whole, named by turn), the answer in words and audio, any proposed action and one end. (#202) |
+| Actions | `ActionCapability`, `ProposedAction`, `ActionGate` | Each action a provider may propose and the task it comes from. Only `bookmark`, from the conversation, is known. A proposal names the action and the reader's turn, never a place or text. Core takes it only when `ActionGate` admits it: declared, offered in this session, for a turn the reader finished, and once. Voice never implies an action. (#202) |
 | Per-reader account | `ReaderAccounts`, `SignIn` | `status`, `beginSignIn` and `disconnect` for one named reader. `SignIn` exposes the provider's own page and domain, `prepare` (shape check, so a bad paste keeps the flow open), a single `submit` and `cancel`. Account models are `NONE`, `HOUSEHOLD_KEY`, `READER_SIGN_IN` and `READER_KEY`. |
 | Request | `TaskRequest` | Reader, task, passages already fenced and approved by core, language and resolved model. Its `toString` prints the task only. |
 | Result | `TaskResult`, `Draft`, `Usage` | A typed draft (`Explanation`, `Question`, `Summary`) that core still validates, plus usage: model, units, cost in millionths, the provider's own reference and every host contacted, including an agent's web requests. Unknown values stay null. |
@@ -152,7 +156,7 @@ Some checks steer the stand-in. They count what reached it, make it answer with 
 
 **Steps**
 
-1. Start from `FakeProvider`, or scaffold with `tools/plugin-kit/new provider`, and write the declaration first. Declare only tasks and modalities you have qualified.
+1. Start from `FakeProvider`, or scaffold with `tools/plugin-kit/new provider`, and write the declaration first, with its branding and where its models come from. Declare only tasks, modalities and actions you have qualified.
 2. Implement `run` and, for per-reader accounts, `ReaderAccounts` with the provider's own sign-in. Map every failure to a `ProviderProblem`.
 3. For an agent program, write the `HarnessRecipe`. It runs only in core's container sandbox (#154); there is no host launch path.
 4. Extend `ProviderContract` with a stand-in that drives every steered check, and add provider-specific cases beside it.
@@ -194,4 +198,30 @@ Each modality then adds its own checks:
 
 Real-time voice stays the conversation task's alone, and no task makes images.
 
-**Deferred.** Model discovery and branding in Settings, real-time voice providers, and actions beyond the harness tool list.
+**Branding, model discovery, live voice and actions (#202).** Every provider declares its `branding` and its `models`, and the contract suite checks both:
+
+| Rule | Enforced by |
+| --- | --- |
+| The branding is drawable by core: a short monogram, a site the provider declares, and a carrying program only for a harness. | `ProviderContract.theProviderIsBrandedForCoreToDraw`, `ProviderDeclarationTest.brandingIsDrawnByCoreFromDeclaredFacts` |
+| The models it lists are ones it serves. Listing sends nothing, matches the declared source, and each listed model runs when named for its tasks and refuses the others before sending. An account's list needs that reader's sign-in. | `theModelsItListsAreOnesItServes`, `aSignedOutReaderListsNoAccountModels`, `ProviderDeclarationTest.modelDiscoveryIsDeclaredWhereTheModelsComeFrom` |
+| Live voice is the conversation alone, live and voice both ways. A text task can't be live, and the conversation can't be text. | `ProviderDeclarationTest.unknownOrConflictingVoiceIsRefused` |
+| A live voice hears a finished turn whole and answers it in words and sound, never answers an unfinished one, answers a typed line, names each turn once, proposes nothing when no action is offered, and ends once, after which nothing arrives. It also passes every modality check. | `RealtimeVoiceContract`, run against `StandInRealtimeVoice` and `StandInVoiceActions` |
+| Actions are known and declared on their one task. A finished turn that asks proposes the action once, for that turn. An unfinished, declined or unrelated turn, or an action core didn't offer, proposes nothing. Every proposal passes core's `ActionGate`. | `ActionContract`, run against `StandInVoiceActions` through `VoiceTurns`; `ProviderDeclarationTest.unknownOrConflictingActionsAreRefused`, `coresGateAdmitsAnOfferedActionOnceForAFinishedTurn` |
+| A voice with unknown or conflicting voice or action capabilities stays unavailable. | `CodexVoiceTest.aVoiceWithUnknownOrConflictingCapabilitiesStaysUnavailable` |
+
+`TheSuiteCatchesTest` also fails a provider that lists a model it doesn't serve, a voice that answers an unfinished turn, and actions proposed for a piece of a turn, twice for one turn, or when core didn't offer them.
+
+The built-in providers declare:
+
+| Provider | Badge | Site | Models |
+| --- | --- | --- | --- |
+| OpenRouter (in-process route) | OR | openrouter.ai | `CONFIGURED`: the named route's model |
+| OpenRouter through OpenCode (#157) | OR, via OpenCode | openrouter.ai | `CONFIGURED`: the one model this reader's route pins for the session (#160) |
+| OpenAI API key | OA | platform.openai.com | `CONFIGURED`: the owner's model |
+| ChatGPT plan with Codex | CG | chatgpt.com | `CONFIGURED`: the route's model |
+| ChatGPT voice (`CodexProvider.VOICE_DECLARATION`, #170) | CG | chatgpt.com | `DECLARED`: `chatgpt-voice`; the conversation only, no action, App Server launch |
+| Claude plan | CL | claude.ai | `DEFAULT`: Claude's own |
+| Ollama | OL | none (this server) | `CONFIGURED`: the pinned model |
+| A plugin's reading assistant | its id's first letter | none | `DEFAULT` |
+
+Settings and the model picker still draw from their own records. Showing the declared badge and the `models` list there is Settings work ([#207](https://github.com/StevenBuglione/wordperch/issues/207)). The Codex voice route checks its declaration, but still runs its own session rather than `RealtimeVoiceProvider`. No action is offered anywhere yet: bookmarking by voice is [#59](https://github.com/StevenBuglione/wordperch/issues/59).
