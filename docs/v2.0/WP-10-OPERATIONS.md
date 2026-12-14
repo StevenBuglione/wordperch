@@ -18,6 +18,75 @@ The installed CLI test verified matched database and EPUB bytes, ignored an unre
 
 Back up the encryption key separately. Keep the original Kavita media and configuration, additional assets and recovery credentials available. A WordPerch snapshot alone cannot rebuild those services. See the [development install](../../deploy/README.md) for volume and transport details.
 
+## Recover on a second host
+
+A whole recovery needs six separate pieces. Each backup format leaves out something the others carry:
+
+| Piece | Contains | Omits |
+| --- | --- | --- |
+| `wordperch backup create` | A consistent SQLite copy and a manifest with schema, size, SHA-256 digest and capture time | Original EPUBs, the encryption key, plugins, cached assets such as covers, server settings, the server and reader build, and everything in Kavita |
+| `wordperch backup create-with-originals` | The same copy plus every original EPUB the database references, each checked against its digest | The encryption key, unreferenced cache files, plugins, server settings, the build and Kavita |
+| Household `backup` snapshots | The database, all of `assets/` and `plugins/`, the matching key and the build number | The numbered build itself (it stays in `releases/`), `server.env`, `tv-address`, `iphone.json`, signing keys and Kavita. They sit on the same disk and `household restore` restores in place only. |
+| The installation key | The Tink keyset that seals each reader's stored Kavita key, the Web Push signing key and catalog cursors | Everything else |
+| Kavita's config volume, taken while Kavita is stopped | `kavita.db` with accounts, auth keys, libraries, grants, progress and the install ID, plus `appsettings.json` with its token key and port, covers and logs | The book files and the program |
+| Kavita's media and program | The library folders at their original absolute paths, and the pinned image or its `/kavita` program files | Kavita's state |
+
+A restore always drops owner, reader and display sessions, pending pairings, voice bookmark turns, shared-reading receipts and local provider grants. It also pauses metadata schedules and holds queued study and metadata jobs for review. The owner runs `wordperch admin recover`. Readers sign in again with their Kavita keys and need no new invitation. Displays pair again.
+
+[`tests/integration/offhost_restore.py`](../../tests/integration/offhost_restore.py) rehearses all of this with synthetic content:
+
+```sh
+tools/dev/gradlew :services:server:installDist :apps:web-kmp:verifyWebDistribution
+python3 -I tests/integration/offhost_restore.py rehearse --host NAME
+```
+
+`NAME` is a machine in the private inventory that `tools/dev/remote` reads. The command holds that machine's lock. The source side runs the pinned Kavita in Docker with two separate fixture libraries, and the built server with an owner, two invited readers and a third Kavita account that was never invited. Each reader has a position, a note and a bookmark, and one reader has a paired display. The script takes a verified `create-with-originals` snapshot and then writes one more bookmark after the snapshot. It stops Kavita and archives its config volume, media and program files, and copies the key and build separately. Everything goes with rsync over SSH into a new private directory on the target. The target needs Python 3.12, Java 17 and no root, Docker or internet. Kavita and WordPerch bind to loopback only. The script prints a JSON report and removes the directory afterwards.
+
+On the target it checks:
+- every file of the recovery set against its digest;
+- SQLite integrity, foreign keys and every original's digest;
+- Kavita's install ID, series and chapter files, each reader's library grant and each reader's download;
+- that old sessions and the old display are refused;
+- the same reader IDs on sign-in, each reader seeing only their own library and no access to the other reader's books;
+- that the uninvited account is still refused;
+- positions, notes, bookmarks and served EPUB bytes equal to the source, with the bookmark written after the snapshot absent;
+- a new display pairing that sees the reader's bookmarks, and new writes being accepted.
+
+It then damages copies of the set to show how an incomplete backup fails.
+
+### Rehearsal of December 13, 2026
+
+| | Source | Target |
+| --- | --- | --- |
+| Host | NixOS 26.11, kernel 6.18, x86_64, 24 cores | Ubuntu 24.04.3, kernel 6.8, x86_64, 4 cores, 7.6 GB |
+| WordPerch | 0.1.0 at `834ac5d`, schema 51, Java 17.0.20 | The same build, schema 51 after restore, Java 17.0.21 |
+| Kavita | 0.9.1.4, pinned image `sha256:31181a32…` in Docker 29.9 | 0.9.1.4, the same image's program files run without Docker |
+
+The recovery set was 11 files and 468 MB, and the transfer took 6.8 seconds on the local network. On the target, recovery took 71.4 seconds from the copied set to every check passing:
+- 1.2 s to check the set's digests;
+- 5.0 s to restore Kavita's files;
+- 36.5 s until Kavita was ready, including its startup migrations;
+- 48.8 s until Kavita was verified;
+- 54.0 s until the snapshot was verified and restored into a new state directory;
+- 63.1 s until WordPerch was ready;
+- 71.4 s until readers, notes, bookmarks, positions and the display were verified.
+
+Every check above passed. The target directory was removed afterwards.
+
+How an incomplete backup failed:
+
+| Missing or damaged | Result |
+| --- | --- |
+| An original EPUB is missing | `backup verify` and `backup restore` exit 1 with "A referenced original EPUB is missing", and no destination is created |
+| An original EPUB is altered | Both exit 1 with "does not match its edition digest", and no destination is created |
+| The database is truncated | Both exit 1 with "does not match its checksum manifest", and no destination is created |
+| The manifest is missing | Both exit 1 with "must contain a regular database and manifest", and no destination is created |
+| The Kavita media archive is missing | The recovery-set check refuses it before anything is restored |
+| The installation key is missing | The server starts but reports no library, and readers get `reader_unavailable`. Only the household launcher refuses to start without a key, so check that the key is present before you start. |
+| A different key | Readers sign in and their restored positions are intact, because sign-in seals their Kavita key again. From the code, not tested here: the Web Push signing key cannot be unsealed, and background work for a reader fails until that reader signs in. Restore the matching key. |
+
+**Limits.** The target account had no Docker access, so Kavita ran from the pinned image's program files with its restored config. Only the port and a loopback-only bind changed in `appsettings.json`. The source container mounted the media at the path the target would use, as a Docker recovery mounts it where it was before. Moving the media instead, by changing a library's folder and scanning, kept series IDs in a separate check, but Kavita added a new chapter for the new path and kept the old one. Keep Kavita's media path when you recover. The rehearsal used the portable `create-with-originals` format, not a household snapshot, and synthetic books and accounts only. Browser and device clients were checked through the same HTTP API they use, not with a browser.
+
 ## Upgrade and rehearse rollback
 
 WordPerch builds from source. Keep the current image and a verified backup before upgrading. Build the candidate from the intended Git commit using the [deployment guide](../../deploy/README.md). Run the rollback drill on disposable volumes first. If you need to roll back a live installation, use the earlier image with a separate restore of its matching backup. Keep the newer state for reconciliation of any writes since the snapshot.
