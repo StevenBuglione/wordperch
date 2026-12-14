@@ -109,7 +109,7 @@ class DeviceSignInTest {
                 IntelligenceFixture(root).use { f ->
                     val setup = LibrarySetup(f.store, root.resolve("fixture.tink"), root.resolve("assets"), true, false, 100, null).also { it.load() }
                     val vault = CredentialVault(f.store, { setup.active!!.vaultKey })
-                    val accounts = DeviceCodeAccounts(provider.authorization(), VaultKeys(vault, VaultSlot.OPENROUTER), minimumInterval = 1, second = 20)
+                    val accounts = DeviceCodeAccounts(provider.authorization(), VaultKeys(vault, VaultSlot.OPENROUTER), minimumInterval = 1, second = 20, sweepEvery = null)
                     val signIns = AiSignIns(listOf(AiSignIns.Entry("claude", "Stand-in", "provider.example.test",
                         ReaderProviders(Adapter(accounts), Provider.CLAUDE))))
                     application { wordperch(f.store, WebConfig(setOf(origin), "", root), setup, aiSignIns = signIns) }
@@ -171,7 +171,7 @@ class DeviceSignInTest {
     @Test fun aRefusalStopsPollingAndAnotherPageIsRefused(): Unit = runBlocking {
         val keys = MemoryKeys()
         StandInProvider(listOf(pending, """{"error":"access_denied"}""", granted)).use { provider ->
-            val signIn = DeviceCodeAccounts(provider.authorization(), keys, minimumInterval = 1, second = 10).beginSignIn("one")
+            val signIn = DeviceCodeAccounts(provider.authorization(), keys, minimumInterval = 1, second = 10, sweepEvery = null).beginSignIn("one")
             var tries = 0
             while (provider.polls.get() < 2 && tries++ < 200) delay(10)
             delay(100)
@@ -183,7 +183,7 @@ class DeviceSignInTest {
         // A provider that names a page on another host never reaches the reader.
         StandInProvider(listOf(granted), page = "https://elsewhere.example.test/device").use { provider ->
             val failure = assertFailsWith<ProviderFailure> {
-                DeviceCodeAccounts(provider.authorization(), keys, minimumInterval = 1, second = 10).beginSignIn("one")
+                DeviceCodeAccounts(provider.authorization(), keys, minimumInterval = 1, second = 10, sweepEvery = null).beginSignIn("one")
             }
             assertEquals(ProviderProblem.SIGN_IN_FAILED, failure.problem)
             delay(50)
@@ -191,7 +191,7 @@ class DeviceSignInTest {
         }
         // A cancelled sign-in stops polling; nothing is pasted, and confirming it fails.
         StandInProvider(listOf(pending)).use { provider ->
-            val signIn = DeviceCodeAccounts(provider.authorization(), keys, minimumInterval = 1, second = 10).beginSignIn("one")
+            val signIn = DeviceCodeAccounts(provider.authorization(), keys, minimumInterval = 1, second = 10, sweepEvery = null).beginSignIn("one")
             signIn.cancel()
             delay(100)
             assertEquals(0, provider.polls.get())
@@ -200,7 +200,7 @@ class DeviceSignInTest {
         }
         // Confirming waits for the provider's answer, as the contract for device codes says.
         StandInProvider(listOf(pending, granted)).use { provider ->
-            val signIn = DeviceCodeAccounts(provider.authorization(), keys, minimumInterval = 1, second = 10).beginSignIn("two")
+            val signIn = DeviceCodeAccounts(provider.authorization(), keys, minimumInterval = 1, second = 10, sweepEvery = null).beginSignIn("two")
             assertNull(signIn.finished)
             assertEquals(wordperch.plugin.api.AccountStatus.CONNECTED, signIn.submit(signIn.prepare("")))
             assertTrue(keys.stored.getValue("two").contains(token))

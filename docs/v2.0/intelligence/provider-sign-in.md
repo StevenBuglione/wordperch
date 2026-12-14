@@ -17,6 +17,14 @@ Each reader signs in to an AI provider with their own account, from any of their
   - **Paste the provider's code** (`PASTE_CODE`, such as Claude's `claude auth login`). The code is passed once to that reader's own sign-in on the server.
   - **OAuth relayed by the app** (`OAUTH_RELAY`). Designed, but no provider uses it yet.
   - **API key.** The vault's own route, `PUT /api/v2/me/credentials/{kind}/{provider}`.
+- **Endpoints and client.** A device-code provider declares its sign-in in its manifest, as `ProviderDeclaration.deviceSignIn` (plugin API 1.6). It names one host, the device, token and optional registration endpoints, the host of the page the reader is sent to, and the scope. Every address must be https on that host or under it, on the default port, with no user part. Core refuses a declaration that strays at registration, builds the sign-in only from those addresses (`DeviceAuthorization.declared`), and checks the page the provider names again on every sign-in. It never follows a redirect. The client is one of two kinds:
+  - a public client id the provider publishes for self-hosted apps (`clientId`);
+  - a registration endpoint (`registrationEndpoint`), where core registers this household once, as a public client for the device and refresh grants (RFC 7591). It keeps the id in the server's settings, so a restart doesn't register again. It asks for no secret and keeps none, even if the provider sends one.
+
+  A provider that only issues clients to a registered app owner needs a client id the owner enters. That is a later slice.
+- **Refresh.** The vault keeps each token with when it expires and when to refresh it. The refresh is due five minutes before expiry, plus up to five more minutes of jitter, so readers' refreshes spread out. It is never due before halfway through the token's life. A sweep every minute refreshes tokens that are due, and a task that finds its token due refreshes it first. One refresh runs at a time for each reader, so a rotated refresh token is never used twice. When the provider sends no new refresh token, the old one is kept.
+  - **The provider refuses it** with any OAuth error, such as `invalid_grant`. The vault marks the slot `needs_relink`, and the row says "Needs sign-in again". It is not tried again.
+  - **A failure that may pass**, such as no answer or a server error. The token is kept and the refresh is retried until the token expires. Only then does the row ask for a new sign-in. So does a token that came without a refresh token, once it expires.
 - **One state everywhere.** Every one of the reader's devices, the TV included, reads the same state from the server. Signing out on any device removes the token on the server. Revoking it at the provider is the reader's step, where the provider offers one.
 - **Off by default.** Only providers the operator has turned on are listed (`AiSignIns`). None are on by default.
 
@@ -55,6 +63,15 @@ Tests use stand-in providers with synthetic tokens. No real provider or account 
   - a sign-in page on another host is refused before the reader sees it;
   - a cancelled sign-in never polls;
   - plain http is allowed only for loopback stand-ins.
+- `DeviceTokenRefreshTest`:
+  - a declared provider is registered once as a public client, with no secret kept, and its id is used for every reader;
+  - a declaration off its host, or over http, is refused before any call, and core only ever calls the declared host;
+  - tokens are refreshed five minutes early plus each one's jitter, by the sweep or by a task, and only when due;
+  - a rotated refresh token replaces the old one, and a kept one stays;
+  - a short-lived token is never refreshed before half its life;
+  - a failure that may pass keeps the token until it expires, then asks for a new sign-in;
+  - a refused refresh turns the row into `needs_sign_in`, through the vault, and is not tried again.
+- `ProviderDeclarationTest`: device sign-in endpoints off their host, over http, with a user part or another port, with both or neither client kind, or on a provider without reader sign-in are refused.
 
 - `AiConnectTest`: each row's state, each ending's words and the server's refusals in plain words.
 - **Playground renders** (`WP_LIVE=1 WP_PARITY_ONLY=ai-… :ui:catalog:renderParallel`). They cover phone, phone landscape, tablet, web and TV: the account list; and, off the TV, the code, the QR code, done, expired, refused, cancelled, the key field and Disconnect. On the TV they cover the list and Show QR.
@@ -62,7 +79,7 @@ Tests use stand-in providers with synthetic tokens. No real provider or account 
 ## Still to do
 
 - **Live check.** Run a real device-code sign-in in the browser and on a phone once a provider is turned on.
-- **Providers.** Each one is turned on with its operator switch and qualification: Claude (#155) and ChatGPT and Codex (#170). A device-code provider needs its endpoints and a client registration. Whether each household registers its own client is still open.
-- **Refresh.** The server refreshes tokens before they expire. When a refresh fails, the reader is asked once to sign in again (`needs_relink`).
+- **Providers.** Each one is turned on with its operator switch and qualification: Claude (#155) and ChatGPT and Codex (#170). Each device-code provider then declares its real endpoints and client in its manifest, once its terms allow it.
+- **An owner-entered client id**, for providers that only issue clients to a registered app owner.
 - **Receipts.** Every sign-in and sign-out is recorded in the reader's receipts. Today the vault records them for tokens it holds, but not for providers whose sign-in lives in a sandbox volume.
 - **Research questions** in #101: which flows each provider offers and allows, client registration for self-hosted servers, and the app-relayed redirect on each platform.

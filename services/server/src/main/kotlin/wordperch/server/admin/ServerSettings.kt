@@ -52,6 +52,11 @@ internal object ServerSettings {
         if (catalogTotal(store) != total) put(store, CATALOG_TOTAL, total.toString())
     }
 
+    /** The client id core registered for this household with an AI provider's device sign-in (#101); not a secret. */
+    fun aiClient(store: Store, provider: String): String? = value(store, "ai_client.$provider")
+
+    fun rememberAiClient(store: Store, provider: String, clientId: String) = put(store, "ai_client.$provider", clientId)
+
     private fun value(store: Store, name: String): String? = store.dataSource.connection.use { db ->
         db.prepareStatement("SELECT value FROM server_setting WHERE name=?").use { query ->
             query.setString(1, name)

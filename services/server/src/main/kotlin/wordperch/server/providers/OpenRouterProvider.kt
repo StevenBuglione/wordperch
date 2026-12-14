@@ -65,6 +65,10 @@ internal interface ReaderKeys {
     fun refused(reader: String)
     /** Removes the key from this server only ([wordperch.study.providers.Removal.LOCAL_KEY]). */
     fun remove(reader: String)
+    /** The usable key, read without counting as a use: for refreshing a token before it expires (#101). */
+    fun peek(reader: String): VaultSecret? = key(reader)
+    /** The readers with a usable key in this slot. */
+    fun readers(): List<String> = emptyList()
 }
 
 /** Each reader's key in their own vault slot (#91). */
@@ -81,6 +85,8 @@ internal class VaultKeys(private val vault: CredentialVault, private val slot: V
 
     override fun link(reader: String, key: String) { vault.link(reader, slot, key) }
     override fun refused(reader: String) = vault.needsRelink(reader, slot)
+    override fun peek(reader: String): VaultSecret? = vault.peek(reader, slot)
+    override fun readers(): List<String> = vault.principals(slot)
     override fun remove(reader: String) =
         vault.statuses(reader).filter { mine(it.kind, it.provider) }.forEach { vault.remove(reader, it.handle) }
 }

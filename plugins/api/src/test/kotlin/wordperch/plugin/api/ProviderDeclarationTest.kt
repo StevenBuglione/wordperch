@@ -69,6 +69,30 @@ class ProviderDeclarationTest {
         refused(harness.copy(recipe = recipe.copy(signIn = SignInMethod.NONE)), "needs a method")
     }
 
+    @Test fun deviceSignInStaysOnTheDeclaredHost() {
+        val endpoints = DeviceSignInEndpoints(host = "provider.example", deviceEndpoint = "https://auth.provider.example/device",
+            tokenEndpoint = "https://auth.provider.example/token", verificationHost = "provider.example", clientId = "wordperch")
+        assertTrue(endpoints.problems().isEmpty(), endpoints.problems().toString())
+        assertTrue(valid.copy(deviceSignIn = endpoints).problems().isEmpty())
+        val registered = endpoints.copy(clientId = null, registrationEndpoint = "https://auth.provider.example/register")
+        assertTrue(registered.problems().isEmpty(), registered.problems().toString())
+        for (wrong in listOf(
+            endpoints.copy(tokenEndpoint = "https://provider.example.evil.test/token"),
+            endpoints.copy(tokenEndpoint = "https://evilprovider.example/token"),
+            endpoints.copy(deviceEndpoint = "http://auth.provider.example/device"),
+            endpoints.copy(deviceEndpoint = "https://user@auth.provider.example/device"),
+            endpoints.copy(deviceEndpoint = "https://auth.provider.example:8443/device"),
+            endpoints.copy(verificationHost = "elsewhere.example"),
+            registered.copy(registrationEndpoint = "https://elsewhere.example/register"),
+            endpoints.copy(clientId = null),
+            registered.copy(clientId = "wordperch"),
+            endpoints.copy(clientId = "has spaces"),
+            endpoints.copy(host = "localhost"),
+        )) assertFalse(wrong.problems().isEmpty(), wrong.toString())
+        // Only a reader's own sign-in has device endpoints.
+        assertFalse(valid.copy(account = AccountModel.READER_KEY, deviceSignIn = endpoints).problems().isEmpty())
+    }
+
     @Test fun aRecipeIsPinnedAndNarrow() {
         refused(harness.copy(recipe = recipe.copy(source = "http://vendor.example/agent")), "https")
         refused(harness.copy(recipe = recipe.copy(sha256 = null)), "exactly one")

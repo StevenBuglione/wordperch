@@ -15,8 +15,9 @@ object PluginApi {
      *    [Draft.StudySet]) and the request fields they need.
      * 4: [ProviderProblem.QUOTA] and [Usage.estimated], so a receipt can tell a refusal and an estimate apart.
      * 5: [SignIn.finished], so a device-code sign-in's screen can say it was refused or expired (#101).
+     * 6: [ProviderDeclaration.deviceSignIn], a provider's declared device sign-in endpoints and client (#101).
      */
-    const val MINOR: Int = 5
+    const val MINOR: Int = 6
 }
 
 /**

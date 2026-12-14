@@ -237,6 +237,22 @@ internal class CredentialVault(
         return block(opened)
     }
 
+    /** [peek] on a connection of its own. */
+    fun peek(principal: String, slot: VaultSlot): VaultSecret? = store.dataSource.connection.use { peek(it, principal, slot) }
+
+    /** Who has a usable secret in [slot], for work that keeps every reader's sign-in fresh (#101). */
+    fun principals(slot: VaultSlot): List<String> = store.dataSource.connection.use { db ->
+        db.prepareStatement("""
+            SELECT principal_id FROM reader_credential WHERE kind=? AND provider=? AND state='linked' AND (expires_at IS NULL OR expires_at>?)
+            ORDER BY principal_id
+        """).use {
+            it.setString(1, slot.kind)
+            it.setString(2, slot.provider)
+            it.setLong(3, clock.instant().epochSecond)
+            it.executeQuery().use { rows -> buildList { while (rows.next()) add(rows.getString(1)) } }
+        }
+    }
+
     /** The usable secret in [slot], read on the caller's connection without marking it used; null when there is none. */
     fun peek(db: Connection, principal: String, slot: VaultSlot, refused: Boolean = false): VaultSecret? =
         read(db, principal, slot, clock.instant().epochSecond, refused)?.first

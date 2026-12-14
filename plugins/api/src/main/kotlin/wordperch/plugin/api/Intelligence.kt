@@ -43,6 +43,11 @@ data class ProviderDeclaration(
     val disclosure: Disclosure,
     /** Required for [Execution.HARNESS], absent otherwise. */
     val recipe: HarnessRecipe? = null,
+    /**
+     * The provider's own device sign-in (RFC 8628), which core runs for each reader (#101): its endpoints, the one host
+     * they live on, and how this household gets a client. Only for [AccountModel.READER_SIGN_IN].
+     */
+    val deviceSignIn: DeviceSignInEndpoints? = null,
 ) {
     /** The reasons this declaration cannot be registered; empty when it is valid. */
     fun problems(): List<String> = buildList {
@@ -54,6 +59,10 @@ data class ProviderDeclaration(
         if (tasks.map { it.task }.toSet().size != tasks.size) add("tasks repeat")
         tasks.forEach { addAll(it.problems()) }
         addAll(disclosure.problems(account))
+        deviceSignIn?.let {
+            if (account != AccountModel.READER_SIGN_IN) add("only a reader sign-in has device sign-in endpoints")
+            addAll(it.problems())
+        }
         when (execution) {
             Execution.HARNESS -> recipe?.let { addAll(it.problems(destination, account)) } ?: add("a harness needs a recipe")
             Execution.IN_PROCESS -> if (recipe != null) add("only a harness has a recipe")
@@ -64,6 +73,47 @@ data class ProviderDeclaration(
     companion object {
         private val ID = Regex("[a-z][a-z0-9-]{1,39}")
         private val WORD = Regex("[a-z][a-z0-9-]{0,39}")
+    }
+}
+
+/**
+ * A provider's OAuth device authorization endpoints (#101). Every endpoint and the page the reader is sent to must be
+ * https on [host] or one of its subdomains; core refuses a sign-in that names anything else, at registration and again
+ * on every answer. Exactly one of [clientId] and [registrationEndpoint]: a public client the provider publishes for
+ * self-hosted apps, or an endpoint where core registers this household once as a public client (RFC 7591) and keeps
+ * the id it is given. WordPerch never holds a client secret.
+ */
+@Serializable
+data class DeviceSignInEndpoints(
+    val host: String,
+    val deviceEndpoint: String,
+    val tokenEndpoint: String,
+    /** The page the reader enters the code on, such as `example.com` for `https://example.com/device`. */
+    val verificationHost: String,
+    val scope: String? = null,
+    val clientId: String? = null,
+    val registrationEndpoint: String? = null,
+) {
+    fun problems(): List<String> = buildList {
+        if (!HOST.matches(host)) add("device sign-in host '$host' is invalid")
+        for ((name, address) in listOfNotNull("deviceEndpoint" to deviceEndpoint, "tokenEndpoint" to tokenEndpoint,
+                registrationEndpoint?.let { "registrationEndpoint" to it })) {
+            val at = runCatching { java.net.URI(address) }.getOrNull()
+            if (at == null || at.scheme != "https" || at.rawUserInfo != null || at.port !in setOf(-1, 443) || !within(at.host))
+                add("$name must be an https address on $host")
+        }
+        if (!within(verificationHost)) add("verificationHost must be $host or under it")
+        if (scope != null && !Regex("[A-Za-z0-9:/._ -]{1,200}").matches(scope)) add("scope is invalid")
+        if ((clientId == null) == (registrationEndpoint == null)) add("give exactly one of clientId and registrationEndpoint")
+        if (clientId != null && !CLIENT.matches(clientId)) add("clientId is invalid")
+    }
+
+    /** Whether [name] is [host] or a subdomain of it. */
+    fun within(name: String?): Boolean = name != null && (name.equals(host, true) || name.lowercase().endsWith("." + host.lowercase()))
+
+    companion object {
+        private val HOST = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+")
+        val CLIENT = Regex("[A-Za-z0-9._~:-]{1,200}")
     }
 }
 
