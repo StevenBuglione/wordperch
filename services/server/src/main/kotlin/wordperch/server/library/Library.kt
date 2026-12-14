@@ -547,6 +547,7 @@ internal class Library(
                 synchronized(originalsLock) {
                     if (store.transaction { db -> OfflineCopies.evict(db, candidate, now) }) {
                         Files.deleteIfExists(originals.resolve("${candidate.sha256}.epub"))
+                        Files.deleteIfExists(convertedCopy(candidate.sha256))
                     }
                 }
                 total -= candidate.bytes
@@ -1323,7 +1324,7 @@ internal class Library(
     suspend fun prepare(token: String?, id: String): ReadingCopy = prepareForGrant(grant(token), id)
 
     /** A book's file as last fetched and checked: its edition and digest, its series' revision then, and when. */
-    private data class VerifiedCopy(val edition: String, val digest: String, val revision: String, val at: Long)
+    private data class VerifiedCopy(val edition: String, val digest: String, val revision: String, val at: Long, val textVersion: String = EPUB_TEXT_VERSION)
 
     /** The books opened since the server started, by book ID, each as its file was last fetched. */
     private val verifiedCopies = java.util.concurrent.ConcurrentHashMap<String, VerifiedCopy>()
@@ -1355,11 +1356,16 @@ internal class Library(
         }
     }
 
-    /** The edition of book [id] prepared from the file with [digest], as text read the current way; null if there is none. */
-    private fun preparedFrom(id: String, digest: String): String? = store.dataSource.connection.use { db ->
-        db.prepareStatement("SELECT id FROM reading_edition WHERE series_id=? AND source_sha256=? AND text_version=?").use {
-            it.setString(1, id); it.setString(2, digest); it.setString(3, EPUB_TEXT_VERSION)
-            it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+    /**
+     * The edition of book [id] prepared from the file with [digest], as text read the current way, and that text's version;
+     * null if there is none. The file's format needn't be read again: a KEPUB prepared before #126 as a plain EPUB keeps
+     * that edition, whose text is the same, and its pages are drawn from the converted copy all the same.
+     */
+    private fun preparedFrom(id: String, digest: String): Pair<String, String>? = store.dataSource.connection.use { db ->
+        db.prepareStatement("SELECT id, text_version FROM reading_edition WHERE series_id=? AND source_sha256=? AND text_version IN (?,?,?)").use {
+            it.setString(1, id); it.setString(2, digest)
+            REUSABLE_TEXT_VERSIONS.forEachIndexed { i, version -> it.setString(3 + i, version) }
+            it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) to rows.getString(2) else null }
         }
     }
 
@@ -1374,7 +1380,7 @@ internal class Library(
                     withContext(Dispatchers.IO) { Files.isRegularFile(staging.resolve("originals").resolve("${v.digest}.epub"), NOFOLLOW_LINKS) }
             }?.let { v ->
                 checkReusedCopy(source, row, id, v.digest)
-                return@withReadableBook Staged(v.digest, row.name, null, EPUB_TEXT_VERSION, existing = v.edition, revision = revision, reused = true)
+                return@withReadableBook Staged(v.digest, row.name, null, v.textVersion, existing = v.edition, revision = revision, reused = true)
             }
             val files = source.readingOrder(row.id).map { upstreamId(it.id) }
             // A book is one Kavita chapter. Chapter "0" is a series' only book; an ID from before the catalog that names
@@ -1394,25 +1400,29 @@ internal class Library(
                         // A failure about this one file reaches the reader as it is; one about the library stays a library failure.
                         throw if (e.reason in LibraryFailure.CONTENT) ReaderFailure(e.reason) else e
                     }
-                    // A text PDF becomes the same reading model as an EPUB (#124), a comic a run of pages (#125);
-                    // anything else must be an EPUB. Only a comic may be larger than an EPUB.
+                    // A text PDF becomes the same reading model as an EPUB (#124), a comic a run of pages (#125), and a
+                    // KEPUB or FB2 the EPUB made from it (#126); anything else must be an EPUB. Only a comic may be larger
+                    // than an EPUB. A Kindle book is refused here.
                     val isPdf = Pdf.isPdf(path)
                     val isComic = !isPdf && Comic.kind(path) != null
                     if (!isComic && Files.size(path) > MAX_EPUB_BYTES) throw ReaderFailure(LibraryFailure.TOO_LARGE)
                     // Reopening a book (#77): the EPUB Kavita sent is the one already prepared, so its text and blocks are
                     // in place and it needs no second reading. The bytes just fetched, which match the digest, replace
-                    // the kept original, so one changed or damaged on disk is whole again.
-                    if (!isPdf && !isComic) preparedFrom(id, digest)?.let { edition ->
+                    // the kept original, so one changed or damaged on disk is whole again. A KEPUB's or FB2's converted
+                    // copy is made again from it when next read.
+                    if (!isPdf && !isComic) preparedFrom(id, digest)?.let { (edition, textVersion) ->
                         val kept = staging.resolve("originals").resolve("$digest.epub")
                         if (Files.isRegularFile(kept, NOFOLLOW_LINKS)) {
                             FileChannel.open(path, WRITE).use { it.force(true) }
                             synchronized(originalsLock) { Files.move(path, kept, ATOMIC_MOVE, REPLACE_EXISTING) }
-                            return@withContext Staged(digest, title, null, EPUB_TEXT_VERSION, existing = edition, revision = revision)
+                            return@withContext Staged(digest, title, null, textVersion, existing = edition, revision = revision)
                         }
                     }
+                    val ebook = if (isPdf || isComic) null else Ebooks.format(path)
                     val pdf = if (isPdf) Pdf.read(path) else null
                     val comic = if (isComic) Comic.read(path, Files.createDirectories(pageCache(digest).resolve("src"))) else null
-                    val publication = pdf?.publication ?: comic?.publication ?: Epub.readPublication(path)
+                    val converted = ebook?.let { convertedCopy(digest).also { target -> Ebooks.convert(path, it, target) } }
+                    val publication = pdf?.publication ?: comic?.publication ?: Epub.readPublication(converted ?: path)
                     val originals = Files.createDirectories(staging.resolve("originals"))
                     FileChannel.open(path, WRITE).use { it.force(true) }
                     // The same content digest always names the same verified bytes. Every original keeps the
@@ -1424,7 +1434,7 @@ internal class Library(
                     }
                     val layout = pdf?.layout ?: comic?.layout
                     layout?.let { keepLayout(digest, it) }
-                    val version = when { pdf != null -> PDF_TEXT_VERSION; comic != null -> COMIC_TEXT_VERSION; else -> EPUB_TEXT_VERSION }
+                    val version = when { pdf != null -> PDF_TEXT_VERSION; comic != null -> COMIC_TEXT_VERSION; else -> ebook?.textVersion ?: EPUB_TEXT_VERSION }
                     Staged(digest, title, publication, version, layout, revision = revision)
                 } finally {
                     // A cancelled client still releases its private temporary bytes.
@@ -1500,8 +1510,9 @@ internal class Library(
         }.also { copy ->
             // A fresh fetch starts the hour again; reusing the copy leaves its entry as it is, or gone if the check
             // behind the open found the library's file changed meanwhile.
-            if (copy.textVersion == EPUB_TEXT_VERSION && staged.revision != null && !staged.reused) {
-                verifiedCopies[id] = VerifiedCopy(copy.editionId, copy.sourceSha256, staged.revision, clock.instant().epochSecond)
+            // A copy without pages (an EPUB, or the EPUB made from a KEPUB or FB2) needs nothing more to be reused.
+            if (copy.textVersion in REUSABLE_TEXT_VERSIONS && staged.revision != null && !staged.reused) {
+                verifiedCopies[id] = VerifiedCopy(copy.editionId, copy.sourceSha256, staged.revision, clock.instant().epochSecond, copy.textVersion)
             }
             // A copy reused within the hour (#77) wrote no file, and the open that verified it already fetched the next book.
             if (next && !staged.reused) prepareNext(grant, id)
@@ -1535,15 +1546,31 @@ internal class Library(
         val (digest, path) = preparedFile(token, edition, display)
         val key = "$digest\n$href"
         synchronized(markups) { markups[key] }?.let { return it }
-        val found = withContext(Dispatchers.IO) { ChapterMarkup(href, if (Pdf.isPdf(path)) Pdf.markup(path, href) else Epub.markup(path, href)) }
+        val found = withContext(Dispatchers.IO) { ChapterMarkup(href, if (Pdf.isPdf(path)) Pdf.markup(path, href) else Epub.markup(readable(digest, path), href)) }
         synchronized(markups) { markups[key] = found }
         return found
     }
 
     /** A picture from the book, when the book lists it as one. */
     suspend fun image(token: String?, edition: String, entry: String, display: Boolean = false): Pair<ByteArray, String> {
-        val (_, path) = preparedFile(token, edition, display)
-        return withContext(Dispatchers.IO) { Epub.image(path, entry) } ?: throw ReaderFailure("image_not_found")
+        val (digest, path) = preparedFile(token, edition, display)
+        return withContext(Dispatchers.IO) { Epub.image(readable(digest, path), entry) } ?: throw ReaderFailure("image_not_found")
+    }
+
+    /** Where the EPUB made from a KEPUB or FB2 original is kept (#126): a cache beside the originals, never backed up. */
+    private fun convertedCopy(digest: String): Path = staging.resolve("converted").resolve("$digest.epub")
+    private val formats = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<Ebooks.Format>>()
+
+    /**
+     * The EPUB to read [original] through: the original itself, or the EPUB made from a KEPUB or FB2. One that has gone
+     * (a restore, a cleared cache) is made again from the original; the conversion gives the same bytes every time.
+     */
+    private fun readable(digest: String, original: Path): Path {
+        val format = formats.getOrPut(digest) { java.util.Optional.ofNullable(runCatching { Ebooks.format(original) }.getOrNull()) }.orElse(null)
+            ?: return original
+        val target = convertedCopy(digest)
+        if (!Files.isRegularFile(target, NOFOLLOW_LINKS)) synchronized(formats) { if (!Files.isRegularFile(target, NOFOLLOW_LINKS)) Ebooks.convert(original, format, target) }
+        return target
     }
 
     suspend fun original(token: String?, edition: String): OriginalEpub = originalFor(grant(token), edition)
@@ -1768,7 +1795,9 @@ internal class Library(
             }
             if (checksum.digest().toHexString() != digest) stale()
             val pdf = Pdf.isPdf(path)
-            OriginalEpub(path, digest, pdf = pdf, title = title, comic = if (pdf) null else Comic.kind(path))
+            val comic = if (pdf) null else Comic.kind(path)
+            OriginalEpub(path, digest, pdf = pdf, title = title, comic = comic,
+                ebook = if (pdf || comic != null) null else runCatching { Ebooks.format(path) }.getOrNull())
         }
     }
 
@@ -5685,8 +5714,10 @@ internal data class ShelfAsk(
     val wpm: Int? = null,
 )
 /** A prepared book's original file: an EPUB, or a PDF when [pdf] (#124). */
-internal data class OriginalEpub(val path: Path, val sha256: String, val pdf: Boolean = false, val title: String? = null, val comic: Comic.Kind? = null) {
-    val contentType: String get() = when (comic) {
+internal data class OriginalEpub(val path: Path, val sha256: String, val pdf: Boolean = false, val title: String? = null, val comic: Comic.Kind? = null,
+    /** A KEPUB or FB2, downloaded as it came rather than as the EPUB made from it (#126). */
+    val ebook: Ebooks.Format? = null) {
+    val contentType: String get() = ebook?.contentType ?: when (comic) {
         Comic.Kind.ZIP -> "application/vnd.comicbook+zip"
         Comic.Kind.SEVEN_ZIP -> "application/x-cb7"
         Comic.Kind.RAR -> "application/vnd.comicbook-rar"
@@ -5696,12 +5727,12 @@ internal data class OriginalEpub(val path: Path, val sha256: String, val pdf: Bo
     /** A file name from the book's title, safe on every system, with the format's own extension. */
     val fileName: String get() =
         (title?.replace(Regex("[^\\p{L}\\p{N} ._'-]"), "")?.replace(Regex("\\s+"), " ")?.trim()?.take(80)?.trim('.', ' ')
-            ?.takeIf { it.isNotEmpty() } ?: "book") + when (comic) {
+            ?.takeIf { it.isNotEmpty() } ?: "book") + (ebook?.extension ?: when (comic) {
             Comic.Kind.ZIP -> ".cbz"
             Comic.Kind.SEVEN_ZIP -> ".cb7"
             Comic.Kind.RAR -> ".cbr"
             null -> if (pdf) ".pdf" else ".epub"
-        }
+        })
 }
 
 /** The issue to read after this one (#125), or null at the end of the series. */
@@ -5759,6 +5790,7 @@ internal const val PDF_PAGES_JOB = "pdf_pages"
 internal class PageImage(val tag: String, val type: String, val bytes: ByteArray?)
 
 internal const val EPUB_TEXT_VERSION = "wp-epub-text-1"
+private val REUSABLE_TEXT_VERSIONS = listOf(EPUB_TEXT_VERSION, wordperch.server.content.KEPUB_TEXT_VERSION, wordperch.server.content.FB2_TEXT_VERSION)
 
 /** How long a book's checked file stands for it without being fetched again while its series is unchanged (#77). */
 private const val VERIFIED_SECONDS = 3600L

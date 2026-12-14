@@ -18,6 +18,14 @@ class PdfProblemTest {
         assertTrue(!locked.signedOut && !locked.unreachable)
     }
 
+    @Test fun eachOtherEbookRefusalHasItsOwnTitle() {
+        assertEquals(
+            listOf("Kindle books can't be read here yet", "This book is copy-protected", "This FB2 book can't be opened"),
+            listOf("unsupported_kindle_book", "unsupported_ebook_drm", "invalid_fb2").map { failure(ApiException(422, it)).book?.title },
+        )
+        assertTrue("DRM" in failure(ApiException(422, "unsupported_ebook_drm")).message)
+    }
+
     @Test fun otherFailuresAreNotAboutTheBook() {
         assertNull(failure(ApiException(503, "upstream_unavailable")).book)
         assertNull(failure(ApiException(422, "invalid_epub")).book)

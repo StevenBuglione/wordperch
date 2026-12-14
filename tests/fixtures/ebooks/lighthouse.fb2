@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
+<description>
+<title-info>
+<genre>prose</genre>
+<author><first-name>Ilse</first-name><middle-name>K.</middle-name><last-name>Varga</last-name></author>
+<author><nickname>Fixture</nickname></author>
+<book-title>The Lighthouse Keeper's Year</book-title>
+<lang>en</lang>
+<coverpage><image l:href="#cover.png"/></coverpage>
+</title-info>
+<publish-info><publisher>WordPerch Fixtures</publisher></publish-info>
+</description>
+<body>
+<title><p>The Lighthouse Keeper's Year</p></title>
+<epigraph><p>Every light is a promise to someone you will never meet.</p><text-author>A keeper's saying</text-author></epigraph>
+<section id="winter">
+<title><p>Winter</p></title>
+<p>The lamp needed oil every <emphasis>four</emphasis> hours, and the keeper never missed a turn.<a l:href="#note1" type="note">[1]</a></p>
+<empty-line/>
+<p>Snow came sideways off the sea and stuck to the glass like <strong>wet paper</strong>.</p>
+<section id="storm">
+<title><p>The storm</p></title>
+<p>On the longest night the wind took a shutter clean off its hinges <image l:href="#lamp.png"/> and the lamp burned on.</p>
+</section>
+</section>
+<section id="spring">
+<title><p>Spring</p><p>and the boats</p></title>
+<p>The fishing boats came back one by one, each sounding its horn as it passed the rocks.</p>
+<poem><title><p>The keeper's tally</p></title>
+<stanza><v>One for the morning,</v><v>two for the tide,</v></stanza>
+<stanza><v>three for the sailors</v><v>safe inside.</v></stanza>
+</poem>
+<table><tr><th>Month</th><th>Ships</th></tr><tr><td>March</td><td>12</td></tr></table>
+<p>Rendered in the old ledger's hand: «свет», the word for light.</p>
+</section>
+</body>
+<body name="notes">
+<title><p>Notes</p></title>
+<section id="note1"><title><p>1</p></title><p>Oil lamps were replaced by electric ones much later.</p></section>
+</body>
+<binary id="cover.png" content-type="image/png">iVBORw0KGgoAAAANSUhEUgAAADwAAABaCAIAAABrM6JiAAAAX0lEQVR42u3OAQkAAAgDsCcxiUns
+H8QWgjBYgKV63om0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0
+tLS0tLS0tLS0tLS0tLS09LUF4HnVs/0zj/oAAAAASUVORK5CYII=
+</binary>
+<binary id="lamp.png" content-type="image/png">iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAIAAAAC64paAAAAGklEQVR42mP4cMKGbMQwqnlU86jm
+Uc0DqxkAHa0Nbveja08AAAAASUVORK5CYII=
+</binary>
+</FictionBook>

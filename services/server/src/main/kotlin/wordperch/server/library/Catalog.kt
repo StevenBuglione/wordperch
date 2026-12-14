@@ -1117,8 +1117,8 @@ internal fun readerTitle(name: String): String = name.replaceFirst(Regex("^\\(\\
  */
 internal fun sqlList(ids: Collection<String>): String = ids.joinToString(",") { "'" + it.replace("'", "''") + "'" }
 
-/** The files WordPerch reads: EPUB, PDF (#124), and comic archives as CBZ, CB7 and CBR or their plain names (#125). */
-internal val READABLE_FORMATS = setOf(".epub", ".pdf", ".cbz", ".cb7", ".cbr", ".zip", ".7z", ".rar")
+/** The files WordPerch reads: EPUB, PDF (#124), comic archives as CBZ, CB7 and CBR or their plain names (#125), KEPUB and FB2 (#126). */
+internal val READABLE_FORMATS = setOf(".epub", ".pdf", ".cbz", ".cb7", ".cbr", ".zip", ".7z", ".rar", ".kepub", ".fb2")
 
 /** A book's format for smart shelves (#135): "epub", "pdf" or "comic", from its files' extensions; null when none reads. */
 internal fun formatOf(extensions: List<String>): String? = extensions.map { it.lowercase() }.firstNotNullOfOrNull { ext ->

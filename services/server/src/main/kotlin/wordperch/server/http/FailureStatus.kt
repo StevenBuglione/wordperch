@@ -43,7 +43,7 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "invalid_metadata_batch", "invalid_metadata_schedule", "invalid_assistant_turn", "invalid_clarification_choice",
     "invalid_card_grade", "invalid_dictation_audio", "empty_dictation_transcript" -> HttpStatusCode.UnprocessableEntity
     "invalid_catalog_cursor", "invalid_export", "invalid_note", "invalid_bookmark", "invalid_word", "invalid_xray", "invalid_markup", "invalid_list", "invalid_preferences", "invalid_goals", "invalid_finish", "invalid_feedback", "invalid_push_device", "invalid_push_endpoint", "invalid_question", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
-    "epub_text_limit", "epub_size_limit", "incomplete_epub", "invalid_pdf", "unsupported_pdf_encryption", "pdf_text_limit", "invalid_comic", "comic_page_limit", "unsupported_comic_archive", "not_a_pdf", "invalid_page_request", "invalid_reading_batch", "invalid_study_schedule", "invalid_credential" -> HttpStatusCode.UnprocessableEntity
+    "epub_text_limit", "epub_size_limit", "incomplete_epub", "invalid_pdf", "unsupported_pdf_encryption", "pdf_text_limit", "invalid_comic", "comic_page_limit", "unsupported_comic_archive", "invalid_fb2", "unsupported_kindle_book", "unsupported_ebook_drm", "not_a_pdf", "invalid_page_request", "invalid_reading_batch", "invalid_study_schedule", "invalid_credential" -> HttpStatusCode.UnprocessableEntity
     "display_client_incompatible" -> HttpStatusCode.UpgradeRequired
     // Archive import and shelf or notebook paging reject a malformed request body or cursor.
     "invalid_archive", "invalid_catalog_query" -> HttpStatusCode.UnprocessableEntity
