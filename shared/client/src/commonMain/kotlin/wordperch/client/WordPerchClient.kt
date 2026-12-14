@@ -438,6 +438,10 @@ class WordPerchClient(
         return "${studyBase(display)}/intelligence/operations/$id"
     }
 
+    /** Where a personal recap can start and end, from the reader's own history. Asks no model (#61). */
+    suspend fun recapScopes(book: String, display: Boolean = false): wordperch.study.RecapScopes =
+        http.get("${studyBase(display)}/books/$book/recap-scopes").ok()
+
     suspend fun prepareStudy(book: String, input: StudyRequest, display: Boolean = false): PreparedStudy =
         http.post("${studyBase(display)}/books/$book/intelligence/prepare") {
             mutation(); contentType(ContentType.Application.Json); setBody(input)

@@ -275,6 +275,8 @@ def check_comparison(wp, reader, output, book, state, books):
         with page.expect_response(lambda r: r.url.endswith("/intelligence/prepare")) as prep, \
                 page.expect_response(lambda r: r.url.endswith("/intelligence/run")) as first:
             page.goto(f"{wp.origin}/reader/#/ask/{book}/Recap")
+            # A recap starts with its setup (#61): nothing is prepared until Recap.
+            page.get_by_role("button", name="Recap", exact=True).click(force=True)
         assert first.value.ok and prep.value.json()["comparisonAllowed"]
         shot("first")
         assert len(books.inferences) == 1
@@ -1096,6 +1098,8 @@ def check_browser(wp, reader, output, book, database, fixture=None):
             with page.expect_response(lambda r: r.url.endswith(endpoint + "/prepare")) as prep, \
                     page.expect_response(lambda r: r.url.endswith(endpoint + "/run")) as run:
                 page.goto(f"{wp.origin}/reader/#/ask/{book}/{task}")
+                if task == "Recap":
+                    page.get_by_role("button", name="Recap", exact=True).click(force=True)
             assert prep.value.ok and run.value.ok
             assert "no-store" in prep.value.headers["cache-control"] and "no-store" in run.value.headers["cache-control"]
             plan = prep.value.json()

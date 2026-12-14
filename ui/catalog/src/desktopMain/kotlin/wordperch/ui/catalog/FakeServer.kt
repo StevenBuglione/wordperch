@@ -96,6 +96,8 @@ class FakeServer(
     private val uncheckedStudy: String? = null,
     private val sampleCards: Boolean = false,
     private val savedStudy: Boolean = false,
+    /** Offers the personal recap's scopes (#61). Other scenes answer as an older server does, so a recap runs at once. */
+    private val recapScopes: Boolean = false,
     private val resumeStudy: Boolean = false,
     private val companionFixture: String? = null,
     private val activityFixture: Boolean = false,
@@ -557,6 +559,8 @@ class FakeServer(
     @Volatile var inboxDown = inboxFixture == "down"
     private val inFlight = java.util.concurrent.atomic.AtomicInteger()
     val log = java.util.concurrent.CopyOnWriteArrayList<String>()
+    /** The last study request run, as the reader chose it (#61). */
+    @Volatile var studied: StudyRequest? = null
     /** The id of every note a screen added, in order; the same id twice is a retry, not a second note. */
     val addedNotes = java.util.concurrent.CopyOnWriteArrayList<String>()
     /** Notes the TV sent on to the phone (#185), and a gate a check can hold the next one at. */
@@ -610,7 +614,7 @@ class FakeServer(
                 put("body", "What tells Paul that someone has entered the room?\n\nHe hears the door open behind him.\n\n#flashcard")
                 put("review", json.encodeToJsonElement(CardReview.serializer(), review))
             }
-            if (resumeStudy && n.id == "saved-recap") {
+            if ((resumeStudy || savedStudy) && n.id == "saved-recap") {
                 put("kind", "note")
                 put("href", "c7.xhtml#0")
                 put("quote", "Behind him the door opened.")
@@ -1265,6 +1269,9 @@ class FakeServer(
                     supportsSaving = true, modelId = (if (choice == "local:gemma") choice else "local:qwen").takeIf { local })))
             }
             path.endsWith("/intelligence/save") -> ok(json.encodeToString(SavedParagraph("fixture")))
+            // The fixture recap cites chapters 4 and 7; the reader's latest sitting began at chapter 4.
+            recapScopes && path.endsWith("/recap-scopes") -> ok(json.encodeToString(wordperch.study.RecapScopes(7,
+                wordperch.study.RecapBoundary(7, 7, "The Doorway"), wordperch.study.RecapBoundary(4, 7, "The Doorway"), listOf("Duncan", "Paul"))))
             path.endsWith("/intelligence/run") -> {
                 val run = json.decodeFromString<StudyRun>(request.body.toByteArray().decodeToString())
                 val input = checkNotNull(planned.remove(run.operationId))
@@ -1285,6 +1292,7 @@ class FakeServer(
                 }
                 if (notePlan) return ok(json.encodeToString(StudyPage("explain", 7, sources = listOf(sampleSource),
                     blocks = listOf(StudyBlock("Evidence", listOf(0), sampleSource.quote)))))
+                studied = input
                 if (holdStudy && input.choice != "source") {
                     waiting.incrementAndGet()
                     try { awaitCancellation() } finally { waiting.decrementAndGet() }
@@ -1307,7 +1315,11 @@ class FakeServer(
                     return ok(json.encodeToString(failed))
                 }
                 val page = if (shortQuiz && input.mode == "quiz")
-                    study.reply(input.copy(count = 1)).copy(requested = input.count) else study.reply(input)
+                    study.reply(input.copy(count = 1)).copy(requested = input.count)
+                    // A personal recap keeps its scope; one following a person left a line out as unsupported (#61).
+                    else if (input.mode == "recap" && (input.from != null || input.person != null))
+                        study.reply(input).copy(from = input.from, person = input.person, withheld = if (input.person != null) 1 else 0)
+                    else study.reply(input)
                 completed[run.operationId] = page
                 ok(json.encodeToString(page))
             }

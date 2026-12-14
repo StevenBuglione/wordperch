@@ -191,6 +191,11 @@ def exercise(browser, reader, wp, book, out, size, *, refused=None, notes=False,
             return
 
         page.goto(f"{wp.origin}/reader/#/ask/{book}/Recap")
+        # A recap starts with its setup (#61): nothing is prepared until Recap.
+        start = page.get_by_role("button", name="Recap", exact=True)
+        start.wait_for()
+        assert operations == [], operations
+        start.tap(force=True)
         button("Listen to recap").wait_for()
         capture("ready")
         assert page.evaluate("window.spoken.length") == 0

@@ -545,6 +545,11 @@ private val shots = listOf(
     Shot("quiz-preparing") { it.tour = "ask:75:Quiz me" },
     Shot("explain-preparing", clicks = listOf("Explain")) { it.tab("notebook") },
     Shot("recap") { it.tour = "ask:75:Recap" },
+    // The personal recap (#61): its setup before anything is sent, the latest sitting, one person's side, and a saved one.
+    Shot("recap-setup") { it.tour = "ask:75:Recap" },
+    Shot("recap-setup-since") { it.tour = "ask:75:Recap" },
+    Shot("recap-setup-person") { it.tour = "ask:75:Recap" },
+    Shot("recap-setup-home"),
     Shot("recap-people") { it.tour = "ask:75:Recap" },
     Shot("recap-people-large") { it.tour = "ask:75:Recap" },
     Shot("recap-large") { it.tour = "ask:75:Recap" },
@@ -832,6 +837,9 @@ fun main(args: Array<String>) {
                 "He looked up from the table."))
             shot.key in setOf("quiz-return", "quiz-results-return", "quiz-recap-return", "quiz-card-saved") ->
                 fixture.copy(readerText = listOf(STUDY_DOOR_QUOTE) + fixture.readerText.drop(1))
+            shot.key == "recap-setup-home" -> fixture.copy(notes = fixture.notes +
+                FixtureNote("saved-recap", fixture.current, fixture.book(fixture.current).title, "Chapter 7",
+                    "Duncan returns from the road, still carrying its dust.\n\nRecap of chapters 4–7, following Duncan\n\n#recap"))
             shot.key.startsWith("study-home") -> fixture.copy(notes = fixture.notes +
                 FixtureNote("saved-recap", fixture.current, fixture.book(fixture.current).title, "Chapter 7",
                     "Paul recognizes the sound of a familiar step.\n\n#recap"))
@@ -878,7 +886,8 @@ fun main(args: Array<String>) {
             else -> null
         },
         guideFixture = shot.key.takeIf { it in setOf("model-advice", "model-quality", "model-pin", "model-missing", "model-next-ask") },
-        savedStudy = shot.key in setOf("saved-study", "saved-passage", "note-edit") || shot.key.startsWith("study-home") || shot.key.startsWith("cited-"),
+        savedStudy = shot.key in setOf("saved-study", "saved-passage", "note-edit", "recap-setup-home") || shot.key.startsWith("study-home") || shot.key.startsWith("cited-"),
+        recapScopes = shot.key.startsWith("recap-setup"),
         resumeStudy = shot.key.startsWith("study-home"),
         sampleCards = shot.key.startsWith("cards-") || shot.key.startsWith("study-home"),
         noteConflict = shot.key in setOf("note-conflict", "note-later", "note-conflict-under"),
@@ -2048,6 +2057,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             if (shot.key == "inbox-empty") visible("Nothing new")
         }
         if (shot.key.startsWith("talk-")) talkScene(shot.key, name, model, server)
+        if (shot.key.startsWith("recap-setup")) recapSetupScene(shot.key, name, model, server)
         if (shot.key.startsWith("note-proposal")) proposalScene(shot.key, name, model, server)
         if (shot.key.startsWith("tab-")) tabScene(shot.key, name, model)
         // The progress popover goes on its own after 3 s (#73), so the scene opens it just before the capture.
@@ -3022,6 +3032,78 @@ private fun KitSheet() {
  * the page without the reader asking.
  */
 @OptIn(ExperimentalTestApi::class)
+/**
+ * The personal recap (#61). Its setup sends nothing until Recap; on TV the remote meets scope, length, perspective, then
+ * Recap. A recap of the latest sitting, or one following Duncan, asks for exactly that scope and shows it, with what
+ * was left out counted under "Not shown". A saved one reopened from Home sends nothing at all.
+ */
+private fun androidx.compose.ui.test.ComposeUiTest.recapSetupScene(key: String, name: String, model: AppModel, server: FakeServer) {
+    val hasLabel = { label: String -> androidx.compose.ui.test.hasText(label) or androidx.compose.ui.test.hasContentDescription(label) }
+    fun settle(times: Int = 4) = repeat(times) {
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        mainClock.advanceTimeBy(150)
+        waitForIdle()
+    }
+    fun sent() = server.log.count { it.endsWith("intelligence/prepare") || it.endsWith("intelligence/run") || it.endsWith("intelligence/restore") }
+    fun exists(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label, substring = true)).fetchSemanticsNodes().isNotEmpty()
+    fun tap(label: String) {
+        // The control itself, by its exact label: "Recap" is also the setup's heading and part of other text.
+        val node = onAllNodes((hasLabel(label) or androidx.compose.ui.test.hasAnyDescendant(hasLabel(label))) and
+            androidx.compose.ui.test.hasClickAction()).onFirst()
+        runCatching { node.performScrollTo() }
+        settle(2)
+        node.performSemanticsAction(SemanticsActions.OnClick)
+        settle(6)
+    }
+    if (key == "recap-setup-home") {
+        check(exists("Saved recap")) { "$name: Home should show the saved recap" }
+        tap("Saved recap")
+        check(exists("Recap of chapters 4–7, following Duncan")) { "$name: the saved recap should keep its scope" }
+        check(sent() == 0) { "$name: reopening a saved recap must send nothing, sent ${server.log}" }
+        return
+    }
+    repeat(20) { if (!exists("What to cover")) settle(1) }
+    check(exists("What to cover")) { "$name: a recap should start with its setup" }
+    check(server.log.any { it.endsWith("recap-scopes") }) { "$name: the setup reads the reader's own history" }
+    check(sent() == 0) { "$name: nothing may be prepared or sent before Recap, sent ${server.log}" }
+    check(exists("Chapters 4–7 · Up to Chapter 7, ‘The Doorway’")) { "$name: the latest sitting should show its boundary" }
+    if (key == "recap-setup") {
+        if (!model.isTv) return
+        fun focusedIn(labels: Set<String>) = labels.firstOrNull { label ->
+            onAllNodes(androidx.compose.ui.test.isFocused() and (hasLabel(label) or androidx.compose.ui.test.hasAnyDescendant(hasLabel(label))))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        check(focusedIn(setOf("Since you last read")) != null) { "$name: the remote should start on the chosen scope" }
+        for (row in listOf(setOf("Brief", "Detailed"), setOf("The book’s order", "Duncan", "Paul"), setOf("Recap"))) {
+            onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+            settle(3)
+            check(focusedIn(row) != null) { "$name: Down should reach one of $row next" }
+        }
+        check(sent() == 0) { "$name: moving through the setup sends nothing" }
+        // Captured with the remote back on the chosen scope, as the setup opens.
+        onAllNodes(hasLabel("Since you last read") and androidx.compose.ui.test.hasClickAction()).onFirst()
+            .performSemanticsAction(SemanticsActions.RequestFocus)
+        settle(3)
+        return
+    }
+    if (key == "recap-setup-person") {
+        tap("Duncan")
+        tap("Detailed")
+    }
+    tap("Recap")
+    repeat(30) { if (sent() < 2 || !exists("Since you last read")) settle(1) }
+    val asked = checkNotNull(server.studied) { "$name: Recap should run the recap" }
+    check(sent() == 2) { "$name: one preparation and one run, sent ${server.log}" }
+    if (key == "recap-setup-since") {
+        check(asked.from == 4 && asked.person == null && asked.depth == "quick" && asked.chapter == null) { "$name asked $asked" }
+        check(exists("Since you last read · Chapters 4–7")) { "$name: the recap should show its scope" }
+    } else {
+        check(asked.from == 4 && asked.person == "Duncan" && asked.depth == "deep") { "$name asked $asked" }
+        check(exists("Since you last read · Chapters 4–7 · Duncan")) { "$name: the recap should show whose side it follows" }
+        check(exists("Not shown: 1 line the passages don’t support")) { "$name: a line left out should be counted" }
+    }
+}
+
 private fun androidx.compose.ui.test.ComposeUiTest.talkScene(key: String, name: String, model: AppModel, server: FakeServer) {
     val voice = checkNotNull((model.platform as FakePlatform).simulated) { "$name has no simulated voice" }
     val keys = model.isTv || key == "talk-keys"

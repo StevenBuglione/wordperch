@@ -46,7 +46,9 @@ internal fun studySources(scope: AskScope, request: StudyRequest): List<StudySou
     val upTo = scope.upTo ?: return emptyList()
     val chapter = request.chapter
     if (chapter != null && chapter !in 1..upTo) return emptyList()
-    val passages = scope.passages.filter { it.chapter <= upTo && (chapter == null || it.chapter == chapter) }
+    val from = request.from ?: 1
+    if (from !in 1..upTo) return emptyList()
+    val passages = scope.passages.filter { it.chapter in from..upTo && (chapter == null || it.chapter == chapter) }
     val notes = scope.notes.filter { it.placement == null }.groupBy { it.href }
     val anchor = request.noteId?.let { id ->
         val note = scope.notes.firstOrNull { it.id == id && it.placement == null } ?: return emptyList()
@@ -59,7 +61,10 @@ internal fun studySources(scope: AskScope, request: StudyRequest): List<StudySou
         (linked + prior.takeLast(1)).distinct().sortedBy { passages.indexOf(it) } +
             AskPassage(passages[location].chapter, note.href, note.start, note.end, note.quote)
     }
-    val pool = if (anchor != null) anchor else passages.flatMap(::excerptWindows).filter { it.text.length >= 28 }.ifEmpty { passages }
+    val windows = if (anchor != null) anchor else passages.flatMap(::excerptWindows).filter { it.text.length >= 28 }.ifEmpty { passages }
+    // One person's side: only what names them, whole word, within the part of a passage a source quotes (#61).
+    val named = request.person?.let { person -> Regex("(?<![\\p{L}\\p{N}])${Regex.escape(person)}(?![\\p{L}\\p{N}])") }
+    val pool = if (named == null) windows else windows.filter { named.containsMatchIn(it.text.take(450)) }
     if (pool.isEmpty()) return emptyList()
     val limit = when {
         request.mode == "quiz" -> 12
@@ -190,14 +195,26 @@ internal fun buildStudyPage(request: StudyRequest, upTo: Int?, sources: List<Stu
         })
     }
     val page = composeStudyPage(request, upTo, sources, kept, record, rotation)
-    return if (kept == null || page.quality().passed) page else composeStudyPage(request, upTo, sources, null, record, rotation)
+    val shown = if (kept == null || page.quality().passed) page else composeStudyPage(request, upTo, sources, null, record, rotation)
+    if (request.mode != "recap" || draft == null) return shown
+    // A recap says how many of the model's lines it left out because no cited passage supports them, under
+    // "Not shown" (#61). When the whole draft fell short, none of it is shown.
+    val offered = draft.items.take(12)
+    val withheld = if (shown === page) offered.count { line ->
+        val ref = sources.getOrNull(line.source)
+        ref == null || !supportedStudyText(line.point.trim(), ref.quote)
+    } else offered.size
+    return shown.copy(withheld = withheld)
 }
 
 private fun composeStudyPage(request: StudyRequest, upTo: Int?, sources: List<StudySource>, draft: StudyDraft?,
                              record: StudyRecord, rotation: Int): StudyPage {
-    val base = StudyPage(request.mode, upTo, request.chapter, sources, record = record)
-    if (sources.isEmpty()) return base.copy(message = if (request.noteId != null)
-        "Read through this highlight to explore its context." else "Read a little more to unlock this review.")
+    val base = StudyPage(request.mode, upTo, request.chapter, sources, record = record, from = request.from, person = request.person)
+    if (sources.isEmpty()) return base.copy(message = when {
+        request.noteId != null -> "Read through this highlight to explore its context."
+        request.person != null -> "Nothing you’ve read so far names ${request.person}. Try the book’s own order."
+        else -> "Read a little more to unlock this review."
+    })
     val all = sources.indices.toList()
     val sourceQuestion = request.sourceOnlyQuestion(sources)
     val items = if (sourceQuestion == null) draft?.items.orEmpty() else emptyList()

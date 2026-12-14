@@ -3242,6 +3242,48 @@
         }
       }
     },
+    "/api/v2/books/{id}/recap-scopes": {
+      "get": {
+        "operationId": "readerRecapScopes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recap scopes for the signed-in reader. Reads completions only and dispatches nothing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecapScopes"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v2/books/{id}/intelligence/prepare": {
       "post": {
         "operationId": "readerStudyPrepare",
@@ -3446,6 +3488,48 @@
           },
           "400": {
             "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/books/{id}/recap-scopes": {
+      "get": {
+        "operationId": "displayRecapScopes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recap scopes for a paired display's reader. Reads completions only and dispatches nothing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecapScopes"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Error"
@@ -11912,6 +11996,22 @@
             ],
             "format": "uuid",
             "description": "Completed operation for the same session, book, recipe and passages. Requires an explicit second model."
+          },
+          "from": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "Recap only, without chapter or note: the first chapter to cover, up to the confirmed position. A value past that position returns the source view with no passages."
+          },
+          "person": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "Recap only, without chapter or note: keep passages that name this person as a whole word, in the book's order."
           }
         }
       },
@@ -12118,6 +12218,77 @@
               "integer",
               "null"
             ]
+          },
+          "from": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The first chapter a scoped recap covers. Every source lies at or after it."
+          },
+          "person": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The person a recap follows. Every source quote names them."
+          },
+          "withheld": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "Generated recap lines left out because no cited passage supports them. Their text is never sent."
+          }
+        }
+      },
+      "RecapScopes": {
+        "type": "object",
+        "description": "What a recap may cover, from the reader's own completions. No model is asked.",
+        "properties": {
+          "upTo": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The confirmed chapter. Null when nothing is confirmed yet."
+          },
+          "current": {
+            "$ref": "#/components/schemas/RecapBoundary"
+          },
+          "since": {
+            "$ref": "#/components/schemas/RecapBoundary"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "description": "People named at least twice so far, most often first."
+          }
+        }
+      },
+      "RecapBoundary": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "to": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The closing chapter's own title, when its heading has one."
           }
         }
       },

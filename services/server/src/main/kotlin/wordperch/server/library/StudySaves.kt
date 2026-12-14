@@ -29,7 +29,7 @@ internal fun saveStudyParagraph(
     val body = if (selection.format == "card") {
         val quote = source.quote.replace(Regex("\\s+"), " ").trim().clipped(150)
         "What does this passage mean?\n“$quote”\n\n${block.text}" + StudyMarker.Flashcard.suffix
-    } else block.text + marker.suffix
+    } else block.text + (page.recapScope()?.let { "\n\n$it" } ?: "") + marker.suffix
     // A regenerated or reopened result with the same evidence should not clutter the notebook.
     val same = db.prepareStatement("""SELECT id FROM reader_note WHERE principal_id=? AND book_id=? AND edition_id=?
         AND href=? AND start_offset=? AND end_offset=? AND quote=? AND body=? AND placement IS NULL LIMIT 1""").use {
@@ -47,4 +47,16 @@ internal fun saveStudyParagraph(
     val note = ReaderNoteInput(source.href, source.start, source.end, source.quote, body, source.chapter)
     ReaderNoteStore.validate(note)
     return SavedParagraph(ReaderNoteStore.insert(db, principal, book, edition, note, now).id)
+}
+
+/**
+ * The scope a personal recap was asked for, kept with a moment saved from it so Home shows it as it was (#61):
+ * "Recap of chapters 3–5, following Mara". Null for a recap of everything read, which needs no note.
+ */
+internal fun StudyPage.recapScope(): String? {
+    if (mode != "recap" || from == null && person == null) return null
+    val upTo = upTo ?: return null
+    val start = from ?: 1
+    val span = if (start >= upTo) "Recap of chapter $upTo" else "Recap of chapters $start–$upTo"
+    return span + (person?.let { ", following $it" } ?: "")
 }

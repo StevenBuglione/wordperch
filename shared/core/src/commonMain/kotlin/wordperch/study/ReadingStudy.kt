@@ -22,7 +22,26 @@ data class StudyRequest(
     val compareTo: String? = null,
     /** Return the existing authorized quiz or fail. Never replace a round from a stale Home shortcut. */
     val resumeOnly: Boolean = false,
+    /** A recap's first chapter, as [RecapScopes] offered it: "Since you last read" (#61). Never past the reader's place. */
+    val from: Int? = null,
+    /** A recap from one person's side: only passages that name them, in the book's order (#61). */
+    val person: String? = null,
 )
+
+/** Where a recap could start and end, read from the reader's own history without asking a model (#61). */
+@Serializable
+data class RecapScopes(
+    val upTo: Int? = null,
+    /** The chapter the reader is in. */
+    val current: RecapBoundary? = null,
+    /** From the first chapter finished in the reader's latest sitting, or null with no history to go on. */
+    val since: RecapBoundary? = null,
+    /** People named in what's been read, most often first. */
+    val people: List<String> = emptyList(),
+)
+
+@Serializable
+data class RecapBoundary(val from: Int, val to: Int, val title: String? = null)
 
 /** Stable source coordinates belong to the server. The model can only refer to a source by index. */
 @Serializable
@@ -56,9 +75,15 @@ data class StudyPage(
     val results: List<Boolean> = emptyList(), val record: StudyRecord = StudyRecord(),
     val preparing: Boolean = false, val cached: Boolean = false, val message: String? = null,
     val requested: Int? = null,
+    /** A recap's scope as asked (#61): its first chapter and the person it follows. */
+    val from: Int? = null, val person: String? = null,
+    /** Lines a model wrote that the passages don't support, left out of the page. Counted, never shown. */
+    val withheld: Int = 0,
 ) {
     fun valid(): Boolean {
         if (requested != null && requested !in 1..10) return false
+        if (withheld < 0 || from != null && (from < 1 || sources.any { it.chapter < from })) return false
+        if (person != null && sources.any { !it.quote.contains(person) }) return false
         if (sources.size > 32 || blocks.size > 36 || questions.size > 10 || results.size > questions.size) return false
         if (sources.any { it.chapter !in 1..(upTo ?: 0) || it.start < 0 || it.end <= it.start || it.quote.isBlank() ||
                 (chapter != null && it.chapter != chapter) }) return false

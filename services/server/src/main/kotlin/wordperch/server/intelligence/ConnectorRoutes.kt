@@ -108,6 +108,11 @@ internal fun Route.connectorRoutes(ctx: ServerContext) {
             val book = call.parameters["id"] ?: throw ReaderFailure("book_not_found")
             call.respond(library().prepareStudy(call.request.cookies[cookie], display, book, input, ctx.registry.locals, ctx.demo))
         }
+        get("$base/books/{id}/recap-scopes") {
+            call.privateResponse()
+            val book = call.parameters["id"] ?: throw ReaderFailure("book_not_found")
+            call.respond(library().recapScopes(call.request.cookies[cookie], display, book))
+        }
         post("$base/books/{id}/intelligence/save") {
             call.privateResponse()
             if (!call.trustedMutation(ctx.config)) return@post

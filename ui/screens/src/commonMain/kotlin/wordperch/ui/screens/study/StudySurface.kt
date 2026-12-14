@@ -104,6 +104,12 @@ internal fun StudySurface(
     var result by remember(api, book.id, request, attempt) { mutableStateOf<StudyPage?>(null) }
     var failed by remember(api, book.id, request, attempt) { mutableStateOf(false) }
     var oldServer by remember(api) { mutableStateOf(false) }
+    // A recap starts with the reader's own choices (#61): nothing is prepared or sent until they choose Recap.
+    var setup by remember(api, book.id, initial) { mutableStateOf(restored == null && initial.needsRecapSetup()) }
+    if (setup) return RecapSetup(model, book, initial) { chosen ->
+        request = chosen
+        setup = false
+    }
     val c = wp.colors
     val tv = wp.isTv
     val scale = if (tv) 1.55f else 1f
@@ -490,7 +496,7 @@ private fun StudyStory(
                 WpCover(book.title, dimensions = DpSize(width, width * 1.5f), radius = 6.dp) { CoverArt(model, book.id) }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                WpText(request.chapter?.let { "Chapter $it" } ?: "Previously in", 15f * k, c.text2, weight = FontWeight.Medium)
+                WpText(recapEyebrow(request, page.upTo), 15f * k, c.text2, weight = FontWeight.Medium)
                 WpText(book.title.ifBlank { "Your reading" }, (if (short) 24f else 32f) * k, c.text1,
                     Modifier.semantics { heading() }, book = true, maxLines = 2, lineHeight = 1.1f)
             }
@@ -564,6 +570,10 @@ private fun StudyStory(
                 change(StudyRequest("quiz", request.chapter, count = if (explain || request.chapter != null) 3 else 5, noteId = request.noteId))
             }, kind = ButtonKind.SECONDARY, icon = WpIcons.circleQuestionMark, compact = true)
         }
+        // What a model wrote that no passage supports is left out, and only counted (#61).
+        if (!page.preparing && page.withheld > 0) WpText(
+            "Not shown: ${page.withheld} ${if (page.withheld == 1) "line" else "lines"} the passages don’t support",
+            14f * k, c.text3)
     }, side = {
         StudyEvidence(model, page, source, evidence, current.ai && !detail) {
             model.showCitation(book, it, returnPoint(fromEvidence = true))
@@ -576,6 +586,18 @@ private fun StudyStory(
             }, compact = true, kind = ButtonKind.SECONDARY)
         }
     })
+}
+
+/** Above a recap: its scope as chosen, as in "Since you last read · Chapters 3–5 · Mara" (#61). */
+internal fun recapEyebrow(request: StudyRequest, upTo: Int?): String {
+    val from = request.from
+    val scope = when {
+        from != null -> "Since you last read" + (upTo?.takeIf { it > from }?.let { " · Chapters $from–$it" } ?: "")
+        request.chapter != null -> "Chapter ${request.chapter}"
+        request.person != null -> null
+        else -> "Previously in"
+    }
+    return listOfNotNull(scope, request.person).joinToString(" · ")
 }
 
 @Composable

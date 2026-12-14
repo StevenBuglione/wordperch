@@ -2945,6 +2945,24 @@ internal class Library(
         return withEdition(grant, edition) { db, user -> wordperch.server.reading.completedChapters(db, user, edition) }
     }
 
+    /**
+     * What a personal recap can cover (#61): the reader's chapter, their latest sitting and the people named so far.
+     * Read from their own history only: no model is asked and nothing is prepared.
+     */
+    suspend fun recapScopes(token: String?, display: Boolean, id: String): wordperch.study.RecapScopes {
+        val grant = if (display) displayGrant(token).second else grant(token)
+        withBook(grant, id) { _, _, _, _ -> Unit }
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val edition = loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId ?: return@use wordperch.study.RecapScopes()
+                val reading = askScope(db, grant.id, edition, id, confirmedReach(db, grant.id, edition).place())
+                val done = wordperch.server.reading.completedChapters(db, grant.id, edition).chapters.map { it.href to it.at }
+                wordperch.server.assistant.recapScopes(reading, done)
+            }
+        }
+    }
+
     /** Records a chapter the reader read through as completed; a TV always completes as "tv". */
     suspend fun completeChapter(token: String?, display: Boolean, edition: String, input: ChapterCompleteInput): CompletedChapters {
         val grant = if (display) displayGrant(token).second else grant(token)
@@ -3595,6 +3613,10 @@ internal class Library(
             input.count !in 1..10 || input.noteId?.length?.let { it !in 1..256 } == true ||
             (input.mode == "explain" && input.noteId == null) || input.picks.size > 8 ||
             (input.chapter ?: 1) < 1) throw ReaderFailure("invalid_question")
+        // A recap's own scope (#61): a first chapter or one person, never with a single chapter or a note.
+        if ((input.from != null || input.person != null) && (input.mode != "recap" || input.chapter != null || input.noteId != null) ||
+            (input.from ?: 1) < 1 || input.person?.let { it.isBlank() || it.length > 64 || it != it.trim() } == true)
+            throw ReaderFailure("invalid_question")
         withBook(grant, id) { _, _, _, _ -> Unit }
         if (HighlightTarget.from(input.choice) != null)
             return planHighlight(grant, id, input, broker ?: staleStudy())

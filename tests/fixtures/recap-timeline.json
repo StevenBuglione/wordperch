@@ -1,0 +1,67 @@
+{
+  "version": "recap-timeline-v1",
+  "about": "An original six-chapter book for the personal recap (#61). Mara is named in chapters 1, 3, 5 and 6; Maran is someone else and must never count as Mara. Chapter 4 names no one. The reader stops in chapter 5, so chapter 6 is past their place. Their completions show a first sitting (chapters 1 and 2), a two-day gap, then a second sitting in which chapter 4 was finished before chapter 3. A completion recorded for chapter 6, past the reader's place, must be ignored.",
+  "upTo": 5,
+  "chapters": [
+    {
+      "href": "c1.xhtml",
+      "paragraphs": [
+        "Chapter 1: The Lantern",
+        "Mara hung the brass lantern above the ferry gate before the tide turned.",
+        "Old Tamsin counted the ferry ropes twice and said nothing about the storm."
+      ]
+    },
+    {
+      "href": "c2.xhtml",
+      "paragraphs": [
+        "Chapter 2: Maran's Debt",
+        "Maran owed the ferry three silver coins and paid them in salt instead.",
+        "Tamsin wrote the salt into the ledger with a crooked pen."
+      ]
+    },
+    {
+      "href": "c3.xhtml",
+      "paragraphs": [
+        "Chapter 3: The Ledger",
+        "Mara found the ledger open at the page where the salt was written.",
+        "Mara closed it and carried the lantern down to the water steps."
+      ]
+    },
+    {
+      "href": "c4.xhtml",
+      "paragraphs": [
+        "Chapter 4: Fog",
+        "Fog rolled over the river until the far bank vanished from sight.",
+        "The ferry bell rang twice in the fog and then fell quiet."
+      ]
+    },
+    {
+      "href": "c5.xhtml",
+      "paragraphs": [
+        "Chapter 5: The Crossing",
+        "Mara rowed the empty ferry across while Tamsin held the lantern high.",
+        "Halfway across, Tamsin asked Mara whether the ledger had lied."
+      ]
+    },
+    {
+      "href": "c6.xhtml",
+      "paragraphs": [
+        "Chapter 6: After",
+        "Mara learned the secret ending that no reader in chapter 5 may see."
+      ]
+    }
+  ],
+  "completions": [
+    { "href": "c1.xhtml", "at": 1000000 },
+    { "href": "c2.xhtml", "at": 1003600 },
+    { "href": "c4.xhtml", "at": 1180000 },
+    { "href": "c3.xhtml", "at": 1189000 },
+    { "href": "c6.xhtml", "at": 1190000 }
+  ],
+  "expect": {
+    "since": { "from": 3, "to": 5, "title": "The Crossing" },
+    "current": { "from": 5, "to": 5, "title": "The Crossing" },
+    "maraChapters": [1, 3, 5],
+    "people": ["Mara", "Tamsin"]
+  }
+}
