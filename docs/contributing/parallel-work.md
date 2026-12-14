@@ -1,0 +1,123 @@
+# Working on several items at once
+
+WordPerch work used to run one item at a time in one checkout. A full screen render took about 47 minutes on a single JVM. A household update held the checkout on `origin/main` until it finished. Emulators and paired devices were used without coordination. This guide lets several agents, in any coding harness, or people work in parallel without stepping on each other. It uses four tools:
+
+| Tool | What it does |
+| --- | --- |
+| [`tools/dev/task`](../../tools/dev/task) | Gives each backlog item its own worktree and branch, and can claim the issue on the board |
+| [`tools/dev/lock`](../../tools/dev/lock) | Serializes shared devices and machines across every worktree |
+| [`tools/dev/remote`](../../tools/dev/remote) | Sends a build or check to another machine in your private inventory |
+| [`tools/release/household-detached`](../../tools/release/household-detached) | Runs a household release in the background from its own clone |
+
+The rules in [AGENTS.md](../../AGENTS.md) still apply to every task: Conventional Commits, the checks for the area, and publishing each finished task to `main`.
+
+## Run one task
+
+```bash
+tools/dev/task start 63 --type feat --claim   # prints the worktree path
+cd ../wordperch-tasks/63-turn-a-selection-in-notes
+# work, then run the checks for the area (AGENTS.md and the contributor guide)
+git fetch origin && git rebase origin/main && git push origin HEAD:main
+tools/dev/task finish 63                       # removes the worktree once its commits are on main
+```
+
+- **Claiming.** `--claim` moves the issue to In progress on the [project](https://github.com/users/StevenBuglione/projects/1). Before starting, skip any issue that is already In progress, or that `tools/dev/task list` shows on this machine.
+- **One owner.** Each task has exactly one agent or person. To hand a task over, pass the worktree path. Don't start a second worktree for the same issue.
+- **Setup.** Each worktree gets the `.android-sdk` link that `tools/dev/gradlew` needs. Gradle and Kotlin daemons start per worktree.
+- **Publishing.** Rebase on `origin/main` just before pushing. If the push is rejected because `main` moved, fetch, rebase and rerun the checks your change touches. Never force-push.
+
+### How many at once
+
+On one workstation, run about one Gradle-heavy task per 6 cores and 24 GB of memory, so four on a 24-core, 128 GB machine. Browser checks and documentation work are light; run those alongside.
+
+If builds start swapping or a render shard fails with an out-of-memory error, stop a task, not a shard. `tools/dev/task list` shows what is running on this machine.
+
+### Split the screen render
+
+```bash
+tools/dev/gradlew :ui:catalog:renderParallel                 # every scene, in up to 6 JVMs
+tools/dev/gradlew :ui:catalog:renderParallel -Pshards=3      # fewer when other tasks are building
+WP_PARITY_ONLY=focus-paused,listen tools/dev/gradlew :ui:catalog:renderParallel
+```
+
+- **What it runs.** Each JVM renders every nth scene (`WP_SHARD=i/n`) and runs the same assertions as `render`. The output goes to the same `build/catalog` folder. `WP_PARITY_ONLY` and `WP_LIVE` work as before.
+- **When to use it.** Use `render` when you need one log in scene order, or are bisecting one scene.
+- **Shard count.** The default is a quarter of the cores, at most 6.
+
+## Shared devices and machines
+
+Hold the matching lock for any command that uses one of these. A lock is released when the command exits, even after a crash. `tools/dev/lock --status` shows who holds what.
+
+| Lock | Covers |
+| --- | --- |
+| `emulator-tv`, `emulator-phone` | The disposable Android TV or phone AVD and its adb serial |
+| `bravia` | The paired household TV. Installing still needs the owner's authorization |
+| `iphone` | The paired iPhone |
+| `mac` | Xcode builds, simulators and signing on the Mac |
+| `household` | Anything that touches `~/wordperch-stable` (the updater also has its own lock) |
+
+```bash
+tools/dev/lock emulator-tv -- python tests/integration/tv_home_focus.py
+```
+
+- **Browser checks need no lock.** `tests/integration` starts its fixture server on a free port, so several can run at once.
+- **adb.** Always pass `-s <serial>` and never restart the adb server. Other tasks may be using it.
+
+## Other machines
+
+List the machines you're willing to use in `~/.config/wordperch/machines.toml`, starting from [`machines.example.toml`](../../tools/dev/machines.example.toml).
+
+The file names hosts and accounts, so it stays private. Never copy it, its hostnames or its addresses into the repository, an issue or a pull request.
+
+```bash
+tools/dev/remote list
+tools/dev/remote run mac --role ios -- xcodebuild -version
+tools/dev/remote run builder --back ui/catalog/build/catalog -- tools/dev/gradlew :ui:catalog:renderParallel
+```
+
+- **How `run` works.** It copies the worktree's tracked and untracked files (not ignored ones) to the machine with rsync, then runs the command over key-only SSH. With `--back` it copies results home.
+- **Who accepts work.** A machine needs the `build` role, or the role named with `--role`, and it must not be marked `no-dev`.
+- **Single-slot machines** are locked per job.
+- **Credentials stay at home.** Don't put Kavita keys, provider credentials or household files on a builder.
+
+| Machine role | Use it for | Never |
+| --- | --- | --- |
+| Workstation (also the household host) | Task worktrees, emulators, browser checks, release jobs | Testing development features against the reading installation |
+| Mac | iOS compilation, simulators and signed archives, one job at a time | General Gradle work while an archive is signing |
+| Spare Linux builders | Gradle tests, renders, packaging | Anything needing the household data or paired devices |
+| The household server, wherever it runs | Releases through `tools/release/household` | Development builds or experiments |
+
+## Household releases without blocking work
+
+`household update` builds from a checkout sitting on `origin/main`. It also stops with "Main advanced" if `origin/main` moves before it finishes. Worktrees share remote refs, so a release started from a development worktree blocks that checkout, and a push from any task ends the release.
+
+Run releases from their own clone instead:
+
+```bash
+tools/release/household-detached --dry-run       # preview only, contacts no device
+tools/release/household-detached --tv            # server, browser and iPhone, then the paired TV
+```
+
+- **The clone.** The script keeps one at `../wordperch-release`, or `WORDPERCH_RELEASE_CLONE`. It fetches `origin/main` only when a release starts.
+- **The unit.** It starts `household update --wait`, then `push-tv` if you passed `--tv`, as one transient systemd user unit. It returns at once.
+- **Following it.** It prints the unit name, a `journalctl` command and the batch's `household follow` command.
+- **Pushing during a release is fine.** The release clone keeps the commit it started with.
+
+A release still needs the owner's authorization. Batch verified fixes into one release; don't release per task. Report each target separately from the journal: server, browser, iPhone and TV. See [deploy/household](../../deploy/household/README.md).
+
+## Coordinating
+
+One session acts as the coordinator. It:
+- picks work as the [planning guide](planning.md) describes;
+- starts a task per independent item;
+- checks finished tasks' evidence;
+- batches releases.
+
+Each task session follows "Run one task". Good lanes to run side by side, because they touch different areas:
+- shared UI in `ui/screens`;
+- server and storage in `services/server`;
+- Intelligence and voice under `docs/v2.0/intelligence`;
+- documentation or decisions;
+- device checks that need a lock.
+
+Two tasks that change the same files should run one after the other.

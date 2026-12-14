@@ -380,6 +380,10 @@ fun main(args: Array<String>) {
     val fixture = Fixture.load(File(args.getOrNull(1) ?: "design/fixtures/sample.json"))
     val covers = args.getOrNull(2)?.let(::File)?.takeIf { it.isDirectory }
     val only = System.getenv("WP_PARITY_ONLY")?.split(',')?.toSet()
+    // WP_SHARD=i/n renders every nth scene starting at i, so renderParallel can run n of these at once.
+    val shard = System.getenv("WP_SHARD")?.split('/')?.map(String::toInt)?.takeIf { it.size == 2 && it[1] > 0 }
+    var scene = 0
+    fun mine() = shard == null || scene++ % shard[1] == shard[0]
     val sample = fixture.copy(
         notes = listOf(FixtureNote("n3", "Who has the iron key?", "By the River", "Chapter 7",
             "Who has the iron key?\n\nMara left it with Jory.\n\n#flashcard")),
@@ -425,19 +429,21 @@ fun main(args: Array<String>) {
                 if (only != null && shot.key !in only && "$frame-${shot.key}" !in only) continue
                 if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
                 if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "activity"))) continue
+                if (!mine()) continue
                 val server = serverFor(shot)
                 renderScreen(out, "$frame-${shot.key}", size, server, shot) { scope -> AppModel(FakePlatform(device, server, shot.key), scope) }
             }
         }
         kotlin.system.exitProcess(0)
     }
-    if (only == null) renderKitSheets(out)
+    if (only == null && (shard == null || shard[0] == 0)) renderKitSheets(out)
     for ((device, size) in sizes) {
         for (shot in shots) {
             val name = "${device.name.lowercase()}-${shot.key}"
             if (only != null && shot.key !in only && name !in only) continue
             if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
             if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "activity"))) continue
+            if (!mine()) continue
             val server = serverFor(shot)
             renderScreen(out, name, size, server, shot) { scope -> AppModel(FakePlatform(device, server, shot.key), scope) }
         }

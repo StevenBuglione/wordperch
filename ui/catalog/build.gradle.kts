@@ -39,6 +39,61 @@ tasks.register<JavaExec>("render") {
     argumentProviders.add(CommandLineArgumentProvider { listOfNotNull(covers.get().takeIf { it.isNotBlank() }) })
 }
 
+// The same scenes split across several JVMs at once: ./gradlew :ui:catalog:renderParallel [-Pshards=6]
+// Each JVM renders every nth scene (WP_SHARD=i/n). WP_PARITY_ONLY and WP_LIVE work as for render.
+abstract class ShardedRender @javax.inject.Inject constructor(private val exec: ExecOperations) : DefaultTask() {
+    @get:Classpath abstract val runtime: ConfigurableFileCollection
+    @get:Input abstract val shards: Property<Int>
+    @get:Input abstract val arguments: ListProperty<String>
+    @get:Internal abstract val launcher: Property<JavaLauncher>
+
+    @TaskAction
+    fun renderAll() {
+        // Resolve everything here: Gradle's providers can't be queried from the threads below.
+        val n = shards.get()
+        val java = launcher.get().executablePath.asFile.absolutePath
+        val files = runtime.files
+        val argv = arguments.get()
+        val failed = mutableListOf<Pair<Int, Throwable>>()
+        (0 until n).map { i ->
+            Thread {
+                try {
+                    exec.javaexec {
+                        setExecutable(java)
+                        classpath(files)
+                        mainClass.set("wordperch.ui.catalog.RenderKt")
+                        jvmArgs("-Djava.awt.headless=true", "-Xmx4g")
+                        args(argv)
+                        environment("WP_SHARD", "$i/$n")
+                    }
+                } catch (t: Throwable) { synchronized(failed) { failed += i to t } }
+            }.also { it.start() }
+        }.forEach { it.join() }
+        if (failed.isNotEmpty()) {
+            val shardsFailed = failed.map { f -> f.first }.sorted()
+            throw GradleException("Render shards $shardsFailed of $n failed; see the output above", failed.first().second)
+        }
+    }
+}
+
+tasks.register<ShardedRender>("renderParallel") {
+    group = "verification"
+    description = "Renders the kit and screens to build/catalog in several JVMs at once."
+    val compilation = kotlin.jvm("desktop").compilations["main"]
+    dependsOn(compilation.compileTaskProvider)
+    runtime.from(compilation.output.allOutputs, compilation.runtimeDependencyFiles)
+    // The glass library is built for Java 21.
+    launcher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) })
+    shards.set(providers.gradleProperty("shards").map(String::toInt)
+        .orElse((Runtime.getRuntime().availableProcessors() / 4).coerceIn(1, 6)))
+    val covers = providers.gradleProperty("covers").orElse("")
+    arguments.set(providers.provider {
+        listOf(layout.buildDirectory.dir("catalog").get().asFile.absolutePath,
+            rootProject.file("design/fixtures/sample.json").absolutePath) + listOfNotNull(covers.get().takeIf { it.isNotBlank() })
+    })
+    outputs.upToDateWhen { false }
+}
+
 // The Playground: every real screen in a device frame against the sample library, live-reloaded on each edit.
 //   ./gradlew :ui:catalog:hotRunDesktop --auto
 

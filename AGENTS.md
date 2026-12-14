@@ -12,6 +12,10 @@ Respect authorization for public changes. When managing an issue, record scope, 
 
 Run `./tools/dev/setup-hooks` once per clone with Lefthook 2.1+ and Python 3 installed. Fix rejected subjects before pushing. Never bypass the checks.
 
+## Work in parallel
+
+Run each backlog item in its own worktree with `tools/dev/task start <issue> --claim`, and remove it with `tools/dev/task finish <issue>` once its commits are on `main`. Skip issues already In progress. Hold `tools/dev/lock <name>` for any command that uses an emulator, the paired TV or iPhone, the Mac or the household install. Use `:ui:catalog:renderParallel` for full screen renders. Send builds to other machines only through `tools/dev/remote` and the private inventory it reads, and never commit that inventory's hostnames or addresses. Start authorized household releases with `tools/release/household-detached`, never from a development checkout. See [Working on several items at once](docs/contributing/parallel-work.md).
+
 ## Finish and publish completed work
 
 After each completed task, **commit and push all work for that task to GitHub** unless the user asks to keep it local.

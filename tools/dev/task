@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""One worktree per backlog item, so several agents or people can work at once without sharing a checkout.
+
+    tools/dev/task start 73 [--type fix] [--claim]   # new worktree and branch from origin/main
+    tools/dev/task list                               # every task worktree, its branch and state
+    tools/dev/task finish 73                          # remove it once its commits are on origin/main
+
+Worktrees go to WORDPERCH_TASKS, default ../wordperch-tasks next to this repository. Each one gets
+the Android SDK link tools/dev/gradlew expects. --claim moves the issue to In progress on the
+WordPerch project so other agents skip it. See docs/contributing/parallel-work.md.
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+TASKS = Path(os.environ.get("WORDPERCH_TASKS", REPO.parent / "wordperch-tasks"))
+OWNER, PROJECT = "StevenBuglione", "1"
+
+
+def run(*args, cwd=REPO, check=True):
+    return subprocess.run(args, cwd=cwd, check=check, text=True, capture_output=True).stdout.strip()
+
+
+def issue_title(number):
+    if not shutil.which("gh"):
+        return None
+    out = subprocess.run(["gh", "issue", "view", str(number), "--json", "title,state"], cwd=REPO, text=True, capture_output=True)
+    return json.loads(out.stdout) if out.returncode == 0 else None
+
+
+def slug(text):
+    words = re.sub(r"[^a-z0-9 ]", " ", text.lower()).split()
+    return "-".join(words[:5]) or "work"
+
+
+def task_dirs(number=None):
+    if not TASKS.is_dir():
+        return []
+    return sorted(d for d in TASKS.iterdir() if d.is_dir() and (number is None or d.name.split("-", 1)[0] == str(number)))
+
+
+def claim(number, status="In progress"):
+    """Set the issue's Status on the project board by name."""
+    fields = json.loads(run("gh", "project", "field-list", PROJECT, "--owner", OWNER, "--format", "json"))
+    field = next(f for f in fields["fields"] if f["name"] == "Status")
+    option = next(o["id"] for o in field["options"] if o["name"] == status)
+    project = json.loads(run("gh", "project", "view", PROJECT, "--owner", OWNER, "--format", "json"))["id"]
+    query = 'query($n:Int!){repository(owner:"%s",name:"wordperch"){issue(number:$n){projectItems(first:5){nodes{id}}}}}' % OWNER
+    items = json.loads(run("gh", "api", "graphql", "-f", f"query={query}", "-F", f"n={number}"))
+    item = items["data"]["repository"]["issue"]["projectItems"]["nodes"][0]["id"]
+    run("gh", "project", "item-edit", "--project-id", project, "--id", item, "--field-id", field["id"],
+        "--single-select-option-id", option)
+
+
+def start(arg):
+    existing = task_dirs(arg.issue)
+    if existing:
+        sys.exit(f"#{arg.issue} already has a worktree: {existing[0]}")
+    info = issue_title(arg.issue)
+    if info and info["state"] != "OPEN":
+        sys.exit(f"#{arg.issue} is {info['state'].lower()}.")
+    name = f"{arg.issue}-{arg.slug or slug(info['title'] if info else 'work')}"
+    branch = f"{arg.type}/{name}"
+    path = TASKS / name
+    TASKS.mkdir(parents=True, exist_ok=True)
+    run("git", "fetch", "--quiet", "origin", "main")
+    run("git", "worktree", "add", "--quiet", "-b", branch, str(path), "origin/main")
+    # tools/dev/gradlew expects the pinned SDK at .android-sdk. The Nix store already holds it after the first build.
+    if (path / "tools/android/sdk.nix").is_file() and shutil.which("nix-build"):
+        subprocess.run(["nix-build", "tools/android/sdk.nix", "-o", ".android-sdk"], cwd=path, check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if arg.claim:
+        claim(arg.issue)
+    print(path)
+    print(f"Branch {branch} from origin/main" + (", claimed In progress" if arg.claim else ""))
+
+
+def describe(path):
+    branch = run("git", "branch", "--show-current", cwd=path) or "(detached)"
+    dirty = bool(run("git", "status", "--porcelain", cwd=path))
+    ahead, behind = run("git", "rev-list", "--left-right", "--count", "HEAD...origin/main", cwd=path).split()
+    shipped = subprocess.run(["git", "merge-base", "--is-ancestor", "HEAD", "origin/main"], cwd=path).returncode == 0
+    return branch, dirty, int(ahead), int(behind), shipped
+
+
+def show(_arg):
+    run("git", "fetch", "--quiet", "origin", "main")
+    found = task_dirs()
+    if not found:
+        print(f"No task worktrees in {TASKS}")
+    for path in found:
+        branch, dirty, ahead, behind, shipped = describe(path)
+        state = "on main" if shipped and not dirty else f"{ahead} ahead, {behind} behind" + (", uncommitted changes" if dirty else "")
+        print(f"{path.name:40} {branch:45} {state}")
+
+
+def finish(arg):
+    run("git", "fetch", "--quiet", "origin", "main")
+    for path in task_dirs(arg.issue) or sys.exit(f"No worktree for #{arg.issue}"):
+        branch, dirty, _, _, shipped = describe(path)
+        if dirty or not shipped:
+            sys.exit(f"{path} still has work that isn't on origin/main. Commit and push it first.")
+        run("git", "worktree", "remove", str(path))
+        if branch != "(detached)":
+            run("git", "branch", "-D", branch)
+        print(f"Removed {path} and {branch}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="action", required=True)
+    s = sub.add_parser("start", help="Create a worktree and branch for an issue")
+    s.add_argument("issue", type=int)
+    s.add_argument("--type", default="fix", choices=["fix", "feat", "docs", "test", "refactor", "chore", "build", "perf"])
+    s.add_argument("--slug", help="Short name for the branch (default: from the issue title)")
+    s.add_argument("--claim", action="store_true", help="Move the issue to In progress on the project board")
+    sub.add_parser("list", help="Show task worktrees and whether their work is on main")
+    f = sub.add_parser("finish", help="Remove an issue's worktree once its commits are on origin/main")
+    f.add_argument("issue", type=int)
+    arg = parser.parse_args()
+    {"start": start, "list": show, "finish": finish}[arg.action](arg)
+
+
+if __name__ == "__main__":
+    main()

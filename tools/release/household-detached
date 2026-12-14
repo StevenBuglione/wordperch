@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Run a household update in the background from its own clone, so development keeps going.
+
+`household update` needs a checkout sitting exactly on origin/main for the whole batch and stops
+with "Main advanced" if origin/main moves. Git worktrees share remote refs, so a push from any
+worktree during a release would end it. This script keeps a separate clone (default
+../wordperch-release next to this repository, or WORDPERCH_RELEASE_CLONE). It fetches only when a
+release starts, then runs the batch as a transient systemd user unit:
+
+    household update --wait            # server, browser files and the paired iPhone
+    household push-tv                  # with --tv: the paired TV, from the build just verified
+
+It returns once the unit has started and prints how to follow it. Starting a release still needs
+the owner's authorization. See deploy/household/README.md and docs/contributing/parallel-work.md.
+"""
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+def git(*args, cwd):
+    return subprocess.run(["git", *args], cwd=cwd, check=True, text=True, capture_output=True).stdout.strip()
+
+
+def prepare(clone: Path, remote: str) -> str:
+    """Bring the release clone to the current origin/main and return that commit."""
+    if not (clone / ".git").is_dir():
+        if clone.exists() and any(clone.iterdir()):
+            sys.exit(f"{clone} exists and is not a clone. Move it or set WORDPERCH_RELEASE_CLONE.")
+        print(f"Cloning {remote} into {clone}")
+        subprocess.run(["git", "clone", "--quiet", remote, str(clone)], check=True)
+    if git("status", "--porcelain", "--untracked-files=no", cwd=clone):
+        sys.exit(f"{clone} has local changes. The release clone must stay untouched.")
+    git("fetch", "--quiet", "origin", "main", cwd=clone)
+    git("checkout", "--quiet", "--detach", "origin/main", cwd=clone)
+    return git("rev-parse", "HEAD", cwd=clone)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--tv", action="store_true", help="Install the verified build on the paired TV afterwards")
+    parser.add_argument("--server-only", action="store_true", help="Leave the iPhone out of the update")
+    parser.add_argument("--dry-run", action="store_true", help="Preview the batch; contact no device and skip the TV")
+    parser.add_argument("--clone", type=Path, default=Path(os.environ.get("WORDPERCH_RELEASE_CLONE", REPO.parent / "wordperch-release")))
+    parser.add_argument("--remote", default=None, help="Repository to clone (default: this checkout's origin)")
+    arg = parser.parse_args()
+
+    if shutil.which("systemd-run") is None:
+        sys.exit("This host has no systemd-run. Run tools/release/household update --background from a clean clone instead.")
+    remote = arg.remote or git("remote", "get-url", "origin", cwd=REPO)
+    clone = arg.clone.resolve()
+    commit = prepare(clone, remote)
+
+    update = ["tools/release/household", "update", "--wait"]
+    if arg.server_only:
+        update.append("--server-only")
+    if arg.dry_run:
+        update.append("--dry-run")
+    steps = [" ".join(update)]
+    if arg.tv and not arg.dry_run:
+        steps.append("tools/release/household push-tv")
+    script = " && ".join(steps)
+
+    unit = f"wordperch-release-{time.strftime('%Y%m%d-%H%M%S')}"
+    keep = {k: os.environ[k] for k in ("PATH", "JAVA_HOME", "ANDROID_HOME", "LANG") if k in os.environ}
+    command = ["systemd-run", "--user", "--quiet", "--collect", f"--unit={unit}", f"--working-directory={clone}",
+               *(f"--setenv={k}={v}" for k, v in keep.items()), "/bin/sh", "-c", script]
+    subprocess.run(command, check=True)
+    print(f"Started {unit} for {commit[:12]} ({'preview' if arg.dry_run else 'release'}): {script}")
+    print(f"Follow:  journalctl --user -u {unit} -f")
+    print(f"Result:  systemctl --user show {unit} -p ActiveState -p Result -p ExecMainStatus")
+    print("The update also prints a 'household follow <batch-id>' command in that journal.")
+
+
+if __name__ == "__main__":
+    main()

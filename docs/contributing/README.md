@@ -1,6 +1,6 @@
 # Working on WordPerch
 
-Browse the [project board](https://github.com/users/StevenBuglione/projects/1), [choose or propose a task](planning.md) and [install the Git hooks](releases.md#install-the-git-hooks) once per clone.
+Browse the [project board](https://github.com/users/StevenBuglione/projects/1), [choose or propose a task](planning.md) and [install the Git hooks](releases.md#install-the-git-hooks) once per clone. To work on several items at once, see [parallel work](parallel-work.md).
 
 ## WordPerch 2.0
 

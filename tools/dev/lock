@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Run a command while holding a named lock on a shared device or machine, across every worktree.
+
+    tools/dev/lock emulator-tv -- python tests/integration/tv_home_focus.py
+    tools/dev/lock --no-wait mac -- ssh mac 'xcodebuild ...'
+    tools/dev/lock --status
+
+Parallel agents share one Android emulator per AVD, the paired TV, the iPhone and the Mac's signing
+keychain. Hold the matching lock for any command that uses one. Locks live in
+~/.cache/wordperch/locks and free themselves when the command exits, even if it crashes.
+Names in use: emulator-tv, emulator-phone, bravia, iphone, mac, household.
+See docs/contributing/parallel-work.md.
+"""
+import argparse
+import fcntl
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+LOCKS = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "wordperch" / "locks"
+
+
+def holder(path):
+    try:
+        return path.read_text().strip() or "unknown"
+    except OSError:
+        return "unknown"
+
+
+def status():
+    if not LOCKS.is_dir():
+        return print("No locks yet.")
+    for path in sorted(LOCKS.glob("*.lock")):
+        with open(path, "a+") as f:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(f, fcntl.LOCK_UN)
+                print(f"{path.stem:16} free")
+            except BlockingIOError:
+                print(f"{path.stem:16} held: {holder(path)}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("name", nargs="?", help="Lock name, such as emulator-tv or mac")
+    parser.add_argument("command", nargs=argparse.REMAINDER, help="-- then the command to run")
+    parser.add_argument("--no-wait", action="store_true", help="Fail at once if someone else holds it")
+    parser.add_argument("--status", action="store_true", help="List locks and who holds them")
+    arg = parser.parse_args()
+    if arg.status:
+        return status()
+    command = arg.command[1:] if arg.command[:1] == ["--"] else arg.command
+    if not arg.name or not command:
+        parser.error("give a lock name and a command after --")
+    LOCKS.mkdir(parents=True, exist_ok=True)
+    path = LOCKS / f"{arg.name}.lock"
+    with open(path, "a+") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            if arg.no_wait:
+                sys.exit(f"{arg.name} is held: {holder(path)}")
+            print(f"Waiting for {arg.name}, held: {holder(path)}", file=sys.stderr)
+            fcntl.flock(f, fcntl.LOCK_EX)
+        f.seek(0)
+        f.truncate()
+        f.write(f"pid {os.getpid()} since {time.strftime('%H:%M:%S')} in {os.getcwd()}: {' '.join(command)[:120]}\n")
+        f.flush()
+        sys.exit(subprocess.run(command).returncode)
+
+
+if __name__ == "__main__":
+    main()

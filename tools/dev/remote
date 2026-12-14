@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Run a build or check on another machine you listed for WordPerch work.
+
+    tools/dev/remote list                                   # machines, their roles and current load
+    tools/dev/remote run builder -- tools/dev/gradlew :ui:screens:desktopTest
+    tools/dev/remote run mac --back apps/ios/build -- ./tools/release/ios-archive --check
+
+The inventory is private and stays out of Git: ~/.config/wordperch/machines.toml, or
+WORDPERCH_MACHINES. Start from tools/dev/machines.example.toml. `run` copies this worktree's
+tracked and untracked (not ignored) files to the machine with rsync, runs the command there over
+key-only SSH, and copies any --back paths home. Only machines with the "build" role, or the role
+the command asks for with --role, accept work. A machine with one slot is locked while in use.
+See docs/contributing/parallel-work.md.
+"""
+import argparse
+import os
+import shlex
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+REPO = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], text=True, capture_output=True, check=True).stdout.strip())
+INVENTORY = Path(os.environ.get("WORDPERCH_MACHINES", Path.home() / ".config/wordperch/machines.toml"))
+SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6"]
+PROBE = ('echo "$(nproc 2>/dev/null || sysctl -n hw.ncpu) cores, '
+         '$(if command -v free >/dev/null; then free -g | awk \'/Mem:/{print $2}\'; else echo $(( $(sysctl -n hw.memsize)/1073741824 )); fi) GB, '
+         'load $(uptime | sed \'s/.*load average[s]*: //\' | tr -s \', \' \' \' | cut -d\' \' -f1), '
+         '$(df -h ~ | awk \'NR==2{print $4}\') free"')
+
+
+def machines():
+    if not INVENTORY.is_file():
+        sys.exit(f"No inventory at {INVENTORY}. Copy tools/dev/machines.example.toml there and fill it in.")
+    return tomllib.loads(INVENTORY.read_text()).get("machines", {})
+
+
+def show():
+    for name, m in machines().items():
+        roles = ",".join(m.get("roles", []))
+        out = subprocess.run([*SSH, m["ssh"], PROBE], text=True, capture_output=True, timeout=20)
+        state = out.stdout.strip() if out.returncode == 0 else "unreachable: " + (out.stderr.strip().splitlines() or ["no answer"])[-1][:60]
+        print(f"{name:12} {roles:22} {state}")
+
+
+def run(arg):
+    every = machines()
+    m = every.get(arg.machine) or sys.exit(f"{arg.machine} isn't in {INVENTORY}")
+    roles = m.get("roles", [])
+    if "no-dev" in roles:
+        sys.exit(f"{arg.machine} is marked no-dev. Development work never runs there.")
+    if arg.role not in roles:
+        sys.exit(f"{arg.machine} doesn't have the {arg.role} role ({', '.join(roles) or 'none'}).")
+    command = arg.command[1:] if arg.command[:1] == ["--"] else arg.command
+    if not command:
+        sys.exit("Give the command after --")
+    target, base = m["ssh"], m.get("dir", "wordperch-remote")
+    where = f"{base}/{REPO.name}"
+    files = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=REPO,
+                           capture_output=True, check=True).stdout
+    subprocess.run([*SSH, target, f"mkdir -p {shlex.quote(where)}"], check=True)
+    subprocess.run(["rsync", "-a", "--from0", "--files-from=-", "-e", " ".join(SSH), "./", f"{target}:{where}/"],
+                   cwd=REPO, input=files, check=True)
+    env = " ".join(f"{k}={shlex.quote(str(v))}" for k, v in m.get("env", {}).items())
+    remote = f"cd {shlex.quote(where)} && {env + ' ' if env else ''}{shlex.join(command)}"
+    ssh = [*SSH, "-t", target, f"bash -lc {shlex.quote(remote)}"] if sys.stdout.isatty() else [*SSH, target, f"bash -lc {shlex.quote(remote)}"]
+    if m.get("slots", 1) == 1:
+        ssh = [str(REPO / "tools/dev/lock"), f"machine-{arg.machine}", "--", *ssh]
+    code = subprocess.run(ssh).returncode
+    for path in arg.back:
+        subprocess.run(["rsync", "-a", "-e", " ".join(SSH), f"{target}:{where}/{path}/", str(REPO / path) + "/"])
+    sys.exit(code)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="action", required=True)
+    sub.add_parser("list", help="Show listed machines, roles and load")
+    r = sub.add_parser("run", help="Copy this worktree to a machine and run a command there")
+    r.add_argument("machine")
+    r.add_argument("--role", default="build", help="Role the machine must have (default build)")
+    r.add_argument("--back", action="append", default=[], help="Path to copy back afterwards; repeatable")
+    r.add_argument("command", nargs=argparse.REMAINDER)
+    arg = parser.parse_args()
+    show() if arg.action == "list" else run(arg)
+
+
+if __name__ == "__main__":
+    main()
