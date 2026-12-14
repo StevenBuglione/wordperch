@@ -98,7 +98,8 @@ class PersonalRouteTest {
 
     /** #172: personal credits reach the household only through the reader's own key, for tool-free text tasks. */
     @Test fun aReadersOwnKeyRunsOnlyToolFreeTextOnTheHousehold() {
-        assertEquals(setOf(IntelligenceTask.EXPLAIN, IntelligenceTask.QUIZ, IntelligenceTask.RECAP).map { Capability(it) }.toSet(),
+        assertEquals(setOf(IntelligenceTask.EXPLAIN, IntelligenceTask.ASK, IntelligenceTask.QUIZ, IntelligenceTask.RECAP,
+            IntelligenceTask.XRAY, IntelligenceTask.WORD).map { Capability(it) }.toSet(),
             tasks.filter { InferencePath.ROUTER_KEY.permits(it, Permission.READER_KEY, Distribution.HOUSEHOLD, everything, tasks) }.toSet())
         for (grant in Permission.entries - Permission.READER_KEY)
             assertTrue(tasks.none { InferencePath.ROUTER_KEY.permits(it, grant, Distribution.HOUSEHOLD, everything, tasks) }, "$grant")

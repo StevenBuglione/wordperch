@@ -2546,7 +2546,7 @@ internal class Library(
                     Unit
                 }
             }
-            { request -> account.connections.run(grant.id, ContractTasks.oneDraft(request), receipt) }
+            { request -> account.connections.run(grant.id, request, receipt) }
         }
         try {
             val result = generate(run)

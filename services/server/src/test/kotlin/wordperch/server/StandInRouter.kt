@@ -18,7 +18,10 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -166,16 +169,55 @@ internal class StandInRouter : AutoCloseable {
 
     private fun userModels() = """{"data":[${if (permitted) """{"id":"$model"},""" else ""}{"id":"synthetic/other"}]}"""
 
+    /** Each format the provider asks for (#172, #183), answered from the passage and the schema's own choices. */
+    private fun formatted(name: String, schema: JsonObject, packet: JsonObject, quote: String): JsonObject {
+        val user = packet.getValue("messages").jsonArray.last().jsonObject.getValue("content").jsonPrimitive.content
+        val citation = buildJsonArray { add(buildJsonObject { put("passage", 1); put("label", "the key by the river") }) }
+        return when (name) {
+            "answer" -> buildJsonObject {
+                put("title", "The old iron key"); put("subtitle", "What Mara left"); put("facts", buildJsonArray { add("Jory has it.") })
+                put("because", "Mara left it with Jory beside the river."); put("citations", citation)
+                put("followUps", buildJsonArray { add("Why did Mara walk home?") })
+            }
+            "entity" -> buildJsonObject {
+                put("name", user.substringAfter("Subject: ").lines().first()); put("role", "A traveller")
+                put("description", "Mara left the old iron key with Jory and walked home."); put("facts", buildJsonArray {})
+                put("citations", citation)
+            }
+            "definition" -> buildJsonObject {
+                val target = user.substringAfter("Translate into: ", "").lines().first()
+                put("partOfSpeech", "verb"); put("definition", "Put something somewhere and went away.")
+                put("translation", if (target.isEmpty()) "" else "dejó"); put("sentence", if (target.isEmpty()) "" else "Mara dejó la llave.")
+            }
+            else -> {
+                val item = schema.getValue("properties").jsonObject.getValue("items").jsonObject.getValue("items").jsonObject
+                    .getValue("properties").jsonObject
+                val passage = item.getValue("passage").jsonObject.getValue("enum").jsonArray.last().jsonPrimitive.content.toInt()
+                val kind = item.getValue("kind").jsonObject.getValue("enum").jsonArray.first().jsonPrimitive.content
+                buildJsonObject {
+                    put("items", buildJsonArray {
+                        add(buildJsonObject {
+                            put("passage", passage); put("kind", kind); put("point", "Mara left the iron key with Jory.")
+                            put("prompt", "Who has the key?"); put("quote", quote)
+                        })
+                    })
+                }
+            }
+        }
+    }
+
     /** A streamed answer in OpenRouter's server-sent events, following [completion]. */
     private fun stream(packet: JsonObject, input: InputStream, out: OutputStream) {
         val id = if (completion == Completion.NO_ID) null else "gen-standin-${serial.incrementAndGet()}"
-        val schema = packet.getValue("response_format").jsonObject.getValue("json_schema").jsonObject.getValue("name").jsonPrimitive.content
+        val format = packet.getValue("response_format").jsonObject.getValue("json_schema").jsonObject
+        val schema = format.getValue("name").jsonPrimitive.content
         val quote = if (completion == Completion.UNGROUNDED) "a sentence nowhere in the passage" else EVIDENCE
         val content = when {
             completion == Completion.NOT_JSON -> "Mara left a key."
             schema == "explanation" -> buildJsonObject { put("meaning", meaning); put("evidence", quote) }.toString()
             schema == "question" -> buildJsonObject { put("question", "Who did Mara leave the key with?"); put("quote", quote) }.toString()
-            else -> buildJsonObject { put("summary", "Mara leaves the key with Jory, then walks home."); put("quote", quote) }.toString()
+            schema == "summary" -> buildJsonObject { put("summary", "Mara leaves the key with Jory, then walks home."); put("quote", quote) }.toString()
+            else -> formatted(schema, format.getValue("schema").jsonObject, packet, quote).toString()
         }
         val cost = cost(INPUT, OUTPUT)
         val provider = if (completion == Completion.OTHER_PROVIDER) "Elsewhere" else PROVIDER
@@ -257,9 +299,10 @@ internal class StandInRouter : AutoCloseable {
                 """"endpoints":[$endpoints]}}"""
 
         fun endpoint(tag: String = TAG, pricing: String = """"prompt":"0.0000001","completion":"0.0000004","request":"0","image":"0"""",
-                     parameters: String = """"max_tokens","temperature","response_format","structured_outputs"""") =
+                     parameters: String = """"max_tokens","temperature","response_format","structured_outputs"""",
+                     maxCompletion: Int = 4096) =
             """{"name":"Stand-in | $MODEL","model_name":"Synthetic reader","context_length":32000,"provider_name":"$PROVIDER",""" +
-                """"tag":"$tag","quantization":null,"max_completion_tokens":4096,"max_prompt_tokens":null,"status":0,""" +
+                """"tag":"$tag","quantization":null,"max_completion_tokens":$maxCompletion,"max_prompt_tokens":null,"status":0,""" +
                 """"supported_parameters":[$parameters],"pricing":{$pricing}}"""
     }
 }

@@ -91,6 +91,7 @@ class ProviderCapabilitiesTest {
         assertTrue(account.supportsAccount("quiz"))
         assertFalse(account.supportsServer("explain"), "never shown as this server's free model")
         assertFalse(account.supports("ask"), "only the tasks it declares")
+        assertTrue(account.copy(tasks = readingTasks).supports("word"), "every reading task on the router path (#172)")
         assertFalse(account.copy(tasks = readingTasks).supportsDefault(), "never the default")
         assertFalse(account.copy(status = "needs_sign_in").supports("explain"))
         assertFalse(account.copy(billing = "none").supports("explain"), "the reader's own credits only")
@@ -153,7 +154,9 @@ class ProviderCapabilitiesTest {
     /** #172: a reader's own OpenRouter key runs tool-free text for that reader only, never images, voice or actions. */
     @Test fun aReadersOpenRouterKeyServesOnlyThatReaderAndOnlyText() {
         val alice = ReaderConnection(Provider.OPENROUTER, "reader-a")
-        val toolFree = listOf(IntelligenceTask.EXPLAIN, IntelligenceTask.QUIZ, IntelligenceTask.RECAP).map { Capability(it) }.toSet()
+        // Every tool-free reading task (#172), and nothing that needs a live session or tools.
+        val toolFree = listOf(IntelligenceTask.EXPLAIN, IntelligenceTask.ASK, IntelligenceTask.QUIZ, IntelligenceTask.RECAP,
+            IntelligenceTask.XRAY, IntelligenceTask.WORD).map { Capability(it) }.toSet()
         for (request in toolFree) assertTrue(alice.permits("reader-a", request, text, toolFree), "$request")
         for (requester in listOf("reader-b", "admin", "household", "READER-A"))
             assertFalse(alice.permits(requester, Capability.explain, text, toolFree), requester)

@@ -20,6 +20,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import wordperch.plugin.api.StudySpec
 import wordperch.plugin.api.AccountStatus
 import wordperch.plugin.api.Disconnection
 import wordperch.plugin.api.Draft
@@ -193,16 +195,87 @@ class OpenRouterProviderTest {
         assertEquals(StandInRouter.EVIDENCE, question.quote)
         val summary = run(request("recap")).draft as Draft.Summary
         assertEquals(StandInRouter.EVIDENCE, summary.quote)
-        assertEquals(listOf("explain", "quiz", "recap"), provider.declaration.tasks.map { it.task })
+        assertEquals(listOf("explain", "ask", "recap", "quiz", "xray", "word"), provider.declaration.tasks.map { it.task })
         assertTrue(provider.declaration.tasks.all { it.input == listOf(wordperch.plugin.api.Modality.TEXT) &&
             it.output == listOf(wordperch.plugin.api.Modality.TEXT) && !it.live })
+    }
+
+    /**
+     * #172 with #183's drafts: Ask, X-Ray, Word and study sets each ask for their own strict schema under the same
+     * routing lock, are grounded in the passages and keep their receipt.
+     */
+    @Test fun eachFormatAsksForItsOwnSchemaUnderTheSameLock() {
+        connect()
+        val passages = listOf("Jory waited at the bridge.", StandInRouter.PASSAGE)
+        val ask = run(TaskRequest("reader-a", "ask", passages, question = "Where is the key?", previous = "Who is Jory?")).draft as Draft.Answer
+        assertEquals(listOf(0), ask.citations.map { it.passage }, "passage numbers start at 1 in the prompt and 0 in a draft")
+        assertEquals("Mara left it with Jory beside the river.", ask.because)
+        val entity = run(TaskRequest("reader-a", "xray", passages, question = "Who is Mara?", subject = "Mara")).draft as Draft.Entity
+        assertEquals("Mara", entity.name)
+        val defined = run(TaskRequest("reader-a", "word", listOf(StandInRouter.PASSAGE), word = "left")).draft as Draft.Definition
+        assertEquals("" to "", defined.translation to defined.sentence, "nothing translated unless asked")
+        val translated = run(TaskRequest("reader-a", "word", listOf(StandInRouter.PASSAGE), word = "left", translateTo = "Spanish")).draft as Draft.Definition
+        assertEquals("dejó", translated.translation)
+        val quiz = run(TaskRequest("reader-a", "quiz", passages, study = StudySpec("quiz", 3)))
+        val item = (quiz.draft as Draft.StudySet).items.single()
+        assertEquals(1 to StandInRouter.EVIDENCE, item.passage to item.quote)
+        assertTrue(quiz.usage.reference!!.startsWith("gen-standin-") && quiz.usage.cost == 24L, "a set keeps its receipt")
+        val explain = run(TaskRequest("reader-a", "explain", passages, study = StudySpec("explain", lens = "people"))).draft as Draft.StudySet
+        assertEquals(1, explain.items.single().passage, "Explain cites the passage it is about")
+
+        val sent = router.sent.map { it["response_format"]!!.jsonObject["json_schema"]!!.jsonObject }
+        assertEquals(listOf("answer", "entity", "definition", "definition", "study_set", "study_set"), sent.map { it["name"]!!.jsonPrimitive.content })
+        for ((packet, schema) in router.sent.zip(sent)) {
+            assertEquals(JsonPrimitive(true), schema["strict"])
+            assertEquals(JsonPrimitive(false), schema["schema"]!!.jsonObject["additionalProperties"])
+            val lock = packet["provider"]!!.jsonObject
+            assertEquals(JsonArray(listOf(JsonPrimitive(StandInRouter.TAG))), lock["only"])
+            assertEquals(JsonPrimitive(false), lock["allow_fallbacks"])
+            assertEquals(JsonPrimitive(true), lock["require_parameters"])
+        }
+        assertTrue("Question: Where is the key?" in router.sent[0].toString() && "Earlier question: Who is Jory?" in router.sent[0].toString())
+        // A set may write more than a single draft; its own budget bounds the price and the reply.
+        assertEquals(JsonPrimitive(600), router.sent[2]["max_tokens"])
+        assertEquals(JsonPrimitive(220 + 3 * 155), router.sent[4]["max_tokens"])
+        // Explain's set may cite only the passage it explains.
+        val explainPassage = sent[5]["schema"]!!.jsonObject["properties"]!!.jsonObject["items"]!!.jsonObject["items"]!!
+            .jsonObject["properties"]!!.jsonObject["passage"]!!.jsonObject["enum"]
+        assertEquals(JsonArray(listOf(JsonPrimitive(2))), explainPassage)
+    }
+
+    @Test fun anEndpointTooShortForASetSendsNothing() {
+        connect()
+        router.listing = StandInRouter.listing(StandInRouter.endpoint(maxCompletion = 700))
+        router.requests.clear()
+        val set = TaskRequest("reader-a", "recap", listOf(StandInRouter.PASSAGE), study = StudySpec("recap", depth = "deep"))
+        assertEquals(ProviderProblem.UNSUPPORTED, failure(set).problem)
+        assertTrue(router.requests.none { it.startsWith("POST") })
+        // A single draft still fits.
+        assertTrue(run().draft is Draft.Explanation)
+        // An endpoint that can't follow a schema is never used.
+        router.listing = StandInRouter.listing(StandInRouter.endpoint(parameters = """"max_tokens","temperature""""))
+        router.requests.clear()
+        assertEquals(ProviderProblem.UNAVAILABLE, failure(request("ask").let {
+            TaskRequest("reader-a", "ask", it.passages, question = "Where is the key?") }).problem)
+        assertTrue(router.requests.none { it.startsWith("POST") })
+    }
+
+    @Test fun aSetItemWhoseQuoteIsNotInItsPassageKeepsOnlyItsPoint() {
+        connect()
+        router.completion = StandInRouter.Completion.UNGROUNDED
+        val ask = TaskRequest("reader-a", "quiz", listOf(StandInRouter.PASSAGE), study = StudySpec("quiz", 2))
+        // An item whose quote isn't in its passage keeps the item without the quote, as the study page does.
+        assertEquals("", (run(ask).draft as Draft.StudySet).items.single().quote)
     }
 
     @Test fun anotherModelOrTaskIsRefusedBeforeAnythingIsSent() {
         connect()
         router.requests.clear()
         assertEquals(ProviderProblem.UNSUPPORTED, failure(request(model = "synthetic/other")).problem)
-        assertEquals(ProviderProblem.UNSUPPORTED, failure(request("word")).problem)
+        assertEquals(ProviderProblem.UNSUPPORTED, failure(request("word")).problem, "a word request names its word")
+        assertEquals(ProviderProblem.UNSUPPORTED, failure(request("xray")).problem, "an X-Ray names its subject")
+        assertEquals(ProviderProblem.UNSUPPORTED, failure(TaskRequest("reader-a", "recap", listOf(StandInRouter.PASSAGE),
+            study = StudySpec("quiz"))).problem, "a set for another task")
         assertEquals(ProviderProblem.UNSUPPORTED, failure(request("conversation")).problem)
         assertEquals(emptyList(), router.requests)
     }

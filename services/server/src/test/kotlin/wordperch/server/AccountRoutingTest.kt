@@ -18,6 +18,8 @@ import wordperch.study.IntelligenceChange
 import wordperch.study.IntelligencePreferences
 import wordperch.study.StudyRequest
 import java.time.Duration
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.*
 
 /**
@@ -100,6 +102,29 @@ class AccountRoutingTest {
         f.library.askForReader(f.reader, "book", AskRequest("Where did Mara leave the key?"), f.models)
         assertEquals(1, router.sent.size)
         assertEquals(1, f.calls.size)
+    }
+
+    /** #172: a reader who points every feature at their OpenRouter key gets each one from it, never from this server. */
+    @Test fun everyFeatureCanRunOnTheReadersOpenRouterKey() = scenario { f ->
+        connect()
+        f.allow()
+        for (task in wordperch.study.readingTasks) f.choose(task, "account:openrouter")
+        router.meaning = "Mara left the iron key with Jory."
+        assertTrue(f.explain().blocks.any { it.ai })
+        f.library.askForReader(f.reader, "book", AskRequest("Where did Mara leave the key?"), f.models)
+        f.library.wordForReader(f.reader, "book", wordperch.reader.WordRequest("river"), f.models, null)
+        val entry = f.library.xrayPerson(f.reader, false, "book", "Jory", f.models)
+        f.library.xrayPerson(f.reader, false, "book", entry.name, f.models,
+            wordperch.study.XrayDescription(entry.name, assertNotNull(entry.offer), java.util.UUID.randomUUID().toString()))
+        f.library.study(f.reader, false, "book", StudyRequest("quiz", operationId = java.util.UUID.randomUUID().toString()), f.models).complete()
+        f.library.study(f.reader, false, "book", StudyRequest("recap", operationId = java.util.UUID.randomUUID().toString()), f.models).complete()
+
+        val formats = router.sent.map { it["response_format"]!!.jsonObject["json_schema"]!!.jsonObject["name"]!!.jsonPrimitive.content }
+        assertEquals(listOf("study_set", "answer", "definition", "entity", "study_set", "study_set"), formats)
+        assertTrue(f.calls.isEmpty(), "this server's model wasn't asked")
+        val receipts = f.library.modelUsage(f.reader)
+        assertEquals(setOf("explain", "ask", "word", "xray", "quiz", "recap"), receipts.map { it.task }.toSet())
+        assertTrue(receipts.all { it.provider == "openrouter" && it.charge == "confirmed" && it.cost == 24L }, "$receipts")
     }
 
     @Test fun aSignedOutAccountSaysSoAndNeverFallsBack() = scenario { f ->

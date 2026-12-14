@@ -42,6 +42,7 @@ import wordperch.plugin.api.Disclosure
 import wordperch.plugin.api.Disconnection
 import wordperch.plugin.api.Draft
 import wordperch.plugin.api.Execution
+import wordperch.plugin.api.Grounding
 import wordperch.plugin.api.IntelligenceProvider
 import wordperch.plugin.api.ProviderDeclaration
 import wordperch.plugin.api.ProviderFailure
@@ -257,8 +258,8 @@ internal class OpenRouterProvider(
 
     /** One tool-free task for one reader, with that reader's key, on the named route. */
     override suspend fun run(request: TaskRequest): TaskResult {
-        // One draft per task: no study sets (plugin API 1.3), so a request for one is refused.
-        val task = TASKS[request.task]?.takeIf { request.study == null } ?: throw ProviderFailure(ProviderProblem.UNSUPPORTED)
+        // Each task is one structured completion: a single draft, Ask, X-Ray, Word or a study set (#183).
+        val task = RouterFormat.of(request)?.takeIf { request.task in TASKS } ?: throw ProviderFailure(ProviderProblem.UNSUPPORTED)
         if (request.model != null && request.model != route.model) throw ProviderFailure(ProviderProblem.UNSUPPORTED, "another model")
         if (!LANGUAGE.matches(request.language)) throw ProviderFailure(ProviderProblem.UNSUPPORTED, "language")
         if (request.passages.size > MAX_PASSAGES || request.passages.sumOf { it.encodeToByteArray().size } > MAX_PASSAGE_BYTES ||
@@ -272,11 +273,13 @@ internal class OpenRouterProvider(
         val remaining = limitRemaining(refusing(reader) { keyRecord(key) })
         permitted(key)
         val endpoint = endpoint(key)
+        if (endpoint.maxOutput != null && endpoint.maxOutput < task.budget)
+            throw ProviderFailure(ProviderProblem.UNSUPPORTED, "the endpoint can't write a ${task.name} this long")
         val packet = packet(task, request, endpoint)
         val inputBound = packet.toString().encodeToByteArray().size.toLong()
-        if (endpoint.contextLength < inputBound + MAX_OUTPUT) throw ProviderFailure(ProviderProblem.UNSUPPORTED, "the passages exceed the endpoint's context")
+        if (endpoint.contextLength < inputBound + task.budget) throw ProviderFailure(ProviderProblem.UNSUPPORTED, "the passages exceed the endpoint's context")
         // A token covers at least one byte, so the packet's size bounds the prompt tokens.
-        val ceiling = endpoint.prompt * inputBound.toBigDecimal() + endpoint.completion * MAX_OUTPUT.toBigDecimal()
+        val ceiling = endpoint.prompt * inputBound.toBigDecimal() + endpoint.completion * task.budget.toBigDecimal()
         if (ceiling > route.ceilingUsd) throw ProviderFailure(ProviderProblem.UNAVAILABLE, "the endpoint's price is above the route's ceiling")
         // The reader's own bound for one request, in millionths of a dollar (#17).
         request.maxCost?.let { bound ->
@@ -286,13 +289,14 @@ internal class OpenRouterProvider(
         if (remaining < ceiling) throw ProviderFailure(ProviderProblem.CREDIT, "the key's remaining limit is below the task's price ceiling")
 
         // Sent: from here on, anything that can't be confirmed is an unknown outcome, never retried.
-        val answer = complete(reader, key, packet, endpoint, request.onReference)
+        val answer = complete(reader, key, packet, endpoint, task.budget, request.onReference)
         val record = generation(key, answer.id)
         if (!record.matches(answer, endpoint)) throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN,
             "OpenRouter's record of ${answer.id} doesn't match its reply")
         if (record.cost > ceiling) throw ProviderFailure(ProviderProblem.FAILED, "${answer.id} cost more than the route's ceiling")
-        val draft = task.draft(answer.content, request.passages)
-            ?: throw ProviderFailure(ProviderProblem.FAILED, "${answer.id} didn't follow the schema or quote the passages")
+        // Every draft passes core's one grounding check here too: a quote that isn't in the passages fails the task.
+        val draft = task.draft(answer.content)?.let { Grounding.check(request, it) }
+            ?: throw ProviderFailure(ProviderProblem.FAILED, "${answer.id} didn't follow the schema")
         return TaskResult(draft, record.usage())
     }
 
@@ -396,7 +400,7 @@ internal class OpenRouterProvider(
 
     /** The named endpoint, from OpenRouter's own listing, with prices that are complete and known. */
     private class Endpoint(val provider: String, val prompt: BigDecimal, val completion: BigDecimal, val contextLength: Long,
-                           val reasons: Boolean)
+                           val reasons: Boolean, val maxOutput: Long? = null)
 
     private suspend fun endpoint(key: String): Endpoint {
         val reply = read(get("models/${route.model}/endpoints", key))
@@ -419,8 +423,10 @@ internal class OpenRouterProvider(
         val parameters = item.strings("supported_parameters") ?: return null
         if (!parameters.containsAll(REQUIRED_PARAMETERS)) return null
         val context = item["context_length"]?.let(::decimal)?.toLong() ?: return null
-        item["max_completion_tokens"]?.takeUnless { it == JsonNull }?.let { limit ->
-            if ((decimal(limit) ?: return null) < MAX_OUTPUT.toBigDecimal()) return null
+        val maxOutput = item["max_completion_tokens"]?.takeUnless { it == JsonNull }?.let { limit ->
+            val tokens = count(limit) ?: return null
+            if (tokens < RouterFormat.SINGLE) return null
+            tokens
         }
         val pricing = item["pricing"] as? JsonObject ?: return null
         // A discount is a rate, not a price.
@@ -436,13 +442,13 @@ internal class OpenRouterProvider(
         // A route that may log prompts must cost nothing at all.
         if (route.retention == Retention.FREE_SAMPLE && prices.values.any { it.signum() != 0 }) return null
         val provider = item.text("provider_name")?.takeIf { it.isNotBlank() } ?: return null
-        return Endpoint(provider, prompt, completion, context, "reasoning" in parameters)
+        return Endpoint(provider, prompt, completion, context, "reasoning" in parameters, maxOutput)
     }
 
-    private fun packet(task: Task, request: TaskRequest, endpoint: Endpoint) = buildJsonObject {
+    private fun packet(task: RouterFormat, request: TaskRequest, endpoint: Endpoint) = buildJsonObject {
         put("model", route.model)
         put("stream", true)
-        put("max_tokens", MAX_OUTPUT)
+        put("max_tokens", task.budget)
         put("temperature", 0)
         putJsonObject("usage") { put("include", true) }
         // A reasoning model spent 555 of the 600 tokens thinking in #17's live run. Keep it brief, and out of the reply.
@@ -455,20 +461,16 @@ internal class OpenRouterProvider(
             }
             addJsonObject {
                 put("role", "user")
-                put("content", request.passages.mapIndexed { index, text -> "[${index + 1}] $text" }.joinToString("\n\n"))
+                put("content", request.passages.mapIndexed { index, text -> "[${index + 1}] $text" }.joinToString("\n\n") +
+                    (task.ask?.let { "\n\n$it" } ?: ""))
             }
         }
         putJsonObject("response_format") {
             put("type", "json_schema")
             putJsonObject("json_schema") {
-                put("name", task.name.lowercase())
+                put("name", task.name)
                 put("strict", true)
-                putJsonObject("schema") {
-                    put("type", "object")
-                    putJsonObject("properties") { for (field in task.fields) putJsonObject(field) { put("type", "string") } }
-                    putJsonArray("required") { task.fields.forEach(::add) }
-                    put("additionalProperties", false)
-                }
+                put("schema", task.schema)
             }
         }
         putJsonObject("provider") {
@@ -507,7 +509,8 @@ internal class OpenRouterProvider(
      * Sends the one completion request and reads its stream. The generation id goes to [onReference] as soon as the
      * first event names it. Cancelling closes the stream, and with it the connection.
      */
-    private suspend fun complete(reader: String, key: String, packet: JsonObject, endpoint: Endpoint, onReference: (String) -> Unit): Answer {
+    private suspend fun complete(reader: String, key: String, packet: JsonObject, endpoint: Endpoint, budget: Int,
+                                 onReference: (String) -> Unit): Answer {
         val response = try {
             head(http.sendAsync(post("chat/completions", key, packet), HttpResponse.BodyHandlers.ofInputStream()))
         } catch (lost: IOException) {
@@ -542,7 +545,7 @@ internal class OpenRouterProvider(
         } finally {
             withContext(Dispatchers.IO) { runCatching { input.close() } }
         }
-        return answer(events, endpoint)
+        return answer(events, endpoint, budget)
     }
 
     private fun read(input: InputStream, events: Events, onReference: (String) -> Unit) {
@@ -583,7 +586,7 @@ internal class OpenRouterProvider(
     }
 
     /** The streamed answer, which must come from the named endpoint and model and must have finished normally. */
-    private fun answer(events: Events, endpoint: Endpoint): Answer {
+    private fun answer(events: Events, endpoint: Endpoint, budget: Int): Answer {
         val id = events.id ?: throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN, "the reply has no generation id")
         fun unclear(why: String): Nothing = throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN, "$id: $why")
         events.unclear?.let(::unclear)
@@ -594,7 +597,7 @@ internal class OpenRouterProvider(
         val input = usage["prompt_tokens"]?.let(::count) ?: unclear("no prompt tokens")
         val output = usage["completion_tokens"]?.let(::count) ?: unclear("no completion tokens")
         val cost = usage["cost"]?.let(::decimal) ?: unclear("no cost")
-        if (usage["is_byok"] == JsonPrimitive(true) || output > MAX_OUTPUT) unclear("usage outside the route")
+        if (usage["is_byok"] == JsonPrimitive(true) || output > budget) unclear("usage outside the route")
         return Answer(id, events.content.toString(), input, output, cost)
     }
 
@@ -644,32 +647,6 @@ internal class OpenRouterProvider(
         throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN, "$id: OpenRouter has no record of the generation")
     }
 
-    /** A tool-free task and the draft it returns. Every quote must be an exact substring of an approved passage. */
-    private enum class Task(val fields: List<String>, val instruction: String) {
-        EXPLANATION(listOf("meaning", "evidence"),
-            "For meaning, explain in one or two plain sentences what the passage says. For evidence, copy the exact words " +
-                "from one passage that support it, character for character."),
-        QUESTION(listOf("question", "quote"),
-            "For question, ask one short question that the passages answer. For quote, copy the exact words from one " +
-                "passage that answer it, character for character."),
-        SUMMARY(listOf("summary", "quote"),
-            "For summary, recap the passages in two to four plain sentences, in order. For quote, copy the exact words " +
-                "from one passage that anchor the recap, character for character.");
-
-        fun draft(content: String, passages: List<String>): Draft? {
-            val fields = runCatching { Json.parseToJsonElement(content) as? JsonObject }.getOrNull() ?: return null
-            if (fields.keys != this.fields.toSet()) return null
-            val (text, quote) = this.fields.map { fields.text(it)?.trim() ?: return null }
-            if (text.isEmpty() || text.length > MAX_TEXT || quote.isEmpty() || quote.length > MAX_QUOTE) return null
-            if (passages.none { quote in it }) return null
-            return when (this) {
-                EXPLANATION -> Draft.Explanation(text, quote)
-                QUESTION -> Draft.Question(text, quote)
-                SUMMARY -> Draft.Summary(text, quote)
-            }
-        }
-    }
-
     companion object {
         /** Where a reader creates, limits, disables and deletes their keys. WordPerch can't disable a key itself. */
         const val KEYS_PAGE = "https://openrouter.ai/settings/keys"
@@ -680,15 +657,13 @@ internal class OpenRouterProvider(
         private val LANGUAGE = Regex("[a-z]{2,3}(-[A-Za-z0-9]{2,8})?")
         /** The request's parameters the endpoint must list, so `require_parameters` can hold it to them. */
         val REQUIRED_PARAMETERS = listOf("max_tokens", "structured_outputs")
-        private const val MAX_OUTPUT = 600
         private const val MAX_PASSAGES = 8
         private const val MAX_PASSAGE_BYTES = 24 * 1024
         private const val MAX_REPLY_BYTES = 1 shl 20
         private const val MAX_CATALOG_BYTES = 16 shl 20
-        private const val MAX_TEXT = 1200
-        private const val MAX_QUOTE = 600
 
-        private val TASKS = mapOf("explain" to Task.EXPLANATION, "quiz" to Task.QUESTION, "recap" to Task.SUMMARY)
+        /** Every tool-free reading task, as single drafts or, for recap, quiz and Explain, study sets (#183). */
+        private val TASKS = listOf("explain", "ask", "recap", "quiz", "xray", "word")
 
         /** A refused paste is described by its shape only, never repeated. */
         private fun describe(key: String) = when {
@@ -721,7 +696,7 @@ internal class OpenRouterProvider(
             recipient = "openrouter",
             payer = "personal-credits",
             account = AccountModel.READER_KEY,
-            tasks = TASKS.keys.map { TaskCapability(it) },
+            tasks = TASKS.map { TaskCapability(it) },
             disclosure = Disclosure(
                 cost = "Each task spends your own OpenRouter credits. WordPerch checks the price and your key's remaining " +
                     "limit before sending, and refuses a key without a credit limit.",

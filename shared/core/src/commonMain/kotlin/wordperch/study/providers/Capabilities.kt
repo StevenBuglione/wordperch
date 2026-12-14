@@ -73,7 +73,8 @@ enum class InferencePath(
      * OpenRouter's own generation record. [ReaderConnection] binds the key to its reader. Personal credits reach the
      * household only this way. Off until the server registers the provider (#155). */
     ROUTER_KEY("openrouter", "personal-credits", Permission.READER_KEY, Distribution.HOUSEHOLD, textOnly,
-        setOf(IntelligenceTask.EXPLAIN, IntelligenceTask.QUIZ, IntelligenceTask.RECAP).map { Capability(it) }.toSet()),
+        setOf(IntelligenceTask.EXPLAIN, IntelligenceTask.ASK, IntelligenceTask.QUIZ, IntelligenceTask.RECAP,
+            IntelligenceTask.XRAY, IntelligenceTask.WORD).map { Capability(it) }.toSet()),
     VOICE_SAMPLE("offline", "none", Permission.OFFLINE_SAMPLE, Distribution.VOICE_PREVIEW,
         Modalities(setOf(Modality.VOICE), setOf(Modality.VOICE), true), setOf(Capability.bookmark)),
     CODEX("codex", "chatgpt-plan", Permission.CODEX_SESSION, Distribution.VOICE_PREVIEW,

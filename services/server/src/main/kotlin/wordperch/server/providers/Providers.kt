@@ -3,7 +3,6 @@ package wordperch.server.providers
 import kotlinx.serialization.Serializable
 import wordperch.plugin.api.Citation
 import wordperch.plugin.api.Draft
-import wordperch.plugin.api.StudyItem
 import wordperch.plugin.api.Grounding
 import wordperch.plugin.api.StudySpec
 import wordperch.server.assistant.AskBrief
@@ -168,33 +167,8 @@ internal object ContractTasks {
         task = TaskRequest(reader, request.mode, sources.map { it.quote },
             study = StudySpec(request.mode, request.count.coerceIn(1, 12), request.lens, request.depth, weak),
             progress = { partial -> (Grounding.check(task, partial) as? Draft.StudySet)?.let { onItems(studyDraft(it)) } })
-        val draft = draft(unavailable, unavailable, task, run)
-        return studyDraft(draft as? Draft.StudySet ?: single(draft, task.passages) ?: throw ReaderFailure(unavailable))
-    }
-
-    /**
-     * The same task for a provider that drafts one item and no sets, as a reader's OpenRouter account (#172): an
-     * Explain over the passage it is about, a quiz question or recap over the latest passages it can take.
-     */
-    fun oneDraft(request: TaskRequest, passages: Int = 8): TaskRequest {
-        val spec = request.study ?: return request
-        val kept = if (spec.mode == "explain") request.passages.takeLast(1) else request.passages.takeLast(passages)
-        return TaskRequest(request.reader, request.task, kept, request.language)
-    }
-
-    /**
-     * A provider that answers a study task with one grounded item, as a reader's OpenRouter account does (#172), gives
-     * a set of that one item: an Explain's meaning, a quiz question or a recap point, cited to the passage it quotes.
-     */
-    private fun single(draft: Draft, passages: List<String>): Draft.StudySet? {
-        fun cited(quote: String) = passages.indices.lastOrNull { passages[it].contains(quote, ignoreCase = true) }
-        val item = when (draft) {
-            is Draft.Explanation -> cited(draft.evidence)?.let { StudyItem(it, "Meaning", draft.meaning, quote = draft.evidence) }
-            is Draft.Question -> cited(draft.quote)?.let { StudyItem(it, "Context", draft.quote, draft.question, draft.quote) }
-            is Draft.Summary -> cited(draft.quote)?.let { StudyItem(it, "Recap", draft.summary, quote = draft.quote) }
-            else -> null
-        } ?: return null
-        return Draft.StudySet(listOf(item))
+        val draft = draft(unavailable, unavailable, task, run) as? Draft.StudySet ?: throw ReaderFailure(unavailable)
+        return studyDraft(draft)
     }
 
     private fun studyDraft(set: Draft.StudySet) = StudyDraft(set.items.map { StudyLine(it.passage, it.kind, it.point, it.prompt, it.quote) })
