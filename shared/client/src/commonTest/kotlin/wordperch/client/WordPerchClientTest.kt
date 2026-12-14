@@ -136,6 +136,28 @@ class WordPerchClientTest {
             "DELETE /api/v2/admin/libraries/member-a https://x.test:8443"), seen)
     }
 
+    @Test fun theOwnersMatchDecisionsGoWhereTheyShould() = runTest {
+        val seen = mutableListOf<String>()
+        val matches = """{"suggestions":[{"a":{"work":"w1","title":"The Lantern","library":"Kavita"},"b":{"work":"w2","title":"The Lantern",""" +
+            """"library":"Shelf","writers":["Mara Quill"]},"reason":"title_and_author","sameLibrary":false}],"links":[],"decisions":[]}"""
+        val engine = MockEngine { request ->
+            seen += "${request.method.value} ${request.url.encodedPath} ${request.headers["Origin"]}"
+            when (request.method.value) {
+                "GET" -> respond(matches, HttpStatusCode.OK, jsonHeaders)
+                "DELETE" -> respond("""{"code":"decision_not_found"}""", HttpStatusCode.NotFound, jsonHeaders)
+                else -> if (request.url.encodedPath.endsWith("/split")) respond("""{"work":"c 1"}""", HttpStatusCode.OK, jsonHeaders)
+                    else respond("", HttpStatusCode.NoContent)
+            }
+        }
+        val client = WordPerchClient("https://x.test:8443", engine = HttpClient(engine))
+        assertEquals("title_and_author", client.workMatches().suggestions.single().reason)
+        assertEquals("c 1", client.splitWorkCopy("w1", "c 1").work)
+        client.decideDifferentWorks("w1", "w2")
+        assertEquals("decision_not_found", assertFailsWith<ApiException> { client.reverseWorkDecision("w1", "w2") }.code)
+        assertEquals(listOf("GET /api/v2/admin/works/matches null", "POST /api/v2/admin/works/w1/copies/c%201/split https://x.test:8443",
+            "POST /api/v2/admin/works/decisions https://x.test:8443", "DELETE /api/v2/admin/works/decisions/w1/w2 https://x.test:8443"), seen)
+    }
+
     @Test fun aReadersLibraryAccountsAndTheOwnersSwitchGoWhereTheyShould() = runTest {
         val seen = mutableListOf<String>()
         val engine = MockEngine { request ->

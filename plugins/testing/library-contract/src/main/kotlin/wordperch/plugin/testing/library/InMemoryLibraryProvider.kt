@@ -40,6 +40,8 @@ class InMemoryLibraryProvider(
     override val capabilities: Set<LibraryCapability> = LibraryCapability.entries.toSet() - LibraryCapability.ANNOTATIONS,
     /** How this library spells its IDs: as numbers, like Kavita, or as text. */
     val ids: ContractIds = ContractIds.NUMBERS,
+    /** The ISBN this library reports for each book, so two libraries can list the same book under one (#187). */
+    val isbnOf: (ContractLibrary.Book) -> String? = { it.isbn },
 ) : LibraryProvider {
     override val kind = "memory"
 
@@ -82,7 +84,7 @@ class InMemoryLibraryProvider(
         return s.books.map { b ->
             BookListing(ids.of(b.id), b.number, null, b.title, b.title, null, false, b.pages, read(account, b.id),
                 null, s.summary, listOf(Person(ids.of(s.author.id), s.author.name)), s.genres, s.ageRating, b.released, "en",
-                b.isbn, b.words, listOf(".epub"), s.created)
+                isbnOf(b), b.words, listOf(".epub"), s.created)
         }
     }
 

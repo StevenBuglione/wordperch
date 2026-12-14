@@ -144,6 +144,37 @@ internal class LibrariesAdminTest {
         }
     }
 
+    @Test fun onlyTheOwnerSeesAndDecidesMatches() = testApplication {
+        val root = directory.newFolder().toPath()
+        IntelligenceFixture(root).use { f ->
+            val setup = LibrarySetup(f.store, root.resolve("fixture.tink"), root.resolve("assets"), true, false, 100, null, shared = memory)
+                .also { it.load() }
+            application { wordperch(f.store, WebConfig(setOf(origin), "", root), setup) }
+            val owner = "$cookieName=" + (f.store.claim(f.store.issue(recovery = false), "Owner") as Claim.Success).session
+            val reader = "$readerCookie=${f.reader}"
+            suspend fun HttpResponse.code(): String = bodyAsText().substringAfter("\"code\":\"").substringBefore('"')
+            f.store.transaction { db -> db.prepareStatement("INSERT INTO library_series(id) VALUES('work-a'), ('work-b')").use { it.executeUpdate() } }
+            suspend fun decide(body: String, who: String = owner, from: String? = origin) = client.post("/api/v2/admin/works/decisions") {
+                header(HttpHeaders.Cookie, who); from?.let { header(HttpHeaders.Origin, it) }; contentType(ContentType.Application.Json); setBody(body)
+            }
+            suspend fun matches(who: String) = client.get("/api/v2/admin/works/matches") { header(HttpHeaders.Cookie, who) }
+
+            assertEquals(HttpStatusCode.Forbidden, matches(reader).status)
+            assertEquals(HttpStatusCode.Forbidden, decide("""{"a":"work-a","b":"work-b"}""", from = "https://elsewhere.test").status)
+            assertEquals("invalid_decision", decide("""{"a":"work-a","b":"work-a"}""").code())
+            assertEquals("book_not_found", decide("""{"a":"work-a","b":"work-z"}""").code())
+            assertEquals(HttpStatusCode.NoContent, decide("""{"a":"work-b","b":"work-a"}""").status)
+            val listed = matches(owner).also { assertEquals(HttpStatusCode.OK, it.status) }.bodyAsText()
+            assertTrue("\"decision\":\"different\"" in listed && "\"work\":\"work-a\"" in listed, listed)
+            assertEquals("copy_not_found", client.post("/api/v2/admin/works/work-a/copies/nope/split") {
+                header(HttpHeaders.Cookie, owner); header(HttpHeaders.Origin, origin)
+            }.code())
+            suspend fun reverse() = client.delete("/api/v2/admin/works/decisions/work-a/work-b") { header(HttpHeaders.Cookie, owner); header(HttpHeaders.Origin, origin) }
+            assertEquals(HttpStatusCode.NoContent, reverse().status)
+            assertEquals("decision_not_found", reverse().code())
+        }
+    }
+
     @Test fun readersLinkTheirOwnAccountsWhereTheOwnerLetsThem() = testApplication {
         val root = directory.newFolder().toPath()
         IntelligenceFixture(root).use { f ->

@@ -23,6 +23,8 @@ import wordperch.server.library.LibraryChange
 import wordperch.server.library.LibraryOrder
 import wordperch.server.library.NewLibrary
 import wordperch.server.library.ReaderFailure
+import wordperch.server.library.Catalog
+import wordperch.server.library.WorkMatches
 import java.lang.management.ManagementFactory
 import java.nio.file.Files
 import java.time.Instant
@@ -191,6 +193,48 @@ internal fun Route.adminRoutes(ctx: ServerContext) {
         call.respond(setup.removeLibrary(call.parameters["id"].orEmpty()))
     }
 
+    // The same book in several libraries (#187): automatic links, likely pairs and the owner's decisions.
+    get("/api/v2/admin/works/matches") {
+        call.owner(ctx) ?: return@get
+        val setup = ctx.setup ?: throw ReaderFailure("source_not_configured")
+        val names = setup.libraries().libraries.associate { it.id to it.name }
+        call.privateResponse()
+        call.respond(withContext(Dispatchers.IO) { store.dataSource.connection.use { WorkMatches.matches(it, names) } })
+    }
+    post("/api/v2/admin/works/{work}/copies/{copy}/split") {
+        call.sourceOwner(store, ctx.config) ?: return@post
+        val work = call.parameters["work"].orEmpty()
+        val copy = call.parameters["copy"].orEmpty()
+        val now = java.time.Instant.now().epochSecond
+        val split = withContext(Dispatchers.IO) { store.transaction { WorkMatches.split(it, work, copy, now) } }
+        Catalog.version.incrementAndGet()
+        call.privateResponse()
+        call.respond(WorkSplit(split))
+    }
+    post("/api/v2/admin/works/decisions") {
+        call.sourceOwner(store, ctx.config) ?: return@post
+        val body = call.sourceRequest<WorkPair>("invalid_decision") ?: return@post
+        if (body.a == body.b || listOf(body.a, body.b).any { it.length !in 1..128 }) throw ReaderFailure("invalid_decision")
+        val now = java.time.Instant.now().epochSecond
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                val known = db.prepareStatement("SELECT count(*) FROM library_series WHERE id IN (?, ?)").use {
+                    it.setString(1, body.a); it.setString(2, body.b); it.executeQuery().use { r -> r.next(); r.getInt(1) }
+                }
+                if (known != 2) throw ReaderFailure("book_not_found")
+                WorkMatches.decide(db, body.a, body.b, "different", now)
+            }
+        }
+        call.respond(HttpStatusCode.NoContent)
+    }
+    delete("/api/v2/admin/works/decisions/{a}/{b}") {
+        call.sourceOwner(store, ctx.config) ?: return@delete
+        val a = call.parameters["a"].orEmpty()
+        val b = call.parameters["b"].orEmpty()
+        withContext(Dispatchers.IO) { store.transaction { WorkMatches.reverse(it, a, b) } }
+        call.respond(HttpStatusCode.NoContent)
+    }
+
     // The environment's OpenRouter route, when it lists one: it then decides, and Admin only shows it (#207).
     fun listed() = (ctx.setup?.envAccounts ?: ctx.setup?.takeIf { it.ownerAccounts == null }?.accounts)
         ?.routes?.firstOrNull { it.id == "openrouter" }
@@ -241,3 +285,11 @@ private fun health(ctx: ServerContext): ServerHealth {
     val used = disk?.let { it.totalSpace - it.usableSpace }
     return ServerHealth(cpu, memory, if (total != null && total > 0 && used != null) (used * 100 / total).toInt() else null, used, total)
 }
+
+/** The work a split copy became (#187). */
+@Serializable
+internal data class WorkSplit(val work: String)
+
+/** Two works the owner says are different books (#187). */
+@Serializable
+internal data class WorkPair(val a: String, val b: String)

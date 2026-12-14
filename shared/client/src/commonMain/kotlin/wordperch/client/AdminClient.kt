@@ -84,6 +84,21 @@ suspend fun WordPerchClient.setReaderAccounts(id: String, on: Boolean): AdminLib
 suspend fun WordPerchClient.removeLibrary(id: String): AdminLibraries =
     change(HttpMethod.Delete, "api/v2/admin/libraries/${id.encodeURLParameter()}").expect()
 
+/** Books that may be one work in several libraries: automatic links, likely pairs and the owner's decisions (#187). */
+suspend fun WordPerchClient.workMatches(): WorkMatches = http.get("api/v2/admin/works/matches").expect()
+
+/** Splits a copy that joined [work] by itself into a work of its own; the two are then recorded as different books. */
+suspend fun WordPerchClient.splitWorkCopy(work: String, copy: String): WorkSplit =
+    change(HttpMethod.Post, "api/v2/admin/works/${work.encodeURLParameter()}/copies/${copy.encodeURLParameter()}/split").expect()
+
+/** Records that works [a] and [b] are different books, so they are never suggested as one again. */
+suspend fun WordPerchClient.decideDifferentWorks(a: String, b: String): Unit =
+    change(HttpMethod.Post, "api/v2/admin/works/decisions") { json(WorkPair(a, b)) }.expect()
+
+/** Takes back the decision about [a] and [b]. */
+suspend fun WordPerchClient.reverseWorkDecision(a: String, b: String): Unit =
+    change(HttpMethod.Delete, "api/v2/admin/works/decisions/${a.encodeURLParameter()}/${b.encodeURLParameter()}").expect()
+
 suspend fun WordPerchClient.adminReaders(): AdminReaders = http.get("api/v2/admin/readers").expect()
 
 /** A one-time invitation for the Kavita user [upstreamName]. */

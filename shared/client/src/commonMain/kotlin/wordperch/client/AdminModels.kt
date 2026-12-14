@@ -48,6 +48,22 @@ import kotlinx.serialization.Serializable
 @Serializable data class LibraryOrder(val ids: List<String>)
 @Serializable data class LibraryChange(val enabled: Boolean? = null, val readerAccounts: Boolean? = null)
 
+/** One library's entry for a work, as the owner reads it (#187). */
+@Serializable data class MatchBook(val work: String, val title: String, val library: String, val writers: List<String> = emptyList())
+/** Two works that may be one book: [reason] is "isbn", "title_and_author" or "title". */
+@Serializable data class WorkSuggestion(val a: MatchBook, val b: MatchBook, val reason: String, val sameLibrary: Boolean = false)
+/** A copy that joined another library's work by itself, as "identifier" or "hash". */
+@Serializable data class WorkAutoLink(
+    val work: String, val copy: String, val title: String, val library: String, val joined: String, val link: String, val linkedAt: Long,
+)
+/** The owner's answer about two works, "same" or "different". */
+@Serializable data class WorkDecision(val a: MatchBook, val b: MatchBook, val decision: String, val decidedBy: String? = null, val decidedAt: Long)
+@Serializable data class WorkMatches(
+    val suggestions: List<WorkSuggestion> = emptyList(), val links: List<WorkAutoLink> = emptyList(), val decisions: List<WorkDecision> = emptyList(),
+)
+@Serializable data class WorkSplit(val work: String)
+@Serializable data class WorkPair(val a: String, val b: String)
+
 @Serializable data class AdminOverview(
     val version: String,
     val uptimeSeconds: Long,

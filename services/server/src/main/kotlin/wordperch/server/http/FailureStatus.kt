@@ -16,9 +16,9 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "spoiler_consent_required", "audio_ticket_denied", "book_private", "passage_out_of_reach" -> HttpStatusCode.Forbidden
     "invitation_limit", "display_pairing_pending", "operation_reused", "card_review_changed",
     "intelligence_conflict", "enrichment_conflict", "schedule_changed", "metadata_job_not_retryable", "metadata_job_fenced",
-    "screen_revision_changed", "clarification_expired", "reading_goals_changed", "finish_exists" -> HttpStatusCode.Conflict
+    "screen_revision_changed", "clarification_expired", "reading_goals_changed", "finish_exists", "copy_not_linked" -> HttpStatusCode.Conflict
     "display_pairing_limit", "local_provider_busy", "too_many_bookmarks", "too_many_push_devices" -> HttpStatusCode.TooManyRequests
-    "book_not_found", "list_not_found", "image_not_found", "page_not_found", "display_pairing_invalid", "display_not_found", "checkpoint_recovery_missing", "checkpoint_recovery_invalid", "study_job_not_found",
+    "book_not_found", "copy_not_found", "decision_not_found", "list_not_found", "image_not_found", "page_not_found", "display_pairing_invalid", "display_not_found", "checkpoint_recovery_missing", "checkpoint_recovery_invalid", "study_job_not_found",
     "shared_session_missing", "study_note_not_found", "study_note_revision_not_found", "provider_reader_not_found", "provider_not_found",
     "enrichment_not_found", "metadata_batch_not_found", "metadata_job_not_found", "metadata_schedule_not_found",
     "assistant_turn_not_found", "audio_ticket_invalid", "series_not_found", "author_not_found", "note_not_found", "note_revision_not_found", "suggestion_not_found", "bookmark_not_found", "feedback_not_found", "push_device_not_found",
@@ -53,7 +53,7 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "chapter_not_read" -> HttpStatusCode.Conflict
     "invalid_completion" -> HttpStatusCode.UnprocessableEntity
     // The owner's other libraries (#186).
-    "invalid_library", "library_unreachable" -> HttpStatusCode.UnprocessableEntity
+    "invalid_library", "library_unreachable", "invalid_decision" -> HttpStatusCode.UnprocessableEntity
     "library_not_found" -> HttpStatusCode.NotFound
     "library_already_added", "library_order_changed", "first_library_fixed" -> HttpStatusCode.Conflict
     // Reading-app passwords (#129).

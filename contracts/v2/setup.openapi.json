@@ -6493,6 +6493,70 @@
         }
       }
     },
+    "/api/v2/admin/works/matches": {
+      "get": {
+        "operationId": "workMatches",
+        "description": "Books that may be one work in several libraries (#187): copies that joined another library's work by themselves, likely pairs strongest first, and every decision. The owner only.",
+        "responses": {
+          "200": {"description": "Matches", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkMatches"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/works/{work}/copies/{copy}/split": {
+      "parameters": [
+        {"name": "work", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 128}},
+        {"name": "copy", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 128}}
+      ],
+      "post": {
+        "operationId": "splitWorkCopy",
+        "description": "Splits a copy that joined this work by itself into a work of its own, and records the two as different books. Reading stays with the work it was done on.",
+        "responses": {
+          "200": {"description": "Split", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkSplit"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/works/decisions": {
+      "post": {
+        "operationId": "decideDifferentWorks",
+        "description": "Records that two works are different books, so they are never suggested or matched as one again.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkPair"}}}},
+        "responses": {
+          "204": {"description": "Recorded"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/works/decisions/{a}/{b}": {
+      "parameters": [
+        {"name": "a", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 128}},
+        {"name": "b", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 128}}
+      ],
+      "delete": {
+        "operationId": "reverseWorkDecision",
+        "description": "Takes back the decision about two works, so the pair may be suggested again. Copies stay where they are.",
+        "responses": {
+          "204": {"description": "Reversed"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/me/libraries": {
       "get": {
         "operationId": "libraryAccounts",
@@ -9975,6 +10039,53 @@
             ]
           }
         }
+      },
+      "MatchBook": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["work", "title", "library"],
+        "properties": {
+          "work": {"type": "string"},
+          "title": {"type": "string"},
+          "library": {"type": "string", "description": "The library of the work's first entry, in the owner's order."},
+          "writers": {"type": "array", "items": {"type": "string"}, "default": []}
+        }
+      },
+      "WorkMatches": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["suggestions", "links", "decisions"],
+        "properties": {
+          "suggestions": {"type": "array", "items": {
+            "type": "object", "additionalProperties": false, "required": ["a", "b", "reason", "sameLibrary"],
+            "properties": {
+              "a": {"$ref": "#/components/schemas/MatchBook"}, "b": {"$ref": "#/components/schemas/MatchBook"},
+              "reason": {"type": "string", "enum": ["isbn", "title_and_author", "title"]},
+              "sameLibrary": {"type": "boolean", "description": "Both works are in one library only."}
+            }}},
+          "links": {"type": "array", "items": {
+            "type": "object", "additionalProperties": false, "required": ["work", "copy", "title", "library", "joined", "link", "linkedAt"],
+            "properties": {
+              "work": {"type": "string"}, "copy": {"type": "string"}, "title": {"type": "string"},
+              "library": {"type": "string", "description": "The copy's library."},
+              "joined": {"type": "string", "description": "The library of the work it joined."},
+              "link": {"type": "string", "enum": ["identifier", "hash"]},
+              "linkedAt": {"type": "integer"}
+            }}},
+          "decisions": {"type": "array", "items": {
+            "type": "object", "additionalProperties": false, "required": ["a", "b", "decision", "decidedAt"],
+            "properties": {
+              "a": {"$ref": "#/components/schemas/MatchBook"}, "b": {"$ref": "#/components/schemas/MatchBook"},
+              "decision": {"type": "string", "enum": ["same", "different"]},
+              "decidedBy": {"type": ["string", "null"], "description": "Null for the owner's own decision."},
+              "decidedAt": {"type": "integer"}
+            }}}
+        }
+      },
+      "WorkSplit": {"type": "object", "additionalProperties": false, "required": ["work"], "properties": {"work": {"type": "string"}}},
+      "WorkPair": {
+        "type": "object", "additionalProperties": false, "required": ["a", "b"],
+        "properties": {"a": {"type": "string", "minLength": 1, "maxLength": 128}, "b": {"type": "string", "minLength": 1, "maxLength": 128}}
       },
       "LibraryAccount": {
         "type": "object",

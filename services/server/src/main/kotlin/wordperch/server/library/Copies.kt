@@ -48,22 +48,27 @@ internal object Copies {
             it.executeQuery().use { r -> buildList { while (r.next()) add(LibraryCopy(r.getString(1), r.getString(2), r.getString(3), r.getString(4), r.getString(5))) } }
         }
 
-    /** The copy at this place, creating it as a new work's only copy, under one ID, when the library has none there. */
-    fun findOrCreate(db: Connection, connection: String, series: String, chapter: String, clock: Clock): LibraryCopy {
+    /**
+     * The copy at this place. When the library has none there, it is created: a copy of the work [identified] names,
+     * linked as `identifier` (#187), or else a new work's only copy under one ID.
+     */
+    fun findOrCreate(db: Connection, connection: String, series: String, chapter: String, clock: Clock, identified: () -> String? = { null }): LibraryCopy {
         at(db, connection, series, chapter)?.let { return it }
         val id = UUID.randomUUID().toString()
-        db.prepareStatement("INSERT INTO library_series(id) VALUES(?)").use { it.setString(1, id); it.executeUpdate() }
+        val joined = identified()
+        if (joined == null) db.prepareStatement("INSERT INTO library_series(id) VALUES(?)").use { it.setString(1, id); it.executeUpdate() }
         db.prepareStatement("""
             INSERT OR IGNORE INTO library_copy(id, work_id, connection_id, upstream_series, upstream_chapter, link, linked_at)
-            VALUES(?,?,?,?,?,'origin',?)
+            VALUES(?,?,?,?,?,?,?)
         """).use {
-            it.setString(1, id); it.setString(2, id); it.setString(3, connection); it.setString(4, series); it.setString(5, chapter)
-            it.setLong(6, clock.instant().epochSecond)
+            it.setString(1, id); it.setString(2, joined ?: id); it.setString(3, connection); it.setString(4, series); it.setString(5, chapter)
+            it.setString(6, if (joined == null) "origin" else "identifier")
+            it.setLong(7, clock.instant().epochSecond)
             it.executeUpdate()
         }
         // Another writer may have placed a copy here first; the new work is then unused.
         val copy = checkNotNull(at(db, connection, series, chapter))
-        if (copy.id != id) db.prepareStatement("DELETE FROM library_series WHERE id=?").use { it.setString(1, id); it.executeUpdate() }
+        if (copy.id != id && joined == null) db.prepareStatement("DELETE FROM library_series WHERE id=?").use { it.setString(1, id); it.executeUpdate() }
         return copy
     }
 

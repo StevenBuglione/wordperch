@@ -5,6 +5,7 @@ import wordperch.plugin.api.library.AgeLimit
 import wordperch.plugin.api.library.BookListing
 import wordperch.plugin.api.library.LibraryFailure
 import wordperch.plugin.api.library.LibraryProvider
+import wordperch.server.library.matching.BookMatching
 import wordperch.plugin.api.library.PageRequest
 import wordperch.plugin.api.library.ReaderLink
 import wordperch.plugin.api.library.SeriesListing
@@ -70,6 +71,11 @@ internal class Catalog(
      */
     private val ownProgress: Boolean = true,
 ) : AutoCloseable {
+    init {
+        // Entries stored before #187 get their checked ISBN-13 once, so new copies can match them.
+        fillIsbn13()
+    }
+
     private val log = LoggerFactory.getLogger(Catalog::class.java)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val running = ConcurrentHashMap<String, Job>()
@@ -331,7 +337,8 @@ internal class Catalog(
         val seriesName = readerTitle(series.name.trim()).ifBlank { series.name }
         val seriesId = upstreamId(series.id)
         val single = books.size == 1
-        val ids = bookIds(db, seriesId, books.map { upstreamId(it.id) }, single)
+        val isbns = books.associate { upstreamId(it.id) to BookMatching.isbn13(it.isbn) }
+        val ids = bookIds(db, seriesId, books.map { upstreamId(it.id) }, single) { chapter -> isbns[chapter]?.let { identifiedWork(db, it) } }
         // Books no library listed before are news to readers' automations (#108), except on a library's first sync.
         val known = db.prepareStatement("SELECT 1 FROM catalog_book WHERE book_id=? LIMIT 1").use { st ->
             ids.values.map { it.work }.distinct().filter { work -> st.setString(1, work); st.executeQuery().use { it.next() } }.toSet()
@@ -344,8 +351,8 @@ internal class Catalog(
         }
         val insert = db.prepareStatement("""
             INSERT INTO catalog_book(connection_id, upstream_series, upstream_chapter, book_id, position, number, title, sort_title,
-                summary, genres, release_year, language, isbn, word_count, pages, age_rating, readable, added_at, copy_id, tags, format)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                summary, genres, release_year, language, isbn, word_count, pages, age_rating, readable, added_at, copy_id, tags, format, isbn13)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         """)
         val writer = db.prepareStatement("INSERT OR IGNORE INTO catalog_writer VALUES(?,?,?,?,?,?)")
         val progress = db.prepareStatement("""
@@ -379,6 +386,7 @@ internal class Catalog(
             insert.setString(20, json.encodeToString(ListSerializer(String.serializer()),
                 c.tags.mapNotNull { genreName(it) }.distinctBy { it.lowercase() }.take(12)))
             insert.setString(21, formatOf(c.formats))
+            insert.setString(22, isbns[chapter])
             insert.addBatch()
             // A name with no letters is a tagging slip, such as an ISBN in the writer field.
             c.writers.mapNotNull { p -> p.name?.trim()?.takeIf { n -> n.any(Char::isLetter) }?.let { upstreamId(p.id) to it } }.distinctBy { it.first }
@@ -415,10 +423,11 @@ internal class Catalog(
      * series' original copy (chapter [WHOLE_SERIES]). When a series that had one book gains more, that copy moves to the
      * book it always was, so its reading stays with it.
      */
-    private fun bookIds(db: Connection, series: String, chapters: List<String>, single: Boolean): Map<String, LibraryCopy> {
+    private fun bookIds(db: Connection, series: String, chapters: List<String>, single: Boolean, identified: (String) -> String? = { null }): Map<String, LibraryCopy> {
         fun find(chapter: String) = Copies.at(db, connection, series, chapter)
-        fun create(chapter: String) = Copies.findOrCreate(db, connection, series, chapter, clock)
-        if (single) return mapOf(chapters.single() to create(WHOLE_SERIES))
+        // A copy the library didn't list before joins the work another library has under the same identifier (#187).
+        fun create(chapter: String, book: String = chapter) = Copies.findOrCreate(db, connection, series, chapter, clock) { identified(book) }
+        if (single) return mapOf(chapters.single() to create(WHOLE_SERIES, chapters.single()))
         find(WHOLE_SERIES)?.let { whole ->
             // Which book the series' only-book copy stood for: the one the catalog had, or before the catalog, the first.
             val was = db.prepareStatement("SELECT c.upstream_chapter FROM catalog_book c WHERE c.copy_id=?").use {
@@ -428,6 +437,34 @@ internal class Catalog(
             if (target != null && find(target) == null) Copies.moveTo(db, whole.id, target)
         }
         return chapters.associateWith { create(it) }
+    }
+
+    /**
+     * The work a new copy with ISBN-13 [isbn] belongs to (#187): the only work in the catalog with that identifier, when
+     * this library holds no copy of it. Within one library nothing is linked, and an identifier two works share decides
+     * nothing.
+     */
+    private fun identifiedWork(db: Connection, isbn: String): String? {
+        val works = db.prepareStatement("SELECT DISTINCT book_id FROM catalog_book WHERE isbn13=? LIMIT 2").use {
+            it.setString(1, isbn); it.executeQuery().use { r -> buildList { while (r.next()) add(r.getString(1)) } }
+        }
+        val work = works.singleOrNull() ?: return null
+        val here = db.prepareStatement("SELECT 1 FROM library_copy WHERE work_id=? AND connection_id=? LIMIT 1").use {
+            it.setString(1, work); it.setString(2, connection); it.executeQuery().use { r -> r.next() }
+        }
+        return work.takeUnless { here }
+    }
+
+    /** Fills [isbn13] for entries stored before it existed, so matching sees them too (#187). */
+    private fun fillIsbn13() = store.transaction { db ->
+        val found = db.prepareStatement("SELECT rowid, isbn FROM catalog_book WHERE isbn13 IS NULL AND isbn IS NOT NULL AND connection_id=?").use {
+            it.setString(1, connection)
+            it.executeQuery().use { r -> buildList { while (r.next()) BookMatching.isbn13(r.getString(2))?.let { isbn -> add(r.getLong(1) to isbn) } } }
+        }
+        if (found.isNotEmpty()) db.prepareStatement("UPDATE catalog_book SET isbn13=? WHERE rowid=?").use { st ->
+            for ((row, isbn) in found) { st.setString(1, isbn); st.setLong(2, row); st.addBatch() }
+            st.executeBatch()
+        }
     }
 
     fun syncState(principal: String): SyncState? = store.dataSource.connection.use { db ->
@@ -480,11 +517,21 @@ internal class Catalog(
      */
     private fun visible(libraries: Collection<String>, age: AgeLimit?): String {
         val scopes = ids.byConnection(libraries)
+        if (scopes.size < 2) return seen(scopes, age, "b", "s")
+        // A work with copies in several libraries the reader sees is listed once (#187): through the first of those
+        // libraries in the owner's order, or the oldest entry within one.
+        val rank = { b: String -> scopes.keys.withIndex().joinToString(" ", "CASE $b.connection_id ", " END") { (i, c) -> "WHEN ${sqlList(listOf(c))} THEN $i" } }
+        return "${seen(scopes, age, "b", "s")} AND NOT EXISTS (SELECT 1 FROM catalog_book b2 JOIN catalog_series s2 ON s2.connection_id=b2.connection_id " +
+            "AND s2.upstream_id=b2.upstream_series WHERE b2.book_id=b.book_id AND b2.rowid<>b.rowid AND ${seen(scopes, age, "b2", "s2")} " +
+            "AND (${rank("b2")} < ${rank("b")} OR (b2.connection_id=b.connection_id AND b2.rowid<b.rowid)))"
+    }
+
+    private fun seen(scopes: Map<String, Set<String>>, age: AgeLimit?, b: String, s: String): String {
         val libs = if (scopes.isEmpty()) "0" else scopes.entries.joinToString(" OR ", "(", ")") { (from, sections) ->
-            "(b.connection_id=${sqlList(listOf(from))} AND s.library_id IN (${sqlList(sections)}))"
+            "($b.connection_id=${sqlList(listOf(from))} AND $s.library_id IN (${sqlList(sections)}))"
         }
         val limit = age?.rating?.takeIf { it > 0 } ?: return libs
-        return "$libs AND (b.age_rating BETWEEN 1 AND $limit${if (age.includeUnrated) " OR b.age_rating <= 0" else ""})"
+        return "$libs AND ($b.age_rating BETWEEN 1 AND $limit${if (age.includeUnrated) " OR $b.age_rating <= 0" else ""})"
     }
 
     /** The ones of [ids] the reader may see: in their libraries and within their age rating. */
@@ -739,6 +786,14 @@ internal class Catalog(
             ORDER BY b.book_id, b.connection_id=? DESC
         """).use { st -> st.setString(1, connection); st.executeQuery().use { r -> buildList { while (r.next()) add(readBook(r)) } } }
     }.distinctBy { it.id }
+
+    /** One library's entry for book [id]: the catalog row of its copy [copy]. Found through the book's own index. */
+    fun bookByCopy(id: String, copy: String): CatalogBook? = store.dataSource.connection.use { db ->
+        db.prepareStatement("""
+            SELECT $bookColumns, b.age_rating FROM catalog_book b JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
+            WHERE b.book_id=? AND b.copy_id=?
+        """).use { st -> st.setString(1, id); st.setString(2, copy); st.executeQuery().use { r -> if (r.next()) readBook(r).copy(ageRating = r.getInt(22)) else null } }
+    }
 
     fun book(id: String): CatalogBook? = store.dataSource.connection.use { db ->
         db.prepareStatement("""

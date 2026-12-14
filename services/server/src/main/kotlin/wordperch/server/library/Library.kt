@@ -2212,7 +2212,10 @@ internal class Library(
     private fun homeBooks(libraries: Set<String>, age: AgeLimit?): Pair<Map<String, CatalogBook>, List<HomeShelves.Book>> {
         val version = Catalog.version.get()
         homeBookSets[libraries to age]?.takeIf { it.first == version }?.let { return it.second to it.third }
+        // A work with copies in several libraries the reader sees counts once, as the first library's (#187).
+        val order = (listOf(connection) + members.map { it.connection }).withIndex().associate { it.value to it.index }
         val all = catalog.everyBook().filter { catalog.allows(it, libraries, age) }
+            .sortedBy { order[it.connection] ?: Int.MAX_VALUE }.distinctBy { it.id }
         val books = all.map { HomeShelves.Book(it.id, it.upstreamSeries, it.seriesBooks, it.position, it.wordCount, it.writers.map { w -> w.id }, it.genres + it.tags, it.title, it.number) }
         if (homeBookSets.size > 32) homeBookSets.clear()
         val byId = all.associateBy { it.id }
@@ -4851,12 +4854,29 @@ internal class Library(
      * the owner's. The reader must be allowed that library's section and the book's age rating.
      */
     private suspend fun <T> ownBook(grant: Grant, id: String, order: Boolean = false, action: suspend (BookSource, UpstreamSeries, String, LinkedAccount) -> T): T {
-        val copy = withContext(Dispatchers.IO) {
-            store.dataSource.connection.use { db -> Copies.of(db, connection, id) ?: members.firstNotNullOfOrNull { Copies.of(db, it.connection, id) } }
-        } ?: throw ReaderFailure("book_not_found")
+        // A work may have a copy in several libraries (#187). The first library in the owner's order is tried, and the
+        // next only when this reader can't open the book there: one round trip in the usual case.
+        val copies = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db -> (listOf(connection) + members.map { it.connection }).mapNotNull { Copies.of(db, it, id) } }
+        }
+        if (copies.isEmpty()) throw ReaderFailure("book_not_found")
+        for ((index, copy) in copies.withIndex()) {
+            try {
+                return ownCopy(grant, id, copy, order, action)
+            } catch (hidden: CopyHidden) {
+                if (index == copies.lastIndex) throw ReaderFailure("book_not_found")
+            }
+        }
+        throw ReaderFailure("book_not_found")
+    }
+
+    /** This reader can't open the book through this copy's library; another library's copy may still do. */
+    private class CopyHidden : Exception(null, null, false, false)
+
+    private suspend fun <T> ownCopy(grant: Grant, id: String, copy: LibraryCopy, order: Boolean, action: suspend (BookSource, UpstreamSeries, String, LinkedAccount) -> T): T {
         val (upstreamId, chapter) = copy.series to copy.chapter
         val member = members.firstOrNull { it.connection == copy.connection }
-        val listed = withContext(Dispatchers.IO) { catalog.book(id) }
+        val listed = withContext(Dispatchers.IO) { catalog.bookByCopy(id, copy.id) ?: catalog.book(id) }
         val result = try { coroutineScope {
             // The series, and with [order] its files, are asked for alongside the reader's account (#77): one round trip,
             // not three. Their answers are read only once the account is confirmed.
@@ -4865,25 +4885,23 @@ internal class Library(
             val detail = async { runCatching { from.seriesDetail(link, upstreamId) } }
             val files = if (order) async { runCatching { from.readingOrder(link, upstreamId) } } else null
             withUpstream(grant) { key, libraries, account ->
-                val source = member?.let { BookSource(it.provider, memberLink(grant.id, it) ?: throw ReaderFailure("book_not_found"), own = false, order = files) }
+                val source = member?.let { BookSource(it.provider, memberLink(grant.id, it) ?: throw CopyHidden(), own = false, order = files) }
                     ?: BookSource(provider, ReaderLink(key), own = true, order = files)
                 val row = try {
                     detail.await().getOrThrow().upstream()
                 } catch (error: LibraryFailure) {
                     // Some item-level access checks return 401 even for a valid current key.
-                    if (error.reason in setOf("upstream_key_rejected", "upstream_access_denied", "upstream_not_found")) {
-                        throw ReaderFailure("book_not_found")
-                    }
+                    if (error.reason in setOf("upstream_key_rejected", "upstream_access_denied", "upstream_not_found")) throw CopyHidden()
                     throw error
                 }
-                val label = libraries[ids.qualify(copy.connection, row.libraryId)] ?: throw ReaderFailure("book_not_found")
+                val label = libraries[ids.qualify(copy.connection, row.libraryId)] ?: throw CopyHidden()
                 // The catalog knows each book's own title and age rating; Kavita's series name is the whole series'.
-                if (listed != null && !catalog.allows(listed, libraries.keys, account.ageLimit)) throw ReaderFailure("book_not_found")
+                if (listed != null && !catalog.allows(listed, libraries.keys, account.ageLimit)) throw CopyHidden()
                 val book = if (chapter != WHOLE_SERIES) row.copy(name = listed?.title ?: row.name, chapter = chapter) else row.copy(name = listed?.title ?: row.name)
                 action(source, book, label, account)
             }.also { files?.cancel() }
         } } catch (error: LibraryFailure) {
-            if (error.reason == "upstream_not_found") throw ReaderFailure("book_not_found")
+            if (error.reason == "upstream_not_found") throw CopyHidden()
             throw error
         }
         val active = withContext(Dispatchers.IO) { store.dataSource.connection.use { stillCurrent(it, grant) } }
