@@ -88,6 +88,8 @@ class FakeServer(
     private val holdStudy: Boolean = false,
     private val blockedStudy: Boolean = false,
     private val shortQuiz: Boolean = false,
+    /** A study result below the quality bar (#64): "explain", "recap", "quiz" or a malformed "frame". */
+    private val uncheckedStudy: String? = null,
     private val sampleCards: Boolean = false,
     private val savedStudy: Boolean = false,
     private val resumeStudy: Boolean = false,
@@ -426,6 +428,23 @@ class FakeServer(
                 if (holdStudy && input.choice != "source") {
                     waiting.incrementAndGet()
                     try { awaitCancellation() } finally { waiting.decrementAndGet() }
+                }
+                if (uncheckedStudy != null && input.choice != "source") {
+                    val sample = study.reply(input)
+                    val failed = when (uncheckedStudy) {
+                        // Malformed: an unknown component. The client refuses the frame outright.
+                        "frame" -> sample.copy(blocks = listOf(StudyBlock("OpenUrl", listOf(0), UNCHECKED_TEXT, true)))
+                        // Copied: the explanation repeats the passage nearly word for word.
+                        "explain" -> sample.copy(blocks = sample.blocks.map {
+                            if (it.ai && it.kind == "Meaning") it.copy(text = UNCHECKED_TEXT) else it })
+                        // A link in a recap line.
+                        "recap" -> sample.copy(blocks = sample.blocks.map {
+                            if (it.ai && it.kind == "Recap") it.copy(text = "$UNCHECKED_LINK Duncan returns from the road.") else it })
+                        // An answer that is not in the cited passage.
+                        else -> sample.copy(questions = sample.questions.map {
+                            if (it.ai) it.copy(options = listOf(UNCHECKED_ANSWER)) else it })
+                    }
+                    return ok(json.encodeToString(failed))
                 }
                 val page = if (shortQuiz && input.mode == "quiz")
                     study.reply(input.copy(count = 1)).copy(requested = input.count) else study.reply(input)

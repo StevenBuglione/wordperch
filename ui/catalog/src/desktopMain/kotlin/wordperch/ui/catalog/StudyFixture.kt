@@ -3,6 +3,10 @@ package wordperch.ui.catalog
 import wordperch.study.*
 
 internal const val STUDY_DOOR_QUOTE = "Behind him the door opened. Paul knew Duncan by his stride."
+/** Generated text that fails the quality bar (#64). None of it may appear on screen. */
+internal const val UNCHECKED_TEXT = "Behind him the door opened. Paul knew Duncan by his long stride."
+internal const val UNCHECKED_LINK = "Read more at www.example.invalid."
+internal const val UNCHECKED_ANSWER = "His heavy boots."
 
 /** Deterministic study interactions for the offline catalog. No reader text or real sessions. */
 internal class StudyFixture {

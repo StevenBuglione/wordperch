@@ -138,6 +138,7 @@ internal fun StudySurface(
                     "provider_grant_required" -> "You no longer have access to this model. You can still review the original passages."
                     "intelligence_confirmation_required" -> "This model needs approval before it can use your passages."
                     "intelligence_conflict" -> "Your reading or model settings changed. Start again to use the latest version."
+                    "study_unchecked" -> "This answer didn’t pass WordPerch’s checks, so it isn’t shown. You can still use the original passages."
                     else -> null
                 }
                 failed = true
@@ -234,6 +235,28 @@ internal fun StudySurface(
                 }
             }
             if (page != null) StudyProgress(plan, page) { change(request.copy(choice = "source")) }
+        }
+        return
+    }
+    // The quality bar (#64) runs on every finished result, including a restored one. The client cannot
+    // see the book, so the server checks the fence and the edition. Anything else fails here as well.
+    val verdict = remember(page) { if (page.mode in setOf("explain", "recap", "quiz")) page.quality() else null }
+    if (verdict?.outcome == QualityOutcome.Rejected) {
+        key(request, attempt) {
+            StudyFallback(model, book, page, request, verdict,
+                usePassages = if (request.choice == "source") null else ({
+                    change(request.copy(choice = "source", restart = request.mode == "quiz", resumeOnly = false))
+                }),
+                read = { source ->
+                    val back = plan?.takeIf { request.mode != "quiz" }?.let { StudyReturn(book.id, revision, request, it, 0, emptyList()) }
+                    model.showCitation(book, source, back)
+                }) {
+                when {
+                    note || initial.mode != request.mode -> change(initial.copy(choice = "source"))
+                    model.askPane != null -> model.askPane = null
+                    else -> model.back()
+                }
+            }
         }
         return
     }

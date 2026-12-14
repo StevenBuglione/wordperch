@@ -131,7 +131,8 @@ private val noteModels = listOf("Explain", "ChatGPT")
 private val notePlan = noteModels + "Sample B"
 private val noteSend = notePlan + "Send for approval"
 
-private val largeTextPreviews = setOf("account-leave-large", "account-switch-large", "study-home-large", "recap-people-large", "focus-large", "listen-large")
+private val largeTextPreviews = setOf("account-leave-large", "account-switch-large", "study-home-large", "recap-people-large", "focus-large", "listen-large",
+    "explain-unchecked-large", "quiz-unchecked-large")
 
 private val shots = listOf(
     Shot("home"),
@@ -286,6 +287,14 @@ private val shots = listOf(
     Shot("quiz-return") { it.tour = "ask:75:Quiz me" },
     Shot("quiz-results-return") { it.tour = "ask:75:Quiz me" },
     Shot("quiz-recap-return") { it.tour = "ask:75:Recap" },
+    // Results below the quality bar (#64) and the plain fallback a reader sees instead.
+    Shot("explain-unchecked", clicks = listOf("Explain")) { it.tab("notebook") },
+    Shot("explain-unchecked-passages", clicks = listOf("Explain", "Use passages")) { it.tab("notebook") },
+    Shot("explain-unchecked-large", clicks = listOf("Explain")) { it.tab("notebook") },
+    Shot("recap-unchecked") { it.tour = "ask:75:Recap" },
+    Shot("quiz-unchecked") { it.tour = "ask:75:Quiz me" },
+    Shot("quiz-unchecked-large") { it.tour = "ask:75:Quiz me" },
+    Shot("study-malformed") { it.tour = "ask:75:Recap" },
     Shot("chapter-end") { it.tour = "debrief:75:4" },
     // A conversation about the passage on screen (#55), against the simulated transport.
     // Each tab keeps its place; tapping the tab showing returns to its root, then its top (#103).
@@ -469,7 +478,12 @@ fun main(args: Array<String>) {
         practice = shot.key.takeIf { it.startsWith("highlight-") },
         trial = shot.key == "connector", trialScreen = shot.key.takeIf { it.startsWith("plan-") },
         holdStudy = shot.key.endsWith("-preparing") || shot.key == "recap-stopped",
-        blockedStudy = shot.key == "recap-blocked", shortQuiz = shot.key in setOf("quiz-short", "quiz-results-return", "quiz-recap-return"),
+        blockedStudy = shot.key == "recap-blocked",
+        uncheckedStudy = when (shot.key) {
+            "explain-unchecked", "explain-unchecked-passages", "explain-unchecked-large" -> "explain"
+            "recap-unchecked" -> "recap"; "quiz-unchecked", "quiz-unchecked-large" -> "quiz"; "study-malformed" -> "frame"; else -> null
+        },
+        shortQuiz = shot.key in setOf("quiz-short", "quiz-results-return", "quiz-recap-return"),
         companionFixture = shot.key.takeIf { it.startsWith("companion-") },
         activityFixture = shot.key == "activity",
         guideFixture = shot.key.takeIf { it in setOf("model-advice", "model-quality", "model-pin", "model-missing", "model-next-ask") },
@@ -928,6 +942,26 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             check(server.log.any { it.endsWith("/cancel") })
         }
         if (shot.key == "recap-blocked") onAllNodes(androidx.compose.ui.test.hasText("Use passages")).onFirst().assertIsDisplayed()
+        if (shot.key in setOf("explain-unchecked", "recap-unchecked", "quiz-unchecked", "study-malformed", "explain-unchecked-passages",
+                "explain-unchecked-large", "quiz-unchecked-large")) {
+            fun shown(text: String) = onAllNodes(androidx.compose.ui.test.hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+            for (hidden in listOf(UNCHECKED_TEXT, UNCHECKED_LINK, UNCHECKED_ANSWER)) check(!shown(hidden)) { "$name shows text that failed the quality bar" }
+            // One generated request, never retried. Only the reader's own choice asks for passages.
+            check(server.log.count { it.endsWith("/intelligence/run") } == if (shot.key == "explain-unchecked-passages") 2 else 1) { "$name: ${server.log}" }
+            if (shot.key == "study-malformed") {
+                check(shown("didn’t pass WordPerch’s checks")) { "$name has no explanation" }
+                val action = onAllNodes(androidx.compose.ui.test.hasText("Use passages")).onFirst().assertIsDisplayed()
+                if (model.isTv) action.assertIsFocused()
+            } else if (shot.key == "explain-unchecked-passages") {
+                check(!shown("Showing the original passages") && shown("Source passage")) { "$name did not recover" }
+            } else {
+                check(shown("Showing the original passages")) { "$name has no fallback" }
+                val action = onAllNodes(androidx.compose.ui.test.hasText(if (shot.key.startsWith("quiz-")) "Quiz from passages" else "Use passages")).onFirst()
+                action.assertIsDisplayed()
+                if (model.isTv) action.assertIsFocused()
+                onAllNodes(androidx.compose.ui.test.hasContentDescription("Read passage in chapter 7")).onFirst().assertExists()
+            }
+        }
         when (shot.key) {
             "note-conflict" -> {
                 visible("Keep mine")

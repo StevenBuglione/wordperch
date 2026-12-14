@@ -176,8 +176,23 @@ private fun quotedDetail(suggestion: String, quote: String): String? {
     return null
 }
 
+/**
+ * The quality bar (#64) is the last step. A model line that fails it on its own is left out. If the
+ * page still fails, the reader gets the source-only page, which never depends on a model.
+ */
 internal fun buildStudyPage(request: StudyRequest, upTo: Int?, sources: List<StudySource>, draft: StudyDraft?,
                             record: StudyRecord, rotation: Int = 0): StudyPage {
+    val kept = draft?.let { d ->
+        StudyDraft(d.items.take(12).filter { line ->
+            composeStudyPage(request, upTo, sources, StudyDraft(listOf(line)), record, rotation).quality().passed
+        })
+    }
+    val page = composeStudyPage(request, upTo, sources, kept, record, rotation)
+    return if (kept == null || page.quality().passed) page else composeStudyPage(request, upTo, sources, null, record, rotation)
+}
+
+private fun composeStudyPage(request: StudyRequest, upTo: Int?, sources: List<StudySource>, draft: StudyDraft?,
+                             record: StudyRecord, rotation: Int): StudyPage {
     val base = StudyPage(request.mode, upTo, request.chapter, sources, record = record)
     if (sources.isEmpty()) return base.copy(message = if (request.noteId != null)
         "Read through this highlight to explore its context." else "Read a little more to unlock this review.")

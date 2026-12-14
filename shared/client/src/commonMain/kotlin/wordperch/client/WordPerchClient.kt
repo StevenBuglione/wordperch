@@ -377,7 +377,8 @@ class WordPerchClient(
             points.last().text.length in 4..120 && points.last().text in source.quote
         if (result.mode != "explain" || result.upTo != through || result.chapter != null ||
             result.sources != listOf(source) || result.preparing || result.cached || result.session != null ||
-            !result.valid() || result.questions.isNotEmpty() || (points.size > 1 && !cited) || points.any {
+            !result.valid() || result.quality().outcome == QualityOutcome.Rejected ||
+            result.questions.isNotEmpty() || (points.size > 1 && !cited) || points.any {
                 it.kind !in setOf("Meaning", "Detail") || it.sources != listOf(0) || it.text.isBlank() ||
                     it.text.length > 450 || it.text.any { ch -> ch.isISOControl() || ch.category == CharCategory.FORMAT }
             })
@@ -403,7 +404,8 @@ class WordPerchClient(
 
     private fun verifiedComparison(first: StudyPage, answer: StudyPage): StudyPage {
         if (answer.mode != first.mode || answer.sources != first.sources || answer.upTo != first.upTo ||
-            answer.chapter != first.chapter || answer.preparing || !answer.valid() || answer.blocks.none { it.ai })
+            answer.chapter != first.chapter || answer.preparing || !answer.valid() || answer.blocks.none { it.ai } ||
+            answer.quality().outcome == QualityOutcome.Rejected)
             throw ApiException(409, "intelligence_conflict")
         return answer
     }
@@ -470,8 +472,10 @@ class WordPerchClient(
         while (true) {
             val line = body.readUTF8Line(256 * 1024) ?: throw IncompleteStudy()
             if (line.isBlank()) continue
-            val frame = json.decodeFromString<StudyPage>(line)
-            check(frame.valid())
+            val frame = try { json.decodeFromString<StudyPage>(line) }
+                catch (_: kotlinx.serialization.SerializationException) { throw ApiException(422, "study_unchecked") }
+            // A malformed frame is never shown. The reader is offered the original passages instead.
+            if (!frame.valid()) throw ApiException(422, "study_unchecked")
             if (!frame.preparing) return frame
             if (frame.sources.isNotEmpty()) preview(frame)
         }

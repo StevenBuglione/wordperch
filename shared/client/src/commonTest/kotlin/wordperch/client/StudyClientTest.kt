@@ -55,6 +55,24 @@ class StudyClientTest {
         }
     }
 
+    @Test fun aMalformedFrameIsNeverShownOrRetried() = runTest {
+        // #64: an unknown component or a truncated frame ends the run with an honest code. The reader
+        // is offered the passages. Nothing is dispatched again.
+        for (frame in listOf(Json.encodeToString(page.copy(blocks = listOf(StudyBlock("OpenUrl", listOf(0), "x", true)))), "{\"mode\":")) {
+            val attempts = mutableListOf<String>()
+            val api = client(MockEngine { req ->
+                attempts += req.url.encodedPath.substringAfterLast('/')
+                when (attempts.last()) {
+                    "prepare" -> respond(Json.encodeToString(plan), HttpStatusCode.OK, headers)
+                    "run" -> respond(frame, HttpStatusCode.OK, headers)
+                    else -> respond(status, HttpStatusCode.OK, headers)
+                }
+            })
+            assertEquals("study_unchecked", assertFailsWith<ApiException> { api.study("book", input) }.code)
+            assertEquals(listOf("prepare", "run", "cancel"), attempts)
+        }
+    }
+
     @Test fun resumingMissingQuizSupportCannotFallBackToGeneration() = runTest {
         val resume = StudyRequest("quiz", choice = "source", operationId = id, resumeOnly = true)
         for (display in listOf(false, true)) {
@@ -144,7 +162,7 @@ class StudyClientTest {
 
     @Test fun comparisonRequiresMatchingApprovedModelAndScopeAndNeverUsesLegacy() = runTest {
         val first = plan.copy(comparisonAllowed = true)
-        val answer = page.copy(blocks = listOf(StudyBlock("Meaning", listOf(0), "First answer", ai = true)))
+        val answer = page.copy(blocks = listOf(StudyBlock("Meaning", listOf(1), "First answer: Mara is holding a key here.", ai = true)))
         val other = ModelOption("local:other", "Second", "Ollama", "local", listOf("explain"))
         val nextId = id.reversed()
         val second = plan.copy(operationId = nextId, model = other.label, modelId = other.id, compareTo = id)
