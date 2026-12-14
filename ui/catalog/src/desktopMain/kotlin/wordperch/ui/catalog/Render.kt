@@ -166,6 +166,11 @@ private val shots = listOf(
     Shot("book-report", clicks = listOf("Report a problem with this book")) { it.tour = "book:75:menu" },
     Shot("ask-return", clicks = listOf("Ask")) { it.tour = "reader:75:controls" },
     Shot("note-conflict") { it.tour = "reader:75:controls" },
+    // A layer already open beneath the comparison, as a note's unsaved changes are (#185).
+    Shot("note-conflict-under") { it.tour = "reader:75:controls"; it.layers.open { it.notice = "under"; true } },
+    Shot("book-more") { it.tour = "book:75" },
+    Shot("note-save") { it.tour = "reader:75:note" },
+    Shot("settings-pick", clicks = listOf("Open on")) { it.tour = "settings:Personalize" },
     Shot("note-later", clicks = listOf("Decide later")) { it.tour = "reader:75:controls" },
     Shot("note-proposal-select") { it.tab("notebook") },
     Shot("note-proposal-ready") { it.tab("notebook") },
@@ -242,6 +247,7 @@ private val shots = listOf(
     Shot("oidc-sign-in-not-linked", signedIn = false) { it.signInResult = "oidc_not_linked" },
     Shot("oidc-account-link") { it.tour = "settings:Account" },
     Shot("oidc-admin-permissions", clicks = listOf("Permissions")) { it.reset(wordperch.ui.screens.Route.Admin("readers")) },
+    Shot("oidc-admin-invite", clicks = listOf("Invite a reader")) { it.reset(wordperch.ui.screens.Route.Admin("readers")) },
     // The owner's AI page with the container engine and agent programs (#178): rootless, rootful, and none.
     Shot("admin-containers-ready") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
     Shot("admin-containers-rootful") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
@@ -354,6 +360,8 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "talk-keys" -> frame !in setOf("tablet", "web")
     // A TV's tabs show only on their root screens, so there is no deeper place to keep there.
     "tab-place" -> device == Device.TV
+    // A remote's focus and the TV's spoken note (#185).
+    "book-more", "note-save" -> device != Device.TV
     else -> false
 }
 
@@ -468,7 +476,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
     override val canExport = false
     override fun openUrl(url: String) = Unit
     override val canBrowserSignIn get() = preview.startsWith("oidc-")
-    override val canAdminister get() = preview == "oidc-admin-permissions" || preview.startsWith("admin-containers-")
+    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite") || preview.startsWith("admin-containers-")
     override fun client(server: String, cookies: StoredCookies) = WordPerchClient(server, cookies, this.server.client())
 }
 
@@ -537,7 +545,7 @@ fun main(args: Array<String>) {
         savedStudy = shot.key in setOf("saved-study", "saved-passage", "note-edit") || shot.key.startsWith("study-home") || shot.key.startsWith("cited-"),
         resumeStudy = shot.key.startsWith("study-home"),
         sampleCards = shot.key.startsWith("cards-") || shot.key.startsWith("study-home"),
-        noteConflict = shot.key in setOf("note-conflict", "note-later"),
+        noteConflict = shot.key in setOf("note-conflict", "note-later", "note-conflict-under"),
         proposalFixture = shot.key.takeIf { it.startsWith("note-proposal") },
         inboxFixture = when (shot.key) { "inbox-loading" -> "hold"; "inbox-failed" -> "down"; "inbox-empty" -> "empty"; else -> null },
         oidcFixture = shot.key.startsWith("oidc-"),
@@ -553,7 +561,7 @@ fun main(args: Array<String>) {
             for (shot in shots) {
                 if (only != null && shot.key !in only && "$frame-${shot.key}" !in only) continue
                 if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
-                if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep"))) continue
+                if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep", "note-conflict-under", "settings-pick"))) continue
                 if (skipped(device, frame, shot.key)) continue
                 if (!mine()) continue
                 val server = serverFor(shot)
@@ -568,7 +576,7 @@ fun main(args: Array<String>) {
             val name = "${device.name.lowercase()}-${shot.key}"
             if (only != null && shot.key !in only && name !in only) continue
             if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
-            if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep"))) continue
+            if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep", "note-conflict-under", "settings-pick"))) continue
             if (skipped(device, device.name.lowercase(), shot.key)) continue
             if (!mine()) continue
             val server = serverFor(shot)
@@ -1578,6 +1586,93 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                     }
                     dismissOnce()
                     check(!shown("End of chapter") && shown("Play")) { "$name: one step should close the timer and stay in Listen" }
+                }
+            }
+        }
+        // #185: the last sheets on the standard. Each check fails on the code before it.
+        if (shot.key in setOf("book-more", "settings-pick", "note-save", "note-conflict-under", "oidc-admin-invite", "oidc-admin-permissions")) {
+            fun shown(label: String) = onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or androidx.compose.ui.test.hasText(label))
+                .fetchSemanticsNodes().any { it.boundsInRoot.width > 0 }
+            fun settle() { repeat(3) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(300); waitForIdle() } }
+            fun back() { runOnUiThread { model.back() }; settle() }
+            when (shot.key) {
+                // On a remote, closing a sheet puts focus back on the control that opened it.
+                "book-more" -> {
+                    onAllNodes(androidx.compose.ui.test.hasText("More")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+                    settle()
+                    focusedOn("More")
+                    remote(Key.Enter)
+                    check(model.bookMenu != null) { "$name: More should open the book menu" }
+                    remote(Key.Escape)
+                    check(model.bookMenu == null && model.route is Route.Book) { "$name: Back should close the menu and stay on the book" }
+                    focusedOn("More")
+                }
+                // A sheet's scrim covers the screen, so the navigation drawn above it is gone while it is open.
+                "settings-pick" -> if (device != "phone") {
+                    check(shown("Open on")) { "$name should show the choice" }
+                    val tabs = onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(
+                        androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab))
+                        .fetchSemanticsNodes().filter { it.boundsInRoot.width > 0 }
+                    check(tabs.isEmpty()) { "$name: the navigation stays above the scrim (${tabs.size} tabs)" }
+                    back()
+                    check(model.route == Route.Home("settings") && onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(
+                        androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab))
+                        .fetchSemanticsNodes().any { it.boundsInRoot.width > 0 }) { "$name: closing the choice should bring the navigation back" }
+                }
+                // Back while a spoken note is on its way lets it arrive, then closes. It never cancels it.
+                "note-save" -> {
+                    val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+                    server.draftGate = gate
+                    focusedOn("Finish on my phone")
+                    remote(Key.Enter)
+                    check(shown("Sending to your server.")) { "$name: the note should be on its way" }
+                    // The remote's Back, as Android delivers it: to the app, whatever holds focus.
+                    back()
+                    fun open() = onAllNodes(androidx.compose.ui.test.hasText("Note on this passage", substring = true))
+                        .fetchSemanticsNodes().any { it.boundsInRoot.width > 0 }
+                    check(open()) { "$name: Back while sending should keep the note" }
+                    check(server.sentDrafts.isEmpty())
+                    gate.complete(Unit)
+                    repeat(40) { if (server.sentDrafts.isEmpty() || open()) { Thread.sleep(50); settle() } }
+                    check(server.sentDrafts.size == 1) { "$name: the note should still reach the phone" }
+                    check(!open()) { "$name: the panel should close once the note is sent" }
+                }
+                // A layer beneath the comparison (a note's unsaved changes) waits: Back decides later first.
+                "note-conflict-under" -> {
+                    visible("Keep mine")
+                    back()
+                    check(model.notice != "under") { "$name: Back reached the layer beneath the comparison" }
+                    check(!shown("Keep mine") && model.route is Route.Reader) { "$name: Back should close the comparison" }
+                }
+                // On a phone the invite sheet swipes down like every other sheet.
+                "oidc-admin-invite" -> {
+                    check(shown("Invite a reader")) { "$name should show the invite sheet" }
+                    if (device == "phone") {
+                        val title = onAllNodes(androidx.compose.ui.test.hasText("Invite a reader")).fetchSemanticsNodes()
+                            .filter { it.boundsInRoot.width > 0 }.maxBy { it.boundsInRoot.top }.boundsInRoot
+                        onRoot().performTouchInput {
+                            down(title.center); repeat(12) { moveBy(androidx.compose.ui.geometry.Offset(0f, 30f)) }; up()
+                        }
+                    } else back()
+                    settle()
+                    check(!shown("Kavita username")) { "$name: one step should close the invite sheet" }
+                }
+                // Changed permissions ask before they are lost.
+                "oidc-admin-permissions" -> {
+                    fun loaded() = onAllNodes(androidx.compose.ui.test.hasText("Download books")).fetchSemanticsNodes().isNotEmpty()
+                    // A landscape phone has the reader's Permissions below the fold, where the scene's tap missed it.
+                    if (!loaded() && !shown("Discard your changes?")) {
+                        onAllNodes(androidx.compose.ui.test.hasText("Permissions")).onFirst().performScrollTo().performClick()
+                        settle()
+                    }
+                    repeat(20) { if (!loaded()) settle() }
+                    onAllNodes(androidx.compose.ui.test.hasText("Download books")).onFirst().performScrollTo().performClick()
+                    settle()
+                    back()
+                    check(shown("Discard your changes?") && shown("Save")) { "$name: changed permissions should ask before they are lost" }
+                    onAllNodes(androidx.compose.ui.test.hasText("Discard")).onFirst().performClick()
+                    settle()
+                    check(!shown("Download books")) { "$name: Discard should close the permissions" }
                 }
             }
         }

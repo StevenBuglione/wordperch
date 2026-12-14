@@ -10,6 +10,11 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -102,6 +107,12 @@ import wordperch.client.serverSettings
 import wordperch.client.setPluginEnabled
 import wordperch.client.startMetadataBatch
 import wordperch.ui.kit.ButtonKind
+import wordperch.ui.kit.DraftPrompt
+import wordperch.ui.kit.LocalSafeInsets
+import wordperch.ui.kit.LocalSheetDismiss
+import wordperch.ui.kit.WpModal
+import wordperch.ui.kit.pullToDismiss
+import wordperch.ui.kit.rememberDraftGuard
 import wordperch.ui.kit.StateAction
 import wordperch.ui.kit.WpButton
 import wordperch.ui.kit.WpChip
@@ -209,14 +220,6 @@ private fun AdminShell(model: AppModel, page: String, state: ServerState) {
     val overview = rememberLive(client) { client.adminOverview() }
     val ui = remember { AdminUi() }
     val narrow = wp.isPhone
-    DisposableEffect(ui) {
-        model.backStep = {
-            if (ui.inviting) { ui.inviting = false; true }
-            else if (ui.permissionsFor != null) { ui.permissionsFor = null; true }
-            else false
-        }
-        onDispose { model.backStep = null }
-    }
     val name = state.ownerName ?: (model.session as? Session.Reader)?.profile?.name ?: "Owner"
     val go: (String) -> Unit = { model.reset(Route.Admin(it)) }
     Box(Modifier.fillMaxSize()) {
@@ -780,10 +783,11 @@ private fun signInWith(reader: AdminReader) = if (reader.oidcLinked) "Kavita or 
  * change from the reader's next request, on every device and paired TV.
  */
 @Composable
-private fun BoxScope.PermissionsPanel(model: AppModel, reader: AdminReader, close: () -> Unit) {
+private fun PermissionsPanel(model: AppModel, reader: AdminReader, close: () -> Unit) {
     val c = wp.colors
     val client = model.client ?: return
     val phone = wp.isPhone
+    val safe = LocalSafeInsets.current ?: WindowInsets.safeDrawing
     val page = rememberLive(client) { client.readerPermissions(reader.id) }
     var draft by remember { mutableStateOf<ReaderPermissions?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -791,65 +795,71 @@ private fun BoxScope.PermissionsPanel(model: AppModel, reader: AdminReader, clos
     val scope = rememberCoroutineScope()
     val loaded = page.value
     LaunchedEffect(loaded) { if (loaded != null && draft == null) draft = loaded.permissions }
-    Box(Modifier.fillMaxSize().background(c.scrim).wpTap(rememberInteraction(), close))
-    Column(
-        Modifier.align(if (phone) Alignment.BottomCenter else Alignment.CenterEnd).then(if (phone) Modifier.fillMaxWidth().fillMaxHeight(.9f) else Modifier.width(512.dp).fillMaxHeight())
-            .padding(if (phone) 0.dp else 16.dp).clip(RoundedCornerShape(24.dp)).background(c.raised).padding(28.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                WpText("Permissions", 22f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
-                WpText(reader.name, 15f, c.text2, maxLines = 1)
-            }
-            val i = rememberInteraction()
-            Box(Modifier.size(32.dp).clip(CircleShape).semantics { contentDescription = "Close" }.wpTap(i, close).background(c.control),
-                contentAlignment = Alignment.Center) { WpIconView(WpIcons.x, 16f, c.text1) }
-        }
-        val current = draft
-        if (loaded == null || current == null) {
-            Pending(page.problem, page.reload)
-            return@Column
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SectionLabel("Libraries")
-            PermissionRow("All their libraries", "Every library their Kavita account can see, including new ones.", current.libraries == null) { all ->
-                draft = current.copy(libraries = if (all) null else loaded.libraries.map { it.id })
-            }
-            val chosen = current.libraries
-            if (chosen != null) loaded.libraries.forEach { library ->
-                PermissionRow(library.name, null, library.id in chosen) { on ->
-                    draft = current.copy(libraries = if (on) chosen + library.id else chosen - library.id)
+    // One standard sheet (#74): scrim, one-step Back and Escape, safe area, focus kept inside on TV.
+    WpModal(close, hold = busy) {
+        val draftGuard = rememberDraftGuard(!busy && loaded != null && draft != null && draft != loaded.permissions)
+        Column(
+            Modifier.align(if (phone) Alignment.BottomCenter else Alignment.CenterEnd).then(if (phone) Modifier.fillMaxWidth().fillMaxHeight(.9f) else Modifier.width(512.dp).fillMaxHeight())
+                .padding(if (phone) 0.dp else 16.dp).pullToDismiss(if (phone) LocalSheetDismiss.current else null)
+                .clip(RoundedCornerShape(24.dp)).background(c.raised)
+                .then(if (phone) Modifier.windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)) else Modifier).padding(28.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    WpText("Permissions", 22f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+                    WpText(reader.name, 15f, c.text2, maxLines = 1)
                 }
+                val i = rememberInteraction()
+                Box(Modifier.size(32.dp).clip(CircleShape).semantics { contentDescription = "Close" }.wpTap(i, close).background(c.control),
+                    contentAlignment = Alignment.Center) { WpIconView(WpIcons.x, 16f, c.text1) }
             }
-            if (!loaded.librariesAvailable) WpText("Kavita didn't list ${reader.name}'s libraries just now. The saved choice still applies.",
-                13f, c.text3, Modifier.padding(top = 4.dp), lineHeight = 18f / 13f)
-            SectionLabel("Allowed", Modifier.padding(top = 22.dp))
-            PermissionRow("Download books", "Open books to read, keep them offline and export them.", current.download) { draft = current.copy(download = it) }
-            PermissionRow("Upload files", "Import reading archives and metadata files.", current.upload) { draft = current.copy(upload = it) }
-            PermissionRow("Edit metadata", "Change book details and run metadata jobs.", current.metadata) { draft = current.copy(metadata = it) }
-            PermissionRow("Intelligence", "Ask, study, recaps and the other AI features.", current.intelligence) { draft = current.copy(intelligence = it) }
-            WpText("These add to what ${reader.name}'s Kavita account allows. Reading data stays their own either way.",
-                13f, c.text3, Modifier.padding(top = 14.dp), lineHeight = 18f / 13f)
-        }
-        ProblemLine(problem)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-            WpButton("Cancel", close, kind = ButtonKind.SECONDARY)
-            WpButton(if (busy) "Saving…" else "Save", {
-                if (!busy) scope.launch {
-                    busy = true
-                    problem = try {
-                        client.changeReaderPermissions(reader.id, current)
-                        close()
-                        null
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Throwable) {
-                        if (e is ApiException && e.status == 403) "Sign in as the owner again to change permissions." else failure(e).message
+            val current = draft
+            if (loaded == null || current == null) {
+                Pending(page.problem, page.reload)
+                return@Column
+            }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SectionLabel("Libraries")
+                PermissionRow("All their libraries", "Every library their Kavita account can see, including new ones.", current.libraries == null) { all ->
+                    draft = current.copy(libraries = if (all) null else loaded.libraries.map { it.id })
+                }
+                val chosen = current.libraries
+                if (chosen != null) loaded.libraries.forEach { library ->
+                    PermissionRow(library.name, null, library.id in chosen) { on ->
+                        draft = current.copy(libraries = if (on) chosen + library.id else chosen - library.id)
                     }
-                    busy = false
                 }
-            }, enabled = !busy && current != loaded.permissions)
+                if (!loaded.librariesAvailable) WpText("Kavita didn't list ${reader.name}'s libraries just now. The saved choice still applies.",
+                    13f, c.text3, Modifier.padding(top = 4.dp), lineHeight = 18f / 13f)
+                SectionLabel("Allowed", Modifier.padding(top = 22.dp))
+                PermissionRow("Download books", "Open books to read, keep them offline and export them.", current.download) { draft = current.copy(download = it) }
+                PermissionRow("Upload files", "Import reading archives and metadata files.", current.upload) { draft = current.copy(upload = it) }
+                PermissionRow("Edit metadata", "Change book details and run metadata jobs.", current.metadata) { draft = current.copy(metadata = it) }
+                PermissionRow("Intelligence", "Ask, study, recaps and the other AI features.", current.intelligence) { draft = current.copy(intelligence = it) }
+                WpText("These add to what ${reader.name}'s Kavita account allows. Reading data stays their own either way.",
+                    13f, c.text3, Modifier.padding(top = 14.dp), lineHeight = 18f / 13f)
+            }
+            DraftPrompt(draftGuard, "Discard your changes?", "Keep editing", close)
+            ProblemLine(problem)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                WpButton("Cancel", close, kind = ButtonKind.SECONDARY)
+                WpButton(if (busy) "Saving…" else "Save", {
+                    if (!busy) scope.launch {
+                        busy = true
+                        problem = try {
+                            client.changeReaderPermissions(reader.id, current)
+                            close()
+                            null
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            if (e is ApiException && e.status == 403) "Sign in as the owner again to change permissions." else failure(e).message
+                        }
+                        busy = false
+                    }
+                }, enabled = !busy && current != loaded.permissions)
+            }
         }
     }
 }
@@ -873,7 +883,7 @@ private fun PermissionRow(label: String, description: String?, on: Boolean, set:
 
 /** The invite panel, at the right over the page as the prototype draws it. */
 @Composable
-private fun BoxScope.InvitePanel(model: AppModel, ui: AdminUi, close: () -> Unit) {
+private fun InvitePanel(model: AppModel, ui: AdminUi, close: () -> Unit) {
     val c = wp.colors
     val name = rememberTextFieldState()
     var invitation by remember { mutableStateOf<ReaderInvitation?>(null) }
@@ -882,6 +892,7 @@ private fun BoxScope.InvitePanel(model: AppModel, ui: AdminUi, close: () -> Unit
     var problem by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val phone = wp.isPhone
+    val safe = LocalSafeInsets.current ?: WindowInsets.safeDrawing
     val valid = name.text.isNotBlank() && name.text.trim().length <= 80
     val create = {
         val client = model.client
@@ -905,37 +916,41 @@ private fun BoxScope.InvitePanel(model: AppModel, ui: AdminUi, close: () -> Unit
             busy = false
         }
     }
-    Box(Modifier.fillMaxSize().background(c.scrim).wpTap(rememberInteraction(), close))
-    Column(
-        Modifier.align(if (phone) Alignment.BottomCenter else Alignment.CenterEnd).then(if (phone) Modifier.fillMaxWidth() else Modifier.width(512.dp).fillMaxHeight())
-            .padding(if (phone) 0.dp else 16.dp).clip(RoundedCornerShape(24.dp)).background(c.raised).padding(28.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            WpText("Invite a reader", 22f, c.text1, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.SemiBold)
-            val i = rememberInteraction()
-            Box(Modifier.size(32.dp).clip(CircleShape).semantics { contentDescription = "Close" }.wpTap(i, close).background(c.control),
-                contentAlignment = Alignment.Center) { WpIconView(WpIcons.x, 16f, c.text1) }
-        }
-        WpText("Readers sign in with their own Kavita account. An invitation lets one Kavita user in, once, even while this server takes no new readers.",
-            15f, c.text3, lineHeight = 21f / 15f)
-        LabelledField("Kavita username", name, "Their exact username in Kavita", onDone = { create() },
-            help = "Use the name exactly as Kavita has it. Up to 80 characters.")
-        ProblemLine(problem)
-        invitation?.let { inv ->
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                WpText("Invitation for $invited", 13f, c.text2, weight = FontWeight.SemiBold)
-                Command(inv.code, prompt = false)
-                // The same code as a link: opening it fills the code into sign-in.
-                model.server?.let { server -> Command("$server/reader/?invite=${inv.code}", 12f, prompt = false) }
-                WpText("Share the code or the link with $invited. They sign in with their Kavita account; the code works once and expires in one hour.",
-                    13f, c.text3, lineHeight = 18f / 13f)
+    // One standard sheet (#74): scrim, one-step Back and Escape, safe area, focus kept inside on TV.
+    WpModal(close, hold = busy) {
+        Column(
+            Modifier.align(if (phone) Alignment.BottomCenter else Alignment.CenterEnd).then(if (phone) Modifier.fillMaxWidth() else Modifier.width(512.dp).fillMaxHeight())
+                .padding(if (phone) 0.dp else 16.dp).pullToDismiss(if (phone) LocalSheetDismiss.current else null)
+                .clip(RoundedCornerShape(24.dp)).background(c.raised)
+                .then(if (phone) Modifier.windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)) else Modifier).padding(28.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                WpText("Invite a reader", 22f, c.text1, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.SemiBold)
+                val i = rememberInteraction()
+                Box(Modifier.size(32.dp).clip(CircleShape).semantics { contentDescription = "Close" }.wpTap(i, close).background(c.control),
+                    contentAlignment = Alignment.Center) { WpIconView(WpIcons.x, 16f, c.text1) }
             }
-        }
-        Spacer(Modifier.weight(1f, fill = !phone))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-            WpButton(if (invitation != null) "Done" else "Cancel", close, kind = ButtonKind.SECONDARY)
-            WpButton(if (busy) "Creating…" else if (invitation != null) "Create another" else "Create invite", { create() }, enabled = valid && !busy)
+            WpText("Readers sign in with their own Kavita account. An invitation lets one Kavita user in, once, even while this server takes no new readers.",
+                15f, c.text3, lineHeight = 21f / 15f)
+            LabelledField("Kavita username", name, "Their exact username in Kavita", onDone = { create() },
+                help = "Use the name exactly as Kavita has it. Up to 80 characters.")
+            ProblemLine(problem)
+            invitation?.let { inv ->
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WpText("Invitation for $invited", 13f, c.text2, weight = FontWeight.SemiBold)
+                    Command(inv.code, prompt = false)
+                    // The same code as a link: opening it fills the code into sign-in.
+                    model.server?.let { server -> Command("$server/reader/?invite=${inv.code}", 12f, prompt = false) }
+                    WpText("Share the code or the link with $invited. They sign in with their Kavita account; the code works once and expires in one hour.",
+                        13f, c.text3, lineHeight = 18f / 13f)
+                }
+            }
+            Spacer(Modifier.weight(1f, fill = !phone))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                WpButton(if (invitation != null) "Done" else "Cancel", close, kind = ButtonKind.SECONDARY)
+                WpButton(if (busy) "Creating…" else if (invitation != null) "Create another" else "Create invite", { create() }, enabled = valid && !busy)
+            }
         }
     }
 }

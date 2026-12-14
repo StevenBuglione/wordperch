@@ -190,7 +190,10 @@ private fun App(model: AppModel) {
                 val insets = if (model.isTv) Modifier else Modifier.windowInsetsPadding(safe)
                 val route = if (model.starting && model.client != null) Route.Home() else current
                 val nav = (route as? Route.Home)?.takeUnless {
-                    model.hideNavigation || model.bookMenu != null ||
+                    // On a tablet or the web a sheet's scrim covers the screen, and the navigation drawn above
+                    // it goes too. A phone's tab bar stays, since hiding it would move the screen under the
+                    // sheet, and a TV's stays out of the remote's reach behind the sheet's focus.
+                    model.hideNavigation || model.bookMenu != null || (model.layers.sheets > 0 && !wp.isPhone && !model.isTv) ||
                         (it.tab == "home" && model.needsWelcome()) ||
                         ((wp.isPhone || model.isTv) && it.tab in setOf("settings", "inbox"))
                 }
@@ -256,6 +259,7 @@ private fun App(model: AppModel) {
                 }
                 model.tabAnnouncement?.let { TabAnnouncement(it) { model.tabAnnouncement = null } }
                 if (model.isTv && model.tvInbox) TvInboxPopover(model)
+                wordperch.ui.kit.ReturnFocus(model.layers, model.route)
                 model.notice?.let { NoticeBar(it, { model.notice = null }, Modifier.align(Alignment.BottomCenter).then(insets)) }
             }
         }

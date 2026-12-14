@@ -269,7 +269,7 @@ internal fun TvInboxPopover(model: AppModel) {
             .onFailure { failed = failure(it) }
     }
     val now = remember(inbox) { nowSeconds() }
-    Box(Modifier.fillMaxSize().background(c.scrim)) {
+    wordperch.ui.kit.WpModal({ model.tvInbox = false }) {
         Column(
             Modifier.align(Alignment.TopEnd).padding(top = 130.dp, end = 90.dp).width(760.dp)
                 .clip(RoundedCornerShape(28.dp)).background(c.raised).padding(28.dp)

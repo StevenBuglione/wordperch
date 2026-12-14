@@ -118,6 +118,9 @@ class FakeServer(
     val log = java.util.concurrent.CopyOnWriteArrayList<String>()
     /** The id of every note a screen added, in order; the same id twice is a retry, not a second note. */
     val addedNotes = java.util.concurrent.CopyOnWriteArrayList<String>()
+    /** Notes the TV sent on to the phone (#185), and a gate a check can hold the next one at. */
+    val sentDrafts = java.util.concurrent.CopyOnWriteArrayList<String>()
+    @Volatile var draftGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     @Volatile private var last = System.currentTimeMillis()
 
     /** True once no request has been open for a moment, so the screen has what it asked for. */
@@ -595,6 +598,14 @@ class FakeServer(
                 addedNotes += noteId
                 ok(json.encodeToString(wordperch.client.ReaderNote.serializer(), wordperch.client.ReaderNote(noteId, id.orEmpty(),
                     input.href, input.start, input.end, input.quote, input.body, input.chapter, 1, 1)))
+            }
+            request.method == io.ktor.http.HttpMethod.Post && Regex("/books/[^/]+/note-drafts$").containsMatchIn(path) -> {
+                draftGate?.await()
+                val input = json.decodeFromString(wordperch.client.ReaderNoteInput.serializer(),
+                    (request.body as io.ktor.http.content.TextContent).text)
+                sentDrafts += input.body
+                ok(json.encodeToString(wordperch.client.NoteDraft.serializer(), wordperch.client.NoteDraft(input.id ?: "d1", id.orEmpty(),
+                    input.href, input.start, input.end, input.quote, input.body, input.chapter, null, 0)))
             }
             else -> respond("""{"code":"not_found"}""", HttpStatusCode.NotFound, type)
         }

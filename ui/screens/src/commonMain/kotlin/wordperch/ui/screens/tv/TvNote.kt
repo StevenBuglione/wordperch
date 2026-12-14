@@ -20,6 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -59,6 +62,9 @@ internal fun TvSpokenNote(
     var problem by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     val first = remember { FocusRequester() }
+    // Back while the note is on its way never cancels it: the panel closes once the server has it.
+    var closing by remember { mutableStateOf(false) }
+    wordperch.ui.kit.BackLayer(active = state == "saving") { closing = true }
 
     LaunchedEffect(attempt) {
         if (!canListen) return@LaunchedEffect
@@ -81,7 +87,7 @@ internal fun TvSpokenNote(
         scope.launch {
             runCatching { client.addNote(bookId, input(words), display = true) }
                 .onSuccess { onDone("Saved to your notebook, at this passage.") }
-                .onFailure { state = "failed"; problem = "Couldn't save it. ${failure(it).message} Select Save note to try again: it's kept once however often you try." }
+                .onFailure { closing = false; state = "failed"; problem = "Couldn't save it. ${failure(it).message} Select Save note to try again: it's kept once however often you try." }
         }
     }
     fun finishOnPhone() {
@@ -90,7 +96,7 @@ internal fun TvSpokenNote(
         scope.launch {
             runCatching { client.addNoteDraft(bookId, input(words)) }
                 .onSuccess { onDone("Sent to your phone. Finish it from the Inbox there.") }
-                .onFailure { state = before; problem = "Couldn't send it. ${failure(it).message}" }
+                .onFailure { closing = false; state = before; problem = "Couldn't send it. ${failure(it).message}" }
         }
     }
 
@@ -118,6 +124,10 @@ internal fun TvSpokenNote(
             WpButton("Finish on my phone", ::finishOnPhone, if (canSave || canListen) Modifier else Modifier.focusRequester(first),
                 kind = ButtonKind.SECONDARY, icon = WpIcons.smartphone, enabled = !busy)
         }
-        WpText(if (state == "saving") "Sending to your server." else "Back closes without saving.", wp.sizes.typeFootnoteSize, c.text4, maxLines = 1)
+        WpText(when {
+            closing -> "Closes once your server has it."
+            state == "saving" -> "Sending to your server."
+            else -> "Back closes without saving."
+        }, wp.sizes.typeFootnoteSize, c.text4, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, maxLines = 1)
     }
 }

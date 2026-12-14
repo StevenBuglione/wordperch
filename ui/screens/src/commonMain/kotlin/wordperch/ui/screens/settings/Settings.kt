@@ -673,13 +673,6 @@ fun SettingsScreen(model: AppModel) {
             ?: categories.indexOfFirst { norm(it.name).startsWith(want) }.takeIf { it >= 0 })?.let(choose)
     }
     val review = ui.review
-    // The wide navigation bar is drawn above Settings, outside this screen's scrim.
-    if (!phone && !model.isTv && (review != null || ui.confirm != null)) {
-        DisposableEffect(model) {
-            model.hideNavigation = true
-            onDispose { model.hideNavigation = false }
-        }
-    }
     val surface = Modifier.presentOnChange(chosen, ui.page, review, review?.items, review?.selected, ui.confirm)
     BoxWithConstraints(surface.fillMaxSize()) {
         if (wp.isTv) {

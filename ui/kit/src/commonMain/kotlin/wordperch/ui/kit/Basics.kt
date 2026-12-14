@@ -14,6 +14,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
@@ -158,5 +159,13 @@ fun Modifier.wpTap(interaction: Interaction, onClick: (() -> Unit)?, role: Role 
         scaleY = scale
         alpha = if (dim) 0.7f else if (!enabled) 0.45f else 1f
     }
-    return if (onClick == null) base else base.clickable(interaction.source, indication = null, enabled = enabled, role = role, onClick = onClick)
+    if (onClick == null) return base
+    // A sheet this opens returns the remote's focus here when it closes ([ReturnFocus]).
+    val layers = LocalBackLayers.current
+    val self = remember { androidx.compose.ui.focus.FocusRequester() }
+    return base.then(if (layers != null) Modifier.focusRequester(self) else Modifier)
+        .clickable(interaction.source, indication = null, enabled = enabled, role = role) {
+            layers?.launcher = self
+            onClick()
+        }
 }

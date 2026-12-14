@@ -37,8 +37,19 @@ internal fun NoteComparison(
     val focus = remember { FocusRequester() }
     val close by rememberUpdatedState(defer)
     val safe = LocalSafeInsets.current ?: WindowInsets.safeDrawing
-    if (!embedded) Box(Modifier.fillMaxSize().background(c.scrim.copy(alpha = 0.48f))
-        .pointerInput(busy) { detectTapGestures { if (!busy) close() } })
+    // Over the reader it is a standard sheet (#74): its scrim, Back and Escape decide later, one step, and
+    // nothing closes it while a version is being kept. Inside a note it is part of the note's own sheet.
+    if (embedded) Compare(model, synced, mine, busy, close, true, choose, focus, safe)
+    else WpModal({ if (!busy) close() }, hold = busy, dim = 0.48f) { Compare(model, synced, mine, busy, close, false, choose, focus, safe) }
+}
+
+@Composable
+private fun Compare(
+    model: AppModel, synced: ReaderNote, mine: String, busy: Boolean, close: () -> Unit, embedded: Boolean,
+    choose: (Boolean) -> Unit, focus: FocusRequester, safe: WindowInsets,
+) {
+    val c = wp.colors
+    val defer = close
     BoxWithConstraints(if (embedded) Modifier.fillMaxSize() else Modifier.fillMaxSize()
         .windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))) {
         val docked = !embedded && wp.isPhone && maxHeight > maxWidth
@@ -57,7 +68,7 @@ internal fun NoteComparison(
                     paneTitle = "Compare edits"
                     dismiss { if (!busy) close(); !busy }
                 }.focusProperties { onExit = { cancelFocusChange() } }.focusGroup()
-                    .pullToDismiss(if (busy || embedded) null else defer)
+                    .pullToDismiss(if (busy || embedded) null else LocalSheetDismiss.current ?: defer)
                     .clip(shape).background(c.raised).border(1.dp, c.hairline, shape)
                     .pointerInput(Unit) { detectTapGestures { } }
                     .then(if (docked) Modifier.windowInsetsPadding(safe.only(WindowInsetsSides.Bottom)) else Modifier)

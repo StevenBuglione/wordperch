@@ -20,7 +20,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -57,6 +60,36 @@ class BackLayers {
 
     /** Lets the innermost layer that wants the press take it. False when none does. */
     fun back(): Boolean = layers.toList().asReversed().any { it.take() }
+
+    /** How many sheets ([WpModal]) are open. While any is, nothing outside them takes a touch or focus. */
+    var sheets by mutableIntStateOf(0)
+        internal set
+
+    /** The control activated last ([wpTap]): the one a sheet opening now was opened from. */
+    internal var launcher: FocusRequester? = null
+
+    /** The screen showing, as the app names it. A sheet closed by leaving it returns focus nowhere. */
+    var place: Any? = null
+
+    /** Where focus goes once the sheet that just closed has gone, and the screen it was opened on ([ReturnFocus]). */
+    internal var returnTo by mutableStateOf<Pair<FocusRequester, Any?>?>(null)
+}
+
+/**
+ * On a remote, focus returns to the control a sheet was opened from once the sheet closes, as tvOS
+ * and Google TV do. Composed once by the app, beside its [LocalBackLayers].
+ */
+@Composable
+fun ReturnFocus(layers: BackLayers, place: Any?) {
+    SideEffect { layers.place = place }
+    val target = layers.returnTo ?: return
+    LaunchedEffect(target) {
+        // The sheet leaves the composition first; the screen beneath takes focus a frame later.
+        withFrameNanos { }
+        // A row that closed the sheet by opening another screen keeps the focus that screen gives.
+        if (layers.place == target.second) runCatching { target.first.requestFocus() }
+        if (layers.returnTo === target) layers.returnTo = null
+    }
 }
 
 /** The app's [BackLayers]. Null outside the app, where a sheet's own callbacks are the only way out. */
@@ -114,6 +147,19 @@ fun WpModal(
     if (onClose != null || hold) BackLayer { if (!hold) close?.invoke() }
     val safe = LocalSafeInsets.current ?: WindowInsets.safeDrawing
     val tap by rememberUpdatedState(step)
+    val layers = LocalBackLayers.current
+    val tv = wp.isTv
+    DisposableEffect(layers) {
+        if (layers == null) return@DisposableEffect onDispose { }
+        layers.sheets++
+        // Taken once, as the sheet opens: the control that was just activated opened it.
+        val from = layers.launcher.also { layers.launcher = null }
+        val at = layers.place
+        onDispose {
+            layers.sheets--
+            if (tv && from != null) layers.returnTo = from to at
+        }
+    }
     Box(Modifier.fillMaxSize().background(scrim).pointerInput(Unit) {
         // Every touch stops here. TV has no pointer; its remote's Back is the way out.
         detectTapGestures { tap?.invoke() }
