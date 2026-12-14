@@ -12667,7 +12667,7 @@
       },
       "AiTaskEvent": {
         "type": "object",
-        "description": "One line of the task stream, told apart by type: snapshot (tasks), task (task), step (id, step), text (id, delta) ping, thread (thread) or message (message).",
+        "description": "One line of the task stream, told apart by type: snapshot (tasks), task (task), step (id, step), text (id, delta), reasoning (id, delta, source), tool (id, call), ping, thread (thread) or message (message).",
         "required": [
           "type"
         ],
@@ -12679,6 +12679,8 @@
               "task",
               "step",
               "text",
+              "reasoning",
+              "tool",
               "ping",
               "thread",
               "message"
@@ -12701,6 +12703,13 @@
           },
           "delta": {
             "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": ["raw", "summary"]
+          },
+          "call": {
+            "$ref": "#/components/schemas/AiPart"
           },
           "thread": {
             "$ref": "#/components/schemas/AiThread"
@@ -12880,7 +12889,7 @@
       },
       "AiPart": {
         "type": "object",
-        "description": "One part of a message, told apart by type: text (text), citation (label, chapter, quote, href, start, end, n), openui (program, components), action (action), followups (items), card (kind, data: a feature's whole answer) or problem (code, message, retryable).",
+        "description": "One part of a message, told apart by type: text (text), citation (label, chapter, quote, href, start, end, n), openui (program, components), action (action), followups (items), card (kind, data: a feature's whole answer), problem (code, message, retryable), reasoning (text, seconds, state, source, startedAt: the model's own, only as its provider returned it) or tool_call (callId, tool, label, input, state, result, count, chars, seconds). In a message: reasoning, tool calls, text, citations, cards, problem.",
         "required": [
           "type"
         ],
@@ -12894,7 +12903,9 @@
               "action",
               "followups",
               "card",
-              "problem"
+              "problem",
+              "reasoning",
+              "tool_call"
             ]
           },
           "text": {
@@ -12916,6 +12927,43 @@
             "type": "integer"
           },
           "end": {
+            "type": "integer"
+          },
+          "seconds": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string",
+            "description": "reasoning: streaming or done. tool_call: running, done, failed or refused.",
+            "enum": ["streaming", "done", "running", "failed", "refused"]
+          },
+          "source": {
+            "type": "string",
+            "enum": ["raw", "summary"]
+          },
+          "startedAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Epoch milliseconds."
+          },
+          "callId": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "input": {
+            "type": "string",
+            "description": "One short line summing up what the tool was asked."
+          },
+          "result": {
+            "type": "string",
+            "description": "One short line summing up what it found, or why it was refused."
+          },
+          "count": {
+            "type": "integer"
+          },
+          "chars": {
             "type": "integer"
           },
           "n": {

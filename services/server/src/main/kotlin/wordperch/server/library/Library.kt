@@ -3292,7 +3292,7 @@ internal class Library(
             val handle = wordperch.server.intelligence.AiTaskStore.current()
             try {
                 ContractTasks.prose(grant.id, brief, wordperch.server.assistant.UNANSWERED, "local_provider_unavailable", run,
-                    onText = { handle?.text(it) })
+                    onText = { handle?.text(it) }, onReasoning = { text, summary -> handle?.reasoning(text, summary) })
             } catch (failure: ReaderFailure) {
                 throw if (failure.reason == "openrouter_failed") ReaderFailure(wordperch.server.assistant.UNANSWERED) else failure
             }

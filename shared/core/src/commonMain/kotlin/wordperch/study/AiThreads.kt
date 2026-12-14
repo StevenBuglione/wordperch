@@ -123,6 +123,60 @@ sealed interface AiPart {
     /** Why no answer came, in plain words. [code] is the reason code the API uses. */
     @Serializable @SerialName("problem")
     data class Problem(val code: String, val message: String, val retryable: Boolean = false) : AiPart
+
+    /**
+     * The model's own reasoning before it answered (#215), only as its provider returned it: never written by WordPerch.
+     * One per answer, before its text, and absent when the provider returned none. It streams as
+     * [AiTaskEvent.Reasoning] deltas; [startedAt] (epoch ms) is when the first arrived and [seconds] how long it took.
+     */
+    @Serializable @SerialName("reasoning")
+    data class Reasoning(
+        val text: String,
+        val seconds: Int? = null,
+        val state: AiReasoningState = AiReasoningState.DONE,
+        val source: AiReasoningSource = AiReasoningSource.RAW,
+        val startedAt: Long? = null,
+    ) : AiPart
+
+    /**
+     * One tool the model called while answering (#215), in call order before the answer's text. [label] is the reader's
+     * line ("Read chapter 15"); [input] and [result] are one short line each, never raw JSON or book text. [count] is the
+     * passages or chapters it sent and [chars] the book characters. A call the spoiler fence or privacy blocked is
+     * [AiToolState.REFUSED], with the reason in [result]. It streams as [AiTaskEvent.Tool] as it starts and ends.
+     */
+    @Serializable @SerialName("tool_call")
+    data class ToolCall(
+        val callId: String,
+        val tool: String,
+        val label: String,
+        val input: String = "",
+        val state: AiToolState = AiToolState.RUNNING,
+        val result: String? = null,
+        val count: Int? = null,
+        val chars: Int? = null,
+        val seconds: Int? = null,
+    ) : AiPart
+}
+
+@Serializable
+enum class AiReasoningState {
+    @SerialName("streaming") STREAMING,
+    @SerialName("done") DONE,
+}
+
+/** Whether the provider gave its raw thinking or a summary of it. */
+@Serializable
+enum class AiReasoningSource {
+    @SerialName("raw") RAW,
+    @SerialName("summary") SUMMARY,
+}
+
+@Serializable
+enum class AiToolState {
+    @SerialName("running") RUNNING,
+    @SerialName("done") DONE,
+    @SerialName("failed") FAILED,
+    @SerialName("refused") REFUSED,
 }
 
 /** A proposed change, on a #202 action contract: proposed, then confirmed or cancelled by the reader. */

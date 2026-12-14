@@ -10,7 +10,11 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import wordperch.study.AiPart
+import wordperch.study.AiReasoningSource
+import wordperch.study.AiReasoningState
 import wordperch.study.AiStep
+import wordperch.study.AiToolState
 import wordperch.study.AiStepKind
 import wordperch.study.AiTask
 import wordperch.study.AiTaskEvent
@@ -61,6 +65,31 @@ class AiActivityTest {
         activity.apply(AiTaskEvent.Snapshot(emptyList()))
         assertEquals(0, activity.running.value)
         assertEquals(listOf("old", "a"), activity.tasks.value.map { it.id })
+    }
+
+    /** The model's reasoning and tool calls as they stream (#215): what the chat's live rows read. */
+    @Test fun reasoningAndToolCallsFoldUntilTheAnswerBegins() = runTest {
+        var clock = 10_000L
+        val activity = AiActivity(client(MockEngine { error("no requests") }), backgroundScope, now = { clock })
+        activity.apply(AiTaskEvent.Snapshot(listOf(task("a"))))
+        assertEquals(null, activity.reasoning("a").first(), "none until the provider sends some")
+        activity.apply(AiTaskEvent.Reasoning("a", "Passage 1 "))
+        clock += 3_000
+        activity.apply(AiTaskEvent.Reasoning("a", "names Jory.", AiReasoningSource.SUMMARY))
+        val thinking = activity.reasoning("a").first()!!
+        assertEquals(AiPart.Reasoning("Passage 1 names Jory.", null, AiReasoningState.STREAMING, AiReasoningSource.SUMMARY, 10_000), thinking)
+
+        activity.apply(AiTaskEvent.Tool("a", AiPart.ToolCall("c1", "get_chapter", "Reading chapter 1")))
+        activity.apply(AiTaskEvent.Tool("a", AiPart.ToolCall("c2", "xray", "Looking up Jory")))
+        activity.apply(AiTaskEvent.Tool("a", AiPart.ToolCall("c1", "get_chapter", "Read chapter 1", state = AiToolState.DONE, result = "4,210 words")))
+        assertEquals(listOf("Read chapter 1", "Looking up Jory"), activity.toolCalls("a").first().map { it.label }, "in call order, as each last was")
+
+        clock += 1_000
+        activity.apply(AiTaskEvent.Text("a", "Jory has it."))
+        val done = activity.reasoning("a").first()!!
+        assertEquals(AiReasoningState.DONE, done.state, "the answer began")
+        assertEquals(4, done.seconds)
+        assertEquals(emptyList(), activity.toolCalls("other").first())
     }
 
     @Test fun theStreamIsFollowedAfterTheListAndUnknownEventsAreSkipped() = runTest {

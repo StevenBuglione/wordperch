@@ -263,7 +263,11 @@ internal class StandInRouter : AutoCloseable {
         out.write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n".encodeToByteArray())
         out.write(": OPENROUTER PROCESSING\n\n".encodeToByteArray())
         val half = content.length / 2
-        thinking?.let { out.write(event(chunk("""{"role":"assistant","content":"","reasoning":${JsonPrimitive(it)}}""", null))) }
+        // As OpenRouter sends it: the text in `reasoning`, and its details saying it is a summary.
+        thinking?.let {
+            out.write(event(chunk("""{"role":"assistant","content":"","reasoning":${JsonPrimitive(it)},""" +
+                """"reasoning_details":[{"type":"reasoning.summary","summary":${JsonPrimitive(it)}}]}""", null)))
+        }
         out.write(event(chunk("""{"role":"assistant","content":${JsonPrimitive(content.take(half))}}""", null)))
         out.flush()
         if (stallNext.getAndSet(false)) {

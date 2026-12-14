@@ -44,7 +44,11 @@ import wordperch.server.intelligence.AiTaskStore
 import wordperch.server.intelligence.AiTaskProviders
 import wordperch.server.library.LibrarySetup
 import wordperch.server.library.ReaderFailure
+import wordperch.study.AiPart
+import wordperch.study.AiReasoningSource
+import wordperch.study.AiReasoningState
 import wordperch.study.AiStepKind
+import wordperch.study.AiToolState
 import wordperch.study.AiTaskEvent
 import wordperch.study.AiTaskKind
 import wordperch.study.AiTaskOrigin
@@ -100,6 +104,43 @@ class AiTaskTest {
         assertEquals("operation_reused", assertFailsWith<ReaderFailure> {
             tasks.run("two", id, AiTaskKind.ASK, "Who?") { "never" }
         }.reason)
+    }
+
+    /** What the model did before it answered (#215): its reasoning and tool calls, streamed and kept in a message's order. */
+    @Test fun reasoningAndToolCallsStreamAndComeBackInOrder() = scenario { scope ->
+        val tasks = store.aiTasks
+        val id = id()
+        val heard = mutableListOf<AiTaskEvent>()
+        val listening = scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            tasks.events("one").collect { if (it is AiTaskEvent.Reasoning || it is AiTaskEvent.Tool) heard += it }
+        }
+        tasks.run("one", id, AiTaskKind.ASK, "Who has the iron key?", book = "book", provider = home) { task ->
+            task.reasoning("Passage 1 ", summary = false)
+            task.reasoning("names Jory.", summary = true)
+            task.tool(AiPart.ToolCall("c1", "get_chapter", "Reading chapter 1", "Chapter 1\nfrom the start"))
+            task.tool(AiPart.ToolCall("c1", "get_chapter", "Read chapter 1", "Chapter 1", AiToolState.DONE, "4,210 words", count = 1, chars = 4210, seconds = 1))
+            task.tool(AiPart.ToolCall("c2", "search_book", "Searching the book for “iron key”", "iron key", result = "x".repeat(400)))
+            task.text("Jory has it [1].")
+            task.text("")
+        }
+        withTimeout(5_000) { while (heard.size < 5) delay(10) }
+        listening.cancel()
+        assertEquals(listOf(AiTaskEvent.Reasoning(id, "Passage 1 ", AiReasoningSource.RAW), AiTaskEvent.Reasoning(id, "names Jory.", AiReasoningSource.SUMMARY)),
+            heard.take(2))
+        assertEquals("Chapter 1 from the start", (heard[2] as AiTaskEvent.Tool).call.input, "one line")
+        assertEquals(160, (heard[4] as AiTaskEvent.Tool).call.result!!.length, "a result is one short line")
+
+        val parts = tasks.trail(id)
+        val reasoning = parts[0] as AiPart.Reasoning
+        assertEquals("Passage 1 names Jory.", reasoning.text)
+        assertEquals(AiReasoningSource.SUMMARY, reasoning.source, "any summary makes it a summary")
+        assertEquals(AiReasoningState.DONE, reasoning.state)
+        assertTrue(reasoning.seconds!! >= 1 && reasoning.startedAt != null)
+        assertEquals(listOf("c1" to AiToolState.DONE, "c2" to AiToolState.FAILED), parts.drop(1).map { (it as AiPart.ToolCall).callId to it.state },
+            "one part per call, as it last was; one still running when the answer ended was cut short")
+        assertEquals(AiPart.ToolCall("c1", "get_chapter", "Read chapter 1", "Chapter 1", AiToolState.DONE, "4,210 words", 1, 4210, 1), parts[1])
+        assertEquals(emptyList(), tasks.trail(id), "taken once")
+        assertEquals(emptyList(), tasks.trail(id()), "a task with neither has none")
     }
 
     @Test fun aFreeModelIsLabelledFreeAndEachRecipientByName() {

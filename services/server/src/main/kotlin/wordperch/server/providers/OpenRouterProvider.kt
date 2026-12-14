@@ -337,7 +337,7 @@ internal class OpenRouterProvider(
         val prepared = prepare(request)
         // Sent: from here on, anything that can't be confirmed is an unknown outcome, never retried.
         val answer = complete(request.reader, prepared.key, prepared.packet, prepared.endpoint, prepared.task.budget, request.onReference,
-            if (prepared.task.prose) request.onText else { _ -> }, if (prepared.task.prose) request.onReasoning else { _ -> })
+            if (prepared.task.prose) request.onText else { _ -> }, if (prepared.task.prose) request.onReasoning else { _, _ -> })
         return settle(prepared, answer)
     }
 
@@ -580,7 +580,7 @@ internal class OpenRouterProvider(
      */
     private suspend fun complete(reader: String, key: String, packet: JsonObject, endpoint: Endpoint, budget: Int,
                                  onReference: (String) -> Unit, onText: (String) -> Unit = {},
-                                 onReasoning: (String) -> Unit = {}): Answer {
+                                 onReasoning: (String, Boolean) -> Unit = { _, _ -> }): Answer {
         val response = try {
             head(http.sendAsync(post("chat/completions", key, packet), HttpResponse.BodyHandlers.ofInputStream()))
         } catch (lost: IOException) {
@@ -619,7 +619,7 @@ internal class OpenRouterProvider(
     }
 
     private fun read(input: InputStream, events: Events, onReference: (String) -> Unit, onText: (String) -> Unit = {},
-                     onReasoning: (String) -> Unit = {}) {
+                     onReasoning: (String, Boolean) -> Unit = { _, _ -> }) {
         val lines = BufferedReader(InputStreamReader(input, Charsets.UTF_8))
         var size = 0
         while (true) {
@@ -651,8 +651,12 @@ internal class OpenRouterProvider(
                     events.unclear = "not a plain answer"; return
                 }
                 delta.text("content")?.let { events.content.append(it); if (it.isNotEmpty()) onText(it) }
-                // OpenRouter's own reasoning field, only when the model returns it.
-                delta.text("reasoning")?.let { events.reasoning.append(it); if (it.isNotEmpty()) onReasoning(it) }
+                // OpenRouter's own reasoning, only when the model returns it: its details say whether it is a summary.
+                val details = (delta["reasoning_details"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+                val summary = details.any { it.text("type") == "reasoning.summary" }
+                val thought = delta.text("reasoning")
+                    ?: details.mapNotNull { it.text("summary") ?: it.text("text") }.joinToString("").takeIf { it.isNotEmpty() }
+                thought?.let { events.reasoning.append(it); if (it.isNotEmpty()) onReasoning(it, summary) }
             }
             choice.text("finish_reason")?.let { events.finish = it }
         }

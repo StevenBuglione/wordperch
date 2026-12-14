@@ -189,6 +189,14 @@ sealed interface AiTaskEvent {
     @Serializable @SerialName("task") data class Changed(val task: AiTask) : AiTaskEvent
     @Serializable @SerialName("step") data class Step(val id: String, val step: AiStep) : AiTaskEvent
     @Serializable @SerialName("text") data class Text(val id: String, val delta: String) : AiTaskEvent
+    /**
+     * Part of the model's own reasoning for task [id], as its provider streams it (#215): the answer's
+     * [AiPart.Reasoning] grows by [delta]. [source] says whether it is the raw thinking or a summary of it.
+     */
+    @Serializable @SerialName("reasoning")
+    data class Reasoning(val id: String, val delta: String, val source: AiReasoningSource = AiReasoningSource.RAW) : AiTaskEvent
+    /** A tool call of task [id] started or ended (#215): the answer's [AiPart.ToolCall] with [AiPart.ToolCall.callId] is now [call]. */
+    @Serializable @SerialName("tool") data class Tool(val id: String, val call: AiPart.ToolCall) : AiTaskEvent
     @Serializable @SerialName("ping") data object Ping : AiTaskEvent
     /** A thread was made, renamed, archived or started or finished an answer. */
     @Serializable @SerialName("thread") data class Thread(val thread: AiThread) : AiTaskEvent

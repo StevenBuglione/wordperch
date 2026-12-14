@@ -553,10 +553,10 @@ class TaskRequest(
     /** Prose: each piece of the answer's text as the provider streams it, if it streams. Core shows it at once. */
     val onText: (String) -> Unit = {},
     /**
-     * Prose: each piece of the model's own reasoning as the provider returns it (a reasoning summary or thinking), if it
-     * returns any. Never made up: a provider without it never calls this.
+     * Prose: each piece of the model's own reasoning as the provider returns it, if it returns any, and whether it is a
+     * summary of the thinking rather than the thinking itself. Never made up: a provider without it never calls this.
      */
-    val onReasoning: (String) -> Unit = {},
+    val onReasoning: (text: String, summary: Boolean) -> Unit = { _, _ -> },
 ) {
     init { require(passages.isNotEmpty() && (maxCost == null || maxCost > 0) && (!prose || task == "ask")) }
     override fun toString() = "TaskRequest($task)"

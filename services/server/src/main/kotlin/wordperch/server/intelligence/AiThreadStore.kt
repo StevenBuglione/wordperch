@@ -277,7 +277,8 @@ internal class AiThreadStore(
         // The task says who answered and what was sent, when a model ran; an answer from the book alone has no task.
         val task = tasks.get(reader, operation)
         val answer = AiMessage(
-            id = UUID.randomUUID().toString(), thread = id, role = AiRole.ASSISTANT, parts = reply.parts,
+            // What the model did before it answered comes first (#215): its reasoning, then its tool calls.
+            id = UUID.randomUUID().toString(), thread = id, role = AiRole.ASSISTANT, parts = tasks.trail(operation) + reply.parts,
             task = task?.id, provider = task?.provider, sent = task?.sent, elapsedMs = elapsed, scope = reply.scope,
             createdAt = now(),
         )

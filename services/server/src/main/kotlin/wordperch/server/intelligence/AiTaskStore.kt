@@ -25,7 +25,10 @@ import kotlinx.serialization.json.Json
 import wordperch.server.install.Store
 import wordperch.server.library.ReaderFailure
 import wordperch.study.AdminAiTasks
+import wordperch.study.AiPart
 import wordperch.study.AiQueue
+import wordperch.study.AiReasoningSource
+import wordperch.study.AiReasoningState
 import wordperch.study.AiSent
 import wordperch.study.AiStep
 import wordperch.study.AiStepKind
@@ -34,6 +37,7 @@ import wordperch.study.AiTaskEvent
 import wordperch.study.AiTaskKind
 import wordperch.study.AiTaskOrigin
 import wordperch.study.AiTaskProvider
+import wordperch.study.AiToolState
 import wordperch.study.AiTaskStatus
 import wordperch.study.AiTasks
 
@@ -71,6 +75,46 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
      * One registered task. Steps and status changes are written through and published at once. [cancel] stops the
      * work it runs; [end] records how it ended, once.
      */
+    /**
+     * What a task's model did before its answer (#215): its reasoning and tool calls, kept until the thread that asked
+     * takes them for the answer with [trail]. Only the latest [MAX_TRAILS] are kept.
+     */
+    private val trails = object : LinkedHashMap<String, Trail>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Trail>) = size > MAX_TRAILS
+    }
+
+    internal class Trail {
+        private val reasoning = StringBuilder()
+        private var source = AiReasoningSource.RAW
+        private var startedAt: Long? = null
+        private var endedAt: Long? = null
+        private val calls = LinkedHashMap<String, AiPart.ToolCall>()
+
+        @Synchronized fun thought(delta: String, from: AiReasoningSource, at: Long) {
+            if (startedAt == null) startedAt = at
+            if (from == AiReasoningSource.SUMMARY) source = from
+            if (reasoning.length < MAX_REASONING) reasoning.append(delta.take(MAX_REASONING - reasoning.length))
+        }
+
+        /** The answer's text began: the reasoning before it is over. */
+        @Synchronized fun answered(at: Long) { if (startedAt != null && endedAt == null) endedAt = at }
+
+        @Synchronized fun call(call: AiPart.ToolCall) { if (call.callId in calls || calls.size < MAX_CALLS) calls[call.callId] = call }
+
+        @Synchronized fun parts(at: Long): List<AiPart> = buildList {
+            val started = startedAt
+            if (started != null && reasoning.isNotBlank()) {
+                val seconds = (((endedAt ?: at) - started + 500) / 1000).toInt().coerceAtLeast(1)
+                add(AiPart.Reasoning(reasoning.toString().trim(), seconds, AiReasoningState.DONE, source, started))
+            }
+            // A call still running when the answer ended was cut short.
+            addAll(calls.values.map { if (it.state == AiToolState.RUNNING) it.copy(state = AiToolState.FAILED) else it })
+        }
+    }
+
+    /** Takes what task [id]'s model did before its answer, in a message's order: its reasoning, then its tool calls. */
+    fun trail(id: String): List<AiPart> = synchronized(trails) { trails.remove(id) }?.parts(now()).orEmpty()
+
     inner class Handle internal constructor(val reader: String?, @Volatile var task: AiTask) :
         AbstractCoroutineContextElement(AiTaskStore.Key) {
         @Volatile internal var job: Job? = null
@@ -126,8 +170,31 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
 
         /** Part of the answer, as the provider streams it. Not stored: the finished answer lives where it always did. */
         fun text(delta: String) {
-            if (delta.isNotEmpty() && !task.status.ended) publish(AiTaskEvent.Text(id, delta))
+            if (delta.isEmpty() || task.status.ended) return
+            trails[id]?.answered(now())
+            publish(AiTaskEvent.Text(id, delta))
         }
+
+        /**
+         * Part of the model's own reasoning, as its provider returns it (#215); [summary] when it is a summary of the
+         * thinking. Kept for the answer's [AiPart.Reasoning] and streamed at once.
+         */
+        fun reasoning(delta: String, summary: Boolean = false) {
+            if (delta.isEmpty() || task.status.ended) return
+            val source = if (summary) AiReasoningSource.SUMMARY else AiReasoningSource.RAW
+            trail().thought(delta, source, now())
+            publish(AiTaskEvent.Reasoning(id, delta, source))
+        }
+
+        /** A tool call started or ended (#215): kept, by its id, for the answer's [AiPart.ToolCall]s and streamed at once. */
+        fun tool(call: AiPart.ToolCall) {
+            if (task.status.ended) return
+            val shown = call.copy(label = call.label.oneLine(120), input = call.input.oneLine(160), result = call.result?.oneLine(160))
+            trail().call(shown)
+            publish(AiTaskEvent.Tool(id, shown))
+        }
+
+        private fun trail() = synchronized(trails) { trails.getOrPut(id) { Trail() } }
 
         /** Stops the work, for [by]: `reader` or `owner`. Returns false when it had already ended. */
         fun cancel(by: String = "reader"): Boolean {
@@ -172,6 +239,12 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
     companion object Key : CoroutineContext.Key<Handle> {
         const val STOPPED = "ai_task_stopped"
         private const val MAX_STEPS = 24
+        const val MAX_TRAILS = 64
+        const val MAX_REASONING = 20_000
+        const val MAX_CALLS = 24
+
+        /** [this] as one line of at most [max] characters. */
+        internal fun String.oneLine(max: Int) = replace(Regex("\\s+"), " ").trim().let { if (it.length <= max) it else it.take(max - 1).trimEnd() + "…" }
         private const val RETENTION = 30L * 24 * 3600 * 1000
         private const val RECENT = 7L * 24 * 3600 * 1000
         private val REFUSALS = setOf(

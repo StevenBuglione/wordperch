@@ -156,6 +156,9 @@ class AiThreadTest {
                 assertEquals(0, read<AiThreadPage>(send("GET", "$base/${thread.id}")).messages.size)
                 assertEquals(emptyList(), read<AiModels>(send("GET", "/app/api/v2/me/ai/models")).accounts, "this server's model isn't offered")
 
+                // The model reasons, and OpenRouter returns its reasoning (#215).
+                router.listing = StandInRouter.listing(StandInRouter.endpoint(
+                    parameters = """"max_tokens","temperature","response_format","structured_outputs","reasoning""""))
                 // The reader connects their OpenRouter account: a thread with no pick now shows and uses it.
                 setup.active!!.accounts = AccountRoutes(listOf(AccountRoutes.openRouter(openRouter, StandInRouter.MODEL)))
                 val signIn = openRouter.beginSignIn("one")
@@ -173,6 +176,9 @@ class AiThreadTest {
                 val streamed = async(start = CoroutineStart.UNDISPATCHED) {
                     withTimeout(10_000) { f.store.aiTasks.events("one").filterIsInstance<AiTaskEvent.Text>().first { it.id == operation } }
                 }
+                val thought = async(start = CoroutineStart.UNDISPATCHED) {
+                    withTimeout(10_000) { f.store.aiTasks.events("one").filterIsInstance<AiTaskEvent.Reasoning>().first { it.id == operation } }
+                }
                 val sent = read<AiSendResult>(send("POST", "$base/${thread.id}/messages",
                     """{"text":"Who has the iron key?","operationId":"$operation",
                     "context":[{"kind":"selection","label":"Selection · Chapter 1","quote":"the old iron key","locator":"c1.xhtml#10"}]}"""))
@@ -187,7 +193,14 @@ class AiThreadTest {
                 val answer = page.messages.last()
                 // OpenRouter answers a conversation in prose (#215): the model's words, streamed as they came, and the
                 // passage its [1] cites, never a schema it has to follow.
-                val said = (answer.parts.first() as AiPart.Text).text
+                // The model's own reasoning comes first, only as OpenRouter returned it, then its words.
+                assertEquals(listOf("reasoning", "text", "citation"), answer.parts.map { it::class.simpleName!!.lowercase() })
+                val reasoning = answer.parts.first() as AiPart.Reasoning
+                assertEquals("Passage 1 says who has the key.", reasoning.text)
+                assertEquals(wordperch.study.AiReasoningSource.SUMMARY, reasoning.source)
+                assertTrue(reasoning.seconds!! >= 1 && reasoning.startedAt != null)
+                assertEquals(AiTaskEvent.Reasoning(operation, "Passage 1 says who has the key.", wordperch.study.AiReasoningSource.SUMMARY), thought.await())
+                val said = (answer.parts[1] as AiPart.Text).text
                 assertEquals("**Jory** has it. Mara left the old iron key with him beside the river [1], then walked home before the rain [1].", said)
                 val cited = answer.parts.filterIsInstance<AiPart.Citation>().single()
                 assertEquals(1, cited.n)
@@ -228,6 +241,8 @@ class AiThreadTest {
                     assertEquals(AiRole.ASSISTANT, reply.role, mode.name)
                     assertTrue(reply.parts.none { it is AiPart.Text }, "$mode: ${reply.parts}")
                     val problem = reply.parts.filterIsInstance<AiPart.Problem>().single()
+                    assertEquals(listOf(AiPart.Reasoning::class, AiPart.Problem::class), reply.parts.map { it::class },
+                        "$mode: what the model thought stays, before why no answer came")
                     val failed = json.decodeFromString<AiTasks>(send("GET", "/app/api/v2/me/ai/tasks").bodyAsText()).recent.first { it.id == attempt }
                     assertEquals(AiTaskStatus.FAILED, failed.status, mode.name)
                     assertEquals(problem.code, failed.problem)
@@ -268,7 +283,9 @@ class AiThreadTest {
                 threads.settled(thread.id)
                 assertTrue(withContext(Dispatchers.IO) { router.closed.await(10, TimeUnit.SECONDS) }, "Stop closed the stream")
                 val stopped = read<AiThreadPage>(send("GET", "$base/${thread.id}")).messages.last()
-                assertEquals("ai_task_stopped", (stopped.parts.single() as AiPart.Problem).code)
+                // What the model thought before the Stop stays (#215), then why the answer ended.
+                assertEquals(listOf(AiPart.Reasoning::class, AiPart.Problem::class), stopped.parts.map { it::class })
+                assertEquals("ai_task_stopped", (stopped.parts.last() as AiPart.Problem).code)
                 assertEquals(AiTaskStatus.STOPPED, json.decodeFromString<AiTasks>(
                     send("GET", "/app/api/v2/me/ai/tasks").bodyAsText()).recent.first { it.id == second }.status)
 
@@ -280,7 +297,7 @@ class AiThreadTest {
                 streaming(before)
                 assertEquals(HttpStatusCode.OK, send("POST", "/app/api/v2/me/ai/tasks/$third/cancel").status)
                 threads.settled(thread.id)
-                assertEquals("ai_task_stopped", (read<AiThreadPage>(send("GET", "$base/${thread.id}")).messages.last().parts.single() as AiPart.Problem).code)
+                assertEquals("ai_task_stopped", (read<AiThreadPage>(send("GET", "$base/${thread.id}")).messages.last().parts.last() as AiPart.Problem).code)
 
                 // A saved choice that isn't one of the reader's accounts now, such as this server's model from before or an
                 // account they removed, reads as their default account, in the list, the page and the stream.

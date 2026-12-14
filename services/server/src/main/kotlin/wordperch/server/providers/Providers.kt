@@ -157,7 +157,7 @@ internal object ContractTasks {
      * An answer that says nothing, or cites only passages it wasn't given, is [empty].
      */
     suspend fun prose(reader: String, brief: AskBrief, empty: String, unavailable: String, run: suspend (TaskRequest) -> TaskResult,
-                      onText: (String) -> Unit = {}, onReasoning: (String) -> Unit = {}): Prose {
+                      onText: (String) -> Unit = {}, onReasoning: (String, Boolean) -> Unit = { _, _ -> }): Prose {
         val request = TaskRequest(reader, "ask", brief.excerpts, question = brief.question, previous = brief.previous,
             prose = true, onText = onText, onReasoning = onReasoning)
         val draft = draft(empty, unavailable, request, run) as? Draft.Prose ?: throw ReaderFailure(empty)
