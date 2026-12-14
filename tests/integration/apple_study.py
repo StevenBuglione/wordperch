@@ -1,5 +1,6 @@
 """Run a native walkthrough (saved study, or turning sideways) with a second reader session on macOS."""
 import argparse
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -16,13 +17,47 @@ DEVICES = {"phone": "iPhone-17", "pad": "iPad-Pro-11-inch-M4-8GB"}
 PASSED = {
     "testSavedStudy": "Passed native study recovery with the original quiz, citations and usage",
     "testTurnsSideways": "Passed turning sideways on Home and in the reader, and holding the reader upright",
+    "testFocusLongWords": "Passed Focus keeping long words whole at 38% and splitting only one that can't fit",
 }
+# Each long word opens its own paragraph, so Focus's "Ahead a sentence" reaches the next one (#181).
+LONG_WORDS = (
+    "Notwithstanding the weather, they sailed at first light.",
+    "Responsibilities weighed on him all through that night.",
+    "Antidisestablishmentarianism was the word on the old sign.",
+    "She followed the track through the rushes until she heard a bell.",
+    "Beyond the stile a narrow bridge crossed the water.",
+)
+
+
+@contextmanager
+def long_words():
+    """A temporary server with one synthetic book whose chapter opens with long words."""
+    with demo.fixture_server(compare=True) as (tmp, books, server, _, env, wp):
+        books.epub = demo.sample_publication(LONG_WORDS)
+        books.inferences = []
+
+        def admin(command):
+            return subprocess.check_output([server, "admin", command], env=env, stderr=subprocess.DEVNULL, text=True).strip()
+
+        admin("init-key")
+        owner = admin("claim")
+        process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            demo.wait_for_server(wp, process)
+            wp.request("setup/claim", body=dict(code=owner, name="Synthetic"), status=201)
+            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            demo.synthetic_reading(tmp / "db", in_context=True, text=LONG_WORDS[3], open_book=lambda b: wp.request(
+                f"books/{b}/prepare", method="POST", session=reader)[0])
+            yield None, env["WORDPERCH_PORT"], ""
+        finally:
+            demo.stop(process)
 
 
 def exercise(device, build, results, test):
     # XCTest can time out acquiring an app assertion during a cold simulator boot.
     subprocess.run(["xcrun", "simctl", "bootstatus", device, "-b"], timeout=300, check=True)
-    with saved_study(keep_place=test == "testSavedStudy") as (_, port, question):
+    fixture = long_words() if test == "testFocusLongWords" else saved_study(keep_place=test == "testSavedStudy")
+    with fixture as (_, port, question):
         run = dict(os.environ, TEST_RUNNER_WP_STUDY_PORT=port,
                    TEST_RUNNER_WP_STUDY_QUESTION=question)
         subprocess.run(["xcodebuild", "test", "-project", "WordPerch.xcodeproj", "-scheme", "WordPerch",

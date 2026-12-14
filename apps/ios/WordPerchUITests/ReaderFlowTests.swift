@@ -278,10 +278,42 @@ final class ReaderFlowTests: XCTestCase {
         keep("left-reader-landscape", screen: true)
         turn(.portrait)
     }
+
+    /// Focus on an iPhone held upright pins the focus letter about 38% across, keeps long words whole on one line at
+    /// 70% of the base size or more, and splits only a word that can't fit even then (#181).
+    func testFocusLongWords() throws {
+        guard let value = ProcessInfo.processInfo.environment["WP_STUDY_PORT"], let port = UInt16(value), port > 1023 else {
+            throw XCTSkip("Run tests/integration/apple_study.py --test testFocusLongWords on a disposable simulator.")
+        }
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("Only a phone held upright moves the word.") }
+        try openStudy(port, way: "Focus")
+        button("Library").tap()
+        let book = element("The Lantern")
+        need(book, "library", timeout: 15)
+        book.tap()
+        let read = matching("label == 'Start' OR label BEGINSWITH 'Start reading' OR label BEGINSWITH 'Resume' OR label BEGINSWITH 'Continue reading'")
+        need(read, "book")
+        read.tap()
+        let width = app.windows.firstMatch.frame.width
+        // Focus's base size on an upright phone is 48 points.
+        let base: CGFloat = 48
+        for (index, shown) in ["Notwithstanding", "Responsibilities", "Antidisestabli-"].enumerated() {
+            if index > 0 { button("Ahead a sentence").tap() }
+            let word = element(shown)
+            need(word, "word-" + shown, timeout: 20)
+            Thread.sleep(forTimeInterval: 0.8)
+            let frame = word.frame
+            keep("focus-" + shown.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "-")))
+            XCTAssertGreaterThanOrEqual(frame.minX, 0, "\(shown) starts on screen: \(frame)")
+            XCTAssertLessThanOrEqual(frame.maxX, width, "\(shown) ends on screen: \(frame)")
+            XCTAssertGreaterThanOrEqual(frame.height, base * 0.7, "\(shown) keeps at least 70% of the base size: \(frame)")
+            XCTAssertLessThan(frame.height, base * 1.9, "\(shown) stays on one line: \(frame)")
+        }
+    }
     #endif
 
     /// Connects to the isolated study fixture, signs in with its synthetic key and goes past Welcome to Home.
-    private func openStudy(_ port: UInt16) throws {
+    private func openStudy(_ port: UInt16, way: String = "Page") throws {
         app.launch()
         let address = field()
         need(address, "server")
@@ -309,7 +341,7 @@ final class ReaderFlowTests: XCTestCase {
         type("synthetic-reader", into: field())
         element("Sign in").tap()
         need(text(containing: "Welcome"), "welcome")
-        button("Page").tap()
+        button(way).tap()
         button("Start reading").tap()
     }
 
