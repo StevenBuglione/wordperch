@@ -1,5 +1,6 @@
 package wordperch.ui.screens
 
+import io.ktor.http.decodeURLPart
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -836,7 +837,9 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
             }
             "shelf" -> {
                 reset(Route.Home(when (parts[1]) { "author" -> "authors"; "series" -> "series"; "upnext" -> "home"; else -> "library" }))
-                open(Route.Shelf(parts[1], parts[2], parts.getOrElse(3) { "" }.ifEmpty { if (parts[1] == "upnext") "Up next" else "" }))
+                // The ID is percent-encoded, since a library's own IDs may hold ":" or "/".
+                val id = if (parts[1] == "upnext") "" else runCatching { parts[2].decodeURLPart() }.getOrDefault(parts[2])
+                open(Route.Shelf(parts[1], id, parts.getOrElse(3) { "" }.ifEmpty { if (parts[1] == "upnext") "Up next" else "" }))
             }
             // "search:dune" opens Search already asking.
             "search" -> { heard = parts.getOrNull(1); tab("search") }

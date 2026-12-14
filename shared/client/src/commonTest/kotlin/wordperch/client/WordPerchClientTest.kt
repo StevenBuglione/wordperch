@@ -79,6 +79,18 @@ class WordPerchClientTest {
         assertEquals(SaveResult.Moved(Checkpoint("c2.xhtml", 40, 4)), result)
     }
 
+    @Test fun anotherLibrarysIdStaysOneSegmentOfThePath() = runTest {
+        val seen = mutableListOf<String>()
+        val engine = MockEngine { request ->
+            seen += request.url.encodedPath
+            respond("""{"id":"@shelf/item-α10","name":"The Lantern"}""", HttpStatusCode.OK, jsonHeaders)
+        }
+        val client = WordPerchClient("https://x.test", engine = HttpClient(engine))
+        assertEquals("@shelf/item-α10", client.seriesDetail("@shelf/item-α10").id)
+        client.authorDetail("@shelf/7")
+        assertEquals(listOf("/api/v2/series/%40shelf%2Fitem-%CE%B110", "/api/v2/authors/%40shelf%2F7"), seen)
+    }
+
     @Test fun failuresCarryTheServerCode() = runTest {
         val engine = MockEngine { respond("""{"code":"book_not_found"}""", HttpStatusCode.NotFound, jsonHeaders) }
         val error = kotlin.runCatching { WordPerchClient("https://x.test", engine = HttpClient(engine)).book("x") }.exceptionOrNull()

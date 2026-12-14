@@ -160,7 +160,7 @@ class WebRouter(private val model: AppModel, private val server: String) {
                 (section?.takeIf { route.tab == "settings" }?.let { "/" + enc(it.lowercase().replace(' ', '-')) } ?: "")
             is Route.Book -> "#/book/${enc(route.id)}"
             is Route.Reader -> "#/reader/${enc(route.id)}"
-            is Route.Shelf -> "#/shelf/${route.kind}/${route.id}" + if (route.name.isNotEmpty()) "/${enc(route.name)}" else ""
+            is Route.Shelf -> "#/shelf/${route.kind}/${enc(route.id.ifEmpty { "0" })}" + if (route.name.isNotEmpty()) "/${enc(route.name)}" else ""
             is Route.Ask -> "#/ask" + (route.bookId?.let { "/${enc(it)}" } ?: "")
             is Route.Finished -> "#/finished/${enc(route.id)}"
             Route.Setup -> "#/setup"
@@ -233,8 +233,9 @@ class WebRouter(private val model: AppModel, private val server: String) {
                 "reader", "read" -> parts.getOrNull(1)?.let { id -> "reader:$id" + (parts.getOrNull(2)?.let { ":$it" } ?: "") }
                 "shelf" -> {
                     val kind = parts.getOrNull(1)?.takeIf { it in setOf("series", "author", "list", "upnext") }
-                    val id = parts.getOrNull(2)?.toIntOrNull()
-                    if (kind != null && id != null) "shelf:$kind:$id:${parts.getOrElse(3) { "" }}" else null
+                    // A library's ID is any text, another library's holds a slash: it stays encoded inside the spec.
+                    val id = parts.getOrNull(2)?.takeIf { it.isNotEmpty() }
+                    if (kind != null && id != null) "shelf:$kind:${enc(id)}:${parts.getOrElse(3) { "" }}" else null
                 }
                 "ask" -> "ask:${parts.getOrElse(1) { "" }}:${parts.drop(2).joinToString(":")}"
                 else -> null
