@@ -50,6 +50,12 @@ import wordperch.server.library.sectionHrefs
 import wordperch.reader.ReadRange
 import wordperch.server.reading.evidenceText
 import wordperch.server.reading.saveRange
+import wordperch.server.mcp.AgentToolEvent
+import wordperch.server.mcp.BookTools
+import wordperch.server.mcp.Mcp
+import wordperch.server.mcp.TurnBudget
+import wordperch.server.mcp.TurnTokens
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * WordPerch's MCP server (#109) against the official MCP client and raw JSON-RPC, with a stand-in Kavita and synthetic
@@ -436,5 +442,118 @@ class AgentMcpTest {
         assertEquals(HttpStatusCode.MethodNotAllowed, client.delete("/app/mcp") { header(HttpHeaders.Authorization, "Bearer $secret") }.status)
         assertEquals("no-store", rpc(secret, """{"jsonrpc":"2.0","id":8,"method":"tools/list"}""").headers[HttpHeaders.CacheControl])
         assertEquals(HttpStatusCode.PayloadTooLarge, rpc(secret, """{"jsonrpc":"2.0","id":9,"method":"ping","params":{"pad":"${"x".repeat(70_000)}"}}""").status)
+    }
+
+    // ---- A chat turn's tools (#215): one reader, one book, one turn, up to the reader's place ----
+
+    private fun ids(events: List<AgentToolEvent>) = events.map { "${it.tool}:${it.state}" }
+
+    @Test fun aTurnTokenOpensOnlyItsBooksToolsAndNothingPastTheReadersPlace() = scenario { world ->
+        val lantern = agent(token(alice).second).find("The Lantern Road")
+        val events = java.util.Collections.synchronizedList(ArrayList<AgentToolEvent>())
+        // More calls than a real turn, to try every tool in one.
+        val turn = TurnTokens.mint("alice", lantern, "turn-a", TurnBudget(calls = 40, chars = 200_000), onEvent = { events += it })
+        assertTrue(Regex("wpt_[A-Za-z0-9_-]{43}").matches(turn.secret))
+        val agent = agent(turn.secret)
+        assertEquals(Mcp.TURN_TOOLS.map { it.name }, agent.listTools().tools.map { it.name })
+        // None of the reader's own tools: no library, no other book, no changes.
+        assertFailsWith<Exception> { agent.tool("search_library", "query" to "Lantern") }
+        assertFailsWith<Exception> { agent.tool("get_passage", "book_id" to lantern, "section" to 0) }
+        assertFailsWith<Exception> { agent.tool("create_note", "book_id" to lantern, "quote" to "Line 1:", "note" to "x") }
+        // Nothing before the reader has opened it.
+        assertEquals("passage_not_read", agent.tool("list_chapters").refused())
+
+        read(world, alice, "alice", lantern, secondRead = 500)
+        val chapters = agent.tool("list_chapters").data()
+        assertEquals(2, chapters["place"]!!.jsonPrimitive.int)
+        assertEquals(listOf("false", "true"), chapters["read"]!!.jsonArray.map { it.jsonObject["current"]!!.jsonPrimitive.content })
+
+        // A chapter a page at a time; the reader's own chapter stops at their place.
+        val one = agent.tool("get_chapter", "chapter" to 1).data()
+        assertTrue(first.startsWith(one["text"]!!.jsonPrimitive.content))
+        assertEquals(BookTools.CHAPTER_CHARS, one["end"]!!.jsonPrimitive.int)
+        assertEquals("true", one["more"]!!.jsonPrimitive.content)
+        val rest = agent.tool("get_chapter", "book_id" to lantern, "chapter" to 1, "offset" to BookTools.CHAPTER_CHARS).data()
+        assertEquals(first.length, rest["end"]!!.jsonPrimitive.int)
+        val two = agent.tool("get_chapter", "chapter" to 2).data()["text"]!!.jsonPrimitive.content
+        assertTrue(second.startsWith(two) && two.length <= 500, "chapter 2 stops at the reader's place")
+        assertEquals("passage_not_read", agent.tool("get_chapter", "chapter" to 3).refused())
+
+        // Whole words in read text: "Line 2" isn't "Line 20"; a phrase past the place isn't found at all.
+        val line = agent.tool("search_book", "query" to "Line 2").data()
+        assertEquals(1, line["total"]!!.jsonPrimitive.int)
+        assertEquals(1, line["matches"]!!.jsonArray.single().jsonObject["chapter"]!!.jsonPrimitive.int)
+        assertEquals(1, agent.tool("search_book", "query" to "the ferry bell rang 3 times").data()["total"]!!.jsonPrimitive.int)
+        assertEquals(0, agent.tool("search_book", "query" to "the ferry bell rang 40 times").data()["total"]!!.jsonPrimitive.int)
+        // Not as a phrase, but every word in one passage.
+        assertEquals("all words", agent.tool("search_book", "query" to "stones Mara").data()["mode"]!!.jsonPrimitive.content)
+
+        // X-Ray and recap stop at the reader's place too.
+        val jory = agent.tool("xray", "name" to "jory").data()
+        assertEquals(2, jory["firstChapter"]!!.jsonPrimitive.int)
+        assertTrue(jory["total"]!!.jsonPrimitive.int in 1..8, "only the mentions before the reader's place")
+        val recap = agent.tool("recap", "from" to 1).data()
+        val parts = recap["chapters"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(listOf(1, 2), parts.map { it["chapter"]!!.jsonPrimitive.int })
+        assertTrue(parts.all { p -> listOfNotNull(p["opens"], p["leavesOff"]).all { (first + "\n\n" + second.take(500)).contains(it.jsonPrimitive.content) } })
+        assertFalse(parts.toString().contains("Gate 30"))
+        assertEquals("passage_not_read", agent.tool("recap", "from" to 3).refused())
+
+        // Cards: one of the catalog's kinds, as an object.
+        val data = kotlinx.serialization.json.buildJsonObject { put("title", JsonPrimitive("Mara's road")) }
+        agent.tool("render_card", "kind" to "timeline", "data" to data).data()
+        assertEquals("invalid_card", agent.tool("render_card", "kind" to "poster", "data" to data).refused())
+
+        // Another book is refused, whatever the reader can see.
+        assertEquals("book_not_in_turn", agent.tool("list_chapters", "book_id" to "some-other-book").refused())
+
+        // Every call reported as it started and ended, with no book text in what's reported.
+        val calls = events.groupBy { it.callId }
+        assertTrue(calls.values.all { e -> e.first().state == "running" && e.last().state in setOf("done", "failed") && e.size == 2 })
+        val card = events.single { it.tool == "render_card" && it.state == "done" }.card!!
+        assertEquals("timeline", card["kind"]!!.jsonPrimitive.content)
+        assertTrue(events.none { e -> e.summary?.let { "Mara walked" in it || "Jory opened" in it } == true })
+        assertEquals("failed", events.last { it.tool == "get_chapter" }.state)
+        assertTrue(events.filter { it.state == "done" }.all { it.chars > 0 })
+
+        // The turn ends: its token opens nothing, and the reader's own token never opened these tools.
+        TurnTokens.revoke("turn-a")
+        assertEquals(HttpStatusCode.Unauthorized, rpc(turn.secret, """{"jsonrpc":"2.0","id":1,"method":"ping"}""").status)
+        assertFailsWith<Exception> { agent(token(alice).second).tool("get_chapter", "book_id" to lantern, "chapter" to 1) }
+    }
+
+    @Test fun aTurnKeepsToItsBudgetItsReaderAndTheBooksPrivacy() = scenario { world ->
+        val lantern = agent(token(alice).second).find("The Lantern Road")
+        read(world, alice, "alice", lantern, secondRead = 500)
+        val events = java.util.Collections.synchronizedList(ArrayList<AgentToolEvent>())
+        val small = TurnTokens.mint("alice", lantern, "turn-b", TurnBudget(calls = 4, chars = 4000), onEvent = { events += it })
+        val agent = agent(small.secret)
+        // A chapter the turn can't hold comes back as its outline.
+        val outline = agent.tool("get_chapter", "chapter" to 1).data()
+        assertEquals("true", outline["outline"]!!.jsonPrimitive.content)
+        assertTrue(outline.toString().length < 4000)
+        agent.tool("list_chapters").data()
+        agent.tool("xray", "name" to "Mara").data()
+        agent.tool("search_book", "query" to "lantern").data()
+        // The fifth call is over the turn's calls.
+        assertEquals("turn_budget_used", agent.tool("list_chapters").refused())
+        assertEquals("over-budget", events.last().callId)
+        TurnTokens.revoke("turn-b")
+
+        // Bob can't see Alice's book, so a turn minted for him on it gets nothing.
+        assertEquals("book_not_found", agent(TurnTokens.mint("bob", lantern, "turn-c").secret).tool("list_chapters").refused())
+        TurnTokens.revoke("turn-c")
+
+        // A book made private from AI stops a turn already running.
+        val running = agent(TurnTokens.mint("alice", lantern, "turn-d").secret)
+        running.tool("list_chapters").data()
+        world.store.transaction { db ->
+            db.prepareStatement("INSERT INTO ai_book_policy(principal_id,book_id,revision,private) VALUES('alice',?,1,1)").use {
+                it.setString(1, lantern); it.executeUpdate()
+            }
+        }
+        assertEquals("book_private_from_ai", running.tool("get_chapter", "chapter" to 1).refused())
+        assertEquals("book_private_from_ai", running.tool("list_notes").refused())
+        TurnTokens.revoke("turn-d")
     }
 }

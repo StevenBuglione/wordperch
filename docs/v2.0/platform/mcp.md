@@ -37,6 +37,58 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
 - **Writes.** `create_note` adds a note on a read passage. The reader sees it with their own notes, and study can use it. `add_bookmark` bookmarks a read quote or the reader's place. Each change is recorded under the token that made it: tool, book, a one-line summary and the time.
 - **Limits.** All agent calls, including refused ones, share one server-wide limit of 300 a minute. Request bodies are capped at 64 KB. Answers carry `Cache-Control: no-store`. A browser page from another site is refused: its `Origin` must match the server's own host.
 
+## Chat turns (#215)
+
+[#215](https://github.com/StevenBuglione/wordperch/issues/215) answers each chat question as an agent with WordPerch's book tools. The server gives that agent a token of its own for each turn. The agent never sees the reader's `wpa_` tokens or sign-in.
+
+- **Turn tokens.** [`TurnTokens.mint`](../../../services/server/src/main/kotlin/wordperch/server/mcp/TurnTokens.kt) makes a `wpt_` token for one reader, one book and one turn.
+  - It is kept in memory only, as a SHA-256 digest, so a restart ends every turn.
+  - It opens `/mcp` with the turn's tools and nothing else.
+  - `TurnTokens.revoke(turn)` ends it at once. It also stops on its own 30 seconds after the turn's time is up.
+- **Tools.** A turn token lists only these. Each tool works on the turn's book, and a `book_id` for any other book gets `book_not_in_turn`.
+
+  | Tool | Returns |
+  | --- | --- |
+  | `list_chapters` | The chapters reached, with names where the book has them, words read in each, and the book's chapter count |
+  | `get_chapter` | A chapter's read text, 12,000 characters a call, paged with `offset`. When the turn can't hold the page, the chapter's outline instead. |
+  | `search_book` | Where words appear in read text, whole words only: as a phrase, or else passages holding all of them. Each match has its chapter, offset and a snippet. |
+  | `xray` | A person or place as of the reader's place: mentions per chapter, who they appear with, and moments |
+  | `recap` | Material for a recap of a chapter range: how each chapter opens and leaves off, and who is in it. The agent writes the recap. |
+  | `render_card` | A quiz, compare, timeline, character or recap card, as an object of up to 16 KB. The thread checks it against the OpenUI catalog. |
+  | `list_notes` | The reader's notes in the book |
+
+  No turn tool writes. Changes stay behind the reader's **Allow changes** and their own tokens.
+- **The fence, in the tools.** Every call rebuilds the reader's Ask scope through [`Library.turnScope`](../../../services/server/src/main/kotlin/wordperch/server/library/Library.kt). That is the same `askScope` and `confirmedReach` place that Ask, X-Ray and recaps use. So a call:
+  - never returns text past the reader's place;
+  - refuses a chapter past it with `passage_not_read`;
+  - stops as soon as the book is made private from AI, the reader loses the library, or the owner turns AI off.
+
+  Results that carry book text are marked as untrusted.
+- **Budget.** A turn has `TurnBudget(calls = 12, chars = 60_000, seconds = 90)` by default.
+  - Each call counts before anything is read.
+  - What a call sends counts against the characters.
+  - A call past either limit gets `turn_budget_used`.
+  - The seconds and the Stop button belong to the thread (#212), which revokes the token.
+- **Steps.** Each call reports an `AgentToolEvent` to the turn: once as it starts (`running`), and once as it ends (`done` or `failed`). The event carries:
+  - the call id, the tool and its arguments;
+  - a summary with no book text ("3 matches", "4,210 words", or the reason it failed);
+  - how many chapters or matches were sent, and how many characters;
+  - for a card, the card itself.
+
+  The thread turns these into steps. Turn tokens write nothing to the `agent_activity` log, which belongs to the reader's own tokens.
+- **Not yet.** `search_book` is whole-word only: the server has no embedding index for semantic search. Harness wiring for turn tokens (the Claude agent runtime, Codex and OpenCode) comes in its own slice.
+
+`AgentMcpTest` covers each turn tool with synthetic books:
+- what a turn token lists, and the reader's tools it can't call;
+- refusals before the reader opens the book and past their place;
+- whole-word and all-words search;
+- X-Ray and recaps that stop at the place;
+- card kinds, another book, and the steps reported with no book text;
+- revocation;
+- the call budget, and the outline when the characters left are too few;
+- another reader's turn on a book they can't see;
+- a book made private while a turn runs.
+
 ## Alternatives considered
 
 - **The official MCP Kotlin SDK on the server.** `io.modelcontextprotocol:kotlin-sdk-server` is on Maven Central, but it doesn't fit this server:

@@ -5316,6 +5316,31 @@ internal class Library(
     /** Whether the reader keeps [book] private from AI. An agent is AI, so it gets none of that book's text or notes. */
     private fun privateFromAi(db: Connection, principal: String, book: String) = Intelligence.privacy(db, principal, book).private
 
+    /**
+     * What one chat turn's tools (#215) may work from in [book]: the reader's Ask scope, up to their place and never past
+     * it, and how many chapters the book has. Checked on every call, so a book made private from AI, a library the reader
+     * lost or the owner turning AI off stops a turn already running.
+     */
+    suspend fun turnScope(principal: String, book: String): Pair<wordperch.server.assistant.AskScope, Int> {
+        val grant = appGrant(principal)
+        withBook(grant, book) { _, _, _, _ -> }
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                if (!ReaderPermissionStore.read(db, principal).allows(wordperch.server.auth.Permission.INTELLIGENCE))
+                    throw ReaderFailure("permission_denied")
+                if (privateFromAi(db, principal, book)) throw ReaderFailure("book_private_from_ai")
+                val edition = loadEditionSummaries(db, principal, listOf(book))[book]?.editionId ?: throw ReaderFailure("passage_not_read")
+                val scope = wordperch.server.assistant.askScope(db, principal, edition, book, confirmedReach(db, principal, edition).place())
+                val chapters = db.prepareStatement("SELECT COUNT(*) FROM reading_resource WHERE edition_id=? AND length(text)>=?").use {
+                    it.setString(1, edition); it.setInt(2, wordperch.server.display.CHAPTER_MIN_CHARS)
+                    it.executeQuery().use { rows -> rows.next(); rows.getInt(1) }
+                }
+                scope to chapters.coerceAtLeast(1)
+            }
+        }
+    }
+
     /** A book as an agent sees it: what the reader's book page shows, with how far each section has been read. */
     suspend fun agentBook(principal: String, id: String): AgentBook {
         val grant = appGrant(principal)
