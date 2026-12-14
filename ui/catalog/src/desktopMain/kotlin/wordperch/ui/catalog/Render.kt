@@ -1016,6 +1016,17 @@ private fun renderAll(args: Array<String>) {
             }
         }
     }
+    // The selection menu (#211) at the smallest phones and up to the largest text: it never scrolls or cuts a label.
+    for ((frame, size) in listOf("narrow" to Size(320, 693), "small" to Size(375, 667))) {
+        for (scale in listOf(1f, 1.35f, 2f, 3f)) for (shot in shots) {
+            if (shot.key != "reader-select") continue
+            val name = "phone-$frame-${shot.key}-x${(scale * 100).toInt()}"
+            if (only != null && name !in only && "select-fit" !in only) continue
+            if (!mine()) continue
+            val server = serverFor(shot)
+            renderScreen(out, name, size, server, shot, fontScale = scale) { scope -> AppModel(FakePlatform(Device.PHONE, server, shot.key), scope) }
+        }
+    }
     kotlin.system.exitProcess(0)
 }
 
@@ -3504,7 +3515,7 @@ private fun androidx.compose.ui.test.ComposeUiTest.tabScene(key: String, name: S
     settle()
     runOnUiThread { model.tab("notebook") }
     settle()
-    sceneCheck(stack() == listOf(Route.Home("notebook"))) { "$name: Notes should open at its root, not ${stack()}" }
+    sceneCheck(stack() == listOf(Route.Home("notebook"))) { "$name: Notebook should open at its root, not ${stack()}" }
     // Library on the tab bar comes back to the book, and Back to the library where it was scrolled.
     tap("Library")
     sceneCheck(stack() == listOf(Route.Home("library"), book)) { "$name: Library should come back to the book left open, not ${stack()}" }
@@ -3512,8 +3523,8 @@ private fun androidx.compose.ui.test.ComposeUiTest.tabScene(key: String, name: S
     settle()
     sceneCheck(stack() == listOf(Route.Home("library"))) { "$name: Back should return to the library, not ${stack()}" }
     sceneCheck(kotlin.math.abs(offset(page()) - down) < 2f) { "$name: Library should keep its scroll ($down), not ${offset(page())}" }
-    // Notes and back on the tab bar keep the scroll too; Library again on Library goes to the top.
-    tap("Notes")
+    // Notebook and back on the tab bar keep the scroll too; Library again on Library goes to the top.
+    tap("Notebook")
     tap("Library")
     sceneCheck(kotlin.math.abs(offset(page()) - down) < 2f) { "$name: Library should keep its scroll ($down) across tabs, not ${offset(page())}" }
     tap("Library")
