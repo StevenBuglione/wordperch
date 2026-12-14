@@ -131,12 +131,21 @@ internal fun Modifier.slideSelection(count: Int, highlight: (Int?) -> Unit, comm
     }
 }
 
-/** A dragged position is local until release. Pull away from the timeline to cancel. */
+/**
+ * A dragged position is local until release. Pull away from the timeline to cancel. A tap shows the
+ * chapter's and the book's progress instead of jumping, so the line carries no numbers of its own (#73).
+ */
 @Composable
 internal fun TouchTimeline(
     model: AppModel, fraction: Float, ticks: List<Float>, target: SeekTarget?,
-    left: String?, right: String?, onPreview: (Boolean) -> Unit,
+    /** The one label beside the line, if any: the optional chapter progress or a state such as the sleep timer. */
+    label: String?,
+    /** What a screen reader hears for the line: the chapter's share and time left. */
+    spoken: String?,
+    onTap: () -> Unit,
+    onPreview: (Boolean) -> Unit,
 ) {
+    val tap by rememberUpdatedState(onTap)
     val c = wp.colors
     val still = wp.reduceMotion
     var drag by remember { mutableStateOf<Float?>(null) }
@@ -171,8 +180,9 @@ internal fun TouchTimeline(
         if (target != null) {
             stateDescription = target.label(shown)
             setProgress { target.move(it.coerceIn(0f, 1f)); true }
-        }
-    }.then(if (target == null) Modifier else Modifier
+        } else spoken?.let { stateDescription = it }
+        onClick("Show progress") { tap(); true }
+    }.pointerInput(Unit) { detectTapGestures { tap() } }.then(if (target == null) Modifier else Modifier
         .pointerInput(rtl) {
             fun update(p: androidx.compose.ui.geometry.Offset) {
                 cancelled = aborted || p.y < -84.dp.toPx() || p.y > size.height + 64.dp.toPx()
@@ -206,7 +216,6 @@ internal fun TouchTimeline(
                 }
             }
         }
-        .pointerInput(rtl) { detectTapGestures { current?.move(fractionAt(it.x, size.width)) } }
     )) {
         val width = maxWidth
         val emphasis by animateFloatAsState(if (busy && !cancelled) 1f else 0f, if (still) snap() else spring(Motion.RESPONSIVE, Motion.SELECTION))
@@ -229,7 +238,7 @@ internal fun TouchTimeline(
         }
     }
     when {
-        !busy -> PositionLabels(left, right)
+        !busy -> ProgressLabel(label)
         cancelled -> PositionLabels("Original position", "Release to keep")
         else -> PositionLabels("Slide up to cancel", "Release to jump")
     }
@@ -239,7 +248,11 @@ internal fun TouchTimeline(
 @Composable
 internal fun RemoteTimeline(
     model: AppModel, fraction: Float, target: SeekTarget?, main: FocusRequester, rail: FocusRequester, locked: Boolean,
-    left: String?, right: String?, above: FocusRequester, below: FocusRequester, onPreview: (Boolean) -> Unit,
+    /** The one label beside the line, if any: the optional chapter progress, a note or a state such as the sleep timer. */
+    label: String?,
+    /** Whether the line has focus, which shows the chapter's and the book's progress for a moment (#73). */
+    onFocus: (Boolean) -> Unit,
+    above: FocusRequester, below: FocusRequester, onPreview: (Boolean) -> Unit,
 ) {
     val c = wp.colors
     var focused by remember { mutableStateOf(false) }
@@ -254,11 +267,13 @@ internal fun RemoteTimeline(
     val active by rememberUpdatedState(target)
     LaunchedEffect(position) { active?.preview?.invoke(position) }
     DisposableEffect(Unit) { onDispose { active?.preview?.invoke(null) } }
-    val controls = if (target == null) Modifier else Modifier.focusRequester(rail)
+    // Down always reaches the line, to show progress; only a line that can seek takes Left and Right.
+    val controls = Modifier.focusRequester(rail)
         .onFocusChanged { value ->
             if (!value.isFocused) position = null
+            if (value.isFocused != focused) onFocus(value.isFocused)
             focused = value.isFocused
-            onPreview(focused)
+            if (target != null) onPreview(focused)
         }
         .focusProperties {
             up = above
@@ -269,7 +284,7 @@ internal fun RemoteTimeline(
         .onKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
             when (event.key) {
-                Key.DirectionLeft, Key.DirectionRight, Key.MediaRewind, Key.MediaFastForward -> {
+                Key.DirectionLeft, Key.DirectionRight, Key.MediaRewind, Key.MediaFastForward -> if (target == null) false else {
                     val forward = event.key == Key.DirectionRight || event.key == Key.MediaFastForward
                     position = active?.advance(position ?: fraction, if (forward) 1 else -1)
                     true
@@ -282,7 +297,7 @@ internal fun RemoteTimeline(
                 else -> false
             }
         }.focusable(!locked)
-    val height by animateDpAsState(if (focused) 16.dp else 9.dp, if (wp.reduceMotion) snap() else spring(Motion.SETTLE, Motion.SELECTION))
+    val height by animateDpAsState(if (focused && target != null) 16.dp else 9.dp, if (wp.reduceMotion) snap() else spring(Motion.SETTLE, Motion.SELECTION))
     Column(Modifier.fillMaxWidth().semantics {
         contentDescription = "Reading position"
         progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f)
@@ -294,13 +309,14 @@ internal fun RemoteTimeline(
         BoxWithConstraints(Modifier.fillMaxWidth().height(28.dp), contentAlignment = Alignment.CenterStart) {
             val width = maxWidth
             Box(Modifier.fillMaxWidth().height(height).clip(CircleShape).background(c.text1.copy(alpha = 0.23f))) {
-                Box(Modifier.fillMaxWidth(shown).height(height).background(c.text1))
+                // A line that can't seek still shows it has focus: its read part lights up.
+                Box(Modifier.fillMaxWidth(shown).height(height).background(if (focused && target == null) c.primary else c.text1))
             }
-            if (focused) Box(Modifier.offset(x = (width - 30.dp) * shown).size(30.dp)
+            if (focused && target != null) Box(Modifier.offset(x = (width - 30.dp) * shown).size(30.dp)
                 .clip(CircleShape).background(c.primary).border(3.dp, c.canvas, CircleShape))
         }
         Spacer(Modifier.height(8.dp))
-        PositionLabels(if (focused) target?.label?.invoke(shown) else left ?: percent(shown),
-            if (focused) "Select to jump   ·   Back to cancel" else right, tv = true)
+        if (focused && target != null) PositionLabels(target.label(shown), "Select to jump   ·   Back to cancel", tv = true)
+        else ProgressLabel(label, tv = true)
     }
 }

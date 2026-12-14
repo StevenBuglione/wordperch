@@ -120,7 +120,7 @@ WP_LIVE=1 WP_PARITY_ONLY=phone-page-display,phone-page-contents,phone-landscape-
 
 Pull the Display handle or pull down from the top of its list. Scroll a long list back to the beginning first. A short pull settles back, and a deliberate swipe or downward flick closes the panel. The same gesture works on Contents, book and settings sheets, the menu over the player, voice and sleep controls, the Ask panel and the resume row above phone navigation. Dismissing the resume row leaves the tabs accessible. A pull on the playback controls hides them without changing playback. Tap to reveal them again.
 
-A vertical start on the progress line dismisses the controls. A horizontal start owns the seek until release. Swipe vertically on the speed value to adjust speed. The directional remote uses Back, and keyboard users can use Escape. The gesture skips translation when Reduce Motion is enabled.
+A vertical start on the progress line dismisses the controls. A horizontal start owns the seek until release, and a tap shows the chapter's and the book's progress for a moment ([One player](player-consistency.md#progress)). Swipe vertically on the speed value to adjust speed. The directional remote uses Back, and keyboard users can use Escape. The gesture skips translation when Reduce Motion is enabled.
 
 ## Run the Playground
 

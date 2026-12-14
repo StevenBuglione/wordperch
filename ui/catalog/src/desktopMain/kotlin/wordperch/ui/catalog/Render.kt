@@ -210,6 +210,8 @@ private val shots = listOf(
     Shot("word-translate", clicks = listOf("Translate", "Spanish")) { it.tour = "reader:75:word" },
     Shot("reader") { it.tour = "reader:75:page" },
     Shot("reader-controls", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
+    // A tap on the bar's line shows the chapter's and the book's progress, which the bar no longer spells out (#73).
+    Shot("reader-progress", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
     // PDFs in their original layout (#124): a text PDF shown as Original, its Display choice, a zoomed TV page,
     // a scan (pages only), and the choice offered while a text PDF reads as text.
     Shot("reader-pdf-original") { it.platform.store.put("reader.pdfView.75", "original"); it.open(Route.Reader("75", "The Tide Clock")) },
@@ -559,6 +561,8 @@ private val shots = listOf(
 
 /** Scenes that only a touch screen or only a keyboard exercises. */
 private fun skipped(device: Device, frame: String, key: String) = when (key) {
+    // A TV reaches the progress popover with Down to the line; the reader and focus scenes check it there (#73).
+    "reader-progress" -> device == Device.TV
     "talk-text", "talk-denied", "talk-listening" -> device == Device.TV
     // A TV browses shelves but makes and changes them nowhere: no editor, arranging or Add to collection (#135).
     "shelf-smart-edit", "shelf-new-collection", "shelf-arrange", "shelves-arrange", "book-menu-collections" -> device == Device.TV
@@ -606,7 +610,9 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     else -> false
 }
 
-internal class FakePlatform(override val device: Device, private val server: FakeServer, private val preview: String = "") : Platform {
+internal class FakePlatform(override val device: Device, private val server: FakeServer, private val preview: String = "",
+    /** "Show progress in the player" turned on, for the scenes that check the bar's label fits (#73). */
+    private val progressLabel: Boolean = false) : Platform {
     override fun font(id: String, data: ByteArray, weight: Int, italic: Boolean): androidx.compose.ui.text.font.Font =
         androidx.compose.ui.text.platform.Font(id, data, androidx.compose.ui.text.font.FontWeight(weight),
             if (italic) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal)
@@ -699,6 +705,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
     override val store = MemoryStore().also {
         it.put("server", "https://books.example.com")
         it.put("welcomed", "1")
+        if (progressLabel) it.put("appearance.v1", """{"playerProgress":true}""")
         if (preview in largeTextPreviews || preview == "talk-still") it.put("a11y.motion", "on")
         // Books kept on this device (#93): three the reader kept, and the one being read, kept automatically.
         if (preview == "offline-comic") {
@@ -898,11 +905,27 @@ fun main(args: Array<String>) {
             renderScreen(out, name, size, server, shot) { scope -> AppModel(FakePlatform(device, server, shot.key), scope) }
         }
     }
+    // The player at its narrowest (#73): 320 dp wide, upright and on its side, at 1.3× and 2× text, with
+    // "Show progress in the player" off and on. No text on the bar or in its progress popover may wrap or be cut.
+    for ((frame, size) in listOf("narrow" to Size(320, 693), "narrow-landscape" to Size(693, 320))) {
+        for (scale in listOf(1.3f, 2f)) for (label in listOf(false, true)) for (shot in shots) {
+            if (shot.key !in setOf("reader-controls", "reader-progress", "focus-paused", "listen")) continue
+            val name = "phone-$frame-${shot.key}-x${(scale * 100).toInt()}" + if (label) "-label" else ""
+            if (only != null && name !in only && "player-fit" !in only) continue
+            if (!mine()) continue
+            val server = serverFor(shot)
+            renderScreen(out, name, size, server, shot, fontScale = scale, fit = true) { scope ->
+                AppModel(FakePlatform(Device.PHONE, server, shot.key, progressLabel = label), scope)
+            }
+        }
+    }
     kotlin.system.exitProcess(0)
 }
 
 @OptIn(ExperimentalTestApi::class)
-private fun renderScreen(out: File, name: String, size: Size, server: FakeServer, shot: Shot, make: (CoroutineScope) -> AppModel) {
+private fun renderScreen(out: File, name: String, size: Size, server: FakeServer, shot: Shot,
+    /** A text size of its own, and whether every player text must then keep to one whole line (#73). */
+    fontScale: Float? = null, fit: Boolean = false, make: (CoroutineScope) -> AppModel) {
     runDesktopComposeUiTest(size.width, size.height) {
         // The model runs on the composition's scope, so its work advances with the test clock.
         var made: AppModel? = null
@@ -910,8 +933,9 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             val scope = androidx.compose.runtime.rememberCoroutineScope()
             val model = androidx.compose.runtime.remember { make(scope).also { made = it } }
             androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalSafeInsets provides safeArea(size)) {
-                if (shot.key in largeTextPreviews) {
-                    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(1f, 1.35f)) {
+                val scale = fontScale ?: if (shot.key in largeTextPreviews) 1.35f else null
+                if (scale != null) {
+                    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(1f, scale)) {
                         PreviewApp(model)
                     }
                 } else PreviewApp(model)
@@ -1855,6 +1879,19 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         if (shot.key.startsWith("talk-")) talkScene(shot.key, name, model, server)
         if (shot.key.startsWith("note-proposal")) proposalScene(shot.key, name, model, server)
         if (shot.key.startsWith("tab-")) tabScene(shot.key, name, model)
+        // The progress popover goes on its own after 3 s (#73), so the scene opens it just before the capture.
+        if (shot.key == "reader-progress") {
+            onAllNodes(androidx.compose.ui.test.hasContentDescription("Reading position")).onFirst().performClick()
+            repeat(4) {
+                androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                mainClock.advanceTimeBy(100)
+                waitForIdle()
+            }
+            val shown = onAllNodes(androidx.compose.ui.test.hasTestTag("reader-progress")).fetchSemanticsNodes()
+            check(shown.isNotEmpty()) { "$name: a tap on the line should show the chapter's and the book's progress" }
+            val said = shown.flatMap { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().map { t -> t.text } }
+            check(said.any { it.startsWith("Chapter ") } && said.any { it.startsWith("Book ") }) { "$name: the popover should name the chapter and the book, said $said" }
+        }
         if (System.getenv("WP_PARITY_TREE") != null) println(onRoot(useUnmergedTree = true).printToString(6))
         val image = onRoot().captureToImage().toAwtImage()
         ImageIO.write(image, "png", File(out, "$name.png"))
@@ -2533,6 +2570,35 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 check(nested || o.width <= 1f || o.height <= 1f) { "$name: ${label(a)} and ${label(b)} overlap at $o" }
             }
         }
+        // At 320 dp and 1.3× or 2× text, every text on the player bar and in its progress popover keeps to one whole
+        // line inside the screen. Off, the bar spells out no progress; on, only the chapter's, never the book's (#73).
+        if (fit) {
+            val player = androidx.compose.ui.test.hasTestTag("reader-player")
+            check(onAllNodes(player, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) { "$name: the player bar isn't showing" }
+            val texts = onAllNodes(androidx.compose.ui.test.hasAnyAncestor(player) and
+                androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()
+            check(texts.isNotEmpty()) { "$name: no text on the player bar" }
+            val popover = androidx.compose.ui.test.hasTestTag("reader-progress")
+            val inPopover = onAllNodes(androidx.compose.ui.test.hasAnyAncestor(popover), useUnmergedTree = true).fetchSemanticsNodes().map { it.id }.toSet()
+            val said = mutableListOf<String>()
+            for (n in texts) {
+                val layouts = mutableListOf<TextLayoutResult>()
+                n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+                val layout = layouts.firstOrNull() ?: continue
+                val text = layout.layoutInput.text.text
+                if (text.isBlank()) continue
+                if (n.id !in inPopover) said += text
+                check(layout.lineCount == 1 && !layout.hasVisualOverflow) { "$name: \"$text\" wraps or is cut short (${layout.lineCount} lines)" }
+                val b = n.boundsInRoot
+                check(b.width >= n.size.width - 1 && b.left >= -0.5f && b.right <= size.width + 0.5f && b.top >= -0.5f && b.bottom <= size.height + 0.5f) {
+                    "$name: \"$text\" at $b is clipped or off the screen"
+                }
+            }
+            val figures = said.filter { '%' in it }
+            check(figures.none { it.startsWith("Book") }) { "$name: the bar shows the book's progress: $figures" }
+            if (name.endsWith("-label")) check(figures.size == 1) { "$name: the bar should show the chapter's progress once, showed $figures" }
+            else check(figures.isEmpty()) { "$name: with the setting off the bar is the line alone, but it shows $figures" }
+        }
         // The remote maps the same actions in every mode (#73): Down brings the bar, and the bar takes no Back.
         if (model.isTv && shot.key in setOf("reader", "focus")) {
             onRoot().performKeyInput { pressKey(Key.DirectionDown) }
@@ -2540,6 +2606,18 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             waitForIdle()
             check(onAllNodes(androidx.compose.ui.test.hasContentDescription("Display") or androidx.compose.ui.test.hasText("Display"))
                 .fetchSemanticsNodes().isNotEmpty()) { "$name: Down should bring the bar" }
+            check(onAllNodes(androidx.compose.ui.test.hasText("%", substring = true)).fetchSemanticsNodes().none {
+                it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().any { t -> t.text.startsWith("Book ") }
+            }) { "$name: the bar should leave the book's progress to the popover and Contents" }
+            // To the line from where focus starts (Page's actions are below it, Focus's Play above) shows the popover.
+            val (to, from) = if (shot.key == "reader") Key.DirectionUp to Key.DirectionDown else Key.DirectionDown to Key.DirectionUp
+            onRoot().performKeyInput { pressKey(to) }
+            repeat(4) { mainClock.advanceTimeBy(100); waitForIdle() }
+            check(onAllNodes(androidx.compose.ui.test.hasTestTag("reader-progress")).fetchSemanticsNodes().isNotEmpty()) {
+                "$name: moving to the line should show the chapter's and the book's progress"
+            }
+            onRoot().performKeyInput { pressKey(from) }
+            repeat(4) { mainClock.advanceTimeBy(100); waitForIdle() }
         }
         if (shot.key in setOf("focus", "focus-paused", "listen", "reader", "reader-controls")) {
             runOnUiThread {

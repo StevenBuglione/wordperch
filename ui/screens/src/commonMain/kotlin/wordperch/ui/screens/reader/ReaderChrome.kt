@@ -2,6 +2,10 @@ package wordperch.ui.screens.reader
 
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.foundation.border
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.AnimatedContent
@@ -163,6 +167,7 @@ internal fun ReaderControlLayer(
     onMode: (ReadMode) -> Unit,
     fraction: Float,
     ticks: List<Float>,
+    /** The chapter's share and time left, then the book's: in the popover a tap on the line opens, never on the bar (#73). */
     leftLabel: String?,
     rightLabel: String?,
     target: SeekTarget?,
@@ -184,15 +189,21 @@ internal fun ReaderControlLayer(
     dim: Boolean = true,
     /** How much of the screen's foot the bar covers, in pixels, so the page can step its own controls aside. */
     onCover: (Float) -> Unit = {},
+    /** "42% · 6 min": the chapter only, beside the line when "Show progress in the player" is on. */
+    brief: String? = null,
+    /** A state the bar always shows beside the line, such as the sleep timer. */
+    status: String? = null,
 ) {
     val c = wp.colors
     var menu by remember { mutableStateOf<String?>(null) }
+    var progress by remember { mutableStateOf(false) }
+    LaunchedEffect(progress) { if (progress) { kotlinx.coroutines.delay(PROGRESS_SHOWN); progress = false } }
     var seeking by remember { mutableStateOf(false) }
     val layers = playerLayers(seeking)
     val still = wp.reduceMotion
     val density = androidx.compose.ui.platform.LocalDensity.current
     var depth by remember { mutableStateOf(0) }
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize().testTag("reader-player")) {
         val style = model.style.value
         val short = maxHeight < 510.dp
         val compact = maxWidth < 660.dp
@@ -245,7 +256,7 @@ internal fun ReaderControlLayer(
         }
         val lowerTransport = stacked && !short
         Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = margin).padding(bottom = bottom)
-            .fillMaxWidth().onSizeChanged { depth = it.height }.pullToDismiss(onHide).pointerInput(Unit) { detectTapGestures { } },
+            .fillMaxWidth().onSizeChanged { depth = it.height }.pullToDismiss(onHide).pointerInput(Unit) { detectTapGestures { progress = false } },
             horizontalAlignment = Alignment.CenterHorizontally) {
             if (style.sentence && context != null && height >= (if (stacked) 740.dp else 620.dp)) {
                 WpText(context, if (compact) 17f else 21f, c.text2,
@@ -258,28 +269,34 @@ internal fun ReaderControlLayer(
                     .background(c.raised, CircleShape))
             }
             note?.let { WpText(it, 15f, c.text2, layers.bottom.fillMaxWidth().padding(bottom = 12.dp), maxLines = 2, lineHeight = 1.35f) }
-            Row(layers.bottom.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            if (transport != null && !lowerTransport) Row(layers.bottom.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (slim) 6.dp else 12.dp)) {
                 heading(Modifier.weight(1f))
-                if (transport != null && !lowerTransport) {
-                    TransportRow(transport, small = slim || width < 820.dp)
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { tools() }
-                } else {
+                TransportRow(transport, small = slim || width < 820.dp)
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { tools() }
+            } else HeadingOrStack(layers.bottom.fillMaxWidth(), if (slim) 6.dp else 12.dp, { heading(Modifier) }) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (slim) 6.dp else 12.dp)) {
                     if (inlinePending) pendingAction?.let { ActionPill(it, Modifier) }
                     if (!lowerTransport) actions.forEach { ActionPill(it, Modifier) }
                     tools()
                 }
             }
             Column(layers.timeline) {
-                TouchTimeline(model, fraction, ticks, target, leftLabel, rightLabel) { seeking = it }
+                TouchTimeline(model, fraction, ticks, target, status ?: if (style.playerProgress) brief ?: percent(fraction) else null,
+                    leftLabel, { progress = !progress }) { seeking = it; if (it) progress = false }
             }
             if (lowerTransport) {
-                Row(layers.bottom.fillMaxWidth().padding(top = if (slim) 6.dp else 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+                Column(layers.bottom.fillMaxWidth().padding(top = if (slim) 6.dp else 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (transport != null) TransportRow(transport, small = slim)
-                    actions.forEach { ActionPill(it, Modifier.weight(1f)) }
+                    if (actions.isNotEmpty()) ShareOrStack(10.dp) { actions.forEach { ActionPill(it, Modifier) } }
                 }
             }
+        }
+        AnimatedVisibility(progress && menu == null, Modifier.align(Alignment.BottomStart)
+            .padding(start = margin, end = margin, bottom = with(density) { depth.toDp() } + bottom + 10.dp),
+            enter = fadeIn(tween(if (still) Motion.MICRO else Motion.QUICK)), exit = fadeOut(tween(if (still) Motion.MICRO else Motion.EXIT))) {
+            ProgressPopover(leftLabel, rightLabel, side = short) { progress = false }
         }
         if (menu != null) Box(Modifier.fillMaxSize().background(c.canvas.copy(alpha = 0.42f))
             .pointerInput(Unit) { detectTapGestures { menu = null } })
@@ -335,6 +352,65 @@ private fun PlayerLight(model: AppModel) {
 
 @Composable
 internal fun PositionLabels(left: String?, right: String?, tv: Boolean = false) {
+    if (left == null && right == null) return
+    PositionRow(left, right, tv)
+}
+
+/** How long the progress popover stays before it goes on its own. */
+internal const val PROGRESS_SHOWN = 3_000L
+
+/** One short label at the line's end: the optional chapter progress, or a state such as the sleep timer. */
+@Composable
+internal fun ProgressLabel(text: String?, tv: Boolean = false) {
+    if (text == null) return
+    PositionRow(null, text, tv)
+}
+
+/**
+ * The chapter's and the book's share and time left, which the bar no longer spells out (#73):
+ * "Chapter 42%" over "6 min left", then "Book 31%" over "4 h 10 m left". Each part keeps to one short line.
+ */
+@Composable
+internal fun ProgressPopover(
+    chapter: String?, book: String?, modifier: Modifier = Modifier, tv: Boolean = false,
+    /** Chapter and book side by side, for a screen too short to stack them above the bar, such as a phone on its side. */
+    side: Boolean = false,
+    onDismiss: () -> Unit = {},
+) {
+    val lines = listOfNotNull(chapter, book)
+    if (lines.isEmpty()) return
+    val c = wp.colors
+    val shape = RoundedCornerShape(if (tv) 24.dp else 16.dp)
+    val frame = modifier.testTag("reader-progress").clip(shape).background(c.popover.compositeOver(c.raised)).border(1.dp, c.popoverEdge, shape)
+        .pointerInput(Unit) { detectTapGestures { onDismiss() } }
+        .semantics(mergeDescendants = true) { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
+        .padding(horizontal = if (tv) 28.dp else 16.dp, vertical = if (tv) 22.dp else 12.dp)
+    val parts: @Composable () -> Unit = {
+        for (line in lines) {
+            val part = line.split(" · ", limit = 2)
+            Column(verticalArrangement = Arrangement.spacedBy(if (tv) 4.dp else 2.dp)) {
+                WpText(part[0], if (tv) 26f else 15f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                part.getOrNull(1)?.let { WpText(if (it.endsWith(" left")) it else "$it left", if (tv) 22f else 13f, c.text2, maxLines = 1) }
+            }
+        }
+    }
+    if (side) Row(frame, horizontalArrangement = Arrangement.spacedBy(24.dp)) { parts() }
+    else Column(frame, verticalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 10.dp)) { parts() }
+}
+
+/** The head of Contents: "Chapter 42% · 6 min left" over "Book 31% · 4 h 10 m" (#73). */
+@Composable
+internal fun ProgressSummary(chapter: String, book: String, tv: Boolean = false) {
+    val c = wp.colors
+    Column(Modifier.fillMaxWidth().testTag("contents-progress").semantics(mergeDescendants = true) { },
+        verticalArrangement = Arrangement.spacedBy(if (tv) 6.dp else 2.dp)) {
+        WpText(chapter, if (tv) 24f else 15f, c.text1, weight = FontWeight.Medium, maxLines = 2)
+        WpText(book, if (tv) 21f else 13f, c.text2, maxLines = 2)
+    }
+}
+
+@Composable
+private fun PositionRow(left: String?, right: String?, tv: Boolean) {
     if (left == null && right == null) return
     val c = wp.colors
     val size = if (tv) 25f else if (wp.isPhone) 13f else 15f
@@ -448,6 +524,60 @@ private fun RoundButton(icon: WpIcon, label: String, size: Int, primary: Boolean
     }
 }
 
+/**
+ * The chapter and title beside the bar's tools while the title fits whole there; otherwise the tools take the
+ * row below, at its end, so large text never breaks or cuts the title (#73).
+ */
+@Composable
+private fun HeadingOrStack(modifier: Modifier, gap: Dp, heading: @Composable () -> Unit, trailing: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(listOf(heading, trailing), modifier) { (head, tail), constraints ->
+        val space = gap.roundToPx()
+        val width = constraints.maxWidth
+        val tools = tail.map { it.measure(androidx.compose.ui.unit.Constraints(maxWidth = width)) }
+        val toolWidth = tools.maxOfOrNull { it.width } ?: 0
+        val toolHeight = tools.maxOfOrNull { it.height } ?: 0
+        val natural = head.maxOfOrNull { it.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity) } ?: 0
+        val beside = natural + space + toolWidth <= width
+        val titles = head.map { it.measure(androidx.compose.ui.unit.Constraints.fixedWidth(if (beside) width - toolWidth - space else width)) }
+        val titleHeight = titles.maxOfOrNull { it.height } ?: 0
+        val height = if (beside) maxOf(titleHeight, toolHeight) else titleHeight + space + toolHeight
+        layout(width, height) {
+            if (beside) {
+                titles.forEach { it.place(0, (height - it.height) / 2) }
+                tools.forEach { it.place(width - it.width, (height - it.height) / 2) }
+            } else {
+                titles.forEach { it.place(0, 0) }
+                tools.forEach { it.place(width - it.width, titleHeight + space) }
+            }
+        }
+    }
+}
+
+/**
+ * Equal shares of one row while every label fits whole at that width; otherwise a full row each, as at large
+ * text on a narrow phone (#73). Each child keeps its own height.
+ */
+@Composable
+private fun ShareOrStack(gap: Dp, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, Modifier.fillMaxWidth()) { measurables, constraints ->
+        val space = gap.roundToPx()
+        val width = constraints.maxWidth
+        val count = measurables.size.coerceAtLeast(1)
+        val share = (width - space * (count - 1)) / count
+        val shared = measurables.all { it.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity) <= share }
+        val placed = measurables.map { it.measure(androidx.compose.ui.unit.Constraints.fixedWidth(if (shared) share else width)) }
+        val height = if (shared) placed.maxOf { it.height } else placed.sumOf { it.height } + space * (placed.size - 1)
+        layout(width, height) {
+            var x = 0
+            var y = 0
+            for (p in placed) {
+                p.place(x, y)
+                if (shared) x += p.width + space else y += p.height + space
+            }
+        }
+    }
+}
+
 @Composable
 private fun ActionPill(a: PageAction, modifier: Modifier) {
     val c = wp.colors
@@ -537,9 +667,18 @@ internal fun RemotePlayer(
     onTransportFocus: (Boolean) -> Unit = {},
     /** The action that takes focus first, such as the one a closed panel was opened from. */
     focusAction: String? = null,
+    /** "42% · 6 min": the chapter only, beside the line when "Show progress in the player" is on (#73). */
+    brief: String? = null,
+    /** A state the bar always shows beside the line, such as the sleep timer. */
+    status: String? = null,
 ) {
     val c = wp.colors
     val main = remember { FocusRequester() }
+    // Down to the line shows the chapter's and the book's progress for a moment (#73).
+    var progressShown by remember { mutableStateOf(false) }
+    LaunchedEffect(progressShown) { if (progressShown) { kotlinx.coroutines.delay(PROGRESS_SHOWN); progressShown = false } }
+    var depth by remember { mutableStateOf(0) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
     val gear = remember { FocusRequester() }
     val options = remember { FocusRequester() }
     val lastAction = remember { FocusRequester() }
@@ -565,11 +704,16 @@ internal fun RemotePlayer(
         if (model.style.value.ambient) PlayerLight(model)
         Box(Modifier.fillMaxSize().padding(horizontal = 92.dp, vertical = 60.dp)) {
             val compact = model.style.value.compactPlayer
-            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            AnimatedVisibility(progressShown && menu == null, Modifier.align(Alignment.BottomStart)
+                .padding(bottom = with(density) { depth.toDp() } + 24.dp),
+                enter = fadeIn(tween(if (still) Motion.MICRO else Motion.QUICK)), exit = fadeOut(tween(if (still) Motion.MICRO else Motion.EXIT))) {
+                ProgressPopover(left, right, tv = true)
+            }
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { depth = it.height }) {
                 // Title to the left, remote actions to the right, track below. Only focus gets a bright fill.
                 val row = Modifier.focusProperties {
                     up = FocusRequester.Cancel
-                    down = if (target != null) rail else if (transport == null) lastAction else switch
+                    down = rail
                 }
                 Row(layers.bottom.fillMaxWidth().focusGroup(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(if (compact) 14.dp else 20.dp)) {
@@ -602,14 +746,15 @@ internal fun RemotePlayer(
                 }
                 Spacer(Modifier.height(if (compact) 10.dp else 20.dp))
                 Box(layers.timeline) {
-                    RemoteTimeline(model, progress, target, main, rail, locked, left, note ?: right,
-                        above = if (transport != null) main else gear, below = if (transport != null) switch else main) { seeking = it }
+                    RemoteTimeline(model, progress, target, main, rail, locked,
+                        note ?: status ?: if (model.style.value.playerProgress) brief ?: percent(progress) else null,
+                        { progressShown = it }, above = if (transport != null) main else gear, below = if (transport != null) switch else main) { seeking = it }
                 }
                 Spacer(Modifier.height(if (compact) 12.dp else 24.dp))
                 Row(layers.top.fillMaxWidth().focusGroup(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     val lower = Modifier.focusProperties {
-                        up = if (target != null) rail else if (transport != null) main else gear
+                        up = rail
                     }
                     for (m in ReadMode.entries) {
                         RemoteKey(m.label, null, lower.then(if (m == mode) Modifier.focusRequester(switch) else Modifier),

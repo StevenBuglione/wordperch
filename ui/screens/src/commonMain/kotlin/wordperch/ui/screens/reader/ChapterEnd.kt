@@ -64,17 +64,27 @@ internal fun duration(minutes: Int): String = when {
     else -> "${minutes / 60} h ${minutes % 60} m"
 }
 
-/** The left of the progress line: the share of the chapter read and the time left in it. */
+/** The chapter's share read and the time left in it, as the progress popover and Contents say it (#73). */
 internal fun chapterLine(fraction: Float, minutesLeft: Int?): String {
-    val share = "${(fraction.coerceIn(0f, 1f) * 100).toInt()}%"
+    val share = "Chapter ${(fraction.coerceIn(0f, 1f) * 100).toInt()}%"
     return when {
         minutesLeft == null -> share
-        minutesLeft < 1 -> "$share · Under a minute left in chapter"
-        else -> "$share · $minutesLeft min left in chapter"
+        minutesLeft < 1 -> "$share · Under a minute left"
+        else -> "$share · $minutesLeft min left"
     }
 }
 
-/** The right of the progress line: the share of the book and the time left in it. */
+/** The player's optional label, "42% · 6 min": the chapter only, short enough never to crowd the bar (#73). */
+internal fun chapterBrief(fraction: Float, minutesLeft: Int?): String {
+    val share = "${(fraction.coerceIn(0f, 1f) * 100).toInt()}%"
+    return when {
+        minutesLeft == null -> share
+        minutesLeft < 1 -> "$share · <1 min"
+        else -> "$share · $minutesLeft min"
+    }
+}
+
+/** The book's share read and the time left in it. */
 internal fun bookLine(fraction: Float, minutesLeft: Int?): String =
     "Book ${(fraction.coerceIn(0f, 1f) * 100).toInt()}%" + (minutesLeft?.takeIf { it > 0 }?.let { " · " + duration(it) } ?: "")
 

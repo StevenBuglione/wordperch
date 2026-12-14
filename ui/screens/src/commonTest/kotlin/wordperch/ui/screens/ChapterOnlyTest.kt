@@ -4,6 +4,7 @@ import wordperch.client.BlockDescriptor
 import wordperch.ui.screens.reader.bookLine
 import wordperch.ui.screens.reader.chapterEndLabel
 import wordperch.ui.screens.reader.chapterFraction
+import wordperch.ui.screens.reader.chapterBrief
 import wordperch.ui.screens.reader.chapterLine
 import wordperch.ui.screens.reader.chapterRange
 import wordperch.ui.screens.reader.seekInChapter
@@ -51,8 +52,12 @@ class ChapterOnlyTest {
 
     @Test
     fun theProgressLineReadsTheSameInEveryMode() {
-        assertEquals("34% · 12 min left in chapter", chapterLine(0.345f, 12))
-        assertEquals("98% · Under a minute left in chapter", chapterLine(0.98f, 0))
+        // The popover and Contents name the chapter; the bar's optional label keeps to "34% · 12 min" (#73).
+        assertEquals("Chapter 34% · 12 min left", chapterLine(0.345f, 12))
+        assertEquals("Chapter 98% · Under a minute left", chapterLine(0.98f, 0))
+        assertEquals("Chapter 34%", chapterLine(0.345f, null))
+        assertEquals("34% · 12 min", chapterBrief(0.345f, 12))
+        assertEquals("98% · <1 min", chapterBrief(0.98f, 0))
         assertEquals("Book 21% · 6 h 40 m", bookLine(0.215f, 400))
         assertEquals("Book 21% · 45 min", bookLine(0.215f, 45))
         assertEquals("End of Chapter 7 · The Banquet", chapterEndLabel(7, "The Banquet"))

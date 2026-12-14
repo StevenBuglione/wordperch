@@ -16,6 +16,8 @@ internal data class Appearance(
     val ask: Boolean = true,
     val libraryTabs: Boolean = true,
     val compactPlayer: Boolean = false,
+    /** The chapter's share and time left as a short label on the player bar. Off: the bar is the line alone (#73). */
+    val playerProgress: Boolean = false,
     val playerArt: Boolean = false,
     val sentence: Boolean = false,
     val ambient: Boolean = true,

@@ -306,6 +306,11 @@ fun SettingsScreen(model: AppModel) {
                     ui.pick = Pick("Reading speed", wordperch.ui.screens.reader.ReadingSpeed.choices.map { "$it" to "$it words a minute" },
                         "${model.readingSpeed}") { model.readingSpeed(it.toInt()) }
                 }, "How fast you usually read. Time left in Page, Home, the book page and Contents follows it.")
+                // The bar is the line alone by default; its numbers are a tap away and in Contents (#73).
+                Option("Show progress in the player", Trailing.Toggle(model.style.value.playerProgress) {
+                    model.style.apply(model.style.value.copy(playerProgress = it))
+                }, if (wp.isTv) "Adds the chapter's share and time left beside the progress line. Press down to it for the chapter and the book."
+                    else "Adds the chapter's share and time left beside the progress line. Tap the line for the chapter and the book.")
                 if (!wp.isTv) {
                     var way by remember { mutableStateOf(ReadingWay.of(model)) }
                     Option("How you like to read", Trailing.None, "Page opens for reading. Focus and Listen wait for Play.") {

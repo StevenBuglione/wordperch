@@ -233,6 +233,7 @@ internal fun ListenPlayer(
         at = sampleAt ?: p, word = sample ?: word.takeIf { model.followVoice }, playing = playing, scanning = scanning,
         fraction = done.toFloat() / total, elapsed = clock(done / wpm),
         left = chapterLine(done.toFloat() / total, ((total - done) / wpm).toInt()), book = bookLabel,
+        brief = chapterBrief(done.toFloat() / total, ((total - done) / wpm).toInt()),
         rate = rate, sleep = sleep, ended = ended,
         voiceName = speaker?.let { sp -> voice?.let { v -> sp.voices.firstOrNull { it.id == v }?.name } } ?: "your device's voice",
         canSpeak = speaker != null && !speaker.unavailable,
@@ -334,7 +335,7 @@ internal fun ListenPlayer(
 private class ListenState(
     val sentenceAt: Int, val title: String, val chapter: String?, val paras: List<String>, val at: Int, val word: IntRange?, val playing: Boolean,
     val fraction: Float, val elapsed: String, val left: String, val book: String, val rate: Float, val sleep: Int, val ended: Boolean,
-    val voiceName: String, val canSpeak: Boolean, val scanning: Boolean,
+    val voiceName: String, val canSpeak: Boolean, val scanning: Boolean, val brief: String,
 )
 
 private class ListenControls(
@@ -449,8 +450,8 @@ private fun TouchListen(model: AppModel, st: ListenState, ctl: ListenControls) {
             androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalGlass provides glass) {
                 ReaderControlLayer(model, ReadMode.LISTEN, st.title, st.chapter, onBack = { model.back() }, onHide = { hidden = true; visible = false },
                     onMode = { m -> when (m) { ReadMode.FOCUS -> ctl.focus?.invoke(); ReadMode.PAGE -> ctl.close(); ReadMode.LISTEN -> Unit } },
-                    fraction = st.fraction, ticks = emptyList(), leftLabel = st.left, rightLabel = if (st.sleep != 0) sleepLabel(st.sleep) else st.book,
-                    target = ctl.target,
+                    fraction = st.fraction, ticks = emptyList(), leftLabel = st.left, rightLabel = st.book,
+                    brief = st.brief, status = if (st.sleep != 0) sleepLabel(st.sleep) else null, target = ctl.target,
                     display = ctl.display, more = listenMenu(st, ctl),
                     transport = Transport(st.playing, ctl.toggle, ctl.back, ctl.ahead),
                     pace = PaceSteps(listenRates.map(::rateLabel), listenRates.indexOf(st.rate).coerceAtLeast(0)) { ctl.setRate(listenRates[it]) },
@@ -521,9 +522,10 @@ private fun TvListen(model: AppModel, st: ListenState, ctl: ListenControls) {
             androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalGlass provides glass) {
                 RemotePlayer(model, ReadMode.LISTEN, st.title, st.chapter,
                     { when (it) { ReadMode.PAGE -> ctl.close(); ReadMode.FOCUS -> ctl.focus?.invoke(); ReadMode.LISTEN -> Unit } },
-                    st.fraction, st.left, if (st.sleep != 0) sleepLabel(st.sleep) else st.book, ctl.display,
+                    st.fraction, st.left, st.book, ctl.display,
                     Transport(st.playing, ctl.toggle, ctl.back, ctl.ahead), rateLabel(st.rate), ctl.speed,
-                    more = listenMenu(st, ctl), target = ctl.target, onTransportFocus = { transportFocused = it })
+                    more = listenMenu(st, ctl), target = ctl.target, onTransportFocus = { transportFocused = it },
+                    brief = st.brief, status = if (st.sleep != 0) sleepLabel(st.sleep) else null)
             }
         }
     }

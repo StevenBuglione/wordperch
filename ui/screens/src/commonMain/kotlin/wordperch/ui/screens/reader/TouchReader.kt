@@ -1063,6 +1063,8 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     var removed by remember(book) { mutableStateOf<ReaderBookmark?>(null) }
     var removing by remember(book) { mutableStateOf(false) }
     val contents: @Composable ColumnScope.() -> Unit = {
+        // The player bar is the line alone; the chapter's and the book's numbers live here (#73).
+        ProgressSummary(chapterLine(chapterShare, place.minutesLeft), bookLine(place.fraction, place.bookMinutesLeft))
         removed?.let { b ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 WpText("Bookmark removed", 15f, wp.colors.text2, Modifier.weight(1f))
@@ -1210,6 +1212,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                 },
                 fraction = chapterShare, ticks = emptyList(),
                 leftLabel = chapterLine(chapterShare, place.minutesLeft), rightLabel = bookLine(place.fraction, place.bookMinutesLeft),
+                brief = chapterBrief(chapterShare, place.minutesLeft),
                 // The scrubber covers this chapter only; another chapter opens from Contents or the end-of-chapter step.
                 target = SeekTarget(
                     label = { f -> percent(f) + " of " + (chapterLabel ?: "this section") },
@@ -1237,7 +1240,8 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                     }
                 })
         } else {
-            QuietFooter(place, chapterShare, Modifier.align(Alignment.BottomCenter))
+            QuietFooter(chapterShare, if (model.style.value.playerProgress) chapterBrief(chapterShare, place.minutesLeft) else null,
+                Modifier.align(Alignment.BottomCenter))
         }
 
         if (!controls && sheet == null) returnTo?.let { (back, offset) ->
@@ -1435,9 +1439,12 @@ private fun Track(fraction: Float, modifier: Modifier = Modifier) {
     }
 }
 
-/** While reading: one thin line for the place in the chapter, and under it the chapter's share and time left, and the book's. */
+/**
+ * While reading: one thin line for the place in the chapter. Its numbers are in Contents and a tap on the
+ * player's line away; "Show progress in the player" adds the chapter's beside it (#73).
+ */
 @Composable
-private fun QuietFooter(place: Place, chapterShare: Float, modifier: Modifier) {
+private fun QuietFooter(chapterShare: Float, label: String?, modifier: Modifier) {
     val c = wp.colors
     val phone = wp.isPhone
     Column(
@@ -1446,10 +1453,8 @@ private fun QuietFooter(place: Place, chapterShare: Float, modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Track(chapterShare)
-        Row(Modifier.fillMaxWidth()) {
-            WpText(chapterLine(chapterShare, place.minutesLeft), 13f, c.text4, maxLines = 1)
-            Spacer(Modifier.weight(1f))
-            WpText(bookLine(place.fraction, place.bookMinutesLeft), 13f, c.text4, maxLines = 1)
+        if (label != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            WpText(label, 13f, c.text4, maxLines = 1)
         }
     }
 }
@@ -1932,7 +1937,7 @@ private fun FocusReader(
                 ReaderControlLayer(model, ReadMode.FOCUS, book, chapter?.let { "Chapter $it" }, onBack = { model.back() },
                     onMode = { m -> if (m != ReadMode.FOCUS) onMode(m) },
                     fraction = shown, ticks = emptyList(), leftLabel = chapterLine(shown, minutes),
-                    rightLabel = bookAt(at, block.start + (line?.start(n) ?: 0)),
+                    rightLabel = bookAt(at, block.start + (line?.start(n) ?: 0)), brief = chapterBrief(shown, minutes),
                     target = SeekTarget(
                         label = { f -> percent(f) + " of " + (chapter?.let { "Chapter $it" } ?: "this section") },
                         move = { f -> axis.locate(f)?.let { (i, delta) -> jump(range.first + i, blocks[range.first + i].start + delta) } },

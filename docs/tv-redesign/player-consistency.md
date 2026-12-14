@@ -13,7 +13,7 @@ Page, Focus and Listen draw the same bar, `ReaderControlLayer` on touch and `Rem
 | Top left | **Back** | Remote Back |
 | Top centre | **Page · Focus · Listen** | The mode row under the timeline |
 | Top right | **More** | **More** |
-| Bottom | Chapter and book, the chapter's timeline | The same |
+| Bottom | Chapter and book, then the chapter's progress line, with no figures beside it | The same |
 | Bottom centre | Back a sentence · **Play/Pause** · Ahead a sentence (Focus and Listen) | The same |
 | Bottom right | Pace (Focus and Listen), then **Display** | Pace, More, then **Display** |
 
@@ -26,6 +26,18 @@ Display holds how the text looks, and More holds how the mode reads. Each mode f
 | Listen | Theme | Voice, speed, sleep timer |
 
 Before this change, Focus and Listen ended their top row in **Settings**. That one menu mixed both kinds of option, and Page offered Display and More instead. Settings is gone from the player. The render check fails if it comes back.
+
+## Progress
+
+On a phone, the bar's two progress labels, the chapter's and the book's, didn't fit, and the owner asked for them to go (December 14, 2026). The bar now shows the chapter's line alone at every size, and the figures moved:
+
+- **A tap on the line**, or Down to it with a remote, shows a small popover for 3 seconds: "Chapter 42%" over "6 min left", and "Book 31%" over "4 h 10 m left". It goes sooner on a tap. A drag along the line still seeks; a tap no longer jumps.
+- **Contents** opens with the same two lines, "Chapter 42% · 6 min left" and "Book 31% · 4 h 10 m", on touch and TV.
+- **Settings → Reading → Show progress in the player**, off by default, adds one short label at the line's end: "42% · 6 min", the chapter only. The book's figures never go on the bar. Page's footer while reading follows the same setting.
+- **Listen's sleep timer** keeps its label at the line's end while it runs, as a state rather than progress.
+- **Large text:** where the title would break or be cut beside the bar's tools, the tools take the row below it. Page's Contents and Ask share a row only while both labels fit whole. On a phone on its side, the popover sets the chapter and the book side by side.
+
+Times follow the reader's own words a minute, as #181 set. Progress still covers only the current chapter, and finishing a chapter still asks before it records anything.
 
 ## Leaving
 
@@ -77,6 +89,8 @@ Before this change, Down turned the page in Page, slowed the pace in Focus, and 
 - **Motion record** (`:ui:catalog:renderMotion`), at each size, with and without Reduce Motion:
   - switching into Focus and Listen and back to Page, which returns to the same page;
   - leaving from Focus and from Listen, where one Back lands on the book page.
+- **Fit** (`renderParallel`, scenes `phone-narrow-*` and `phone-narrow-landscape-*`): Page, Focus, Listen and the progress popover at 320 × 693 and 693 × 320, at 1.3× and 2× text, with Show progress in the player off and on. Every text on the bar and in the popover keeps to one whole line on screen. Off, the bar shows no figures; on, the chapter's once, never the book's.
+- **Popover:** `reader-progress` taps the line and expects the chapter and the book. On a TV, `reader` and `focus` move to the line and expect the popover.
 - **`tests/integration/player_flow.py`** counts the steps above in the production web build, in Chromium on a desktop and WebKit on a phone.
 - **`tests/integration/study_home.py`** keeps the study shortcuts and the reading position they return to working.
 

@@ -105,6 +105,7 @@ import wordperch.ui.screens.reader.ReadingSpeed
 import wordperch.ui.screens.reader.minutesAt
 import wordperch.ui.screens.reader.readingTime
 import wordperch.ui.screens.reader.bookLine
+import wordperch.ui.screens.reader.chapterBrief
 import wordperch.ui.screens.reader.chapterLine
 import wordperch.ui.screens.reader.ChapterStrip
 import wordperch.ui.screens.reader.mentionSummary
@@ -592,7 +593,7 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
             "controls" -> CompositionLocalProvider(LocalGlass provides glass) {
                 // The chapter is named the same way in every mode (#73).
                 RemotePlayer(model, ReadMode.PAGE, open.title, chapter, ::selectMode,
-                    progress, chapterLine(progress, left), bookLabel,
+                    progress, chapterLine(progress, left), bookLabel, brief = chapterBrief(progress, left),
                     // The scrubber covers this chapter only.
                     target = if (count == 0) null else SeekTarget(
                         label = { f -> percent(f) + " of " + chapter },
@@ -629,7 +630,8 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                         }
                     })
             }
-            "contents" -> TvContents(open, href, completed, { h -> info[h]?.minutesAt() ?: 0 }, ::numberOf, Modifier.align(Alignment.TopStart)) { s -> panel = null; scope.launch { go(s.href) } }
+            "contents" -> TvContents(open, href, completed, { h -> info[h]?.minutesAt() ?: 0 }, ::numberOf, Modifier.align(Alignment.TopStart),
+                chapterLine(progress, left) to bookLabel) { s -> panel = null; scope.launch { go(s.href) } }
             // The chapter's end: Complete chapter records it and opens the next; Look back opens its debrief.
             "end" -> {
                 val focus = remember { FocusRequester() }
@@ -761,7 +763,8 @@ private fun TvBookmarks(marks: List<ReaderBookmark>, marked: Boolean, modifier: 
 
 /** The chapters, the current one marked; Select jumps there. */
 @Composable
-private fun TvContents(open: DisplayBookOpen, href: String, completed: Set<String>, minutesOf: (String) -> Int, numberOf: (Int) -> Int, modifier: Modifier, onPick: (wordperch.client.SectionInfo) -> Unit) {
+private fun TvContents(open: DisplayBookOpen, href: String, completed: Set<String>, minutesOf: (String) -> Int, numberOf: (Int) -> Int, modifier: Modifier,
+    progress: Pair<String, String>, onPick: (wordperch.client.SectionInfo) -> Unit) {
     val c = wp.colors
     val current = open.sections.indexOfFirst { it.href == href }.coerceAtLeast(0)
     val list = rememberLazyListState((current - 3).coerceAtLeast(0))
@@ -772,6 +775,8 @@ private fun TvContents(open: DisplayBookOpen, href: String, completed: Set<Strin
             WpText("Contents", 34f, c.text1, Modifier.weight(1f), weight = FontWeight.SemiBold)
             WpText("${open.sections.count { it.length > 0 }} chapters", wp.sizes.typeSmallSize, c.text3)
         }
+        // The player bar is the line alone; the chapter's and the book's numbers live here (#73).
+        wordperch.ui.screens.reader.ProgressSummary(progress.first, progress.second, tv = true)
         LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             itemsIndexed(open.sections, key = { _, s -> s.href }) { i, s ->
                 if (s.length == 0) return@itemsIndexed
@@ -1134,7 +1139,7 @@ private fun TvFocus(
                         seek++
                     },
                     preview = { preview = it?.let(::destination) },
-                ), more = focusOptions(look, model.platform.speaker != null && !sentences))
+                ), more = focusOptions(look, model.platform.speaker != null && !sentences), brief = chapterBrief(shown, minutes))
         }
     }
     LaunchedEffect(playing) { if (playing) focus.requestFocus() }
