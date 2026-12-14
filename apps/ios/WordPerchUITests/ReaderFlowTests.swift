@@ -112,7 +112,7 @@ final class ReaderFlowTests: XCTestCase {
     func testSavedStudy() throws {
         let env = ProcessInfo.processInfo.environment
         guard let value = env["WP_STUDY_PORT"], let port = UInt16(value), port > 1023,
-              let question = env["WP_STUDY_QUESTION"] else {
+              let question = env["WP_STUDY_QUESTION"], let prompt = env["WP_STUDY_PROMPT"], !prompt.isEmpty else {
             throw XCTSkip("Run tests/integration/apple_study.py on a disposable simulator.")
         }
         func wait(_ item: XCUIElement, _ label: String, timeout: TimeInterval = 12) {
@@ -137,7 +137,8 @@ final class ReaderFlowTests: XCTestCase {
         keep("home")
         tap("Resume quiz")
         wait(text(containing: question), "question")
-        wait(text(containing: "Reveal answer"), "reveal")
+        // The pending question is whatever kind the synthetic quiz has there: a self-check or a pick (#112).
+        wait(text(containing: prompt), "prompt")
         keep("quiz")
         button("Close").tap()
         wait(text(containing: "Resume quiz"), "return")
@@ -169,7 +170,8 @@ final class ReaderFlowTests: XCTestCase {
         wait(text(containing: "Sources only"), "source")
         tap("Sources only")
         wait(text(containing: "Back to explanation"), "settings")
-        wait(text(containing: "Personal accounts"), "providers")
+        // One list of AI accounts since #27 (4dd09683); the device-only "Personal accounts" group is gone.
+        wait(text(containing: "Your AI accounts"), "providers")
         wait(text(containing: "Keep this book private"), "book-policy")
         keep("models-and-privacy")
         tap("Keep this book private")
@@ -213,7 +215,7 @@ final class ReaderFlowTests: XCTestCase {
         app.launch()
         tap("Resume quiz")
         wait(text(containing: question), "resumed-question")
-        wait(text(containing: "Reveal answer"), "resumed-reveal")
+        wait(text(containing: prompt), "resumed-prompt")
         keep("resumed-quiz")
     }
 

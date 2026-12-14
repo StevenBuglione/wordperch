@@ -48,7 +48,7 @@ def long_words():
             _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
             demo.synthetic_reading(tmp / "db", in_context=True, text=LONG_WORDS[3], open_book=lambda b: wp.request(
                 f"books/{b}/prepare", method="POST", session=reader)[0])
-            yield None, env["WORDPERCH_PORT"], ""
+            yield None, env["WORDPERCH_PORT"], "", ""
         finally:
             demo.stop(process)
 
@@ -57,9 +57,9 @@ def exercise(device, build, results, test):
     # XCTest can time out acquiring an app assertion during a cold simulator boot.
     subprocess.run(["xcrun", "simctl", "bootstatus", device, "-b"], timeout=300, check=True)
     fixture = long_words() if test == "testFocusLongWords" else saved_study(keep_place=test == "testSavedStudy")
-    with fixture as (_, port, question):
+    with fixture as (_, port, question, prompt):
         run = dict(os.environ, TEST_RUNNER_WP_STUDY_PORT=port,
-                   TEST_RUNNER_WP_STUDY_QUESTION=question)
+                   TEST_RUNNER_WP_STUDY_QUESTION=question, TEST_RUNNER_WP_STUDY_PROMPT=prompt)
         subprocess.run(["xcodebuild", "test", "-project", "WordPerch.xcodeproj", "-scheme", "WordPerch",
                         "-destination", "platform=iOS Simulator,id=" + device, "-parallel-testing-enabled", "NO",
                         "-derivedDataPath", str(build), "-resultBundlePath", str(results), "-collect-test-diagnostics", "never",
