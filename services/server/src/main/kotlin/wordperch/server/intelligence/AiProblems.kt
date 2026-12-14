@@ -40,7 +40,8 @@ internal object AiProblems {
         code == "intelligence_book_private" || code == "ai_book_private" -> "book_private"
         code.startsWith("intelligence_limit_") || code.startsWith("intelligence_comparison_") ||
             code in setOf("ai_limit_reached", "spend_limit_reached", "openrouter_quota", "openrouter_credit") -> "quota"
-        code.endsWith("_consent_required") || code == "intelligence_confirmation_required" -> "consent"
+        code.endsWith("_consent_required") || code == "intelligence_confirmation_required" ||
+            code == "openrouter_spend_limits_required" -> "consent"
         code == "local_provider_busy" || code == "openrouter_free_busy" -> "busy"
         else -> "other"
     }

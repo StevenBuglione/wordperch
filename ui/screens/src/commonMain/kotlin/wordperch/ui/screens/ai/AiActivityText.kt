@@ -165,9 +165,13 @@ internal fun AiTask.detail(now: Long): Pair<String, Tone> {
             "$kind · waiting for ${if (free) "the free model" else "its turn"}$ahead" to Tone.WAITING
         }
         AiTaskStatus.RUNNING, AiTaskStatus.DONE -> listOfNotNull(kind, answerer(), time).joinToString(" · ") to Tone.PLAIN
-        AiTaskStatus.STOPPED -> (if (problem == "server_restarted") "Stopped when your server restarted" else "Stopped by you · $time") to Tone.PLAIN
+        AiTaskStatus.STOPPED -> when {
+            problem == "server_restarted" -> "Stopped when your server restarted"
+            stoppedBy == "owner" -> "Stopped by your server’s owner · $time"
+            else -> "Stopped by you · $time"
+        } to Tone.PLAIN
         AiTaskStatus.FAILED -> failure(problem) to Tone.PROBLEM
-        AiTaskStatus.REFUSED -> "Not sent: ${refusal(problem)}" to Tone.WAITING
+        AiTaskStatus.REFUSED -> refused().line to Tone.WAITING
     }
 }
 
@@ -182,25 +186,74 @@ internal fun failure(code: String?): String = when {
     else -> "Didn’t finish"
 }
 
-internal fun refusal(code: String?): String = when {
-    code == null -> "the request wasn’t allowed"
-    code.startsWith("book_private") -> "book is private from AI"
-    // Each OpenRouter step by name, so Review opens exactly that setting (#157).
-    code == "openrouter_free_consent_required" -> "accept the free-models notice in Settings → Intelligence → OpenCode → OpenRouter"
-    code == "openrouter_spend_limits_required" -> "set a spending limit for your OpenRouter key in Settings → Intelligence → OpenCode → OpenRouter"
-    code.endsWith("_quota") || code.endsWith("_limit") || code.endsWith("_credit") -> "a usage limit was reached"
-    code.contains("consent") || code.contains("confirmation") -> "needs your approval first"
-    code == "chapter_not_read" || code == "reading_place_required" -> "read a little of this book first"
-    else -> "the request wasn’t allowed"
+/** Where a refused task's Review goes: the one setting that lets it run. */
+internal sealed interface AiFix {
+    /** Settings → Intelligence → OpenCode → OpenRouter, with the free models' terms open to accept. */
+    data object FreeTerms : AiFix
+    /** Settings → Intelligence → that key's page, with its approval and limits open. */
+    data class Approval(val provider: String) : AiFix
+    /** Settings → Intelligence → that account's page, to add a new key or sign in again. */
+    data class Account(val provider: String) : AiFix
+    /** The book's menu, where Private from AI is. */
+    data class Book(val book: String) : AiFix
+    /** Settings → Intelligence, where each feature's model and the usage are. */
+    data object Intelligence : AiFix
+}
+
+/** Why a task never ran, as one sentence that names what to do and where, and the setting Review opens. */
+internal data class AiRefusalLine(val line: String, val fix: AiFix?)
+
+private const val INTELLIGENCE = "Settings → Intelligence"
+
+internal fun AiTask.refused(): AiRefusalLine {
+    // The account the run would have used: `account:openrouter` is the OpenRouter key's page.
+    val account = provider?.id?.takeIf { it.startsWith("account:") }?.removePrefix("account:")
+    val service = provider?.label?.removePrefix("Free · ") ?: "AI"
+    val page = account?.let { "$INTELLIGENCE → $service" } ?: INTELLIGENCE
+    fun approval(line: String) = AiRefusalLine(line, account?.let { AiFix.Approval(it) } ?: AiFix.Intelligence)
+    return when (val code = problem) {
+        "openrouter_free_consent_required" ->
+            AiRefusalLine("Accept the free-models notice in $INTELLIGENCE → OpenCode → OpenRouter", AiFix.FreeTerms)
+        // Readers' OpenCode route with Free models only off: the key needs their spending limits (#157).
+        "openrouter_spend_limits_required" -> AiRefusalLine(
+            "Set a spending limit for your OpenRouter key in $INTELLIGENCE → OpenCode → OpenRouter", AiFix.Approval("openrouter"))
+        "remote_provider_consent_required" -> approval("Approve sending your text with your $service key in $page")
+        "intelligence_limit_spend" -> approval("This could pass today’s spending limit for your $service key. Raise it in $page")
+        "openrouter_quota" -> approval("This could cost more than your limit for one request. Raise it in $page")
+        "openrouter_signed_out" -> AiRefusalLine("Add a new $service key in $page",
+            account?.let { AiFix.Account(it) } ?: AiFix.Intelligence)
+        "intelligence_book_private", "ai_book_private", "book_private_from_ai" ->
+            AiRefusalLine("${bookTitle?.let { "“$it”" } ?: "This book"} is private from AI. Change it in the book’s menu",
+                book?.let { AiFix.Book(it) })
+        "intelligence_limit_daily" -> AiRefusalLine("You’ve reached today’s AI limit. See your usage in $INTELLIGENCE", AiFix.Intelligence)
+        "intelligence_limit_monthly" -> AiRefusalLine("You’ve reached this month’s AI limit. See your usage in $INTELLIGENCE", AiFix.Intelligence)
+        "intelligence_account_required" -> AiRefusalLine("Choose another AI account for this in $INTELLIGENCE", AiFix.Intelligence)
+        "provider_grant_required", "provider_not_found" ->
+            AiRefusalLine("Choose a model you’re allowed to use in $INTELLIGENCE", AiFix.Intelligence)
+        "intelligence_confirmation_required" -> AiRefusalLine("Confirm what this costs, then ask again", null)
+        "study_prompt_consent_required" -> AiRefusalLine("Allow study prompts for this book when you start the quiz", null)
+        "intelligence_comparison_used", "intelligence_comparison_limit" -> AiRefusalLine("You’ve used your comparisons for now", null)
+        "openrouter_credit" -> AiRefusalLine("Your OpenRouter key’s credit is used up. Raise it at openrouter.ai", null)
+        "openrouter_account" -> AiRefusalLine("OpenRouter won’t run this model with your key. Check its privacy settings at openrouter.ai", null)
+        "openrouter_free_busy", "local_provider_busy" -> AiRefusalLine("The model was busy. Try again shortly", null)
+        "curator_grant_required", "study_schedule_grant_required" -> AiRefusalLine("Your server’s owner hasn’t allowed this for you", null)
+        "chapter_not_read", "reading_place_required" -> AiRefusalLine("Read a little of this book first", null)
+        else -> AiRefusalLine(if (code == null) "Not sent" else "Your server didn’t allow this. Nothing was sent", null)
+    }
 }
 
 /** The one action a row offers, if any. */
 internal enum class AiRowAction(val label: String) { STOP("Stop"), CANCEL("Cancel"), OPEN("Open"), REVIEW("Review") }
 
-internal fun AiTask.action(canOpen: Boolean): AiRowAction? = when (status) {
+/**
+ * [canReview] is false where Settings can't change it, as on a TV. A refusal with nothing to change opens its
+ * conversation instead, if it has one.
+ */
+internal fun AiTask.action(canOpen: Boolean, canReview: Boolean = true): AiRowAction? = when (status) {
     AiTaskStatus.RUNNING -> AiRowAction.STOP.takeIf { cancellable }
     AiTaskStatus.QUEUED -> AiRowAction.CANCEL.takeIf { cancellable }
     AiTaskStatus.DONE -> AiRowAction.OPEN.takeIf { canOpen && thread != null }
-    AiTaskStatus.REFUSED -> AiRowAction.REVIEW
+    AiTaskStatus.REFUSED -> AiRowAction.REVIEW.takeIf { canReview && refused().fix != null }
+        ?: AiRowAction.OPEN.takeIf { canOpen && thread != null }
     AiTaskStatus.STOPPED, AiTaskStatus.FAILED -> AiRowAction.OPEN.takeIf { canOpen && thread != null }
 }

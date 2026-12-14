@@ -145,7 +145,7 @@ internal fun AiActivitySheet(model: AppModel) {
         when (action) {
             AiRowAction.STOP, AiRowAction.CANCEL -> cancel(task)
             AiRowAction.OPEN -> { model.closeAiActivity(); model.openAiThread?.invoke(task) }
-            AiRowAction.REVIEW -> { model.closeAiActivity(); model.openAiSettings(task.problem) }
+            AiRowAction.REVIEW -> { model.closeAiActivity(); task.refused().fix?.let(model::openAiFix) ?: model.openAiSettings() }
         }
     }
     WpModal(model::closeAiActivity, dim = if (phone || tv) null else 0.18f) {
@@ -178,7 +178,7 @@ private fun ActivityBody(model: AppModel, tasks: List<AiTask>, now: Long, busy: 
         val sections = tasks.sections()
         // On a remote, focus starts on the first thing that can be done (#211 focus order), not on the sheet's edge.
         val canOpen = model.openAiThread != null
-        val first = sections.flatMap { it.second }.firstOrNull { it.action(canOpen) != null }?.id
+        val first = sections.flatMap { it.second }.firstOrNull { it.action(canOpen, !tv) != null }?.id
         val entry = remember { FocusRequester() }
         if (tv && first != null) LaunchedEffect(Unit) { runCatching { entry.requestFocus() } }
         if (sections.isEmpty()) WpText("Nothing running. Answers, recaps and quizzes show here while they’re being written.",
@@ -187,7 +187,7 @@ private fun ActivityBody(model: AppModel, tasks: List<AiTask>, now: Long, busy: 
             WpText(section.title, if (tv) 22f else 14f, c.text3,
                 Modifier.padding(top = if (tv) 16.dp else 12.dp, bottom = 4.dp).semantics { heading() }, weight = FontWeight.Medium)
             for (task in rows) key(task.id) {
-                AiActivityRow(task, now, task.action(canOpen), busy == task.id,
+                AiActivityRow(task, now, task.action(canOpen, !tv), busy == task.id,
                     if (task.id == first) Modifier.focusRequester(entry) else Modifier) { act(task, it) }
             }
         }

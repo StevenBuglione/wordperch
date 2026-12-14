@@ -8,6 +8,9 @@ import wordperch.study.AiTaskOrigin
 import wordperch.study.AiTaskProvider
 import wordperch.study.AiTaskStatus
 import wordperch.ui.screens.ai.AiRowAction
+import wordperch.ui.screens.ai.AiFix
+import wordperch.ui.screens.ai.AiRefusalLine
+import wordperch.ui.screens.ai.refused
 import wordperch.ui.screens.ai.AiSection
 import wordperch.ui.screens.ai.FixedAiActivity
 import wordperch.ui.screens.ai.Tone
@@ -68,17 +71,13 @@ class AiActivityTextTest {
             task("a", AiTaskStatus.QUEUED, AiTaskKind.DESCRIBE, free).copy(queue = AiQueue(1, "model_busy")).detail(0))
         // The thread's preset names the feature where there is one.
         assertEquals("Words · Opus 5.5 · 0:01" to Tone.PLAIN, task("w", AiTaskStatus.RUNNING).copy(mode = "words").detail(1_000))
-        assertEquals("Not sent: book is private from AI" to Tone.WAITING,
-            task("b", AiTaskStatus.REFUSED, problem = "book_private_from_ai").detail(0))
-        // OpenRouter's two steps each say which one, never "needs your approval" (#157).
-        assertEquals("Not sent: accept the free-models notice in Settings → Intelligence → OpenCode → OpenRouter" to Tone.WAITING,
-            task("t", AiTaskStatus.REFUSED, provider = free, problem = "openrouter_free_consent_required").detail(0))
-        assertEquals("Not sent: set a spending limit for your OpenRouter key in Settings → Intelligence → OpenCode → OpenRouter" to Tone.WAITING,
-            task("l", AiTaskStatus.REFUSED, problem = "openrouter_spend_limits_required").detail(0))
-        assertEquals(AiRowAction.REVIEW, task("l", AiTaskStatus.REFUSED, problem = "openrouter_spend_limits_required").action(canOpen = true))
+        assertEquals("“The Iron Key” is private from AI. Change it in the book’s menu" to Tone.WAITING,
+            task("b", AiTaskStatus.REFUSED, problem = "intelligence_book_private").copy(bookTitle = "The Iron Key").detail(0))
         assertEquals("The model was busy. Nothing was sent" to Tone.PROBLEM,
             task("c", AiTaskStatus.FAILED, problem = "openrouter_free_busy").detail(0))
         assertEquals("Stopped by you · 6 s" to Tone.PLAIN, task("d", AiTaskStatus.STOPPED, finishedAt = 6_000).detail(0))
+        assertEquals("Stopped by your server’s owner · 6 s" to Tone.PLAIN,
+            task("d", AiTaskStatus.STOPPED, finishedAt = 6_000).copy(stoppedBy = "owner").detail(0))
     }
 
     @Test fun eachRowOffersTheOneThingThatCanBeDone() {
@@ -88,7 +87,50 @@ class AiActivityTextTest {
         // Until conversations exist there is nowhere to open.
         assertNull(task("c", AiTaskStatus.DONE, thread = "t1").action(canOpen = false))
         assertNull(task("d", AiTaskStatus.DONE).action(canOpen = true))
-        assertEquals(AiRowAction.REVIEW, task("e", AiTaskStatus.REFUSED).action(canOpen = false))
+        val consent = task("e", AiTaskStatus.REFUSED, provider = router, problem = "remote_provider_consent_required")
+        assertEquals(AiRowAction.REVIEW, consent.action(canOpen = false))
+        // A TV can't change settings, and a refusal with nothing to change opens its conversation, if any.
+        assertNull(consent.action(canOpen = false, canReview = false))
+        assertEquals(AiRowAction.OPEN, task("f", AiTaskStatus.REFUSED, problem = "openrouter_free_busy", thread = "t1").action(canOpen = true))
+        assertNull(task("g", AiTaskStatus.REFUSED, problem = "openrouter_free_busy").action(canOpen = true))
+    }
+
+    private val router = AiTaskProvider("account:openrouter", "OpenRouter", "O")
+
+    /** Each refusal says what to do and where in one sentence, and Review opens that very setting (#211). */
+    @Test fun eachRefusalNamesItsStepAndReviewOpensThatSetting() {
+        fun refused(code: String, provider: AiTaskProvider = router, book: String? = null) =
+            task("r", AiTaskStatus.REFUSED, provider = provider, problem = code).copy(book = book).refused()
+        val freeRouter = AiTaskProvider("account:openrouter", "Free · OpenRouter", "O", free = true)
+        assertEquals(AiRefusalLine("Accept the free-models notice in Settings → Intelligence → OpenCode → OpenRouter", AiFix.FreeTerms),
+            refused("openrouter_free_consent_required", freeRouter))
+        assertEquals(AiRefusalLine("Set a spending limit for your OpenRouter key in Settings → Intelligence → OpenCode → OpenRouter",
+            AiFix.Approval("openrouter")), refused("openrouter_spend_limits_required", claude))
+        assertEquals(AiRowAction.REVIEW, task("l", AiTaskStatus.REFUSED, problem = "openrouter_spend_limits_required").action(canOpen = true))
+        assertEquals(AiRefusalLine("Approve sending your text with your OpenRouter key in Settings → Intelligence → OpenRouter",
+            AiFix.Approval("openrouter")), refused("remote_provider_consent_required"))
+        assertEquals(AiFix.Approval("openrouter"), refused("intelligence_limit_spend").fix)
+        assertEquals(AiFix.Approval("openrouter"), refused("openrouter_quota").fix)
+        assertEquals(AiRefusalLine("Add a new OpenRouter key in Settings → Intelligence → OpenRouter", AiFix.Account("openrouter")),
+            refused("openrouter_signed_out"))
+        assertEquals(AiRefusalLine("This book is private from AI. Change it in the book’s menu", AiFix.Book("b1")),
+            refused("intelligence_book_private", book = "b1"))
+        assertEquals(AiFix.Intelligence, refused("intelligence_limit_daily").fix)
+        assertEquals(AiFix.Intelligence, refused("intelligence_account_required").fix)
+        assertEquals(AiFix.Intelligence, refused("provider_grant_required").fix)
+        assertEquals("Allow study prompts for this book when you start the quiz", refused("study_prompt_consent_required").line)
+        // Without the account it would have used, an approval is found in Intelligence.
+        assertEquals(AiRefusalLine("Approve sending your text with your Claude key in Settings → Intelligence", AiFix.Intelligence),
+            refused("remote_provider_consent_required", claude))
+        // Nothing in Settings changes these: no Review.
+        for (code in listOf("openrouter_free_busy", "openrouter_credit", "openrouter_account", "curator_grant_required",
+            "intelligence_comparison_used", "intelligence_confirmation_required", "chapter_not_read", "something_new"))
+            assertNull(refused(code).fix, code)
+        // No consent or confirmation reads as a vague "needs your approval".
+        val codes = listOf("openrouter_free_consent_required", "openrouter_spend_limits_required", "remote_provider_consent_required",
+            "study_prompt_consent_required", "intelligence_confirmation_required")
+        assertEquals(codes.size, codes.map { refused(it).line }.toSet().size)
+        assertTrue(codes.none { "approval first" in refused(it).line })
     }
 
     @Test fun sectionsRunInOrderAndTheSummaryExplainsTheQueue() {

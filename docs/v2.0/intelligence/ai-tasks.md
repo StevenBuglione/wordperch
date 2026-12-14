@@ -21,6 +21,7 @@ A task is one run that sends a reader's text, a book's text or audio to a model.
   - `stopped`, with `stoppedBy` (`reader` or `owner`).
   - `failed`, with the reason code and `error` {code, message}: why, in plain words.
   - `refused`, when it never ran: a limit, consent, a private book or the provider said no. `refusal` gives `reason` (`book_private`, `quota`, `consent`, `busy` or `other`), the code and plain words that say nothing was sent, and the private book.
+- **In Activity:** a refused row says, in one sentence, what to do and where, such as "Accept the free models’ terms in Settings → Intelligence → OpenCode → OpenRouter" or "Approve sending your text with your OpenRouter key". Its Review opens that setting: the free-models terms, the key's approval and limits, the account's page, the book's menu, or Intelligence. A refusal that Settings can't fix, such as a busy model or the owner's choice, has no Review, and the TV offers none. A task the owner stopped reads "Stopped by your server’s owner".
 - **Steps:** each step has a present-tense `label` while it runs ("Reading chapter 3") and, once done, a `doneLabel` in the past ("Read chapter 3", "Sent 6 passages to the model"), so the list collapses to what happened. A step cut short by a stop or a failure has none. `count` says how many it handled, such as the passages sent. The server writes both tenses; a client never makes them up.
 - **Provider:** the provider's #202 declaration supplies the label, the monogram and `via`.
   - The account line is `your plan`, `your account` or `your key`.

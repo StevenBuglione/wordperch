@@ -1106,16 +1106,20 @@ private fun AiAccountsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiOv
             connection.state != "connected" && connection.state != "not_for_you" -> ui.ai = AiSheetRequest(connection, reader = reader?.name)
         }
     }
-    // A request refused for the key's spending limits: OpenCode → OpenRouter, with its approval open (#157).
-    LaunchedEffect(model.pendingKeyLimits, overview) {
-        if (!model.pendingKeyLimits || overview == null) return@LaunchedEffect
-        model.pendingKeyLimits = false
+    // A refused request's Review in Activity (#211): the key's page, with its approval and limits open.
+    LaunchedEffect(model.pendingAiApproval, overview) {
+        val provider = model.pendingAiApproval ?: return@LaunchedEffect
+        val state = overview ?: return@LaunchedEffect
+        model.pendingAiApproval = null
         if (tv) return@LaunchedEffect
-        val router = overview.connections.connections.firstOrNull { it.provider == "openrouter" && it.harness == OPENCODE }
-        if (router == null) { ui.note = "Your server’s owner turned OpenCode off."; return@LaunchedEffect }
-        ui.page = Page(router.label, parent = openCodePage(model, ui)) { KeyAccount(model, ui, router.provider) }
+        val offered = state.connections.connections.filter { it.provider == provider }
+        val connection = offered.firstOrNull { it.state == "connected" } ?: offered.firstOrNull()
+        if (connection == null) { ui.note = "Your server no longer offers that account."; return@LaunchedEffect }
+        val parent = if (connection.harness == OPENCODE) openCodePage(model, ui) else null
+        ui.page = Page(connection.label, parent = parent) { KeyAccount(model, ui, connection.provider) }
+        // The approval is what's asked for, not the free models' notice the page may otherwise show first.
         ui.freeTermsAsked = true
-        ui.consentFor = router.provider
+        ui.consentFor = connection.provider
     }
     val routes = deviceRoutes(device, overview)
     val now = remember(overview) { kotlin.time.Clock.System.now().epochSeconds }

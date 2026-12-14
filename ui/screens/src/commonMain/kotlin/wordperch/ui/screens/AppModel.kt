@@ -855,6 +855,21 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     /** A provider chosen in the chat's Connect an account (#211), opened at its sign-in or key in Settings → Intelligence. */
     var pendingAiConnect by mutableStateOf<String?>(null)
 
+    /** A key whose approval a refused request needed (#211), opened at its page with the approval sheet up. */
+    var pendingAiApproval by mutableStateOf<String?>(null)
+
+    /** Opens the one setting that lets a refused AI task run (#211): the setting its Activity row names. */
+    internal fun openAiFix(fix: wordperch.ui.screens.ai.AiFix) {
+        if (isTv) return
+        when (fix) {
+            wordperch.ui.screens.ai.AiFix.FreeTerms -> { pendingFreeTerms = true; openAiSettings() }
+            is wordperch.ui.screens.ai.AiFix.Approval -> { pendingAiApproval = fix.provider; openAiSettings() }
+            is wordperch.ui.screens.ai.AiFix.Account -> connectAiAccount(fix.provider)
+            is wordperch.ui.screens.ai.AiFix.Book -> { open(Route.Book(fix.book, "")); bookMenu = fix.book }
+            wordperch.ui.screens.ai.AiFix.Intelligence -> openAiSettings()
+        }
+    }
+
     /**
      * Every AI task the reader has running, waiting or recently finished (#211), from the server's task stream.
      * Null until it is connected; the indicator and Activity show nothing until then.
@@ -908,16 +923,11 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     }
 
     /**
-     * Settings at Intelligence, for usage and limits, a book kept private from AI, or an approval a request needs. A
-     * request refused for an OpenRouter step ([problem]) opens that step: the free-models notice, or the key's spending
-     * limits (#157).
+     * Settings at Intelligence, for usage and limits. A refused request's Review opens its own setting with [openAiFix],
+     * such as the OpenRouter key's spending limits (#157, #211).
      */
-    internal fun openAiSettings(problem: String? = null) {
+    internal fun openAiSettings() {
         if (isTv) return
-        when (problem) {
-            "openrouter_free_consent_required" -> pendingFreeTerms = true
-            "openrouter_spend_limits_required" -> pendingKeyLimits = true
-        }
         requestedSettingsSection = "Intelligence"
         open(Route.Home("settings"))
     }
@@ -1127,9 +1137,6 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
 
     /** A TV's free-models QR code (`?terms=openrouter`), opened in Settings → Intelligence → OpenCode (#207). */
     var pendingFreeTerms by mutableStateOf(false)
-
-    /** A request refused for the OpenRouter key's spending limits, opened in Settings at that key's approval (#157). */
-    var pendingKeyLimits by mutableStateOf(false)
 
     /** The result code the server sent the browser back with after an identity-provider sign-in (`?signin=`). */
     var signInResult by mutableStateOf<String?>(null)

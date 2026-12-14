@@ -121,6 +121,7 @@ class AiTaskTest {
         val tasks = store.aiTasks
         for ((reason, status) in listOf("intelligence_limit_daily" to AiTaskStatus.REFUSED,
             "intelligence_book_private" to AiTaskStatus.REFUSED, "openrouter_free_busy" to AiTaskStatus.REFUSED,
+            "openrouter_spend_limits_required" to AiTaskStatus.REFUSED,
             "local_provider_unavailable" to AiTaskStatus.FAILED)) {
             val id = id()
             assertEquals(reason, assertFailsWith<ReaderFailure> {
@@ -135,7 +136,7 @@ class AiTaskTest {
                 val refusal = assertNotNull(ended.refusal, reason)
                 assertEquals(reason, refusal.code)
                 assertEquals(mapOf("intelligence_limit_daily" to "quota", "intelligence_book_private" to "book_private",
-                    "openrouter_free_busy" to "busy")[reason], refusal.reason)
+                    "openrouter_free_busy" to "busy", "openrouter_spend_limits_required" to "consent")[reason], refusal.reason)
                 assertTrue(refusal.message.endsWith("Nothing was sent."), refusal.message)
                 assertNull(ended.error)
             } else {

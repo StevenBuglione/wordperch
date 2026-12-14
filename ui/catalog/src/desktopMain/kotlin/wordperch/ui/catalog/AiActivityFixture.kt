@@ -32,7 +32,7 @@ internal fun aiActivityFixture(now: Long = System.currentTimeMillis()): List<AiT
         AiTask("harbour", AiTaskKind.ASK, AiTaskStatus.FAILED, title = "The harbour map", book = "75", provider = free,
             startedAt = ago(4000), finishedAt = ago(3970), problem = "openrouter_free_busy", thread = "t-harbour"),
         AiTask("private", AiTaskKind.ASK, AiTaskStatus.REFUSED, title = "A question about a private book", provider = claude,
-            startedAt = ago(5000), finishedAt = ago(5000), problem = "book_private_from_ai"),
+            startedAt = ago(5000), finishedAt = ago(5000), problem = "intelligence_book_private", book = "75"),
     )
 }
 
