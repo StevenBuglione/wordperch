@@ -111,8 +111,12 @@ def relayed(m, slot=0):
     # Wait for the forward, which runs on its own SSH connection (see execute), before the job starts.
     ready = (f"ok=; for i in $(seq 75); do if (exec 3<>/dev/tcp/127.0.0.1/{port}) 2>/dev/null; then ok=1; break; fi; "
              f"sleep 0.2; done; [ -n \"$ok\" ] || {{ echo \"The download relay didn't come up on port {port}\" >&2; exit 97; }}; ")
+    # A Gradle daemon keeps the proxy port it started with, so each slot keeps its own daemons;
+    # the caches in GRADLE_USER_HOME stay shared.
+    daemons = f"-Dorg.gradle.daemon.registry.base=$HOME/.wordperch-daemons/slot-{slot}"
     env = (ready + f"export https_proxy={proxy} HTTPS_PROXY={proxy} http_proxy={proxy} HTTP_PROXY={proxy} "
-           f"no_proxy=localhost,127.0.0.1 JAVA_TOOL_OPTIONS={shlex.quote(java)}; ")
+           f"no_proxy=localhost,127.0.0.1 JAVA_TOOL_OPTIONS={shlex.quote(java)} "
+           f"GRADLE_OPTS=\"{daemons} ${{GRADLE_OPTS:-}}\"; ")
     return f"{port}:127.0.0.1:{server.server_address[1]}", env
 
 
