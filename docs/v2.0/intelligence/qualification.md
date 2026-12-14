@@ -608,6 +608,30 @@ A shortfall in recognition, feedback or latency is reported as a reliability gap
 
 **No API fallback.** Every turn checked that the App Server account was a managed ChatGPT account. The sandbox clears the environment, the thread disables provider model fallback and no API key exists in the profile. Raw logs stay private. The redacted records above are the only retained evidence.
 
+### Reader conversation controls
+
+**Talk** sits beside Ask in the Page controls on phone, tablet, web and paired display. It appears only when the device supplies a conversation transport. Shipping platforms supply none, so production readers show no Talk action. The [controls](../../../ui/screens/src/commonMain/kotlin/wordperch/ui/screens/voice/VoicePanel.kt) were built against a [simulated transport](../../../ui/screens/src/commonMain/kotlin/wordperch/ui/screens/voice/SimulatedVoice.kt) with synthetic speech and scripted answers. No microphone, network, provider or account was used.
+
+One press of Talk connects for the paragraph at the top of the page and waits. The panel shows that paragraph, its book and chapter, **This book only**, the account, where audio plays and a choice of **Spoken answers** or **Text only**. Each question and follow-up needs its own **Speak** press or a typed question. **Stop** interrupts a listening window or an answer. **End conversation**, Back, leaving the book or a change of reader or display pairing ends the session and forgets the passage and the words. Listen narration is a separate mode with its own controls.
+
+On December 13, 2026, the [controller tests](../../../ui/screens/src/commonTest/kotlin/wordperch/ui/screens/VoiceConversationTest.kt) and the Compose catalog (`talk-*` scenes, desktop, 402 × 874, 1194 × 834 and 1920 × 1080) checked these cases:
+
+| Interaction | Verified result |
+| --- | --- |
+| Open Talk and wait a minute | One session opened. Nothing listened or played. Status: “Ready. Choose Speak to ask about this passage.” |
+| Ask, then follow up | Each listening window needed its own press. The answer arrived in pieces and the second question joined the same conversation. |
+| Stop during a spoken answer | Audio stopped at once. The partial answer stayed on screen marked “(stopped)”. Nothing resumed. |
+| Silence or no answer | The microphone closed after 8 seconds and a question timed out after 20 seconds. Each waited for the reader. |
+| Connection dropped mid-answer | Audio stopped and the panel announced the loss. Nothing reconnected or replayed until **Reconnect**, which opened a new session in the ready state. |
+| Late audio after Stop or End | A simulated platform reported audio starting after the session was stopped or closed. The controller silenced it and stayed stopped. |
+| Text only during an answer | Audio stopped at once. Later answers stayed silent. Turning spoken answers back on played nothing until the next answer. |
+| Background during listening or an answer | The microphone and audio stopped. The panel stayed paused after the app returned until **Continue**. The browser reports a hidden or cached page. Android and iOS report nothing yet. |
+| Microphone or account refusal | A refused microphone removed Speak and kept typing. A refused account left only End. |
+| Keyboard and remote | Focus started on the phase's main action. Escape or Back ended the conversation and returned focus to **Talk**. The paragraph on the page stayed in place. |
+| Status and Reduce Motion | The status is a polite live region; a lost connection or refusal is assertive. Reduce Motion reached the panel. The test clock suspends infinite animations, so the moving dots were not captured. |
+
+A live transport remains opt-in and is not part of this change. The [voice reliability](#voice-reliability-suite) and eligibility reviews come first. Physical microphones, speakers, screen readers, remotes and native backgrounding still need device checks.
+
 ### System motion preference
 
 The normal Kotlin reader combines the system setting with the local **Settings → Accessibility → Reduce motion** preference. When the device requires reduced motion, the row explains why it is on. The switch returns with the reader’s own value when the device setting is lifted.

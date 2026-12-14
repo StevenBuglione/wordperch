@@ -268,7 +268,24 @@ private val shots = listOf(
     Shot("quiz-results-return") { it.tour = "ask:75:Quiz me" },
     Shot("quiz-recap-return") { it.tour = "ask:75:Recap" },
     Shot("chapter-end") { it.tour = "debrief:75:4" },
+    // A conversation about the passage on screen (#55), against the simulated transport.
+    Shot("talk-ready", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
+    Shot("talk-answering", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
+    Shot("talk-still", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
+    Shot("talk-dropped", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
+    Shot("talk-text", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
+    Shot("talk-denied", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
+    Shot("talk-keys", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
+    Shot("talk-end", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
+    Shot("talk-leave", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
 )
+
+/** Scenes that only a touch screen or only a keyboard exercises. */
+private fun skipped(device: Device, frame: String, key: String) = when (key) {
+    "talk-text", "talk-denied" -> device == Device.TV
+    "talk-keys" -> frame !in setOf("tablet", "web")
+    else -> false
+}
 
 internal class FakePlatform(override val device: Device, private val server: FakeServer, private val preview: String = "") : Platform {
     override fun accounts(server: String, reader: String): PersonalAccounts? {
@@ -355,7 +372,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
     override val store = MemoryStore().also {
         it.put("server", "https://books.example.com")
         it.put("welcomed", "1")
-        if (preview in largeTextPreviews) it.put("a11y.motion", "on")
+        if (preview in largeTextPreviews || preview == "talk-still") it.put("a11y.motion", "on")
         if (server.noteConflict) {
             val edit = wordperch.client.WaitingNote("change", "75", "parallel",
                 body = "He knows someone is there just by the sound. A small detail that changes the tension in the room.",
@@ -365,6 +382,17 @@ internal class FakePlatform(override val device: Device, private val server: Fak
         }
     }
     override val speaker = PreviewSpeaker()
+    private val talkScript = when (preview) {
+        "talk-ready", "talk-text", "talk-keys", "talk-end" -> wordperch.ui.screens.voice.VoiceScript()
+        "talk-answering", "talk-still", "talk-leave" -> wordperch.ui.screens.voice.VoiceScript(holdAudio = true)
+        "talk-dropped" -> wordperch.ui.screens.voice.VoiceScript(dropDuringAnswer = true)
+        "talk-denied" -> wordperch.ui.screens.voice.VoiceScript(denyMicrophone = true)
+        else -> null
+    }?.let { if (device == Device.TV) it.copy(audioDestination = "TV speakers",
+        connectMillis = it.connectMillis / 4, stepMillis = it.stepMillis / 4, audioMillis = it.audioMillis / 4) else it }
+    /** The simulated conversation service, for the talk scenes; no other scene offers Talk. */
+    var simulated: wordperch.ui.screens.voice.SimulatedVoice? = null
+    override fun voice(scope: CoroutineScope) = talkScript?.let { wordperch.ui.screens.voice.SimulatedVoice(scope, it).also { v -> simulated = v } }
     override val deviceName = "Living room TV"
     override val canExport = false
     override fun openUrl(url: String) = Unit
@@ -429,6 +457,7 @@ fun main(args: Array<String>) {
                 if (only != null && shot.key !in only && "$frame-${shot.key}" !in only) continue
                 if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
                 if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "activity"))) continue
+                if (skipped(device, frame, shot.key)) continue
                 if (!mine()) continue
                 val server = serverFor(shot)
                 renderScreen(out, "$frame-${shot.key}", size, server, shot) { scope -> AppModel(FakePlatform(device, server, shot.key), scope) }
@@ -443,6 +472,7 @@ fun main(args: Array<String>) {
             if (only != null && shot.key !in only && name !in only) continue
             if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
             if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "activity"))) continue
+            if (skipped(device, device.name.lowercase(), shot.key)) continue
             if (!mine()) continue
             val server = serverFor(shot)
             renderScreen(out, name, size, server, shot) { scope -> AppModel(FakePlatform(device, server, shot.key), scope) }
@@ -1074,6 +1104,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             focusedOn(if (shot.key == "inbox-failed") "Try again" else "Close")
             if (shot.key == "inbox-empty") visible("Nothing new")
         }
+        if (shot.key.startsWith("talk-")) talkScene(shot.key, name, model, server)
         if (System.getenv("WP_PARITY_TREE") != null) println(onRoot(useUnmergedTree = true).printToString(6))
         val image = onRoot().captureToImage().toAwtImage()
         ImageIO.write(image, "png", File(out, "$name.png"))
@@ -1351,4 +1382,127 @@ private fun KitSheet() {
             NavTab("search", "Search", WpIcons.search), NavTab("notebook", "Notebook", WpIcons.notebookPen))
         if (wp.isPhone) WpTabBar(tabs, "home", {}) else WpNavPill(tabs, "home", {})
     }
+}
+
+/**
+ * The reader's Talk conversation (#55) against the simulated transport: one deliberate entry, the scope,
+ * account, audio and text-only choice, an accessible status, and each way a session goes. Touch taps;
+ * a keyboard (talk-keys) and the TV remote move focus and press Enter. Nothing may listen, play or move
+ * the page without the reader asking.
+ */
+@OptIn(ExperimentalTestApi::class)
+private fun androidx.compose.ui.test.ComposeUiTest.talkScene(key: String, name: String, model: AppModel, server: FakeServer) {
+    val voice = checkNotNull((model.platform as FakePlatform).simulated) { "$name has no simulated voice" }
+    val keys = model.isTv || key == "talk-keys"
+    val hasLabel = { label: String -> androidx.compose.ui.test.hasText(label) or androidx.compose.ui.test.hasContentDescription(label) }
+    // A TV frame is slow to draw, so its script runs four times faster to stay inside the test's minute.
+    val pace = if (model.isTv) 4 else 1
+    fun settle(millis: Long = 1_000) {
+        repeat(maxOf(1, (millis / pace / 100).toInt())) {
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            mainClock.advanceTimeBy(100)
+        }
+        waitForIdle()
+    }
+    fun node(label: String) = onAllNodes(hasLabel(label)).onFirst()
+    fun focused(label: String) = onNode(androidx.compose.ui.test.isFocused() and (hasLabel(label) or
+        androidx.compose.ui.test.hasAnyDescendant(hasLabel(label)))).assertExists("$name: focus should be on $label")
+    fun press(label: String) {
+        val target = node(label).assertIsDisplayed()
+        if (keys) {
+            target.performSemanticsAction(SemanticsActions.RequestFocus)
+            settle(200)
+            focused(label)
+            onRoot().performKeyInput { pressKey(Key.Enter) }
+        } else target.performClick()
+        settle()
+    }
+    // Where the page is before Talk, to check it never moves.
+    val opening = androidx.compose.ui.test.hasText("Behind him the door opened", substring = true)
+    fun pageTop() = onAllNodes(opening).fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.top
+    if (System.getenv("WP_TALK_TREE") != null) println(onRoot(useUnmergedTree = false).printToString(4))
+    val before = pageTop()
+    check(voice.opened == 0) { "$name connected before Talk" }
+
+    press("Talk")
+    settle(800)
+    check(voice.opened == 1 && "listen" !in voice.log && !voice.hearing && !voice.audible) { "$name: Talk must only connect: ${voice.log}" }
+    val audio = if (model.isTv) "TV speakers" else "This device's speaker"
+    for (label in listOf("Scope: This book only", "Account: Sample account", "Audio: $audio", "Spoken answers", "Text only", "End conversation"))
+        node(label).assertIsDisplayed()
+    // The status is a live region, so a screen reader announces each change.
+    val status = onAllNodes(androidx.compose.ui.test.hasText("Ready. Choose Speak to ask about this passage.")).onFirst().assertIsDisplayed()
+    check(status.fetchSemanticsNode().config.getOrNull(SemanticsProperties.LiveRegion) != null) { "$name: the status is not announced" }
+    if (keys) focused("Speak")
+
+    when (key) {
+        "talk-answering", "talk-still" -> {
+            press("Speak")
+            settle(2_000)
+            check(voice.audible) { "$name should be answering aloud: ${voice.log}" }
+            node("Answering aloud. Stop interrupts.").assertIsDisplayed()
+            if (keys) focused("Stop")
+            // Reduce Motion holds the activity dots still. The test clock suspends infinite animations, so
+            // the scene checks the preference reaches the panel; the capture shows the still dots.
+            check(model.reduceMotion == (key == "talk-still")) { "$name: Reduce Motion is ${model.reduceMotion}" }
+        }
+        "talk-dropped" -> {
+            press("Speak")
+            settle(2_000)
+            node("Connection lost. Nothing will play until you reconnect.").assertIsDisplayed()
+            check(onAllNodes(androidx.compose.ui.test.hasText("Connection lost", substring = true)).fetchSemanticsNodes()
+                .any { it.config.getOrNull(SemanticsProperties.LiveRegion) == androidx.compose.ui.semantics.LiveRegionMode.Assertive })
+            if (keys) focused("Reconnect")
+            settle(5_000)
+            check(!voice.audible && voice.opened == 1) { "$name resumed on its own: ${voice.log}" }
+        }
+        "talk-text" -> {
+            press("Text only")
+            node("Audio: Off, text only").assertIsDisplayed()
+            onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst()
+                .performSemanticsAction(SemanticsActions.SetText) { it(androidx.compose.ui.text.AnnotatedString("Who is Mara waiting for?")) }
+            settle(300)
+            press("Send")
+            settle(3_000)
+            check("audio" !in voice.log && !voice.audible) { "$name played audio in text only: ${voice.log}" }
+            node("You: Who is Mara waiting for?").assertIsDisplayed()
+        }
+        "talk-denied" -> {
+            press("Speak")
+            settle(600)
+            node("Microphone access was denied. You can keep going by typing.").assertIsDisplayed()
+            check(onAllNodes(hasLabel("Speak")).fetchSemanticsNodes().isEmpty()) { "$name still offers Speak" }
+            onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().assertIsDisplayed()
+        }
+        "talk-leave" -> {
+            // Leaving the book mid-answer ends the session; nothing plays on the book's page.
+            press("Speak")
+            settle(2_000)
+            check(voice.audible)
+            runOnUiThread { model.open(wordperch.ui.screens.Route.Book("75", "Dune")) }
+            settle(1_000)
+            check(voice.log.last() == "close" && !voice.audible && !voice.hearing) { "$name kept the session after leaving: ${voice.log}" }
+            check(onAllNodes(hasLabel("End conversation")).fetchSemanticsNodes().isEmpty())
+            settle(3_000)
+            check(voice.opened == 1 && !voice.audible) { "$name reopened after leaving: ${voice.log}" }
+        }
+        "talk-keys", "talk-end" -> {
+            press("Speak")
+            settle(4_000)
+            node("Ready for a follow-up. Choose Speak when you are.").assertIsDisplayed()
+            if (keys) focused("Speak")
+            // Escape on a keyboard, Back on a remote; a tap on End on a touch screen.
+            if (keys) { onRoot().performKeyInput { pressKey(Key.Escape) }; settle() } else press("End conversation")
+            settle(600)
+            check(onAllNodes(hasLabel("End conversation")).fetchSemanticsNodes().isEmpty()) { "$name: the conversation stayed open" }
+            check(voice.log.last() == "close" && !voice.audible && !voice.hearing) { "$name: the session stayed open: ${voice.log}" }
+            node("Talk").assertIsDisplayed()
+            if (keys) focused("Talk")
+            settle(3_000)
+            check(voice.opened == 1 && !voice.audible) { "$name reopened after End: ${voice.log}" }
+            // The panel is ended in place: Back now leaves the controls, as before Talk.
+        }
+    }
+    // With the panel closed, the same paragraph sits where it was. (While open, the panel quotes it.)
+    if (key in setOf("talk-keys", "talk-end")) check(pageTop() == before) { "$name moved the page: $before -> ${pageTop()}" }
 }

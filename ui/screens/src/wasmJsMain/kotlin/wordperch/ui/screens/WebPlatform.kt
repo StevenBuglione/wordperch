@@ -32,6 +32,7 @@ class WebPlatform : Platform {
     override val device: Device get() = layout
     override val systemReduceMotion: Boolean get() = motionReduced()
     override fun watchMotion(changed: () -> Unit): () -> Unit = listenForMotion(changed)
+    override fun watchVisibility(changed: (Boolean) -> Unit): () -> Unit = listenForVisibility(changed)
 
     /** The server that served this page: the browser's own origin plus any base path before /reader/. */
     val server: String = apiBase()
@@ -140,6 +141,18 @@ private fun listenForMotion(changed: () -> Unit): () -> Unit = js("""{
     return () => {
         query.removeEventListener('change', update);
         window.removeEventListener('pageshow', update);
+    };
+}""")
+
+// A hidden tab or a page put in the back-forward cache counts as the background.
+private fun listenForVisibility(changed: (Boolean) -> Unit): () -> Unit = js("""{
+    const update = () => changed(document.visibilityState === 'visible');
+    const hide = () => changed(false);
+    document.addEventListener('visibilitychange', update);
+    window.addEventListener('pagehide', hide);
+    return () => {
+        document.removeEventListener('visibilitychange', update);
+        window.removeEventListener('pagehide', hide);
     };
 }""")
 

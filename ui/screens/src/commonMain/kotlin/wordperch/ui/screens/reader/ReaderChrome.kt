@@ -104,7 +104,7 @@ internal class MenuRow(val label: String, val value: String? = null, val icon: W
 internal class MenuChoice(val label: String, val on: Boolean = false, val header: Boolean = false, val pick: () -> Unit = {})
 
 /** One of the Page mode's bottom actions. */
-internal class PageAction(val icon: WpIcon, val label: String, val onClick: () -> Unit)
+internal class PageAction(val icon: WpIcon, val label: String, val focus: FocusRequester? = null, val onClick: () -> Unit)
 
 /** A newer checkpoint belongs in the controls so it cannot cover a word or a sentence. */
 internal class PlaceOffer(val device: String?, val chapter: Int?, val goThere: () -> Unit, val stay: () -> Unit)
@@ -444,7 +444,7 @@ private fun RoundButton(icon: WpIcon, label: String, size: Int, primary: Boolean
 private fun ActionPill(a: PageAction, modifier: Modifier) {
     val c = wp.colors
     val i = rememberInteraction()
-    Row(modifier.height(48.dp).wpTap(i, a.onClick, role = Role.Button).background(if (i.hovered || i.focused) c.selected else c.fill1, CircleShape).padding(horizontal = 9.dp),
+    Row(modifier.then(a.focus?.let { Modifier.focusRequester(it) } ?: Modifier).height(48.dp).wpTap(i, a.onClick, role = Role.Button).background(if (i.hovered || i.focused) c.selected else c.fill1, CircleShape).padding(horizontal = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         WpIconView(a.icon, 17f, c.text1)
         WpText(a.label, 14f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
@@ -527,6 +527,8 @@ internal fun RemotePlayer(
     left: String?, right: String?, settings: List<MenuRow>, transport: Transport? = null, speed: String? = null,
     onSpeed: (() -> Unit)? = null, actions: List<PageAction> = emptyList(), more: List<MenuRow>? = null, note: String? = null, target: SeekTarget? = null,
     onTransportFocus: (Boolean) -> Unit = {},
+    /** The action that takes focus first, such as the one a closed panel was opened from. */
+    focusAction: String? = null,
 ) {
     val c = wp.colors
     val main = remember { FocusRequester() }
@@ -610,7 +612,7 @@ internal fun RemotePlayer(
                         RemoteKey(item.label, item.icon, lower
                             .then(if (index == actions.lastIndex) Modifier.focusRequester(lastAction)
                                 .focusProperties { this.right = if (more != null) options else gear } else Modifier)
-                            .then(if (index == 0) Modifier.focusRequester(main) else Modifier),
+                            .then(if (item.label == focusAction || focusAction == null && index == 0) Modifier.focusRequester(main) else Modifier),
                             locked = locked, showLabel = true, action = item.onClick)
                     }
                 }

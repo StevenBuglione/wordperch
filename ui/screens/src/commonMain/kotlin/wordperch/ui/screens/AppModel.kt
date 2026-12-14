@@ -97,6 +97,13 @@ interface Platform {
     suspend fun listen(): String? = null
     /** The device's own voice, for Listen; null where the device has none. */
     val speaker: Speaker? get() = null
+    /**
+     * A conversation service for the reader's Talk action, separate from Listen's [speaker]. Shipping
+     * platforms return null; the catalog supplies a simulated transport. A live one stays opt-in.
+     */
+    fun voice(scope: kotlinx.coroutines.CoroutineScope): wordperch.ui.screens.voice.VoiceTransport? = null
+    /** Reports when the app is shown (true) or sent to the background (false); returns a way to stop. */
+    fun watchVisibility(changed: (Boolean) -> Unit): () -> Unit = {}
     /** Whether this app offers first-run setup and the server's admin: only in a browser. */
     val canAdminister: Boolean get() = false
     /** Where this device keeps saved books. */
@@ -618,6 +625,8 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     private var localReduceMotion by mutableStateOf(store.get("a11y.motion") == "on")
     var systemReduceMotion by mutableStateOf(platform.systemReduceMotion)
         private set
+    /** The reader's conversation service, if this device offers one (see [Platform.voice]). */
+    internal val voice: wordperch.ui.screens.voice.VoiceTransport? by lazy { platform.voice(scope) }
     val reduceMotion: Boolean get() = systemReduceMotion || localReduceMotion
     internal fun watchMotion(): () -> Unit {
         val stop = platform.watchMotion { systemReduceMotion = platform.systemReduceMotion }

@@ -96,6 +96,9 @@ import wordperch.ui.screens.reader.CatchUp
 import wordperch.ui.screens.reader.ChapterStrip
 import wordperch.ui.screens.reader.mentionSummary
 import wordperch.ui.screens.reader.FocusClock
+import wordperch.ui.screens.voice.VoicePanel
+import wordperch.ui.screens.voice.VoicePassage
+import wordperch.ui.screens.voice.rememberVoiceConversation
 import wordperch.ui.screens.reader.FocusLine
 import wordperch.ui.screens.reader.ListenChapter
 import wordperch.ui.screens.reader.ListenPlayer
@@ -209,6 +212,20 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
     var busy by remember { mutableStateOf(false) }
     // Which panel is open over the page: controls, contents, type (Display), focus or xray.
     var panel by remember { mutableStateOf(model.initialPanel(bookId, passage) ?: model.openXrayOn?.let { "xray" }) }
+    // One conversation about the passage at the top of the page, for this reader and book only.
+    // A paired display has no reader profile of its own: its pairing is who the conversation belongs to.
+    val talker = when (val who = model.session) {
+        is wordperch.ui.screens.Session.Reader -> who.profile.id
+        is wordperch.ui.screens.Session.Display -> "display:" + who.device.id
+        null -> null
+    }
+    val talk = rememberVoiceConversation(model, talker, bookId)
+    var fromTalk by remember { mutableStateOf(false) }
+    // Leaving the panel by any route (Back, End) ends and forgets the conversation; focus returns to Talk.
+    LaunchedEffect(panel) {
+        if (panel != "talk" && talk?.active == true) { talk.end(); fromTalk = true; if (panel == null) panel = "controls" }
+        else if (panel == null) fromTalk = false
+    }
     // The person or place open in X-Ray, if any; Back returns to the list.
     var xrayName by remember { mutableStateOf(model.openXrayOn.also { model.openXrayOn = null }) }
     // The current word or phrase, also used when Page is selected explicitly.
@@ -246,6 +263,8 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                 null -> stayHere[0]?.invoke() ?: false
                 "controls" -> { panel = null; true }
                 "xray" -> { if (xrayName != null) xrayName = null else panel = "controls"; true }
+                // Back ends the conversation; the remote lands on Talk, where it was opened.
+                "talk" -> { fromTalk = true; panel = "controls"; true }
                 // The disposal checkpoint below also covers exiting during active playback.
                 "focus", "listen" -> false
                 else -> { panel = "controls"; true }
@@ -535,7 +554,17 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                         PageAction(WpIcons.list, "Contents") { panel = "contents" },
                         PageAction(WpIcons.mic, "Ask") { panel = null; model.ask(bookId = bookId, title = open.title) },
                         PageAction(WpIcons.sparkles, "X-Ray") { panel = "xray" },
-                    ),
+                    ) + listOfNotNull(talk?.let { voice -> PageAction(WpIcons.audioLines, "Talk") {
+                        val from = list.firstVisibleItemIndex.coerceAtLeast(0)
+                        val p = paras.drop(from).take(4).firstOrNull { it.text.trim().length >= 40 } ?: paras.getOrNull(from)
+                        if (p != null && talker != null) {
+                            voice.start(VoicePassage(talker, bookId, open.title, chapter, href, p.offset,
+                                p.text.replace(Regex("\\s+"), " ").trim().take(280)))
+                            fromTalk = false
+                            panel = "talk"
+                        }
+                    } }),
+                    focusAction = if (fromTalk && talk != null) "Talk" else null,
                     more = listOf(
                         MenuRow("Bookmarks", icon = WpIcons.bookmark) { panel = "bookmarks" },
                         MenuRow(if (model.platform.canListen) "Speak a note" else "Note", icon = WpIcons.notebookPen) { panel = "note" },
@@ -559,6 +588,14 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                     }) { b -> panel = null; scope.launch { go(b.href, offset = b.offset) } }
             }
             "type" -> TvDisplay(look, open.title, Modifier.align(Alignment.TopEnd))
+            "talk" -> talk?.let { voice ->
+                Column(Modifier.align(Alignment.BottomStart).padding(start = wp.sizes.spaceMarginX.dp, bottom = 60.dp).width(1100.dp)
+                    .clip(RoundedCornerShape(wp.sizes.radiusSheet.dp)).background(c.raised).padding(36.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    WpText("Talk about this passage", 34f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+                    VoicePanel(voice, Modifier.fillMaxWidth()) { fromTalk = true; panel = "controls" }
+                }
+            }
             "note" -> {
                 // Pinned to the first paragraph of prose on the page, past a chapter's heading; it stays put while the panel is open.
                 val p = remember {

@@ -124,6 +124,9 @@ import wordperch.ui.screens.LocalShortPhone
 import wordperch.ui.screens.Platform
 import wordperch.ui.screens.Route
 import wordperch.ui.screens.Session
+import wordperch.ui.screens.voice.VoicePanel
+import wordperch.ui.screens.voice.VoicePassage
+import wordperch.ui.screens.voice.rememberVoiceConversation
 import wordperch.ui.screens.Skeletons
 import wordperch.ui.screens.failure
 import wordperch.ui.screens.library.pageTop
@@ -433,6 +436,15 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     var controls by remember { mutableStateOf(xrayStart != null || tourPanel != null && tourPanel !in setOf("listen", "focus", "note", "word")) }
     var sheet by remember { mutableStateOf(tourPanel?.takeIf { it != "controls" } ?: xrayStart?.let { "xray" }) }
     val playback = sheet == "listen" || sheet == "focus"
+    // A conversation is scoped to this reader and book; leaving either ends it and forgets it.
+    val talk = rememberVoiceConversation(model, reader, bookId)
+    val talkFocus = remember { FocusRequester() }
+    var returnFocus by remember { mutableIntStateOf(0) }
+    // Closing the conversation by any route ends it, and focus returns to Talk on the controls.
+    LaunchedEffect(sheet) {
+        if (sheet != "talk" && talk?.active == true) { talk.end(); controls = true; returnFocus++ }
+    }
+    LaunchedEffect(returnFocus) { if (returnFocus > 0) runCatching { delay(80); talkFocus.requestFocus() } }
     var paused by remember(sheet) { mutableStateOf(false) }
     // The current source character is independent of the hidden page's scroll position.
     val cursor = remember(book) { mutableStateOf(settled) }
@@ -999,6 +1011,17 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                 }
             }
         }
+        // Talk opens one conversation about the passage at the top of the screen. It never moves the page.
+        fun talkHere() {
+            val voice = talk ?: return
+            val block = top ?: return
+            val offset = shown.first.coerceIn(block.start, maxOf(block.start, block.end - 1))
+            val words = texts[block.id]?.let { it.substring((offset - block.start).coerceIn(0, it.length)) }
+                ?.replace(Regex("\\s+"), " ")?.trim()?.take(280)?.ifBlank { null } ?: return
+            voice.start(VoicePassage(reader ?: return, bookId, title, chapterLabel, block.href, offset, words))
+            controls = false
+            sheet = "talk"
+        }
         // The top bar while reading; with the controls up, the control layer has its own.
         if (!controls && !drawer) Box(Modifier.align(Alignment.TopCenter)) {
             TopBar(model, title, chapterLabel, panel = controls, onType = { sheet = if (sheet == "type") null else "type" },
@@ -1030,7 +1053,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                 actions = listOf(
                     PageAction(WpIcons.list, "Contents") { sheet = "contents" },
                     PageAction(WpIcons.mic, "Ask") { model.ask(bookId = model.currentBookId(blocks), title = title) },
-                ),
+                ) + listOfNotNull(talk?.let { PageAction(WpIcons.audioLines, "Talk", talkFocus, ::talkHere) }),
                 more = listOfNotNull(
                     if (toPlace > 0) MenuRow(if (toPlace == 1) "Reattach a note" else "Reattach $toPlace notes",
                         icon = WpIcons.notebookPen) { model.open(Route.PlaceNotes(bookId, title)) } else null,
@@ -1136,6 +1159,13 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                         val body = listOfNotNull(person.name + (about?.let { ": $it" } ?: ""), "#xray").joinToString(" ")
                         addNote(ReaderNoteInput(m.href, m.start, m.end, m.quote.removeSuffix("\u2026"), body, m.chapter), "Saved ${person.name} to your notebook.") {}
                     })
+            }
+            "talk" -> talk?.let { voice ->
+                Box(Modifier.align(if (phone) Alignment.BottomCenter else Alignment.TopEnd).padding(top = if (phone) 0.dp else 56.dp, end = if (phone) 0.dp else 24.dp)) {
+                    WpSheet("Talk about this passage", if (phone) Modifier.fillMaxWidth() else Modifier.width(440.dp).heightIn(max = 720.dp)) {
+                        VoicePanel(voice, Modifier.fillMaxWidth()) { sheet = null; controls = true; returnFocus++ }
+                    }
+                }
             }
             "listen" -> ReaderListen(model, client, book.edition, bookId, title, blocks, remember { cursor.value }, texts,
                 chapterOf = { map.section(it)?.chapter }, onPosition = ::report, onPlaying = ::playbackChanged,
