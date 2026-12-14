@@ -173,6 +173,7 @@ private val shots = listOf(
         it.askPane = wordperch.ui.screens.AppModel.AskPane("75", "The River Gate", "Explain this passage", "explain",
             "She ran her finger down the tide lines, counting the hours the way her mother had taught her.", 7)
     },
+    Shot("reader-select") { it.withChats(); it.tourPanel = "select"; it.open(Route.Reader("75", "The River Gate")) },
     Shot("chat-answer") { it.withChats(); it.open(wordperch.ui.screens.Route.Chat("t-key")) },
     Shot("chat-expanded") { it.withChats(); it.open(Route.Reader("75", "The River Gate")); it.open(Route.Chat("t-key", expanded = true)) },
     // Connect another account (#211): the "ai-" key gives the fake server its Claude, ChatGPT and OpenRouter accounts.
@@ -942,7 +943,7 @@ fun main(args: Array<String>) {
                 if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
                 if (device == Device.TV && shot.key.startsWith("setup-") || device == Device.WEB && shot.key == "finish-on-web") continue
                 if (device == Device.TV && shot.key.startsWith("setup-") || device == Device.WEB && shot.key == "finish-on-web") continue
-            if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("your-libraries") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key.startsWith("accounts-") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep", "note-conflict-under", "settings-pick", "ai-chat-connect") || shot.key.startsWith("usage-") && shot.key != "usage-warning")) continue
+            if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("your-libraries") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key.startsWith("accounts-") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep", "note-conflict-under", "settings-pick", "ai-chat-connect", "reader-select") || shot.key.startsWith("usage-") && shot.key != "usage-warning")) continue
                 if (skipped(device, frame, shot.key)) continue
                 if (!mine()) continue
                 val server = serverFor(shot)
@@ -957,7 +958,7 @@ fun main(args: Array<String>) {
             val name = "${device.name.lowercase()}-${shot.key}"
             if (only != null && shot.key !in only && name !in only) continue
             if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
-            if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("your-libraries") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key.startsWith("accounts-") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep", "note-conflict-under", "settings-pick", "ai-chat-connect") || shot.key.startsWith("usage-") && shot.key != "usage-warning")) continue
+            if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("your-libraries") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key.startsWith("accounts-") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep", "note-conflict-under", "settings-pick", "ai-chat-connect", "reader-select") || shot.key.startsWith("usage-") && shot.key != "usage-warning")) continue
             if (skipped(device, device.name.lowercase(), shot.key)) continue
             if (!mine()) continue
             val server = serverFor(shot)

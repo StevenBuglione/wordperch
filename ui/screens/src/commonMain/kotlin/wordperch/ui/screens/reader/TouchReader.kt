@@ -64,6 +64,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
@@ -514,7 +516,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     // X-Ray's people and places come from Intelligence; with it off, a link to X-Ray just opens the book.
     val xrayStart = remember { model.openXrayOn.also { model.openXrayOn = null }?.takeIf { model.canAsk } }
     // Listen and Focus open on their own; other panels open over the controls.
-    var controls by remember { mutableStateOf(xrayStart != null || tourPanel != null && tourPanel !in setOf("listen", "focus", "note", "word", "end")) }
+    var controls by remember { mutableStateOf(xrayStart != null || tourPanel != null && tourPanel !in setOf("listen", "focus", "note", "word", "select", "end")) }
     /** How much of the screen's foot the player's bar covers, in pixels, while it shows (#73). */
     var covered by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var sheet by remember { mutableStateOf(tourPanel?.takeIf { it != "controls" && it != "end" } ?: xrayStart?.let { "xray" }) }
@@ -651,6 +653,11 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         }
     }
     var picked by remember { mutableStateOf<Passage?>(null) }
+    // Where the reader last pressed, in the window's root, so the selection menu opens beside their finger (#211).
+    var pressAt by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Unspecified) }
+    var pageOrigin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    // Where the selected paragraph is drawn, in the root: the menu sits just above or below it, as the design has it.
+    var selectedAt by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     // The word a long press landed on, for Define, Translate and In this book so far.
     var word by remember { mutableStateOf<PickedWord?>(null) }
     // Words for Search in book to start with, as X-Ray's All mentions gives it.
@@ -665,7 +672,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         if (picked == null) picked = paragraphAt(blockParagraphs(blocks, start, texts) ?: paragraphs(block, text), startOffset)
     }
     // A tour that asks for the word sheet picks the first long word of that paragraph.
-    if (tourPanel == "word") LaunchedEffect(texts[blocks.getOrNull(start)?.id]) {
+    if (tourPanel == "word" || tourPanel == "select") LaunchedEffect(texts[blocks.getOrNull(start)?.id]) {
         val block = blocks.getOrNull(start) ?: return@LaunchedEffect
         val text = texts[block.id] ?: return@LaunchedEffect
         val p = (blockParagraphs(blocks, start, texts) ?: paragraphs(block, text)).let { it.getOrNull(1) ?: it.firstOrNull() } ?: return@LaunchedEffect
@@ -1028,9 +1035,10 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             }
             return
         }
-        picked = passage; controls = false
+        picked = passage; controls = false; selectedAt = null
         word = at?.let { pickWord(passage, it) }
-        sheet = if (word != null) "word" else "note"
+        // The selection menu offers Highlight, Note, Ask, Explain and Word (#211).
+        sheet = "select"
     }
     // A scrub may settle beyond the other device's checkpoint. Wait for that update first.
     val canOffer = if (playback) paused else sheet == null && !controls
@@ -1118,7 +1126,16 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     val pageSurface = if (wp.reduceMotion) Modifier.presentOnChange(book.edition, texts.size, aim, notes.size) else Modifier
     // Focus and Listen cover the page: a screen reader reads only the player, not the controls hidden under it.
     Box(pageSurface.fillMaxSize().windowInsetsPadding(safe)
-        .then(if (drawer || phoneSheet || playback || clash != null) Modifier.clearAndSetSemantics { } else Modifier)) {
+        .then(if (drawer || phoneSheet || playback || clash != null) Modifier.clearAndSetSemantics { } else Modifier)
+        .onGloballyPositioned { pageOrigin = it.positionInRoot() }
+        .pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    event.changes.firstOrNull { it.pressed && !it.previousPressed }?.let { pressAt = pageOrigin + it.position }
+                }
+            }
+        }) {
         // The page is recorded, with its own background and Night's faint artwork, for the glass controls over it.
         Box(Modifier.fillMaxSize().wpGlassSource(glass).background(look.theme.page ?: c.canvas)) {
             if (look.theme.page == null) Backdrop(model, bookId, quiet = true)
@@ -1145,7 +1162,9 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                             onTops = { tops[block.id] = it }, onReach = { reach[block.id] = it }, marks = markup[block.href], onNote = { footnote = it; controls = false },
                             marked = { a, b -> notes.filter { it.placement == null && it.href == block.href && it.start < b && it.end > a }.map { maxOf(it.start, a) until minOf(it.end, b) } },
                             onTap = { controls = !controls; sheet = null },
-                            onHold = { passage, at -> hold(passage, at) })
+                            onHold = { passage, at -> hold(passage, at) },
+                            selected = picked?.takeIf { it.href == block.href && (sheet == "select" || sheet == "note" || sheet == "word") }?.start,
+                            onSelectedAt = { selectedAt = it })
                     }
                     // In a browser, words can be selected with the mouse and copied, as on any web page.
                     if (wp.device == wordperch.ui.tokens.Device.WEB) androidx.compose.foundation.text.selection.SelectionContainer { text() } else text()
@@ -1268,6 +1287,32 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         // A clash or footnote drawn over it goes first.
         BackLayer(active = sheet != null && !playback && !drawer && clash == null && footnote == null) { word = null; picked = null; sheet = null }
         when (sheet) {
+            "select" -> picked?.let { passage ->
+                val existing = notes.firstOrNull { it.href == passage.href && it.start < passage.end && it.end > passage.start }
+                val chapter = map.section(passage.href)?.chapter
+                val close = { sheet = null; picked = null; word = null }
+                val actions = buildList {
+                    add(SelectionAction(if (existing == null) "Highlight" else if (existing.body.isBlank()) "Highlighted" else "Your note", WpIcons.highlighter) {
+                        if (existing != null) sheet = "note"
+                        else {
+                            val quote = passage.text.take(4000).dropLastWhile { it.isHighSurrogate() }
+                            addNote(ReaderNoteInput(passage.href, passage.start, minOf(passage.end, passage.start + quote.length), quote, "", chapter),
+                                "Highlighted.", close)
+                        }
+                    })
+                    add(SelectionAction("Note", WpIcons.notebookPen) { sheet = "note" })
+                    if (model.canAsk && model.aiChats != null) for ((mode, label, icon) in listOf(
+                        Triple("ask", "Ask", WpIcons.messageCircle), Triple("explain", "Explain", WpIcons.lightbulb))) {
+                        add(SelectionAction(label, icon) {
+                            val quote = (existing?.quote ?: passage.text).trim()
+                            close()
+                            model.askAboutPassage(quote, bookId, title, chapter, mode)
+                        })
+                    }
+                    if (word != null) add(SelectionAction("Word", WpIcons.wholeWord) { sheet = "word" })
+                }
+                SelectionMenu(actions, selectedAt, pressAt, close)
+            }
             "plugin" -> pluginView?.let { view ->
                 Box(Modifier.align(if (phone) Alignment.BottomCenter else Alignment.TopEnd).padding(top = if (phone) 0.dp else 56.dp, end = if (phone) 0.dp else 24.dp)) {
                     val heading = (view.node as? wordperch.client.ViewNode.Section)?.title ?: view.pluginName
@@ -1305,11 +1350,6 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                         },
                         onDelete = existing?.let { n -> { removeNote(n) { sheet = null; picked = null } } },
                         onClose = { sheet = null; picked = null; word = null },
-                        onAi = if (model.canAsk && model.aiChats != null) { mode ->
-                            val quote = (existing?.quote ?: passage.text).trim()
-                            sheet = null; picked = null
-                            model.askAboutPassage(quote, bookId, title, map.section(passage.href)?.chapter, mode)
-                        } else null,
                         onShare = {
                             val words = (existing?.quote ?: passage.text).trim()
                             // Only a passage the reader has read can be shared (F-18), so a quote never spoils it for anyone.
@@ -1390,7 +1430,8 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         }
     }
     val hidden = if (clash != null) Modifier.clearAndSetSemantics { } else Modifier
-    if (sheet != null && !playback && !drawer) WpModal(null, hidden, dim = 0.32f, content = sheets)
+    // The selection menu floats over the page, which stays in view, rather than under a sheet's scrim.
+    if (sheet != null && sheet != "select" && !playback && !drawer) WpModal(null, hidden, dim = 0.32f, content = sheets)
     else Box(Modifier.fillMaxSize().then(if (playback) Modifier else Modifier.windowInsetsPadding(safe)).then(hidden), content = sheets)
     Box(Modifier.fillMaxSize().windowInsetsPadding(safe)
         .then(if (drawer || phoneSheet || clash != null) Modifier.clearAndSetSemantics { } else Modifier)) {
@@ -2141,6 +2182,10 @@ private fun BlockText(
     onTops: (List<Pair<Int, Int>>) -> Unit = {},
     /** Where the block's last paragraph ends, which can be past the block's own end. */
     onReach: (Int) -> Unit = {},
+    /** The first character of the paragraph a long press selected, shaded while its menu or sheet is open (#211). */
+    selected: Int? = null,
+    /** Where that paragraph is drawn, in the root, for the selection menu beside it. */
+    onSelectedAt: (androidx.compose.ui.geometry.Rect) -> Unit = {},
 ) {
     val block = blocks[index]
     val detail = wp.a11y.fullDetail
@@ -2190,6 +2235,13 @@ private fun BlockText(
             val back = remember(p.start) { androidx.compose.ui.focus.FocusRequester() }
             for (figure in set.figures) BookPicture(client, edition, figure)
             Box(Modifier.fillMaxWidth()
+                // The selected paragraph sits on a quiet wash that reaches a little past its words.
+                .then(if (selected == p.start) Modifier.drawBehind {
+                    val pad = 8.dp.toPx()
+                    drawRoundRect(c.selected, androidx.compose.ui.geometry.Offset(-pad, -pad / 2),
+                        androidx.compose.ui.geometry.Size(this.size.width + pad * 2, this.size.height + pad),
+                        androidx.compose.ui.geometry.CornerRadius(pad, pad))
+                } else Modifier)
                 .onPlaced { at ->
                     val y = at.positionInParent().y.toInt()
                     if (placed[p.start] != y) {
@@ -2197,7 +2249,7 @@ private fun BlockText(
                         if (parts.all { it.start in placed }) onTops(parts.map { it.start to placed.getValue(it.start) })
                     }
                 }
-                .onGloballyPositioned { placedAt[0] = it }
+                .onGloballyPositioned { placedAt[0] = it; if (selected == p.start) onSelectedAt(it.boundsInRoot()) }
                 .then(if (set.notes.isEmpty()) Modifier else Modifier.focusRequester(back).focusable())
                 .semantics {
                     if (set.notes.isNotEmpty()) customActions = set.notes.map { (r, n) ->

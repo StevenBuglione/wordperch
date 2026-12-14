@@ -607,7 +607,8 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                     // Ask, X-Ray and Talk are Intelligence: gone when the owner turned it off for this reader.
                     actions = listOfNotNull(
                         PageAction(WpIcons.list, "Contents") { panel = "contents" },
-                        if (model.canAsk) PageAction(WpIcons.mic, "Ask") { panel = null; model.ask(bookId = bookId, title = open.title) } else null,
+                        // A TV has no selection: its Ask is about the page on screen, in a chat kept in Chats (#211).
+                        if (model.canAsk) PageAction(WpIcons.messageCircle, "Ask about this page") { panel = null; model.ask(bookId = bookId, title = open.title) } else null,
                         if (model.canAsk) PageAction(WpIcons.sparkles, "X-Ray") { panel = "xray" } else null,
                     ) + listOfNotNull(talk?.takeIf { model.canAsk }?.let { voice -> PageAction(WpIcons.audioLines, "Talk") {
                         val from = list.firstVisibleItemIndex.coerceAtLeast(0)

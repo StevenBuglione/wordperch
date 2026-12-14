@@ -37,6 +37,7 @@ object WpIcons {
     val layoutGrid: WpIcon = WpIcon("layout-grid", listOf("M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1Z", "M15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1Z", "M15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1Z", "M4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1Z"))
     val library: WpIcon = WpIcon("library", listOf("m16 6 4 14", "M12 6v14", "M8 8v12", "M4 4v16"))
     val libraryBig: WpIcon = WpIcon("library-big", listOf("M4 3h6a1 1 0 0 1 1 1v16a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1v-16a1 1 0 0 1 1 -1Z", "M7 3v18", "M20.4 18.9c.2.5-.1 1.1-.6 1.3l-1.9.7c-.5.2-1.1-.1-1.3-.6L11.1 5.1c-.2-.5.1-1.1.6-1.3l1.9-.7c.5-.2 1.1.1 1.3.6Z"))
+    val lightbulb: WpIcon = WpIcon("lightbulb", listOf("M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5", "M9 18h6", "M10 22h4"))
     val link: WpIcon = WpIcon("link", listOf("m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13", "m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11", "m9 15 6-6"))
     val list: WpIcon = WpIcon("list", listOf("M3 5h.01", "M3 12h.01", "M3 19h.01", "M8 5h13", "M8 12h13", "M8 19h13"))
     val loaderCircle: WpIcon = WpIcon("loader-circle", listOf("M21 12a9 9 0 1 1-6.219-8.56"))
@@ -74,6 +75,7 @@ object WpIcons {
     val userRound: WpIcon = WpIcon("user-round", listOf("M7 8a5 5 0 1 0 10 0a5 5 0 1 0 -10 0", "M20 21a8 8 0 0 0-16 0"))
     val users: WpIcon = WpIcon("users", listOf("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M16 3.128a4 4 0 0 1 0 7.744", "M22 21v-2a4 4 0 0 0-3-3.87", "M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"))
     val volume2: WpIcon = WpIcon("volume-2", listOf("M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z", "M16 9a5 5 0 0 1 0 6", "M19.364 18.364a9 9 0 0 0 0-12.728"))
+    val wholeWord: WpIcon = WpIcon("whole-word", listOf("M4 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", "M10 9v6", "M14 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", "M14 7v8", "M22 17v1c0 .5-.5 1-1 1H3c-.5 0-1-.5-1-1v-1"))
     val wifiOff: WpIcon = WpIcon("wifi-off", listOf("M12 20h.01", "M8.5 16.429a5 5 0 0 1 7 0", "M5 12.859a10 10 0 0 1 5.17-2.69", "M19 12.859a10 10 0 0 0-2.007-1.523", "M2 8.82a15 15 0 0 1 4.177-2.643", "M22 8.82a15 15 0 0 0-11.288-3.764", "m2 2 20 20"))
     val x: WpIcon = WpIcon("x", listOf("M18 6 6 18", "m6 6 12 12"))
 }
