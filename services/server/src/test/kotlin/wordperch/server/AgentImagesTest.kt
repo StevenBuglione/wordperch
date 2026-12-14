@@ -94,6 +94,54 @@ class AgentImagesTest {
         images.close()
     }
 
+    private fun serveWithEngine(images: AgentImages, check: suspend (io.ktor.client.HttpClient, String) -> Unit) = testApplication {
+        val root = directory.root.toPath()
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        val owner = (store.claim(store.issue(recovery = false), "Owner") as Claim.Success).session
+        val report = RuntimeReport(wordperch.intelligence.sandbox.EngineFacts(EngineKind.PODMAN, "5.4.0", "1.41", rootless = true), null, null,
+            listOf(HarnessStatus(Harness("claude", "Claude", "2.3.0"), "2.3.0", HarnessState.READY)))
+        application {
+            wordperch(store, WebConfig(setOf("https://wordperch.example.test"), "", Files.createDirectories(root.resolve("web"))),
+                agentRuntime = AgentRuntimeProbe { report }, agentImages = images)
+        }
+        check(client, owner)
+    }
+
+    @Test fun theOwnerSeesEachImagesRecordAndRollsBackOneStep() {
+        val revisions = mutableListOf("r1")
+        val images = AgentImages.Managed(runtime, RecipeImages(runtime, MemoryImageLedger()),
+            { listOf(HarnessPlan(ImageRecipe("claude", "2.3.0", digest, revisions.last()), plan.source, plan.layout, plan.smoke)) }, AgentImages.MANUAL)
+        serveWithEngine(images) { client, owner ->
+            val cookie = "wordperch-owner=$owner"
+            suspend fun status() = Json.parseToJsonElement(client.get("/api/v2/admin/agent-runtime") { header(HttpHeaders.Cookie, cookie) }
+                .bodyAsText()).jsonObject["harnesses"]!!.jsonArray.single().jsonObject
+            suspend fun rollback() = client.post("/api/v2/admin/agent-runtime/claude/rollback") { header(HttpHeaders.Cookie, cookie) }
+            // Nothing built yet: nothing to show or roll back to.
+            assertEquals("null", status()["image"].toString())
+            val none = rollback()
+            assertEquals(HttpStatusCode.Conflict, none.status)
+            assertEquals("rollback_unavailable", Json.parseToJsonElement(none.bodyAsText()).jsonObject["code"]!!.jsonPrimitive.content)
+            images.request("claude"); images.settle()
+            val first = status()["image"]!!.jsonObject
+            assertEquals(listOf("2.3.0", "r1", digest, "true"),
+                listOf("version", "revision", "programSha256", "verified").map { first[it]!!.jsonPrimitive.content })
+            assertTrue(first["digest"]!!.jsonPrimitive.content.matches(Regex("sha256:[0-9a-f]{64}")))
+            assertEquals("null", status()["previous"].toString())
+            revisions += "r2"
+            images.request("claude"); images.settle()
+            assertEquals("r2", status()["image"]!!.jsonObject["revision"]!!.jsonPrimitive.content)
+            assertEquals(first, status()["previous"]!!.jsonObject)
+            assertEquals(HttpStatusCode.Forbidden, client.post("/api/v2/admin/agent-runtime/claude/rollback").status)
+            assertEquals(HttpStatusCode.NotFound, client.post("/api/v2/admin/agent-runtime/other/rollback") { header(HttpHeaders.Cookie, cookie) }.status)
+            val back = rollback()
+            assertEquals(HttpStatusCode.OK, back.status)
+            assertEquals(first["digest"]!!.jsonPrimitive.content, Json.parseToJsonElement(back.bodyAsText()).jsonObject["image"]!!.jsonPrimitive.content)
+            assertEquals(first, status()["image"]!!.jsonObject)
+            assertEquals("r2", status()["previous"]!!.jsonObject["revision"]!!.jsonPrimitive.content)
+        }
+        images.close()
+    }
+
     @Test fun anUpdateWaitsWhileClaudeIsRunning() {
         val images = managed(listOf(plan))
         // A reader's Claude container is running: the update is held back, and nothing is built.

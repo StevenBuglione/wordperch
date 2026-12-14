@@ -33,7 +33,25 @@ import wordperch.server.providers.ClaudeProvider
 @Serializable internal data class HarnessReadiness(
     val id: String, val label: String, val version: String, val installed: String?, val state: String,
     val lastCheck: HarnessCheck? = null,
+    /** The image it runs now, and the one kept for rollback (#177). Only with an engine. */
+    val image: AgentImageView? = null,
+    val previous: AgentImageView? = null,
 )
+
+/**
+ * One agent image (#177): its content-addressed ID, the program version and recipe revision it was built from, the
+ * program's SHA-256, and whether the engine's image still matches that record. Recorded facts are null for an image
+ * built before WordPerch kept them.
+ */
+@Serializable internal data class AgentImageView(
+    val digest: String, val version: String?, val revision: String?, val programSha256: String?, val verified: Boolean,
+)
+
+internal fun agentImageView(report: wordperch.intelligence.sandbox.ImageReport) =
+    AgentImageView(report.image, report.facts?.version, report.facts?.revision, report.facts?.sha256, report.verified)
+
+@Serializable internal data class RolledBack(val status: String, val image: String)
+@Serializable internal data class RollbackRefused(val code: String, val message: String)
 
 /** One request a proxy refused: when, the method, host and port it asked for, and why. Never content. */
 @Serializable internal data class EgressRefusalView(val at: String?, val method: String?, val host: String?, val port: String?, val reason: String?)
@@ -101,7 +119,11 @@ internal fun egressView(label: String, state: EgressState) = EgressView(
     refusals = state.refusals.map { EgressRefusalView(it.time, it.method, it.host, it.port, it.reason) },
 )
 
-internal fun RuntimeReport.view(images: AgentImages = AgentImages.none(), egress: AgentEgress = AgentEgress.none()) = AgentRuntimeStatus(
+internal fun RuntimeReport.view(
+    images: AgentImages = AgentImages.none(),
+    egress: AgentEgress = AgentEgress.none(),
+    built: Map<String, wordperch.intelligence.sandbox.ProgramImages> = if (engine == null) emptyMap() else images.images(),
+) = AgentRuntimeStatus(
     engine = engine?.let { ContainerEngine(if (it.kind == EngineKind.PODMAN) "podman" else "docker", it.version, it.rootless, it.virtualMachine) },
     warning = warning,
     unavailable = unavailable,
@@ -113,7 +135,7 @@ internal fun RuntimeReport.view(images: AgentImages = AgentImages.none(), egress
             HarnessState.NEEDS_ENGINE -> "needs_engine"
         }, images.last()[it.harness.program]?.let { check ->
             HarnessCheck(check.at.epochSecond, check.outcome.name.lowercase(), check.reasons)
-        })
+        }, built[it.harness.program]?.current?.let(::agentImageView), built[it.harness.program]?.previous?.let(::agentImageView))
     },
     updates = images.schedule,
     egress = if (engine == null) emptyList() else egress.states().map { (label, state) -> egressView(label, state) },
@@ -136,5 +158,18 @@ internal fun Route.agentRuntimeRoutes(ctx: ServerContext) {
         if (!Regex("[a-z][a-z0-9-]{0,31}").matches(program) || !ctx.agentImages.request(program))
             return@post call.error(HttpStatusCode.NotFound, "harness_not_found")
         call.respond(HttpStatusCode.Accepted, mapOf("status" to "checking"))
+    }
+    // The owner's rollback to the image kept from the last update, checked against its build record first (#177).
+    post("/api/v2/admin/agent-runtime/{program}/rollback") {
+        call.owner(ctx) ?: return@post
+        call.privateResponse()
+        val program = call.parameters["program"].orEmpty()
+        if (!Regex("[a-z][a-z0-9-]{0,31}").matches(program)) return@post call.error(HttpStatusCode.NotFound, "harness_not_found")
+        val image = try {
+            withContext(Dispatchers.IO) { ctx.agentImages.rollback(program) }
+        } catch (refused: wordperch.intelligence.sandbox.SandboxRefused) {
+            return@post call.respond(HttpStatusCode.Conflict, RollbackRefused("rollback_unavailable", refused.message ?: "Nothing to roll back to"))
+        } ?: return@post call.error(HttpStatusCode.NotFound, "harness_not_found")
+        call.respond(RolledBack("rolled_back", image))
     }
 }

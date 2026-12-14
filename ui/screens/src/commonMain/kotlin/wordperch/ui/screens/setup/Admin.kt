@@ -74,6 +74,9 @@ import wordperch.client.changeAdminHome
 import wordperch.client.removeAdminHomeDate
 import wordperch.client.AgentRuntimeStatus
 import wordperch.client.HarnessReadiness
+import wordperch.client.AgentImage
+import wordperch.client.AgentRollbackRefused
+import wordperch.client.rollBackAgentImage
 import wordperch.client.EgressProxyStatus
 import wordperch.client.EgressRefusal
 import wordperch.client.agentRuntime
@@ -228,6 +231,7 @@ private fun <T> rememberLive(vararg keys: Any?, block: suspend () -> T): Live<T>
 
 private fun adminProblem(e: Throwable): String = when {
     e is PluginRefused -> e.detail
+    e is AgentRollbackRefused -> e.detail.trimEnd('.') + "."
     e is ApiException && (e.status == 401 || e.status == 403) -> "Your owner session ended. Sign in as the owner again."
     else -> failure(e).message
 }
@@ -1323,7 +1327,7 @@ private fun AiPage(model: AppModel) {
         WpButton("Refresh", { models.reload(); grants.reload(); jobs.reload(); runtime.reload() }, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw)
     }
     // Agent programs run only in containers, so their engine comes first: one calm status block.
-    AgentContainers(runtime)
+    AgentContainers(runtime, client)
     Spacer(Modifier.height(36.dp))
     JobsTable(jobs, actions, client)
     Spacer(Modifier.height(36.dp))
@@ -1366,8 +1370,9 @@ private fun AiPage(model: AppModel) {
 
 /** The container engine and the agent programs, read-only (#178). */
 @Composable
-private fun AgentContainers(status: Live<AgentRuntimeStatus>) {
+private fun AgentContainers(status: Live<AgentRuntimeStatus>, client: WordPerchClient) {
     val c = wp.colors
+    val actions = rememberActions()
     SectionLabel("Agent programs")
     val value = status.value
     if (value == null) { Pending(status.problem, status.reload); return }
@@ -1375,6 +1380,21 @@ private fun AgentContainers(status: Live<AgentRuntimeStatus>) {
     value.warning?.let { WpText(it, 14f, c.text2, Modifier.padding(start = 4.dp, top = 12.dp, bottom = 12.dp), lineHeight = 20f / 14f) }
     for (harness in value.harnesses) SettingLine(harness.label, harnessState(harness))
     if (value.engine != null) SettingLine("Updates", updateSchedule(value))
+    // Each program's image and the one kept from its last update, which the owner can go back to (#177).
+    for (harness in value.harnesses) {
+        harness.image?.let { ImageLine("${harness.label} image", imageLine(it)) }
+        harness.previous?.let { previous ->
+            ImageLine("Kept for rollback", imageLine(previous)) {
+                WpButton("Roll back", {
+                    actions.run(harness.id, rolledBackNote(harness.label, previous)) {
+                        client.rollBackAgentImage(harness.id)
+                        status.reload()
+                    }
+                }, kind = ButtonKind.SECONDARY, enabled = actions.busy == null && previous.verified, compact = true)
+            }
+        }
+    }
+    Note(actions.message)
     for (harness in value.harnesses) harnessCheckNote(harness)?.let {
         WpText(it, 14f, c.text2, Modifier.padding(start = 4.dp, top = 12.dp), lineHeight = 20f / 14f)
     }
@@ -1449,6 +1469,46 @@ internal fun refusalReason(reason: String?): String = when (reason) {
     null -> "Refused"
     else -> "Refused: ${reason.replace('-', ' ')}"
 }
+
+/** An image's line, with an optional action at its end. On a phone the details sit under the label, whole. */
+@Composable
+private fun ImageLine(label: String, value: String, action: (@Composable () -> Unit)? = null) {
+    val c = wp.colors
+    val rule = c.hairline
+    val line = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        .drawBehind { drawLine(rule, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }
+        .padding(horizontal = 4.dp, vertical = 8.dp)
+    if (wp.isPhone) {
+        androidx.compose.foundation.layout.Column(line, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                WpText(label, 15f, c.text1, Modifier.weight(1f), weight = FontWeight.Medium)
+                action?.invoke()
+            }
+            WpText(value, 14f, c.text3, lineHeight = 20f / 14f)
+        }
+        return
+    }
+    Row(line, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        WpText(label, 15f, c.text1, weight = FontWeight.Medium)
+        WpText(value, 15f, c.text3, Modifier.weight(1f), maxLines = 2, align = androidx.compose.ui.text.style.TextAlign.End)
+        action?.invoke()
+    }
+}
+
+/**
+ * "2.3.0 · recipe r2 · sha256:1a2b3c4d5e6f": the version and recipe an image was built from and the start of its
+ * content digest, or that it no longer matches its record.
+ */
+internal fun imageLine(image: AgentImage): String {
+    val digest = "sha256:" + image.digest.removePrefix("sha256:").take(12)
+    if (!image.verified) return "Doesn’t match what it was built from · $digest"
+    return listOfNotNull(image.version, image.revision?.let { "recipe $it" }, digest).joinToString(" · ")
+}
+
+/** What a rollback did, in one sentence. */
+internal fun rolledBackNote(label: String, image: AgentImage): String =
+    "$label is back on " + (image.version?.let { v -> v + (image.revision?.let { " (recipe $it)" } ?: "") } ?: "its previous image") +
+        ". The image it ran is kept, so you can switch back."
 
 /**
  * "Podman (rootless)", "Docker (rootful)", "Docker Desktop (virtual machine)", "Podman (virtual machine)" or

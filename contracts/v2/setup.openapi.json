@@ -2170,6 +2170,27 @@
         }
       }
     },
+    "/api/v2/admin/agent-runtime/{program}/rollback": {
+      "parameters": [{"name": "program", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}}],
+      "post": {
+        "operationId": "adminRollBackAgentImage",
+        "description": "The owner's rollback: switch the program back to the image kept from its last update, after checking that image still matches what it was built from. The image it ran becomes the one kept.",
+        "responses": {
+          "200": {
+            "description": "Rolled back",
+            "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "required": ["status", "image"],
+              "properties": {"status": {"const": "rolled_back"}, "image": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}}}}}
+          },
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {
+            "description": "Nothing usable to roll back to: no earlier image, or it no longer matches its record",
+            "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "required": ["code", "message"],
+              "properties": {"code": {"const": "rollback_unavailable"}, "message": {"type": "string"}}}}}
+          }
+        }
+      }
+    },
     "/api/v2/admin/readers": {
       "get": {
         "operationId": "adminReaders",
@@ -9208,7 +9229,22 @@
           "version": {"type": "string", "description": "The version the recipe expects"},
           "installed": {"type": ["string", "null"]},
           "state": {"type": "string", "enum": ["ready", "update_available", "not_installed", "needs_engine"]},
-          "lastCheck": {"oneOf": [{"$ref": "#/components/schemas/HarnessCheck"}, {"type": "null"}]}
+          "lastCheck": {"oneOf": [{"$ref": "#/components/schemas/HarnessCheck"}, {"type": "null"}]},
+          "image": {"oneOf": [{"$ref": "#/components/schemas/AgentImage"}, {"type": "null"}], "description": "The image it runs now (#177). Only with an engine."},
+          "previous": {"oneOf": [{"$ref": "#/components/schemas/AgentImage"}, {"type": "null"}], "description": "The image kept for one-step rollback"}
+        }
+      },
+      "AgentImage": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One agent image: its content-addressed ID, what it was built from, and whether the engine's image still matches that record. It is used only while it matches.",
+        "required": ["digest", "version", "revision", "programSha256", "verified"],
+        "properties": {
+          "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$", "description": "The image ID, which is the digest of its content"},
+          "version": {"type": ["string", "null"], "description": "The program version. Null for an image built before WordPerch recorded it."},
+          "revision": {"type": ["string", "null"], "description": "The recipe revision"},
+          "programSha256": {"type": ["string", "null"], "description": "The SHA-256 of the unmodified program"},
+          "verified": {"type": "boolean"}
         }
       },
       "HarnessCheck": {

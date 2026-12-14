@@ -90,15 +90,69 @@ class RecipeImagesTest {
     }
 
     @Test
-    fun aBaseImageMustBePinnedAndAlreadyLocal() {
+    fun aBaseImageMustBeApprovedPinnedAndAlreadyLocal() {
         val base = "localhost/base@sha256:" + "e".repeat(64)
-        val missing = assertIs<ImageUpdate.Failed>(images.update(recipe("r1", base = base), source, layout, passes))
+        // WordPerch approves no base yet: a recipe that names one builds nothing.
+        val unapproved = assertIs<ImageUpdate.Failed>(images.update(recipe("r1", base = base), source, layout, passes))
+        assertEquals(listOf("The recipe's base image is not on the approved list"), unapproved.reasons)
+        assertTrue(engine.builds.isEmpty())
+        val approving = RecipeImages(runtime, ledger, approvedBases = setOf(base))
+        val missing = assertIs<ImageUpdate.Failed>(approving.update(recipe("r1", base = base), source, layout, passes))
         assertTrue("not on this server" in missing.reasons.single())
         engine.images[base] = "sha256:" + "e".repeat(64)
-        assertIs<ImageUpdate.Updated>(images.update(recipe("r1", base = base), source, layout, passes))
+        assertIs<ImageUpdate.Updated>(approving.update(recipe("r1", base = base), source, layout, passes))
         assertTrue(engine.builds.last().second.startsWith("FROM $base\n"))
         assertFailsWith<IllegalArgumentException> { recipe("r1", base = "debian:stable") }
         assertFailsWith<SandboxRefused> { runtime.buildImage("localhost/x:1", emptyList(), "1000:1000", listOf("/x"), from = "debian:stable") }
+    }
+
+    @Test
+    fun anImageIsUsedOnlyWhileItMatchesWhatItWasBuiltFrom() {
+        val image = assertIs<ImageUpdate.Updated>(images.update(recipe("r1"), source, layout, passes)).image
+        assertEquals(ImageFacts(image, "agent", "1.2.3", "r1", digest), ledger.get("agent")!!.facts[image])
+        assertEquals(image, images.verified("agent"))
+        // Its labels changed under it, as if something else rewrote the image.
+        val labels = engine.imageLabels.getValue(image)
+        engine.imageLabels[image] = labels + (RecipeImages.SHA256_LABEL to "0".repeat(64))
+        assertNull(images.current("agent"))
+        assertEquals("The image's labels don't match what it was built from",
+            assertFailsWith<SandboxRefused> { images.verified("agent") }.message)
+        assertEquals(false, images.describe("agent").current!!.verified)
+        engine.imageLabels[image] = labels
+        assertEquals(image, images.verified("agent"))
+        // Removed from the engine: nothing to run, even if a tag of the same name comes back with other content.
+        engine.images.entries.removeIf { it.value == image }
+        engine.images["localhost/wordperch-agent:1.2.3-r1"] = "sha256:" + "9".repeat(64)
+        assertEquals("The image is no longer on this server", assertFailsWith<SandboxRefused> { images.verified("agent") }.message)
+        assertFailsWith<SandboxRefused> { RecipeImages(runtime, MemoryImageLedger()).verified("agent") }
+    }
+
+    @Test
+    fun theOwnerSeesEachImagesRecordAndRollbackChecksTheImageFirst() {
+        val first = assertIs<ImageUpdate.Updated>(images.update(recipe("r1"), source, layout, passes)).image
+        val second = assertIs<ImageUpdate.Updated>(images.update(recipe("r2"), source, layout, passes)).image
+        val described = images.describe("agent")
+        assertEquals(ImageReport(ImageFacts(second, "agent", "1.2.3", "r2", digest), second, true), described.current)
+        assertEquals(ImageReport(ImageFacts(first, "agent", "1.2.3", "r1", digest), first, true), described.previous)
+        assertEquals(ProgramImages(null, null), images.describe("other"))
+        // A previous image that no longer matches its record is never switched to.
+        engine.imageLabels[first] = engine.imageLabels.getValue(first) + (RecipeImages.REVISION_LABEL to "r9")
+        assertTrue("can't be used" in assertFailsWith<SandboxRefused> { images.rollback("agent") }.message!!)
+        assertEquals(second, images.current("agent"))
+        engine.imageLabels[first] = engine.imageLabels.getValue(first) + (RecipeImages.REVISION_LABEL to "r1")
+        assertEquals(first, images.rollback("agent"))
+        // Both records survive the switch, so the next rollback is checked too.
+        assertEquals(setOf(first, second), ledger.get("agent")!!.facts.keys)
+        assertEquals(second, images.rollback("agent"))
+    }
+
+    @Test
+    fun anImageRecordedBeforeBuildRecordsIsCheckedByItsProgramLabel() {
+        val image = assertIs<ImageUpdate.Updated>(images.update(recipe("r1"), source, layout, passes)).image
+        ledger.put("agent", ImageLedger.Entry(image))
+        assertEquals(image, images.verified("agent"))
+        assertEquals(ImageReport(null, image, true), images.describe("agent").current)
+        assertNull(RecipeImages(runtime, MemoryImageLedger().apply { put("other", ImageLedger.Entry(image)) }).current("other"))
     }
 
     @Test

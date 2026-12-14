@@ -12,6 +12,9 @@ import wordperch.ui.screens.setup.harnessCheckNote
 import wordperch.ui.screens.setup.harnessState
 import wordperch.ui.screens.setup.updateSchedule
 import wordperch.client.HarnessCheck
+import wordperch.client.AgentImage
+import wordperch.ui.screens.setup.imageLine
+import wordperch.ui.screens.setup.rolledBackNote
 import wordperch.client.EgressProxyStatus
 import wordperch.client.EgressRefusal
 import wordperch.ui.screens.setup.egressNote
@@ -92,5 +95,16 @@ class ContainerStatusTest {
         assertEquals(listOf("Codex" to "example.com:80", "Claude" to "github.com"), recent.map { it.first to refusalTarget(it.second) })
         assertEquals(listOf("Not a secure connection", "Not a site this program may use", "Points into your own network", "Refused: something new"),
             listOf("not-connect", "not-allowed", "private-address", "something-new").map(::refusalReason))
+    }
+
+    @Test fun eachImageSaysWhatItWasBuiltFromAndARollbackSaysWhereItWent() {
+        val digest = "sha256:" + "1a2b3c4d5e6f".padEnd(64, '0')
+        val image = AgentImage(digest, "2.3.0", "r2", "f".repeat(64), verified = true)
+        assertEquals("2.3.0 · recipe r2 · sha256:1a2b3c4d5e6f", imageLine(image))
+        assertEquals("Doesn’t match what it was built from · sha256:1a2b3c4d5e6f", imageLine(image.copy(verified = false)))
+        assertEquals("sha256:1a2b3c4d5e6f", imageLine(AgentImage(digest, verified = true)))
+        assertEquals("Claude is back on 2.3.0 (recipe r2). The image it ran is kept, so you can switch back.", rolledBackNote("Claude", image))
+        assertEquals("Claude is back on its previous image. The image it ran is kept, so you can switch back.",
+            rolledBackNote("Claude", AgentImage(digest, verified = true)))
     }
 }

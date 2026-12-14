@@ -288,6 +288,66 @@ class LiveEngineTest {
         }
     }
 
+    /** `alpine:3.22` pinned by the digest this engine already holds, or null. Nothing is pulled. */
+    private fun pinnedAlpine(runtime: AgentRuntime): String? {
+        val digests = runCatching { runtime.ready().api.json("GET", "/images/alpine:3.22/json").jsonObject["RepoDigests"]!!.jsonArray }
+            .getOrNull() ?: return null
+        return digests.map { it.jsonPrimitive.content }.firstOrNull { "alpine@sha256:" in it }
+            ?.let { "docker.io/library/alpine@" + it.substringAfter('@') }
+    }
+
+    @Test
+    fun aRecipeImageIsBuiltFromAnApprovedBaseVerifiedBeforeUseAndRolledBack() {
+        for ((kind, runtime) in runtimes()) {
+            val base = pinnedAlpine(runtime)
+            assumeTrue("keep alpine:3.22 on $kind", base != null)
+            // A synthetic program; the base is approved for this test only.
+            val program = "#!/bin/sh\necho \"synthetic agent $1\"\n".encodeToByteArray()
+            val sha = java.security.MessageDigest.getInstance("SHA-256").digest(program).joinToString("") { "%02x".format(it) }
+            val layout: (ByteArray) -> ImageLayout = { ImageLayout(listOf(TarEntry("opt", null, 0x1ed), TarEntry("opt/agent", it, 0x1ed)), listOf("/opt/agent")) }
+            fun runs(image: String): String {
+                val process = runtime.start(SandboxRun(SandboxRole.AGENT, image, listOf("ready"), provider = PROVIDER, memoryMiB = 64, processes = 16))
+                try {
+                    process.outputStream.close()
+                    val output = process.inputStream.readAllBytes().decodeToString().trim()
+                    assertTrue(process.waitFor(60, TimeUnit.SECONDS), "$kind: the program stops")
+                    return output
+                } finally {
+                    process.destroy()
+                }
+            }
+            val passes = SmokeTest { image -> if (runs(image) == "synthetic agent ready") emptyList() else listOf("The program did not answer") }
+            val ledger = MemoryImageLedger()
+            val images = RecipeImages(runtime, ledger, approvedBases = setOf(base!!))
+            fun recipe(revision: String, from: String? = base) = ImageRecipe("wplivetest", "1.0.0", sha, revision, from)
+            try {
+                val unapproved = assertIs<ImageUpdate.Failed>(RecipeImages(runtime, ledger).update(recipe("r0"), { program }, layout, passes))
+                assertEquals(listOf("The recipe's base image is not on the approved list"), unapproved.reasons, "$kind")
+                val first = assertIs<ImageUpdate.Updated>(images.update(recipe("r1"), { program }, layout, passes), "$kind").image
+                assertEquals(first, images.verified("wplivetest"))
+                assertEquals("synthetic agent ready", runs(images.verified("wplivetest")), "$kind")
+                // A candidate that fails its check never replaces the working image, and is removed.
+                val failed = assertIs<ImageUpdate.Failed>(images.update(recipe("r2"), { program }, layout) { listOf("The canary was read") })
+                assertEquals(first, failed.kept, "$kind")
+                assertEquals(listOf(first), runtime.images(RuntimeStatus.PROGRAM_LABEL, "wplivetest"), "$kind")
+                val second = assertIs<ImageUpdate.Updated>(images.update(recipe("r3"), { program }, layout, passes), "$kind")
+                assertEquals(first, second.previous, "$kind")
+                val described = images.describe("wplivetest")
+                assertEquals(listOf("r3" to true, "r1" to true),
+                    listOf(described.current!!, described.previous!!).map { it.facts!!.revision to it.verified }, "$kind")
+                assertEquals(first, images.rollback("wplivetest"), "$kind")
+                assertEquals("synthetic agent ready", runs(images.verified("wplivetest")), "$kind")
+                println("$kind: built ${second.image} from $base, rolled back to $first")
+            } finally {
+                // A container that just stopped may hold its image for a moment.
+                assertEquals(0, settled {
+                    for (image in runtime.images(RuntimeStatus.PROGRAM_LABEL, "wplivetest")) runCatching { runtime.removeImage(image) }
+                    runtime.images(RuntimeStatus.PROGRAM_LABEL, "wplivetest").size
+                }, "$kind: nothing is left behind")
+            }
+        }
+    }
+
     @Test
     fun anImportedVolumeBelongsToTheAgentsUser() {
         for ((kind, runtime) in runtimes()) {

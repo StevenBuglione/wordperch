@@ -83,6 +83,13 @@ class ImageUpdates(
         return record
     }
 
+    /** The owner's rollback (#177), never at the same time as an update. Returns the image now in use. */
+    @Synchronized
+    fun rollback(program: String): String = images.rollback(program)
+
+    /** Each program's current and previous image, for the owner. */
+    fun images(): Map<String, ProgramImages> = plans().associate { it.recipe.program to images.describe(it.recipe.program) }
+
     /** Starts the schedule on a daemon thread: a first check after [delay], then every few minutes for what is due. */
     @Synchronized
     fun start(delay: Duration = Duration.ofMinutes(2), every: Duration = Duration.ofMinutes(5)) {

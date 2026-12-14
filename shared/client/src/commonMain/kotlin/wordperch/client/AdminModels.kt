@@ -64,7 +64,25 @@ import kotlinx.serialization.Serializable
 @Serializable data class HarnessReadiness(
     val id: String, val label: String, val version: String, val installed: String? = null, val state: String,
     val lastCheck: HarnessCheck? = null,
+    /** The image it runs now, and the one kept for rollback (#177). */
+    val image: AgentImage? = null,
+    val previous: AgentImage? = null,
 )
+
+/**
+ * One agent image (#177): [digest] is its content-addressed ID; [version], [revision] and [programSha256] are what it
+ * was built from (null for an image built before they were recorded); [verified] says the engine's image still matches.
+ */
+@Serializable data class AgentImage(
+    val digest: String, val version: String? = null, val revision: String? = null, val programSha256: String? = null,
+    val verified: Boolean = false,
+)
+
+/** The image a rollback switched to. */
+@Serializable data class AgentRolledBack(val status: String, val image: String)
+
+/** A rollback the server refused, with the reason in words. */
+class AgentRollbackRefused(val detail: String) : Exception(detail)
 
 /** The agent runtime's status for the owner (#178). [warning] is set for a rootful engine. */
 @Serializable data class AgentRuntimeStatus(

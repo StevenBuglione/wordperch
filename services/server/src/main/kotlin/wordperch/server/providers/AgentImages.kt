@@ -11,6 +11,7 @@ import wordperch.intelligence.sandbox.FileImageLedger
 import wordperch.intelligence.sandbox.HarnessPlan
 import wordperch.intelligence.sandbox.ImageLayout
 import wordperch.intelligence.sandbox.ImageUpdates
+import wordperch.intelligence.sandbox.ProgramImages
 import wordperch.intelligence.sandbox.ProgramSource
 import wordperch.intelligence.sandbox.RecipeImages
 import wordperch.intelligence.sandbox.SandboxRefused
@@ -34,6 +35,13 @@ internal interface AgentImages {
     fun last(): Map<String, UpdateRecord>
     /** The owner's manual update: queued, so the request returns at once. False when no recipe has that id. */
     fun request(program: String): Boolean
+    /** Each program's current and previous image with what it was built from (#177). */
+    fun images(): Map<String, ProgramImages> = emptyMap()
+    /**
+     * The owner's rollback to [program]'s previous image, checked before it is used (#177). Null when no recipe has
+     * that id; throws [SandboxRefused] when there is nothing usable to go back to.
+     */
+    fun rollback(program: String): String? = null
 
     companion object {
         const val DAILY = "daily"
@@ -45,6 +53,9 @@ internal interface AgentImages {
             override fun last() = emptyMap<String, UpdateRecord>()
             override fun request(program: String) = false
         }
+
+        /** Base images a recipe may build from, each pinned by digest. None is approved yet: every image is built from scratch. */
+        val APPROVED_BASES: Set<String> = emptySet()
 
         /** The schedule the operator chose, `WORDPERCH_AGENT_UPDATES=daily|manual`. Anything else is refused. */
         fun schedule(env: Map<String, String>): String = when (val value = env["WORDPERCH_AGENT_UPDATES"]?.trim().orEmpty()) {
@@ -63,7 +74,7 @@ internal interface AgentImages {
                 .getOrNull() as? EngineStatus.Ready ?: return none(schedule)
             // Only temporary smoke-test volumes are named with this key; readers' volumes use the server's own.
             val runtime = AgentRuntime(status, ByteArray(32).also(SecureRandom()::nextBytes))
-            return Managed(runtime, RecipeImages(runtime, FileImageLedger(state.resolve("agent-images.json"))), { plans(runtime) }, schedule)
+            return Managed(runtime, RecipeImages(runtime, FileImageLedger(state.resolve("agent-images.json")), APPROVED_BASES), { plans(runtime) }, schedule)
         }
 
         /** The recipes WordPerch supplies (#88). Claude's needs the vendor download, which is not enabled yet. */
@@ -94,6 +105,13 @@ internal interface AgentImages {
             if (programs().none { it.recipe.program == program }) return false
             worker.execute { runCatching { updates.checkNow(program) } }
             return true
+        }
+
+        override fun images() = updates.images()
+
+        override fun rollback(program: String): String? {
+            if (programs().none { it.recipe.program == program }) return null
+            return updates.rollback(program)
         }
 
         /** Waits for queued requests. Tests only. */

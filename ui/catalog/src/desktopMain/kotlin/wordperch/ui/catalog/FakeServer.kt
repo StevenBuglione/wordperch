@@ -849,10 +849,14 @@ class FakeServer(
                         """{"id":"admin:1","kind":"admin","title":"From your server's admin","body":"The library moves to the new disk tonight.","at":${now - 7200},"unread":false}],"unread":1}""")
                 }
             }
+            containersFixture != null && path.endsWith("/admin/agent-runtime/claude/rollback") ->
+                ok("""{"status":"rolled_back","image":"sha256:9b7e2d4c1a0f8e6d5c4b3a29180716f5e4d3c2b1a09f8e7d6c5b4a3928170615"}""")
             containersFixture != null && path.endsWith("/admin/agent-runtime") -> ok(when (containersFixture) {
                 "ready" -> """{"engine":{"kind":"podman","version":"5.4.0","rootless":true},"warning":null,"unavailable":null,
                     "harnesses":[{"id":"claude","label":"Claude","version":"2.3.0","installed":"2.3.0","state":"ready",
-                    "lastCheck":{"at":1765700000,"outcome":"unchanged"}}],"updates":"daily",
+                    "lastCheck":{"at":1765700000,"outcome":"unchanged"},
+                    "image":{"digest":"sha256:4f1c9a07d2e83b56c0a1f9e2d7b4c3a8e6f5d4c3b2a1908f7e6d5c4b3a291807","version":"2.3.0","revision":"8c2e41f0","programSha256":"${"a".repeat(64)}","verified":true},
+                    "previous":{"digest":"sha256:9b7e2d4c1a0f8e6d5c4b3a29180716f5e4d3c2b1a09f8e7d6c5b4a3928170615","version":"2.2.9","revision":"3d9a7b12","programSha256":"${"b".repeat(64)}","verified":true}}],"updates":"daily",
                     "egress":[{"provider":"claude","label":"Claude","state":"running","hosts":["anthropic.com","*.anthropic.com"],"openWeb":false,
                       "since":1765700000,"restarts":1,"problem":"The proxy stopped","admitted":48,"refused":3,"refusals":[
                         {"at":"2026-12-14T12:04:10.000Z","method":"CONNECT","host":"github.com","port":"443","reason":"not-allowed"},

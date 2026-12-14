@@ -41,6 +41,17 @@ suspend fun WordPerchClient.adminOverview(): AdminOverview = http.get("api/v2/ad
 
 suspend fun WordPerchClient.agentRuntime(): AgentRuntimeStatus = http.get("api/v2/admin/agent-runtime").expect()
 
+/** Switches [program] back to the image kept from its last update (#177). Refused with the server's reason in words. */
+suspend fun WordPerchClient.rollBackAgentImage(program: String): AgentRolledBack {
+    val response = change(HttpMethod.Post, "api/v2/admin/agent-runtime/$program/rollback") {}
+    if (response.status.value == 409) {
+        val detail = runCatching { response.body<kotlinx.serialization.json.JsonObject>()["message"]?.let {
+            (it as kotlinx.serialization.json.JsonPrimitive).content } }.getOrNull()
+        throw AgentRollbackRefused(detail ?: "There is nothing to roll back to.")
+    }
+    return response.expect()
+}
+
 suspend fun WordPerchClient.configureLibrary(origin: String, authKey: String): LibraryConfigured =
     change(HttpMethod.Post, "api/v2/admin/library") { json(LibraryConfiguration(origin.trim(), authKey.trim())) }.expect()
 

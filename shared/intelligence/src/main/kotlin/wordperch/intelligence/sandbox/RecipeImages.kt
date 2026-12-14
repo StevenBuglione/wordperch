@@ -65,10 +65,22 @@ fun interface SmokeTest {
     fun failures(image: String): List<String>
 }
 
+/**
+ * What an image was built from, recorded when it was built (#177): the image's content-addressed ID, the program,
+ * its version, the recipe revision and the program's SHA-256. An image is used only while the engine still has
+ * that exact ID with these labels.
+ */
+@Serializable
+data class ImageFacts(val image: String, val program: String, val version: String, val revision: String, val sha256: String)
+
 /** Which image each program runs, and the one before it for rollback. */
 interface ImageLedger {
+    /**
+     * [facts] holds the build record of [current] and [previous], by image ID. Entries written before #177's
+     * records have none, and their images are checked by their program label alone.
+     */
     @Serializable
-    data class Entry(val current: String, val previous: String? = null)
+    data class Entry(val current: String, val previous: String? = null, val facts: Map<String, ImageFacts> = emptyMap())
 
     fun get(program: String): Entry?
     fun put(program: String, entry: Entry)
@@ -109,23 +121,57 @@ sealed interface ImageUpdate {
     data class Failed(val reasons: List<String>, val kept: String?) : ImageUpdate
 }
 
+/** One image as the owner sees it: its build record, and whether the engine's image still matches it. */
+data class ImageReport(val facts: ImageFacts?, val image: String, val verified: Boolean)
+
+/** A program's current image and the previous one, kept for rollback. */
+data class ProgramImages(val current: ImageReport?, val previous: ImageReport?)
+
 /**
  * Builds, verifies, updates and rolls back agent images from recipes (#177). Every image is built locally through
- * [AgentRuntime.buildImage], `FROM scratch` or from a pinned base already on the engine; nothing is pulled. A
- * candidate replaces the working image only after its bytes match the recipe and it passes the smoke test. The
- * previous image is kept for [rollback]; older images of the program are removed.
+ * [AgentRuntime.buildImage], `FROM scratch` or from a base on [approvedBases] that is already on the engine; nothing
+ * is pulled. A candidate replaces the working image only after its bytes match the recipe and it passes the smoke
+ * test. Each image is recorded by its content-addressed ID with what it was built from, and [current] hands out an
+ * image only while the engine's image still matches that record. The previous image is kept for [rollback]; older
+ * images of the program are removed.
+ *
+ * [approvedBases] lists the base images a recipe may name, each pinned by digest. WordPerch approves none yet, so
+ * every recipe builds from scratch.
  */
-class RecipeImages(private val runtime: AgentRuntime, private val ledger: ImageLedger) {
-    /** The image [program] runs now, if it is still on the engine and still labelled as that program. */
+class RecipeImages(
+    private val runtime: AgentRuntime,
+    private val ledger: ImageLedger,
+    private val approvedBases: Set<String> = emptySet(),
+) {
+    /** The image [program] runs now, only while it still matches its build record. Null when there is none to use. */
     fun current(program: String): String? {
-        val image = ledger.get(program)?.current ?: return null
-        return image.takeIf { present(it, program) }
+        val entry = ledger.get(program) ?: return null
+        return entry.current.takeIf { verify(it, program, entry.facts[it]) == null }
+    }
+
+    /**
+     * The image to start [program] from, checked just before use: it must still be on the engine under the same
+     * content-addressed ID, with the labels it was built with. Refused otherwise, with the reason.
+     */
+    fun verified(program: String): String {
+        val entry = ledger.get(program) ?: throw SandboxRefused("There is no image of $program yet")
+        verify(entry.current, program, entry.facts[entry.current])?.let { throw SandboxRefused(it) }
+        return entry.current
+    }
+
+    /** The current and previous image of [program], for the owner. */
+    fun describe(program: String): ProgramImages {
+        val entry = ledger.get(program) ?: return ProgramImages(null, null)
+        fun report(image: String?) = image?.let { ImageReport(entry.facts[it], it, verify(it, program, entry.facts[it]) == null) }
+        return ProgramImages(report(entry.current), report(entry.previous))
     }
 
     fun update(recipe: ImageRecipe, source: ProgramSource, layout: (ByteArray) -> ImageLayout, smoke: SmokeTest): ImageUpdate {
         val entry = ledger.get(recipe.program)
-        val working = entry?.current?.takeIf { present(it, recipe.program) }
+        val working = entry?.current?.takeIf { verify(it, recipe.program, entry.facts[it]) == null }
         fun failed(vararg reasons: String) = ImageUpdate.Failed(reasons.toList(), working)
+        if (recipe.baseImage != null && recipe.baseImage !in approvedBases)
+            return failed("The recipe's base image is not on the approved list")
         val program = try { source.fetch(recipe) } catch (failure: Exception) {
             return failed("The program could not be fetched: ${failure.message?.take(200) ?: failure::class.simpleName}")
         }
@@ -147,25 +193,50 @@ class RecipeImages(private val runtime: AgentRuntime, private val ledger: ImageL
             listOf("The smoke test stopped: ${failure.message?.take(200) ?: failure::class.simpleName}")
         }
         if (problems.isNotEmpty()) {
-            if (candidate != entry?.previous) runCatching { runtime.removeImage(candidate) }
+            if (candidate != entry?.previous) discard(candidate)
             return ImageUpdate.Failed(problems, working)
         }
-        ledger.put(recipe.program, ImageLedger.Entry(candidate, working))
+        val facts = ImageFacts(candidate, recipe.program, recipe.version, recipe.revision, recipe.sha256)
+        ledger.put(recipe.program, ImageLedger.Entry(candidate, working,
+            listOfNotNull(facts, working?.let { entry?.facts?.get(it) }).associateBy { it.image }))
         prune(recipe.program, setOfNotNull(candidate, working))
         return ImageUpdate.Updated(candidate, working)
     }
 
-    /** Switches [program] back to its previous image; the image it ran becomes the previous one. */
+    /** Switches [program] back to its previous image, verified first; the image it ran becomes the previous one. */
     fun rollback(program: String): String {
         val entry = ledger.get(program) ?: throw SandboxRefused("There is no image of $program to roll back")
-        val previous = entry.previous?.takeIf { present(it, program) }
-            ?: throw SandboxRefused("The previous image of $program is no longer on this server")
-        ledger.put(program, ImageLedger.Entry(previous, entry.current))
+        val previous = entry.previous ?: throw SandboxRefused("There is no earlier image of $program to go back to")
+        verify(previous, program, entry.facts[previous])?.let {
+            throw SandboxRefused("The previous image of $program can't be used: ${it.replaceFirstChar(Char::lowercase)}")
+        }
+        ledger.put(program, ImageLedger.Entry(previous, entry.current, entry.facts))
         return previous
     }
 
-    private fun present(image: String, program: String) =
-        runCatching { runtime.labels(image)[RuntimeStatus.PROGRAM_LABEL] == program }.getOrDefault(false)
+    /**
+     * Removes a failed candidate. The container its smoke test ran in may hold it for a moment after it stops (the
+     * engine answers 409), so this tries for up to [settle] before leaving it for the next update's pruning.
+     */
+    private fun discard(image: String, settle: java.time.Duration = java.time.Duration.ofSeconds(10)) {
+        val deadline = System.nanoTime() + settle.toNanos()
+        while (!runCatching { runtime.removeImage(image) }.getOrDefault(true) && System.nanoTime() < deadline) Thread.sleep(250)
+    }
+
+    /** Null when [image] is still the image recorded in [facts]; otherwise what is wrong with it. */
+    private fun verify(image: String, program: String, facts: ImageFacts?): String? {
+        val labels = try {
+            // Looking an image up by its ID finds only that exact content; a retagged or rebuilt image has another ID.
+            if (runtime.image(image) != image) return "The image on the engine is not the one recorded"
+            runtime.labels(image)
+        } catch (failure: Exception) {
+            return "The image is no longer on this server"
+        }
+        if (labels[RuntimeStatus.PROGRAM_LABEL] != program) return "The image is not labelled as $program"
+        if (facts == null) return null
+        val expected = mapOf(RuntimeStatus.VERSION_LABEL to facts.version, REVISION_LABEL to facts.revision, SHA256_LABEL to facts.sha256)
+        return if (expected.all { (label, value) -> labels[label] == value }) null else "The image's labels don't match what it was built from"
+    }
 
     /** Removes the program's other images. One still used by a container stays until the next update. */
     private fun prune(program: String, keep: Set<String>) {
