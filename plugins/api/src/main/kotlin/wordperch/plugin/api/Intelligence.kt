@@ -398,6 +398,8 @@ class Usage(
     val currency: String? = null,
     /** The provider's own reference for this request, for reconciliation. */
     val reference: String? = null,
+    /** True when [cost] is the provider's estimate, such as credits, rather than usage it measured. */
+    val estimated: Boolean = false,
     /** Every host contacted for this task, including web requests an agent made. */
     val destinations: List<String> = emptyList(),
 )
@@ -425,4 +427,6 @@ enum class ProviderProblem(val wire: String) {
      * error after dispatch or a provider record that doesn't match. Nothing is retried and no usage is made up.
      */
     OUTCOME_UNKNOWN("outcome_unknown"),
+    /** The account's allowance or credits are used up. The provider did not run the task. */
+    QUOTA("quota"),
 }

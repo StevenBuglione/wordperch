@@ -2035,6 +2035,17 @@
         }
       }
     },
+    "/api/v2/admin/intelligence/usage": {
+      "get": {
+        "operationId": "adminIntelligenceUsage",
+        "description": "Each reader's totals for the owner: counts and reported costs, never tasks, books, models or times.",
+        "responses": {
+          "200": {"description": "Totals per reader", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/ReaderUsage"}}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/readers/{id}/permissions": {
       "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
       "get": {
@@ -3788,6 +3799,34 @@
           "503": {
             "$ref": "#/components/responses/Error"
           }
+        }
+      }
+    },
+    "/api/v2/me/intelligence/usage/{id}": {
+      "parameters": [
+        {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}},
+        {"name": "X-WordPerch-Reader", "in": "header", "description": "Reject the request if the active reader changed.", "schema": {"type": "string"}}
+      ],
+      "get": {
+        "operationId": "readerModelReceipt",
+        "description": "Reads one of the reader's receipts again. Nothing is sent to a model.",
+        "responses": {
+          "200": {"description": "The receipt", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ModelReceipt"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "put": {
+        "operationId": "resolveModelReceipt",
+        "description": "Marks an unknown request on a paid route as not charged, or clears the mark. It leaves the reader's totals and limits accordingly.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReceiptResolution"}}}},
+        "responses": {
+          "200": {"description": "The receipt", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ModelReceipt"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
         }
       }
     },
@@ -7019,7 +7058,9 @@
           "download": {"type": "boolean", "default": true},
           "upload": {"type": "boolean", "default": true},
           "metadata": {"type": "boolean", "default": true},
-          "intelligence": {"type": "boolean", "default": true}
+          "intelligence": {"type": "boolean", "default": true},
+          "dailyRequests": {"type": ["integer", "null"], "minimum": 1, "maximum": 100000, "description": "Requests sent to a model in any 24 hours; null for no limit"},
+          "monthlyRequests": {"type": ["integer", "null"], "minimum": 1, "maximum": 100000, "description": "Requests sent to a model in any 30 days; null for no limit. Never below dailyRequests."}
         }
       },
       "ReaderPermissionsPage": {
@@ -7035,8 +7076,32 @@
             "items": {"type": "object", "required": ["id", "name"], "properties": {"id": {"$ref": "#/components/schemas/ProviderId"}, "name": {"type": "string"}}}
           },
           "librariesAvailable": {"type": "boolean"},
-          "oidcLinked": {"type": "boolean"}
+          "oidcLinked": {"type": "boolean"},
+          "usage": {"$ref": "#/components/schemas/UsageSummary"}
         }
+      },
+      "UsageSummary": {
+        "type": "object",
+        "description": "A reader's totals over the last 24 hours and 30 days: counts and reported costs only, never tasks, books, models or times.",
+        "properties": {
+          "day": {"type": "integer", "description": "Requests sent to a model in the last 24 hours"},
+          "month": {"type": "integer", "description": "Requests sent to a model in the last 30 days"},
+          "limits": {"type": "object", "properties": {"daily": {"type": ["integer", "null"]}, "monthly": {"type": ["integer", "null"]}}},
+          "uncertain": {"type": "integer", "description": "Requests whose outcome and charge are unknown"},
+          "costs": {"type": "array", "items": {"type": "object", "required": ["currency", "amount"], "properties": {
+            "currency": {"type": "string"}, "amount": {"type": "integer", "description": "Millionths of the currency"}, "estimated": {"type": "boolean"}}}},
+          "unpriced": {"type": "integer", "description": "Requests whose cost the provider didn't report. Never counted as free."}
+        }
+      },
+      "ReaderUsage": {
+        "type": "object",
+        "required": ["reader", "name", "usage"],
+        "properties": {"reader": {"type": "string"}, "name": {"type": "string"}, "usage": {"$ref": "#/components/schemas/UsageSummary"}}
+      },
+      "ReceiptResolution": {
+        "type": "object",
+        "required": ["notCharged"],
+        "properties": {"notCharged": {"type": "boolean", "description": "The reader checked with the provider that an unknown request wasn't charged"}}
       },
       "OidcMethod": {
         "type": "object",
@@ -9270,11 +9335,21 @@
             "type": "string"
           },
           "state": {
-            "type": "string"
+            "type": "string",
+            "description": "started, completed, sources, cancelled, failed, refused (the provider didn't run it) or unknown"
           },
           "time": {
             "type": "integer"
-          }
+          },
+          "provider": {"type": ["string", "null"]},
+          "charge": {"type": "string", "enum": ["none", "allowance", "estimate", "confirmed", "unknown"], "default": "none",
+            "description": "none (this server or a practice sample), allowance (a plan), estimate (provider-estimated credits), confirmed (reported usage) or unknown. A missing cost never means free."},
+          "inputTokens": {"type": ["integer", "null"]},
+          "outputTokens": {"type": ["integer", "null"]},
+          "cost": {"type": ["integer", "null"], "description": "Millionths of currency"},
+          "currency": {"type": ["string", "null"]},
+          "requestedModel": {"type": ["string", "null"], "description": "Set only when the provider answered with a different model"},
+          "resolution": {"type": ["string", "null"], "enum": ["not_charged", null]}
         },
         "required": [
           "id",
@@ -9398,6 +9473,7 @@
             "type": "boolean",
             "default": false
           },
+          "usage": {"$ref": "#/components/schemas/UsageSummary", "description": "The reader's own totals. Absent on shared screens."},
           "planTrialAvailable": {
             "type": "boolean"
           },

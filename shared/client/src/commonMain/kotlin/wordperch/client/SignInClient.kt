@@ -24,6 +24,10 @@ import kotlinx.serialization.Serializable
     val upload: Boolean = true,
     val metadata: Boolean = true,
     val intelligence: Boolean = true,
+    /** Requests sent to a model in any 24 hours; null for no limit. */
+    val dailyRequests: Int? = null,
+    /** Requests sent to a model in any 30 days; null for no limit. */
+    val monthlyRequests: Int? = null,
 )
 @Serializable data class KavitaLibraryChoice(val id: ProviderId, val name: String)
 @Serializable data class ReaderPermissionsPage(
@@ -33,6 +37,8 @@ import kotlinx.serialization.Serializable
     val libraries: List<KavitaLibraryChoice> = emptyList(),
     val librariesAvailable: Boolean = true,
     val oidcLinked: Boolean = false,
+    /** The reader's totals, for the owner: counts and reported costs only. */
+    val usage: wordperch.study.UsageSummary? = null,
 )
 
 /** The sign-in methods this server offers, before anyone signs in. */

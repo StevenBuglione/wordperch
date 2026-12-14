@@ -143,8 +143,37 @@ The server runs study questions and chapter summaries on an explicitly granted, 
 - Removing scheduling access stops pending scheduled work and pauses the affected schedules. Revoking curator access does the same for shared summaries only. Pausing a schedule cancels its queued and running jobs. Granting access again or resuming a schedule cannot publish an old reply.
 - A due schedule without the required permission pauses before creating a batch. Retry checks the original reader, provider and schedule again, even for an administrator. A deleted or paused schedule cannot be retried. Restore the required grants, resume the schedule and explicitly choose whether to retry a failed job. An explicit retry can use resources again.
 - Each chapter has its own request. Saving a chapter, its progress and the completed activity record is one database transaction. If a later chapter fails, earlier chapters and their provenance stay intact. A study question and its receipt also commit together.
-- **Settings → Intelligence → Recent activity** refreshes while a request is in progress. The [plan review section](qualification.md#unconfirmed-plan-requests) keeps unconfirmed ChatGPT requests visible above recent work. Match the UTC start time and model against ChatGPT using **Manage usage**. A maintenance pass runs every minute even after a model has been removed. A lost worker cannot reclaim its job. A local request still missing a final receipt after 15 minutes becomes unknown. No automatic repeat occurs. This records dispatch and publication status. It does not measure tokens, remaining allowance or charges.
+- **Settings → Intelligence → Recent activity** refreshes while a request is in progress. The [plan review section](qualification.md#unconfirmed-plan-requests) keeps unconfirmed ChatGPT requests visible above recent work. Match the UTC start time and model against ChatGPT using **Manage usage**. A maintenance pass runs every minute even after a model has been removed. A lost worker cannot reclaim its job. A local request still missing a final receipt after 15 minutes becomes unknown. No automatic repeat occurs. Receipts for provider routes also carry what the provider reported, as described in [usage, limits and uncertain charges](#usage-limits-and-uncertain-charges).
 - Paired TVs cannot open activity. A reader who forgets a book removes their study questions, personal summaries and scheduled work for that title, including entries in multi-book schedules. Other readers, other books and published shared summaries are preserved. Profile deletion removes remaining schedules and private results. Neither action changes the Kavita account.
+
+## Usage, limits and uncertain charges
+
+A receipt ([#52](https://github.com/StevenBuglione/wordperch/issues/52)) is the `ai_operation` row written just before a request is sent. It never holds a question, passage or answer.
+
+- **Charge.** A receipt keeps payment separate from the outcome. The charge is one of:
+  - `none`: this server or a practice sample;
+  - `allowance`: a plan's allowance;
+  - `estimate`: credits the provider estimated;
+  - `confirmed`: usage the provider reported;
+  - `unknown`.
+
+  A metered route with no reported cost stays `unknown` and is never shown as free. Tokens, cost in millionths, currency and the provider's reference are recorded only when the provider reports them. A model that differs from the one requested is kept, so the receipt shows both.
+- **Provider tasks.** `ReaderProviders.run` takes a `TaskReceipt` (`LedgerReceipt` in the server).
+  - **Before the provider call.** It writes the receipt and checks the reader's limits in one transaction. A task cancelled before the call withdraws its receipt, because nothing was sent.
+  - **Refused.** If the provider reports `signed_out`, `account`, `unsupported` or `quota`, the receipt says `refused` and `none`, because it didn't run.
+  - **Cancelled or failed after the call.** The charge is `unknown`.
+  - **Expired.** Every open receipt becomes unknown after 15 minutes, as before.
+  - **Late receipt.** A report that arrives after expiry still settles the receipt, unless the reader has already marked it as not charged.
+- **Reconciliation.** Nothing is sent to a model by either route.
+  - `GET /api/v2/me/intelligence/usage/{id}` reads one receipt again.
+  - `PUT` with `{"notCharged":true}` marks an unknown paid request as not charged. `false` clears the mark.
+  - A marked request leaves the reader's totals and limits. Only the reader who made the request can read it or mark it.
+- **Limits.** The owner sets per-reader limits in `ReaderPermissions` (`dailyRequests`, `monthlyRequests`, from 1 to 100,000; the daily limit can't exceed the monthly one). They count requests over the last 24 hours and the last 30 days.
+  - What counts: every request sent to a model, whatever happened next, except refused requests and those marked not charged.
+  - Where it's enforced: `Intelligence.record` checks the limit before any dispatch, so a reader at a limit sends nothing and gets `intelligence_limit_daily` or `intelligence_limit_monthly` (429).
+  - `UsageSummary.level` is `warning` from 80 % and `stopped` at the limit.
+- **Privacy.** `IntelligenceState.usage` carries the reader's own totals. A paired TV gets none and no recent activity. The owner's `GET /api/v2/admin/intelligence/usage` and the Permissions page show counts and reported costs per reader, never tasks, books, models or times.
+- **Tests.** `IntelligenceUsageTest` uses deterministic records for known, late, mismatched and missing receipts. It also covers limits, privacy and counts across a restart. `ProviderReceiptTest` covers cancellation before and after the call, quota exhaustion, failures and busy readers.
 
 ## Data and rollback
 

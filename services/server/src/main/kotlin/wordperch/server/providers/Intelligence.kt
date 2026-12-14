@@ -102,21 +102,87 @@ internal object Intelligence {
         }
     }
 
+    /**
+     * Writes the receipt just before a request is sent, after checking the reader's limits in the same transaction.
+     * [charge] is what the route costs if it runs: `none`, `allowance` or `unknown` until the provider reports usage.
+     */
     fun record(db: Connection, reader: String, book: String, task: String, model: String, now: Long,
-               id: String = UUID.randomUUID().toString(), state: String = "started", destination: String = "local") {
-        db.prepareStatement("INSERT OR IGNORE INTO ai_operation VALUES(?,?,?,?,?,?,?,?,NULL)").use {
+               id: String = UUID.randomUUID().toString(), state: String = "started", destination: String = "local",
+               provider: String? = null, charge: String = defaultCharge(destination)) {
+        require(charge in charges)
+        val summary = summary(db, reader, now)
+        summary.stoppedBy?.let { throw ReaderFailure("intelligence_limit_$it") }
+        db.prepareStatement("""
+            INSERT OR IGNORE INTO ai_operation(principal_id,id,book_id,task,model,destination,state,started_at,provider,charge)
+            VALUES(?,?,?,?,?,?,?,?,?,?)
+        """).use {
             it.setString(1, reader); it.setString(2, id); it.setString(3, book); it.setString(4, task)
             it.setString(5, model); it.setString(6, destination); it.setString(7, state); it.setLong(8, now)
+            it.setString(9, provider); it.setString(10, charge)
             if (it.executeUpdate() != 1) throw ReaderFailure("intelligence_conflict")
         }
         db.prepareStatement("DELETE FROM ai_operation WHERE principal_id=? AND started_at<?").use {
-            it.setString(1, reader); it.setLong(2, now - 30L * 86400); it.executeUpdate()
+            it.setString(1, reader); it.setLong(2, now - RETENTION); it.executeUpdate()
         }
     }
 
+    /** A ChatGPT plan request draws on the plan's allowance; everything else that runs here costs nothing. */
+    fun defaultCharge(destination: String) = if (destination == "openai") "allowance" else "none"
+
+    /**
+     * Records what the provider reported for a finished request. A metered route with no reported cost stays
+     * `unknown`. A late report also settles a request that had expired as unknown, unless the reader already
+     * marked it not charged. Returns false when there is no such open or unknown receipt.
+     */
+    fun report(db: Connection, reader: String, id: String, state: String, now: Long, usage: ReportedUsage): Boolean {
+        val charge = db.prepareStatement("SELECT charge,model FROM ai_operation WHERE principal_id=? AND id=?").use {
+            it.setString(1, reader); it.setString(2, id)
+            it.executeQuery().use { r -> if (r.next()) r.getString(1) to r.getString(2) else null }
+        } ?: return false
+        val settled = when {
+            charge.first == "none" || charge.first == "allowance" -> charge.first
+            usage.cost == null || usage.currency == null -> "unknown"
+            usage.estimated -> "estimate"
+            else -> "confirmed"
+        }
+        return db.prepareStatement("""
+            UPDATE ai_operation SET state=?,finished_at=?,charge=?,input_units=?,output_units=?,cost=?,currency=?,reference=?,
+                reported_model=?
+            WHERE principal_id=? AND id=? AND resolution IS NULL AND (finished_at IS NULL OR state='unknown')
+        """).use {
+            it.setString(1, state); it.setLong(2, now); it.setString(3, settled)
+            it.setObject(4, usage.inputUnits); it.setObject(5, usage.outputUnits)
+            it.setObject(6, if (settled == "unknown") null else usage.cost)
+            it.setString(7, if (settled == "unknown") null else usage.currency)
+            it.setString(8, usage.reference?.take(200))
+            it.setString(9, usage.model?.take(200)?.takeIf { m -> m != charge.second })
+            it.setString(10, reader); it.setString(11, id)
+            it.executeUpdate() == 1
+        }
+    }
+
+    /** Removes the receipt of a request that was stopped before anything was sent. */
+    fun withdraw(db: Connection, reader: String, id: String): Boolean =
+        db.prepareStatement("DELETE FROM ai_operation WHERE principal_id=? AND id=? AND finished_at IS NULL").use {
+            it.setString(1, reader); it.setString(2, id)
+            it.executeUpdate() == 1
+        }
+
+    /** The provider said it did not run the request (signed out, wrong account, unsupported or out of quota). */
+    fun refuse(db: Connection, reader: String, id: String, now: Long): Boolean =
+        db.prepareStatement("""
+            UPDATE ai_operation SET state='refused',charge='none',finished_at=? WHERE principal_id=? AND id=? AND finished_at IS NULL
+        """).use {
+            it.setLong(1, now); it.setString(2, reader); it.setString(3, id)
+            it.executeUpdate() == 1
+        }
+
     fun settle(db: Connection, reader: String, id: String, state: String, now: Long): Boolean =
-        db.prepareStatement("UPDATE ai_operation SET state=?,finished_at=? WHERE principal_id=? AND id=? AND finished_at IS NULL").use {
-            it.setString(1, state); it.setLong(2, now); it.setString(3, reader); it.setString(4, id)
+        db.prepareStatement("""
+            UPDATE ai_operation SET state=?,finished_at=?,charge=CASE WHEN charge='none' THEN 'none' WHEN ?='unknown' THEN 'unknown' ELSE charge END
+            WHERE principal_id=? AND id=? AND finished_at IS NULL
+        """).use {
+            it.setString(1, state); it.setLong(2, now); it.setString(3, state); it.setString(4, reader); it.setString(5, id)
             it.executeUpdate() == 1
         }
 
@@ -127,20 +193,21 @@ internal object Intelligence {
             it.executeUpdate()
         }
         db.prepareStatement("""
-            UPDATE ai_operation SET state='unknown',finished_at=?
-            WHERE destination IN ('local','companion-practice','notes-sample','openai') AND finished_at IS NULL AND started_at<=?
+            UPDATE ai_operation SET state='unknown',finished_at=?,charge=CASE WHEN charge='none' THEN 'none' ELSE 'unknown' END
+            WHERE (destination IN ('local','companion-practice','notes-sample','openai') OR provider IS NOT NULL)
+                AND finished_at IS NULL AND started_at<=?
         """).use {
             it.setLong(1, now)
             it.setLong(2, now - 15 * 60)
             it.executeUpdate()
         }
         db.prepareStatement("DELETE FROM ai_operation WHERE started_at<? AND finished_at IS NOT NULL").use {
-            it.setLong(1, now - 30L * 86400)
+            it.setLong(1, now - RETENTION)
             it.executeUpdate()
         }
     }
 
-    // A burst of local work must not hide an unconfirmed plan request. Both windows use the
+    // A burst of local work must not hide an unconfirmed paid request. Both windows use the
     // same reader and retention boundary. An overlapping operation is returned only once.
     fun usage(db: Connection, reader: String, now: Long): List<ModelReceipt> =
         db.prepareStatement("""
@@ -149,16 +216,101 @@ internal object Intelligence {
                 ORDER BY started_at DESC,rowid DESC LIMIT 20
             ), review AS (
                 SELECT rowid FROM ai_operation WHERE principal_id=?1 AND started_at>=?2
-                    AND destination='openai' AND state='unknown'
+                    AND state='unknown' AND charge<>'none' AND resolution IS NULL
                 ORDER BY started_at DESC,rowid DESC LIMIT 20
             )
-            SELECT id,task,model,destination,state,started_at FROM ai_operation
+            SELECT $RECEIPT FROM ai_operation
             WHERE rowid IN (SELECT rowid FROM recent UNION SELECT rowid FROM review)
             ORDER BY started_at DESC,rowid DESC
         """).use {
-            it.setString(1, reader); it.setLong(2, now - 30L * 86400)
-            it.executeQuery().use { r -> buildList {
-                while (r.next()) add(ModelReceipt(r.getString(1), r.getString(2), r.getString(3), r.getString(4), r.getString(5), r.getLong(6)))
-            } }
+            it.setString(1, reader); it.setLong(2, now - RETENTION)
+            it.executeQuery().use { r -> buildList { while (r.next()) add(receipt(r)) } }
         }
+
+    /** One of the reader's own receipts, read again. Reading never sends anything to a model. */
+    fun receipt(db: Connection, reader: String, id: String): ModelReceipt? =
+        db.prepareStatement("SELECT $RECEIPT FROM ai_operation WHERE principal_id=? AND id=?").use {
+            it.setString(1, reader); it.setString(2, id)
+            it.executeQuery().use { r -> if (r.next()) receipt(r) else null }
+        }
+
+    /**
+     * The reader checked an unknown request with the provider. Marking it not charged takes it out of their totals
+     * and limits; clearing the mark puts it back. Only an unknown request on a paid route can be marked.
+     */
+    fun resolve(db: Connection, reader: String, id: String, notCharged: Boolean): ModelReceipt {
+        val updated = db.prepareStatement("""
+            UPDATE ai_operation SET resolution=? WHERE principal_id=? AND id=? AND state='unknown' AND charge<>'none'
+        """).use {
+            it.setString(1, if (notCharged) "not_charged" else null); it.setString(2, reader); it.setString(3, id)
+            it.executeUpdate()
+        }
+        if (updated != 1) throw ReaderFailure("intelligence_conflict")
+        return receipt(db, reader, id) ?: throw ReaderFailure("intelligence_conflict")
+    }
+
+    /**
+     * The reader's totals. Every request sent to a model counts toward the limits, whatever happened next, except
+     * one the provider refused and one the reader marked not charged.
+     */
+    fun summary(db: Connection, reader: String, now: Long): UsageSummary {
+        val permissions = wordperch.server.auth.ReaderPermissionStore.read(db, reader)
+        return db.prepareStatement("""
+            SELECT
+                COALESCE(SUM(started_at>?2),0),
+                COUNT(*),
+                COALESCE(SUM(state='unknown' AND charge<>'none'),0),
+                COALESCE(SUM(charge='unknown' OR (charge IN ('estimate','confirmed') AND cost IS NULL)),0)
+            FROM ai_operation
+            WHERE principal_id=?1 AND started_at>?3 AND state<>'refused' AND resolution IS NULL
+        """).use {
+            it.setString(1, reader); it.setLong(2, now - DAY); it.setLong(3, now - MONTH)
+            it.executeQuery().use { r ->
+                r.next()
+                UsageSummary(r.getInt(1), r.getInt(2), UsageLimits(permissions.dailyRequests, permissions.monthlyRequests),
+                    r.getInt(3), costs(db, reader, now), r.getInt(4))
+            }
+        }
+    }
+
+    private fun costs(db: Connection, reader: String, now: Long): List<UsageCost> =
+        db.prepareStatement("""
+            SELECT currency,charge='estimate',SUM(cost) FROM ai_operation
+            WHERE principal_id=? AND started_at>? AND charge IN ('estimate','confirmed') AND cost IS NOT NULL
+                AND currency IS NOT NULL AND resolution IS NULL
+            GROUP BY currency,charge='estimate' ORDER BY currency,2
+        """).use {
+            it.setString(1, reader); it.setLong(2, now - MONTH)
+            it.executeQuery().use { r -> buildList { while (r.next()) add(UsageCost(r.getString(1), r.getLong(3), r.getBoolean(2))) } }
+        }
+
+    private fun receipt(r: java.sql.ResultSet): ModelReceipt {
+        fun long(column: String) = r.getLong(column).takeUnless { r.wasNull() }
+        val reported = r.getString("reported_model")
+        return ModelReceipt(r.getString("id"), r.getString("task"), reported ?: r.getString("model"),
+            r.getString("destination"), r.getString("state"), r.getLong("started_at"),
+            provider = r.getString("provider"), charge = r.getString("charge"),
+            inputTokens = long("input_units"), outputTokens = long("output_units"),
+            cost = long("cost"), currency = r.getString("currency"),
+            requestedModel = if (reported != null) r.getString("model") else null,
+            resolution = r.getString("resolution"))
+    }
+
+    private const val RECEIPT = "id,task,model,destination,state,started_at,provider,charge,input_units,output_units,cost," +
+        "currency,reported_model,resolution"
+    const val DAY = 86_400L
+    const val MONTH = 30L * DAY
+    private const val RETENTION = MONTH
+    private val charges = setOf("none", "allowance", "estimate", "confirmed", "unknown")
 }
+
+/** What a provider reported for one request. Unknown fields stay null rather than estimated. */
+internal data class ReportedUsage(
+    val model: String? = null,
+    val inputUnits: Long? = null,
+    val outputUnits: Long? = null,
+    val cost: Long? = null,
+    val currency: String? = null,
+    val estimated: Boolean = false,
+    val reference: String? = null,
+)

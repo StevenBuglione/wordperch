@@ -22,10 +22,82 @@ data class IntelligencePreferences(
     fun selection(task: String) = tasks[task] ?: defaultModel
 }
 
+/**
+ * One request's receipt. It never holds a question, passage or answer.
+ *
+ * [charge] says what is known about payment: `none` (this server or a practice sample), `allowance` (a plan's
+ * allowance), `estimate` (credits the provider estimated), `confirmed` (usage the provider reported) or `unknown`.
+ * A missing [cost] never means free. [resolution] is `not_charged` once the reader checked an unknown request with
+ * the provider. [requestedModel] is set only when the provider answered with a different model.
+ */
 @Serializable
 data class ModelReceipt(
     val id: String, val task: String, val model: String, val destination: String, val state: String, val time: Long,
-)
+    val provider: String? = null,
+    val charge: String = "none",
+    val inputTokens: Long? = null,
+    val outputTokens: Long? = null,
+    /** In millionths of [currency]. */
+    val cost: Long? = null,
+    val currency: String? = null,
+    val requestedModel: String? = null,
+    val resolution: String? = null,
+) {
+    /** The result is unknown and nobody has said it wasn't charged. */
+    val uncertain get() = state == "unknown" && charge != "none" && resolution == null
+}
+
+/** The owner's per-reader request limits. Null means no limit. */
+@Serializable
+data class UsageLimits(val daily: Int? = null, val monthly: Int? = null)
+
+@Serializable
+data class UsageCost(val currency: String, val amount: Long, val estimated: Boolean = false)
+
+/**
+ * A reader's own totals: requests sent to a model in the last 24 hours and the last 30 days, the limits that apply,
+ * and what the providers reported for the 30 days. [unpriced] counts requests whose cost isn't known.
+ */
+@Serializable
+data class UsageSummary(
+    val day: Int = 0,
+    val month: Int = 0,
+    val limits: UsageLimits = UsageLimits(),
+    val uncertain: Int = 0,
+    val costs: List<UsageCost> = emptyList(),
+    val unpriced: Int = 0,
+) {
+    private fun ratio(used: Int, limit: Int?) = if (limit == null) 0.0 else used.toDouble() / limit
+
+    /** `stopped` at a limit, `warning` from 80 %, otherwise `ok`. */
+    val level: String get() {
+        val worst = maxOf(ratio(day, limits.daily), ratio(month, limits.monthly))
+        return when {
+            worst >= 1.0 -> "stopped"
+            worst >= WARNING -> "warning"
+            else -> "ok"
+        }
+    }
+
+    /** `daily` or `monthly`: the limit that stops requests now, if any. */
+    val stoppedBy: String? get() = when {
+        limits.daily != null && day >= limits.daily -> "daily"
+        limits.monthly != null && month >= limits.monthly -> "monthly"
+        else -> null
+    }
+
+    companion object {
+        const val WARNING = 0.8
+    }
+}
+
+/** What the owner sees for one reader: totals only, never tasks, books, models or times. */
+@Serializable
+data class ReaderUsage(val reader: String, val name: String, val usage: UsageSummary)
+
+/** The reader's own answer about an unknown request. */
+@Serializable
+data class ReceiptResolution(val notCharged: Boolean)
 
 @Serializable
 data class IntelligenceState(
@@ -42,6 +114,8 @@ data class IntelligenceState(
     val reviews: List<ModelReview> = emptyList(),
     val companionPractice: Boolean = false,
     val personalPassages: Boolean = false,
+    /** The reader's own totals. Null on shared screens and older servers. */
+    val usage: UsageSummary? = null,
 )
 
 @Serializable

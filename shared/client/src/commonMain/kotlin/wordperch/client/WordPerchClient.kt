@@ -273,6 +273,24 @@ class WordPerchClient(
         if (expectedReader != null) header("X-WordPerch-Reader", expectedReader)
     }.ok()
 
+    /** One receipt, read again. Checking never sends anything to a model. */
+    suspend fun modelReceipt(id: String, expectedReader: String? = null): ModelReceipt =
+        http.get("api/v2/me/intelligence/usage/${receiptId(id)}") {
+            if (expectedReader != null) header("X-WordPerch-Reader", expectedReader)
+        }.ok()
+
+    /** Marks an unknown request as not charged, or clears the mark. */
+    suspend fun resolveReceipt(id: String, notCharged: Boolean, expectedReader: String? = null): ModelReceipt =
+        http.put("api/v2/me/intelligence/usage/${receiptId(id)}") {
+            mutation(); contentType(ContentType.Application.Json); setBody(wordperch.study.ReceiptResolution(notCharged))
+            if (expectedReader != null) header("X-WordPerch-Reader", expectedReader)
+        }.ok()
+
+    /** For the owner: each reader's totals, without what they asked about. */
+    suspend fun readerUsage(): List<wordperch.study.ReaderUsage> = http.get("api/v2/admin/intelligence/usage").ok()
+
+    private fun receiptId(id: String) = id.also { require(it.matches(Regex("[A-Za-z0-9_-]{1,64}"))) }
+
     private fun studyBase(display: Boolean) = if (display) "api/v2/display" else "api/v2"
     private fun operationPath(id: String, display: Boolean): String {
         require(id.matches(Regex("[0-9a-fA-F-]{36}")))

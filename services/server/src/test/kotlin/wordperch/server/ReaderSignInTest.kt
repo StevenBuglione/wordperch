@@ -471,7 +471,12 @@ internal class ReaderSignInTest {
             header(HttpHeaders.Cookie, owner); header(HttpHeaders.Origin, origin); header(HttpHeaders.ContentType, "application/json"); setBody(change)
         }
         assertEquals(HttpStatusCode.OK, saved.status)
-        assertTrue(""""permissions":{"libraries":[1],"download":false,"upload":false,"metadata":false,"intelligence":false}""" in saved.bodyAsText())
+        assertTrue(""""permissions":{"libraries":[1],"download":false,"upload":false,"metadata":false,"intelligence":false""" in saved.bodyAsText())
+        // Request limits are positive, and a day's is no larger than a month's.
+        for (limits in listOf("""{"dailyRequests":0}""", """{"dailyRequests":50,"monthlyRequests":10}""", """{"monthlyRequests":100001}"""))
+            assertEquals(HttpStatusCode.UnprocessableEntity, client.put("/api/v2/admin/readers/$one/permissions") {
+                header(HttpHeaders.Cookie, owner); header(HttpHeaders.Origin, origin); header(HttpHeaders.ContentType, "application/json"); setBody(limits)
+            }.status, limits)
 
         // The reader is told, so the client can leave out what would be refused.
         val me = asReader(oneSession, "GET", "/api/v2/me").bodyAsText()

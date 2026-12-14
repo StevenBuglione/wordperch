@@ -32,6 +32,10 @@ internal data class ReaderPermissions(
     val upload: Boolean = true,
     val metadata: Boolean = true,
     val intelligence: Boolean = true,
+    /** Requests sent to a model in any 24 hours, or null for no limit. */
+    val dailyRequests: Int? = null,
+    /** Requests sent to a model in any 30 days, or null for no limit. */
+    val monthlyRequests: Int? = null,
 ) {
     fun allows(permission: Permission): Boolean = when (permission) {
         Permission.DOWNLOAD -> download
@@ -40,11 +44,19 @@ internal data class ReaderPermissions(
         Permission.INTELLIGENCE -> intelligence
     }
 
+    /** Limits are positive, at most [MAX_REQUESTS], and a daily limit is no larger than a monthly one. */
+    fun limitsValid(): Boolean {
+        val daily = dailyRequests; val monthly = monthlyRequests
+        return (daily == null || daily in 1..MAX_REQUESTS) && (monthly == null || monthly in 1..MAX_REQUESTS) &&
+            (daily == null || monthly == null || daily <= monthly)
+    }
+
     /** The libraries the reader may see, out of those their Kavita account lists. */
     fun <V> narrow(granted: Map<String, V>): Map<String, V> = libraries?.toSet()?.let { allowed -> granted.filterKeys { it in allowed } } ?: granted
 
     companion object {
         val ALL = ReaderPermissions()
+        const val MAX_REQUESTS = 100_000
     }
 }
 
@@ -54,13 +66,14 @@ internal object ReaderPermissionStore {
     private val json = Json { ignoreUnknownKeys = true }
 
     fun read(db: Connection, principal: String): ReaderPermissions =
-        db.prepareStatement("SELECT libraries,download,upload,metadata,intelligence FROM reader_permission WHERE principal_id=?").use {
+        db.prepareStatement("SELECT libraries,download,upload,metadata,intelligence,daily_requests,monthly_requests FROM reader_permission WHERE principal_id=?").use {
             it.setString(1, principal)
             it.executeQuery().use { rows ->
                 if (!rows.next()) ReaderPermissions.ALL
                 else ReaderPermissions(
                     rows.getString(1)?.let { list -> json.decodeFromString(ListSerializer(ProviderIdSerializer), list) },
                     rows.getInt(2) == 1, rows.getInt(3) == 1, rows.getInt(4) == 1, rows.getInt(5) == 1,
+                    rows.getInt(6).takeUnless { rows.wasNull() }, rows.getInt(7).takeUnless { rows.wasNull() },
                 )
             }
         }
@@ -68,10 +81,13 @@ internal object ReaderPermissionStore {
     fun write(db: Connection, principal: String, permissions: ReaderPermissions, now: Long) {
         val libraries = permissions.libraries?.distinct()?.sorted()
         require(libraries == null || (libraries.size <= 1000 && libraries.all { it.isNotEmpty() && it.length <= 256 && it.none(Char::isISOControl) })) { "invalid_permissions" }
+        require(permissions.limitsValid()) { "invalid_permissions" }
         db.prepareStatement("""
-            INSERT INTO reader_permission(principal_id,libraries,download,upload,metadata,intelligence,updated_at) VALUES(?,?,?,?,?,?,?)
+            INSERT INTO reader_permission(principal_id,libraries,download,upload,metadata,intelligence,updated_at,daily_requests,monthly_requests)
+            VALUES(?,?,?,?,?,?,?,?,?)
             ON CONFLICT(principal_id) DO UPDATE SET libraries=excluded.libraries,download=excluded.download,upload=excluded.upload,
-                metadata=excluded.metadata,intelligence=excluded.intelligence,updated_at=excluded.updated_at
+                metadata=excluded.metadata,intelligence=excluded.intelligence,updated_at=excluded.updated_at,
+                daily_requests=excluded.daily_requests,monthly_requests=excluded.monthly_requests
         """).use {
             it.setString(1, principal)
             it.setString(2, libraries?.let { list -> Json.encodeToString(ListSerializer(ProviderIdSerializer), list) })
@@ -80,6 +96,8 @@ internal object ReaderPermissionStore {
             it.setInt(5, if (permissions.metadata) 1 else 0)
             it.setInt(6, if (permissions.intelligence) 1 else 0)
             it.setLong(7, now)
+            it.setObject(8, permissions.dailyRequests)
+            it.setObject(9, permissions.monthlyRequests)
             it.executeUpdate()
         }
     }

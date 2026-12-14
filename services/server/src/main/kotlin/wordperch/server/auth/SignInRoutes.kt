@@ -60,6 +60,8 @@ import java.time.Instant
     /** False when Kavita could not list the reader's libraries just now; the saved choice still applies. */
     val librariesAvailable: Boolean = true,
     val oidcLinked: Boolean = false,
+    /** The reader's totals: counts and reported costs only, never what they asked about. */
+    val usage: wordperch.study.UsageSummary? = null,
 )
 
 private const val PENDING_SECONDS = 10 * 60L
@@ -268,11 +270,27 @@ internal fun signInRoutes(route: Route, ctx: ServerContext) = with(route) {
         call.privateResponse()
         call.respond(permissionsPage(ctx, id))
     }
+    // Totals per reader for the owner: counts and reported costs, never tasks, books, models or times.
+    get("/api/v2/admin/intelligence/usage") {
+        call.owner(ctx) ?: return@get
+        val totals = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                val source = activeSource(db) ?: return@use emptyList()
+                val now = Instant.now().epochSecond
+                db.prepareStatement("SELECT id,name FROM library_reader WHERE connection_id=? ORDER BY name COLLATE NOCASE,id").use {
+                    it.setString(1, source.id)
+                    it.executeQuery().use { rows -> buildList { while (rows.next()) add(rows.getString(1) to rows.getString(2)) } }
+                }.map { (id, name) -> wordperch.study.ReaderUsage(id, name, wordperch.server.providers.Intelligence.summary(db, id, now)) }
+            }
+        }
+        call.privateResponse()
+        call.respond(totals)
+    }
     put("/api/v2/admin/readers/{id}/permissions") {
         call.sourceOwner(store, config) ?: return@put
         val id = call.parameters["id"]?.takeIf(uuidFormat::matches) ?: throw ReaderFailure("provider_reader_not_found")
         val input = call.sourceRequest<ReaderPermissions>("invalid_permissions", 16_384) ?: return@put
-        if (input.libraries != null && (input.libraries.size > 1000 || input.libraries.any { providerIdParam(it) == null }))
+        if (input.libraries != null && (input.libraries.size > 1000 || input.libraries.any { providerIdParam(it) == null }) || !input.limitsValid())
             return@put call.error(HttpStatusCode.UnprocessableEntity, "invalid_permissions")
         withContext(Dispatchers.IO) {
             store.transaction { db ->
@@ -305,8 +323,10 @@ private fun readerName(db: java.sql.Connection, id: String): String? {
 }
 
 private suspend fun permissionsPage(ctx: ServerContext, id: String): ReaderPermissionsPage {
+    var usage: wordperch.study.UsageSummary? = null
     val (name, permissions, linked) = withContext(Dispatchers.IO) {
         ctx.store.dataSource.connection.use { db ->
+            usage = wordperch.server.providers.Intelligence.summary(db, id, Instant.now().epochSecond)
             val name = readerName(db, id) ?: throw ReaderFailure("provider_reader_not_found")
             val linked = db.prepareStatement("SELECT 1 FROM reader_oidc_identity WHERE principal_id=?").use {
                 it.setString(1, id)
@@ -324,7 +344,7 @@ private suspend fun permissionsPage(ctx: ServerContext, id: String): ReaderPermi
     } catch (_: java.security.GeneralSecurityException) {
         null
     }
-    return ReaderPermissionsPage(id, name, permissions, libraries.orEmpty(), libraries != null, linked)
+    return ReaderPermissionsPage(id, name, permissions, libraries.orEmpty(), libraries != null, linked, usage)
 }
 
 /** Ends a browser sign-in on the reader app. Only a short result code goes in the address. */

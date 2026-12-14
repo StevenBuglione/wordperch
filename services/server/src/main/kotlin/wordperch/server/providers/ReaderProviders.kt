@@ -4,6 +4,9 @@ import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -168,9 +171,10 @@ internal class ReaderProviders(
 
     /**
      * One task for this reader with their own account only. The passages must already be fenced and approved.
-     * One task per reader at a time; [cancel] from the same reader stops it.
+     * One task per reader at a time; [cancel] from the same reader stops it. [receipt] is written just before the
+     * provider is called and settled however the task ends; a task stopped before that leaves no receipt.
      */
-    suspend fun run(reader: String, request: TaskRequest): TaskResult {
+    suspend fun run(reader: String, request: TaskRequest, receipt: TaskReceipt = TaskReceipt.NONE): TaskResult {
         require(request.reader == reader)
         val connection = connection(reader)
         val task = IntelligenceTask.from(request.task) ?: throw ReaderFailure("intelligence_conflict")
@@ -185,8 +189,37 @@ internal class ReaderProviders(
         if (!connection.permits(reader, requested, modalities, declared)) throw ReaderFailure("intelligence_conflict")
         return coroutineScope {
             // Every draft passes core's one grounding check before the caller's own checks (#183).
+            var recorded = false
+            var called = false
+            var settled = false
             val work = async(start = CoroutineStart.LAZY) {
-                guarded { provider.run(request).let { TaskResult(Grounding.check(request, it.draft), it.usage) } }
+                // Finish writing the receipt even if cancelled meanwhile, so it is settled below rather than left open.
+                withContext(NonCancellable) { receipt.sending() }
+                recorded = true
+                ensureActive()
+                called = true
+                val result = try {
+                    provider.run(request)
+                } catch (failure: ProviderFailure) {
+                    // The provider says it never ran the task, so nothing can have been charged.
+                    if (failure.problem in refusals) withContext(NonCancellable) {
+                        receipt.settle(TaskReceipt.Outcome.REFUSED)
+                        settled = true
+                    }
+                    throw ReaderFailure(reason(failure.problem)).apply { initCause(failure.cause ?: failure) }
+                }
+                guarded {
+                    try {
+                        TaskResult(Grounding.check(request, result.draft), result.usage)
+                    } catch (failure: ProviderFailure) {
+                        // The provider ran and reported its usage; only the draft is unusable. Keep what it charged.
+                        withContext(NonCancellable) {
+                            receipt.settle(TaskReceipt.Outcome.Rejected(result.usage))
+                            settled = true
+                        }
+                        throw failure
+                    }
+                }
             }
             if (running.putIfAbsent(reader, work) != null) {
                 work.cancel()
@@ -194,13 +227,20 @@ internal class ReaderProviders(
             }
             try {
                 work.start()
-                work.await()
+                val result = work.await()
+                withContext(NonCancellable) { receipt.settle(TaskReceipt.Outcome.Finished(result.usage)) }
+                settled = true
+                result
             } catch (stopped: CancellationException) {
                 // Cancelled by the reader through [cancel], not by the caller going away.
                 if (work.isCancelled && running[reader] === work) throw ReaderFailure("${id}_cancelled")
                 throw stopped
             } finally {
                 running.remove(reader, work)
+                if (recorded && !settled) withContext(NonCancellable) {
+                    // Before the call nothing was sent. After it, a cancelled or failed task may still have run.
+                    receipt.settle(if (called) TaskReceipt.Outcome.UNKNOWN else TaskReceipt.Outcome.UNSENT)
+                }
             }
         }
     }
@@ -210,7 +250,39 @@ internal class ReaderProviders(
     private fun shared(modality: Modality) = SharedModality.valueOf(modality.name)
 
     companion object {
+        /** Problems that mean the provider did not run the task. */
+        val refusals = setOf(ProviderProblem.SIGNED_OUT, ProviderProblem.ACCOUNT, ProviderProblem.UNSUPPORTED,
+            ProviderProblem.CREDIT, ProviderProblem.QUOTA)
         const val SIGN_IN_SECONDS = 600L
         const val HANDOFF_SECONDS = 300L
+    }
+}
+
+/**
+ * Where core writes one provider task's receipt. The caller knows the book and the route's charge. [sending] runs
+ * just before the provider is called and may throw to stop the task, at a limit for example; [settle] runs once,
+ * however the task ends, and only after [sending] succeeded.
+ */
+internal interface TaskReceipt {
+    suspend fun sending()
+    suspend fun settle(outcome: Outcome)
+
+    sealed interface Outcome {
+        class Finished(val usage: wordperch.plugin.api.Usage) : Outcome
+        /** The provider ran and reported [usage], but core rejected its draft. */
+        class Rejected(val usage: wordperch.plugin.api.Usage) : Outcome
+        /** The provider said it did not run the task. */
+        data object REFUSED : Outcome
+        /** Stopped before the provider was called. */
+        data object UNSENT : Outcome
+        /** Stopped or failed after the call: it may have run and may have been charged. */
+        data object UNKNOWN : Outcome
+    }
+
+    companion object {
+        val NONE = object : TaskReceipt {
+            override suspend fun sending() = Unit
+            override suspend fun settle(outcome: Outcome) = Unit
+        }
     }
 }

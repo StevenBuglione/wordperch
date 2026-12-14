@@ -120,6 +120,20 @@ internal fun Route.assistantRoutes(ctx: ServerContext) {
         call.privateResponse()
         call.respond(library.modelUsage(call.request.cookies[readerCookie], call.request.headers["X-WordPerch-Reader"]))
     }
+    get("/api/v2/me/intelligence/usage/{id}") {
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val id = call.parameters["id"]?.takeIf { it.length in 1..64 } ?: throw ReaderFailure("intelligence_receipt_not_found")
+        call.privateResponse()
+        call.respond(library.modelReceipt(call.request.cookies[readerCookie], id, call.request.headers["X-WordPerch-Reader"]))
+    }
+    put("/api/v2/me/intelligence/usage/{id}") {
+        if (!call.trustedMutation(config)) return@put
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val id = call.parameters["id"]?.takeIf { it.length in 1..64 } ?: throw ReaderFailure("intelligence_receipt_not_found")
+        val change = call.sourceRequest<wordperch.study.ReceiptResolution>("invalid_preferences", 256) ?: return@put
+        call.privateResponse()
+        call.respond(library.resolveReceipt(call.request.cookies[readerCookie], id, change, call.request.headers["X-WordPerch-Reader"]))
+    }
     get("/api/v2/reader/local-provider") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         call.privateResponse()

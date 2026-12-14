@@ -75,7 +75,7 @@ The provider is not registered in any route yet, so no reader can reach it befor
 **How do streaming, cancellation, receipts and one-use approvals cross the boundary?**
 - **Streaming.** A result is returned whole, because core validates the complete draft before anything reaches the reader. A provider may also pass complete partial study sets to `TaskRequest.progress`; core grounds each one exactly like a final draft before showing any of it.
 - **Cancellation.** Coroutine cancellation, as described above. Claude's provider kills the process tree. The [OpenCode trial](provider-lab.md#opencode-sandbox-trial--december-13-2026) showed that an agent's connection closes on cancel, but not whether the provider stopped (#159).
-- **Receipts.** The provider reports `Usage` and core writes the receipt (`Intelligence.record` and `settle`). A provider never writes receipts and never estimates what it doesn't know.
+- **Receipts.** The provider reports `Usage` and core writes the receipt through `ReaderProviders.run`'s `TaskReceipt`: written before the call, settled however the task ends ([#52](implementation.md#usage-limits-and-uncertain-charges)). A provider never writes receipts and never estimates what it doesn't know. It sets `Usage.estimated` when the cost is its own estimate, such as credits, and throws `ProviderProblem.QUOTA` when the account's allowance is used up and it didn't run the task.
 - **One-use approvals.** Core checks and spends the approval before it calls `run`. The provider never sees an approval, grant or consent token, only the approved passages.
 
 ## Alternatives considered
@@ -100,7 +100,7 @@ The provider is not registered in any route yet, so no reader can reach it befor
 ## First deliverable
 
 **Done December 13, 2026:**
-- [x] The contract is in `plugins/api`, as plugin API 1.1.
+- [x] The contract is in `plugins/api`, as plugin API 1.1. #52 added `ProviderProblem.QUOTA` and `Usage.estimated` (1.2).
 - [x] Claude runs behind it as a built-in provider, with no change in behaviour: the six `ClaudeReadersTest` cases pass unchanged.
 - [x] Core's policy lives in `ReaderProviders`. Its tests cover failure naming, undeclared tasks and modalities, unqualified paths, one task per reader, cancellation, and a request made for another reader.
 - [x] The contract suite, `ProviderContract`, ships as test fixtures of `plugins/api`. The fake provider (with and without accounts) and Claude, on a stand-in binary and engine, pass it.

@@ -22,7 +22,8 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "shared_session_missing", "study_note_not_found", "study_note_revision_not_found", "provider_reader_not_found", "provider_not_found",
     "enrichment_not_found", "metadata_batch_not_found", "metadata_job_not_found", "metadata_schedule_not_found",
     "assistant_turn_not_found", "audio_ticket_invalid", "series_not_found", "author_not_found", "note_not_found", "note_revision_not_found", "suggestion_not_found", "bookmark_not_found", "feedback_not_found", "push_device_not_found",
-    "credential_not_found", "credential_slot_not_found" -> HttpStatusCode.NotFound
+    "credential_not_found", "credential_slot_not_found", "intelligence_receipt_not_found" -> HttpStatusCode.NotFound
+    "intelligence_limit_daily", "intelligence_limit_monthly" -> HttpStatusCode.TooManyRequests
     "credential_required" -> HttpStatusCode.Conflict
     "download_denied", "oidc_reader_inactive" -> HttpStatusCode.Forbidden
     "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound",
@@ -53,7 +54,7 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     // AI provider sign-in for each reader (#101): an unknown or switched-off provider, and any step a TV may not take.
     "ai_provider_not_found" -> HttpStatusCode.NotFound
     "ai_sign_in_on_tv" -> HttpStatusCode.Forbidden
-    "claude_busy", "claude_sign_in_busy" -> HttpStatusCode.TooManyRequests
+    "claude_busy", "claude_sign_in_busy", "claude_quota" -> HttpStatusCode.TooManyRequests
     "claude_sign_in_on_tv", "claude_handoff_other_reader", "claude_account" -> HttpStatusCode.Forbidden
     "claude_handoff_invalid", "claude_sign_in_invalid" -> HttpStatusCode.NotFound
     "claude_signed_out", "claude_cancelled" -> HttpStatusCode.Conflict
@@ -61,7 +62,7 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "claude_unavailable", "claude_failed" -> HttpStatusCode.ServiceUnavailable
     // A reader's own OpenRouter key (#172). A refused key is OpenRouter's state, not a WordPerch session failure. An
     // unknown outcome is a conflict, never a status a client retries, because the task may have run and been charged.
-    "openrouter_busy", "openrouter_sign_in_busy" -> HttpStatusCode.TooManyRequests
+    "openrouter_busy", "openrouter_sign_in_busy", "openrouter_quota" -> HttpStatusCode.TooManyRequests
     "openrouter_sign_in_on_tv", "openrouter_handoff_other_reader", "openrouter_account" -> HttpStatusCode.Forbidden
     "openrouter_handoff_invalid", "openrouter_sign_in_invalid" -> HttpStatusCode.NotFound
     "openrouter_signed_out", "openrouter_cancelled", "openrouter_outcome_unknown" -> HttpStatusCode.Conflict

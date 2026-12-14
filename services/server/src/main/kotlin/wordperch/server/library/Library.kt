@@ -2847,7 +2847,8 @@ internal class Library(
             IntelligenceState(prefs.revision, if (display) prefs.settings.copy(favorites = emptyList()) else prefs.settings,
                 models, if (display) emptyList() else Intelligence.usage(db, g.id, clock.instant().epochSecond), state,
                 policy?.private == true, policy?.revision ?: 0,
-                automaticModelId = Intelligence.ranked(prefs.settings, permitted(db)).firstOrNull()?.choiceId)
+                automaticModelId = Intelligence.ranked(prefs.settings, permitted(db)).firstOrNull()?.choiceId,
+                usage = if (display) null else Intelligence.summary(db, g.id, clock.instant().epochSecond))
         }
     }
 
@@ -2865,6 +2866,18 @@ internal class Library(
     suspend fun modelUsage(token: String?, expectedReader: String? = null) = account(token, false) { db, g ->
         if (expectedReader != null && g.id != expectedReader) throw ReaderFailure("checkpoint_reader_changed")
         Intelligence.usage(db, g.id, clock.instant().epochSecond)
+    }
+
+    /** One of the reader's receipts, read again. Nothing is sent to a model. */
+    suspend fun modelReceipt(token: String?, id: String, expectedReader: String? = null) = account(token, false) { db, g ->
+        if (expectedReader != null && g.id != expectedReader) throw ReaderFailure("checkpoint_reader_changed")
+        Intelligence.receipt(db, g.id, id) ?: throw ReaderFailure("intelligence_receipt_not_found")
+    }
+
+    suspend fun resolveReceipt(token: String?, id: String, resolution: wordperch.study.ReceiptResolution,
+                               expectedReader: String? = null) = account(token, false, write = true) { db, g ->
+        if (expectedReader != null && g.id != expectedReader) throw ReaderFailure("checkpoint_reader_changed")
+        Intelligence.resolve(db, g.id, id, resolution.notCharged)
     }
 
     suspend fun reorderUpNext(token: String?, books: List<String>, display: Boolean = false) {
