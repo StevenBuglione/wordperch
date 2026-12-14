@@ -106,6 +106,8 @@ Several libraries at once need each reader to have a link to each library. Today
 
 1. **Schema and migration** (this change's first slice). V55 and the code moved to `library_copy`, with an upgrade test on a synthetic V54 database.
 2. **Text identifiers end to end.** Core's types carry provider IDs as strings, and `upstreamId` no longer refuses non-numeric IDs. `LibraryProviderContract` runs with string IDs.
+   - On the wire, series, writer, reading-list and section IDs are `ProviderId`s (`shared/core`). A server sends an ID that is a plain number as a JSON number and any other ID as a string, and reads either. Apps installed before this change read these IDs as integers, so they keep working with Kavita and need updating only before a library whose IDs aren't numbers is connected.
+   - Clients put IDs in paths percent-encoded. Visibility filters quote library IDs as SQL text literals.
 3. **Several active connections.** `library_active_source` becomes an ordered list of enabled libraries. A catalog runs per connection, and copies from each are matched as above.
 4. **Matching and decisions.** Identifier and hash linking, title-and-author suggestions, confirm, split and merge, with the admin list.
 5. **Editions.** Position and confirmed-reading carry-over, the "anchored to another edition" state, and fixtures.

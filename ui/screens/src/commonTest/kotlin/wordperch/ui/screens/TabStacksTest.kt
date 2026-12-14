@@ -9,7 +9,7 @@ import wordperch.ui.tokens.Device
 
 /** Each tab keeps its place; tapping the tab already showing returns to its root, then its top (#103). */
 class TabStacksTest {
-    private val series = Route.Shelf("series", 3, "Dune")
+    private val series = Route.Shelf("series", "3", "Dune")
     private val book = Route.Book("12", "Dune")
 
     @Test fun switchingTabsKeepsEachTabsScreens() = runTest {
@@ -66,12 +66,12 @@ class TabStacksTest {
         val model = AppModel(TestPlatform(), backgroundScope)
         model.tab("notebook")
         model.tab("series")
-        assertEquals(listOf(Route.Home("library"), Route.Shelf("series-list", 0, "")), model.stack.toList())
+        assertEquals(listOf(Route.Home("library"), Route.Shelf("series-list", "", "")), model.stack.toList())
         model.tab("notebook")
         model.tab("library")
-        assertEquals(listOf(Route.Home("library"), Route.Shelf("series-list", 0, "")), model.stack.toList())
+        assertEquals(listOf(Route.Home("library"), Route.Shelf("series-list", "", "")), model.stack.toList())
         model.tab("authors")
-        assertEquals(listOf(Route.Home("library"), Route.Shelf("author-list", 0, "")), model.stack.toList())
+        assertEquals(listOf(Route.Home("library"), Route.Shelf("author-list", "", "")), model.stack.toList())
         val tablet = AppModel(TestPlatform(device = Device.TABLET), backgroundScope)
         tablet.tab("series")
         assertEquals(listOf(Route.Home("series")), tablet.stack.toList())

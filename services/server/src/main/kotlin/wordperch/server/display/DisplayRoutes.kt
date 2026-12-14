@@ -1,5 +1,6 @@
 package wordperch.server.display
 
+import wordperch.server.library.providerIdParam
 import wordperch.server.assistant.studyResponse
 import wordperch.server.http.*
 import wordperch.server.library.*
@@ -182,14 +183,14 @@ internal fun Route.displayRoutes(ctx: ServerContext) {
     get("/api/v2/display/series/{id}") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches) ?: throw ReaderFailure("sign_in_required")
-        val id = call.parameters["id"]?.toIntOrNull()?.takeIf { it > 0 } ?: throw ReaderFailure("series_not_found")
+        val id = providerIdParam(call.parameters["id"]) ?: throw ReaderFailure("series_not_found")
         call.privateResponse()
         call.respond(library.displaySeriesDetail(token, id))
     }
     get("/api/v2/display/authors/{id}") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches) ?: throw ReaderFailure("sign_in_required")
-        val id = call.parameters["id"]?.toIntOrNull()?.takeIf { it > 0 } ?: throw ReaderFailure("author_not_found")
+        val id = providerIdParam(call.parameters["id"]) ?: throw ReaderFailure("author_not_found")
         call.privateResponse()
         call.respond(library.displayAuthorDetail(token, id))
     }

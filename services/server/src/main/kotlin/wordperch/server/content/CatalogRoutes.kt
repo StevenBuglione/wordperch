@@ -1,5 +1,6 @@
 package wordperch.server.content
 
+import wordperch.server.library.providerIdParam
 import wordperch.plugin.api.library.Cover
 
 import wordperch.server.http.*
@@ -64,8 +65,8 @@ import wordperch.server.ServerContext
 /** A shelf request's search, writer, series, reading state and order, or null when one of them is not valid. */
 internal fun shelfAsk(params: io.ktor.http.Parameters): ShelfAsk? {
     val query = params["query"].orEmpty().trim()
-    val author = params["author"]?.let { it.toIntOrNull()?.takeIf { n -> n > 0 } ?: return null }
-    val series = params["series"]?.let { it.toIntOrNull()?.takeIf { n -> n > 0 } ?: return null }
+    val author = params["author"]?.let { providerIdParam(it) ?: return null }
+    val series = params["series"]?.let { providerIdParam(it) ?: return null }
     val status = params["status"] ?: "all"
     val sort = params["sort"] ?: "added"
     if (query.length > 100 || status !in setOf("all", "reading", "unread", "finished") || sort !in setOf("added", "title", "author")) return null
@@ -242,13 +243,13 @@ internal fun Route.catalogRoutes(ctx: ServerContext) {
     }
     get("/api/v2/series/{id}") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
-        val id = call.parameters["id"]?.toIntOrNull()?.takeIf { it > 0 } ?: throw ReaderFailure("series_not_found")
+        val id = providerIdParam(call.parameters["id"]) ?: throw ReaderFailure("series_not_found")
         call.privateResponse()
         call.respond(library.seriesDetail(call.request.cookies[readerCookie], id))
     }
     get("/api/v2/authors/{id}") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
-        val id = call.parameters["id"]?.toIntOrNull()?.takeIf { it > 0 } ?: throw ReaderFailure("author_not_found")
+        val id = providerIdParam(call.parameters["id"]) ?: throw ReaderFailure("author_not_found")
         call.privateResponse()
         call.respond(library.authorDetail(call.request.cookies[readerCookie], id))
     }

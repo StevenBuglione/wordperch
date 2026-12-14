@@ -1,5 +1,8 @@
 package wordperch.server.auth
 
+import kotlinx.serialization.builtins.ListSerializer
+import wordperch.library.ProviderIdSerializer
+import wordperch.library.ProviderId
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
@@ -24,7 +27,7 @@ import java.sql.Connection
  */
 @Serializable
 internal data class ReaderPermissions(
-    val libraries: List<Int>? = null,
+    val libraries: List<ProviderId>? = null,
     val download: Boolean = true,
     val upload: Boolean = true,
     val metadata: Boolean = true,
@@ -38,7 +41,7 @@ internal data class ReaderPermissions(
     }
 
     /** The libraries the reader may see, out of those their Kavita account lists. */
-    fun <V> narrow(granted: Map<Int, V>): Map<Int, V> = libraries?.toSet()?.let { allowed -> granted.filterKeys { it in allowed } } ?: granted
+    fun <V> narrow(granted: Map<String, V>): Map<String, V> = libraries?.toSet()?.let { allowed -> granted.filterKeys { it in allowed } } ?: granted
 
     companion object {
         val ALL = ReaderPermissions()
@@ -56,7 +59,7 @@ internal object ReaderPermissionStore {
             it.executeQuery().use { rows ->
                 if (!rows.next()) ReaderPermissions.ALL
                 else ReaderPermissions(
-                    rows.getString(1)?.let { list -> json.decodeFromString<List<Int>>(list) },
+                    rows.getString(1)?.let { list -> json.decodeFromString(ListSerializer(ProviderIdSerializer), list) },
                     rows.getInt(2) == 1, rows.getInt(3) == 1, rows.getInt(4) == 1, rows.getInt(5) == 1,
                 )
             }
@@ -64,14 +67,14 @@ internal object ReaderPermissionStore {
 
     fun write(db: Connection, principal: String, permissions: ReaderPermissions, now: Long) {
         val libraries = permissions.libraries?.distinct()?.sorted()
-        require(libraries == null || (libraries.size <= 1000 && libraries.all { it > 0 })) { "invalid_permissions" }
+        require(libraries == null || (libraries.size <= 1000 && libraries.all { it.isNotEmpty() && it.length <= 256 && it.none(Char::isISOControl) })) { "invalid_permissions" }
         db.prepareStatement("""
             INSERT INTO reader_permission(principal_id,libraries,download,upload,metadata,intelligence,updated_at) VALUES(?,?,?,?,?,?,?)
             ON CONFLICT(principal_id) DO UPDATE SET libraries=excluded.libraries,download=excluded.download,upload=excluded.upload,
                 metadata=excluded.metadata,intelligence=excluded.intelligence,updated_at=excluded.updated_at
         """).use {
             it.setString(1, principal)
-            it.setString(2, libraries?.let { list -> Json.encodeToString(list) })
+            it.setString(2, libraries?.let { list -> Json.encodeToString(ListSerializer(ProviderIdSerializer), list) })
             it.setInt(3, if (permissions.download) 1 else 0)
             it.setInt(4, if (permissions.upload) 1 else 0)
             it.setInt(5, if (permissions.metadata) 1 else 0)

@@ -274,7 +274,7 @@ fun LibraryScreen(model: AppModel) {
                         weight = FontWeight.Bold, letterSpacing = -1f)
                     if (LocalShortPhone.current) {
                         for ((id, name) in listOf("series-list" to "Series", "author-list" to "Authors")) {
-                            WpButton(name, { model.open(Route.Shelf(id, 0, name)) }, kind = ButtonKind.DIMMED, compact = true)
+                            WpButton(name, { model.open(Route.Shelf(id, "", name)) }, kind = ButtonKind.DIMMED, compact = true)
                         }
                     }
                     if (showSort) sortButton()
@@ -283,7 +283,7 @@ fun LibraryScreen(model: AppModel) {
                     for ((id, title) in listOf("books" to "Books", "series-list" to "Series", "author-list" to "Authors")) {
                         val selected = id == "books"
                         Row(Modifier.height(44.dp).wpTap(rememberInteraction(), {
-                            if (selected) view = "all" else model.open(Route.Shelf(id, 0, title))
+                            if (selected) view = "all" else model.open(Route.Shelf(id, "", title))
                         }), verticalAlignment = Alignment.CenterVertically) {
                             WpText(title, 18f, if (selected) wp.colors.text1 else wp.colors.text3, weight = FontWeight.SemiBold)
                             if (!selected) WpIconView(WpIcons.chevronRight, 15f, wp.colors.text3)

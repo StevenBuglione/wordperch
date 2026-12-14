@@ -364,7 +364,7 @@ private fun HomeRows(model: AppModel, home: DisplayHome, book: DisplayBook, firs
         when (row.id) {
             "catchup" -> CatchUpRow(model, home, book, m)
             "also" -> AlsoReadingRow(model, home, m)
-            "upnext" -> BookRail(model, "Up next", home.upNext, m, action = "Edit" to { model.open(Route.Shelf("upnext", 0, "Up next")) })
+            "upnext" -> BookRail(model, "Up next", home.upNext, m, action = "Edit" to { model.open(Route.Shelf("upnext", "", "Up next")) })
             "recent" -> LibraryRow(model, home, m)
         }
     }

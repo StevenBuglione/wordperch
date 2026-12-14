@@ -102,7 +102,7 @@ internal fun Route.accountRoutes(ctx: ServerContext) {
             call.respond(active().readingLists(call.token(), call.request.queryParameters["book"]?.takeIf { it.length in 1..64 }, display))
         }
         get("$prefix/lists/{list}") {
-            val list = call.parameters["list"]?.toIntOrNull()?.takeIf { it > 0 } ?: throw ReaderFailure("list_not_found")
+            val list = providerIdParam(call.parameters["list"]) ?: throw ReaderFailure("list_not_found")
             call.privateResponse()
             call.respond(active().readingList(call.token(), list, display))
         }
@@ -117,7 +117,7 @@ internal fun Route.accountRoutes(ctx: ServerContext) {
             delete("$prefix/books/{id}/lists/{list}") {
                 if (!call.trustedMutation(config)) return@delete
                 val id = call.parameters["id"]?.takeIf { it.length in 1..64 } ?: throw ReaderFailure("book_not_found")
-                val list = call.parameters["list"]?.toIntOrNull()?.takeIf { it > 0 } ?: throw ReaderFailure("list_not_found")
+                val list = providerIdParam(call.parameters["list"]) ?: throw ReaderFailure("list_not_found")
                 call.privateResponse()
                 call.respond(active().removeFromReadingList(call.token(), id, list))
             }

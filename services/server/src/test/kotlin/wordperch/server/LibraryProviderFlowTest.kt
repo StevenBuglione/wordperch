@@ -5,6 +5,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import wordperch.plugin.api.library.LibraryFailure
+import wordperch.plugin.testing.library.ContractIds
 import wordperch.plugin.testing.library.ContractLibrary
 import wordperch.plugin.testing.library.InMemoryLibraryProvider
 import wordperch.server.install.Store
@@ -30,10 +31,13 @@ import kotlin.test.assertTrue
  * `LibraryProvider`, so the same reader can sign in, browse, open covers, prepare books, resume where the library's own
  * reader left off and keep reading lists with any provider. The library is the synthetic [ContractLibrary].
  */
-class LibraryProviderFlowTest {
+open class LibraryProviderFlowTest {
     @get:Rule val directory = TemporaryFolder()
 
-    private fun scenario(provider: InMemoryLibraryProvider = InMemoryLibraryProvider(), test: suspend (Library) -> Unit) = runBlocking {
+    /** How the library spells its IDs: as numbers, like Kavita. */
+    protected open val ids = ContractIds.NUMBERS
+
+    private fun scenario(provider: InMemoryLibraryProvider = InMemoryLibraryProvider(ids = ids), test: suspend (Library) -> Unit) = runBlocking {
         val root = directory.root.toPath()
         val store = Store(root.resolve("db"), root.resolve("assets"))
         val origin = "http://127.0.0.1:9"
@@ -66,6 +70,10 @@ class LibraryProviderFlowTest {
         val lantern = ContractLibrary.series.first { it.id == 10 }
         val books = shelf.books.filter { it.series == lantern.name }
         assertEquals(2, books.size)
+        assertEquals(setOf(ids.of(lantern.id)), books.map { it.seriesId }.toSet(), "the series keeps the library's own ID")
+        val series = library.seriesDetail(token, ids.of(lantern.id))
+        assertEquals(lantern.name to books.map { it.id }.toSet(), series.name to series.books.map { it.id }.toSet())
+        assertEquals(books.map { it.id }.toSet(), library.shelf(token, ShelfAsk(series = ids.of(lantern.id)), null).books.map { it.id }.toSet())
 
         // Each book's own file arrives whole: its hash is the library's.
         val copies = books.associateWith { library.prepare(token, it.id) }
@@ -100,7 +108,7 @@ class LibraryProviderFlowTest {
         assertFailsWith<LibraryFailure> { library.signIn(ContractLibrary.UNKNOWN_SECRET, null) }
     }
 
-    @Test fun aLibraryWithoutOptionalCapabilitiesStillReads() = scenario(InMemoryLibraryProvider(emptySet())) { library ->
+    @Test fun aLibraryWithoutOptionalCapabilitiesStillReads() = scenario(InMemoryLibraryProvider(emptySet(), ids)) { library ->
         val failure = assertFailsWith<LibraryFailure> { library.kavitaKey("owner", "owner-password") }
         assertEquals(LibraryFailure.UNSUPPORTED, failure.reason)
         val token = library.signIn(ContractLibrary.reader.secret, null)
@@ -111,4 +119,9 @@ class LibraryProviderFlowTest {
 
     private suspend fun assertNotNullCheckpoint(library: Library, token: String, edition: String) =
         kotlin.test.assertNotNull(library.readCheckpoint(token, edition), "the library's place opens the book")
+}
+
+/** The same flows with a library whose IDs are text, as a folder library's are (#90). */
+class TextIdLibraryProviderFlowTest : LibraryProviderFlowTest() {
+    override val ids = ContractIds.TEXT
 }

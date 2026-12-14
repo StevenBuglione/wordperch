@@ -1,5 +1,6 @@
 package wordperch.client
 
+import io.ktor.http.encodeURLPathPart
 import wordperch.study.*
 import wordperch.reader.WordRequest
 import io.ktor.utils.io.readUTF8Line
@@ -99,12 +100,12 @@ class WordPerchClient(
     /** A page of books: every book, or only one writer's ([author]) or one series' ([series]). */
     /** A page of books; [status] is all, reading, unread or finished, [sort] added, title or author. */
     suspend fun shelf(
-        cursor: String? = null, author: Int? = null, series: Int? = null, query: String = "", status: String = "all", sort: String = "added",
+        cursor: String? = null, author: String? = null, series: String? = null, query: String = "", status: String = "all", sort: String = "added",
     ): Shelf = http.get("api/v2/books") { shelfParameters(cursor, author, series, query, status, sort) }.ok()
     suspend fun authors(): Authors = http.get("api/v2/authors").ok()
     suspend fun series(): SeriesGroups = http.get("api/v2/series").ok()
-    suspend fun seriesDetail(id: Int): SeriesDetail = http.get("api/v2/series/$id").ok()
-    suspend fun authorDetail(id: Int): AuthorDetail = http.get("api/v2/authors/$id").ok()
+    suspend fun seriesDetail(id: String): SeriesDetail = http.get("api/v2/series/${id.encodeURLPathPart()}").ok()
+    suspend fun authorDetail(id: String): AuthorDetail = http.get("api/v2/authors/${id.encodeURLPathPart()}").ok()
     suspend fun search(query: String): SearchResults = http.get("api/v2/search") { parameter("query", query) }.ok()
     suspend fun book(id: String): ShelfBook = http.get("api/v2/books/$id").ok()
     /** The reader's highlights and notes in a book, in reading order. */
@@ -597,12 +598,12 @@ class WordPerchClient(
     suspend fun displayDetail(bookId: String): DisplayBookDetail = http.get("api/v2/display/books/$bookId/detail").ok()
     /** One writer's or one series' books, as a paired TV sees them. */
     suspend fun displayShelf(
-        cursor: String? = null, author: Int? = null, series: Int? = null, query: String = "", status: String = "all", sort: String = "added",
+        cursor: String? = null, author: String? = null, series: String? = null, query: String = "", status: String = "all", sort: String = "added",
     ): Shelf = http.get("api/v2/display/books") { shelfParameters(cursor, author, series, query, status, sort) }.ok()
     suspend fun displayAuthors(): Authors = http.get("api/v2/display/authors").ok()
     suspend fun displaySeries(): SeriesGroups = http.get("api/v2/display/series").ok()
-    suspend fun displaySeriesDetail(id: Int): SeriesDetail = http.get("api/v2/display/series/$id").ok()
-    suspend fun displayAuthorDetail(id: Int): AuthorDetail = http.get("api/v2/display/authors/$id").ok()
+    suspend fun displaySeriesDetail(id: String): SeriesDetail = http.get("api/v2/display/series/${id.encodeURLPathPart()}").ok()
+    suspend fun displayAuthorDetail(id: String): AuthorDetail = http.get("api/v2/display/authors/${id.encodeURLPathPart()}").ok()
     suspend fun displaySearch(query: String): SearchResults = http.get("api/v2/display/search") { parameter("query", query) }.ok()
     suspend fun displayCover(bookId: String): ByteArray? = http.get("api/v2/display/covers/$bookId").bytesOrNull()
     suspend fun displayAsk(bookId: String, question: String, previous: String? = null, noteId: String? = null,
@@ -698,13 +699,13 @@ class WordPerchClient(
     /** The reader's Kavita reading lists; with [bookId], each says whether it holds that book. */
     suspend fun readingLists(bookId: String? = null, display: Boolean = false): List<ReadingListSummary> =
         http.get("${me(display)}/lists") { bookId?.let { parameter("book", it) } }.ok<ReadingLists>().lists
-    suspend fun readingList(id: Int, display: Boolean = false): ReadingListDetail = http.get("${me(display)}/lists/$id").ok()
+    suspend fun readingList(id: String, display: Boolean = false): ReadingListDetail = http.get("${me(display)}/lists/${id.encodeURLPathPart()}").ok()
     /** Adds a book to a list, or to a new list called [title]. */
-    suspend fun addToList(bookId: String, listId: Int? = null, title: String? = null): List<ReadingListSummary> =
+    suspend fun addToList(bookId: String, listId: String? = null, title: String? = null): List<ReadingListSummary> =
         http.post("${me(false)}/books/$bookId/lists") { mutation(); contentType(ContentType.Application.Json); setBody(ReadingListAdd(listId, title)) }
             .ok<ReadingLists>().lists
-    suspend fun removeFromList(bookId: String, listId: Int): List<ReadingListSummary> =
-        http.delete("${me(false)}/books/$bookId/lists/$listId") { mutation() }.ok<ReadingLists>().lists
+    suspend fun removeFromList(bookId: String, listId: String): List<ReadingListSummary> =
+        http.delete("${me(false)}/books/$bookId/lists/${listId.encodeURLPathPart()}") { mutation() }.ok<ReadingLists>().lists
     /** Puts Up next in this order, first first. */
     suspend fun reorderUpNext(books: List<String>, display: Boolean = false) {
         http.put("${me(display)}/up-next") { mutation(); contentType(ContentType.Application.Json); setBody(UpNextOrder(books)) }.ok<Unit>()
@@ -794,7 +795,7 @@ sealed interface SaveResult {
 
 
 private fun io.ktor.client.request.HttpRequestBuilder.shelfParameters(
-    cursor: String?, author: Int?, series: Int?, query: String, status: String, sort: String,
+    cursor: String?, author: String?, series: String?, query: String, status: String, sort: String,
 ) {
     cursor?.let { parameter("cursor", it) }
     author?.let { parameter("author", it) }

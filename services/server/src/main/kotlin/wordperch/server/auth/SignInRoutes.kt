@@ -1,5 +1,6 @@
 package wordperch.server.auth
 
+import wordperch.server.library.providerIdParam
 import io.ktor.http.ContentType
 import io.ktor.http.Cookie
 import io.ktor.http.HttpHeaders
@@ -271,7 +272,7 @@ internal fun signInRoutes(route: Route, ctx: ServerContext) = with(route) {
         call.sourceOwner(store, config) ?: return@put
         val id = call.parameters["id"]?.takeIf(uuidFormat::matches) ?: throw ReaderFailure("provider_reader_not_found")
         val input = call.sourceRequest<ReaderPermissions>("invalid_permissions", 16_384) ?: return@put
-        if (input.libraries != null && (input.libraries.size > 1000 || input.libraries.any { it <= 0 }))
+        if (input.libraries != null && (input.libraries.size > 1000 || input.libraries.any { providerIdParam(it) == null }))
             return@put call.error(HttpStatusCode.UnprocessableEntity, "invalid_permissions")
         withContext(Dispatchers.IO) {
             store.transaction { db ->

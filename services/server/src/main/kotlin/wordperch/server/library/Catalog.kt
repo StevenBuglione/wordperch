@@ -61,7 +61,7 @@ internal class Catalog(
     private val json = Json
 
     /** Starts a sync for this reader unless one is running or the last finished within [freshSeconds]. */
-    fun refresh(principal: String, key: String, libraries: Set<Int>, restricted: Boolean, freshSeconds: Long = 15 * 60) {
+    fun refresh(principal: String, key: String, libraries: Set<String>, restricted: Boolean, freshSeconds: Long = 15 * 60) {
         if (!scope.isActive || running[principal]?.isActive == true) return
         val last = syncState(principal)
         val now = clock.instant().epochSecond
@@ -112,10 +112,10 @@ internal class Catalog(
      * Brings the catalog up to date with what this reader's Kavita account can see in [libraries]. A series this reader
      * no longer sees there is gone from Kavita, unless an age limit ([restricted]) could be hiding it from them.
      */
-    suspend fun sync(principal: String, key: String, libraries: Set<Int>, restricted: Boolean = false) =
+    suspend fun sync(principal: String, key: String, libraries: Set<String>, restricted: Boolean = false) =
         syncing.computeIfAbsent(principal) { Mutex() }.withLock { syncNow(principal, key, libraries, restricted) }
 
-    private suspend fun syncNow(principal: String, key: String, libraries: Set<Int>, restricted: Boolean) {
+    private suspend fun syncNow(principal: String, key: String, libraries: Set<String>, restricted: Boolean) {
         val generation = clock.millis()
         update(principal) { db ->
             db.prepareStatement("""
@@ -135,16 +135,16 @@ internal class Catalog(
             page++
         }
         val stale = store.transaction { db ->
-            val stale = ArrayList<Int>()
-            val previous = HashMap<Int, Triple<String?, String?, Int>>()
+            val stale = ArrayList<String>()
+            val previous = HashMap<String, Triple<String?, String?, Int>>()
             db.prepareStatement("SELECT upstream_id, detail_changed_at, changed_at, book_count FROM catalog_series WHERE connection_id=?").use {
                 it.setString(1, connection)
-                it.executeQuery().use { r -> while (r.next()) previous[r.getInt(1)] = Triple(r.getString(2), r.getString(3), r.getInt(4)) }
+                it.executeQuery().use { r -> while (r.next()) previous[r.getString(1)] = Triple(r.getString(2), r.getString(3), r.getInt(4)) }
             }
-            val oldProgress = HashMap<Int, Int>()
-            db.prepareStatement("SELECT upstream_series, pages_read FROM catalog_progress WHERE principal_id=? AND connection_id=? AND upstream_chapter=0").use {
+            val oldProgress = HashMap<String, Int>()
+            db.prepareStatement("SELECT upstream_series, pages_read FROM catalog_progress WHERE principal_id=? AND connection_id=? AND upstream_chapter='0'").use {
                 it.setString(1, principal); it.setString(2, connection)
-                it.executeQuery().use { r -> while (r.next()) oldProgress[r.getInt(1)] = r.getInt(2) }
+                it.executeQuery().use { r -> while (r.next()) oldProgress[r.getString(1)] = r.getInt(2) }
             }
             val upsert = db.prepareStatement("""
                 INSERT INTO catalog_series(connection_id, upstream_id, library_id, name, sort_name, added_at, changed_at, word_count, seen)
@@ -155,7 +155,7 @@ internal class Catalog(
             """)
             val progress = db.prepareStatement("""
                 INSERT INTO catalog_progress(principal_id, connection_id, upstream_series, upstream_chapter, pages_read, last_read_at)
-                VALUES(?,?,?,0,?,?)
+                VALUES(?,?,?,'0',?,?)
                 ON CONFLICT(principal_id, connection_id, upstream_series, upstream_chapter) DO UPDATE SET
                     pages_read=excluded.pages_read, last_read_at=excluded.last_read_at
             """)
@@ -164,11 +164,11 @@ internal class Catalog(
                 val name = readerTitle(row.name.trim()).ifBlank { row.name }
                 // The provider's revision changes whenever the series' books do; it is kept as it came.
                 val changed = row.revision
-                upsert.setString(1, connection); upsert.setInt(2, id); upsert.setInt(3, upstreamId(row.section))
+                upsert.setString(1, connection); upsert.setString(2, id); upsert.setString(3, upstreamId(row.section))
                 upsert.setString(4, name); upsert.setString(5, sortKey(readerTitle(row.sortName?.ifBlank { null } ?: name)))
                 upsert.setString(6, row.createdAt); upsert.setString(7, changed); upsert.setLong(8, row.wordCount); upsert.setLong(9, generation)
                 upsert.addBatch()
-                progress.setString(1, principal); progress.setString(2, connection); progress.setInt(3, id)
+                progress.setString(1, principal); progress.setString(2, connection); progress.setString(3, id)
                 progress.setInt(4, row.pagesRead); progress.setString(5, row.lastReadAt?.takeIf { row.pagesRead > 0 })
                 progress.addBatch()
                 val before = previous[id]
@@ -193,7 +193,7 @@ internal class Catalog(
                 chunk.map { id ->
                     async {
                         gate.withPermit {
-                            try { id to library.books(link, id.toString()) } catch (e: CancellationException) { throw e } catch (e: LibraryFailure) {
+                            try { id to library.books(link, id) } catch (e: CancellationException) { throw e } catch (e: LibraryFailure) {
                                 if (e.reason == "upstream_key_rejected") throw e
                                 id to null
                             }
@@ -212,7 +212,7 @@ internal class Catalog(
         }
         store.transaction { db ->
             if (!restricted && libraries.isNotEmpty()) db.prepareStatement("""
-                DELETE FROM catalog_series WHERE connection_id=? AND seen<? AND library_id IN (${libraries.joinToString(",")})
+                DELETE FROM catalog_series WHERE connection_id=? AND seen<? AND library_id IN (${sqlList(libraries)})
                 AND NOT EXISTS (SELECT 1 FROM catalog_sync s WHERE s.connection_id=catalog_series.connection_id AND s.principal_id<>? AND (s.finished_at IS NULL OR s.started_at > s.finished_at))
             """).use { it.setString(1, connection); it.setLong(2, generation); it.setString(3, principal); it.executeUpdate() }
             db.prepareStatement("UPDATE catalog_sync SET finished_at=?, series_done=series_total WHERE principal_id=? AND connection_id=?").use {
@@ -228,7 +228,7 @@ internal class Catalog(
         val single = books.size == 1
         val ids = bookIds(db, seriesId, books.map { upstreamId(it.id) }, single)
         db.prepareStatement("DELETE FROM catalog_book WHERE connection_id=? AND upstream_series=?").use {
-            it.setString(1, connection); it.setInt(2, seriesId); it.executeUpdate()
+            it.setString(1, connection); it.setString(2, seriesId); it.executeUpdate()
         }
         val insert = db.prepareStatement("""
             INSERT INTO catalog_book(connection_id, upstream_series, upstream_chapter, book_id, position, number, title, sort_title,
@@ -247,8 +247,8 @@ internal class Catalog(
             val title = if (single) seriesName else listOf(c.titleName, c.volumeName, c.title).firstNotNullOfOrNull { t ->
                 t?.trim()?.takeIf { it.any(Char::isLetter) && !it.matches(Regex("(?i)(vol(ume)?\\.?|book|chapter)?\\s*[0-9.]+")) }
             }?.let(::readerTitle)?.let { seriesSuffixFree(it, seriesName) } ?: c.number?.let { "$seriesName ${formatNumber(it)}" } ?: "$seriesName ${index + 1}"
-            val chapterKey = if (single) 0 else chapter
-            insert.setString(1, connection); insert.setInt(2, seriesId); insert.setInt(3, chapterKey); insert.setString(4, ids.getValue(chapter).work)
+            val chapterKey = if (single) WHOLE_SERIES else chapter
+            insert.setString(1, connection); insert.setString(2, seriesId); insert.setString(3, chapterKey); insert.setString(4, ids.getValue(chapter).work)
             insert.setInt(5, index)
             c.number.let { n -> if (n != null) insert.setDouble(6, n) else insert.setNull(6, java.sql.Types.REAL) }
             insert.setString(7, title); insert.setString(8, sortKey(title))
@@ -268,11 +268,11 @@ internal class Catalog(
             // A name with no letters is a tagging slip, such as an ISBN in the writer field.
             c.writers.mapNotNull { p -> p.name?.trim()?.takeIf { n -> n.any(Char::isLetter) }?.let { upstreamId(p.id) to it } }.distinctBy { it.first }
                 .forEachIndexed { at, (person, name) ->
-                    writer.setString(1, connection); writer.setInt(2, seriesId); writer.setInt(3, chapterKey)
-                    writer.setInt(4, person); writer.setString(5, name); writer.setInt(6, at); writer.addBatch()
+                    writer.setString(1, connection); writer.setString(2, seriesId); writer.setString(3, chapterKey)
+                    writer.setString(4, person); writer.setString(5, name); writer.setInt(6, at); writer.addBatch()
                 }
             if (!single) {
-                progress.setString(1, principal); progress.setString(2, connection); progress.setInt(3, seriesId); progress.setInt(4, chapterKey)
+                progress.setString(1, principal); progress.setString(2, connection); progress.setString(3, seriesId); progress.setString(4, chapterKey)
                 progress.setInt(5, c.pagesRead); progress.setString(6, c.lastReadAt?.takeIf { c.pagesRead > 0 }); progress.addBatch()
             }
         }
@@ -280,27 +280,26 @@ internal class Catalog(
         writer.executeBatch(); writer.close()
         progress.executeBatch(); progress.close()
         db.prepareStatement("UPDATE catalog_series SET book_count=?, detail_changed_at=? || ':' || changed_at WHERE connection_id=? AND upstream_id=?").use {
-            it.setInt(1, books.size); it.setInt(2, FORMAT); it.setString(3, connection); it.setInt(4, seriesId); it.executeUpdate()
+            it.setInt(1, books.size); it.setInt(2, FORMAT); it.setString(3, connection); it.setString(4, seriesId); it.executeUpdate()
         }
     }
 
     /**
      * This library's copy of each book in a series, and through it the book's work. A series' only book keeps the
-     * series' original copy (chapter "0"). When a series that had one book gains more, that copy moves to the book it
-     * always was, so its reading stays with it.
+     * series' original copy (chapter [WHOLE_SERIES]). When a series that had one book gains more, that copy moves to the
+     * book it always was, so its reading stays with it.
      */
-    private fun bookIds(db: Connection, series: Int, chapters: List<Int>, single: Boolean): Map<Int, LibraryCopy> {
-        val seriesKey = series.toString()
-        fun find(chapter: Int) = Copies.at(db, connection, seriesKey, chapter.toString())
-        fun create(chapter: Int) = Copies.findOrCreate(db, connection, seriesKey, chapter.toString(), clock)
-        if (single) return mapOf(chapters.single() to create(0))
-        find(0)?.let { whole ->
+    private fun bookIds(db: Connection, series: String, chapters: List<String>, single: Boolean): Map<String, LibraryCopy> {
+        fun find(chapter: String) = Copies.at(db, connection, series, chapter)
+        fun create(chapter: String) = Copies.findOrCreate(db, connection, series, chapter, clock)
+        if (single) return mapOf(chapters.single() to create(WHOLE_SERIES))
+        find(WHOLE_SERIES)?.let { whole ->
             // Which book the series' only-book copy stood for: the one the catalog had, or before the catalog, the first.
             val was = db.prepareStatement("SELECT c.upstream_chapter FROM catalog_book c WHERE c.copy_id=?").use {
-                it.setString(1, whole.id); it.executeQuery().use { r -> if (r.next()) upstreamId(r.getString(1)) else null }
+                it.setString(1, whole.id); it.executeQuery().use { r -> if (r.next()) r.getString(1) else null }
             }
-            val target = was?.takeIf { it != 0 && it in chapters } ?: chapters.first().takeIf { was == null || was == 0 }
-            if (target != null && find(target) == null) Copies.moveTo(db, whole.id, target.toString())
+            val target = was?.takeIf { it != WHOLE_SERIES && it in chapters } ?: chapters.first().takeIf { was == null || was == WHOLE_SERIES }
+            if (target != null && find(target) == null) Copies.moveTo(db, whole.id, target)
         }
         return chapters.associateWith { create(it) }
     }
@@ -331,28 +330,28 @@ internal class Catalog(
 
     private fun readBook(r: ResultSet): CatalogBook {
         val writers = r.getString(19)?.split('\u001e')?.mapNotNull { pair ->
-            pair.split('\u001f').takeIf { it.size == 2 }?.let { (id, name) -> id.toIntOrNull()?.let { CatalogPerson(it, name) } }
+            pair.split('\u001f').takeIf { it.size == 2 }?.let { (id, name) -> CatalogPerson(id, name) }
         }.orEmpty()
         val count = r.getInt(17)
         return CatalogBook(
-            id = r.getString(1), title = r.getString(2), upstreamSeries = r.getInt(3), upstreamChapter = r.getInt(4),
+            id = r.getString(1), title = r.getString(2), upstreamSeries = r.getString(3), upstreamChapter = r.getString(4),
             number = r.getDouble(5).takeIf { !r.wasNull() }, position = r.getInt(6), summary = r.getString(7)?.let { plainText(it) }?.ifBlank { null },
             genres = runCatching { json.decodeFromString(ListSerializer(String.serializer()), r.getString(8)) }.getOrDefault(emptyList())
                 .mapNotNull { genreName(it) },
             year = r.getInt(9).takeIf { !r.wasNull() }, language = r.getString(10), isbn = r.getString(11), wordCount = r.getLong(12),
             pages = r.getInt(13), readable = r.getInt(14) == 1, addedAt = r.getString(15),
-            seriesName = r.getString(16).takeIf { count > 1 }, seriesBooks = count, libraryId = r.getInt(18), writers = writers,
+            seriesName = r.getString(16).takeIf { count > 1 }, seriesBooks = count, libraryId = r.getString(18), writers = writers,
         )
     }
 
-    private fun visible(libraries: Collection<Int>, age: AgeLimit?): String {
-        val libs = if (libraries.isEmpty()) "s.library_id IN (-1)" else "s.library_id IN (${libraries.joinToString(",")})"
+    private fun visible(libraries: Collection<String>, age: AgeLimit?): String {
+        val libs = if (libraries.isEmpty()) "s.library_id IN (NULL)" else "s.library_id IN (${sqlList(libraries)})"
         val limit = age?.rating?.takeIf { it > 0 } ?: return libs
         return "$libs AND (b.age_rating BETWEEN 1 AND $limit${if (age.includeUnrated) " OR b.age_rating <= 0" else ""})"
     }
 
     /** The ones of [ids] the reader may see: in their libraries and within their age rating. */
-    fun visibleBooks(libraries: Collection<Int>, age: AgeLimit?, ids: Collection<String>): Set<String> {
+    fun visibleBooks(libraries: Collection<String>, age: AgeLimit?, ids: Collection<String>): Set<String> {
         if (ids.isEmpty()) return emptySet()
         return store.dataSource.connection.use { db ->
             ids.distinct().chunked(400).flatMap { chunk ->
@@ -369,7 +368,7 @@ internal class Catalog(
     }
 
     /** A page of books the reader may see, narrowed and ordered as [query] says, with how many there are in all. */
-    fun books(libraries: Collection<Int>, age: AgeLimit?, query: BookQuery): Pair<List<CatalogBook>, Int> =
+    fun books(libraries: Collection<String>, age: AgeLimit?, query: BookQuery): Pair<List<CatalogBook>, Int> =
         store.dataSource.connection.use { db ->
             val where = StringBuilder("b.connection_id=? AND ${visible(libraries, age)}")
             val args = ArrayList<Any>().apply { add(connection) }
@@ -422,14 +421,14 @@ internal class Catalog(
     }
 
     /** May a reader with these libraries and this age limit see [book]? */
-    fun allows(book: CatalogBook, libraries: Collection<Int>, age: AgeLimit?): Boolean {
+    fun allows(book: CatalogBook, libraries: Collection<String>, age: AgeLimit?): Boolean {
         if (book.libraryId !in libraries) return false
         val limit = age?.rating?.takeIf { it > 0 } ?: return true
         return if (book.ageRating <= 0) age.includeUnrated else book.ageRating <= limit
     }
 
     /** Kavita series with more than one book the reader may see, A to Z. */
-    fun series(libraries: Collection<Int>, age: AgeLimit?): List<CatalogSeries> = store.dataSource.connection.use { db ->
+    fun series(libraries: Collection<String>, age: AgeLimit?): List<CatalogSeries> = store.dataSource.connection.use { db ->
         db.prepareStatement("""
             SELECT s.upstream_id, s.name, count(*), min(b.release_year), max(b.release_year), s.added_at,
                 (SELECT b2.book_id FROM catalog_book b2 WHERE b2.connection_id=s.connection_id AND b2.upstream_series=s.upstream_id ORDER BY b2.position LIMIT 1),
@@ -440,13 +439,13 @@ internal class Catalog(
             GROUP BY s.upstream_id ORDER BY s.sort_name
         """).use { st ->
             st.setString(1, connection)
-            st.executeQuery().use { r -> buildList { while (r.next()) add(CatalogSeries(r.getInt(1), r.getString(2), r.getInt(3), r.getString(8),
+            st.executeQuery().use { r -> buildList { while (r.next()) add(CatalogSeries(r.getString(1), r.getString(2), r.getInt(3), r.getString(8),
                 r.getInt(4).takeIf { !r.wasNull() }, r.getInt(5).takeIf { !r.wasNull() }, r.getString(6), r.getString(7))) } }
         }
     }
 
     /** Writers of books the reader may see, A to Z by surname, with how many of their books there are. */
-    fun authors(libraries: Collection<Int>, age: AgeLimit?): List<CatalogAuthor> = store.dataSource.connection.use { db ->
+    fun authors(libraries: Collection<String>, age: AgeLimit?): List<CatalogAuthor> = store.dataSource.connection.use { db ->
         db.prepareStatement("""
             SELECT w.person_id, w.name, count(DISTINCT b.book_id), count(DISTINCT CASE WHEN s.book_count > 1 THEN s.upstream_id END), min(b.book_id)
             FROM catalog_writer w
@@ -456,27 +455,27 @@ internal class Catalog(
             GROUP BY w.person_id
         """).use { st ->
             st.setString(1, connection)
-            st.executeQuery().use { r -> buildList { while (r.next()) add(CatalogAuthor(r.getInt(1), r.getString(2), r.getInt(3), r.getInt(4), r.getString(5))) } }
+            st.executeQuery().use { r -> buildList { while (r.next()) add(CatalogAuthor(r.getString(1), r.getString(2), r.getInt(3), r.getInt(4), r.getString(5))) } }
         }.sortedWith(compareBy({ surnameKey(it.name) }, { it.name.lowercase() }))
     }
 
     /** The Kavita series of each of these books. */
-    fun seriesOf(ids: Collection<String>): Map<String, Int> = if (ids.isEmpty()) emptyMap() else store.dataSource.connection.use { db ->
+    fun seriesOf(ids: Collection<String>): Map<String, String> = if (ids.isEmpty()) emptyMap() else store.dataSource.connection.use { db ->
         db.prepareStatement("SELECT book_id, upstream_series FROM catalog_book WHERE connection_id=? AND book_id IN (${ids.joinToString(",") { "?" }})").use { st ->
             st.setString(1, connection); ids.forEachIndexed { i, id -> st.setString(i + 2, id) }
-            st.executeQuery().use { r -> buildMap { while (r.next()) put(r.getString(1), r.getInt(2)) } }
+            st.executeQuery().use { r -> buildMap { while (r.next()) put(r.getString(1), r.getString(2)) } }
         }
     }
 
     /** The writers of each of these books, by WordPerch book ID. */
-    fun writersOf(ids: Collection<String>): Map<String, List<Int>> = if (ids.isEmpty()) emptyMap() else store.dataSource.connection.use { db ->
+    fun writersOf(ids: Collection<String>): Map<String, List<String>> = if (ids.isEmpty()) emptyMap() else store.dataSource.connection.use { db ->
         db.prepareStatement("""
             SELECT b.book_id, w.person_id FROM catalog_book b
             JOIN catalog_writer w ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter
             WHERE b.connection_id=? AND b.book_id IN (${ids.joinToString(",") { "?" }})
         """).use { st ->
             st.setString(1, connection); ids.forEachIndexed { i, id -> st.setString(i + 2, id) }
-            st.executeQuery().use { r -> buildList { while (r.next()) add(r.getString(1) to r.getInt(2)) } }
+            st.executeQuery().use { r -> buildList { while (r.next()) add(r.getString(1) to r.getString(2)) } }
         }.groupBy({ it.first }, { it.second })
     }
 
@@ -544,22 +543,22 @@ internal data class SyncState(val startedAt: Long, val finishedAt: Long?, val se
     /** A sync is under way: none has finished, or one started after the last finished. */
     val running: Boolean get() = failure == null && (finishedAt == null || startedAt > finishedAt)
 }
-internal data class CatalogPerson(val id: Int, val name: String)
+internal data class CatalogPerson(val id: String, val name: String)
 internal data class CatalogBook(
-    val id: String, val title: String, val upstreamSeries: Int, val upstreamChapter: Int, val number: Double?, val position: Int,
+    val id: String, val title: String, val upstreamSeries: String, val upstreamChapter: String, val number: Double?, val position: Int,
     val summary: String?, val genres: List<String>, val year: Int?, val language: String?, val isbn: String?, val wordCount: Long,
-    val pages: Int, val readable: Boolean, val addedAt: String, val seriesName: String?, val seriesBooks: Int, val libraryId: Int,
+    val pages: Int, val readable: Boolean, val addedAt: String, val seriesName: String?, val seriesBooks: Int, val libraryId: String,
     val writers: List<CatalogPerson>, val ageRating: Int = 0,
 ) {
     val author: String? get() = writers.firstOrNull()?.name
 }
 internal data class CatalogSeries(
-    val id: Int, val name: String, val books: Int, val author: String?, val firstYear: Int?, val lastYear: Int?, val addedAt: String, val firstBook: String?,
+    val id: String, val name: String, val books: Int, val author: String?, val firstYear: Int?, val lastYear: Int?, val addedAt: String, val firstBook: String?,
 )
-internal data class CatalogAuthor(val id: Int, val name: String, val books: Int, val series: Int, val cover: String? = null)
+internal data class CatalogAuthor(val id: String, val name: String, val books: Int, val series: Int, val cover: String? = null)
 internal data class KavitaProgress(val pagesRead: Int, val pages: Int, val lastReadAt: String?)
 internal data class BookQuery(
-    val text: String? = null, val author: Int? = null, val series: Int? = null, val only: Collection<String>? = null,
+    val text: String? = null, val author: String? = null, val series: String? = null, val only: Collection<String>? = null,
     val except: Collection<String>? = null, val sort: String = "added", val offset: Int = 0, val limit: Int = 30,
 )
 
@@ -570,3 +569,9 @@ internal data class BookQuery(
  */
 internal fun readerTitle(name: String): String = name.replaceFirst(Regex("^\\(\\d{4}\\)\\s+"), "")
     .replace(Regex("(?<=\\w)\\s*-{2,}\\s*(?=\\w)"), ": ").ifBlank { name }
+
+/**
+ * Library IDs as an SQL list of text literals, for the visibility filters that are built into a query's text. IDs are
+ * the provider's, so each is quoted; [upstreamId] has already refused control characters.
+ */
+internal fun sqlList(ids: Collection<String>): String = ids.joinToString(",") { "'" + it.replace("'", "''") + "'" }

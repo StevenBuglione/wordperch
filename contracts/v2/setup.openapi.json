@@ -841,13 +841,13 @@
             "name": "author",
             "in": "query",
             "description": "Only this writer's books: an author ID from the authors list.",
-            "schema": {"type": "integer", "minimum": 1}
+            "schema": {"type": "string", "minLength": 1, "maxLength": 256}
           },
           {
             "name": "series",
             "in": "query",
             "description": "Only this series' books, in series order: a series ID from the series list.",
-            "schema": {"type": "integer", "minimum": 1}
+            "schema": {"type": "string", "minLength": 1, "maxLength": 256}
           },
           {
             "name": "status",
@@ -1872,13 +1872,13 @@
             "name": "author",
             "in": "query",
             "description": "Only this writer's books: an author ID from the authors list.",
-            "schema": {"type": "integer", "minimum": 1}
+            "schema": {"type": "string", "minLength": 1, "maxLength": 256}
           },
           {
             "name": "series",
             "in": "query",
             "description": "Only this series' books, in series order: a series ID from the series list.",
-            "schema": {"type": "integer", "minimum": 1}
+            "schema": {"type": "string", "minLength": 1, "maxLength": 256}
           },
           {
             "name": "status",
@@ -2083,7 +2083,7 @@
     "/api/v2/series/{id}": {
       "get": {
         "operationId": "readerSeriesDetail",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}}],
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 256}}],
         "responses": {
           "200": {
             "description": "A series and its books in order",
@@ -2101,7 +2101,7 @@
     "/api/v2/authors/{id}": {
       "get": {
         "operationId": "readerAuthorDetail",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}}],
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 256}}],
         "responses": {
           "200": {
             "description": "A writer's books, series first",
@@ -2137,7 +2137,7 @@
     "/api/v2/display/series/{id}": {
       "get": {
         "operationId": "displaySeriesDetail",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}}],
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 256}}],
         "responses": {
           "200": {
             "description": "A series and its books in order",
@@ -2155,7 +2155,7 @@
     "/api/v2/display/authors/{id}": {
       "get": {
         "operationId": "displayAuthorDetail",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}}],
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 256}}],
         "responses": {
           "200": {
             "description": "A writer's books, series first",
@@ -5311,7 +5311,7 @@
     "/api/v2/me/lists/{list}": {
       "get": {
         "operationId": "readerReadingList",
-        "parameters": [{"name": "list", "in": "path", "required": true, "schema": {"type": "integer"}}],
+        "parameters": [{"name": "list", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 256}}],
         "responses": {
           "200": {
             "description": "A reading list's books the reader may see",
@@ -5355,7 +5355,7 @@
     "/api/v2/display/me/lists/{list}": {
       "get": {
         "operationId": "displayReadingList",
-        "parameters": [{"name": "list", "in": "path", "required": true, "schema": {"type": "integer"}}],
+        "parameters": [{"name": "list", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 256}}],
         "responses": {
           "200": {
             "description": "A reading list's books the reader may see",
@@ -5414,7 +5414,7 @@
             "name": "list",
             "in": "path",
             "required": true,
-            "schema": {"type": "integer"}
+            "schema": {"type": "string", "minLength": 1, "maxLength": 256}
           }
         ],
         "responses": {
@@ -6803,6 +6803,12 @@
   },
   "components": {
     "schemas": {
+      "ProviderId": {
+        "description": "A library's own ID for a series, writer, reading list or section. Treat it as opaque text. A server sends an ID that is a plain number as a JSON number, so apps from before #90 keep working; send either form back.",
+        "type": ["string", "integer"],
+        "minLength": 1,
+        "maxLength": 256
+      },
       "ClaimRequest": {
         "type": "object",
         "required": ["code", "name"],
@@ -6851,7 +6857,7 @@
         "additionalProperties": false,
         "description": "What the owner lets a reader do on top of their Kavita account. Omitted fields allow everything; libraries null means every library the Kavita account lists.",
         "properties": {
-          "libraries": {"type": ["array", "null"], "maxItems": 1000, "items": {"type": "integer", "minimum": 1}},
+          "libraries": {"type": ["array", "null"], "maxItems": 1000, "items": {"$ref": "#/components/schemas/ProviderId"}},
           "download": {"type": "boolean", "default": true},
           "upload": {"type": "boolean", "default": true},
           "metadata": {"type": "boolean", "default": true},
@@ -6868,7 +6874,7 @@
           "permissions": {"$ref": "#/components/schemas/ReaderPermissions"},
           "libraries": {
             "type": "array",
-            "items": {"type": "object", "required": ["id", "name"], "properties": {"id": {"type": "integer"}, "name": {"type": "string"}}}
+            "items": {"type": "object", "required": ["id", "name"], "properties": {"id": {"$ref": "#/components/schemas/ProviderId"}, "name": {"type": "string"}}}
           },
           "librariesAvailable": {"type": "boolean"},
           "oidcLinked": {"type": "boolean"}
@@ -6950,7 +6956,7 @@
           "author": {"type": "string"},
           "progressPercent": {"type": "integer", "minimum": 0, "maximum": 100},
           "series": {"type": ["string", "null"], "description": "The Kavita series the book belongs to, when the series holds more than one book."},
-          "seriesId": {"type": ["integer", "null"]},
+          "seriesId": {"anyOf": [{"$ref": "#/components/schemas/ProviderId"}, {"type": "null"}]},
           "number": {"type": ["number", "null"], "description": "The book's number in its series."},
           "year": {"type": ["integer", "null"]},
           "status": {"type": "string", "enum": ["unread", "reading", "finished"], "description": "From reading here, or the reader's progress in Kavita's own reader."}
@@ -7910,7 +7916,7 @@
         "required": ["id", "name"],
         "additionalProperties": false,
         "properties": {
-          "id": {"type": "integer"},
+          "id": {"$ref": "#/components/schemas/ProviderId"},
           "name": {"type": "string"},
           "books": {"type": ["integer", "null"]},
           "series": {"type": ["integer", "null"]},
@@ -7935,7 +7941,7 @@
         "required": ["id", "name"],
         "additionalProperties": false,
         "properties": {
-          "id": {"type": "integer"},
+          "id": {"$ref": "#/components/schemas/ProviderId"},
           "name": {"type": "string"},
           "books": {"type": ["integer", "null"]},
           "author": {"type": ["string", "null"]},
@@ -8170,10 +8176,10 @@
         "type": "object",
         "required": ["id", "name", "books"],
         "properties": {
-          "id": {"type": "integer"},
+          "id": {"$ref": "#/components/schemas/ProviderId"},
           "name": {"type": "string"},
           "author": {"type": ["string", "null"]},
-          "authorId": {"type": ["integer", "null"]},
+          "authorId": {"anyOf": [{"$ref": "#/components/schemas/ProviderId"}, {"type": "null"}]},
           "books": {
             "type": "array",
             "items": {"$ref": "#/components/schemas/ShelfBook"}
@@ -8193,7 +8199,7 @@
         "type": "object",
         "required": ["id", "name", "books"],
         "properties": {
-          "id": {"type": "integer"},
+          "id": {"$ref": "#/components/schemas/ProviderId"},
           "name": {"type": "string"},
           "books": {
             "type": "array",
@@ -8234,7 +8240,7 @@
         "type": "object",
         "required": ["id", "name", "books"],
         "properties": {
-          "id": {"type": "integer"},
+          "id": {"$ref": "#/components/schemas/ProviderId"},
           "name": {"type": "string"},
           "number": {"type": ["number", "null"]},
           "books": {
@@ -10236,7 +10242,7 @@
         "type": "object",
         "required": ["id", "title", "count"],
         "properties": {
-          "id": {"type": "integer"},
+          "id": {"$ref": "#/components/schemas/ProviderId"},
           "title": {"type": "string"},
           "count": {"type": "integer"},
           "promoted": {"type": "boolean"},
@@ -10257,7 +10263,7 @@
         "type": "object",
         "required": ["id", "title", "books"],
         "properties": {
-          "id": {"type": "integer"},
+          "id": {"$ref": "#/components/schemas/ProviderId"},
           "title": {"type": "string"},
           "books": {
             "type": "array",
@@ -10269,7 +10275,7 @@
         "type": "object",
         "required": [],
         "properties": {
-          "listId": {"type": ["integer", "null"]},
+          "listId": {"anyOf": [{"$ref": "#/components/schemas/ProviderId"}, {"type": "null"}]},
           "title": {"type": ["string", "null"]}
         }
       },

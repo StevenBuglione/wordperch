@@ -213,7 +213,7 @@ internal data class DisplayBookDetail(
 )
 
 @Serializable
-internal data class DisplayBookSeries(val id: Int, val name: String, val number: Double? = null, val books: List<wordperch.server.library.ShelfBook>)
+internal data class DisplayBookSeries(val id: wordperch.library.ProviderId, val name: String, val number: Double? = null, val books: List<wordperch.server.library.ShelfBook>)
 
 /** A book's description from the library: never from the text, so it holds no spoilers WordPerch made. */
 @Serializable

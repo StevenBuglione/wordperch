@@ -1,5 +1,6 @@
 package wordperch.client
 
+import wordperch.library.ProviderId
 import io.ktor.client.request.get
 import io.ktor.http.HttpMethod
 import io.ktor.http.encodeURLParameter
@@ -18,13 +19,13 @@ import kotlinx.serialization.Serializable
 
 /** What the owner lets one reader do. Everything is allowed until the owner narrows it; null libraries means all. */
 @Serializable data class ReaderPermissions(
-    val libraries: List<Int>? = null,
+    val libraries: List<ProviderId>? = null,
     val download: Boolean = true,
     val upload: Boolean = true,
     val metadata: Boolean = true,
     val intelligence: Boolean = true,
 )
-@Serializable data class KavitaLibraryChoice(val id: Int, val name: String)
+@Serializable data class KavitaLibraryChoice(val id: ProviderId, val name: String)
 @Serializable data class ReaderPermissionsPage(
     val reader: String,
     val name: String,

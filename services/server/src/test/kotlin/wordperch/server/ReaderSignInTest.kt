@@ -465,7 +465,7 @@ internal class ReaderSignInTest {
             header(HttpHeaders.Cookie, owner); header(HttpHeaders.ContentType, "application/json"); setBody(change)
         }.status)
         assertEquals(HttpStatusCode.UnprocessableEntity, client.put("/api/v2/admin/readers/$one/permissions") {
-            header(HttpHeaders.Cookie, owner); header(HttpHeaders.Origin, origin); header(HttpHeaders.ContentType, "application/json"); setBody("""{"libraries":[0]}""")
+            header(HttpHeaders.Cookie, owner); header(HttpHeaders.Origin, origin); header(HttpHeaders.ContentType, "application/json"); setBody("""{"libraries":[""]}""")
         }.status)
         val saved = client.put("/api/v2/admin/readers/$one/permissions") {
             header(HttpHeaders.Cookie, owner); header(HttpHeaders.Origin, origin); header(HttpHeaders.ContentType, "application/json"); setBody(change)

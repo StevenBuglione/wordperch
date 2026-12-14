@@ -75,8 +75,8 @@ private suspend fun <T> AppModel.named(load: suspend () -> T): T {
     if (readerName == null) runCatching { client!!.let { c -> readerName = if (isTv) c.displayHome().readerName else c.home().readerName } }
     return load()
 }
-private suspend fun AppModel.seriesDetail(id: Int): SeriesDetail = client!!.let { if (isTv) it.displaySeriesDetail(id) else it.seriesDetail(id) }
-private suspend fun AppModel.authorDetail(id: Int): AuthorDetail = client!!.let { if (isTv) it.displayAuthorDetail(id) else it.authorDetail(id) }
+private suspend fun AppModel.seriesDetail(id: String): SeriesDetail = client!!.let { if (isTv) it.displaySeriesDetail(id) else it.seriesDetail(id) }
+private suspend fun AppModel.authorDetail(id: String): AuthorDetail = client!!.let { if (isTv) it.displayAuthorDetail(id) else it.authorDetail(id) }
 
 /** "Reading", "Not started" and "Finished" filters, as the prototype's chips name a reading state. */
 private val states = listOf("all" to "All", "reading" to "Reading", "unread" to "Not started", "finished" to "Finished")
@@ -105,7 +105,7 @@ private fun MasterDetail(list: @Composable () -> Unit, detail: @Composable BoxSc
 fun SeriesScreen(model: AppModel) {
     val phone = wp.isPhone
     val list = loadSeriesList(model)
-    var chosen by remember { mutableStateOf<Int?>(null) }
+    var chosen by remember { mutableStateOf<String?>(null) }
     val ready = (list.state as? Load.Ready)?.value
     val shownId = chosen ?: ready?.let { all -> (all.firstOrNull { it.status == "reading" } ?: all.firstOrNull())?.id }
     MasterDetail(
@@ -138,7 +138,7 @@ private fun loadSeriesList(model: AppModel): SeriesLoad {
 
 /** The reader's series grouped by where they are in each, with a search and the reading-state chips. */
 @Composable
-private fun SeriesList(model: AppModel, load: SeriesLoad, selected: Int?, onChoose: (SeriesGroup, Boolean) -> Unit) {
+private fun SeriesList(model: AppModel, load: SeriesLoad, selected: String?, onChoose: (SeriesGroup, Boolean) -> Unit) {
     val phone = wp.isPhone
     val c = wp.colors
     val tv = wp.isTv
@@ -201,7 +201,7 @@ private fun seriesMeta(s: SeriesGroup): String {
 
 /** One series: its books in order, where the reader is, and the book to open next. */
 @Composable
-internal fun SeriesDetailPane(model: AppModel, id: Int, modifier: Modifier = Modifier) {
+internal fun SeriesDetailPane(model: AppModel, id: String, modifier: Modifier = Modifier) {
     val c = wp.colors
     val tv = wp.isTv
     var attempt by remember { mutableIntStateOf(0) }
@@ -277,7 +277,7 @@ fun AuthorsScreen(model: AppModel) {
         state = Load.Loading
         state = try { Load.Ready(model.authorList()) } catch (e: Throwable) { failure(e) }
     }
-    var chosen by remember { mutableStateOf<Int?>(null) }
+    var chosen by remember { mutableStateOf<String?>(null) }
     val ready = (state as? Load.Ready)?.value
     val shownId = chosen ?: ready?.maxByOrNull { it.books ?: 0 }?.id
     MasterDetail(
@@ -297,7 +297,7 @@ fun AuthorsScreen(model: AppModel) {
 
 /** Writers A to Z by surname, under a letter each, with a search. */
 @Composable
-private fun AuthorList(model: AppModel, state: Load<List<Author>>, retry: () -> Unit, selected: Int?, onChoose: (Author, Boolean) -> Unit) {
+private fun AuthorList(model: AppModel, state: Load<List<Author>>, retry: () -> Unit, selected: String?, onChoose: (Author, Boolean) -> Unit) {
     val phone = wp.isPhone
     val c = wp.colors
     val tv = wp.isTv
@@ -359,7 +359,7 @@ private fun surnameLetter(name: String): String {
 
 /** One writer: their books here, series first, and the one to read next. */
 @Composable
-internal fun AuthorDetailPane(model: AppModel, id: Int, modifier: Modifier = Modifier) {
+internal fun AuthorDetailPane(model: AppModel, id: String, modifier: Modifier = Modifier) {
     val c = wp.colors
     val tv = wp.isTv
     var attempt by remember { mutableIntStateOf(0) }

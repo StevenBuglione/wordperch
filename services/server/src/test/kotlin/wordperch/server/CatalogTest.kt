@@ -123,11 +123,11 @@ class CatalogTest {
             KavitaLibraryProvider(base).use { client ->
                 val catalog = Catalog(store, client, source.id, Clock.systemUTC())
                 catalog.use {
-                    it.refresh("alice", "kv-key", setOf(1), false)
+                    it.refresh("alice", "kv-key", setOf("1"), false)
                     assertTrue(kavita.listingStarted.await(4, java.util.concurrent.TimeUnit.SECONDS))
                 }
                 // Even an enqueued reader request after shutdown must not restart the worker.
-                catalog.refresh("alice", "kv-key", setOf(1), false, 0)
+                catalog.refresh("alice", "kv-key", setOf("1"), false, 0)
                 runBlocking { catalog.awaitSync("alice") }
                 store.transaction { db ->
                     db.createStatement().use { sql ->
@@ -166,8 +166,8 @@ class CatalogTest {
             KavitaLibraryProvider(base).use { client ->
                 Catalog(store, client, source.id, Clock.systemUTC()).use { catalog ->
                     // Two requests asking at the same moment, as the reader and the home page did.
-                    catalog.refresh("alice", "kv-key", setOf(1), false)
-                    catalog.refresh("alice", "kv-key", setOf(1), false)
+                    catalog.refresh("alice", "kv-key", setOf("1"), false)
+                    catalog.refresh("alice", "kv-key", setOf("1"), false)
                     runBlocking { catalog.awaitSync("alice") }
                     assertEquals(6, kavita.detailCalls.get(), "one sync read the series, not two")
                     // Then the race that emptied a real catalog: the older sync's listing arrives after the newer one
@@ -178,12 +178,12 @@ class CatalogTest {
                     kavita.detailDelay = 900
                     runBlocking(kotlinx.coroutines.Dispatchers.IO) {
                         kotlinx.coroutines.coroutineScope {
-                            launch { catalog.sync("alice", "kv-key", setOf(1)) }
+                            launch { catalog.sync("alice", "kv-key", setOf("1")) }
                             kotlinx.coroutines.delay(100)
-                            launch { catalog.sync("alice", "kv-key", setOf(1)) }
+                            launch { catalog.sync("alice", "kv-key", setOf("1")) }
                         }
                     }
-                    val (all, total) = catalog.books(listOf(1), null, BookQuery(sort = "title"))
+                    val (all, total) = catalog.books(listOf("1"), null, BookQuery(sort = "title"))
                     assertEquals(7, total, "no sync removed what the other had just written")
                     assertEquals(7, all.size)
                 }
@@ -220,8 +220,8 @@ class CatalogTest {
         try {
             KavitaLibraryProvider(base).use { client ->
                 Catalog(store, client, source.id, Clock.systemUTC()).use { catalog ->
-                    runBlocking { catalog.sync("alice", "kv-key", setOf(1, 2)) }
-                    val mine = listOf(1)
+                    runBlocking { catalog.sync("alice", "kv-key", setOf("1", "2")) }
+                    val mine = listOf("1")
 
                     val series = catalog.series(mine, null)
                     assertEquals(listOf("Dune"), series.map { it.name })
@@ -229,7 +229,7 @@ class CatalogTest {
                     assertEquals("Frank Herbert", series.single().author)
                     assertEquals(1965 to 1976, series.single().firstYear to series.single().lastYear)
 
-                    val (dune, _) = catalog.books(mine, null, BookQuery(series = 1, sort = "series"))
+                    val (dune, _) = catalog.books(mine, null, BookQuery(series = "1", sort = "series"))
                     assertEquals(listOf("Dune", "Dune Messiah", "Dune 3"), dune.map { it.title })
                     assertEquals(listOf(1.0, 2.0, 3.0), dune.map { it.number })
                     // The ID from before the catalog stays with the book it always opened.
@@ -245,8 +245,8 @@ class CatalogTest {
                     assertEquals("E. L. Doctorow", ragtime.author)
 
                     // The other library is not this reader's; a name with no letters is not a writer.
-                    assertEquals(1, catalog.books(listOf(2), null, BookQuery()).second)
-                    assertTrue(catalog.authors(listOf(2), null).isEmpty())
+                    assertEquals(1, catalog.books(listOf("2"), null, BookQuery()).second)
+                    assertTrue(catalog.authors(listOf("2"), null).isEmpty())
 
                     val authors = catalog.authors(mine, null)
                     assertEquals(listOf("E. L. Doctorow", "Frank Herbert"), authors.map { it.name })
@@ -257,10 +257,10 @@ class CatalogTest {
                     assertEquals(3, catalog.books(mine, AgeLimit(5, includeUnrated = true), BookQuery()).second)
 
                     // News names only books the reader may see: the other library's book and an over-age book are left out.
-                    val other = catalog.books(listOf(2), null, BookQuery()).first.single().id
+                    val other = catalog.books(listOf("2"), null, BookQuery()).first.single().id
                     val everything = all.map { it.id } + other
                     assertEquals(all.map { it.id }.toSet(), catalog.visibleBooks(mine, null, everything))
-                    assertEquals(setOf(other), catalog.visibleBooks(listOf(2), null, everything))
+                    assertEquals(setOf(other), catalog.visibleBooks(listOf("2"), null, everything))
                     assertEquals(all.filter { it.title != "Ragtime" }.map { it.id }.toSet(),
                         catalog.visibleBooks(mine, AgeLimit(5, includeUnrated = true), everything))
                     assertTrue(catalog.visibleBooks(emptyList(), null, everything).isEmpty())
@@ -279,15 +279,15 @@ class CatalogTest {
                         {"name":"","minNumber":1,"chapters":[${chapter(20, "Ragtime", writer = 7 to "E. L. Doctorow")}]},
                         {"name":"","minNumber":2,"chapters":[${chapter(21, "Billy Bathgate", writer = 7 to "E. L. Doctorow")}]}]}"""
                     kavita.series.remove(3)
-                    runBlocking { catalog.sync("alice", "kv-key", setOf(1, 2)) }
+                    runBlocking { catalog.sync("alice", "kv-key", setOf("1", "2")) }
                     assertEquals(1, kavita.detailCalls.get() - calls, "only the series that changed is read again")
 
-                    val (rag, _) = catalog.books(mine, null, BookQuery(series = 2, sort = "series"))
+                    val (rag, _) = catalog.books(mine, null, BookQuery(series = "2", sort = "series"))
                     assertEquals(listOf("Ragtime", "Billy Bathgate"), rag.map { it.title })
                     assertEquals(ragtime.id, rag.first().id, "the book keeps its ID when its series gains another")
                     assertNotEquals(ragtime.id, rag.last().id)
                     assertEquals(listOf("Dune", "Ragtime"), catalog.series(mine, null).map { it.name })
-                    assertEquals(0, catalog.books(listOf(2), null, BookQuery()).second)
+                    assertEquals(0, catalog.books(listOf("2"), null, BookQuery()).second)
                     assertEquals(null, catalog.syncState("alice")?.failure)
                     assertTrue(catalog.ready("alice"))
                 }

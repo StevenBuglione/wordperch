@@ -164,7 +164,7 @@ sealed interface Route {
         val citation: ReaderCitation? = null,
     ) : Route
     /** One writer's ([kind] "author") or one series' ([kind] "series") books, by Kavita's [id]. */
-    data class Shelf(val kind: String, val id: Int, val name: String) : Route
+    data class Shelf(val kind: String, val id: String, val name: String) : Route
     /** A question about a book ([bookId] null: the one being read), already asked when [question] is set. */
     data class Ask(val bookId: String?, val title: String, val question: String? = null) : Route
     /** A book the reader just finished. */
@@ -812,7 +812,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
             }
             "shelf" -> {
                 reset(Route.Home(when (parts[1]) { "author" -> "authors"; "series" -> "series"; "upnext" -> "home"; else -> "library" }))
-                open(Route.Shelf(parts[1], parts[2].toInt(), parts.getOrElse(3) { "" }.ifEmpty { if (parts[1] == "upnext") "Up next" else "" }))
+                open(Route.Shelf(parts[1], parts[2], parts.getOrElse(3) { "" }.ifEmpty { if (parts[1] == "upnext") "Up next" else "" }))
             }
             // "search:dune" opens Search already asking.
             "search" -> { heard = parts.getOrNull(1); tab("search") }
@@ -854,7 +854,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         notebookShortcut = null
         // A phone's tab bar has no Series or Authors: they are pages under the library.
         if (platform.device == Device.PHONE && (id == "series" || id == "authors")) {
-            val shelf = Route.Shelf(if (id == "series") "series-list" else "author-list", 0, "")
+            val shelf = Route.Shelf(if (id == "series") "series-list" else "author-list", "", "")
             if (currentTab == "library" && stack.size == 2 && stack[1] == shelf) return reselect()
             return switchTab("library", listOf(Route.Home("library"), shelf))
         }

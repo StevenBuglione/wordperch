@@ -7,6 +7,20 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
+ * How a provider under test spells the synthetic library's IDs. Kavita's are numbers; a folder library's are names.
+ * Core and every provider must work with either, so the contract runs with both (#90).
+ */
+enum class ContractIds(private val prefix: String) {
+    /** "10", as Kavita names things. */
+    NUMBERS(""),
+    /** "item-α10": never a number, and not ASCII. */
+    TEXT("item-α");
+
+    fun of(n: Int): String = prefix + n
+    fun parse(id: String): Int? = if (id.startsWith(prefix)) id.substring(prefix.length).toIntOrNull()?.takeIf { of(it) == id } else null
+}
+
+/**
  * The synthetic library every provider is tested against. A provider's test serves exactly this: the in-memory
  * fake reads it directly, and a fake upstream (such as a fake Kavita) translates it into that library's own API.
  * All names and text are invented.

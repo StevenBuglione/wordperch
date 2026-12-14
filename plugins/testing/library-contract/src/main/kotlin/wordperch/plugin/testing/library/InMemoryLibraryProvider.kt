@@ -38,12 +38,14 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class InMemoryLibraryProvider(
     override val capabilities: Set<LibraryCapability> = LibraryCapability.entries.toSet() - LibraryCapability.ANNOTATIONS,
+    /** How this library spells its IDs: as numbers, like Kavita, or as text. */
+    val ids: ContractIds = ContractIds.NUMBERS,
 ) : LibraryProvider {
     override val kind = "memory"
 
     private val lists = ConcurrentHashMap<Int, ContractLibrary.ReadingList>().apply { ContractLibrary.readingLists.forEach { put(it.id, it) } }
     private val positions = ConcurrentHashMap<Pair<Int, Int>, ProgressLocator>().apply {
-        ContractLibrary.progress.forEach { put(it.account to it.book, ProgressLocator(it.book.toString(), section = it.section, anchor = it.anchor, updatedAt = it.updated)) }
+        ContractLibrary.progress.forEach { put(it.account to it.book, ProgressLocator(ids.of(it.book), section = it.section, anchor = it.anchor, updatedAt = it.updated)) }
     }
     private val nextId = AtomicInteger(1000)
 
@@ -60,12 +62,12 @@ class InMemoryLibraryProvider(
     }
 
     override suspend fun account(link: ReaderLink) = who(link).let {
-        LinkedAccount(it.id.toString(), it.name, it.created, it.canDownload, it.ageLimit?.let { limit -> AgeLimit(limit, true) })
+        LinkedAccount(ids.of(it.id), it.name, it.created, it.canDownload, it.ageLimit?.let { limit -> AgeLimit(limit, true) })
     }
 
     override suspend fun libraries(link: ReaderLink): List<LibrarySection> {
         val account = who(link)
-        return ContractLibrary.sections.filter { it.id in account.sections }.map { LibrarySection(it.id.toString(), it.name) }
+        return ContractLibrary.sections.filter { it.id in account.sections }.map { LibrarySection(ids.of(it.id), it.name) }
     }
 
     override suspend fun catalog(link: ReaderLink, page: PageRequest): CatalogPage {
@@ -78,20 +80,20 @@ class InMemoryLibraryProvider(
         val s = series(link, series)
         val account = who(link)
         return s.books.map { b ->
-            BookListing(b.id.toString(), b.number, null, b.title, b.title, null, false, b.pages, read(account, b.id),
-                null, s.summary, listOf(Person(s.author.id.toString(), s.author.name)), s.genres, s.ageRating, b.released, "en",
+            BookListing(ids.of(b.id), b.number, null, b.title, b.title, null, false, b.pages, read(account, b.id),
+                null, s.summary, listOf(Person(ids.of(s.author.id), s.author.name)), s.genres, s.ageRating, b.released, "en",
                 b.isbn, b.words, listOf(".epub"), s.created)
         }
     }
 
-    override suspend fun readingOrder(link: ReaderLink, series: String) = series(link, series).books.map { BookRef(it.id.toString(), it.title) }
+    override suspend fun readingOrder(link: ReaderLink, series: String) = series(link, series).books.map { BookRef(ids.of(it.id), it.title) }
 
     override suspend fun series(link: ReaderLink, page: PageRequest, filter: SeriesFilter?): SeriesPage {
         val all = ContractLibrary.visible(who(link)).sortedByDescending { it.created }.filter { s ->
             when (filter) {
                 null -> true
-                is SeriesFilter.Author -> s.author.id.toString() == filter.person
-                is SeriesFilter.Collection -> ContractLibrary.collections.any { it.id.toString() == filter.collection && s.id in it.series }
+                is SeriesFilter.Author -> ids.of(s.author.id) == filter.person
+                is SeriesFilter.Collection -> ContractLibrary.collections.any { ids.of(it.id) == filter.collection && s.id in it.series }
             }
         }
         val rows = all.drop((page.page - 1) * page.size).take(page.size)
@@ -112,22 +114,22 @@ class InMemoryLibraryProvider(
     }
 
     override suspend fun authors(link: ReaderLink) =
-        ContractLibrary.visible(who(link)).map { it.author }.distinct().map { Person(it.id.toString(), it.name) }
+        ContractLibrary.visible(who(link)).map { it.author }.distinct().map { Person(ids.of(it.id), it.name) }
 
     override suspend fun collections(link: ReaderLink): List<LibraryCollection> {
         val visible = ContractLibrary.visible(who(link)).map { it.id }.toSet()
-        return ContractLibrary.collections.map { c -> LibraryCollection(c.id.toString(), c.title, c.series.count { it in visible }) }
+        return ContractLibrary.collections.map { c -> LibraryCollection(ids.of(c.id), c.title, c.series.count { it in visible }) }
     }
 
     override suspend fun cover(link: ReaderLink, series: String, book: String?): Cover {
         val s = series(link, series)
-        if (book != null && s.books.none { it.id.toString() == book }) throw LibraryFailure(LibraryFailure.NOT_FOUND)
+        if (book != null && s.books.none { ids.of(it.id) == book }) throw LibraryFailure(LibraryFailure.NOT_FOUND)
         return Cover("image/png", s.cover)
     }
 
     override suspend fun content(link: ReaderLink, book: String, limit: Long, sink: ContentSink): ContentReceipt {
         val account = who(link)
-        val (series, b) = ContractLibrary.book(book.toIntOrNull() ?: -1)?.takeIf { (s, _) -> s in ContractLibrary.visible(account) }
+        val (series, b) = ContractLibrary.book(ids.parse(book) ?: -1)?.takeIf { (s, _) -> s in ContractLibrary.visible(account) }
             ?: throw LibraryFailure(LibraryFailure.BOOK_NOT_FOUND)
         check(series.books.contains(b))
         if (!account.canDownload) throw LibraryFailure(LibraryFailure.DOWNLOAD_DENIED)
@@ -144,14 +146,14 @@ class InMemoryLibraryProvider(
     override suspend fun progress(link: ReaderLink, book: String): ProgressLocator? {
         val account = who(link)
         visibleBook(account, book)
-        return positions[account.id to book.toInt()]
+        return positions[account.id to (ids.parse(book) ?: -1)]
     }
 
     override suspend fun writeProgress(link: ReaderLink, book: String, position: ProgressLocator) {
         need(LibraryCapability.PROGRESS_WRITE)
         val account = who(link)
         visibleBook(account, book)
-        positions[account.id to book.toInt()] = position.copy(book = book)
+        positions[account.id to (ids.parse(book) ?: -1)] = position.copy(book = book)
     }
 
     override suspend fun changes(link: ReaderLink, since: String?): ChangePage {
@@ -169,7 +171,7 @@ class InMemoryLibraryProvider(
 
     override suspend fun readingListItems(link: ReaderLink, list: String): List<ReadingListItem> {
         val l = ownList(link, list)
-        return l.items.mapIndexed { order, (series, book) -> ReadingListItem("${l.id}:$book", order, series.toString(), book.toString()) }
+        return l.items.mapIndexed { order, (series, book) -> ReadingListItem("${ids.of(l.id)}:${ids.of(book)}", order, ids.of(series), ids.of(book)) }
     }
 
     override suspend fun createReadingList(link: ReaderLink, title: String): ReadingList {
@@ -188,7 +190,7 @@ class InMemoryLibraryProvider(
 
     override suspend fun removeFromReadingList(link: ReaderLink, list: String, item: String) {
         val l = ownList(link, list)
-        val remaining = l.items.filterNot { "${l.id}:${it.second}" == item }
+        val remaining = l.items.filterNot { "${ids.of(l.id)}:${ids.of(it.second)}" == item }
         if (remaining.size == l.items.size) throw LibraryFailure(LibraryFailure.NOT_FOUND)
         lists[l.id] = l.copy(items = remaining)
     }
@@ -200,16 +202,16 @@ class InMemoryLibraryProvider(
     private fun who(link: ReaderLink) = ContractLibrary.account(link.secret) ?: throw LibraryFailure(LibraryFailure.KEY_REJECTED)
 
     private fun series(link: ReaderLink, id: String) =
-        ContractLibrary.visible(who(link)).firstOrNull { it.id.toString() == id } ?: throw LibraryFailure(LibraryFailure.NOT_FOUND)
+        ContractLibrary.visible(who(link)).firstOrNull { ids.of(it.id) == id } ?: throw LibraryFailure(LibraryFailure.NOT_FOUND)
 
     private fun visibleBook(account: ContractLibrary.Account, book: String) =
-        ContractLibrary.book(book.toIntOrNull() ?: -1)?.takeIf { (s, _) -> s in ContractLibrary.visible(account) }
+        ContractLibrary.book(ids.parse(book) ?: -1)?.takeIf { (s, _) -> s in ContractLibrary.visible(account) }
             ?: throw LibraryFailure(LibraryFailure.NOT_FOUND)
 
     private fun ownList(link: ReaderLink, id: String): ContractLibrary.ReadingList {
         need(LibraryCapability.READING_LISTS)
         val account = who(link)
-        return lists[id.toIntOrNull() ?: -1]?.takeIf { it.owner == account.id } ?: throw LibraryFailure(LibraryFailure.NOT_FOUND)
+        return lists[ids.parse(id) ?: -1]?.takeIf { it.owner == account.id } ?: throw LibraryFailure(LibraryFailure.NOT_FOUND)
     }
 
     private fun read(account: ContractLibrary.Account, book: Int) = if (positions.containsKey(account.id to book)) 1 else 0
@@ -217,11 +219,11 @@ class InMemoryLibraryProvider(
     private fun listing(link: ReaderLink, s: ContractLibrary.Series): SeriesListing {
         val account = who(link)
         val read = s.books.sumOf { read(account, it.id) }
-        return SeriesListing(s.id.toString(), s.section.toString(), s.name, s.name, s.created, s.revision,
+        return SeriesListing(ids.of(s.id), ids.of(s.section), s.name, s.name, s.created, s.revision,
             s.books.sumOf { it.words }, s.books.sumOf { it.pages }, read, null)
     }
 
-    private fun ref(s: ContractLibrary.Series) = SeriesRef(s.id.toString(), s.section.toString(), s.name)
+    private fun ref(s: ContractLibrary.Series) = SeriesRef(ids.of(s.id), ids.of(s.section), s.name)
 
-    private fun list(l: ContractLibrary.ReadingList) = ReadingList(l.id.toString(), l.title, l.items.size, false, ContractLibrary.accounts.first { it.id == l.owner }.name)
+    private fun list(l: ContractLibrary.ReadingList) = ReadingList(ids.of(l.id), l.title, l.items.size, false, ContractLibrary.accounts.first { it.id == l.owner }.name)
 }

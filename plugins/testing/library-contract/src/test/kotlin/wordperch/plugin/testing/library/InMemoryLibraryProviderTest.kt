@@ -11,3 +11,9 @@ class InMemoryLibraryProviderTest : LibraryProviderContract() {
 class MinimalLibraryProviderTest : LibraryProviderContract() {
     override fun provider() = InMemoryLibraryProvider(capabilities = emptySet<LibraryCapability>())
 }
+
+/** ...and when the library's IDs are text rather than numbers, as a folder library's are (#90). */
+class TextIdLibraryProviderTest : LibraryProviderContract() {
+    override val ids = ContractIds.TEXT
+    override fun provider() = InMemoryLibraryProvider(ids = ContractIds.TEXT)
+}

@@ -1,5 +1,6 @@
 package wordperch.client
 
+import wordperch.library.ProviderId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -13,7 +14,7 @@ import kotlinx.serialization.json.JsonElement
 @Serializable data class ShelfBook(
     val id: String, val title: String, val library: String, val author: String? = null, val progressPercent: Int = 0,
     /** The Kavita series the book is part of, when it holds several books, and the book's number in it. */
-    val series: String? = null, val seriesId: Int? = null, val number: Double? = null, val year: Int? = null,
+    val series: String? = null, val seriesId: ProviderId? = null, val number: Double? = null, val year: Int? = null,
     /** "unread", "reading" or "finished". */
     val status: String = "unread",
 )
@@ -22,12 +23,12 @@ import kotlinx.serialization.json.JsonElement
 /** The reader's first catalog sync while it runs. */
 @Serializable data class CatalogProgress(val done: Int = 0, val total: Int = 0)
 @Serializable data class SeriesDetail(
-    val id: Int, val name: String, val author: String? = null, val authorId: Int? = null, val books: List<ShelfBook> = emptyList(),
+    val id: ProviderId, val name: String, val author: String? = null, val authorId: ProviderId? = null, val books: List<ShelfBook> = emptyList(),
     val summary: String? = null, val genres: List<String> = emptyList(), val firstYear: Int? = null, val lastYear: Int? = null,
     val next: String? = null, val read: Int = 0,
 )
 @Serializable data class AuthorDetail(
-    val id: Int, val name: String, val books: List<ShelfBook> = emptyList(), val read: Int = 0, val reading: Int = 0, val series: Int = 0,
+    val id: ProviderId, val name: String, val books: List<ShelfBook> = emptyList(), val read: Int = 0, val reading: Int = 0, val series: Int = 0,
 )
 @Serializable data class SearchResults(
     val query: String = "", val top: ShelfBook? = null, val books: List<ShelfBook> = emptyList(),
@@ -43,7 +44,7 @@ import kotlinx.serialization.json.JsonElement
 )
 /** A writer in the reader's libraries; [id] is Kavita's, for [WordPerchClient.shelf]'s author filter. */
 @Serializable data class Author(
-    val id: Int, val name: String, val books: Int? = null, val series: Int? = null, val cover: String? = null,
+    val id: ProviderId, val name: String, val books: Int? = null, val series: Int? = null, val cover: String? = null,
     /** Books of theirs the reader finished, and "unread", "reading" or "finished" across them. */
     val read: Int = 0, val status: String = "unread",
 )
@@ -52,7 +53,7 @@ import kotlinx.serialization.json.JsonElement
 @Serializable data class Showcase(val covers: List<String> = emptyList(), val name: String? = null)
 /** A Kavita series with more than one book; [cover] is the ID of the book whose cover stands for it. */
 @Serializable data class SeriesGroup(
-    val id: Int, val name: String, val books: Int? = null, val author: String? = null, val cover: String? = null,
+    val id: ProviderId, val name: String, val books: Int? = null, val author: String? = null, val cover: String? = null,
     val firstYear: Int? = null, val lastYear: Int? = null, val read: Int = 0, val status: String = "unread",
 )
 @Serializable data class SeriesGroups(val series: List<SeriesGroup>)
@@ -225,7 +226,7 @@ fun noteTags(body: String): List<String> {
     /** The series the book is part of, when it holds several, with each of its books. */
     val series: BookSeries? = null,
 )
-@Serializable data class BookSeries(val id: Int, val name: String, val number: Double? = null, val books: List<ShelfBook> = emptyList())
+@Serializable data class BookSeries(val id: ProviderId, val name: String, val number: Double? = null, val books: List<ShelfBook> = emptyList())
 /** What the library says about a book. */
 @Serializable data class BookAbout(
     val summary: String? = null, val genres: List<String> = emptyList(), val year: Int? = null, val writers: List<String> = emptyList(),
@@ -341,10 +342,10 @@ sealed class ViewNode {
 )
 
 /** A Kavita reading list (F-05); [has] says whether it holds the book asked about. */
-@Serializable data class ReadingListSummary(val id: Int, val title: String, val count: Int, val promoted: Boolean = false, val has: Boolean = false)
+@Serializable data class ReadingListSummary(val id: ProviderId, val title: String, val count: Int, val promoted: Boolean = false, val has: Boolean = false)
 @Serializable data class ReadingLists(val lists: List<ReadingListSummary>)
-@Serializable data class ReadingListDetail(val id: Int, val title: String, val books: List<ShelfBook>)
-@Serializable data class ReadingListAdd(val listId: Int? = null, val title: String? = null)
+@Serializable data class ReadingListDetail(val id: ProviderId, val title: String, val books: List<ShelfBook>)
+@Serializable data class ReadingListAdd(val listId: ProviderId? = null, val title: String? = null)
 @Serializable data class UpNextOrder(val books: List<String>)
 
 /** Settings that follow a reader to every device, by name. */
