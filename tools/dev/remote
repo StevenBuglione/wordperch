@@ -56,6 +56,11 @@ def run(arg):
         sys.exit("Give the command after --")
     target, base = m["ssh"], m.get("dir", "wordperch-remote")
     where = f"{base}/{REPO.name}"
+    # A full disk breaks whatever else the machine runs, so refuse work below the listed margin.
+    need = m.get("min_free_gb", 25)
+    free = subprocess.run([*SSH, target, "df -Pk ~ | awk 'NR==2{print int($4/1048576)}'"], text=True, capture_output=True)
+    if free.returncode != 0 or int(free.stdout.strip() or 0) < need:
+        sys.exit(f"{arg.machine} has {free.stdout.strip() or '?'} GB free in its home; it needs {need} GB for WordPerch builds.")
     files = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=REPO,
                            capture_output=True, check=True).stdout
     subprocess.run([*SSH, target, f"mkdir -p {shlex.quote(where)}"], check=True)

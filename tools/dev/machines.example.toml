@@ -9,6 +9,8 @@
 # slots: how many jobs at once; 1 means tools/dev/remote takes a lock per job.
 # dir:   working directory on the machine, relative to its home.
 # env:   variables set for every command, such as JAVA_HOME.
+# min_free_gb: tools/dev/remote refuses work when the home volume has less free space (default 25).
+#        A WordPerch build keeps about 17 GB of Gradle caches.
 
 [machines.workstation]
 ssh = "you@workstation.local"
