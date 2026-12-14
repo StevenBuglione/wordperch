@@ -1,6 +1,6 @@
 """Each tab keeps its place in the packaged web reader, and the browser's Back follows it (#103).
 
-From Library a book is opened, read and finished, and Finished's link opens Notes. Library on the tab
+From Library a book is opened, read to the end of its last section and finished, and Finished's link opens Notes. Library on the tab
 bar comes back to Finished at the same history depth, and the browser's Back steps through the reader
 and the book to Library. From another tab's root, Back goes Home. Selecting the tab that is showing
 keeps the address and the depth. The check runs against an isolated library with no model.
@@ -64,8 +64,9 @@ def check(browser, wp, reader, book, screens):
         expect("book", f"/book/{book}", 3)
         click("button", "Start")
         expect("reader", f"/reader/{book}", 4)
-        # Finishing the book offers its notes, which opens the Notes tab. Library keeps what was open behind it.
-        click("button", "I finished it")
+        # The synthetic book is one section: its end-of-chapter step (#181) offers Finish, which opens Finished. Finished
+        # offers the book's notes, which opens the Notes tab. Library keeps what was open behind it.
+        click("button", "Finish")
         expect("finished", f"/finished/{book}", 5)
         click("button", "Your notes")
         expect("notes from a finished book", "/notebook", 2)
