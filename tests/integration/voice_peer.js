@@ -32,8 +32,10 @@ async offer => {
                 playTone(0.5);
                 send({type:'output_transcript.added', item:{text:scenario === 'conflict'
                     ? 'I have not saved it.' : 'Done — I’ve saved'}});
+                // 'late' completes the confirmation after the host's reply window.
                 setTimeout(() => send({type:'turn.done', turn:{role:'assistant',
-                    transcript:scenario === 'question' ? 'Done, I’ve saved the bookmark. Anything else?' : 'Done — I’ve saved a\u00a0bookmark.'}}), 350);
+                    transcript:scenario === 'question' ? 'Done, I’ve saved the bookmark. Anything else?' : 'Done — I’ve saved a\u00a0bookmark.'}}),
+                    scenario === 'late' ? 5350 : 350);
             }, 3100);
         };
         window.testPartial = (text = 'Please add a bookmark here.') => send({type:'input_transcript.added', item:{text}});

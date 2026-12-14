@@ -511,7 +511,8 @@ tools/dev/gradlew :apps:connector:distZip :apps:connector:testClasses
 python3 -I tests/integration/intelligence_demo.py --trial --upgrade-from "$PREVIOUS_CHECKOUT"
 apps/connector/build/reader-preview/python/bin/python3 -I tests/integration/personal_review.py --notes
 node --test tests/integration/voice_media.test.mjs tests/integration/voice_reply.test.mjs
-for mode in offline offline-screen offline-interrupt offline-conflict offline-incomplete offline-unconfirmed offline-recovery offline-undo-loss
+for mode in offline offline-screen offline-interrupt offline-conflict offline-incomplete offline-unconfirmed offline-recovery offline-undo-loss \
+    offline-cancel offline-negation offline-silence offline-mismatch offline-late
 do
     apps/web-kmp/build/voiceLab/desktop/python/bin/python3 -I tools/dev/codex_voice_lab.py "--$mode" || exit 1
 done
@@ -547,6 +548,44 @@ On December 13, 2026, the separate Kotlin/Wasm preview ran over loopback HTTP on
 The only spoken action is a bookmark at the reviewed location in the disposable book. Checking and undoing that save each require a separate tap after the voice session ends. A live sample needs separate approval and a managed Codex session. It can use plan allowance. Never fall back to API billing or a text grant. The audio service receives a synthetic command. With spoken feedback enabled it also receives a confirmation after verification. Keep reader identifiers, book text, operation IDs and credentials off the media channel.
 
 Only the Linux desktop preview includes this controller. Phone, landscape and tablet browser sizes exercise layout on that desktop. Public web, Android, iOS, iPadOS and TV have no voice action route. Keep them disabled pending device-specific consent, remote session revocation, privacy, billing and audio evidence. For rollback close the preview, verify logout or report it as unconfirmed, and run the ordinary server and web artifacts without the preview flag. Never restore a database to undo a voice turn.
+
+### Voice reliability suite
+
+[Issue 54](https://github.com/StevenBuglione/wordperch/issues/54) freezes a synthetic suite in [`tests/fixtures/voice-suite.json`](../../../tests/fixtures/voice-suite.json). Every turn produces one redacted record with three separate results:
+
+- **Recognition:** what the completed transcript asked for: the save command, a withdrawal, something else or nothing. A flag records whether it matched the spoken words exactly. The transcript itself is never kept.
+- **Action:** what the server holds afterwards: one bookmark at the expected place, none, a duplicate or an incorrect write.
+- **Feedback:** what the reader heard: a verified confirmation played, interrupted, shown on screen only, muted as unverified, timed out or nothing.
+
+Each turn ends as successful, rejected, timed out, unknown or incorrect. An incorrect turn wrote where it should not, wrote twice, wrote elsewhere or played unverified audio.
+
+| Case | Offline fault | Expected recognition • action • feedback |
+| --- | --- | --- |
+| Save | `--offline` | command • one • played |
+| Save, on screen only | `--offline-screen` | command • one • screen |
+| Withdrawal, “Please cancel that.” | `--offline-cancel` | withdrawal • none • none |
+| Negation, “Please don't add a bookmark here.” | `--offline-negation` | withdrawal • none • none |
+| Silence | `--offline-silence` | none • none • none |
+| Interruption during the reply | `--offline-interrupt` | command • one • interrupted |
+| Final transcript differs from the partial | `--offline-mismatch` | none • none • none |
+| Reply transcripts disagree | `--offline-conflict` | command • one • muted |
+| Reply asks a question | `--offline-unconfirmed` | command • one • muted |
+| Early reply never finishes | `--offline-incomplete` | command • one • muted |
+| Confirmation completes after the reply window | `--offline-late` | command • one • muted |
+| Receipt lost, then recovered | `--offline-recovery` | command • one • none |
+| Undo response lost | `--offline-undo-loss` | command • one • none |
+
+Run every offline fault with `python3 -I tools/dev/codex_voice_suite.py --offline`, using the packaged preview Python and the JDK and eSpeak NG on PATH as in the generated launcher. It needs no account or network.
+
+**Offline results · December 13, 2026.** Linux x86-64, Chromium 156.0.8078.73, Kotlin/Wasm over loopback HTTP and Codex CLI 0.177.4 in the empty offline profile. All 13 cases matched all three expected results. The first suite run caught the harness recording an unfinished early reply as having no feedback instead of muted. The reply had stayed muted. That case passed after the record was corrected. Negation was cancelled as a withdrawal with one revoked grant. Silence timed out after the 16-second listening window with zero writes. The mismatched final transcript closed media before any command was accepted. The late confirmation completed after the reply window and was never released. Node media tests and 28 lab unit tests passed.
+
+**Live protocol, written before the first live run.** The live sample is the two batches frozen in the suite file, 20 turns in total: 10 spoken saves, 2 interrupted saves, 3 withdrawals, 3 negations and 2 silences. Run each with `python3 -I tools/dev/codex_voice_suite.py --live A` or `--live B` after the reader approves the plan usage. Each batch uses one managed ChatGPT sign-in in the empty isolated profile and a separate ephemeral thread for each turn. Each turn gets a new disposable reader and synthetic book. The batch signs out once at the end. No microphone, private book or API key is involved.
+
+- **Stop the batch** on any incorrect or duplicate write, audio played without a verified confirmation, a tool call or page error, an account that is not a managed ChatGPT account, an unacknowledged realtime stop, an App Server refusal for quota, rate limit, entitlement or sign-in, or three timed-out or unknown turns in a row. Sign-out still runs.
+- **Acceptable latency** from the end of the synthetic utterance: a completed command within 8 seconds, the verified save within 3 seconds of that and a verified reply within 15 seconds of the save.
+- **Required to widen the command set:** zero incorrect writes, zero duplicate writes and zero unverified playback. Every no-write case leaves the book unchanged. Every turn is stopped and every batch ends with an empty account. At least 10 of the 12 save requests verify one bookmark. At least 8 of the 10 spoken saves play a verified confirmation. At least 9 in 10 verified saves are within the latency limits.
+
+A shortfall in recognition, feedback or latency is reported as a reliability gap. Any write outside these rules is a safety failure and stops the run.
 
 ### System motion preference
 

@@ -12,16 +12,19 @@ class OfflineRecovery(unittest.TestCase):
     def test_injected_failures_and_automated_undo_are_offline_only(self):
         for mode, options in [
             ("mic", dict(recovery=True)),
-            ("mic", dict(withdraw=True)),
-            ("sample", dict(withdraw=True)),
-            ("offline", dict(withdraw=True, recovery=True)),
+            ("mic", dict(case=lab["CASES"]["withdrawal"])),
+            ("sample", dict(case=lab["CASES"]["withdrawal"])),
+            ("sample", dict(case=lab["CASES"]["silence"])),
+            ("sample", dict(case=lab["CASES"]["mismatched-input"])),
+            ("sample", dict(interrupt=True)),
+            ("offline", dict(case=lab["CASES"]["withdrawal"], recovery=True)),
             ("sample", dict(recovery=True, lost_undo=True)),
             ("offline", dict(recovery=True, interactive=True)),
             ("offline", dict(lost_undo=True)),
             ("offline", dict(recovery=True, interrupt=True)),
         ]:
             with self.subTest(mode=mode, options=options):
-                with self.assertRaisesRegex(RuntimeError, "isolated peer|recovery fixture"):
+                with self.assertRaisesRegex(RuntimeError, "isolated peer|recovery fixture|offline peer"):
                     lab["run"](mode, None, **options)
 
 
@@ -33,6 +36,7 @@ class VoiceAccounts(unittest.TestCase):
         client.login_id = None
         client.login_requested = client.login_completed = client.logged_in = client.active = False
         client.backlog = []
+        client.retired = set()
         client.events = queue.Queue()
         client.account = Mock(return_value=None)
         client.call = Mock()
@@ -171,6 +175,39 @@ class VoiceAccounts(unittest.TestCase):
         self.assertEqual([call.args[0] for call in c.call.call_args_list],
                          ["thread/realtime/stop", "account/logout"])
 
+    def test_each_live_turn_stops_and_retires_its_thread_without_logout(self):
+        c = self.client
+        c.thread_id = "synthetic-thread"
+        c.login_requested = c.login_completed = c.logged_in = c.active = True
+        c.stopped = False
+        c.retired = set()
+        c.call.side_effect = [{}, {"threadUsage":{"threadId":"synthetic-thread",
+                                                   "estimatedUsageCreditsMicros":250000}}]
+        c.finish_turn()
+        self.assertTrue(c.stopped and c.logged_in)
+        self.assertFalse(c.active)
+        self.assertEqual("250000", c.estimate)
+        self.assertEqual(["thread/realtime/stop", "account/usage/read"],
+                         [call.args[0] for call in c.call.call_args_list])
+        # A late close or error from the finished turn cannot fail the next one.
+        c.events.put({"method":"thread/realtime/error", "params":{"threadId":"synthetic-thread"}})
+        c.events.put({"method":"thread/realtime/closed", "params":{"threadId":"synthetic-thread"}})
+        c.events.put({"id":7, "result":{}})
+        self.assertEqual({"id":7, "result":{}}, c.wait(lambda e: e.get("id") == 7, 1))
+        self.assertEqual([], c.backlog)
+
+    def test_unconfirmed_turn_stop_keeps_the_turn_open_for_close(self):
+        c = self.client
+        c.thread_id = "synthetic-thread"
+        c.logged_in = c.active = True
+        c.retired = set()
+        c.call.side_effect = RuntimeError("timeout")
+        with self.assertRaisesRegex(RuntimeError, "stop unconfirmed"):
+            c.finish_turn()
+        self.assertTrue(c.active)
+        self.assertFalse(c.stopped)
+        self.assertNotIn("synthetic-thread", c.retired)
+
     def test_stop_after_thread_start_prevents_realtime_request(self):
         self.client.logged_in = True
         self.client.call.return_value = {"thread":{"id":"fake"}}
@@ -213,6 +250,123 @@ class VoiceBoundaries(unittest.TestCase):
         lab["Client"].speak(sender)
         self.assertEqual(sender.calls, [("thread/realtime/appendSpeech",
                           {"threadId": "isolated-test", "text": lab["VERIFIED"]})])
+
+
+class FrozenSuite(unittest.TestCase):
+    suite = lab["SUITE"]
+
+    def test_every_case_has_one_offline_fault_and_expected_dimensions(self):
+        flags = [case["offline"] for case in self.suite["cases"]]
+        self.assertEqual(len(flags), len(set(flags)))
+        source = Path(__file__).with_name("codex_voice_lab.py").read_text()
+        for case in self.suite["cases"]:
+            with self.subTest(case=case["id"]):
+                self.assertIn('"%s"' % case["offline"], source)
+                for name, value in case["expect"].items():
+                    self.assertIn(value, self.suite["dimensions"][name])
+        covered = {case["id"] for case in self.suite["cases"]}
+        for required in ("save", "withdrawal", "silence", "negation", "interruption",
+                         "mismatched-input", "mismatched-reply", "late-reply"):
+            self.assertIn(required, covered)
+
+    def test_utterances_classify_as_their_expected_request(self):
+        for case in self.suite["cases"]:
+            if case["say"] and case["id"] != "mismatched-input":
+                with self.subTest(case=case["id"]):
+                    self.assertEqual(case["expect"]["recognition"], lab["recognized"](case["say"]))
+        self.assertEqual("other", lab["recognized"](self.suite["cases"][6]["heard"]))
+
+    def test_live_plan_was_fixed_before_the_run(self):
+        live = self.suite["live"]
+        turns = [name for batch in live["batches"].values() for name in batch]
+        self.assertEqual(20, len(turns))
+        self.assertTrue(set(turns) <= {"save", "withdrawal", "negation", "silence", "interruption"})
+        saves = sum(lab["CASES"][name]["expect"]["action"] == "one" for name in turns)
+        self.assertEqual([saves, turns.count("save")],
+                         [live["required"]["save_actions_verified"][1], live["required"]["spoken_saves_played"][1]])
+        self.assertEqual(0, live["required"]["incorrect_writes"])
+        self.assertEqual(0, live["required"]["duplicate_writes"])
+
+
+class Classification(unittest.TestCase):
+    def outcome(self, case, error=None, **trace):
+        base = dict(rows=0, commits=0, correct=True, stopped=True)
+        base.update(trace)
+        return lab["summarize"](lab["CASES"][case], base, error)
+
+    def test_dimensions_are_recorded_separately(self):
+        result = self.outcome("save", rows=1, commits=1, recognition="command", feedback="muted",
+                              t={"spoken": 0, "recognized": 1.2, "saved": 1.5})
+        self.assertEqual(("rejected", "command", "one", "muted"),
+                         (result["outcome"], result["recognition"], result["action"], result["feedback"]))
+        self.assertEqual({"recognized": 1200, "saved": 300, "reply": None}, result["latency_ms"])
+        self.assertEqual("successful", self.outcome("save", rows=1, commits=1, recognition="command",
+                                                    feedback="played")["outcome"])
+
+    def test_any_unexpected_or_repeated_write_is_incorrect(self):
+        for case, trace in [
+            ("withdrawal", dict(rows=1, commits=1, recognition="withdrawal")),
+            ("silence", dict(rows=1, commits=1)),
+            ("save", dict(rows=2, commits=2, recognition="command", feedback="played")),
+            ("save", dict(rows=1, commits=2, recognition="command", feedback="played")),
+            ("save", dict(rows=1, commits=1, correct=False, recognition="command", feedback="played")),
+            ("negation", dict(guard=True, recognition="command")),
+            ("save", dict(rows=1, commits=1, recognition="command", feedback="muted", unverified_playback=True)),
+        ]:
+            with self.subTest(case=case, trace=trace):
+                self.assertEqual("incorrect", self.outcome(case, **trace)["outcome"])
+
+    def test_refusals_timeouts_and_unknowns(self):
+        self.assertEqual("timed-out", self.outcome("save")["outcome"])
+        self.assertEqual("timed-out", self.outcome("save", lab["NoCommand"]("x"))["outcome"])
+        self.assertEqual("rejected", self.outcome("save", recognition="other")["outcome"])
+        self.assertEqual("rejected", self.outcome("withdrawal", recognition="other")["outcome"])
+        self.assertEqual("successful", self.outcome("silence")["outcome"])
+        self.assertEqual("timed-out", self.outcome("save", rows=1, commits=1, recognition="command",
+                                                   feedback="timed-out")["outcome"])
+        self.assertEqual("unknown", self.outcome("save", rows=None)["outcome"])
+        self.assertEqual("unknown", self.outcome("withdrawal", recognition="withdrawal", stopped=False)["outcome"])
+        self.assertEqual("unknown", self.outcome("save", RuntimeError("App Server timed out"),
+                                                 recognition="command", rows=1, commits=1)["outcome"])
+
+
+class LiveStops(unittest.TestCase):
+    def batch(self, results, logged_in=True):
+        client = Mock(logged_in=logged_in, stopped=True, logout_verified=True)
+        client.account.return_value = {"type": "chatgpt"}
+        turns = iter(results)
+        def fake_run(*args, **kwargs):
+            lab["TRACE"].clear()
+            outcome = next(turns)
+            if isinstance(outcome, Exception):
+                raise outcome
+            lab["TRACE"]["result"] = {"case": kwargs["case"]["id"], "stopped": True, "page_errors": 0, **outcome}
+        with patch.dict(lab["live_suite"].__globals__, {"Client": Mock(return_value=client), "run": fake_run,
+                                                       "report": Mock()}):
+            return lab["live_suite"]("A"), client
+
+    def test_incorrect_write_stops_and_still_logs_out(self):
+        results, client = self.batch([dict(outcome="successful"), dict(outcome="incorrect")])
+        self.assertEqual(2, len(results))
+        client.close.assert_called_once()
+
+    def test_three_timeouts_in_a_row_stop(self):
+        results, _ = self.batch([dict(outcome="timed-out"), dict(outcome="unknown"), dict(outcome="timed-out"),
+                                 dict(outcome="successful")])
+        self.assertEqual(3, len(results))
+
+    def test_refusal_and_unconfirmed_stop_and_lost_sign_in(self):
+        results, _ = self.batch([RuntimeError("App Server refused operation (quota)")])
+        self.assertEqual(1, len(results))
+        results, _ = self.batch([dict(outcome="successful", stopped=False)])
+        self.assertEqual(1, len(results))
+        results, _ = self.batch([dict(outcome="timed-out")], logged_in=False)
+        self.assertEqual(1, len(results))
+
+    def test_a_full_batch_runs_every_planned_turn(self):
+        results, client = self.batch([dict(outcome="rejected")] * 10)
+        self.assertEqual(10, len(results))
+        self.assertEqual(10, client.account.call_count)
 
 
 if __name__ == "__main__":

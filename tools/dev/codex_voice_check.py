@@ -10,7 +10,7 @@ import time
 
 
 APP_VERSION = (Path(__file__).resolve().parents[2] / "gradle/wordperch-version.txt").read_text().strip()
-PIN = "09896056e5ecc23fa753f5bc300cdde6bf0226f5d09aa2fe9f3e7271bfc72d5e"
+PIN = "3a06dba71debee8e224a2456767df20081b94478eae5341af05a8ba5f132885f"
 
 
 def require(ok, message):
@@ -145,7 +145,7 @@ def check_voices(cmd, experimental):
 def main():
     cmd = sandbox()
     version = subprocess.check_output([*cmd, "--version"], timeout=8, text=True).strip()
-    require(version == "codex-cli 0.177.3", "Unexpected Codex version.")
+    require(version == "codex-cli 0.177.4", "Unexpected Codex version.")
     check_schema(False)
     check_schema(True)
     check_voices(cmd, False)
