@@ -307,7 +307,8 @@ class OpenAiKeyProviderTest {
     @Test fun readersCannotUseTheRouteUntilItsPathQualifies() {
         api.valid += keyA
         link("reader-a", keyA)
-        val core = ReaderProviders(provider, Provider.OPENROUTER)
+        // OpenAI's routes sit under the ChatGPT provider; OpenRouter's qualified key path must not stand in for it.
+        val core = ReaderProviders(provider, Provider.CHATGPT)
         val failure = assertFailsWith<ReaderFailure> {
             runBlocking { core.run("reader-a", TaskRequest("reader-a", "explain", listOf(Qualification.fixtureText))) }
         }
