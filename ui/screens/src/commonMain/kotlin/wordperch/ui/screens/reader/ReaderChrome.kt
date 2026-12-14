@@ -3,7 +3,6 @@ package wordperch.ui.screens.reader
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -281,13 +280,13 @@ internal fun ReaderControlLayer(
         val menuEdge = if (fromTop) side else margin
         AnimatedVisibility(menu == "settings", Modifier.align(if (fromTop) Alignment.TopEnd else Alignment.BottomEnd)
             .padding(end = menuEdge, top = if (fromTop) 72.dp else 0.dp, bottom = if (fromTop) 0.dp else if (short) 14.dp else above),
-            enter = if (still) fadeIn(tween(80)) else fadeIn(tween(140)) + scaleIn(spring(0.87f, 420f), 0.78f, TransformOrigin(1f, if (fromTop) 0f else 1f)),
-            exit = if (still) fadeOut(tween(80)) else fadeOut(tween(120)) + scaleOut(tween(140), 0.88f, TransformOrigin(1f, if (fromTop) 0f else 1f))) {
+            enter = if (still) fadeIn(tween(Motion.MICRO)) else fadeIn(tween(Motion.QUICK)) + scaleIn(spring(Motion.SETTLE, Motion.SELECTION), 0.78f, TransformOrigin(1f, if (fromTop) 0f else 1f)),
+            exit = if (still) fadeOut(tween(Motion.MICRO)) else fadeOut(tween(Motion.EXIT)) + scaleOut(tween(Motion.EXIT), 0.88f, TransformOrigin(1f, if (fromTop) 0f else 1f))) {
             GlassMenu(model, settings, { menu = null }, if (fromTop) minOf(490.dp, height - 84.dp) else if (short) height - 28.dp else minOf(490.dp, height - above - 12.dp))
         }
         if (more != null) AnimatedVisibility(menu == "more", Modifier.align(Alignment.TopEnd).padding(end = side, top = if (compact || short) 68.dp else 82.dp),
-            enter = if (still) fadeIn(tween(80)) else fadeIn(tween(140)) + scaleIn(spring(0.87f, 420f), 0.78f, TransformOrigin(1f, 0f)),
-            exit = fadeOut(tween(110))) {
+            enter = if (still) fadeIn(tween(Motion.MICRO)) else fadeIn(tween(Motion.QUICK)) + scaleIn(spring(Motion.SETTLE, Motion.SELECTION), 0.78f, TransformOrigin(1f, 0f)),
+            exit = fadeOut(tween(Motion.EXIT))) {
             GlassMenu(model, more, { menu = null }, height - 94.dp)
         }
     }
@@ -348,7 +347,7 @@ internal fun ModeSwitch(mode: ReadMode, onMode: (ReadMode) -> Unit, modifier: Mo
     val labelSize = 14f * minOf(1f, w / base / scale)
     var hover by remember { mutableStateOf<Int?>(null) }
     val active = hover ?: mode.ordinal
-    val x by animateDpAsState(w * active, if (wp.reduceMotion) snap() else spring(0.78f, Spring.StiffnessMediumLow), label = "mode")
+    val x by animateDpAsState(w * active, if (wp.reduceMotion) snap() else spring(Motion.RESPONSIVE, Motion.SELECTION), label = "mode")
     Box(modifier
         .slideSelection(ReadMode.entries.size, { hover = it }) { if (it != mode.ordinal) onMode(ReadMode.entries[it]) }) {
         Box(Modifier.offset(x = x, y = 5.dp).width(w).height(34.dp).clip(CircleShape).background(c.fill1))
@@ -403,8 +402,8 @@ internal fun PlayerGlyph(icon: WpIcon, points: Float, ink: Color) {
     }
     if (wp.reduceMotion) FilledGlyph(icon, points, ink)
     else AnimatedContent(icon, transitionSpec = {
-        (fadeIn(tween(105, 30)) + scaleIn(spring(Motion.RESPONSIVE, Motion.SELECTION), 0.72f)) togetherWith
-            (fadeOut(tween(75)) + scaleOut(tween(80), 0.7f))
+        (fadeIn(tween(Motion.QUICK)) + scaleIn(spring(Motion.RESPONSIVE, Motion.SELECTION), 0.72f)) togetherWith
+            (fadeOut(tween(Motion.MICRO)) + scaleOut(tween(Motion.MICRO), 0.7f))
     }, label = "Play and pause") { FilledGlyph(it, points, ink) }
 }
 
@@ -471,9 +470,9 @@ internal fun GlassMenu(model: AppModel, rows: List<MenuRow>, onDismiss: () -> Un
     Box(Modifier.width(if (tv) 550.dp else 320.dp).heightIn(max = maxHeight).pullToDismiss(onDismiss).wpGlass(RoundedCornerShape(24.dp)).pointerInput(Unit) { detectTapGestures { } }) {
         AnimatedContent(sub, transitionSpec = {
             val forward = targetState != null
-            if (still || tv) fadeIn(tween(90)) togetherWith fadeOut(tween(70))
-            else (slideInHorizontally(spring(0.9f, Spring.StiffnessMediumLow)) { if (forward) it / 2 else -it / 2 } + fadeIn(tween(160))) togetherWith
-                (slideOutHorizontally(tween(160)) { if (forward) -it / 3 else it / 3 } + fadeOut(tween(120)))
+            if (still || tv) fadeIn(tween(Motion.MICRO)) togetherWith fadeOut(tween(Motion.MICRO))
+            else (slideInHorizontally(spring(Motion.SETTLE, Motion.SELECTION)) { if (forward) it / 2 else -it / 2 } + fadeIn(tween(Motion.FADE))) togetherWith
+                (slideOutHorizontally(tween(Motion.FADE)) { if (forward) -it / 3 else it / 3 } + fadeOut(tween(Motion.EXIT)))
         }, label = "menu") { open ->
             val anchor = remember { FocusRequester() }
             if (tv) LaunchedEffect(open) { anchor.requestFocus() }

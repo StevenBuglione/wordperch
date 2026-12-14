@@ -1,5 +1,6 @@
 package wordperch.ui.kit
 
+import wordperch.ui.tokens.Motion
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -102,8 +103,8 @@ fun Modifier.pullToDismiss(onDismiss: (() -> Unit)?): Modifier {
                     leaving = dismiss
                     settling = scope.launch {
                         if (!reduced) {
-                            if (dismiss) animate(offset, maxOf(offset, height), animationSpec = tween(145)) { v, _ -> offset = v }
-                            else animate(offset, 0f, animationSpec = spring(0.86f, 500f)) { v, _ -> offset = v }
+                            if (dismiss) animate(offset, maxOf(offset, height), animationSpec = tween(Motion.QUICK)) { v, _ -> offset = v }
+                            else animate(offset, 0f, animationSpec = spring(Motion.SETTLE, Motion.SELECTION)) { v, _ -> offset = v }
                         }
                         if (dismiss) {
                             close()

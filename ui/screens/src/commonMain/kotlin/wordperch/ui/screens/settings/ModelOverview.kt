@@ -1,5 +1,6 @@
 package wordperch.ui.screens.settings
 
+import wordperch.ui.tokens.Motion
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -50,7 +51,7 @@ internal fun ModelOverview(summary: DefaultModel, onChange: (() -> Unit)?) {
     val i = rememberInteraction()
     val shape = RoundedCornerShape(if (tv) 28.dp else 22.dp)
     val lift by animateFloatAsState(if (i.pressed || i.focused || i.hovered) 1f else 0f,
-        if (wp.reduceMotion) snap() else spring(dampingRatio = .88f, stiffness = 430f))
+        if (wp.reduceMotion) snap() else spring(Motion.SETTLE, Motion.SELECTION))
     val tint = if (summary.ready) c.position else c.text2
     Box(Modifier.fillMaxWidth().wpTap(i, onChange).clip(shape).background(c.raised)
         .border(if (i.focused) 2.dp else 1.dp, if (i.focused) c.focusRing else c.control, shape)

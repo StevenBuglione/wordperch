@@ -41,6 +41,22 @@ tasks.register<JavaExec>("render") {
     argumentProviders.add(CommandLineArgumentProvider { listOfNotNull(covers.get().takeIf { it.isNotBlank() }) })
 }
 
+// The shelf-to-reader motion record (#75): frame-by-frame journeys at phone, tablet, TV and web, with and
+// without Reduce Motion, into build/motion. WP_MOTION_ONLY=phone,tv limits the frames.
+tasks.register<JavaExec>("renderMotion") {
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) })
+    group = "verification"
+    description = "Records the shelf, book and reader transitions frame by frame to build/motion."
+    val compilation = kotlin.jvm("desktop").compilations["main"]
+    classpath(compilation.output.allOutputs, compilation.runtimeDependencyFiles)
+    mainClass.set("wordperch.ui.catalog.MotionRenderKt")
+    jvmArgs("-Djava.awt.headless=true")
+    args(
+        layout.buildDirectory.dir("motion").get().asFile.absolutePath,
+        rootProject.file("design/fixtures/sample.json").absolutePath,
+    )
+}
+
 // The same scenes split across several JVMs at once: ./gradlew :ui:catalog:renderParallel [-Pshards=6]
 // Each JVM renders every nth scene (WP_SHARD=i/n). WP_PARITY_ONLY and WP_LIVE work as for render.
 abstract class ShardedRender @javax.inject.Inject constructor(private val exec: ExecOperations) : DefaultTask() {

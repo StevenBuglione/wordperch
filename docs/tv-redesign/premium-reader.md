@@ -9,7 +9,7 @@ Use these checks when reviewing a change.
 - Start at sign-in, recover from an error, find a book, open it and return. Keep the same shelf, selection, cover and scroll position. Show immediate feedback on a slow connection.
 - Read, listen, pause, seek and leave. Never start playback by opening a book. Hide controls without hiding the way back. Preserve the position and respect the reader’s display preferences.
 - Save a thought, explain its passage, practice it and follow its source back to the book. Keep writing available without a model. Use OpenUI for structure where it helps the reader act on an answer.
-- Check a small phone, landscape phone, tablet, desktop browser and TV. Try touch, keyboard and a directional remote, including rapid Back, reduced motion, solid controls, large text and a visible keyboard. Look at the moving transitions as well as the finished frames. Verify safe areas, frame pacing and assistive input on actual hardware before claiming parity.
+- Check a small phone, landscape phone, tablet, desktop browser and TV. Try touch, keyboard and a directional remote, including rapid Back, reduced motion, solid controls, large text and a visible keyboard. Look at the moving transitions as well as the finished frames. `:ui:catalog:renderMotion` records the shelf, book and reader transitions frame by frame and checks them against the [motion standard](motion-standard.md). Verify safe areas, frame pacing and assistive input on actual hardware before claiming parity.
 
 ## Try the player
 
@@ -102,7 +102,7 @@ In Focus and Listen, tap the speed control to cycle or drag it vertically. The m
 
 Open Library, select a cover near the edge and press Back. Try again from the second row and interrupt an opening with Back. The source cover lifts, the shelf recedes, and the artwork travels in a layer above both screens. A loading book reserves space for the art immediately. The actual destination refines the position as soon as it is measured. Each screen has its own ambient art so its color follows its opacity. Only the soft image is blurred at reduced resolution. Text, artwork in motion and foreground controls retain their resolution.
 
-The target durations after measuring the destination are 490 ms to open and 390 ms to return. The first 64 ms of an opening have their own animation step to keep initial layout from skipping the lift. The title follows the cover. Series and chapter rows begin layout 48% of the way through and rise into place over the remaining time. If the destination disappears, a bounded wait lets navigation finish. Reduce Motion skips the transfer. Check the launch and return separately, including TV focus and cold loads.
+The [motion standard](motion-standard.md) sets the measurable limits for this transition and how they are checked. The target durations after measuring the destination are 490 ms to open and 390 ms to return. The first 64 ms of an opening have their own animation step to keep initial layout from skipping the lift. The title follows the cover. Series and chapter rows begin layout 48% of the way through and rise into place over the remaining time. If the destination disappears, a bounded wait lets navigation finish. Opening and leaving the reader crossfades over 180 ms. Reduce Motion skips the transfer and crossfades shelf and book instead. Check the launch and return separately, including TV focus and cold loads.
 
 ### Mobile Page drawers
 

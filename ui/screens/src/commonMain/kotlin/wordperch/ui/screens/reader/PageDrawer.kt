@@ -1,5 +1,6 @@
 package wordperch.ui.screens.reader
 
+import wordperch.ui.tokens.Motion
 import androidx.compose.animation.*
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -46,7 +47,7 @@ internal fun PageDrawer(
     val safe = LocalSafeInsets.current ?: WindowInsets.safeDrawing
     AnimatedVisibility(
         visibleState = shown, modifier = Modifier.fillMaxSize(),
-        enter = fadeIn(tween(if (still) 80 else 165)), exit = fadeOut(tween(if (still) 80 else 145)),
+        enter = fadeIn(tween(if (still) Motion.MICRO else Motion.FADE)), exit = fadeOut(tween(if (still) Motion.MICRO else Motion.QUICK)),
     ) {
         val c = wp.colors
         val focus = remember { FocusRequester() }
@@ -61,7 +62,7 @@ internal fun PageDrawer(
             else Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .heightIn(max = maxHeight * if (maxHeight < 570.dp) 0.91f else 0.78f)
             val motion = if (still) Modifier else Modifier.animateEnterExit(
-                enter = slideInVertically(tween(260)) { it }, exit = slideOutVertically(tween(145)) { it },
+                enter = slideInVertically(tween(Motion.STANDARD)) { it }, exit = slideOutVertically(tween(Motion.QUICK)) { it },
             )
             Column(
                 dock.then(motion)

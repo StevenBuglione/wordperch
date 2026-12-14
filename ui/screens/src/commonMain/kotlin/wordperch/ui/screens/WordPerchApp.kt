@@ -1,5 +1,6 @@
 package wordperch.ui.screens
 
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -225,10 +226,12 @@ private fun App(model: AppModel) {
                     model.coverPositions.Stage(model, current) { current, moving ->
                         val art = remember { ScreenArt() }
                         art.book?.let { WpAmbientBackdrop(rememberAmbient(rememberCover(model, it)), quiet = art.quiet) }
+                        // Reduce Motion keeps the fade and drops the rise and scale (#75).
                         val quiet = wp.reduceMotion
-                        val opening = remember(current) { Animatable(if (quiet || moving || current is Route.Reader) 1f else 0f) }
+                        val opening = remember(current) { Animatable(if (moving || current is Route.Reader) 1f else 0f) }
                         LaunchedEffect(opening, quiet) {
-                            if (quiet || moving) opening.snapTo(1f)
+                            if (moving) opening.snapTo(1f)
+                            else if (quiet) opening.animateTo(1f, tween(Motion.FADE))
                             else opening.animateTo(1f, spring(Motion.SETTLE, Motion.SCREEN))
                         }
                         val padding = when {
@@ -246,8 +249,10 @@ private fun App(model: AppModel) {
                             .then(if (current === model.route) Modifier.focusRequester(content) else Modifier).focusGroup().graphicsLayer {
                                 val amount = 1f - opening.value.coerceIn(0f, 1f)
                                 alpha = 1f - amount
-                                translationY = amount * (if (current is Route.Home) 10.dp else 22.dp).toPx()
-                                if (current is Route.Book) { scaleX = 1f - amount * 0.032f; scaleY = scaleX }
+                                if (!quiet) {
+                                    translationY = amount * (if (current is Route.Home) 10.dp else 22.dp).toPx()
+                                    if (current is Route.Book) { scaleX = 1f - amount * 0.032f; scaleY = scaleX }
+                                }
                             }) {
                             CompositionLocalProvider(LocalScreenArt provides art) {
                                 if (model.starting) { if (model.client != null) HomeSkeleton() }
@@ -264,7 +269,12 @@ private fun App(model: AppModel) {
                     }
                 }
                 if (nav != null) {
-                    CompositionLocalProvider(LocalGlass provides navGlass) { Navigation(model, nav, content, safe, resumeVisible) { dismissed.value = true } }
+                    // The bar returns with the screen it belongs to, fading in rather than appearing on the first frame (#75).
+                    val arrive = remember { Animatable(0f) }
+                    LaunchedEffect(arrive) { arrive.animateTo(1f, tween(Motion.FADE)) }
+                    Box(Modifier.matchParentSize().graphicsLayer { alpha = arrive.value }) {
+                        CompositionLocalProvider(LocalGlass provides navGlass) { Navigation(model, nav, content, safe, resumeVisible) { dismissed.value = true } }
+                    }
                 }
                 model.tabAnnouncement?.let { TabAnnouncement(it) { model.tabAnnouncement = null } }
                 if (model.isTv && model.tvInbox) TvInboxPopover(model)

@@ -1,5 +1,6 @@
 package wordperch.ui.screens.notebook
 
+import wordperch.ui.tokens.Motion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -171,7 +172,7 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
             tab = tabs[it]
         }, Modifier.fillMaxWidth())
         val motion = remember(n.id, tab) { Animatable(if (still) 1f else 0f) }
-        LaunchedEffect(motion, still) { if (still) motion.snapTo(1f) else motion.animateTo(1f, tween(190)) }
+        LaunchedEffect(motion, still) { if (still) motion.snapTo(1f) else motion.animateTo(1f, tween(Motion.FADE)) }
         key(n.id, tab) {
             // Back from a passage puts TV focus on the note row. Present its text from
             // the beginning rather than restoring the old scroll to the action buttons.

@@ -1,5 +1,6 @@
 package wordperch.ui.screens.setup
 
+import wordperch.ui.tokens.Motion
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -144,7 +145,7 @@ private fun BoxScope.Wall(loaded: List<ImageBitmap>?, rows: Int, perRow: Int, x:
     // Nothing shows while the covers load; then the whole wall fades in at once. Plain bindings only
     // when there are no covers at all.
     var started by remember { mutableStateOf(loaded != null) }
-    val shown by animateFloatAsState(if (loaded != null) 1f else 0f, if (started) snap() else tween(500))
+    val shown by animateFloatAsState(if (loaded != null) 1f else 0f, if (started) snap() else tween(Motion.EMPHASIS))
     val wall = loaded.orEmpty()
     Column(
         Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(x, y).alpha(alpha * shown),

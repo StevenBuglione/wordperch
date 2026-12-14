@@ -1,5 +1,6 @@
 package wordperch.ui.screens.study
 
+import wordperch.ui.tokens.Motion
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -69,8 +70,8 @@ internal fun DueCards(model: AppModel, entries: List<DisplayNote>, close: () -> 
 
     val draft = remember(card) { studyDraft(card.body) }
     var revealed by rememberSaveable(state.id, state.revision) { mutableStateOf(false) }
-    val progress by animateFloatAsState((index + 1f) / deck.size, if (model.reduceMotion) snap() else tween(240))
-    val answerAlpha by animateFloatAsState(if (revealed) 1f else 0f, if (model.reduceMotion) snap() else tween(190))
+    val progress by animateFloatAsState((index + 1f) / deck.size, if (model.reduceMotion) snap() else tween(Motion.STANDARD))
+    val answerAlpha by animateFloatAsState(if (revealed) 1f else 0f, if (model.reduceMotion) snap() else tween(Motion.FADE))
     val scroll = rememberScrollState()
     LaunchedEffect(state.id, revealed) {
         if (!revealed) scroll.scrollTo(0)

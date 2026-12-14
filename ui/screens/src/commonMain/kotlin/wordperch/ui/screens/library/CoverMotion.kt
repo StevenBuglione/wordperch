@@ -65,11 +65,22 @@ private class CoverMove(val book: Route.Book, val from: Route, val to: Route, va
     }
 }
 
+/** The screen left fades out as the new one fades in: opening and leaving the reader, and every shelf
+ * and book change under Reduce Motion, where no cover travels. */
+private class Crossfade(val from: Route, val to: Route, start: Float = 0f) {
+    val clock = Animatable(start)
+}
+
 /** Only the shelf and book can overlap. A reader, sign-in or another account never joins a move. */
 internal class CoverPositions {
     private data class Visible(val route: Route, val id: String, val layout: LayoutCoordinates)
     private val visible = mutableMapOf<Any, Visible>()
     private var move by mutableStateOf<CoverMove?>(null)
+    private var crossfade by mutableStateOf<Crossfade?>(null)
+    /** Where the last book opened from a shelf started: its shelf, its id and its tile. */
+    private var origin: Triple<Route, String, Rect>? = null
+    /** Reduce Motion as the stage last drew it. */
+    private var reduced = false
 
     fun show(token: Any, route: Route, id: String, layout: LayoutCoordinates) {
         visible[token] = Visible(route, id, layout)
@@ -78,7 +89,7 @@ internal class CoverPositions {
             active.end = layout.fullBounds()
     }
     fun forget(token: Any) { visible.remove(token) }
-    fun cancel() { move = null }
+    fun cancel() { move = null; crossfade = null }
 
     private fun LayoutCoordinates.fullBounds(): Rect =
         Rect(localToRoot(Offset.Zero), localToRoot(Offset(size.width.toFloat(), size.height.toFloat())))
@@ -90,13 +101,27 @@ internal class CoverPositions {
 
     fun navigate(from: Route, to: Route) {
         val prior = move
+        val priorFade = crossfade
         move = null
+        // No artwork travels into or out of the reader, so it crossfades with the screen beside it,
+        // with and without Reduce Motion (#75).
+        crossfade = if ((to is Route.Reader) != (from is Route.Reader)) Crossfade(from, to) else null
         val book = (to as? Route.Book) ?: (from as? Route.Book) ?: return
         val shelf = if (to is Route.Book) from else to
         if (shelf !is Route.Shelf && !(shelf is Route.Home && shelf.tab in setOf("home", "library", "search", "authors", "series"))) return
+        if (reduced) {
+            // Back during a fade swaps the layers, so start where the screen already shows the same blend.
+            val back = priorFade?.takeIf { it.to === from && it.from === to }
+            crossfade = Crossfade(from, to, back?.let { 1f - it.clock.value } ?: 0f)
+            return
+        }
         val reverse = prior?.takeIf { it.to === from && it.from === to && it.book.id == book.id }
         val start = reverse?.frame ?: bounds(from, book.id) ?: return
-        move = CoverMove(book, from, to, start).apply { if (reverse != null) end = reverse.start }
+        // A return heads for the tile the book was opened from at once, while the shelf is still being
+        // laid out; the tile refines the place as soon as it is measured (#75).
+        val known = origin?.takeIf { to !is Route.Book && it.first === to && it.second == book.id }?.third
+        move = CoverMove(book, from, to, start).apply { end = reverse?.start ?: known }
+        if (to is Route.Book && reverse == null) origin = Triple(from, book.id, start)
     }
 
     fun hidden(route: Route, id: String): Boolean =
@@ -122,18 +147,27 @@ internal class CoverPositions {
     @Composable
     fun Stage(model: AppModel, current: Route, content: @Composable (route: Route, moving: Boolean) -> Unit) {
         val active = move?.takeIf { it.to === current && !wp.reduceMotion }
+        val fading = crossfade?.takeIf { it.to === current }
+        reduced = wp.reduceMotion
         var root by remember { mutableStateOf(Offset.Zero) }
+        LaunchedEffect(current, fading) {
+            if (fading == null) { if (crossfade?.to !== current) crossfade = null; return@LaunchedEffect }
+            val left = 1f - fading.clock.value
+            fading.clock.animateTo(1f, tween((Motion.FADE * left).toInt(), easing = LinearEasing))
+            if (crossfade === fading) crossfade = null
+        }
         LaunchedEffect(current, active) {
             if (active == null) { if (move?.to === current) cancel(); return@LaunchedEffect }
             // Lift on selection, independently of the detail request. Resolve from the live bounds
             // so a quick Back can reverse mid-flight without snapping the cover to the end first.
-            if (active.opening) launch { active.lift.animateTo(1f, tween(180)) }
+            // Back lifts the cover too, so the return answers at once while the shelf is still being laid out (#75).
+            launch { active.lift.animateTo(1f, tween(Motion.FOCUS)) }
             // A slow network or a filtered-out destination must never strand navigation.
-            val matched = withTimeoutOrNull(460) { snapshotFlow { active.end }.first { it != null } }
+            val matched = withTimeoutOrNull(Motion.BOOK_MATCH.toLong()) { snapshotFlow { active.end }.first { it != null } }
             val duration = if (matched == null) Motion.FOCUS else if (active.opening) Motion.BOOK_IN else Motion.BOOK_OUT
             // A cold first layout can consume a large part of a single tween. Give pickup its
             // own frame boundary so the cover cannot skip straight from its tile to the title.
-            val pickup = if (matched != null && active.opening) 64 else 0
+            val pickup = if (matched != null && active.opening) Motion.PICKUP else 0
             if (pickup > 0) active.clock.animateTo(pickup.toFloat() / duration, tween(pickup, easing = LinearEasing))
             active.clock.animateTo(1f, tween(duration - pickup, easing = LinearEasing))
             if (move === active) cancel()
@@ -141,13 +175,14 @@ internal class CoverPositions {
         // A back swipe (#102) uncovers the screen beneath. It stays composed once the swipe goes back, so it
         // doesn't load again.
         val swipe = model.swipe
-        val beneath = swipe.preview?.takeIf { active == null && it != current }
+        val beneath = swipe.preview?.takeIf { active == null && fading == null && it != current }
         val quiet = wp.reduceMotion
         val toward = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
         val canvas = wp.colors.canvas
         Box(Modifier.fillMaxSize().onGloballyPositioned { root = it.localToRoot(Offset.Zero) }) {
             val layers = when {
                 active != null -> listOf(active.from, current)
+                fading != null -> listOf(fading.from, current)
                 beneath != null -> listOf(beneath, current)
                 else -> listOf(current)
             }
@@ -161,6 +196,14 @@ internal class CoverPositions {
                     } else Modifier
                 val swiping = beneath != null
                 Box(Modifier.fillMaxSize().then(guard).graphicsLayer {
+                    if (fading != null) {
+                        // Screens are drawn without a background of their own, so the one leaving fades out
+                        // as the new one fades in: held opaque, it would show through and then vanish.
+                        val f = fading.clock.value
+                        val shown = f * f * (3f - 2f * f)
+                        alpha = if (leaving) 1f - shown else shown
+                        return@graphicsLayer
+                    }
                     if (active == null) {
                         val p = swipe.progress
                         when {
@@ -198,7 +241,7 @@ internal class CoverPositions {
                             topLeft = Offset(x, 0f), size = Size(w, size.height))
                     }
                 })) {
-                    CompositionLocalProvider(LocalCoverRoute provides route) { content(route, active != null || leaving) }
+                    CompositionLocalProvider(LocalCoverRoute provides route) { content(route, active != null || fading != null || leaving) }
                 }
             }
             if (active != null) {

@@ -1,5 +1,6 @@
 package wordperch.ui.screens.study
 
+import wordperch.ui.tokens.Motion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -408,7 +409,7 @@ private fun QuizScore(correct: Int, total: Int, still: Boolean) {
     val ink = wp.colors.text1
     val track = wp.colors.fill2
     val sweep = remember(correct, total, still) { Animatable(if (still) 1f else 0f) }
-    LaunchedEffect(sweep) { if (!still) sweep.animateTo(1f, tween(540)) }
+    LaunchedEffect(sweep) { if (!still) sweep.animateTo(1f, tween(Motion.EMPHASIS)) }
     val tv = wp.isTv
     Box(Modifier.size(if (tv) 152.dp else 88.dp), contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize().padding(6.dp)) {

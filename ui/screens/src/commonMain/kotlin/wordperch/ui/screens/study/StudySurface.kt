@@ -1,5 +1,6 @@
 package wordperch.ui.screens.study
 
+import wordperch.ui.tokens.Motion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -68,7 +69,7 @@ internal fun StudySource.moment() = AskMoment(chapter, "Chapter $chapter", quote
 internal fun StudyMotion(model: AppModel, identity: Any, content: @Composable () -> Unit) {
     val still = model.reduceMotion
     val entry = remember(identity, still) { Animatable(if (still) 1f else 0f) }
-    LaunchedEffect(entry) { if (!still) entry.animateTo(1f, tween(235)) }
+    LaunchedEffect(entry) { if (!still) entry.animateTo(1f, tween(Motion.STANDARD)) }
     Box(Modifier.fillMaxWidth().graphicsLayer {
         alpha = entry.value
         translationY = (1f - entry.value) * 9.dp.toPx()

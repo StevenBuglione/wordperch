@@ -1,5 +1,6 @@
 package wordperch.ui.screens.settings
 
+import wordperch.ui.tokens.Motion
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -356,7 +357,7 @@ private fun Code(code: String) {
 private fun Waiting(words: String) {
     val c = wp.colors
     val tv = wp.isTv
-    val turn by rememberInfiniteTransition().animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart))
+    val turn by rememberInfiniteTransition().animateFloat(0f, 360f, infiniteRepeatable(tween(Motion.SPIN, easing = LinearEasing), RepeatMode.Restart))
     Row(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically) {
         val color = c.text3

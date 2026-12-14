@@ -1,5 +1,6 @@
 package wordperch.ui.screens.voice
 
+import wordperch.ui.tokens.Motion
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -173,7 +174,7 @@ private fun Activity(working: Boolean, tv: Boolean) {
         else {
             val pulse = rememberInfiniteTransition()
             repeat(3) { i ->
-                val level by pulse.animateFloat(0.35f, 1f, infiniteRepeatable(tween(520, delayMillis = i * 140), RepeatMode.Reverse))
+                val level by pulse.animateFloat(0.35f, 1f, infiniteRepeatable(tween(Motion.EMPHASIS, delayMillis = i * Motion.QUICK), RepeatMode.Reverse))
                 Box(Modifier.size(dot).graphicsLayer { alpha = level }.clip(CircleShape).background(c.primary))
             }
         }
