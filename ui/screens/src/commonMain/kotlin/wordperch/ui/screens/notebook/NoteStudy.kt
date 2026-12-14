@@ -18,6 +18,7 @@ import wordperch.client.DisplayNote
 import wordperch.client.ReaderNoteInput
 import wordperch.client.WordPerchClient
 import wordperch.ui.kit.*
+import wordperch.study.clipped
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Failed
 import wordperch.ui.screens.Load
@@ -67,7 +68,7 @@ internal fun NoteExplanation(model: AppModel, note: DisplayNote, result: Loaded<
                     else WpText("Only the source passage is available for this note.", 16f * k, c.text2)
                     if (!model.isTv && a.written) {
                         val front = note.headline.takeIf { it.endsWith("?") && it.length <= 300 }
-                            ?: "What does this passage mean?\n“${note.quote.orEmpty().take(150).trim('“', '”')}”"
+                            ?: "What does this passage mean?\n“${note.quote.orEmpty().trim('“', '”').clipped(150)}”"
                         SaveStudyCard(model, book, a, front, refresh)
                     }
                 }

@@ -88,6 +88,8 @@ class FakeServer(
     private val holdStudy: Boolean = false,
     private val blockedStudy: Boolean = false,
     private val shortQuiz: Boolean = false,
+    /** Starts the fixture quiz on this kind of question (#112). */
+    private val quizFirst: String? = null,
     /** A study result below the quality bar (#64): "explain", "recap", "quiz" or a malformed "frame". */
     private val uncheckedStudy: String? = null,
     private val sampleCards: Boolean = false,
@@ -242,7 +244,7 @@ class FakeServer(
     private val chapterText get() = fixture.readerText
     private fun current() = fixture.book(fixture.current)
 
-    private val study = StudyFixture().apply {
+    private val study = StudyFixture(quizFirst).apply {
         if (resumeStudy) {
             reply(StudyRequest("quiz"))
             reply(StudyRequest("grade", index = 0, picks = listOf(1)))

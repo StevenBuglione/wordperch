@@ -527,7 +527,7 @@ private fun StudyStory(
                 if (explain) SaveParagraphButton(model, book.id, save.copy(format = "card"), "Make flashcard", refresh)
             } else if (explain && current.ai && !detail && !tv) key(current) {
                 SaveStudyCard(model, book.id, AskAnswer("", title = "Passage", facts = listOf(current.text), moments = listOf(source.moment())),
-                    "What does this passage mean?\n“${source.quote.take(130)}”", refresh)
+                    "What does this passage mean?\n“${source.quote.clipped(130)}”", refresh)
             }
             WpButton(if (explain) "Test myself" else "Quiz me", {
                 beforeQuiz(returnPoint())

@@ -9,7 +9,8 @@ internal const val UNCHECKED_LINK = "Read more at www.example.invalid."
 internal const val UNCHECKED_ANSWER = "His heavy boots."
 
 /** Deterministic study interactions for the offline catalog. No reader text or real sessions. */
-internal class StudyFixture {
+/** [quizFirst] starts the quiz on that kind of question, for the tap-first quiz scenes (#112). */
+internal class StudyFixture(private val quizFirst: String? = null) {
     private var quiz: StudyPage? = null
     private var history = StudyRecord(recent = listOf("3/5", "2/5", "4/5"))
 
@@ -43,7 +44,12 @@ internal class StudyFixture {
                 Challenge("Choice", "How does Paul recognize Duncan?", listOf("His voice", "His stride", "His clothes"), listOf(1), 1, door.quote),
                 Challenge("Recall", "What trace does Duncan leave behind?", listOf("A trail of dust."), listOf(0), 0, road.quote, true),
                 Challenge("Sequence", "Choose the passages in reading order.", listOf(door.quote, road.quote), listOf(1, 0), 0, "From the road to the doorway."),
-            )
+            ).let { all ->
+                val truth = Challenge("TrueFalse", "Is this excerpt from Chapter 4?\n“${door.quote}”", listOf("Yes", "No"), listOf(1), 1,
+                    "This passage comes from Chapter 7.")
+                val pool = if (quizFirst == "TrueFalse") listOf(truth) + all else all
+                pool.sortedBy { if (it.kind == quizFirst) 0 else 1 }
+            }
             return StudyPage("quiz", 7, input.chapter, sources, questions = questions.filterNot { input.choice == "source" && it.ai }.take(input.count),
                 session = "catalog", record = history, requested = input.count).also { quiz = it }
         }

@@ -3,6 +3,7 @@ package wordperch.ui.screens.study
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -138,6 +139,7 @@ internal fun QuizSession(
         val recall = q.options.size == 1
         var picks by remember { mutableStateOf(emptyList<Int>()) }
         var revealed by remember { mutableStateOf(false) }
+        var typing by remember { mutableStateOf(false) }
         val typed = rememberTextFieldState()
         val finished = page.results.getOrNull(at)
         val feedback = finished != null
@@ -156,6 +158,10 @@ internal fun QuizSession(
                 catch (_: Exception) { error = true }
                 finally { busy = false }
             }
+        }
+        val proceed = {
+            at = page.results.size
+            resetScroll()
         }
         val header = if (request.noteId != null) "Practice" else "Quick quiz"
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -187,63 +193,42 @@ internal fun QuizSession(
                     WpText("${at + 1} of $total   ·   ${skill(q.kind)}$origin", 15f * k, c.text2, weight = FontWeight.Medium)
                     WpText(q.prompt, (if (short || q.prompt.length > 130) 19f else if (wide) 30f else 26f) * k, c.text1,
                         Modifier.semantics { heading() }, book = true, lineHeight = 1.3f)
-                    if (feedback || revealed) {
-                        val result = q.correct.joinToString("  →  ") { q.options[it] }
-                        WpText(when (finished) { true -> "Correct"; false -> "Worth another look"; null -> "Compare your answer" },
-                            16f * k, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, weight = FontWeight.SemiBold)
-                        WpText(result, 18f * k, c.text1, lineHeight = 1.4f)
+                    if (recall && (feedback || revealed)) {
+                        WpText("Answer", 15f * k, c.text2, weight = FontWeight.SemiBold)
+                        WpText(q.options.first(), 21f * k, c.text1, book = true, lineHeight = 1.35f)
                     }
                 }
-                if (!feedback && !revealed && page.record.weak.contains(q.kind))
+                // Choices keep the other column, so their verdict sits under the question. A recall question
+                // has nothing beside it, so its verdict goes there instead.
+                if (finished != null && !recall) QuizFeedback(model, book, q, source, finished, false, page.results.size == total,
+                    next, k, refresh, read = { read(source, at) }, proceed = proceed)
+                else if (!feedback && !revealed && page.record.weak.contains(q.kind))
                     WpText("Revisiting a skill from your last quiz", 14f * k, c.text2)
             }, side = {
                 when {
-                    feedback -> {
-                        WpButton(if (page.results.size == total) "See results" else "Next question", {
-                            at = page.results.size
-                            resetScroll()
-                        }, Modifier.focusRequester(next), icon = WpIcons.arrowRight)
-                        if (q.why != q.options.firstOrNull()) WpText(q.why, 18f * k, c.text2, book = true, lineHeight = 1.4f)
-                        StudySourceActions(model, book, source, q, refresh) { read(source, at) }
-                    }
+                    recall && finished != null -> QuizFeedback(model, book, q, source, finished, true, page.results.size == total,
+                        next, k, refresh, read = { read(source, at) }, proceed = proceed)
                     recall && revealed -> {
                         if (typed.text.isNotBlank()) WpText("You wrote “${typed.text}”", 17f * k, c.text2)
-                        if (q.why != q.options.first()) WpText(q.why, 16f * k, c.text2, book = true)
+                        WpText("Did you remember it?", 17f * k, c.text1, weight = FontWeight.SemiBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            WpButton("Got it", { send(listOf(0)) }, Modifier.focusRequester(next), enabled = !busy)
-                            WpButton("Review", { send(listOf(1)) }, kind = ButtonKind.SECONDARY, enabled = !busy)
+                            WpButton("Got it", { send(listOf(0)) }, Modifier.focusRequester(next), enabled = !busy, icon = WpIcons.check)
+                            WpButton("Review", { send(listOf(1)) }, kind = ButtonKind.SECONDARY, enabled = !busy, icon = WpIcons.rotateCcw)
                         }
                     }
                     recall -> {
-                        if (!tv) WpField(typed, "Your answer, if you like", Modifier.fillMaxWidth(), icon = null, lines = 3)
-                        WpButton("Reveal answer", { manager.clearFocus(); revealed = true }, Modifier.focusRequester(first))
+                        WpText("Answer from memory, then check.", 16f * k, c.text2)
+                        // Typing is a choice, never the way to answer. A TV has no keyboard to offer.
+                        if (typing && !tv) WpField(typed, "Your answer", Modifier.fillMaxWidth(), icon = null, lines = 3, autoFocus = true)
+                        WpButton("Reveal answer", { manager.clearFocus(); revealed = true }, Modifier.focusRequester(first), icon = WpIcons.eye)
+                        if (!typing && !tv) WpButton("Type an answer", { typing = true }, kind = ButtonKind.SECONDARY, icon = WpIcons.type, compact = true)
                     }
-                    else -> {
-                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                            q.options.forEachIndexed { i, option ->
-                                val interaction = rememberInteraction()
-                                val selected = i in picks
-                                val lit = interaction.focused
-                                val ink = if (lit) c.textOnPrimary else c.text1
-                                Row(Modifier.fillMaxWidth().then(if (i == 0) Modifier.focusRequester(first) else Modifier)
-                                    .clip(RoundedCornerShape(18.dp)).semantics { this.selected = selected }
-                                    .wpTap(interaction, {
-                                        if (busy) return@wpTap
-                                        if (ordered) picks = if (selected) picks - i else picks + i
-                                        else { picks = listOf(i); send(picks) }
-                                    }).background(when { lit -> c.primary; selected -> c.selected; else -> c.fill1 })
-                                    .padding(if (tv) 24.dp else if (wide) 20.dp else 14.dp), verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                    Box(Modifier.size(if (tv) 48.dp else 31.dp).background(ink.copy(alpha = 0.12f), CircleShape),
-                                        contentAlignment = Alignment.Center) {
-                                        WpText(if (ordered && selected) "${picks.indexOf(i)+1}" else ('A' + i).toString(), 15f * k, ink)
-                                    }
-                                    WpText(option, (if (wide) 19f else 17f) * k, ink, Modifier.weight(1f), lineHeight = 1.35f)
-                                }
-                            }
-                            if (ordered) WpButton("Check order", { send(picks) }, enabled = picks.size == q.options.size && !busy)
-                        }
-                    }
+                    else -> QuizChoices(q, picks, finished, busy, ordered, first, k, wide,
+                        tap = { i ->
+                            if (ordered) picks = if (i in picks) picks - i else picks + i
+                            else { picks = listOf(i); send(picks) }
+                        },
+                        check = { send(picks) }, clear = { picks = emptyList() })
                 }
                 // StudyColumns measures its panes before composing them. Request focus in the pane,
                 // once the selected answer or feedback control has joined the focus tree.
@@ -259,14 +244,162 @@ internal fun QuizSession(
     }
 }
 
+private enum class Tile { Open, Picked, Right, Wrong, Spent }
+
+/** Answers as large tiles. After grading they stay in place, locked, with the right answer marked. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QuizChoices(
+    q: Challenge, picks: List<Int>, finished: Boolean?, busy: Boolean, ordered: Boolean, first: FocusRequester,
+    k: Float, wide: Boolean, tap: (Int) -> Unit, check: () -> Unit, clear: () -> Unit,
+) {
+    val graded = finished != null
+    val binary = q.kind == "TrueFalse" && q.options.size == 2
+    // After grading, an order is shown as it should be, each passage numbered by its place.
+    val shown = if (graded && ordered) q.correct else q.options.indices.toList()
+    @Composable
+    fun tile(i: Int, n: Int, modifier: Modifier) {
+        val placed = picks.indexOf(i)
+        val state = when {
+            !graded -> if (i in picks) Tile.Picked else Tile.Open
+            ordered -> Tile.Right
+            i in q.correct -> Tile.Right
+            i in picks -> Tile.Wrong
+            else -> Tile.Spent
+        }
+        val badge = when {
+            ordered && graded -> "${q.correct.indexOf(i) + 1}"
+            ordered && placed >= 0 -> "${placed + 1}"
+            // An unplaced passage has no letter, which would read as a place in the order.
+            ordered -> ""
+            else -> ('A' + i).toString()
+        }
+        val note = when {
+            ordered && graded && picks.isNotEmpty() && placed != q.correct.indexOf(i) -> "You put ${placed + 1}"
+            ordered -> null
+            state == Tile.Right && i in picks -> "Your answer"
+            state == Tile.Right -> "Answer"
+            state == Tile.Wrong -> "Your answer"
+            else -> null
+        }
+        AnswerTile(q.options[i], badge, state, note, centered = binary, k = k, wide = wide,
+            modifier = if (n == 0 && !graded) modifier.focusRequester(first) else modifier,
+            onTap = if (graded) null else ({ if (!busy) tap(i) }))
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (wp.isTv) 14.dp else 10.dp)) {
+        if (binary) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(if (wp.isTv) 18.dp else 12.dp)) {
+            shown.forEachIndexed { n, i -> tile(i, n, Modifier.weight(1f).fillMaxHeight()) }
+        } else shown.forEachIndexed { n, i -> tile(i, n, Modifier.fillMaxWidth()) }
+        if (ordered && !graded) FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            WpButton("Check order", check, enabled = picks.size == q.options.size && !busy)
+            WpButton("Clear", clear, kind = ButtonKind.SECONDARY, icon = WpIcons.rotateCcw, enabled = picks.isNotEmpty() && !busy)
+        }
+    }
+}
+
+@Composable
+private fun AnswerTile(
+    text: String, badge: String, state: Tile, note: String?, centered: Boolean, k: Float, wide: Boolean,
+    modifier: Modifier, onTap: (() -> Unit)?,
+) {
+    val c = wp.colors
+    val tv = wp.isTv
+    val interaction = rememberInteraction()
+    val lit = interaction.focused && onTap != null
+    val ink = when {
+        lit -> c.textOnPrimary
+        state == Tile.Spent || state == Tile.Wrong -> c.text2
+        else -> c.text1
+    }
+    val shape = RoundedCornerShape(if (tv) 24.dp else 18.dp)
+    val described = when (state) {
+        Tile.Right -> note ?: "Correct"
+        Tile.Wrong -> "Your answer, not correct"
+        Tile.Picked -> "Selected"
+        else -> null
+    }
+    Row(modifier.heightIn(min = if (tv) 96.dp else if (centered) 72.dp else 56.dp).clip(shape)
+        .semantics(mergeDescendants = true) {
+            selected = state == Tile.Picked || note == "Your answer"
+            described?.let { stateDescription = it }
+        }
+        .wpTap(interaction, onTap)
+        .background(when {
+            lit -> c.primary
+            state == Tile.Picked -> c.selected
+            state == Tile.Spent -> c.fill1.copy(alpha = c.fill1.alpha * 0.5f)
+            else -> c.fill1
+        })
+        .then(if (state == Tile.Right && !lit) Modifier.border(2.dp, c.text1, shape) else Modifier)
+        .padding(horizontal = if (tv) 26.dp else if (wide) 20.dp else 16.dp, vertical = if (tv) 18.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp, if (centered) Alignment.CenterHorizontally else Alignment.Start)) {
+        if (!centered || state == Tile.Right || state == Tile.Wrong) {
+            val mark = state == Tile.Right || state == Tile.Wrong
+            Box(Modifier.size(if (tv) 48.dp else 32.dp).background(if (state == Tile.Right && !lit) c.text1 else ink.copy(alpha = 0.12f), CircleShape),
+                contentAlignment = Alignment.Center) {
+                when {
+                    mark && badge.toIntOrNull() == null ->
+                        WpIconView(if (state == Tile.Right) WpIcons.check else WpIcons.x, (if (tv) 24f else 17f), if (state == Tile.Right && !lit) c.canvas else ink)
+                    else -> WpText(badge, 15f * k, if (state == Tile.Right && !lit) c.canvas else ink, weight = FontWeight.SemiBold)
+                }
+            }
+        }
+        WpText(text, (if (centered) 22f else if (wide) 19f else 17f) * k, ink,
+            if (centered) Modifier else Modifier.weight(1f), lineHeight = 1.35f,
+            weight = if (centered) FontWeight.SemiBold else FontWeight.Normal)
+        if (note != null && !centered) WpText(note, 13f * k, if (lit) ink else c.text2, weight = FontWeight.Medium, maxLines = 1)
+    }
+}
+
+/** Right after an answer: the verdict, why, and the passage it comes from. */
+@Composable
+private fun QuizFeedback(
+    model: AppModel, book: AskBook, q: Challenge, source: StudySource, right: Boolean, recall: Boolean, last: Boolean,
+    next: FocusRequester, k: Float, refresh: () -> Unit, read: () -> Unit, proceed: () -> Unit,
+) {
+    val c = wp.colors
+    val tv = wp.isTv
+    val ordered = q.kind == "Match" || q.kind == "Sequence"
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (tv) 28.dp else 22.dp)).background(c.fill1)
+        .padding(if (tv) 28.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 12.dp)) {
+        Row(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(if (tv) 44.dp else 30.dp).background(if (right) c.text1 else c.fill2, CircleShape), contentAlignment = Alignment.Center) {
+                WpIconView(if (right) WpIcons.check else if (recall) WpIcons.rotateCcw else WpIcons.x, if (tv) 22f else 16f,
+                    if (right) c.canvas else c.text1)
+            }
+            WpText(when {
+                recall && right -> "Remembered"
+                recall -> "Marked for review"
+                right -> "Correct"
+                else -> "Not quite"
+            }, 22f * k, c.text1, weight = FontWeight.SemiBold)
+        }
+        val why = q.why.trim().takeIf { !ordered && it.isNotBlank() && it != q.options.firstOrNull() && it != source.quote }
+        why?.let { WpText(it.clipped(280), 18f * k, c.text2, book = true, lineHeight = 1.4f) }
+        // The passage the answer comes from, unless the question already shows all of it.
+        if (!ordered && !q.prompt.contains(source.quote)) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.fillMaxHeight().width(3.dp).background(c.text3, CircleShape))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                WpText("From Chapter ${source.chapter}", 13f * k, c.text3, weight = FontWeight.Medium)
+                WpText("“${source.quote.clipped(240)}”", 17f * k, c.text1, book = true, italic = true, lineHeight = 1.42f)
+            }
+        }
+        StudySourceActions(model, book, source, q, refresh, read)
+        WpButton(if (last) "See results" else "Continue", proceed, Modifier.focusRequester(next), icon = WpIcons.arrowRight)
+    }
+}
+
 @Composable
 private fun StudySourceActions(model: AppModel, book: AskBook, ref: StudySource, q: Challenge, refresh: () -> Unit, read: () -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        WpButton("Chapter ${ref.chapter}", read,
+        WpButton("Chapter ${ref.chapter}", read, Modifier.semantics { contentDescription = "Read passage in chapter ${ref.chapter}" },
             kind = ButtonKind.SECONDARY, icon = WpIcons.bookOpen, compact = true)
         // An ordering or matching answer spans several passages, so as a card it would cite only the first.
         if (!model.isTv && q.kind !in setOf("Sequence", "Match")) SaveStudyCard(model, book.id, AskAnswer("", title = "Review",
-            facts = listOf(q.correct.joinToString("  →  ") { q.options[it] }), moments = listOf(ref.moment())), q.prompt.take(350), refresh)
+            facts = listOf(q.correct.joinToString("  →  ") { q.options[it] }), moments = listOf(ref.moment())), q.prompt.clipped(350), refresh)
     }
 }
 

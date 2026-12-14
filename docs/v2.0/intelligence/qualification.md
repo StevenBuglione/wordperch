@@ -156,6 +156,31 @@ Choose the appropriate launcher per session. Use the synthetic fixture for conne
 
 Compare before and after, record each defect, fix it and recapture the affected flow plus adjacent states. Use the [prior study review](https://github.com/StevenBuglione/wordperch/blob/f86a1a24c88119d4d1da02a0d471597c9531cca4/docs/tv-redesign/premium-reader.md#study-review-december-12) as a reference. Record scene omissions and their reason. No blocked action, unreadable text, clipped control or focus trap passes.
 
+### Tap-first quiz
+
+`ReadingStudyTest.missingWordsAreAnsweredFromAWordBankWhenThePassagesAllowIt` checks that missing-word questions become word banks when the passages offer two or more other words, and keep the typed gap only otherwise. `ClippedTest` checks that a shortened card front ends at a word with an ellipsis. `StudyQualityReplayTest` keeps the reader page at "enable" for Explain, Recap and Quiz.
+
+Render the scenes with:
+
+```bash
+WP_PARITY_ONLY=quiz,quiz-short,quiz-feedback,quiz-right,quiz-feedback-large,quiz-truefalse,quiz-truefalse-answer,quiz-order,quiz-order-checked,quiz-recall,quiz-recall-typing,quiz-recall-graded,quiz-return,quiz-results-return,quiz-recap-return,quiz-card-saved,quiz-unchecked tools/dev/gradlew :ui:catalog:render
+```
+
+The scenes assert the following:
+
+- the stated tile for the right answer and a wrong choice;
+- **Not quite** or **Correct**;
+- the quoted passage;
+- side-by-side true or false tiles of at least 72 dp, or 96 dp on TV;
+- a placed passage, **Check order** disabled until all are placed, and **Clear**;
+- no text field until **Type an answer**, and none on TV;
+- TV focus on the first choice, then on **Continue**;
+- one generation per round.
+
+`quiz-feedback-large` uses large text with Reduce Motion.
+
+December 14, 2026 · All 17 scenes passed at phone, tablet and TV (51 renders) on the NixOS workstation with synthetic content. Review found two problems, both fixed: a letter on an unplaced passage that read as a position, and recall feedback that sat at the bottom edge of the TV screen. Hardware screen reader, Switch Access and physical remote checks remain open.
+
 ### Reading task boundaries
 
 These checks use fictional text and simulated accounts. Household model tests use a counting HTTP transport on loopback. Personal inference remains gated separately. All tasks keep the server’s reader and book access checks.

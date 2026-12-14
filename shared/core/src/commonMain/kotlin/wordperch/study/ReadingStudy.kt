@@ -141,3 +141,11 @@ data class SavedParagraph(val noteId: String)
 fun StudyBlock.canSave(mode: String) = mode in setOf("explain", "recap") && ai && sources.size == 1 &&
     kind in setOf("Meaning", "Context", "Definition", "Motivation", "TurningPoint", "Reasoning", "Analogy", "Recap") &&
     text.isNotBlank()
+
+/** At most [max] characters, cut at a word, ending in an ellipsis whenever anything was left out. */
+fun String.clipped(max: Int): String {
+    if (length <= max) return this
+    val cut = take(max - 1).dropLastWhile { it.isHighSurrogate() }
+    val word = cut.substringBeforeLast(' ', cut).takeIf { it.length >= max / 2 } ?: cut
+    return word.trimEnd(' ', ',', ';', ':', '—', '–', '-') + "…"
+}

@@ -27,7 +27,7 @@ internal fun saveStudyParagraph(
     }
     val marker = if (page.mode == "explain") StudyMarker.Explanation else StudyMarker.Recap
     val body = if (selection.format == "card") {
-        val quote = source.quote.replace(Regex("\\s+"), " ").take(150).trimEnd().dropLastWhile { it.isHighSurrogate() }
+        val quote = source.quote.replace(Regex("\\s+"), " ").trim().clipped(150)
         "What does this passage mean?\n“$quote”\n\n${block.text}" + StudyMarker.Flashcard.suffix
     } else block.text + marker.suffix
     // A regenerated or reopened result with the same evidence should not clutter the notebook.

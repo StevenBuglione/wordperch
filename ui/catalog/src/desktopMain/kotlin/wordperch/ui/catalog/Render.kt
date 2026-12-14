@@ -27,6 +27,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onFirst
@@ -133,7 +135,7 @@ private val notePlan = noteModels + "Sample B"
 private val noteSend = notePlan + "Send for approval"
 
 private val largeTextPreviews = setOf("account-leave-large", "account-switch-large", "study-home-large", "recap-people-large", "focus-large", "listen-large",
-    "explain-unchecked-large", "quiz-unchecked-large")
+    "explain-unchecked-large", "quiz-unchecked-large", "quiz-feedback-large")
 
 private val shots = listOf(
     Shot("home"),
@@ -296,12 +298,22 @@ private val shots = listOf(
     Shot("explain-paused", clicks = listOf("Explain")) { it.tab("notebook") },
     Shot("detail", clicks = listOf("Explain", "Terms")) { it.tab("notebook") },
     Shot("quiz") { it.tour = "ask:75:Quiz me" },
-    Shot("quiz-feedback", clicks = listOf("His voice")) { it.tour = "ask:75:Quiz me" },
+    Shot("quiz-feedback") { it.tour = "ask:75:Quiz me" },
     Shot("quiz-return") { it.tour = "ask:75:Quiz me" },
     Shot("quiz-results-return") { it.tour = "ask:75:Quiz me" },
     Shot("quiz-recap-return") { it.tour = "ask:75:Recap" },
     // A missed question saved as a flashcard on its feedback screen shows as saved again in the results (#22).
     Shot("quiz-card-saved") { it.tour = "ask:75:Quiz me" },
+    // Tap-first quizzes (#112): every kind of question answered by tapping, with feedback in place.
+    Shot("quiz-right") { it.tour = "ask:75:Quiz me" },
+    Shot("quiz-feedback-large") { it.tour = "ask:75:Quiz me" },
+    Shot("quiz-truefalse") { it.tour = "ask:75:Quiz me" },
+    Shot("quiz-truefalse-answer") { it.tour = "ask:75:Quiz me" },
+    Shot("quiz-order") { it.tour = "ask:75:Quiz me" },
+    Shot("quiz-order-checked") { it.tour = "ask:75:Quiz me" },
+    Shot("quiz-recall") { it.tour = "ask:75:Quiz me" },
+    Shot("quiz-recall-typing") { it.tour = "ask:75:Quiz me" },
+    Shot("quiz-recall-graded") { it.tour = "ask:75:Quiz me" },
     // Results below the quality bar (#64) and the plain fallback a reader sees instead.
     Shot("explain-unchecked", clicks = listOf("Explain")) { it.tab("notebook") },
     Shot("explain-unchecked-passages", clicks = listOf("Explain", "Use passages")) { it.tab("notebook") },
@@ -497,6 +509,12 @@ fun main(args: Array<String>) {
         uncheckedStudy = when (shot.key) {
             "explain-unchecked", "explain-unchecked-passages", "explain-unchecked-large" -> "explain"
             "recap-unchecked" -> "recap"; "quiz-unchecked", "quiz-unchecked-large" -> "quiz"; "study-malformed" -> "frame"; else -> null
+        },
+        quizFirst = when {
+            shot.key.startsWith("quiz-truefalse") -> "TrueFalse"
+            shot.key.startsWith("quiz-order") -> "Sequence"
+            shot.key.startsWith("quiz-recall") -> "Recall"
+            else -> null
         },
         shortQuiz = shot.key in setOf("quiz-short", "quiz-results-return", "quiz-recap-return", "quiz-card-saved"),
         companionFixture = shot.key.takeIf { it.startsWith("companion-") },
@@ -794,6 +812,100 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             check(sidebar.height >= 44 && account.height >= 44) { "Small account controls: $sidebar, $account" }
             check(account.right <= size.width - 40 && sidebar.left >= 40) { "Missing Settings margins: $sidebar, $account" }
         }
+        val tapQuiz = setOf("quiz-feedback", "quiz-right", "quiz-feedback-large", "quiz-truefalse", "quiz-truefalse-answer",
+            "quiz-order", "quiz-order-checked", "quiz-recall", "quiz-recall-typing", "quiz-recall-graded")
+        if (shot.key in tapQuiz) {
+            fun settle() {
+                repeat(if (model.isTv) 4 else 8) {
+                    Thread.sleep(40)
+                    androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                    mainClock.advanceTimeBy(if (model.isTv) 70 else 125)
+                    waitForIdle()
+                }
+            }
+            fun node(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
+            fun choose(label: String) {
+                val row = node(label)
+                row.performScrollTo()
+                mainClock.advanceTimeBy(if (model.isTv) 80 else 400)
+                row.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
+                settle()
+            }
+            fun state(label: String, expected: String) {
+                val tile = onAllNodes(androidx.compose.ui.test.hasText(label).and(
+                    androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription))).onFirst()
+                tile.assert(androidx.compose.ui.test.SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, expected))
+            }
+            fun continues() {
+                node("Continue").assertExists()
+                if (model.isTv) node("Continue").assertIsFocused()
+            }
+            val road = "Duncan came in from the road, leaving a trail of dust across the floor."
+            settle()
+            when (shot.key) {
+                "quiz-feedback", "quiz-feedback-large" -> {
+                    choose("His voice")
+                    node("Not quite").assertExists()
+                    state("His stride", "Answer")
+                    state("His voice", "Your answer, not correct")
+                    node("From Chapter 7").assertExists()
+                    continues()
+                }
+                "quiz-right" -> {
+                    choose("His stride")
+                    node("Correct").assertExists()
+                    state("His stride", "Your answer")
+                    continues()
+                }
+                "quiz-truefalse" -> {
+                    node("Yes").assertExists(); node("No").assertExists()
+                    val yes = node("Yes").fetchSemanticsNode().boundsInRoot
+                    val no = node("No").fetchSemanticsNode().boundsInRoot
+                    check(yes.right <= no.left && kotlin.math.abs(yes.top - no.top) < 2f) { "True or false tiles are not side by side: $yes, $no" }
+                    check(yes.height >= (if (model.isTv) 96f else 72f) * density.density - 1) { "Small true or false tiles: $yes" }
+                    if (model.isTv) node("Yes").assertIsFocused()
+                }
+                "quiz-truefalse-answer" -> {
+                    choose("No")
+                    node("Correct").assertExists()
+                    node("This passage comes from Chapter 7.").assertExists()
+                    continues()
+                }
+                "quiz-order" -> {
+                    choose(road)
+                    state(road, "Selected")
+                    node("Check order").assertIsNotEnabled()
+                    node("Clear").assertIsEnabled()
+                }
+                "quiz-order-checked" -> {
+                    choose(road)
+                    choose(STUDY_DOOR_QUOTE)
+                    choose("Check order")
+                    node("Correct").assertExists()
+                    continues()
+                }
+                "quiz-recall" -> {
+                    node("Reveal answer").assertExists()
+                    onAllNodes(androidx.compose.ui.test.hasText("Your answer")).assertCountEquals(0)
+                    onAllNodes(androidx.compose.ui.test.hasText("Type an answer")).assertCountEquals(if (model.isTv) 0 else 1)
+                    if (model.isTv) node("Reveal answer").assertIsFocused()
+                }
+                "quiz-recall-typing" -> if (!model.isTv) {
+                    choose("Type an answer")
+                    node("Your answer").assertExists()
+                    node("Reveal answer").assertExists()
+                }
+                "quiz-recall-graded" -> {
+                    choose("Reveal answer")
+                    if (model.isTv) node("Got it").assertIsFocused()
+                    choose("Got it")
+                    node("Remembered").assertExists()
+                    node("A trail of dust.").assertExists()
+                    continues()
+                }
+            }
+            check(server.log.count { it.endsWith("/intelligence/run") } == 1) { server.log }
+        }
         if (shot.key == "quiz-card-saved") {
             fun settle() {
                 repeat(if (model.isTv) 4 else 8) {
@@ -852,9 +964,9 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 SemanticsProperties.StateDescription, "Cited passage")).assertIsDisplayed()
             runOnUiThread { check(model.back()) }
             settle()
-            val focus = if (results) "Done" else "Next question"
+            val focus = if (results) "Done" else "Continue"
             if (model.isTv) onAllNodes(androidx.compose.ui.test.hasText(focus)).onFirst().assertIsFocused()
-            onAllNodes(androidx.compose.ui.test.hasText(if (results) "0 of 1" else "Worth another look")).onFirst().assertExists()
+            onAllNodes(androidx.compose.ui.test.hasText(if (results) "0 of 1" else "Not quite")).onFirst().assertExists()
             if (fromStory) {
                 choose("Done")
                 onAllNodes(androidx.compose.ui.test.hasText("Quiz me")).onFirst().assertExists()

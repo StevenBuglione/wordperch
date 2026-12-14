@@ -51,8 +51,9 @@ internal fun challenges(sources: List<StudySource>, lines: List<StudyLine>, coun
         if (key != null) {
             val gap = Regex("""(?i)(?<![\p{L}’'-])${Regex.escape(key)}(?![\p{L}’'-])""").replace(quote, "_____")
             val distractors = words.flatten().filterNot { quote.contains(it, true) }.distinctBy { it.lowercase() }.shuffled(rng).take(3)
-            pool += Challenge("Cloze", "Complete the passage\n“$gap”", listOf(key), listOf(0), i, quote)
-            add("Choice", "Which word belongs here?\n“$gap”", distractors + key, key, i, quote)
+            // A word bank is answered with taps. The typed gap remains only when the passage offers too few other words.
+            if (distractors.size >= 2) add("Choice", "Which word belongs here?\n“$gap”", distractors + key, key, i, quote)
+            else pool += Challenge("Cloze", "Complete the passage\n“$gap”", listOf(key), listOf(0), i, quote)
         }
         if (chapters.size > 1) {
             val test = if (rng.nextBoolean()) s.chapter else chapters.filter { it != s.chapter }.random(rng)

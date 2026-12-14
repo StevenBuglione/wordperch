@@ -81,6 +81,16 @@ class ReadingStudyTest {
         assertEquals("Recall", all.single { it.ai }.kind)
     }
 
+    @Test fun missingWordsAreAnsweredFromAWordBankWhenThePassagesAllowIt() {
+        val gaps = challenges(source, emptyList(), 12, StudyRecord(), 0).filter { it.kind in setOf("Choice", "Cloze") }
+        assertTrue(gaps.isNotEmpty())
+        assertTrue(gaps.all { it.kind == "Choice" && it.options.size >= 3 && "_____" in it.prompt }, gaps.toString())
+        val quote = "Wren rang the harbour bell before dawn."
+        val lone = listOf(StudySource(1, "one.xhtml", 0, quote.length, quote))
+        assertEquals(listOf("Cloze"), challenges(lone, emptyList(), 12, StudyRecord(), 0)
+            .filter { it.kind in setOf("Choice", "Cloze") }.map { it.kind })
+    }
+
     @Test fun fiveVariedQuestionsAndAnIdempotentHandoff() {
         assertEquals(5, page.questions.size)
         assertTrue(page.questions.map { it.kind }.distinct().size >= 3)
