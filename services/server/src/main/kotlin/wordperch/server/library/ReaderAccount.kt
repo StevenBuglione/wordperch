@@ -515,6 +515,7 @@ internal object ReaderAccountStore {
         deleteWhere(db, "reader_book_mark", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "reading_app_download", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "agent_activity", "principal_id", "AND book_id=?", principal, book)
+        deleteWhere(db, "offline_access", "principal_id", "AND work_id=?", principal, book)
         deleteWhere(db, "reader_book_rating", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "reader_finish_event", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "reader_inbox_item", "principal_id", "AND book_id=?", principal, book)
@@ -529,7 +530,7 @@ internal object ReaderAccountStore {
         "saved_study_note", "study_prompt_job", "assistant_turn", "audio_ticket", "dictation_intake", "catalog_progress", "catalog_sync",
         "display_presentation", "display_pairing", "display_device", "legacy_board", "legacy_client_outbox", "legacy_markdown_note",
         "legacy_recording", "vault_sync_conflict", "vault_sync_file", "reading_evidence_writer", "local_provider_grant",
-        "voice_bookmark_turn", "ai_operation", "ai_book_policy", "ai_preference",
+        "voice_bookmark_turn", "ai_operation", "ai_book_policy", "ai_preference", "offline_access",
         "ask_history", "reader_preference", "reader_book_mark", "reader_book_rating", "push_device",
         "reader_inbox_item", "reader_finish_event", "note_draft", "reader_study",
         "reader_note_revision", "reader_note_absorbed", "note_suggestion", "note_operation",

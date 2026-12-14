@@ -46,7 +46,15 @@ import com.google.crypto.tink.aead.AeadConfig2026
 import com.google.crypto.tink.aead.PredefinedAeadParameters
 import com.google.crypto.tink.KeysetHandle
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -213,6 +221,189 @@ internal class Library(
     /** The first writer of each Kavita series, with when it was read, so lists can name authors of unopened books. */
     private val writers = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String?>>()
     private val evidenceWriter = EvidenceWriter(sharedBoot)
+
+    // ---- Reading while the library is down (#93): offline access, the next book in a series, and the size cap ----
+
+    /** Preparing the next book in a series and evicting originals, in the background; closed with the library. */
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val backgroundJobs = java.util.concurrent.ConcurrentHashMap.newKeySet<Job>()
+    private val prefetching = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /** Putting an original in place and evicting one never overlap. */
+    private val originalsLock = Any()
+    private val evicting = Mutex()
+    /** When each reader's offline access to each book was last written, so reading doesn't write it on every request. */
+    private val accessWritten = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val originals: Path get() = staging.resolve("originals")
+
+    init {
+        // Originals prepared before #93 join the cap as the least recently read.
+        inBackground { evictOriginals() }
+    }
+
+    private fun inBackground(work: suspend () -> Unit) {
+        if (!background.isActive) return
+        val job = background.launch {
+            try { work() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+        }
+        backgroundJobs += job
+        job.invokeOnCompletion { backgroundJobs -= job }
+    }
+
+    /** Waits until the background preparation and eviction started so far have finished; for tests. */
+    internal suspend fun awaitBackground() {
+        while (true) {
+            val jobs = backgroundJobs.toList()
+            if (jobs.isEmpty()) return
+            jobs.joinAll()
+        }
+    }
+
+    private fun rememberAccess(principal: String, work: String, title: String) {
+        val now = clock.instant().epochSecond
+        val key = "$principal\n$work"
+        if (now - (accessWritten[key] ?: Long.MIN_VALUE / 2) < 600) return
+        store.transaction { db -> OfflineCopies.confirm(db, principal, work, title, now) }
+        accessWritten[key] = now
+    }
+
+    private fun forgetAccess(principal: String, work: String) {
+        accessWritten.remove("$principal\n$work")
+        store.transaction { db -> OfflineCopies.revoke(db, principal, work) }
+    }
+
+    /** The book's title while the library is down, when [grant]'s reader may still read it offline. */
+    private suspend fun offlineTitle(grant: Grant, work: String): String? = withContext(Dispatchers.IO) {
+        store.dataSource.connection.use { db ->
+            if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+            OfflineCopies.title(db, grant.id, work, clock.instant().epochSecond)
+        }
+    }
+
+    /**
+     * [withBook] for reading a book: the library's answer renews the reader's offline access to it, and its refusal
+     * (the book gone from what they may see, or downloads off) removes it.
+     */
+    private suspend fun <T> withReadableBook(grant: Grant, id: String, action: suspend (BookSource, UpstreamSeries, String, LinkedAccount) -> T): T = try {
+        withBook(grant, id) { source, row, label, account ->
+            if (!account.canDownload) throw ReaderFailure("download_denied")
+            withContext(Dispatchers.IO) { rememberAccess(grant.id, id, row.name) }
+            action(source, row, label, account)
+        }
+    } catch (e: ReaderFailure) {
+        if (e.reason in OfflineCopies.REFUSALS) withContext(NonCancellable + Dispatchers.IO) { forgetAccess(grant.id, id) }
+        throw e
+    }
+
+    /** The copy a reader opened before, while the library is down: the newest one whose original is still kept. */
+    private suspend fun offlineCopy(grant: Grant, id: String): ReadingCopy? {
+        val copy = withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val now = clock.instant().epochSecond
+                val title = OfflineCopies.title(db, grant.id, id, now) ?: return@transaction null
+                val (edition, sha, version) = OfflineCopies.copy(db, id, originals) ?: return@transaction null
+                OfflineCopies.read(db, sha, now)
+                ReadingCopy(edition, title, sha, version)
+            }
+        } ?: return null
+        if (copy.textVersion != PDF_TEXT_VERSION) return copy
+        // A PDF says how it reads, as when it was prepared (#124); its layout is kept beside the original.
+        val layout = runCatching { layoutOf(copy.sourceSha256, originals.resolve("${copy.sourceSha256}.epub")) }.getOrNull()
+        return copy.copy(layout = layout?.let { if (it.text) "pdf" else "pdf-scan" })
+    }
+
+    /** Home while the library is down: the books the reader may still read here, with their places. */
+    private suspend fun offlineHome(grant: Grant, device: DisplayDevice?): DisplayCinemaHome = withContext(Dispatchers.IO) {
+        store.dataSource.connection.use { db ->
+            if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+            val now = clock.instant().epochSecond
+            val readable = OfflineCopies.books(db, grant.id, now).filter { (work, _) -> OfflineCopies.copy(db, work, originals) != null }
+            val summaries = loadEditionSummaries(db, grant.id, readable.map { it.first })
+            val books = readable.map { (work, title) ->
+                cinemaBook(work, title, "", summaries[work], coverPath(work, device)).copy(author = catalog.book(work)?.author)
+            }
+            val leaveOff = ReaderAccountStore.marked(db, grant.id, "finished").toSet() + ReaderAccountStore.marked(db, grant.id, "hidden")
+            val reading = books.filter { summaries[it.id]?.hasCheckpoint == true && it.progressPercent < 100 && it.id !in leaveOff }
+                .sortedByDescending { summaries[it.id]?.recency ?: 0L }
+            val featured = reading.firstOrNull() ?: books.firstOrNull { it.id !in leaveOff }
+            DisplayCinemaHome(
+                deviceName = device?.name,
+                readerName = grant.name,
+                canRead = true,
+                featured = featured,
+                books = books,
+                notes = loadDisplayNotes(db, grant.id),
+                reading = reading.filter { it.id != featured?.id },
+                libraryOffline = true,
+            )
+        }
+    }
+
+    /** The book after [id] in its series, from the catalog, when the reader may see it. */
+    private suspend fun nextInSeries(grant: Grant, id: String): String? {
+        val book = withContext(Dispatchers.IO) { catalog.book(id) } ?: return null
+        if (book.seriesBooks <= 1) return null
+        val view = readerView(grant)
+        if (!view.ready) return null
+        val books = withContext(Dispatchers.IO) {
+            catalog.books(view.libraries.keys, view.age, BookQuery(series = book.upstreamSeries, sort = "series", limit = 500)).first
+        }
+        val at = books.indexOfFirst { it.id == id }
+        return if (at < 0) null else books.getOrNull(at + 1)?.id
+    }
+
+    /** After a reader opens [id], prepares the next book in its series so it reads while the library is down. */
+    private fun prepareNext(grant: Grant, id: String) = inBackground {
+        val next = nextInSeries(grant, id) ?: return@inBackground
+        if (!prefetching.add("${grant.id}\n$next")) return@inBackground
+        try {
+            val kept = withContext(Dispatchers.IO) { store.dataSource.connection.use { OfflineCopies.copy(it, next, originals) } } != null
+            // Already kept: only the reader's access to it needs renewing.
+            if (kept) withReadableBook(grant, next) { _, _, _, _ -> }
+            else prepareForGrant(grant, next, next = false)
+        } finally {
+            prefetching.remove("${grant.id}\n$next")
+        }
+    }
+
+    /** The originals of every book an active reader is in the middle of: never evicted. */
+    private fun continuingOriginals(db: Connection): Set<String> {
+        val readers = db.prepareStatement("SELECT id FROM library_reader WHERE active=1 AND connection_id=?").use {
+            it.setString(1, connection)
+            it.executeQuery().use { rows -> buildList { while (rows.next()) add(rows.getString(1)) } }
+        }
+        val works = readers.flatMapTo(HashSet()) { reader -> readingStates(db, reader).filterValues { it.status == "reading" }.keys }
+        if (works.isEmpty()) return emptySet()
+        return db.prepareStatement("SELECT DISTINCT source_sha256 FROM reading_edition WHERE series_id IN (${works.joinToString(",") { "?" }})").use {
+            works.forEachIndexed { i, w -> it.setString(i + 1, w) }
+            it.executeQuery().use { rows -> buildSet { while (rows.next()) add(rows.getString(1)) } }
+        }
+    }
+
+    /**
+     * Keeps the originals within the owner's cap: the least recently read go first, never one a reader is in the
+     * middle of, nor [keep]. An evicted book is fetched from the library again when it's next opened.
+     */
+    internal suspend fun evictOriginals(keep: String? = null) = evicting.withLock {
+        withContext(Dispatchers.IO) {
+            val cap = wordperch.server.admin.ServerSettings.offlineCacheBytes(store)
+            val now = clock.instant().epochSecond
+            val (candidates, used) = store.transaction { db ->
+                OfflineCopies.reconcile(db, originals, now)
+                OfflineCopies.candidates(db, continuingOriginals(db) + listOfNotNull(keep)) to OfflineCopies.used(db)
+            }
+            var total = used
+            for (candidate in candidates) {
+                if (total <= cap) break
+                synchronized(originalsLock) {
+                    if (store.transaction { db -> OfflineCopies.evict(db, candidate, now) }) {
+                        Files.deleteIfExists(originals.resolve("${candidate.sha256}.epub"))
+                    }
+                }
+                total -= candidate.bytes
+            }
+        }
+    }
 
     suspend fun invite(ownerSession: String?, upstreamName: String): ReaderInvitation = withContext(Dispatchers.IO) {
         store.transaction { db ->
@@ -840,8 +1031,8 @@ internal class Library(
 
     suspend fun prepare(token: String?, id: String): ReadingCopy = prepareForGrant(grant(token), id)
 
-    private suspend fun prepareForGrant(grant: Grant, id: String): ReadingCopy {
-        val staged = withBook(grant, id) { source, row, _, account ->
+    private suspend fun prepareForGrant(grant: Grant, id: String, next: Boolean = true): ReadingCopy {
+        val staged = try { withReadableBook(grant, id) { source, row, _, account ->
             if (!account.canDownload) throw ReaderFailure("download_denied")
             val files = source.provider.readingOrder(source.link, row.id).map { upstreamId(it.id) }
             // A book is one Kavita chapter. Chapter "0" is a series' only book; an ID from before the catalog that names
@@ -868,7 +1059,11 @@ internal class Library(
                     FileChannel.open(path, WRITE).use { it.force(true) }
                     // The same content digest always names the same verified bytes. Every original keeps the
                     // ".epub" name that backups and restores look for; a PDF is told apart by its own first bytes.
-                    Files.move(path, originals.resolve("$digest.epub"), ATOMIC_MOVE)
+                    synchronized(originalsLock) {
+                        val target = originals.resolve("$digest.epub")
+                        Files.move(path, target, ATOMIC_MOVE)
+                        store.transaction { db -> OfflineCopies.kept(db, digest, Files.size(target), clock.instant().epochSecond) }
+                    }
                     pdf?.let { keepLayout(digest, it.layout) }
                     Staged(digest, title, publication, if (pdf != null) PDF_TEXT_VERSION else EPUB_TEXT_VERSION, pdf?.layout)
                 } finally {
@@ -876,6 +1071,10 @@ internal class Library(
                     withContext(NonCancellable + Dispatchers.IO) { Files.deleteIfExists(path) }
                 }
             }
+        } } catch (e: LibraryFailure) {
+            // The library can't be reached: a book the reader opened before opens from the copy kept for it.
+            if (e.reason !in OfflineCopies.DOWN) throw e
+            return offlineCopy(grant, id) ?: throw e
         }
         val blockDescriptors = withContext(Dispatchers.Default) { readingBlocks(staged.publication.resources) }
         return withContext(Dispatchers.IO) {
@@ -930,6 +1129,9 @@ internal class Library(
                 NoteCarryOver.carryPlaces(db, grant.id, id, edition)
                 ReadingCopy(edition, staged.title, staged.digest, textVersion, staged.layout?.let { if (it.text) "pdf" else "pdf-scan" })
             }
+        }.also { copy ->
+            if (next) prepareNext(grant, id)
+            inBackground { evictOriginals(keep = copy.sourceSha256) }
         }
     }
 
@@ -1352,7 +1554,7 @@ internal class Library(
                 }
             }
         }
-        val (upstream, authors, ageOf) = withUpstream(grant) { key, libraries, account ->
+        val (upstream, authors, ageOf) = try { withUpstream(grant) { key, libraries, account ->
             val rows = when {
                 libraries.isEmpty() -> emptyList()
                 trimmed.isEmpty() -> {
@@ -1366,6 +1568,10 @@ internal class Library(
                 else -> provider.search(ReaderLink(key), trimmed).map { it.upstream() }.filter { it.libraryId in libraries }.take(48)
             }
             Triple(Triple(libraries, rows, account.canDownload), writersOf(key, rows.map { it.id }), account.ageLimit)
+        } } catch (e: LibraryFailure) {
+            // The library can't be reached: Home shows what the reader can still read here.
+            if (e.reason !in OfflineCopies.DOWN || trimmed.isNotEmpty()) throw e
+            return offlineHome(grant, device)
         }
         // Books being read in Kavita's own reader count as being read here too, latest first.
         val elsewhere = if (trimmed.isNotEmpty()) emptyList() else withContext(Dispatchers.IO) {
@@ -3832,9 +4038,12 @@ internal class Library(
                 }
             }
         } ?: throw ReaderFailure("book_not_found")
-        val title = withBook(grant, id) { _, row, _, account ->
-            if (!account.canDownload) throw ReaderFailure("download_denied")
-            row.name
+        val title = try {
+            withReadableBook(grant, id) { _, row, _, _ -> row.name }
+        } catch (e: LibraryFailure) {
+            // The library can't be reached: a book the reader may still read offline reads from its kept copy.
+            if (e.reason !in OfflineCopies.DOWN) throw e
+            offlineTitle(grant, id) ?: throw e
         }
         return withContext(Dispatchers.IO) {
             store.transaction { db ->
@@ -4288,6 +4497,7 @@ internal class Library(
     }
 
     override fun close() {
+        background.coroutineContext[Job]?.cancel()
         studyOperations.close()
         catalog.close()
         memberCatalogs.values.forEach(Catalog::close)

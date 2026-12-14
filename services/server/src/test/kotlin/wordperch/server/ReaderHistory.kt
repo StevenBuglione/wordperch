@@ -165,6 +165,7 @@ internal object ReaderHistory {
             "INSERT INTO plugin_registry_install VALUES('plugin.example', 'reg-1', 'https://registry.test/index.json', '1.0.0', '${"0".repeat(64)}', '0123456789abcdef', 'Fixture Press', '[]', 1700001701)",
             "INSERT INTO plugin_reader_choice VALUES('alice', 'plugin.example', 1700001702)",
         ),
+        64 to listOf("INSERT INTO offline_access VALUES('alice', 'harbor', 'Harbor Lights', 1700001500)"),
     )
 
     /** What a reader had written by the time each schema was current. Later updates are writes made after an upgrade. */
@@ -252,6 +253,7 @@ internal object ReaderHistory {
         Fact("plugin registry keys", 63, "SELECT registry_id, key_id, hex(public_key), added_at FROM plugin_registry_key ORDER BY 1, 2"),
         Fact("plugins from registries", 63, "SELECT * FROM plugin_registry_install ORDER BY 1"),
         Fact("readers' plugin choices", 63, "SELECT * FROM plugin_reader_choice ORDER BY 1, 2"),
+        Fact("offline access", 64, "SELECT * FROM offline_access ORDER BY 1, 2"),
     )
 
     /** Tables the walk leaves unchecked, and why: none of them holds something a reader or the owner made and keeps. */
@@ -273,6 +275,7 @@ internal object ReaderHistory {
                 "study_prompt_job", "dictation_intake", "ai_operation", "assistant_turn"),
             "a grade a device queued; a restore drops it so it cannot replay" to listOf("ai_card_action"),
             "a copy of the library's catalog, fetched again from the library" to listOf("catalog_series", "catalog_book", "catalog_writer", "catalog_sync"),
+            "which prepared originals are on disk and when each was last read, reconciled with the files" to listOf("offline_original"),
         )
         for ((reason, tables) in reasons) for (table in tables) put(table, reason)
     }

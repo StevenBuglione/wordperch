@@ -10,28 +10,40 @@ internal data class ServerSettingsBody(
     val signInCovers: Boolean = true,
     /** What every device calls this server, as the owner named it. */
     val name: String = DEFAULT_SERVER_NAME,
+    /** The most the server keeps of prepared books for reading while the library is down (#93), in GB. */
+    val offlineCacheGb: Int = DEFAULT_OFFLINE_CACHE_GB,
+    /** Bytes of prepared books kept now; read only. */
+    val offlineCacheUsed: Long = 0,
 )
 
 /** A change to the owner's choices: each one left out stays as it is. */
 @Serializable
-internal data class ServerSettingsChange(val signInCovers: Boolean? = null, val name: String? = null)
+internal data class ServerSettingsChange(val signInCovers: Boolean? = null, val name: String? = null, val offlineCacheGb: Int? = null)
 
 internal const val DEFAULT_SERVER_NAME = "Home Library"
+internal const val DEFAULT_OFFLINE_CACHE_GB = 5
+/** The sizes the owner can choose for the offline cache, in GB. */
+internal val OFFLINE_CACHE_CHOICES = listOf(1, 2, 5, 10, 20, 50, 100)
 
 internal object ServerSettings {
     private const val SIGN_IN_COVERS = "sign_in_covers"
     private const val CATALOG_TOTAL = "catalog_total"
     private const val NAME = "server_name"
+    private const val OFFLINE_CACHE = "offline_cache_gb"
 
     fun read(store: Store): ServerSettingsBody = ServerSettingsBody(
         signInCovers = value(store, SIGN_IN_COVERS)?.toBooleanStrictOrNull() ?: true,
         name = name(store),
+        offlineCacheGb = offlineCacheGb(store),
+        offlineCacheUsed = store.dataSource.connection.use { wordperch.server.library.OfflineCopies.used(it) },
     )
 
     /** Applies [change], or returns false when a value in it isn't allowed. */
     fun write(store: Store, change: ServerSettingsChange): Boolean {
         val name = change.name?.let(::cleanName)
         if (change.name != null && name == null) return false
+        if (change.offlineCacheGb != null && change.offlineCacheGb !in OFFLINE_CACHE_CHOICES) return false
+        change.offlineCacheGb?.let { put(store, OFFLINE_CACHE, it.toString()) }
         change.signInCovers?.let { put(store, SIGN_IN_COVERS, it.toString()) }
         name?.let { put(store, NAME, it) }
         return true
@@ -42,6 +54,11 @@ internal object ServerSettings {
     /** A name of 1 to 60 characters with no control characters, its spaces tidied; null when there's nothing left. */
     fun cleanName(raw: String): String? = raw.replace(Regex("\\s+"), " ").trim()
         .takeIf { it.isNotEmpty() && it.length <= 60 && it.none { c -> c.isISOControl() } }
+
+    fun offlineCacheGb(store: Store): Int = value(store, OFFLINE_CACHE)?.toIntOrNull()?.takeIf { it in OFFLINE_CACHE_CHOICES } ?: DEFAULT_OFFLINE_CACHE_GB
+
+    /** The cap in bytes, counting a GB as 10^9 bytes as storage is sold. */
+    fun offlineCacheBytes(store: Store): Long = offlineCacheGb(store) * 1_000_000_000L
 
     fun signInCovers(store: Store): Boolean = value(store, SIGN_IN_COVERS)?.toBooleanStrictOrNull() ?: true
 

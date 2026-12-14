@@ -150,7 +150,10 @@ private fun originalDigests(database: Path): List<String> = DriverManager.getCon
     db.createStatement().use { query ->
         val hasEditions = query.executeQuery("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='reading_edition'").use { it.next() }
         if (!hasEditions) return@use emptyList()
-        query.executeQuery("SELECT DISTINCT source_sha256 FROM reading_edition ORDER BY source_sha256").use { rows ->
+        // An original evicted under the owner's cap (#93) is no longer on disk: the library still has it.
+        val evictions = query.executeQuery("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='offline_original'").use { it.next() }
+        val kept = if (evictions) " WHERE source_sha256 NOT IN (SELECT sha256 FROM offline_original WHERE evicted_at IS NOT NULL)" else ""
+        query.executeQuery("SELECT DISTINCT source_sha256 FROM reading_edition$kept ORDER BY source_sha256").use { rows ->
             buildList { while (rows.next()) add(rows.getString(1)) }
         }
     }

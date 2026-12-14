@@ -93,6 +93,8 @@ internal data class DisplayCinemaHome(
     val passage: DisplayPassage? = null,
     /** Home's curated rows (#99), each with at least three books, in the order Home shows them. */
     val shelves: List<DisplayCinemaShelf> = emptyList(),
+    /** The server can't reach the library: only books the reader may still read offline are listed (#93). */
+    val libraryOffline: Boolean = false,
 )
 
 /** A curated Home row: [id] is "series", "authors", "short", "shelf" or "season". */

@@ -8651,7 +8651,14 @@
             "maxLength": 60,
             "default": "Home Library",
             "description": "What every device calls this server. Left out of a change, it stays as it is."
-          }
+          },
+          "offlineCacheGb": {
+            "type": "integer",
+            "enum": [1, 2, 5, 10, 20, 50, 100],
+            "default": 5,
+            "description": "The most the server keeps of prepared books for reading while the library is down, in GB. Least recently read books go first, never one a reader is in the middle of."
+          },
+          "offlineCacheUsed": {"type": "integer", "minimum": 0, "readOnly": true, "description": "Bytes of prepared books kept now."}
         }
       },
       "ShelfCounts": {
