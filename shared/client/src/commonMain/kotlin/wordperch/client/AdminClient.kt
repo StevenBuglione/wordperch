@@ -72,6 +72,13 @@ suspend fun WordPerchClient.removeLibrary(id: String): AdminLibraries =
 suspend fun WordPerchClient.adminReaders(): AdminReaders = http.get("api/v2/admin/readers").expect()
 
 /** A one-time invitation for the Kavita user [upstreamName]. */
+/** Where the household's setup stands (#76). */
+suspend fun WordPerchClient.setupProgress(): SetupProgress = http.get("api/v2/admin/setup").expect()
+
+/** Skips a setup step, marks Preview done, takes a skipped step back up ("resume"), or finishes setup ("dismiss"). */
+suspend fun WordPerchClient.changeSetup(step: String?, action: String): SetupProgress =
+    change(HttpMethod.Post, "api/v2/admin/setup") { json(SetupChange(step, action)) }.expect()
+
 suspend fun WordPerchClient.inviteReader(upstreamName: String): ReaderInvitation =
     change(HttpMethod.Post, "api/v2/admin/reader-invitations") { json(InviteReaderRequest(upstreamName.trim())) }.expect()
 

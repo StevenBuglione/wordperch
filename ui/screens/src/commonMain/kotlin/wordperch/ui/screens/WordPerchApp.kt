@@ -92,6 +92,7 @@ import wordperch.ui.screens.reader.ReaderScreen
 import wordperch.ui.screens.settings.SettingsScreen
 import wordperch.ui.screens.setup.AdminScreen
 import wordperch.ui.screens.setup.ConnectScreen
+import wordperch.ui.screens.setup.FinishOnWebScreen
 import wordperch.ui.screens.setup.PairScreen
 import wordperch.ui.screens.setup.SetupScreen
 import wordperch.ui.screens.setup.SignInScreen
@@ -341,6 +342,7 @@ private fun Screen(model: AppModel, route: Route) {
         is Route.Ask -> AskScreen(model, route)
         is Route.Finished -> FinishedScreen(model, route)
         Route.Setup -> SetupScreen(model)
+        is Route.FinishOnWeb -> FinishOnWebScreen(model, route.address)
         is Route.Admin -> AdminScreen(model, route)
         is Route.Remote -> RemoteScreen(model, route)
         is Route.FinishNote -> FinishNoteScreen(model, route.draftId)

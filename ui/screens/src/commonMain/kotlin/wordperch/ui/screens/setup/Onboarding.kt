@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import wordperch.ui.kit.ButtonKind
 import wordperch.ui.kit.WpButton
 import wordperch.ui.kit.WpField
 import wordperch.ui.kit.WpIconView
@@ -85,4 +86,32 @@ fun ConnectScreen(model: AppModel) {
     }
     // On a phone the keyboard opens ready to type; on TV the remote reaches the field first.
     LaunchedEffect(Unit) { if (!model.isTv) focus.requestFocus() }
+}
+
+/**
+ * A device reached a server that isn't set up yet (#76). Setup happens in a browser, never from a phone or TV: this
+ * says where, with a code a phone can scan, and checks again once the owner is done.
+ */
+@Composable
+fun FinishOnWebScreen(model: AppModel, address: String) {
+    var problem by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val setup = "$address/reader/#/setup"
+    Step("Finish setting up on the web",
+        "This server is new. Its owner sets it up once in a browser, then everyone reads here. " +
+            if (model.isTv) "Scan the code with a phone, or open the address on a computer." else "Open the address on a computer, or scan the code with another device.") {
+        QrCard(setup, "A code that opens this server's setup in a browser", if (model.isTv) 220.dp else 168.dp)
+        WpText(setup, wp.sizes.typeBodySize, wp.colors.text1, weight = FontWeight.SemiBold, align = TextAlign.Center)
+        Problem(problem)
+        WpButton(if (busy) "Checking…" else "Check again", {
+            if (!busy) scope.launch {
+                busy = true
+                // Connects as soon as setup is done; until then, says so.
+                problem = model.connect(address) ?: if (model.stack.lastOrNull() is wordperch.ui.screens.Route.FinishOnWeb) "Setup isn't finished yet." else null
+                busy = false
+            }
+        }, Modifier.fillMaxWidth(), enabled = !busy)
+        WpButton("Use another address", { model.reset(wordperch.ui.screens.Route.Connect) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
+    }
 }

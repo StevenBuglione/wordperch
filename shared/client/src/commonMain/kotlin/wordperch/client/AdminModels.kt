@@ -85,7 +85,30 @@ import kotlinx.serialization.Serializable
 @Serializable data class AdminReaders(val readers: List<AdminReader>)
 
 @Serializable data class LibraryConfiguration(val origin: String, val authKey: String)
-@Serializable data class LibraryConfigured(val version: String, val configured: Boolean = true)
+@Serializable data class LibraryConfigured(val version: String, val configured: Boolean = true, val found: SetupFound? = null)
+
+/** What connecting the library found (#76): library names, the number of books and a few titles. */
+@Serializable data class SetupFound(val libraries: List<String> = emptyList(), val books: Int = 0, val titles: List<String> = emptyList())
+
+/** One setup step: "owner", "library", "preview", "invite" or "read", and "done", "skipped" or "todo". */
+@Serializable data class SetupStep(val id: String, val state: String)
+
+/** Where the household's setup stands (#76), for the owner. [next] is the first step neither done nor skipped. */
+@Serializable data class SetupProgress(
+    val steps: List<SetupStep> = emptyList(),
+    val next: String? = null,
+    val found: SetupFound? = null,
+    val readers: Int = 0,
+    val invitations: Int = 0,
+    val dismissed: Boolean = false,
+    val finished: Boolean = false,
+) {
+    fun state(id: String): String = steps.firstOrNull { it.id == id }?.state ?: "todo"
+    /** Admin offers "Finish setting up" until every step is done or the owner says it's finished. */
+    val unfinished: Boolean get() = !finished && !dismissed
+}
+
+@Serializable data class SetupChange(val step: String? = null, val action: String)
 
 @Serializable data class ReplacementArchive(val readers: Int = 0, val titles: Int = 0, val checkpoints: Int = 0)
 @Serializable data class SourceReplacementPreview(

@@ -192,6 +192,8 @@ sealed interface Route {
     data class Finished(val id: String, val title: String, val mark: Boolean = true) : Route
     /** First-run setup (claim, connect Kavita), or the owner's sign-in. Browser only. */
     data object Setup : Route
+    /** A device reached a server that isn't set up yet (#76): finish setup in a browser, at [address]. */
+    data class FinishOnWeb(val address: String) : Route
     /** The server's admin at one of its pages ("" is the overview). Browser only. */
     data class Admin(val page: String = "") : Route
     /** The phone as one of the reader's TVs' remote. */
@@ -624,7 +626,12 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         } catch (e: Throwable) {
             return "Can't reach $normalized. Check the address and that this device is on the same network."
         }
-        if (status.state == "claim_required") return "This server isn't set up yet. Finish setup in a browser first."
+        // A server with no owner or no library is set up in a browser, never from a device (#76).
+        val library = status.state != "claim_required" && runCatching { candidate.capabilities().libraryConfigured }.getOrDefault(true)
+        if (!library) {
+            reset(Route.FinishOnWeb(normalized))
+            return null
+        }
         cookies.clear()
         store.remove("notes.lastReader")
         store.put("server", normalized)

@@ -79,9 +79,15 @@ internal class LibrarySetup(
         if (existing != null && existing.origin != upstream.toASCIIString()) throw ReaderFailure("kavita_origin_already_bound")
         val cipher = withContext(Dispatchers.IO) { encryptionKey() }
         val trust = withContext(Dispatchers.IO) { trust(upstream) }
-        val (version, installId) = LibraryWiring.connect(upstream, trust).use {
-            it.installation(ReaderLink(key)).let { installation -> installation.version to installation.installId }
+        // What the key can see, for setup's Preview (#76): library names, the number of books and a few titles.
+        val (installation, found) = LibraryWiring.connect(upstream, trust).use {
+            val installation = it.installation(ReaderLink(key))
+            val libraries = it.libraries(ReaderLink(key)).map { section -> section.name }
+            val page = if (libraries.isEmpty()) null else it.series(ReaderLink(key), wordperch.plugin.api.library.PageRequest(1, 6))
+            installation to SetupFound(libraries, page?.total ?: page?.rows?.size ?: 0, page?.rows.orEmpty().map { row -> row.name }.take(6))
         }
+        val version = installation.version
+        val installId = installation.installId
         val saved = withContext(Dispatchers.IO) {
             store.transaction { db ->
                 val current = activeSource(db)
@@ -98,7 +104,8 @@ internal class LibrarySetup(
             }
         }
         if (active == null) active = Library(store, saved, upstream, cipher, admitReaders, assets, pageSize, clock, trust, comparisons, members = members(cipher))
-        LibraryConfigured(version, true)
+        withContext(Dispatchers.IO) { store.transaction { db -> HouseholdSetup.recordFound(db, found) } }
+        LibraryConfigured(version, true, found)
     }
 
     suspend fun reviewReplacement(owner: String, origin: String, key: String): SourceReplacementPreview = lock.withLock {
@@ -269,7 +276,7 @@ internal class LibrarySetup(
 }
 
 @Serializable internal data class LibraryConfiguration(val origin: String, val authKey: String)
-@Serializable internal data class LibraryConfigured(val version: String, val configured: Boolean)
+@Serializable internal data class LibraryConfigured(val version: String, val configured: Boolean, val found: SetupFound? = null)
 @Serializable internal data class SourceReplacementInput(val reviewId: String, val authKey: String)
 @Serializable internal data class SourceReplacementPreview(
     val reviewId: String, val currentGeneration: Int, val nextGeneration: Int, val origin: String,

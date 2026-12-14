@@ -60,9 +60,15 @@ docker compose exec wordperch wordperch admin init-key
 docker compose exec wordperch wordperch admin claim
 ```
 
-1. Open [WordPerch on this computer](http://127.0.0.1:8785/reader/) and enter the one-time owner code. Keep the code private.
-2. Select **Connect Kavita** and verify your server. The [installation guide](deploy/README.md) covers HTTPS, private networks and the bundled Kavita option.
-3. Choose **Invite a reader**, invite your Kavita username, then sign in as that reader and open an EPUB.
+Open [WordPerch on this computer](http://127.0.0.1:8785/reader/). Setup takes five short steps in the browser:
+
+1. **Owner.** Enter the one-time owner code. Keep the code private.
+2. **Library.** Connect Kavita with its address and an Auth Key. The [installation guide](deploy/README.md) covers HTTPS, private networks and the bundled Kavita option.
+3. **Preview.** Check the libraries and books WordPerch found.
+4. **Invite.** Make an invitation link or QR code for each reader's Kavita username.
+5. **Read.** Open your first book. You don't have to enter your Kavita key again.
+
+You can skip any step after the first. Server admin shows **Finish setting up** until every step is done. A phone or TV that reaches the server before setup is finished shows a QR code that opens setup in a browser.
 
 The default install listens on the Docker host’s loopback address. Follow the [private access guide](deploy/README.md#private-proxy-and-tailscale) to reach it from another device. Back up the server data and encryption key before upgrading.
 

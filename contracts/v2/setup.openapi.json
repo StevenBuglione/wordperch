@@ -1775,6 +1775,36 @@
         }
       }
     },
+    "/api/v2/admin/setup": {
+      "get": {
+        "operationId": "setupProgress",
+        "description": "Where the household's first-run setup stands (#76), for the owner.",
+        "responses": {
+          "200": {
+            "description": "Each step's state and what the library showed when it was connected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SetupProgress"}}}
+          },
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "changeSetup",
+        "description": "Skip a step, mark Preview done, take a skipped step back up, or say setup is finished.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SetupChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Setup after the change",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SetupProgress"}}}
+          },
+          "403": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/reader-invitations": {
       "post": {
         "operationId": "inviteReader",
@@ -8491,7 +8521,46 @@
         "required": ["version", "configured"],
         "properties": {
           "version": {"type": "string"},
-          "configured": {"type": "boolean"}
+          "configured": {"type": "boolean"},
+          "found": {"$ref": "#/components/schemas/SetupFound"}
+        }
+      },
+      "SetupFound": {
+        "type": "object",
+        "description": "What the key could see when the library was connected: library names, the number of books and a few titles.",
+        "properties": {
+          "libraries": {"type": "array", "items": {"type": "string"}},
+          "books": {"type": "integer"},
+          "titles": {"type": "array", "items": {"type": "string"}}
+        }
+      },
+      "SetupStep": {
+        "type": "object",
+        "required": ["id", "state"],
+        "properties": {
+          "id": {"enum": ["owner", "library", "preview", "invite", "read"]},
+          "state": {"enum": ["done", "skipped", "todo"]}
+        }
+      },
+      "SetupProgress": {
+        "type": "object",
+        "required": ["steps"],
+        "properties": {
+          "steps": {"type": "array", "items": {"$ref": "#/components/schemas/SetupStep"}},
+          "next": {"type": ["string", "null"], "description": "The first step neither done nor skipped."},
+          "found": {"oneOf": [{"$ref": "#/components/schemas/SetupFound"}, {"type": "null"}]},
+          "readers": {"type": "integer"},
+          "invitations": {"type": "integer"},
+          "dismissed": {"type": "boolean", "description": "The owner said setup is finished."},
+          "finished": {"type": "boolean", "description": "Every step is done."}
+        }
+      },
+      "SetupChange": {
+        "type": "object",
+        "required": ["action"],
+        "properties": {
+          "step": {"enum": ["library", "preview", "invite", "read"]},
+          "action": {"enum": ["skip", "done", "resume", "dismiss"]}
         }
       },
       "ProviderDescriptor": {

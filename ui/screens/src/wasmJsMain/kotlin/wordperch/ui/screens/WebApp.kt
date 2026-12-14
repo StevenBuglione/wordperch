@@ -164,6 +164,7 @@ class WebRouter(private val model: AppModel, private val server: String) {
             is Route.Ask -> "#/ask" + (route.bookId?.let { "/${enc(it)}" } ?: "")
             is Route.Finished -> "#/finished/${enc(route.id)}"
             Route.Setup -> "#/setup"
+            is Route.FinishOnWeb -> "#/setup"
             is Route.Admin -> if (route.page.isEmpty()) "#/admin" else "#/admin/${enc(route.page)}"
             is Route.Remote -> "#/remote/${enc(route.deviceId)}"
             is Route.FinishNote -> "#/finish-note/${enc(route.draftId)}"
@@ -189,6 +190,7 @@ class WebRouter(private val model: AppModel, private val server: String) {
                 is Route.Ask -> "Ask"
                 is Route.Finished -> "Finished"
                 Route.Setup -> "Set up your server"
+                is Route.FinishOnWeb -> "Finish setting up"
                 is Route.Admin -> "${adminPageTitle(route.page)} · Server admin"
                 is Route.Remote -> "TV remote"
                 is Route.FinishNote -> "Finish your note"

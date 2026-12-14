@@ -539,6 +539,7 @@ private fun OverviewPage(model: AppModel, overview: Live<AdminOverview>, ui: Adm
         else -> "Everything is running. ${plural(looks.size, "thing could", "things could")} use a look."
     }) { WpButton("Refresh", overview.reload, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw) }
     if (value == null) { Pending(overview.problem, overview.reload); return }
+    FinishSetupCard(model)
     Stats(listOf(
         (value.books?.let(::grouped) ?: "—") to if (value.books == null) "Books (open the library once to count)" else "Books",
         "${value.readers}" to if (value.readers == 1) "Reader" else "Readers",

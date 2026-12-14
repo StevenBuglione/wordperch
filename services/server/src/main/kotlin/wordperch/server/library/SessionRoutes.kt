@@ -123,7 +123,9 @@ internal fun Route.sessionRoutes(ctx: ServerContext) {
                 call.error(HttpStatusCode.UnprocessableEntity, "invalid_invitation_format")
                 return@post
             }
-            val token = library.signIn(key, invitation)
+            // The owner's browser admits its own Kavita account without an invitation (#76).
+            val owner = withContext(Dispatchers.IO) { store.ownerForSession(call.request.cookies[cookieName]) } != null
+            val token = library.signIn(key, invitation, owner)
             call.response.cookies.append(Cookie(readerCookie, token, httpOnly = true, secure = origin.startsWith("https:"),
                 maxAge = Store.READER_COOKIE_SECONDS, path = config.base.ifEmpty { "/" }, extensions = mapOf("SameSite" to "Strict")))
             call.privateResponse()

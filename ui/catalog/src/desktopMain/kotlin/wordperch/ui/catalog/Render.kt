@@ -316,6 +316,18 @@ private val shots = listOf(
     // Reading speed, behind every time estimate (#181).
     Shot("settings-reading") { it.tour = "settings:Reading" },
     Shot("sign-in", signedIn = false),
+    // A household's first-run setup (#76), in a browser: each step, its errors, Admin's card, and a whole walk counted in taps.
+    Shot("setup-welcome", signedIn = false) { it.reset(wordperch.ui.screens.Route.Setup) },
+    Shot("setup-library", signedIn = false) { it.reset(wordperch.ui.screens.Route.Setup) },
+    Shot("setup-preview", signedIn = false) { it.reset(wordperch.ui.screens.Route.Setup) },
+    Shot("setup-preview-empty", signedIn = false) { it.reset(wordperch.ui.screens.Route.Setup) },
+    Shot("setup-invite", signedIn = false) { it.reset(wordperch.ui.screens.Route.Setup) },
+    Shot("setup-read", signedIn = false) { it.reset(wordperch.ui.screens.Route.Setup) },
+    Shot("setup-ready", signedIn = false) { it.reset(wordperch.ui.screens.Route.Setup) },
+    Shot("setup-walk", signedIn = false) { it.reset(wordperch.ui.screens.Route.Setup) },
+    Shot("admin-setup", signedIn = false) { it.reset(wordperch.ui.screens.Route.Admin("")) },
+    // A phone or TV reaching a server that isn't set up yet.
+    Shot("finish-on-web", signedIn = false) { it.reset(wordperch.ui.screens.Route.FinishOnWeb("https://books.example.com")) },
     // Sign-in with the owner's identity provider beside Kavita, its result, linking it in Settings, and reader permissions.
     Shot("oidc-sign-in", signedIn = false),
     Shot("oidc-sign-in-not-linked", signedIn = false) { it.signInResult = "oidc_not_linked" },
@@ -649,7 +661,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
     override val canExport get() = preview == "book-details"
     override fun openUrl(url: String) = Unit
     override val canBrowserSignIn get() = preview.startsWith("oidc-")
-    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite", "admin-offline-copies") || preview.startsWith("admin-containers-") || preview.startsWith("admin-libraries") || preview == "usage-admin" || preview == "plugins-registry" || preview == "admin-home" || preview == "admin-lending" || preview == "jobs-admin"
+    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite", "admin-offline-copies") || preview.startsWith("admin-containers-") || preview.startsWith("admin-libraries") || preview == "usage-admin" || preview == "plugins-registry" || preview == "admin-home" || preview == "admin-lending" || preview == "jobs-admin" || preview.startsWith("setup-") || preview == "admin-setup"
     override fun client(server: String, cookies: StoredCookies) = WordPerchClient(server, cookies, this.server.client())
 }
 
@@ -737,6 +749,11 @@ fun main(args: Array<String>) {
         oidcFixture = shot.key.startsWith("oidc-"),
         curatedHome = shot.key.startsWith("home-curated"),
         homeAdmin = shot.key == "admin-home",
+        setupFixture = when (shot.key) {
+            "setup-welcome", "setup-walk", "finish-on-web" -> "new"
+            "admin-setup" -> "admin"
+            else -> shot.key.takeIf { it.startsWith("setup-") }?.removePrefix("setup-")
+        },
         limitsFixture = shot.key.startsWith("limits-"),
         containersFixture = shot.key.takeIf { it.startsWith("admin-containers-") }?.removePrefix("admin-containers-"),
         usageFixture = shot.key.takeIf { it.startsWith("usage-") }?.removePrefix("usage-"),
@@ -758,7 +775,9 @@ fun main(args: Array<String>) {
             for (shot in shots) {
                 if (only != null && shot.key !in only && "$frame-${shot.key}" !in only) continue
                 if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
-                if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key.startsWith("accounts-") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep", "note-conflict-under", "settings-pick") || shot.key.startsWith("usage-") && shot.key != "usage-warning")) continue
+                if (device == Device.TV && shot.key.startsWith("setup-") || device == Device.WEB && shot.key == "finish-on-web") continue
+                if (device == Device.TV && shot.key.startsWith("setup-") || device == Device.WEB && shot.key == "finish-on-web") continue
+            if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key.startsWith("accounts-") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep", "note-conflict-under", "settings-pick") || shot.key.startsWith("usage-") && shot.key != "usage-warning")) continue
                 if (skipped(device, frame, shot.key)) continue
                 if (!mine()) continue
                 val server = serverFor(shot)
@@ -2077,6 +2096,104 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                     check(onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Off") and lendingRow)
                         .fetchSemanticsNodes().isNotEmpty()) { "$name: the owner can turn lending off" }
                     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name-off.png"))
+                }
+            }
+        }
+        if (shot.key.startsWith("setup-") || shot.key in setOf("admin-setup", "finish-on-web")) {
+            fun present(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label, substring = true) or androidx.compose.ui.test.hasContentDescription(label))
+                .fetchSemanticsNodes().isNotEmpty()
+            fun settle() { repeat(8) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(250); waitForIdle() } }
+            // Every tap and every field a person fills, from an empty server to the reader (#76).
+            var taps = 0
+            fun press(label: String) {
+                val node = onAllNodes((androidx.compose.ui.test.hasText(label) and androidx.compose.ui.test.hasClickAction()) or
+                    (androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText(label)))).onFirst()
+                runCatching { node.performScrollTo() }
+                node.performSemanticsAction(SemanticsActions.OnClick); taps++
+                settle()
+            }
+            fun fill(index: Int, text: String) {
+                onAllNodes(androidx.compose.ui.test.hasSetTextAction())[index]
+                    .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetText) { it(androidx.compose.ui.text.AnnotatedString(text)) }
+                taps++
+                settle()
+            }
+            fun shoot(suffix: String) = ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name-$suffix.png"))
+            settle()
+            when (shot.key) {
+                "setup-welcome" -> {
+                    check(present("Welcome to WordPerch") && present("Open your first book")) { "$name: an empty server opens on a welcome" }
+                    press("Get started")
+                    check(present("Become the owner") && present("wordperch admin claim")) { "$name: the first step makes the owner, with the host's code" }
+                    shoot("owner")
+                }
+                "setup-library" -> {
+                    check(present("Connect your library") && present("Skip for now")) { "$name: Library can be skipped" }
+                    fill(0, "http://kavita:5000"); fill(1, "wrong-key-0001")
+                    press("Verify and connect")
+                    check(present("Kavita didn't accept that Auth Key")) { "$name: a wrong key says so and what to do" }
+                    check(present("http://kavita:5000")) { "$name: the address stays after an error" }
+                    check(!present("wrong-key-0001")) { "$name: the key is never shown" }
+                    shoot("wrong-key")
+                    fill(1, "nothing-key-0001")
+                    press("Verify and connect")
+                    check(present("Nothing answered at that address")) { "$name: an address with nothing there says so" }
+                    shoot("unreachable")
+                }
+                "setup-preview" -> {
+                    check(present("Here's your library") && present("in Fiction and Family shelf")) { "$name: the preview names what Kavita showed" }
+                    press("Continue")
+                    check(present("Invite your household")) { "$name: Continue moves on to Invite" }
+                }
+                "setup-preview-empty" -> check(present("Your library looks empty") && present("Check again") && present("give your account access")) {
+                    "$name: an empty library says what to try in Kavita"
+                }
+                "setup-invite" -> {
+                    fill(0, "sam")
+                    press("Make an invitation")
+                    check(present("Send sam this link") && present("?invite=")) { "$name: an invitation has a link, a code and a QR code" }
+                    check(onAllNodes(androidx.compose.ui.test.hasContentDescription("A code that opens sam's invitation")).fetchSemanticsNodes().isNotEmpty()) { "$name: the QR code shows" }
+                    shoot("made")
+                }
+                "setup-read" -> check(present("Open your first book") && present("Sign in to read")) { "$name: Read signs the owner in" }
+                "setup-ready" -> {
+                    check(present("You're nearly set up") && present("Do it now")) { "$name: a skipped step can be taken up again" }
+                    press("Do it now")
+                    check(present("Invite your household")) { "$name: Do it now goes back to the skipped step" }
+                }
+                "admin-setup" -> {
+                    check(present("Finish setting up") && present("3 of 5 steps done") && present("Invite, Read")) { "$name: Admin says what's left of setup" }
+                    shoot("card")
+                    press("Continue setup")
+                    check(present("Invite your household")) { "$name: the card goes back to the first step left" }
+                }
+                "finish-on-web" -> {
+                    check(present("Finish setting up on the web") && present("https://books.example.com/reader/#/setup")) { "$name: a device sends the owner to the web setup" }
+                    check(onAllNodes(androidx.compose.ui.test.hasContentDescription("A code that opens this server's setup in a browser")).fetchSemanticsNodes().isNotEmpty()) { "$name: with a QR code" }
+                }
+                "setup-walk" -> {
+                    press("Get started")
+                    fill(0, "Robin"); fill(1, "A".repeat(43)); press("Become the owner")
+                    check(present("Connect your library")) { "$name: claiming leads to Library" }
+                    fill(0, "http://kavita:5000"); fill(1, "owner-key-0001"); press("Verify and connect")
+                    check(present("Here's your library")) { "$name: connecting leads to Preview" }
+                    press("Continue")
+                    fill(0, "sam"); press("Make an invitation"); press("Continue")
+                    check(present("Open your first book") && present("Start reading")) { "$name: the owner reads with the key they connected with" }
+                    press("Start reading")
+                    // A book from the library the owner hasn't started.
+                    val title = "Leviathan Wakes"
+                    val cover = onAllNodes((androidx.compose.ui.test.hasContentDescription(title, substring = true) and androidx.compose.ui.test.hasClickAction()) or
+                        (androidx.compose.ui.test.hasText(title) and androidx.compose.ui.test.hasClickAction())).onFirst()
+                    runCatching { cover.performScrollTo() }
+                    cover.performSemanticsAction(SemanticsActions.OnClick); taps++; settle()
+                    val read = listOf("Start", "Resume", "Start reading", "Continue reading").first { onAllNodes(androidx.compose.ui.test.hasText(it)).fetchSemanticsNodes().isNotEmpty() }
+                    press(read)
+                    repeat(6) { settle() }
+                    check(model.stack.lastOrNull() is wordperch.ui.screens.Route.Reader) { "$name: the walk should end in the reader, at ${model.stack.lastOrNull()}" }
+                    println("setup-walk: $name took $taps taps and fields from an empty server to a book open in the reader")
+                    check(taps < 15) { "$name: $taps taps, more than 15" }
+                    shoot("reader")
                 }
             }
         }

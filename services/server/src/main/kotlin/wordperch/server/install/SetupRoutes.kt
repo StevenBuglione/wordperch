@@ -2,6 +2,7 @@ package wordperch.server.install
 
 import wordperch.server.http.*
 import wordperch.server.library.*
+import wordperch.server.admin.owner
 
 import io.ktor.http.ContentType
 import io.ktor.http.Cookie
@@ -167,6 +168,18 @@ internal fun Route.setupRoutes(ctx: ServerContext) {
         }
         call.privateResponse()
         call.respond(library.replace(owner, request.reviewId, request.authKey.trim()))
+    }
+    // The household's setup (#76): where each step stands, and the owner's skips.
+    get("/api/v2/admin/setup") {
+        call.owner(ctx) ?: return@get
+        call.privateResponse()
+        call.respond(withContext(Dispatchers.IO) { store.transaction { db -> HouseholdSetup.progress(db) } })
+    }
+    post("/api/v2/admin/setup") {
+        call.sourceOwner(store, config) ?: return@post
+        val change = call.sourceRequest<SetupChange>("invalid_setup_change") ?: return@post
+        call.privateResponse()
+        call.respond(withContext(Dispatchers.IO) { store.transaction { db -> HouseholdSetup.change(db, change) } })
     }
     post("/api/v2/admin/reader-invitations") {
         if (call.request.headers[HttpHeaders.Origin] !in config.origins) {

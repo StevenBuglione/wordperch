@@ -14,7 +14,7 @@ docker compose exec wordperch wordperch admin init-key
 docker compose exec wordperch wordperch admin claim
 ```
 
-Open `http://127.0.0.1:8785` on the Docker host or forward its loopback port from a headless host. Enter the claim code in the browser form. The code expires after 15 minutes, can be used once, and accepts ten failed guesses before requiring a new code. Keep it on the host or copy it directly into the form. After establishing the owner, use `docker compose exec wordperch wordperch admin recover` to recover the existing owner session. Using that recovery code revokes prior owner sessions. It preserves the owner's identity.
+Open `http://127.0.0.1:8785` on the Docker host or forward its loopback port from a headless host. Setup walks through five steps: owner, library, preview, invite and read. Enter the claim code in the browser form for the first one. Setup remembers where it stopped, and server admin shows a **Finish setting up** card until it is done. The code expires after 15 minutes, can be used once, and accepts ten failed guesses before requiring a new code. Keep it on the host or copy it directly into the form. After establishing the owner, use `docker compose exec wordperch wordperch admin recover` to recover the existing owner session. Using that recovery code revokes prior owner sessions. It preserves the owner's identity.
 
 The application uses distinct named volumes for state and assets. Use local disk for the SQLite volume. If you change the host port, update `WORDPERCH_HOST_PORT` before starting Compose and open that port in the browser. The readiness endpoint is `/health/ready`. For a setup problem, check `docker compose ps` and `docker compose logs wordperch`.
 

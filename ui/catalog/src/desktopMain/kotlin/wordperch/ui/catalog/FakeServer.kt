@@ -116,6 +116,12 @@ class FakeServer(
     private val curatedHome: Boolean = false,
     /** An "admin-home" scene (#99): the owner's Home controls, which keep the changes the scene makes. */
     private val homeAdmin: Boolean = false,
+    /**
+     * A household's first-run setup (#76), as a server keeps it between the scene's requests. "new" is an empty server;
+     * "library", "preview", "preview-empty", "invite", "read" and "ready" start at that step with the owner signed in;
+     * "admin" is Admin's overview partway through. All synthetic.
+     */
+    private val setupFixture: String? = null,
     /** An "oidc-…" scene: the server offers sign-in with a household identity provider, and the owner's reader permissions. */
     private val oidcFixture: Boolean = false,
     /** A "limits-…" scene: the owner has turned off Intelligence, downloads and uploads for this reader and their TV. */
@@ -677,6 +683,70 @@ class FakeServer(
     val savedModelSettings get() = intelligence.settings
     private val privacy = mutableMapOf<String, BookPrivacy>()
 
+    // The household's setup (#76) as the scene changes it.
+    private var setupClaimed = setupFixture != null && setupFixture != "new"
+    private var setupLibrary = setupFixture in setOf("preview", "preview-empty", "invite", "read", "ready", "admin")
+    private var setupEmpty = setupFixture == "preview-empty"
+    private var setupSeen = setupFixture in setOf("invite", "read", "ready", "admin")
+    private val setupSkipped = if (setupFixture == "ready" || setupFixture == "read") mutableSetOf("invite") else mutableSetOf()
+    private var setupInvites = 0
+    private var setupReading = false
+    private var setupOpened = setupFixture == "ready"
+    private var setupDismissed = false
+    /** What connecting the stand-in Kavita finds: two libraries and the fixture's books, or nothing. */
+    val setupFound get() = buildJsonObject {
+        put("libraries", buildJsonArray { if (!setupEmpty) { add(JsonPrimitive("Fiction")); add(JsonPrimitive("Family shelf")) } })
+        put("books", if (setupEmpty) 0 else fixture.books.size)
+        put("titles", buildJsonArray { if (!setupEmpty) fixture.books.take(5).forEach { add(JsonPrimitive(it.title)) } })
+    }
+    private fun setupProgress() = buildJsonObject {
+        val done = mapOf("owner" to true, "library" to setupLibrary, "preview" to (setupLibrary && setupSeen), "invite" to (setupInvites > 0), "read" to setupOpened)
+        val waiting = !setupLibrary && "library" in setupSkipped
+        val states = listOf("owner", "library", "preview", "invite", "read").map { id ->
+            id to when { done.getValue(id) -> "done"; id in setupSkipped || (waiting && id != "owner") -> "skipped"; else -> "todo" }
+        }
+        put("steps", buildJsonArray { states.forEach { (id, st) -> add(buildJsonObject { put("id", id); put("state", st) }) } })
+        states.firstOrNull { it.second == "todo" }?.let { put("next", it.first) }
+        if (setupLibrary) put("found", setupFound)
+        put("readers", if (setupReading) 1 else 0); put("invitations", setupInvites)
+        put("dismissed", setupDismissed); put("finished", states.all { it.second == "done" })
+    }
+    private fun setupAnswer(method: String, path: String, body: String): Pair<HttpStatusCode, String>? {
+        val profile = """{"id":"7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11","name":"${fixture.reader}","role":"reader"}"""
+        if (path.contains("/editions/") || path.endsWith("/prepare")) setupOpened = true
+        return when {
+            path.endsWith("/setup/status") -> HttpStatusCode.OK to """{"state":"${if (setupClaimed) "owner_exists" else "claim_required"}"}"""
+            path.endsWith("/setup/claim") -> { setupClaimed = true; HttpStatusCode.Created to """{"state":"owner_ready"}""" }
+            path.endsWith("/admin/overview") -> if (!setupClaimed) HttpStatusCode.Forbidden to """{"code":"owner_required"}"""
+                else HttpStatusCode.OK to """{"version":"dev","uptimeSeconds":600,${if (setupLibrary) "\"kavitaOrigin\":\"http://kavita:5000\"," else ""}"books":${if (setupLibrary && !setupEmpty) fixture.books.size else 0},"readers":${if (setupReading) 1 else 0},"devices":0}"""
+            path.endsWith("/capabilities") -> HttpStatusCode.OK to """{"apiMajor":2,"libraryConfigured":$setupLibrary,"displayMajor":1}"""
+            path.endsWith("/admin/setup") -> {
+                if (method == "POST") {
+                    val step = Regex("\"step\"\\s*:\\s*\"(\\w+)\"").find(body)?.groupValues?.get(1)
+                    when (Regex("\"action\"\\s*:\\s*\"(\\w+)\"").find(body)?.groupValues?.get(1)) {
+                        "skip" -> step?.let { setupSkipped += it }
+                        "done" -> setupSeen = true
+                        "resume" -> { step?.let { setupSkipped -= it }; setupDismissed = false }
+                        "dismiss" -> setupDismissed = true
+                    }
+                }
+                HttpStatusCode.OK to json.encodeToString(JsonElement.serializer(), setupProgress())
+            }
+            path.endsWith("/admin/library") -> when {
+                "wrong" in body -> HttpStatusCode.Unauthorized to """{"code":"upstream_key_rejected"}"""
+                "nothing" in body -> HttpStatusCode.ServiceUnavailable to """{"code":"upstream_unavailable"}"""
+                else -> {
+                    setupLibrary = true; setupEmpty = "empty" in body
+                    HttpStatusCode.OK to """{"version":"0.8.6","configured":true,"found":${json.encodeToString(JsonElement.serializer(), setupFound)}}"""
+                }
+            }
+            path.endsWith("/admin/reader-invitations") -> { setupInvites++; HttpStatusCode.Created to """{"code":"${"Q7".repeat(21)}x","expiresAt":1799798400}""" }
+            path.endsWith("/auth/kavita") -> { setupReading = true; HttpStatusCode.OK to profile }
+            path.endsWith("/me") -> if (setupReading) HttpStatusCode.OK to profile else HttpStatusCode.Unauthorized to """{"code":"sign_in_required"}"""
+            else -> null
+        }
+    }
+
     fun client(): HttpClient = HttpClient(MockEngine { request ->
         inFlight.incrementAndGet()
         log.add(request.url.encodedPath.removePrefix("/api/v2/"))
@@ -698,6 +768,7 @@ class FakeServer(
         val id = Regex("/(?:books|covers)/([^/]+)").find(path)?.groupValues?.get(1)
         val chapter = current().chapter ?: 1
         proposals?.answer(request)?.let { (status, body) -> return respond(body, status, type) }
+        if (setupFixture != null) setupAnswer(request.method.value, path, request.body.toByteArray().decodeToString())?.let { (status, body) -> return respond(body, status, type) }
         return when {
             // The reader's accounts on their server (#91): Kavita in use, an OpenRouter key the provider stopped accepting.
             path.endsWith("/me/fonts") && request.method == io.ktor.http.HttpMethod.Get -> ok(json.encodeToString(wordperch.reader.ReaderFonts(readerFonts)))

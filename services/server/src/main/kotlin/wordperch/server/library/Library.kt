@@ -549,7 +549,11 @@ internal class Library(
     /** The API key of the Kavita account these credentials belong to. */
     suspend fun kavitaKey(username: String, password: String): String = provider.exchange(username, password).secret
 
-    suspend fun signIn(key: String, invitation: String?): String {
+    /**
+     * Signs a reader in with their library key. A new reader needs an invitation unless the server admits readers,
+     * or [owner] is set: the owner's own browser may always admit an account, as it could invite one (#76).
+     */
+    suspend fun signIn(key: String, invitation: String?, owner: Boolean = false): String {
         val account = provider.account(ReaderLink(key))
         val created = account.createdAt
         val upstream = upstreamId(account.id)
@@ -583,7 +587,7 @@ internal class Library(
                     if (!consumeReaderInvitation(db, invitation, connection, account.name, clock.instant().epochSecond)) {
                         throw ReaderFailure("invitation_invalid_or_expired")
                     }
-                } else if (previous == null && !allowNew) {
+                } else if (previous == null && !allowNew && !owner) {
                     throw ReaderFailure("reader_admission_closed")
                 }
                 val principal = previous?.id ?: UUID.randomUUID().toString()

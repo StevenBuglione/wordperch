@@ -68,6 +68,12 @@ internal class OfflineKavita : AutoCloseable {
     val downloads = java.util.concurrent.atomic.AtomicInteger()
     /** An age limit on a key's account, which leaves out unrated books too (#100). */
     val ageLimits = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    /** Real-looking keys standing for the short ones above, for routes that check a key's format (#76). */
+    val aliases = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /** Keys Kavita refuses, as it does a wrong Auth Key. */
+    val rejected: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    /** Accounts that are Kavita administrators; key "3" sees no library at all. */
+    val admins: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     class Book(val chapter: Int, val title: String, val number: Int?)
     class Series(val id: Int, val library: Int, val name: String, val books: List<Book>)
@@ -102,16 +108,19 @@ internal class OfflineKavita : AutoCloseable {
         http.createContext("/") { exchange ->
             exchange.requestBody.readBytes()
             if (down) return@createContext reply(exchange, 503, "text/plain", "down".encodeToByteArray())
-            val key = exchange.requestHeaders.getFirst("x-api-key").orEmpty()
+            val raw = exchange.requestHeaders.getFirst("x-api-key").orEmpty()
+            if (raw in rejected) return@createContext reply(exchange, 401, "application/json", "{}".encodeToByteArray())
+            val key = aliases[raw] ?: raw
             val query = exchange.requestURI.rawQuery.orEmpty().split('&').filter { '=' in it }
                 .associate { URLDecoder.decode(it.substringBefore('='), Charsets.UTF_8) to URLDecoder.decode(it.substringAfter('='), Charsets.UTF_8) }
-            val libraries = if (key == "1") setOf(1) else setOf(2)
+            val libraries = when (key) { "1" -> setOf(1); "3" -> emptySet(); else -> setOf(2) }
             val visible = series.filter { it.library in libraries && it.id !in hidden }
             var type = "application/json"
             var status = 200
             val body: ByteArray = when (val path = exchange.requestURI.path) {
-                "/api/Account" -> """{"id":$key,"username":"reader$key","kavitaVersion":"0.9.1.4","createdUtc":"2026-01-01T00:00:00Z","roles":["Download"]""" +
+                "/api/Account" -> """{"id":$key,"username":"reader$key","kavitaVersion":"0.9.1.4","createdUtc":"2026-01-01T00:00:00Z","roles":["Download"${if (key in admins) ",\"Admin\"" else ""}]""" +
                     (ageLimits[key]?.let { ""","ageRestriction":{"ageRating":$it,"includeUnknowns":false}""" } ?: "") + "}"
+                "/api/Server/server-info-slim" -> """{"installId":"synthetic-install-0001"}"""
                 "/api/Library/libraries" -> libraries.joinToString(",", "[", "]") { """{"id":$it,"name":"${if (it == 1) "Stories" else "Archive"}"}""" }
                 "/api/Series/v2" -> {
                     exchange.responseHeaders.add("Pagination", """{"currentPage":1,"itemsPerPage":200,"totalItems":${visible.size},"totalPages":1}""")
