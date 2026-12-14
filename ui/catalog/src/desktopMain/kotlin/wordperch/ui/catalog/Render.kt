@@ -956,9 +956,9 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             } else if (model.isTv && label == "Cancel request" && shot.key == "companion-stop") {
                 onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().assertIsFocused()
                 onRoot().performKeyInput { pressKey(Key.Enter) }
-            } else if (!model.isTv && label in setOf("Compare", "Compare with Gemma 3")) {
-                // In a short landscape frame these sit below the lenses; a reader scrolls to them first.
-                val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
+            } else if (!model.isTv && (label in setOf("Compare", "Compare with Gemma 3") || shot.key in setOf("automations", "automations-setup"))) {
+                // In a short landscape frame these sit below the fold (the lenses, or the 48 dp settings rows); a reader scrolls to them first.
+                val row = onAllNodes(androidx.compose.ui.test.hasText(label) or androidx.compose.ui.test.hasContentDescription(label)).onFirst()
                 runCatching { row.performScrollTo() }
                 mainClock.advanceTimeBy(500)
                 row.performClick()
