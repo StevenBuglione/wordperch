@@ -181,6 +181,8 @@ private val shots = listOf(
     Shot("chat-streaming") { it.withChats(streaming = true); it.open(wordperch.ui.screens.Route.Chat("t-key")) },
     Shot("chat-models", clicks = listOf("Claude · Opus 5.5")) { it.withChats(); it.open(wordperch.ui.screens.Route.Chat("t-key")) },
     Shot("library") { it.tab("library") },
+    Shot("library-chats") { it.withChats(); it.tab("library") },
+    Shot("search-chats") { it.withChats(); it.tab("search") },
     // A 20,000-book library scrolled far down (#77): pages load ahead as the reader nears the end, no book twice.
     Shot("library-long") { it.tab("library") },
     Shot("search", type = mapOf("phone" to "dun", "tablet" to "dun", "tv" to "andy")) { it.tab("search") },

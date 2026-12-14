@@ -55,27 +55,40 @@ import wordperch.ui.screens.reader.slideSelection
 import wordperch.ui.screens.settings.Appearance
 import wordperch.ui.tokens.Motion
 
-/** Keep all primary destinations in a single bar, including Search. */
-internal fun Appearance.destinations(phone: Boolean): List<NavTab> = buildList {
-    add(NavTab("home", "Home", WpIcons.house))
-    add(NavTab("library", "Library", WpIcons.bookOpen))
-    if (!phone && libraryTabs) {
-        add(NavTab("series", "Series", WpIcons.layoutGrid))
-        add(NavTab("authors", "Authors", WpIcons.users))
-    }
-    add(NavTab("notebook", "Notes", WpIcons.notebookPen))
-    add(NavTab("search", "Search", WpIcons.search))
-}.sortedBy { tab -> order.indexOf(tab.id).takeIf { it >= 0 } ?: Int.MAX_VALUE }
+/**
+ * The primary destinations, in one bar: Home, Library, Chats where the reader can ask (#211), and Notes. Search is in
+ * the Library's header, and lights Library while it's open.
+ */
+internal fun Appearance.destinations(phone: Boolean, chats: Boolean = false): List<NavTab> {
+    // An order saved before Chats existed keeps Chats where it belongs, just before Notes.
+    val order = if (order.isEmpty() || "chats" in order) order else order.flatMap { if (it == "notebook") listOf("chats", it) else listOf(it) }
+    return buildList {
+        add(NavTab("home", "Home", WpIcons.house))
+        add(NavTab("library", "Library", WpIcons.bookOpen))
+        if (!phone && libraryTabs) {
+            add(NavTab("series", "Series", WpIcons.layoutGrid))
+            add(NavTab("authors", "Authors", WpIcons.users))
+        }
+        if (chats) add(NavTab("chats", "Chats", WpIcons.messageCircle))
+        add(NavTab("notebook", "Notes", WpIcons.notebookPen))
+    }.sortedBy { tab -> order.indexOf(tab.id).takeIf { it >= 0 } ?: Int.MAX_VALUE }
+}
+
+/** The bar's tab a screen lights: Search is part of the Library (#211). */
+internal fun navTab(tab: String): String = if (tab == "search") "library" else tab
+
+/** Whether the bar shows Chats: the reader can ask, and their server keeps conversations (#211). */
+internal val AppModel.hasChats: Boolean get() = canAsk && aiChats != null
 
 /** Preserve hidden destinations when reordering a narrower browser window. */
-internal fun Appearance.moveTab(phone: Boolean, index: Int, direction: Int): Appearance {
-    val visible = destinations(phone)
+internal fun Appearance.moveTab(phone: Boolean, index: Int, direction: Int, chats: Boolean = false): Appearance {
+    val visible = destinations(phone, chats)
     val target = index + direction
     if (direction == 0 || index !in visible.indices || target !in visible.indices) return this
     val ids = visible.map { it.id }.toMutableList()
     ids.add(target, ids.removeAt(index))
     val ordered = ids.iterator()
-    return copy(order = copy(libraryTabs = true).destinations(false).map {
+    return copy(order = copy(libraryTabs = true).destinations(false, chats = true).map {
         if (it.id in ids) ordered.next() else it.id
     })
 }
@@ -88,13 +101,13 @@ internal fun BoxScope.PhoneNavigation(model: AppModel, tab: String, safe: Window
     val detail = model.route !is Route.Home
     val style = model.style.value
     if (LocalShortPhone.current) {
-        val tabs = style.destinations(true)
+        val tabs = style.destinations(true, model.hasChats)
         Column(Modifier.align(Alignment.CenterStart).windowInsetsPadding(safe).padding(start = 6.dp)
             .then(focus).wpGlass(RoundedCornerShape(32.dp)).padding(5.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (item in tabs) {
-                val active = item.id == tab
+                val active = item.id == navTab(tab)
                 val interaction = rememberInteraction()
                 Column(Modifier.width(60.dp).height(if (style.labels) 56.dp else 48.dp)
                     .semantics { selected = active; if (!style.labels) contentDescription = item.label }
@@ -146,7 +159,7 @@ internal fun BoxScope.PhoneNavigation(model: AppModel, tab: String, safe: Window
             }
         }
         val navigation: @Composable (Modifier) -> Unit = { area ->
-            PhoneTabBar(style, tab, model::tab, area)
+            PhoneTabBar(style, tab, model::tab, area, model.hasChats)
         }
         Column(frame) {
             val still = wp.reduceMotion
@@ -187,10 +200,10 @@ private fun DockButton(icon: wordperch.ui.kit.WpIcon, name: String, action: () -
 }
 
 @Composable
-internal fun PhoneTabBar(style: Appearance, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun PhoneTabBar(style: Appearance, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier, chats: Boolean = false) {
     val c = wp.colors
     var hover by remember { mutableStateOf<Int?>(null) }
-    val phoneTabs = remember(style) { style.destinations(true) }
+    val phoneTabs = remember(style, chats) { style.destinations(true, chats) }
     val height = if (style.labels) 54 else 46
     val active = hover ?: phoneTabs.indexOfFirst { it.id == selected }
     BoxWithConstraints(modifier.height((height + 10).dp).padding(5.dp)
@@ -222,12 +235,13 @@ internal fun TopNav(model: AppModel, selected: String, modifier: Modifier = Modi
     val tv = wp.isTv
     val h = if (tv) 64.dp else 46.dp
     val canAsk = model.canAsk
-    val tabs = remember(style, model.platform.canListen, canAsk) {
-        style.destinations(false) + if (style.ask && canAsk) listOf(NavTab("listen", "Ask", if (model.platform.canListen) WpIcons.mic else WpIcons.sparkles)) else emptyList()
+    val chats = model.hasChats
+    val tabs = remember(style, model.platform.canListen, canAsk, chats) {
+        style.destinations(false, chats) + if (style.ask && canAsk) listOf(NavTab("listen", "Ask", if (model.platform.canListen) WpIcons.mic else WpIcons.sparkles)) else emptyList()
     }
     val sizes = tabs.map {
         when {
-            it.id == "search" || it.id == "listen" || !style.labels || tight -> if (tv) 86.dp else 48.dp
+            it.id == "listen" || !style.labels || tight -> if (tv) 86.dp else 48.dp
             tv -> 148.dp
             compact -> 80.dp
             else -> 102.dp

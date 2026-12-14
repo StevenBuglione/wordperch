@@ -377,7 +377,7 @@ private fun androidx.compose.foundation.layout.BoxScope.Navigation(model: AppMod
     val toTop = Modifier.focusProperties { up = content }
     val toBottom = Modifier.focusProperties { down = content }
     val name = model.readerName ?: (model.session as? Session.Reader)?.profile?.name.orEmpty()
-    val tab = if (route.tab == "settings" || route.tab == "inbox") "" else route.tab
+    val tab = if (route.tab == "settings" || route.tab == "inbox") "" else navTab(route.tab)
     when (wp.device) {
         Device.PHONE -> {
             PhoneNavigation(model, tab, safe, toTop, resumeVisible, dismiss)

@@ -268,6 +268,23 @@ fun LibraryScreen(model: AppModel) {
             WpIconView(WpIcons.chevronDown, if (tv) 23f else 15f, ink)
         }
     }
+    // Search lives here, in the Library's header, rather than in the tab bar (#211).
+    val searchButton: @Composable () -> Unit = {
+        if (wp.isPhone) wordperch.ui.kit.WpIconButton(WpIcons.search, "Search", { model.tab("search") })
+        else {
+            val control = rememberInteraction()
+            val c = wp.colors
+            val ink = if (control.focused) c.textOnPrimary else c.text1
+            Row(Modifier.wpTap(control, { model.tab("search") }, role = androidx.compose.ui.semantics.Role.Button)
+                .height(if (tv) 74.dp else 46.dp).clip(CircleShape)
+                .background(if (control.focused) c.primary else c.fill1)
+                .padding(horizontal = if (tv) 28.dp else 14.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WpIconView(WpIcons.search, if (tv) 28f else 18f, ink)
+                WpText("Search", if (tv) 27f else 14f, ink, weight = FontWeight.Medium, maxLines = 1)
+            }
+        }
+    }
     // Capture this page in composition. A lazy grid must replace the loading item when
     // the catalogue arrives, even if the header recomposes independently of the grid.
     val pageBooks = books
@@ -299,6 +316,7 @@ fun LibraryScreen(model: AppModel) {
                             WpButton(name, { model.open(Route.Shelf(id, "", name)) }, kind = ButtonKind.DIMMED, compact = true)
                         }
                     }
+                    searchButton()
                     if (showSort) sortButton()
                 }
                 if (!LocalShortPhone.current) Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
@@ -341,6 +359,7 @@ fun LibraryScreen(model: AppModel) {
                         reveal.launch { scroll.animateScrollBy(with(density) { 230.dp.toPx() }) }
                     })
                 }
+                if (!wp.isPhone) searchButton()
                 if (!wp.isPhone && showSort) sortButton()
             }
             syncing?.let { s ->

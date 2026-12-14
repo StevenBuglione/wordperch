@@ -26,11 +26,11 @@ class NotebookTest {
     @Test
     fun draggingATabInsertsItWithoutMovingHiddenDestinations() {
         val style = Appearance()
-        val moved = style.moveTab(true, 0, 3)
-        assertEquals(listOf("library", "notebook", "series", "authors", "search", "home"), moved.order)
-        assertEquals(style.destinations(true).map { it.id }, moved.moveTab(true, 3, -3).destinations(true).map { it.id })
+        val moved = style.moveTab(true, 0, 3, chats = true)
+        assertEquals(listOf("library", "chats", "series", "authors", "notebook", "home"), moved.order)
+        assertEquals(style.destinations(true, true).map { it.id }, moved.moveTab(true, 3, -3, true).destinations(true, true).map { it.id })
         assertEquals(style, style.moveTab(false, 1, 0))
-        assertEquals(style, style.moveTab(true, 0, 4))
+        assertEquals(style, style.moveTab(true, 0, 4, true))
     }
 
     private val a = DisplayNote("a", "Chapter 10", "The Keeper", "Chapter 10", "Where is Iris? #light", 20, "note", "The storm came.", "1")
@@ -123,13 +123,22 @@ class NotebookTest {
             compactNotes = true, noteOrder = NoteOrder.CHAPTER, start = "notebook")
         Personalization(store).apply(style)
         assertEquals(style, Personalization(store).value)
-        assertEquals(listOf("search", "home", "notebook", "library"), style.destinations(true).map { it.id })
+        assertEquals(listOf("home", "notebook", "library"), style.destinations(true).map { it.id })
+        // An order saved before Chats keeps Chats just before Notes.
+        assertEquals(listOf("home", "chats", "notebook", "library"), style.destinations(true, chats = true).map { it.id })
         val reordered = style.moveTab(true, 0, 1)
-        assertEquals(listOf("home", "search", "notebook", "library"), reordered.destinations(true).map { it.id })
-        assertEquals(6, reordered.destinations(false).distinctBy { it.id }.size)
+        assertEquals(listOf("notebook", "home", "library"), reordered.destinations(true).map { it.id })
+        assertEquals(5, reordered.destinations(false).distinctBy { it.id }.size)
         assertEquals(reordered, reordered.moveTab(true, 0, -1))
         store.put("appearance.v1", "{bad")
         assertEquals(Appearance(), Personalization(store).value)
+    }
+
+    @Test fun searchLivesInTheLibraryAndChatsJoinsTheBarWhereTheReaderCanAsk() {
+        assertEquals(listOf("home", "library", "notebook"), Appearance().destinations(true).map { it.id })
+        assertEquals(listOf("home", "library", "chats", "notebook"), Appearance().destinations(true, chats = true).map { it.id })
+        assertEquals("library", navTab("search"))
+        assertEquals("chats", navTab("chats"))
     }
 
     @Test fun onlyKnownOpenUiComponentsReceiveGroundedData() {

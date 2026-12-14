@@ -122,6 +122,7 @@ import wordperch.ui.kit.wpTap
 import wordperch.ui.screens.AppBuild
 import wordperch.ui.screens.AppVersion
 import wordperch.ui.screens.AppModel
+import wordperch.ui.screens.hasChats
 import wordperch.ui.screens.Failed
 import wordperch.ui.screens.HomeRow
 import wordperch.ui.screens.Load
@@ -361,7 +362,7 @@ fun SettingsScreen(model: AppModel) {
             val style = model.style.value
             val change = model.style::apply
             val startOptions = listOf("home" to "Home", "library" to "Library", "notebook" to "Notes")
-            TabPreview(style)
+            TabPreview(style, model.hasChats)
             Group("Navigation") {
                 Option("Open on", Trailing.Next(startOptions.firstOrNull { it.first == style.start }?.second ?: "Home") {
                     ui.pick = Pick("Open on", startOptions, style.start) { change(style.copy(start = it)) }
@@ -3668,11 +3669,11 @@ internal fun currentYear(): Int {
 }
 
 @Composable
-private fun TabPreview(style: Appearance, move: ((Int, Int) -> Unit)? = null) {
+private fun TabPreview(style: Appearance, chats: Boolean, move: ((Int, Int) -> Unit)? = null) {
     val c = wp.colors
     val phone = wp.isPhone
     val tv = wp.isTv
-    val tabs = style.destinations(phone)
+    val tabs = style.destinations(phone, chats)
     val bar = RoundedCornerShape(36.dp)
     val onMove by rememberUpdatedState(move)
     var dragging by remember { mutableStateOf<Int?>(null) }
@@ -3735,9 +3736,10 @@ private fun ArrangeTabs(model: AppModel) {
     val phone = wp.isPhone
     val tv = wp.isTv
     val c = wp.colors
-    val tabs = style.destinations(phone)
-    TabPreview(style) { from, delta ->
-        if (delta != 0) model.style.apply(style.moveTab(phone, from, delta))
+    val chats = model.hasChats
+    val tabs = style.destinations(phone, chats)
+    TabPreview(style, chats) { from, delta ->
+        if (delta != 0) model.style.apply(style.moveTab(phone, from, delta, chats))
     }
     Group(if (tv) "Tab order" else "Drag a tab above or use the arrows", "The bar updates as you go.") {
         tabs.forEachIndexed { index, tab ->
@@ -3747,9 +3749,9 @@ private fun ArrangeTabs(model: AppModel) {
                 WpIconView(tab.icon, if (tv) 29f else 21f, c.text2)
                 WpText(tab.label, if (tv) 28f else 16f, c.text1, Modifier.weight(1f), weight = FontWeight.Medium)
                 if (index == 0) Spacer(Modifier.size(if (tv) 72.dp else 46.dp))
-                else ToolbarButton(WpIcons.arrowLeft, "Move ${tab.label} left") { model.style.apply(style.moveTab(phone, index, -1)) }
+                else ToolbarButton(WpIcons.arrowLeft, "Move ${tab.label} left") { model.style.apply(style.moveTab(phone, index, -1, chats)) }
                 if (index == tabs.lastIndex) Spacer(Modifier.size(if (tv) 72.dp else 46.dp))
-                else ToolbarButton(WpIcons.arrowRight, "Move ${tab.label} right") { model.style.apply(style.moveTab(phone, index, 1)) }
+                else ToolbarButton(WpIcons.arrowRight, "Move ${tab.label} right") { model.style.apply(style.moveTab(phone, index, 1, chats)) }
             }
         }
     }
