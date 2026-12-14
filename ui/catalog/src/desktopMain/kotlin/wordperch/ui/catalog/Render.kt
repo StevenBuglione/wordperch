@@ -269,6 +269,9 @@ private val shots = listOf(
     Shot("page-more", tap = 0.5f to 0.45f, clicks = listOf("More")) { it.tour = "reader:75:page" },
     Shot("focus-menu", clicks = listOf("Settings")) { it.tour = "reader:75:focus" },
     Shot("next-chapter") { it.tour = "reader:75:next" },
+    // One chapter at a time (#181): Page stops at each chapter's end with Complete chapter; the bars cover the chapter.
+    Shot("page-chapter-end") { it.tour = "reader:75:end" },
+    Shot("page-chapter-bars", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
     Shot("highlight-plan-models", clicks = noteModels) { it.tab("notebook") },
     Shot("highlight-plan-review", clicks = notePlan) { it.tab("notebook") },
     Shot("highlight-plan-pending", clicks = noteSend) { it.tab("notebook") },

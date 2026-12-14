@@ -118,6 +118,10 @@ internal fun ListenPlayer(
     onAt: (Int, Int, Int) -> Unit, hasNext: Boolean, onNext: suspend () -> Boolean, onFocus: (() -> Unit)?, onClose: () -> Unit,
     /** On a TV, what the reader's phone asks: "pause" and "play". */
     remote: kotlinx.coroutines.flow.Flow<String>? = null, onPlaying: (Boolean) -> Unit = {},
+    /** The voice reached the chapter's end: it counts as completed if it was read through (#181). */
+    onChapterEnd: () -> Unit = {},
+    /** The book's share and time left, for the right of the progress line. */
+    bookLabel: String = "",
 ) {
     val c = wp.colors
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -161,6 +165,7 @@ internal fun ListenPlayer(
 
     val report by androidx.compose.runtime.rememberUpdatedState(onAt)
     val advance by androidx.compose.runtime.rememberUpdatedState(onNext)
+    val chapterEnded by androidx.compose.runtime.rememberUpdatedState(onChapterEnd)
     val endAtChapter by androidx.compose.runtime.rememberUpdatedState(sleep == -1)
     // The reading itself: a sentence at a time, so back and ahead move by sentences.
     LaunchedEffect(key, playing, rate, voice, restart, scanning) {
@@ -172,6 +177,7 @@ internal fun ListenPlayer(
             if (para == null) {
                 word = null
                 playing = false
+                chapterEnded()
                 when {
                     !hasNext -> { ended = true; sleep = 0 }
                     endAtChapter -> sleep = 0
@@ -225,7 +231,7 @@ internal fun ListenPlayer(
         sentenceAt = sample?.first ?: active?.first ?: 0, title = title, chapter = chapter?.chapter, paras = paras,
         at = sampleAt ?: p, word = sample ?: word.takeIf { model.followVoice }, playing = playing, scanning = scanning,
         fraction = done.toFloat() / total, elapsed = clock(done / wpm),
-        left = ((total - done) / wpm).let { if (it < 1) "Less than a minute left in chapter" else "${it.toInt()} min left in chapter" },
+        left = chapterLine(done.toFloat() / total, ((total - done) / wpm).toInt()), book = bookLabel,
         rate = rate, sleep = sleep, ended = ended,
         voiceName = speaker?.let { sp -> voice?.let { v -> sp.voices.firstOrNull { it.id == v }?.name } } ?: "your device's voice",
         canSpeak = speaker != null && !speaker.unavailable,
@@ -325,7 +331,7 @@ internal fun ListenPlayer(
 
 private class ListenState(
     val sentenceAt: Int, val title: String, val chapter: String?, val paras: List<String>, val at: Int, val word: IntRange?, val playing: Boolean,
-    val fraction: Float, val elapsed: String, val left: String, val rate: Float, val sleep: Int, val ended: Boolean,
+    val fraction: Float, val elapsed: String, val left: String, val book: String, val rate: Float, val sleep: Int, val ended: Boolean,
     val voiceName: String, val canSpeak: Boolean, val scanning: Boolean,
 )
 
@@ -440,7 +446,7 @@ private fun TouchListen(model: AppModel, st: ListenState, ctl: ListenControls) {
             androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalGlass provides glass) {
                 ReaderControlLayer(model, ReadMode.LISTEN, st.title, st.chapter, onBack = { model.back() }, onHide = { hidden = true; visible = false },
                     onMode = { m -> when (m) { ReadMode.FOCUS -> ctl.focus?.invoke(); ReadMode.PAGE -> ctl.close(); ReadMode.LISTEN -> Unit } },
-                    fraction = st.fraction, ticks = emptyList(), leftLabel = st.elapsed, rightLabel = if (st.sleep != 0) sleepLabel(st.sleep) else st.left,
+                    fraction = st.fraction, ticks = emptyList(), leftLabel = st.left, rightLabel = if (st.sleep != 0) sleepLabel(st.sleep) else st.book,
                     target = ctl.target,
                     settings = listenMenu(st, ctl),
                     transport = Transport(st.playing, ctl.toggle, ctl.back, ctl.ahead),
@@ -509,7 +515,7 @@ private fun TvListen(model: AppModel, st: ListenState, ctl: ListenControls) {
             androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalGlass provides glass) {
                 RemotePlayer(model, ReadMode.LISTEN, st.title, st.chapter,
                     { when (it) { ReadMode.PAGE -> ctl.close(); ReadMode.FOCUS -> ctl.focus?.invoke(); ReadMode.LISTEN -> Unit } },
-                    st.fraction, st.elapsed, if (st.sleep != 0) sleepLabel(st.sleep) else st.left, listenMenu(st, ctl),
+                    st.fraction, st.left, if (st.sleep != 0) sleepLabel(st.sleep) else st.book, listenMenu(st, ctl),
                     Transport(st.playing, ctl.toggle, ctl.back, ctl.ahead), rateLabel(st.rate), ctl.speed,
                     target = ctl.target, onTransportFocus = { transportFocused = it })
             }

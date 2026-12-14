@@ -65,6 +65,7 @@ import wordperch.ui.kit.wp
 /*
  * Pages (F-07, web and tablet): a chapter laid out a page at a time, whole lines only, and on a wide screen two pages
  * side by side like an open book. Tap or click the right side, swipe, or press → / Page Down / Space for the next page.
+ * Turning stays in the chapter (#181): its last page ends with [end], the end-of-chapter step, which is the way on.
  */
 
 /** One paragraph, set and measured for the page width. */
@@ -83,6 +84,7 @@ internal fun PagedView(
     onSeen: (String, Int, Int) -> Unit = { _, _, _ -> },
     /** A place to turn to: a block and a character in it, such as the place another device saved. */
     aim: Pair<Int, Int>? = null, onAimed: () -> Unit = {},
+    /** The end-of-chapter step, set after the chapter's last line or on a page of its own. */
     end: @Composable () -> Unit,
 ) {
     val c = wp.colors
@@ -117,7 +119,8 @@ internal fun PagedView(
     LaunchedEffect(aim) {
         val (i, o) = aim ?: return@LaunchedEffect
         val h = blocks.getOrNull(i)?.href ?: return@LaunchedEffect
-        target = i; targetOffset = o; toLast = false
+        // The furthest place there is stands for the chapter's last page, where its end-of-chapter step is.
+        target = i; targetOffset = if (o == Int.MAX_VALUE) -1 else o; toLast = o == Int.MAX_VALUE
         if (h != href) href = h else jumps++
         onAimed()
     }
@@ -196,6 +199,10 @@ internal fun PagedView(
                 if (y >= heightPx) turn()
             }
             turn()
+            // The end-of-chapter step goes under the last line, or on a page of its own when there's no room.
+            val room = with(density) { END_STEP.toPx() }
+            val used = out.lastOrNull()?.lastOrNull()?.let { it.y + it.height } ?: 0f
+            if (out.isNotEmpty() && used + room > heightPx) out += emptyList<Piece>()
             out
         }
         val perSpread = columns
@@ -235,15 +242,9 @@ internal fun PagedView(
                 if (b > a) onSeen(first.passage.href, a, b)
             }
         }
-        val lastChapter = chapter.lastOrNull() == blocks.lastIndex
-        fun next() {
-            if (page + perSpread < pages.size) page += perSpread
-            else blocks.getOrNull((chapter.lastOrNull() ?: return) + 1)?.let { b -> href = b.href; target = chapter.last() + 1; toLast = false }
-        }
-        fun previous() {
-            if (page - perSpread >= 0) page -= perSpread
-            else blocks.getOrNull((chapter.firstOrNull() ?: return) - 1)?.let { b -> href = b.href; target = chapter.first() - 1; toLast = true }
-        }
+        // Turning never leaves the chapter: the next one opens from its end-of-chapter step, Contents or the chapter control.
+        fun next() { if (page + perSpread < pages.size) page += perSpread }
+        fun previous() { if (page - perSpread >= 0) page -= perSpread }
         Box(Modifier.fillMaxSize().focusRequester(focus).focusable()
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -275,17 +276,16 @@ internal fun PagedView(
                     val pieces = pages.getOrNull(page + k)
                     Box(Modifier.width(columnWidth).height(pageHeight)) {
                         pieces?.forEach { piece -> PieceView(client, edition, piece, columnWidth, onTap, onHold, onNote, next = ::next, previous = ::previous) }
-                        // The book's last page ends with a way to say it's finished.
-                        if (lastChapter && pages.isNotEmpty() && page + k == pages.size - 1) {
-                            val used = with(density) { ((pieces?.lastOrNull()?.let { it.y + it.height } ?: 0f)).toDp() }
-                            if (used + 160.dp < pageHeight) Box(Modifier.fillMaxWidth().offset(y = used + 40.dp)) { end() }
+                        // The chapter's last page ends with its end-of-chapter step.
+                        if (pages.isNotEmpty() && page + k == pages.size - 1) {
+                            if (pieces.isNullOrEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { end() }
+                            else {
+                                val used = with(density) { (pieces.last().let { it.y + it.height }).toDp() }
+                                Box(Modifier.fillMaxWidth().offset(y = used + 40.dp)) { end() }
+                            }
                         }
                     }
                 }
-            }
-            if (lastChapter && pages.isNotEmpty() && page + perSpread >= pages.size) {
-                val lastUsed = pages.last().lastOrNull()?.let { it.y + it.height } ?: 0f
-                if (with(density) { lastUsed.toDp() } + 160.dp >= pageHeight) Box(Modifier.align(Alignment.Center)) { end() }
             }
             if (pages.isNotEmpty()) {
                 val shown = page / perSpread + 1
@@ -295,6 +295,9 @@ internal fun PagedView(
         }
     }
 }
+
+/** Room the end-of-chapter step needs under a chapter's last line. */
+private val END_STEP = 220.dp
 
 /** A key for the highlights in the chapter on screen, so pages are set again when one is added. */
 private fun notesVersion(marked: (String, Int, Int) -> List<IntRange>, href: String?): Int =

@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -457,6 +458,8 @@ private fun ChapterRow(model: AppModel, detail: DisplayBookDetail, s: SectionInf
         Spacer(Modifier.weight(1f))
         NotesCount(s.notes, c.text3Soft)
         if (current) WpProgressLine(chapterFraction(detail), "", track = 44f, gap = 0f, size = 1f)
+        // A completed chapter has a check (#181).
+        if (s.completed) WpIconView(WpIcons.check, 16f, c.text3, Modifier.semantics { contentDescription = "Completed" })
         WpText("${s.minutes} min", 13f, c.text4, maxLines = 1)
     }
 }
@@ -597,7 +600,10 @@ private fun ChapterCard(model: AppModel, detail: DisplayBookDetail, s: SectionIn
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 8.dp)) {
-            WpText("${s.minutes} min", if (tv) 24f else 13f, ink, weight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (s.completed) WpIconView(WpIcons.check, if (tv) 26f else 15f, ink, Modifier.semantics { contentDescription = "Completed" })
+                WpText("${s.minutes} min", if (tv) 24f else 13f, ink, weight = FontWeight.SemiBold)
+            }
             if (current) {
                 Box(Modifier.fillMaxWidth().height(if (tv) 6.dp else 4.dp).clip(RoundedCornerShape(3.dp)).background(c.trackOnArt)) {
                     Box(Modifier.fillMaxWidth(chapterFraction(detail)).height(if (tv) 6.dp else 4.dp).clip(RoundedCornerShape(3.dp)).background(c.position))

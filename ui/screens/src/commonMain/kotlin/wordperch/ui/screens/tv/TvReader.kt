@@ -47,6 +47,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -93,6 +94,9 @@ import wordperch.ui.screens.Skeletons
 import wordperch.ui.screens.failure
 import wordperch.ui.screens.reader.BookPicture
 import wordperch.ui.screens.reader.CatchUp
+import wordperch.ui.screens.reader.ChapterEndStep
+import wordperch.ui.screens.reader.bookLine
+import wordperch.ui.screens.reader.chapterLine
 import wordperch.ui.screens.reader.ChapterStrip
 import wordperch.ui.screens.reader.mentionSummary
 import wordperch.ui.screens.reader.FocusClock
@@ -154,7 +158,8 @@ internal fun IntRange.onLine(start: Int, length: Int): IntRange? {
 private class TvBook(val open: DisplayBookOpen, val detail: DisplayBookDetail?, val citation: IntRange?)
 
 /**
- * The TV reader. The remote pages through the chapter; at the end of one it moves to the next.
+ * The TV reader. The remote pages through one chapter; at its end, the end-of-chapter step completes it and opens the
+ * next (#181). Contents and the step are the only ways to another chapter.
  * Select opens the controls: Contents, Ask, Focus, X-Ray, Display and About the book. Back closes them.
  * The position saves to the reader's account as it changes.
  */
@@ -393,6 +398,24 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
         busy = false
     }
 
+    // The chapters this reader completed, checked in Contents; the end-of-chapter step adds to them.
+    var completed by remember(open) { mutableStateOf(book.detail?.sections.orEmpty().filter { it.completed }.map { it.href }.toSet()) }
+    LaunchedEffect(open) {
+        runCatching { client.completedChapters(open.editionId, display = true) }.onSuccess { r -> completed = r.chapters.map { it.href }.toSet() }
+    }
+    var completing by remember { mutableStateOf(false) }
+    /** What was read in [at] goes in, then it's recorded as completed if it was read through; [said] tells the reader if not. */
+    suspend fun complete(at: String, said: Boolean) {
+        if (at in completed || numbers[at] == null) return
+        for (i in 0 until 10) { if (tracker.flush(at)) break; delay(1_500) }
+        runCatching { client.completeChapter(open.editionId, at, "tv", display = true) }
+            .onSuccess { r -> completed = r.chapters.map { it.href }.toSet() }
+            .onFailure { e ->
+                if (said) model.notice = if ((e as? wordperch.client.ApiException)?.code == "chapter_not_read")
+                    "Not marked complete: part of this chapter hasn't been read." else "Couldn't mark this chapter complete."
+            }
+    }
+
     fun turn(forward: Boolean) = scope.launch {
         val page = list.layoutInfo.viewportSize.height * 0.85f
         val canMove = if (forward) list.canScrollForward else list.canScrollBackward
@@ -400,10 +423,8 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
             list.animateScrollBy(if (forward) page else -page)
             return@launch
         }
-        val next = open.sections.getOrNull(index + if (forward) 1 else -1)
-        // Past the last page of the book: it's finished.
-        if (next == null) { if (forward) model.open(Route.Finished(bookId, open.title)); return@launch }
-        go(next.href, atEnd = !forward)
+        // Paging stays in the chapter: past its last page is its end-of-chapter step; before its first, nothing.
+        if (forward) panel = "end"
     }
 
     // The phone turns the page as the remote's left and right do. Pause and play are Focus's and Listen's.
@@ -418,13 +439,16 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
     val measure = when (look.margins) { "narrow" -> 1500.dp; "wide" -> 1040.dp; else -> 1280.dp }
     val gap = (size * 0.8f).dp
 
-    // How far through the book, counted in characters across its sections.
-    val axis = remember(open.sections) { ReadingAxis(open.sections.map { it.length }) }
-    val total = axis.total.coerceAtLeast(1)
+    // How far through the chapter, which the bar covers, and through the book, counted in characters across its sections.
+    val total = open.sections.sumOf { it.length }.coerceAtLeast(1)
     val before = open.sections.take(index).sumOf { it.length }
     val here = paras.getOrNull(list.firstVisibleItemIndex)?.offset ?: 0
-    val progress = ((before + here).toFloat() / total).coerceIn(0f, 1f)
+    val count = remember(paras) { paras.lastOrNull()?.let { it.offset + it.text.length } ?: 0 }
+    val progress = if (count == 0) 0f else (here.toFloat() / count).coerceIn(0f, 1f)
+    val bookShare = ((before + here).toFloat() / total).coerceIn(0f, 1f)
     val left = section?.let { s -> if (s.length > 0 && s.minutes > 0) (s.minutes * (1f - here.toFloat() / s.length)).toInt().coerceAtLeast(1) else null }
+    val bookLeft = (left ?: 0) + open.sections.drop(index + 1).sumOf { it.minutes }
+    val bookLabel = bookLine(bookShare, bookLeft)
 
     val next = open.sections.drop(index + 1).firstOrNull { it.length > 0 }
     suspend fun advance(): Boolean {
@@ -445,28 +469,22 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
             ListenPlayer(model, bookId, open.title, ListenChapter(href, chapter, texts, start.first, start.second),
                 onAt = ::report, hasNext = next != null, onNext = ::advance,
                 onFocus = { selectMode(ReadMode.FOCUS) }, onClose = { selectMode(ReadMode.PAGE) },
-                remote = model.tvNow.commands, onPlaying = ::onPlaying)
+                remote = model.tvNow.commands, onPlaying = ::onPlaying,
+                onChapterEnd = { val at = href; scope.launch { complete(at, said = false) } }, bookLabel = bookLabel)
         } else {
             TvFocus(model, look, model.platform.screenReaderOn, bookId, open.title, chapter, ::selectMode,
-                href, paras, start, model.tvNow.commands, ::onPlaying, next != null, ::advance, ::report)
+                href, paras, start, model.tvNow.commands, ::onPlaying, next != null, ::advance, ::report,
+                onChapterEnd = { val at = href; scope.launch { complete(at, said = false) } }, bookLabel = bookLabel)
         }
         return
     }
 
-    // Reading on from one chapter into the next offers a look back at the one just finished, when it has
-    // something to show: for 15 seconds Select opens its debrief instead of the controls. Reading stays where it is.
-    var ended by remember(open) { mutableStateOf<Int?>(null) }
-    var lastIndex by remember(open) { mutableStateOf<Int?>(null) }
-    LaunchedEffect(open, index) {
-        val was = lastIndex
-        lastIndex = index
-        if (was == null || index != was + 1) { ended = null; return@LaunchedEffect }
-        val number = numberOf(was)
-        val worth = runCatching { client.chapterDebrief(bookId, number, display = true).moments.isNotEmpty() }.getOrDefault(false)
-        if (!worth) return@LaunchedEffect
-        ended = number
-        kotlinx.coroutines.delay(15_000)
-        ended = null
+    // Whether this chapter has a look back to offer at its end: its debrief, when there's something in it.
+    var lookBack by remember(open, href) { mutableStateOf(false) }
+    LaunchedEffect(open, href) {
+        val number = numbers[href] ?: return@LaunchedEffect
+        if (!model.canAsk) return@LaunchedEffect
+        lookBack = runCatching { client.chapterDebrief(bookId, number, display = true).moments.isNotEmpty() }.getOrDefault(false)
     }
 
     val glass = rememberWpGlass()
@@ -478,11 +496,9 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                     Key.DirectionDown, Key.DirectionRight, Key.PageDown, Key.MediaFastForward, Key.Spacebar -> { turn(true); true }
                     Key.DirectionUp, Key.DirectionLeft, Key.PageUp, Key.MediaRewind -> { turn(false); true }
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
-                        val look = ended
                         val there = further
                         when {
                             there != null -> { further = null; revision = there.revision; scope.launch { go(there.href, offset = there.offset) } }
-                            look != null -> { ended = null; model.open(Route.Debrief(bookId, open.title, look)) }
                             else -> panel = "controls"
                         }
                         true
@@ -494,14 +510,11 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = wp.sizes.spaceMarginX.dp, vertical = 36.dp), verticalAlignment = Alignment.CenterVertically) {
                 WpText("${open.title}, $chapter", wp.sizes.typeSmallSize, c.text3, Modifier.weight(1f), maxLines = 1)
-                val lookBack = ended
                 val ahead = further
                 if (panel == null && ahead != null) WpText(
                     "Further on another device: Chapter ${numberOf(open.sections.indexOfFirst { it.href == ahead.href }.coerceAtLeast(0))}. Select to go there, Back to stay.",
                     wp.sizes.typeSmallSize, c.text1, Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
                     weight = FontWeight.Medium, maxLines = 1)
-                else if (panel == null && lookBack != null) WpText("That was Chapter $lookBack. Select to look back.", wp.sizes.typeSmallSize, c.text1,
-                    Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }, weight = FontWeight.Medium)
                 else if (panel == null) WpText("Select for controls", wp.sizes.typeFootnoteSize, c.text4)
             }
             LazyColumn(
@@ -542,12 +555,15 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
         when (panel) {
             "controls" -> CompositionLocalProvider(LocalGlass provides glass) {
                 RemotePlayer(model, ReadMode.PAGE, open.title, "$chapter of $chapters", ::selectMode,
-                    progress, null, left?.let { "$it min left in chapter" },
-                    target = if (axis.total == 0) null else SeekTarget(
-                        label = { f -> axis.locate(f)?.let { "Chapter " + numberOf(it.first) + " · " + percent(f) } ?: percent(f) },
-                        move = { f -> axis.locate(f)?.let { (i, delta) ->
-                            scope.launch { go(open.sections[i].href, offset = delta) }
-                        } },
+                    progress, chapterLine(progress, left), bookLabel,
+                    // The scrubber covers this chapter only.
+                    target = if (count == 0) null else SeekTarget(
+                        label = { f -> percent(f) + " of " + chapter },
+                        move = { f ->
+                            val dest = (f * count).toInt().coerceIn(0, count - 1)
+                            val i = paras.indexOfLast { it.offset <= dest }.coerceAtLeast(0)
+                            scope.launch { list.scrollToItem(i) }
+                        },
                     ),
                     settings = pageMenu(look) { panel = "type" },
                     // Ask, X-Ray and Talk are Intelligence: gone when the owner turned it off for this reader.
@@ -572,7 +588,34 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                         MenuRow("About the book", icon = WpIcons.book) { panel = null; model.open(Route.Book(bookId, open.title)) },
                     ))
             }
-            "contents" -> TvContents(open, href, ::numberOf, Modifier.align(Alignment.TopStart)) { s -> panel = null; scope.launch { go(s.href) } }
+            "contents" -> TvContents(open, href, completed, ::numberOf, Modifier.align(Alignment.TopStart)) { s -> panel = null; scope.launch { go(s.href) } }
+            // The chapter's end: Complete chapter records it and opens the next; Look back opens its debrief.
+            "end" -> {
+                val focus = remember { FocusRequester() }
+                val number = numbers[href]
+                val last = next == null
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(Modifier.clip(RoundedCornerShape(wp.sizes.radiusSheet.dp)).background(c.raised).padding(horizontal = 80.dp, vertical = 20.dp)) {
+                        ChapterEndStep(number, chapterMarks?.firstOrNull { it.kind == "heading" }?.let { m -> paras.firstOrNull { it.offset <= m.start && m.start < it.offset + it.text.length }?.text?.trim() }
+                            ?.takeUnless { t -> Regex("^(chapter|part)\\s+[\\divxlc]+\\.?$", RegexOption.IGNORE_CASE).matches(t) },
+                            last = last, done = href in completed, busy = completing || busy,
+                            onComplete = {
+                                completing = true
+                                scope.launch {
+                                    try {
+                                        complete(href, said = true)
+                                        val target = next
+                                        if (target == null) { panel = null; model.open(Route.Finished(bookId, open.title)) }
+                                        else { go(target.href); panel = null }
+                                    } finally { completing = false }
+                                }
+                            },
+                            onLookBack = if (number != null && lookBack) { { panel = null; model.open(Route.Debrief(bookId, open.title, number)) } } else null,
+                            focus = focus)
+                    }
+                }
+                LaunchedEffect(Unit) { runCatching { delay(80); focus.requestFocus() } }
+            }
             "bookmarks" -> {
                 val top = paras.getOrNull(list.firstVisibleItemIndex)
                 val marked = top?.let { p -> marks.firstOrNull { it.href == href && it.offset == p.offset } }
@@ -660,7 +703,7 @@ private fun TvBookmarks(marks: List<ReaderBookmark>, marked: Boolean, modifier: 
 
 /** The chapters, the current one marked; Select jumps there. */
 @Composable
-private fun TvContents(open: DisplayBookOpen, href: String, numberOf: (Int) -> Int, modifier: Modifier, onPick: (wordperch.client.SectionInfo) -> Unit) {
+private fun TvContents(open: DisplayBookOpen, href: String, completed: Set<String>, numberOf: (Int) -> Int, modifier: Modifier, onPick: (wordperch.client.SectionInfo) -> Unit) {
     val c = wp.colors
     val current = open.sections.indexOfFirst { it.href == href }.coerceAtLeast(0)
     val list = rememberLazyListState((current - 3).coerceAtLeast(0))
@@ -685,6 +728,8 @@ private fun TvContents(open: DisplayBookOpen, href: String, numberOf: (Int) -> I
                     val ink = if (f.focused) c.textOnPrimary else c.text1
                     if (on) Box(Modifier.padding(end = 14.dp).size(10.dp).clip(CircleShape).background(c.position))
                     WpText("Chapter ${numberOf(i)}", 26f, ink, Modifier.weight(1f), weight = FontWeight.Medium, maxLines = 1)
+                    if (s.href in completed) wordperch.ui.kit.WpIconView(WpIcons.check, 24f, if (f.focused) c.textOnPrimary else c.text3,
+                        Modifier.padding(end = 16.dp).semantics { contentDescription = "Completed" })
                     if (s.minutes > 0) WpText("${s.minutes} min", 20f, if (f.focused) c.textOnPrimary else c.text3, maxLines = 1)
                 }
             }
@@ -883,6 +928,7 @@ private fun TvFocus(
     model: AppModel, look: ReaderLook, sentences: Boolean, bookId: String, title: String, chapter: String, choose: (ReadMode) -> Unit,
     href: String, paras: List<Para>, from: Pair<Int, Int>, remote: kotlinx.coroutines.flow.Flow<String>, onPlaying: (Boolean) -> Unit,
     hasNext: Boolean, onNext: suspend () -> Boolean, onAt: (Int, Int, Int) -> Unit,
+    onChapterEnd: () -> Unit = {}, bookLabel: String = "",
 ) {
     val c = wp.colors
     val focus = remember { FocusRequester() }
@@ -914,7 +960,7 @@ private fun TvFocus(
     } }
     FocusClock(line, playing, look, sentences, model.platform.speaker, seek, { word }, { word = it }) {
         if (at < paras.lastIndex) { at++; word = 0 }
-        else { playing = false; countdown = hasNext; word = n }
+        else { playing = false; countdown = hasNext; word = n; onChapterEnd() }
     }
     // The pace shows for a moment when up or down changes it, then the screen is the word again.
     var paceShown by remember { mutableStateOf(false) }
@@ -982,13 +1028,13 @@ private fun TvFocus(
         }
     }
     if (countdown) NextChapter(model, bookId, title, chapter.removePrefix("Chapter ").toIntOrNull(),
-        onNext = { scope.launch { playing = onNext(); countdown = false } }, onStay = { countdown = false })
+        onNext = { scope.launch { playing = onNext(); countdown = false } }, onStay = { countdown = false }, auto = false)
     else androidx.compose.animation.AnimatedVisibility(!playing, enter = androidx.compose.animation.EnterTransition.None,
         exit = if (wp.reduceMotion) androidx.compose.animation.ExitTransition.None else
             androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(wordperch.ui.tokens.Motion.EXIT))) {
         CompositionLocalProvider(LocalGlass provides glass) {
-            RemotePlayer(model, ReadMode.FOCUS, title, chapter, choose, shown, "${(shown * 100).toInt()}% of chapter",
-                "$minutes min left", focusMenu(look, model.platform.speaker != null && !sentences), Transport(false, { playing = true }, ::back, ::ahead),
+            RemotePlayer(model, ReadMode.FOCUS, title, chapter, choose, shown, chapterLine(shown, minutes),
+                bookLabel, focusMenu(look, model.platform.speaker != null && !sentences), Transport(false, { playing = true }, ::back, ::ahead),
                 "$wpm wpm", { look.pace(look.speeds.getOrElse(look.speeds.indexOf(wpm) + 1) { look.speeds.first() }) },
                 target = if (count <= 0) null else SeekTarget(
                     label = { percent(it) + " of chapter" },

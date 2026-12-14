@@ -28,6 +28,7 @@ import kotlinx.coroutines.delay
 import wordperch.ui.kit.ButtonKind
 import wordperch.ui.kit.WpButton
 import wordperch.ui.kit.WpIcons
+import wordperch.ui.kit.WpIconView
 import wordperch.ui.kit.WpText
 import wordperch.ui.kit.pullToDismiss
 import wordperch.ui.kit.wp
@@ -153,6 +154,8 @@ internal fun PinnedWord(word: String, base: Float, serif: Boolean, phrase: Boole
 internal fun NextChapter(
     model: AppModel, bookId: String?, title: String, chapter: Int?,
     onNext: () -> Unit, onStay: () -> Unit,
+    /** Listen goes on by itself after a countdown, since it's for eyes-free reading; Focus waits for the reader. */
+    auto: Boolean = true,
 ) {
     val tv = wp.isTv
     val c = wp.colors
@@ -169,6 +172,7 @@ internal fun NextChapter(
     }
     LaunchedEffect(Unit) {
         if (tv) first.requestFocus()
+        if (!auto) return@LaunchedEffect
         while (seconds > 0 && !completed) { delay(1000); seconds-- }
         proceed()
     }
@@ -181,9 +185,10 @@ internal fun NextChapter(
                     Canvas(Modifier.fillMaxSize().padding(3.dp)) {
                         val stroke = Stroke(if (tv) 5.dp.toPx() else 3.dp.toPx(), cap = StrokeCap.Round)
                         drawCircle(c.fill2, style = stroke)
-                        drawArc(c.position, -90f, seconds * 36f, false, style = stroke)
+                        drawArc(c.position, -90f, if (auto) seconds * 36f else 360f, false, style = stroke)
                     }
-                    WpText(seconds.toString(), if (tv) 36f else 21f, c.text1, weight = FontWeight.Medium)
+                    if (auto) WpText(seconds.toString(), if (tv) 36f else 21f, c.text1, weight = FontWeight.Medium)
+                    else WpIconView(WpIcons.check, if (tv) 40f else 24f, c.text1)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     WpText(chapter?.let { "Chapter $it complete" } ?: title, if (tv) 25f else 14f, c.text2, maxLines = 1)
@@ -191,8 +196,8 @@ internal fun NextChapter(
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                WpButton("Continue", ::proceed, Modifier.weight(1f).focusRequester(first), compact = !tv, icon = WpIcons.play)
-                WpButton("Pause", { completed = true; stay() }, Modifier.weight(1f), kind = ButtonKind.SECONDARY, compact = !tv)
+                WpButton(if (auto) "Continue" else "Next chapter", ::proceed, Modifier.weight(1f).focusRequester(first), compact = !tv, icon = WpIcons.play)
+                WpButton(if (auto) "Pause" else "Stay here", { completed = true; stay() }, Modifier.weight(1f), kind = ButtonKind.SECONDARY, compact = !tv)
             }
             if (chapter != null && bookId != null) WpButton("Look back at Chapter $chapter", {
                 completed = true

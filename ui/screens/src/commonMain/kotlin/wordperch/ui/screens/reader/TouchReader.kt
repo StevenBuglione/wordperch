@@ -187,8 +187,6 @@ private class BookMap(detail: DisplayBookDetail?) {
         val bookLeft = if (left != null || after > 0) (left ?: 0) + after else null
         return Place(section, ((start + block.start).toFloat() / total).coerceIn(0f, 1f), left, bookLeft)
     }
-    fun at(fraction: Float) = chapters.lastOrNull { startOf(it.href) <= fraction } ?: chapters.firstOrNull()
-    fun startOf(href: String): Float = ((starts[href] ?: 0L).toFloat() / total.coerceAtLeast(1)).coerceIn(0f, 1f)
 }
 
 /** The reader's text size, kept on this device. */
@@ -415,7 +413,17 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         val wanted = jump?.substringAfter('#', "")?.toIntOrNull() ?: book.checkpoint?.takeIf { jump == null && it.href == b?.href }?.offset
         if (b == null || wanted == null) -1 else wanted.coerceIn(b.start, maxOf(b.start, b.end - 1))
     }
-    val list = rememberLazyListState(start)
+    // Page shows one chapter at a time (#181): the list holds the chapter's blocks, from [chapterFirst], then its end-of-chapter step.
+    var chapterFirst by remember(book) { mutableIntStateOf(chapterRange(blocks, start).let { if (it.isEmpty()) 0 else it.first }) }
+    val chapterBlocks = remember(book, chapterFirst) { chapterRange(blocks, chapterFirst) }
+    val list = rememberLazyListState((start - chapterFirst).coerceAtLeast(0))
+    /** Shows the chapter holding block [index], so the list can scroll to it. */
+    fun showChapter(index: Int) {
+        val range = chapterRange(blocks, index)
+        if (!range.isEmpty() && range.first != chapterFirst) chapterFirst = range.first
+    }
+    /** The block a list item stands for; the end-of-chapter step stands for the chapter's last block. */
+    fun blockAt(item: Int) = (chapterFirst + item).coerceAtMost(chapterBlocks.last.coerceAtLeast(chapterFirst))
     val texts = remember(book) { mutableStateMapOf<String, String>() }
     // Where each paragraph of a laid-out block sits: its first character and its top, in pixels down the block.
     val tops = remember(book) { mutableStateMapOf<String, List<Pair<Int, Int>>>() }
@@ -437,8 +445,8 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     // X-Ray's people and places come from Intelligence; with it off, a link to X-Ray just opens the book.
     val xrayStart = remember { model.openXrayOn.also { model.openXrayOn = null }?.takeIf { model.canAsk } }
     // Listen and Focus open on their own; other panels open over the controls.
-    var controls by remember { mutableStateOf(xrayStart != null || tourPanel != null && tourPanel !in setOf("listen", "focus", "note", "word")) }
-    var sheet by remember { mutableStateOf(tourPanel?.takeIf { it != "controls" } ?: xrayStart?.let { "xray" }) }
+    var controls by remember { mutableStateOf(xrayStart != null || tourPanel != null && tourPanel !in setOf("listen", "focus", "note", "word", "end")) }
+    var sheet by remember { mutableStateOf(tourPanel?.takeIf { it != "controls" && it != "end" } ?: xrayStart?.let { "xray" }) }
     val playback = sheet == "listen" || sheet == "focus"
     // A conversation is scoped to this reader and book; leaving either ends it and forgets it.
     val talk = rememberVoiceConversation(model, reader, bookId)
@@ -493,9 +501,13 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         }
     }
     var placing by remember(book) { mutableStateOf(placingNote) }
-    // The chapter just finished, while its debrief is on offer.
-    var ended by remember(book) { mutableStateOf<Int?>(null) }
-    LaunchedEffect(ended) { if (ended != null) { delay(15_000); ended = null } }
+    // The chapters this reader completed (#181), marked in Contents; a completion here adds to them.
+    var completed by remember(book) { mutableStateOf(book.detail?.sections.orEmpty().filter { it.completed }.map { it.href }.toSet()) }
+    LaunchedEffect(book) {
+        if (!book.offline) runCatching { client.completedChapters(book.edition) }.onSuccess { r -> completed = r.chapters.map { it.href }.toSet() }
+    }
+    // A chapter whose end-of-chapter step is sending what was read, then completing it.
+    var completing by remember(book) { mutableStateOf<String?>(null) }
     var toPlace by remember(book) { mutableIntStateOf(0) }
     LaunchedEffect(book) { if (placing == null) toPlace = runCatching { client.noteReviews(bookId).size }.getOrDefault(0) }
     /**
@@ -616,7 +628,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     // Pages mode keeps its own place; scrolling keeps it in the list.
     val paged = look.layout == "pages" && !wp.isTv
     var pageAt by remember(book) { mutableIntStateOf(start) }
-    fun at() = if (paged) pageAt else list.firstVisibleItemIndex
+    fun at() = if (paged) pageAt else blockAt(list.firstVisibleItemIndex)
     /** The first character of the paragraph at the top of the screen (Pages: the page's first line). */
     fun offsetAt(): Int {
         val b = blocks.getOrNull(at()) ?: return 0
@@ -632,19 +644,24 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             else tops[b.id]?.firstOrNull { it.first > top }?.first ?: reach[b.id] ?: b.end
         // A jump close to the end can be clamped by the viewport. The paragraph
         // above the citation is extra context, not a new reading position.
-        val last = if (!paged && !list.canScrollForward) list.layoutInfo.visibleItemsInfo.lastOrNull()?.index else null
+        val last = if (!paged && !list.canScrollForward) list.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let(::blockAt) else null
         return pageAnchor(index, top, end, settled, last)
     }
     val current by remember(book, paged) { derivedStateOf { at() } }
     val place = map.place(blocks.getOrNull(current), current, blocks.size)
     val chapterLabel = place.section?.chapter?.let { "Chapter $it" }
+    // How far into the chapter on screen the top of the page is: the bars and the progress line cover only the chapter.
+    val chapterShare by remember(book, paged) { derivedStateOf { chapterFraction(blocks, chapterRange(blocks, at()), offsetAt()) } }
 
     fun go(index: Int, remember: Boolean, offset: Int = -1) {
         if (index !in blocks.indices) return
         if (remember) returnTo = pagePosition()
         settled = index to (if (offset >= 0) offset else blocks[index].start)
         if (offset >= 0) aim = index to offset
-        if (paged) pageAt = index else if (offset < 0) scope.launch { list.scrollToItem(index) }
+        if (paged) pageAt = index else {
+            showChapter(index)
+            if (offset < 0) list.requestScrollToItem(index - chapterFirst)
+        }
     }
 
     // Unloaded blocks are shorter than their text, so the list may settle above the saved block.
@@ -655,15 +672,17 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         snapshotFlow { texts.containsKey(id) }.first { it }
         // Cached text can arrive while the parent is measuring. Request the next
         // layout instead of forcing a second measure inside the first one.
-        list.requestScrollToItem(start)
+        list.requestScrollToItem(start - chapterFirst)
     }
     // A place inside a block: once the block's paragraphs are laid out, scroll down to the one holding it.
     LaunchedEffect(aim, paged) {
         val (index, offset) = aim ?: return@LaunchedEffect
         if (paged) return@LaunchedEffect
         val id = blocks.getOrNull(index)?.id ?: return@LaunchedEffect
+        showChapter(index)
+        val item = index - chapterFirst
         // Bring the block in first, so its paragraphs are laid out where they are now.
-        if (list.firstVisibleItemIndex != index) list.requestScrollToItem(index)
+        if (list.firstVisibleItemIndex != item) list.requestScrollToItem(item)
         val laid = withTimeoutOrNull(8_000) { snapshotFlow { tops[id] }.first { it != null } }
         // Paragraph coordinates may be published by layout itself.
         withFrameNanos { }
@@ -678,17 +697,27 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             return@LaunchedEffect
         }
         var y = laid?.lastOrNull { it.first <= offset }?.second ?: 0
-        list.scrollToItem(index, y)
+        list.scrollToItem(item, y)
         // Paragraphs settle as fonts, notes and figures arrive; follow them for a moment unless the reader scrolls.
         withTimeoutOrNull(1_500) {
             snapshotFlow { tops[id] }
-                .takeWhile { list.firstVisibleItemIndex == index && list.firstVisibleItemScrollOffset == y }
+                .takeWhile { list.firstVisibleItemIndex == item && list.firstVisibleItemScrollOffset == y }
                 .collect { now ->
                     val again = now?.lastOrNull { it.first <= offset }?.second ?: return@collect
-                    if (again != y) { y = again; list.scrollToItem(index, y) }
+                    if (again != y) { y = again; list.scrollToItem(item, y) }
                 }
         }
         aim = null
+    }
+    // A tour that asks for the chapter's end opens on its end-of-chapter step.
+    if (tourPanel == "end") LaunchedEffect(book, paged) {
+        if (paged) aim = chapterBlocks.last to Int.MAX_VALUE
+        else {
+            val id = blocks.getOrNull(chapterBlocks.last)?.id ?: return@LaunchedEffect
+            snapshotFlow { texts.containsKey(id) }.first { it }
+            delay(300)
+            list.scrollToItem(chapterBlocks.count())
+        }
     }
 
     /** The block a saved place falls in, or -1. */
@@ -798,6 +827,58 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         } else sheet = if (mode == ReadMode.FOCUS) "focus" else "listen"
     }
 
+    /**
+     * Complete chapter, at the end of a chapter in Page (#181): what was read there goes in first, then the server
+     * records the chapter as completed, which it does only for a chapter read through, and the next one opens at its
+     * start. After the book's last chapter, the reader is asked whether they finished the book.
+     */
+    fun finishChapter(range: IntRange) {
+        val href = blocks.getOrNull(range.first)?.href ?: return
+        if (completing != null) return
+        completing = href
+        scope.launch {
+            try {
+                if (map.section(href)?.chapter != null && href !in completed && reader != null && !book.offline) {
+                    tracker?.let { t -> for (i in 0 until 10) { if (t.flush(href)) break; delay(1_500) } }
+                    runCatching { client.completeChapter(book.edition, href, "page") }
+                        .onSuccess { r -> completed = r.chapters.map { it.href }.toSet() }
+                        .onFailure { e ->
+                            model.notice = if ((e as? wordperch.client.ApiException)?.code == "chapter_not_read")
+                                "Not marked complete: part of this chapter hasn't been read." else "Couldn't mark this chapter complete. ${failure(e).message}"
+                        }
+                }
+                val next = range.last + 1
+                if (next > blocks.lastIndex) { model.open(Route.Finished(bookId, title)); return@launch }
+                returnTo = null
+                go(next, remember = false)
+                saving.launch { saveLock.withLock { save(next); settled = next to blocks[next].start } }
+            } finally {
+                completing = null
+            }
+        }
+    }
+    /** Focus or Listen reached the end of [href]: it's recorded as completed if it was read through (#181). */
+    fun completeInPlayback(href: String, mode: String) {
+        if (href in completed || reader == null || book.offline || map.section(href)?.chapter == null) return
+        scope.launch {
+            tracker?.let { t -> for (i in 0 until 10) { if (t.flush(href)) break; delay(1_500) } }
+            // A chapter skimmed with the scrubber isn't read through, and isn't marked; nothing more is said.
+            runCatching { client.completeChapter(book.edition, href, mode) }.onSuccess { r -> completed = r.chapters.map { it.href }.toSet() }
+        }
+    }
+    /** The book's share and time left, for the right of a player's progress line. */
+    fun bookAt(index: Int, @Suppress("UNUSED_PARAMETER") offset: Int): String =
+        map.place(blocks.getOrNull(index), index, blocks.size).let { bookLine(it.fraction, it.bookMinutesLeft) }
+    /** The end-of-chapter step for the chapter of [range]: in the list after its last block, or on its last page. */
+    val chapterEnd: @Composable (IntRange) -> Unit = { range ->
+        val href = blocks.getOrNull(range.first)?.href
+        val number = href?.let { map.section(it)?.chapter }
+        LaunchedEffect(href) { href?.let { loadMarkup(it) } }
+        ChapterEndStep(number, chapterTitle(blocks, range, href?.let { markup[it] }, texts), last = range.last == blocks.lastIndex,
+            done = href in completed, busy = completing != null, onComplete = { finishChapter(range) },
+            onLookBack = if (number != null && model.canAsk) { { model.open(Route.Debrief(bookId, title, number)) } } else null)
+    }
+
     // Another device reading on (the TV, a tablet) is noticed while this one sits open, not only when it saves.
     LaunchedEffect(book, reader) {
         if (reader == null) return@LaunchedEffect
@@ -812,21 +893,19 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     LaunchedEffect(tracker, paged, playback) {
         val t = tracker ?: return@LaunchedEffect
         if (paged || playback) return@LaunchedEffect
-        snapshotFlow { list.layoutInfo.let { info -> info.visibleItemsInfo.map { Triple(it.index, it.offset, it.size) } to info.viewportEndOffset } }
+        snapshotFlow {
+            list.layoutInfo.let { info ->
+                // The chapter's blocks on screen, as indices in the book; the end-of-chapter step is no text.
+                info.visibleItemsInfo.filter { chapterFirst + it.index <= chapterBlocks.last }
+                    .map { Triple(chapterFirst + it.index, it.offset, it.size) } to info.viewportEndOffset
+            }
+        }
             .collect { (items, viewEnd) -> seenInList(blocks, items, viewEnd)?.let { (h, a, b) -> t.seen(h, a, b) } }
     }
 
     LaunchedEffect(book, paged) {
-        // Reading on from one chapter into the next offers that chapter's debrief.
-        var lastChapter: Int? = null
         snapshotFlow { pagePosition() }.distinctUntilChanged().debounce(1200).collect { here ->
             if (here == settled || aim != null || sheet == "listen" || sheet == "focus") return@collect
-            val chapter = blocks.getOrNull(here.first)?.let { map.section(it.href)?.chapter }
-            val was = lastChapter
-            if (chapter != null) lastChapter = chapter
-            // Only when there is something in it: a chapter not yet counted as read has nothing to look back on.
-            if (was != null && chapter == was + 1 && returnTo == null && placing == null &&
-                runCatching { client.chapterDebrief(bookId, was).moments.isNotEmpty() }.getOrDefault(false)) ended = was
             // Reading on from where it opened: from now on this reader is at the saved place.
             if (jump != null) onReadOn()
             saveLock.withLock {
@@ -914,7 +993,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             }
         }
 
-        ContentsList(map, place.section, marks.sortedWith(compareBy({ map.section(it.href)?.index ?: 0 }, { it.offset })),
+        ContentsList(map, place.section, completed, marks.sortedWith(compareBy({ map.section(it.href)?.index ?: 0 }, { it.offset })),
             onBookmark = { b ->
                 sheet = null; controls = false
                 blockOf(b.href, b.offset).takeIf { it >= 0 }?.let { go(it, remember = true, offset = b.offset) }
@@ -956,10 +1035,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             onHold = { passage, at -> hold(passage, at) },
             onNote = { footnote = it; controls = false }, onSeen = { h, a, b -> pageTop = a; pageEnd = b; if (!playback) tracker?.seen(h, a, b) },
             aim = aim?.takeIf { paged }, onAimed = { aim = null }) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                WpText("The end of $title", 15f, c.text3, align = TextAlign.Center)
-                WpButton("I finished it", { model.open(Route.Finished(bookId, title)) }, icon = WpIcons.check, lifted = true)
-            }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { chapterEnd(chapterRange(blocks, pageAt)) }
         } else LazyColumn(
             state = list,
             modifier = Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { controls = !controls; sheet = null } },
@@ -967,7 +1043,8 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             verticalArrangement = Arrangement.spacedBy((size * if (phone) 0.9f else 0.82f).dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            itemsIndexed(blocks, key = { _, b -> b.id }) { index, block ->
+            itemsIndexed(if (chapterBlocks.isEmpty()) emptyList() else blocks.subList(chapterBlocks.first, chapterBlocks.last + 1), key = { _, b -> b.id }) { item, block ->
+                val index = chapterFirst + item
                 Box(Modifier.widthIn(max = measure)) {
                     val text = @Composable {
                         LaunchedEffect(block.href) { loadMarkup(block.href) }
@@ -981,13 +1058,9 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                     if (wp.device == wordperch.ui.tokens.Device.WEB) androidx.compose.foundation.text.selection.SelectionContainer { text() } else text()
                 }
             }
-            // The end of the book: a way to say it's finished.
-            if (blocks.isNotEmpty()) item(key = "the-end") {
-                Column(Modifier.widthIn(max = measure).fillMaxWidth().padding(top = 40.dp, bottom = 40.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    WpText("The end of $title", 15f, c.text3, align = TextAlign.Center)
-                    WpButton("I finished it", { model.open(Route.Finished(bookId, title)) }, icon = WpIcons.check, lifted = true)
-                }
+            // The chapter ends here: the next one opens from its end-of-chapter step, never by scrolling on.
+            if (!chapterBlocks.isEmpty()) item(key = "end-${blocks[chapterBlocks.first].href}") {
+                Box(Modifier.widthIn(max = measure).fillMaxWidth(), contentAlignment = Alignment.Center) { chapterEnd(chapterBlocks) }
             }
         }
         }
@@ -1043,13 +1116,12 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                     controls = false
                     if (mode != ReadMode.PAGE) selectMode(mode)
                 },
-                fraction = place.fraction, ticks = map.chapters.drop(1).map { map.startOf(it.href) },
-                leftLabel = "${(place.fraction * 100).toInt()}% of the book", rightLabel = timeLeft(place),
-                target = if (map.chapters.isEmpty()) null else SeekTarget(
-                    label = { f -> map.at(f)?.chapter?.let { "Chapter $it" } ?: percent(f) },
-                    move = { f -> map.at(f)?.let { s ->
-                        blocks.indexOfFirst { it.href == s.href }.takeIf { it >= 0 }?.let { go(it, remember = true) }
-                    } },
+                fraction = chapterShare, ticks = emptyList(),
+                leftLabel = chapterLine(chapterShare, place.minutesLeft), rightLabel = bookLine(place.fraction, place.bookMinutesLeft),
+                // The scrubber covers this chapter only; another chapter opens from Contents or the end-of-chapter step.
+                target = SeekTarget(
+                    label = { f -> percent(f) + " of " + (chapterLabel ?: "this section") },
+                    move = { f -> seekInChapter(blocks, chapterRange(blocks, current), f)?.let { (i, o) -> go(i, remember = true, offset = o) } },
                 ),
                 settings = emptyList(), onDisplay = { sheet = "type" },
                 pendingAction = if (deferred != null && pendingClash == deferred && !model.offline)
@@ -1068,13 +1140,17 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                     model.currentBookId(blocks)?.let { id -> MenuRow("About the book", icon = WpIcons.book) { model.open(Route.Book(id, title)) } },
                 ))
         } else {
-            QuietFooter(place, Modifier.align(Alignment.BottomCenter))
+            QuietFooter(place, chapterShare, Modifier.align(Alignment.BottomCenter))
         }
 
         if (!controls && sheet == null) returnTo?.let { (back, offset) ->
             val where = map.place(blocks.getOrNull(back), back, blocks.size).section?.chapter?.let { "Back to Chapter $it" } ?: "Back to where you were"
-            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp)
-                .pullToDismiss { returnTo = null }.clip(CircleShape).background(c.raised)) {
+            // A jump to another chapter (Contents, search, a bookmark) says it isn't reading, and offers the way back.
+            val elsewhere = blocks.getOrNull(back)?.href != blocks.getOrNull(current)?.href
+            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp).pullToDismiss { returnTo = null }
+                .clip(RoundedCornerShape(24.dp)).background(c.raised).padding(top = if (elsewhere) 10.dp else 0.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                if (elsewhere) WpText("Jumping doesn't count as read", 13f, c.text3, Modifier.padding(horizontal = 16.dp), maxLines = 1)
                 WpButton(where, { returnTo = null; go(back, remember = false, offset = offset) }, kind = ButtonKind.SECONDARY, icon = WpIcons.rotateCcw, compact = true)
             }
         }
@@ -1155,7 +1231,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             }
             "xray" -> Box(Modifier.align(if (phone) Alignment.BottomCenter else Alignment.TopEnd).padding(top = if (phone) 0.dp else 56.dp, end = if (phone) 0.dp else 24.dp)) {
                 // This page is the blocks on screen now.
-                val shown = if (paged) listOfNotNull(blocks.getOrNull(current)) else list.layoutInfo.visibleItemsInfo.mapNotNull { blocks.getOrNull(it.index) }
+                val shown = if (paged) listOfNotNull(blocks.getOrNull(current)) else list.layoutInfo.visibleItemsInfo.mapNotNull { blocks.getOrNull(chapterFirst + it.index)?.takeIf { _ -> chapterFirst + it.index <= chapterBlocks.last } }
                 val top = blocks.getOrNull(current)
                 val page = XrayPlace(top?.href, shown.filter { it.href == top?.href }.minOfOrNull { it.start }, shown.filter { it.href == top?.href }.maxOfOrNull { it.end })
                 XraySheet(model, client, bookId, title, page, book.detail?.enrichments.orEmpty(), start = xrayStart,
@@ -1180,11 +1256,12 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             }
             "listen" -> ReaderListen(model, client, book.edition, bookId, title, blocks, remember { cursor.value }, texts,
                 chapterOf = { map.section(it)?.chapter }, onPosition = ::report, onPlaying = ::playbackChanged,
-                onFocus = { selectMode(ReadMode.FOCUS) }, onClose = { selectMode(ReadMode.PAGE) })
+                onFocus = { selectMode(ReadMode.FOCUS) }, onClose = { selectMode(ReadMode.PAGE) },
+                onChapterEnd = { completeInPlayback(it, "listen") }, bookAt = ::bookAt)
             "focus" -> Box(Modifier.fillMaxSize().windowInsetsPadding(safe)) {
                 FocusReader(model, client, book.edition, bookId, blocks, remember { cursor.value }, texts,
                     look, model.platform.screenReaderOn, title.ifBlank { "Focus" }, { map.section(it)?.chapter },
-                    ::report, ::playbackChanged, ::selectMode)
+                    ::report, ::playbackChanged, ::selectMode, ::bookAt, { completeInPlayback(it, "focus") })
             }
             "find" -> Box(Modifier.align(if (phone) Alignment.BottomCenter else Alignment.TopEnd).padding(top = if (phone) 0.dp else 56.dp, end = if (phone) 0.dp else 24.dp)) {
                 ReaderSearchSheet(client, book.edition, blocks, texts, { href -> map.section(href)?.chapter?.let { "Chapter $it" } }, initial = findWords, place = current) { at ->
@@ -1207,16 +1284,6 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 WpBanner("Press and hold the paragraph your note belongs to.", icon = WpIcons.notebookPen)
                 WpButton("Cancel", { placing = null; model.back() }, kind = ButtonKind.SECONDARY)
-            }
-        }
-        ended?.let { n ->
-            if (sheet == null && !controls && placing == null && moved == null && clash == null) Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp).pullToDismiss { ended = null },
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                WpBanner("That was Chapter $n.", icon = WpIcons.bookOpen)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton("Look back", { ended = null; model.open(Route.Debrief(bookId, title, n)) })
-                    WpButton("Keep reading", { ended = null }, kind = ButtonKind.SECONDARY)
-                }
             }
         }
         if (proposal != null && !playback) {
@@ -1254,12 +1321,6 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
 private fun AppModel.currentBookId(@Suppress("UNUSED_PARAMETER") blocks: List<BlockDescriptor>): String? =
     (stack.lastOrNull() as? Route.Reader)?.id
 
-private fun timeLeft(place: Place) = place.minutesLeft?.let { if (it == 1) "1 min left in chapter" else "$it min left in chapter" }
-
-/** "8 h 40 m left in the book", from the reading times of the chapters still ahead. */
-private fun bookLeft(place: Place) = place.bookMinutesLeft?.takeIf { it > 0 }?.let { m ->
-    (if (m < 60) "$m min" else if (m % 60 == 0) "${m / 60} h" else "${m / 60} h ${m % 60} m") + " left in the book"
-}
 
 @Composable
 private fun Track(fraction: Float, modifier: Modifier = Modifier) {
@@ -1268,9 +1329,9 @@ private fun Track(fraction: Float, modifier: Modifier = Modifier) {
     }
 }
 
-/** While reading: a thin line for the place in the book, the time left in the chapter and the share read. */
+/** While reading: one thin line for the place in the chapter, and under it the chapter's share and time left, and the book's. */
 @Composable
-private fun QuietFooter(place: Place, modifier: Modifier) {
+private fun QuietFooter(place: Place, chapterShare: Float, modifier: Modifier) {
     val c = wp.colors
     val phone = wp.isPhone
     Column(
@@ -1278,11 +1339,11 @@ private fun QuietFooter(place: Place, modifier: Modifier) {
             .padding(start = if (phone) 26.dp else 32.dp, end = if (phone) 26.dp else 32.dp, top = 24.dp, bottom = if (phone) 20.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Track(place.fraction)
+        Track(chapterShare)
         Row(Modifier.fillMaxWidth()) {
-            WpText(timeLeft(place) ?: "", 13f, c.text4, maxLines = 1)
+            WpText(chapterLine(chapterShare, place.minutesLeft), 13f, c.text4, maxLines = 1)
             Spacer(Modifier.weight(1f))
-            WpText("${(place.fraction * 100).toInt()}%", 13f, c.text4, maxLines = 1)
+            WpText(bookLine(place.fraction, place.bookMinutesLeft), 13f, c.text4, maxLines = 1)
         }
     }
 }
@@ -1491,6 +1552,10 @@ private fun FocusReader(
     model: AppModel, client: WordPerchClient, edition: String, bookId: String, blocks: List<BlockDescriptor>, from: Pair<Int, Int>,
     texts: MutableMap<String, String>, look: ReaderLook, sentences: Boolean, book: String, chapterOf: (String) -> Int?,
     report: (Int, Int, Int) -> Unit, onPlaying: (Boolean) -> Unit, onMode: (ReadMode) -> Unit,
+    /** The book's share and time left at a block and a character in it, for the right of the progress line. */
+    bookAt: (Int, Int) -> String = { _, _ -> "" },
+    /** Playback reached the end of the chapter of [String] (its href): it counts as completed if it was read through. */
+    onChapterEnd: (String) -> Unit = {},
 ) {
     val c = wp.colors
     var at by remember { mutableIntStateOf(from.first) }
@@ -1524,9 +1589,11 @@ private fun FocusReader(
     val shownWords = if (sentences) sentenceSpan(list, n) else if (look.focusVoice) 1 else look.focusWords
     val current = list.subList(n, (n + shownWords).coerceAtMost(list.size)).joinToString(" ")
     val sentence = if (playing) "" else line?.context(n).orEmpty()
+    // Focus keeps to one chapter (#181): back and ahead, the bar and the scrubber stay inside it.
+    val range = remember(block.href, blocks) { chapterRange(blocks, at) }
     fun back() {
         if (line == null) return
-        if (n < 3 && line.sentenceStart(n) == 0 && at > 0) {
+        if (n < 3 && line.sentenceStart(n) == 0 && at > range.first) {
             val prev = blocks[at - 1]
             val previous = texts[prev.id]?.let(::FocusLine)
             jump(at - 1, prev.start + (previous?.start(previous.sentenceStart(previous.words.lastIndex)) ?: 0))
@@ -1535,7 +1602,7 @@ private fun FocusReader(
     fun ahead() {
         if (line == null) return
         val next = line.next(n)
-        if (next < list.size) { word = next; seek++ } else if (at < blocks.lastIndex) jump(at + 1)
+        if (next < list.size) { word = next; seek++ } else if (at < range.last) jump(at + 1)
     }
     var started by remember(bookId) { mutableStateOf(false) }
     LaunchedEffect(at, line, n, playing, seek) {
@@ -1550,8 +1617,9 @@ private fun FocusReader(
     FocusClock(line, playing, look, sentences, model.platform.speaker, seek, { word }, { word = it }) {
         val next = blocks.getOrNull(at + 1)
         when {
-            next == null -> { playing = false; word = 0.coerceAtLeast(list.lastIndex) }
-            next.href != block.href && chapter != null && chapterOf(next.href) != chapter -> { playing = false; countdown = true }
+            next == null -> { playing = false; word = 0.coerceAtLeast(list.lastIndex); onChapterEnd(block.href) }
+            // The chapter's end: it's complete, and the next one waits for the reader.
+            next.href != block.href && chapter != null -> { playing = false; countdown = true; onChapterEnd(block.href) }
             else -> jump(at + 1)
         }
     }
@@ -1564,8 +1632,8 @@ private fun FocusReader(
     }
     val currentTransport by androidx.compose.runtime.rememberUpdatedState(transport)
     PlaybackKeys(model, transport.onPlay, transport.onBack, transport.onAhead)
-    val axis = remember(blocks) { ReadingAxis(blocks.map { it.end - it.start }) }
-    val shown = axis.fraction(at, line?.start(n) ?: (initial - block.start))
+    val axis = remember(range) { ReadingAxis(range.map { blocks[it].end - blocks[it].start }) }
+    val shown = axis.fraction(at - range.first, line?.start(n) ?: (initial - block.start))
     // Look ahead without moving the real cursor, starting the clock or recording a read range.
     var preview by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val pending = preview?.let { blocks.getOrNull(it.first) }
@@ -1642,14 +1710,12 @@ private fun FocusReader(
             androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalGlass provides glass) {
                 ReaderControlLayer(model, ReadMode.FOCUS, book, chapter?.let { "Chapter $it" }, onBack = { model.back() },
                     onMode = { m -> if (m != ReadMode.FOCUS) onMode(m) },
-                    fraction = shown, ticks = emptyList(), leftLabel = "${(shown * 100).toInt()}% read", rightLabel = "$minutes min left in chapter",
+                    fraction = shown, ticks = emptyList(), leftLabel = chapterLine(shown, minutes),
+                    rightLabel = bookAt(at, block.start + (line?.start(n) ?: 0)),
                     target = SeekTarget(
-                        label = { f ->
-                            val ch = axis.locate(f)?.let { chapterOf(blocks[it.first].href) }
-                            if (ch == null) percent(f) else "Ch. $ch · " + percent(f)
-                        },
-                        move = { f -> axis.locate(f)?.let { (i, delta) -> jump(i, blocks[i].start + delta) } },
-                        preview = { preview = it?.let(axis::locate) },
+                        label = { f -> percent(f) + " of " + (chapter?.let { "Chapter $it" } ?: "this section") },
+                        move = { f -> axis.locate(f)?.let { (i, delta) -> jump(range.first + i, blocks[range.first + i].start + delta) } },
+                        preview = { preview = it?.let(axis::locate)?.let { (i, delta) -> range.first + i to delta } },
                     ),
                     settings = focusMenu(look, model.platform.speaker != null && !sentences),
                     note = if (failed) "Couldn’t load this passage. Press Play to retry." else null,
@@ -1663,7 +1729,7 @@ private fun FocusReader(
                 countdown = false
                 val target = (at + 1..blocks.lastIndex).firstOrNull { blocks[it].href != block.href }
                 if (target != null) { jump(target); playing = true }
-            }, onStay = { countdown = false; word = n })
+            }, onStay = { countdown = false; word = n }, auto = false)
         // How far through: one gold hairline at the bottom edge, the only thing besides the word while it plays.
         if (playing) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp).background(c.fill2)) {
             Box(Modifier.fillMaxWidth(shown).height(2.dp).background(c.position))
@@ -1673,7 +1739,7 @@ private fun FocusReader(
 
 @Composable
 private fun ColumnScope.ContentsList(
-    map: BookMap, current: SectionInfo?, bookmarks: List<ReaderBookmark>, onBookmark: (ReaderBookmark) -> Unit, onRemove: (ReaderBookmark) -> Unit,
+    map: BookMap, current: SectionInfo?, completed: Set<String>, bookmarks: List<ReaderBookmark>, onBookmark: (ReaderBookmark) -> Unit, onRemove: (ReaderBookmark) -> Unit,
     onPick: (SectionInfo) -> Unit,
 ) {
     val c = wp.colors
@@ -1728,6 +1794,8 @@ private fun ColumnScope.ContentsList(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 WpText("Chapter ${s.chapter}", 16f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                // A completed chapter has a check (#181).
+                if (s.href in completed) WpIconView(WpIcons.check, 16f, c.text3, Modifier.padding(start = 8.dp).semantics { contentDescription = "Completed" })
                 Spacer(Modifier.weight(1f))
                 // Gold marks the reader's place, here as everywhere.
                 if (on) {
@@ -1932,8 +2000,11 @@ private fun ReaderListen(
     model: AppModel, client: WordPerchClient, edition: String, bookId: String, title: String, blocks: List<BlockDescriptor>,
     from: Pair<Int, Int>, texts: MutableMap<String, String>, chapterOf: (String) -> Int?,
     onPosition: (Int, Int, Int) -> Unit, onPlaying: (Boolean) -> Unit, onFocus: () -> Unit, onClose: () -> Unit,
+    onChapterEnd: (String) -> Unit = {}, bookAt: (Int, Int) -> String = { _, _ -> "" },
 ) {
     var start by remember { mutableStateOf(from) }
+    // Where the voice is, for the book's share on the progress line.
+    var here by remember { mutableStateOf(from) }
     val href = blocks.getOrNull(start.first)?.href ?: return
     val next = remember(href) { (start.first + 1..blocks.lastIndex).firstOrNull { blocks[it].href != href } }
     val loaded by produceState<Pair<ListenChapter, List<Pair<Int, Int>>>?>(null, href) {
@@ -1956,10 +2027,10 @@ private fun ReaderListen(
         value = ListenChapter(href, chapterOf(href)?.let { "Chapter $it" }, paras, p, offset) to owners
     }
     ListenPlayer(model, bookId, title, loaded?.first,
-        onAt = { p, a, b -> loaded?.second?.getOrNull(p)?.let { (i, base) -> onPosition(i, base + a, base + b) } },
+        onAt = { p, a, b -> loaded?.second?.getOrNull(p)?.let { (i, base) -> here = i to base + a; onPosition(i, base + a, base + b) } },
         hasNext = next != null, onPlaying = onPlaying,
         onNext = { if (next == null) false else { start = next to blocks[next].start; true } },
-        onFocus = onFocus, onClose = onClose)
+        onFocus = onFocus, onClose = onClose, onChapterEnd = { onChapterEnd(href) }, bookLabel = bookAt(here.first, here.second))
 }
 
 internal fun endsSentence(w: String): Boolean = w.trimEnd('\'', '"', '’', '”', ')').let { it.endsWith('.') || it.endsWith('?') || it.endsWith('!') }
