@@ -14,3 +14,9 @@ kotlin.sourceSets.test {
     kotlin.srcDir(rootDir.resolve("shared/lab/src/main/kotlin"))
     kotlin.srcDir(rootDir.resolve("shared/lab/src/test/kotlin"))
 }
+
+// Tests cannot find a container engine by themselves (their runtime folder is sealed), so the live sandbox checks
+// run only when the sockets are named: -Pwordperch.test.engines=/run/user/<uid>/podman/podman.sock,... (#154).
+tasks.test {
+    providers.gradleProperty("wordperch.test.engines").orNull?.let { systemProperty("wordperch.test.engines", it) }
+}

@@ -1,0 +1,153 @@
+package wordperch.intelligence.sandbox
+
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+
+/** One multiplexed frame as the engine sends it: stream 1 is standard output, 2 is standard error. */
+fun frame(stream: Int, text: String): ByteArray {
+    val payload = text.encodeToByteArray()
+    val size = payload.size
+    return byteArrayOf(stream.toByte(), 0, 0, 0, (size ushr 24).toByte(), (size ushr 16).toByte(), (size ushr 8).toByte(), size.toByte()) + payload
+}
+
+/**
+ * An engine in memory, answering the Engine API calls the runtime makes. It keeps images, volumes, networks and
+ * containers, echoes a created container's settings back on inspection, and lets a test [tamper] with that echo
+ * to play an engine that drops a setting. Nothing here touches a real engine.
+ */
+class FakeEngine(
+    var kind: EngineKind = EngineKind.PODMAN,
+    var rootless: Boolean = true,
+    var reportRootlessInCompat: Boolean = false,
+) : EngineTransport {
+    data class Call(val method: String, val path: String, val body: JsonElement?)
+
+    val calls = mutableListOf<Call>()
+    val images = mutableMapOf("localhost/agent:1" to "sha256:" + "a".repeat(64), "alpine:3.22" to "b".repeat(64))
+    val volumes = mutableSetOf<String>()
+    val networks = mutableMapOf<String, Boolean>()
+    val containers = mutableMapOf<String, JsonObject>()
+    val started = mutableListOf<String>()
+    val removed = mutableListOf<String>()
+    val killed = mutableListOf<String>()
+    var exitCode = 0
+    var output: ByteArray = ByteArray(0)
+    val stdin = ByteArrayOutputStream()
+    var stdinEnded = false
+    var tamper: (JsonObject) -> JsonObject = { it }
+    var libpodTamper: (JsonObject) -> JsonObject = { it }
+    /** Holds attached output open until the test releases it, to play a running container. */
+    var outputSource: () -> InputStream = { ByteArrayInputStream(output) }
+    private var next = 0
+
+    val paths get() = calls.map { "${it.method} ${it.path.removePrefix("/v1.41").substringBefore('?')}" }
+
+    private fun reply(status: Int, body: JsonElement? = null) =
+        EngineReply(status, body?.let { Json.encodeToString(JsonElement.serializer(), it).encodeToByteArray() } ?: ByteArray(0))
+
+    override fun exchange(method: String, path: String, body: ByteArray?, timeoutSeconds: Long): EngineReply {
+        val json = body?.let { Json.parseToJsonElement(it.decodeToString()) }
+        calls += Call(method, path, json)
+        if (path.startsWith("/v4.0.0/libpod/containers/")) {
+            val spec = containers[path.split('/')[4]] ?: return reply(404)
+            return if (kind == EngineKind.PODMAN) reply(200, libpodTamper(libpodInspect(spec))) else reply(404)
+        }
+        if (path == "/v4.0.0/libpod/info") {
+            return if (kind == EngineKind.PODMAN) reply(200, buildJsonObject {
+                putJsonObject("host") { putJsonObject("security") { put("rootless", rootless) } }
+            }) else reply(404)
+        }
+        val route = path.removePrefix("/v1.41")
+        val bare = route.substringBefore('?')
+        return when {
+            method == "GET" && bare == "/version" -> reply(200, buildJsonObject { put("Version", "5.4.0"); put("ApiVersion", "1.41") })
+            method == "GET" && bare == "/info" -> reply(200, buildJsonObject {
+                putJsonArray("SecurityOptions") {
+                    add(JsonPrimitive("name=seccomp,profile=default"))
+                    if (rootless && (kind == EngineKind.DOCKER || reportRootlessInCompat)) add(JsonPrimitive("name=rootless"))
+                }
+            })
+            method == "GET" && bare.startsWith("/images/") -> images[bare.removePrefix("/images/").removeSuffix("/json")]
+                ?.let { reply(200, buildJsonObject { put("Id", it) }) } ?: reply(404)
+            method == "GET" && bare.startsWith("/volumes/") -> reply(if (bare.removePrefix("/volumes/") in volumes) 200 else 404, buildJsonObject { })
+            method == "POST" && bare == "/volumes/create" -> {
+                volumes += json!!.jsonObject["Name"]!!.jsonPrimitive.content
+                reply(201, buildJsonObject { })
+            }
+            method == "DELETE" && bare.startsWith("/volumes/") -> reply(if (volumes.remove(bare.removePrefix("/volumes/"))) 204 else 404)
+            method == "GET" && bare.startsWith("/networks/") -> networks[bare.removePrefix("/networks/")]
+                ?.let { reply(200, buildJsonObject { put("Internal", it) }) } ?: reply(404)
+            method == "POST" && bare == "/networks/create" -> {
+                networks[json!!.jsonObject["Name"]!!.jsonPrimitive.content] = json.jsonObject["Internal"]!!.jsonPrimitive.content.toBoolean()
+                reply(201, buildJsonObject { put("Id", "net") })
+            }
+            method == "POST" && bare == "/containers/create" -> {
+                val id = "c${next++}"
+                containers[id] = json!!.jsonObject
+                reply(201, buildJsonObject { put("Id", id) })
+            }
+            method == "GET" && bare == "/containers/json" -> reply(200, buildJsonArray {
+                containers.keys.forEach { id -> add(buildJsonObject { put("Id", id); put("Labels", containers.getValue(id)["Labels"]!!) }) }
+            })
+            method == "GET" && bare.endsWith("/json") && bare.startsWith("/containers/") ->
+                containers[bare.split('/')[2]]?.let { reply(200, tamper(inspect(it))) } ?: reply(404)
+            method == "POST" && bare.endsWith("/start") -> { started += bare.split('/')[2]; reply(204) }
+            method == "POST" && bare.endsWith("/wait") -> reply(200, buildJsonObject { put("StatusCode", exitCode) })
+            method == "POST" && bare.endsWith("/kill") -> { killed += bare.split('/')[2]; reply(204) }
+            method == "DELETE" && bare.startsWith("/containers/") -> {
+                val id = bare.split('/')[2]
+                removed += id
+                reply(if (containers.remove(id) != null) 204 else 404)
+            }
+            else -> reply(500)
+        }
+    }
+
+    override fun upgrade(path: String): EngineStream {
+        calls += Call("POST", path, null)
+        val input = outputSource()
+        return EngineStream(input, stdin, { stdinEnded = true }, { runCatching { input.close() } })
+    }
+
+    /** What Podman's own API reports: the capability sets the container really has, or null when empty. */
+    private fun libpodInspect(spec: JsonObject): JsonObject {
+        val added = spec["HostConfig"]!!.jsonObject["CapAdd"]!!.jsonArray.map { JsonPrimitive("CAP_" + it.jsonPrimitive.content) }
+        val caps = if (added.isEmpty()) JsonNull else JsonArray(added)
+        return buildJsonObject { put("EffectiveCaps", caps); put("BoundingCaps", caps) }
+    }
+
+    /**
+     * What a faithful engine reports for a container created from [spec]. Podman calls user networks "bridge" and
+     * lists its default capabilities instead of "ALL".
+     */
+    private fun inspect(spec: JsonObject): JsonObject {
+        val host = spec["HostConfig"]!!.jsonObject
+        val network = host["NetworkMode"]!!.jsonPrimitive.content
+        val podman = kind == EngineKind.PODMAN
+        return buildJsonObject {
+            put("HostConfig", JsonObject(host + ("NetworkMode" to JsonPrimitive(if (podman && network != "none") "bridge" else network)) +
+                ("CapDrop" to if (podman) JsonArray(listOf("CAP_CHOWN", "CAP_KILL", "CAP_SETUID").map { JsonPrimitive(it) }) else host["CapDrop"]!!) +
+                ("CapAdd" to if (podman) JsonArray(emptyList()) else host["CapAdd"]!!)))
+            putJsonObject("Config") { put("User", spec["User"]!!) }
+            putJsonObject("NetworkSettings") { putJsonObject("Networks") { if (network != "none") putJsonObject(network) { } } }
+            put("Mounts", JsonArray((host["Mounts"] as JsonArray).map { mount ->
+                buildJsonObject { put("Type", mount.jsonObject["Type"]!!); put("Destination", mount.jsonObject["Target"]!!) }
+            }))
+        }
+    }
+}
