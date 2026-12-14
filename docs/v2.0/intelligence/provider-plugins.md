@@ -64,13 +64,13 @@ The provider is not registered in any route yet, so no reader can reach it befor
 
 | Provider | Server-side status |
 | --- | --- |
-| Ollama | Household model, qualified. Still behind `ReadingProvider`. |
+| Ollama | Household model, qualified. **Behind the contract** as `OllamaProvider` ([#169](https://github.com/StevenBuglione/wordperch/issues/169)). |
 | Claude | Qualified for each reader's own plan, Explain only ([#69](providers.md#claude-subscription)). **Now behind the contract.** |
 | Antigravity | Owner decision for each adult reader's own account, Explain only ([#156](https://github.com/StevenBuglione/wordperch/issues/156)). No server code yet. |
 | ChatGPT and Codex | The plan route runs on the reader's own desktop today ([#47](https://github.com/StevenBuglione/wordperch/issues/47)). Server-side use of a ChatGPT plan needs its own reading of OpenAI's terms. Live voice is a loopback preview. |
 | OpenRouter | Each reader's own key from their vault, tool-free text tasks only, with [#68](https://github.com/StevenBuglione/wordperch/issues/68)'s guarantees: [the in-process provider](#openrouter-in-process-provider) (#172). Not registered in routes until #155, and a live request needs its own approval under #68. Disabling a key at OpenRouter is [#17](https://github.com/StevenBuglione/wordperch/issues/17). |
 
-**How do `ReadingProvider`, `ProviderRegistry` and the pinned Ollama path move?** `ProviderRegistry` stays in core as the registry and policy: no silent fallback, and the consent gate. `ReadingProvider` and the plugin-assistant shim keep working until Ollama moves. Ollama then becomes an `IntelligenceProvider` with account `NONE`, keeping its digest pin and loopback rule, and the registry resolves both kinds through the same path.
+**How do `ReadingProvider`, `ProviderRegistry` and the pinned Ollama path move?** `ProviderRegistry` stays in core as the registry and policy: no silent fallback, and the consent gate. Since #169, Ollama is an `IntelligenceProvider` with account `NONE`, keeping its digest pin and loopback rule. The plugin-assistant shim presents each `ReadingAssistant` as one too, and both draft study prompts and chapter summaries through core's single path (`ContractTasks`). See [Ollama on the contract](#ollama-on-the-contract).
 
 **How do streaming, cancellation, receipts and one-use approvals cross the boundary?**
 - **Streaming.** A result is returned whole, because core validates the complete draft before anything reaches the reader. Progress events that carry no model text can come later without breaking the contract.
@@ -95,7 +95,7 @@ The provider is not registered in any route yet, so no reader can reach it befor
 | Antigravity | Developer lab only. | A built-in provider with an ACP recipe ([#156](https://github.com/StevenBuglione/wordperch/issues/156)). |
 | OpenRouter, API keys | `OpenRouterProvider` behind the contract for tool-free tasks ([#172](#openrouter-in-process-provider)). Device-side `shared/accounts` for the account preview. | Routes and Settings ([#155](https://github.com/StevenBuglione/wordperch/issues/155)), and the OpenCode recipe for agent tasks ([#157](https://github.com/StevenBuglione/wordperch/issues/157)). See [route per task](#route-per-task). |
 | ChatGPT and Codex | Device-side runtime (`apps/connector`, `apps/personal`, `RuntimeBroker`). | A server-side provider after the terms review ([#170](https://github.com/StevenBuglione/wordperch/issues/170)); then retire the device-side runtime ([#171](https://github.com/StevenBuglione/wordperch/issues/171)). |
-| Ollama | `LocalReadingProvider` behind `ReadingProvider`. | `IntelligenceProvider` with account `NONE`, as the core boundary's first deliverable ([#169](https://github.com/StevenBuglione/wordperch/issues/169)). |
+| Ollama | `OllamaProvider`, an in-process `IntelligenceProvider` with account `NONE` ([#169](https://github.com/StevenBuglione/wordperch/issues/169)). `LocalReadingProvider` is a thin layer over it. | Drafts for Ask, Word, X-Ray and the study sets, so those tasks leave `LocalReadingProvider` too. The same drafts serve #172. |
 
 ## First deliverable
 
@@ -106,6 +106,16 @@ The provider is not registered in any route yet, so no reader can reach it befor
 - [x] The contract suite, `ProviderContract`, ships as test fixtures of `plugins/api`. The fake provider (with and without accounts) and Claude, on a stand-in binary and engine, pass it.
 
 **Verification:** `tools/dev/gradlew :plugins:api:test :services:server:test`. The tests use synthetic text and stand-ins only: no account, key or kept lab profile.
+
+## Ollama on the contract
+
+**Done December 14, 2026 ([#169](https://github.com/StevenBuglione/wordperch/issues/169)):**
+- `providers/OllamaProvider.kt` is a built-in `IntelligenceProvider`: in process, local, payer and recipient `local`, account `NONE`, no recipe and no tools. It keeps the loopback-only origin, the model name rule and the digest pin, checked before and after every answer.
+- `run` serves Explain, study prompts and chapter summaries, the tasks whose drafts the contract defines. `LocalReadingProvider` keeps its own prompts for Ask, Word, X-Ray and the study sets, on the same transport, one-at-a-time admission and pin.
+- **Reachability.** The provider tells *not reachable* (nothing answers at the address) apart from *model missing* (Ollama answers without the pinned digest). The owner's AI page says which, as `local_provider_unreachable` or `local_provider_model_missing`.
+- **Usage.** Each result reports the pinned profile, Ollama's token counts, a cost of 0 and the loopback host as its only destination.
+- **One path.** `ContractTasks` runs a study prompt or summary from any contract provider and validates its quote. `LocalReadingProvider` and the `ReadingAssistant` shim (`ReadingAssistantProvider`) both use it. `TaskRequest.locator` carries the chapter href to the shim (plugin API 1.2).
+- **Tests.** `OllamaProviderContractTest` runs `ProviderContract` against a stand-in Ollama on loopback. `OllamaProviderTest` covers the declaration, origin rules, usage, the unreachable and missing states, a model replaced mid-answer, evidence outside the passage, and one task at a time. The existing pin, second-reader, consent and cancellation tests pass unchanged. No model was downloaded.
 
 ## Adding a provider (#71)
 

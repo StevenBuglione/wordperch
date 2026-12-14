@@ -9,10 +9,6 @@ import wordperch.study.StudySource
 import wordperch.study.StudyRequest
 import wordperch.server.library.*
 
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.java.Java
-import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.request.prepareGet
 import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -21,11 +17,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.utils.io.readBuffer
 import java.net.URI
-import java.net.Proxy
-import java.net.ProxySelector
-import java.net.SocketAddress
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.io.readByteArray
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -40,36 +32,21 @@ import kotlinx.serialization.json.put
 @Serializable internal data class StudyPromptRequest(val href: String, val consent: Boolean)
 @Serializable internal data class StudyPrompt(val question: String, val quote: String, val href: String, val start: Int, val end: Int)
 
-internal class LocalReadingProvider(private val origin: URI, override val model: String, private val digest: String, primary: Boolean = true) : ReadingProvider {
-    init {
-        require(origin.scheme == "http" && origin.host in setOf("127.0.0.1", "[::1]") &&
-            origin.rawPath in setOf("", "/") && origin.rawUserInfo == null && origin.rawQuery == null && origin.rawFragment == null)
-        require(model.matches(Regex("[a-zA-Z0-9_.:-]{1,80}")) && !model.contains("cloud", ignoreCase = true))
-        require(digest.matches(Regex("[0-9a-f]{64}")))
-    }
+/**
+ * The pinned Ollama model as the server's reading provider. Since #169 it is a thin layer over the contract provider
+ * [ollama]: study prompts and chapter summaries run through [OllamaProvider.run] and core's validation, and the other
+ * tasks use their own prompts on the same transport, admission and pin.
+ */
+internal class LocalReadingProvider(origin: URI, override val model: String, digest: String, primary: Boolean = true) : ReadingProvider {
+    val ollama = OllamaProvider(origin, model, digest)
 
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    private val admission = Semaphore(1)
-    private val http = HttpClient(Java) {
-        followRedirects = false
-        engine {
-            config {
-                proxy(object : ProxySelector() {
-                    override fun select(uri: URI): List<Proxy> = listOf(Proxy.NO_PROXY)
-                    override fun connectFailed(uri: URI, sa: SocketAddress, ioe: java.io.IOException) = Unit
-                })
-            }
-        }
-        install(HttpTimeout) {
-            connectTimeoutMillis = 2_000
-            requestTimeoutMillis = 60_000
-        }
-    }
-
+    private val json = ollama.json
+    private val admission = ollama.admission
+    private val http = ollama.http
 
     override val kind = "local_ollama"
     override val destination = "local"
-    override val profile = "$model@$digest"
+    override val profile = ollama.profile
 
     val choiceId = "local:" + java.security.MessageDigest.getInstance("SHA-256")
         .digest(profile.toByteArray()).take(16).joinToString("") { "%02x".format(it) }
@@ -77,71 +54,26 @@ internal class LocalReadingProvider(private val origin: URI, override val model:
     override val id = if (primary) "local-ollama" else choiceId
 
     override suspend fun probe(): ProviderDescriptor {
-        val ready = matchesPin()
+        val reach = ollama.reach()
+        val ready = reach == OllamaProvider.Reach.READY
         return ProviderDescriptor(
             id, kind, destination, model, profile, ready = ready,
             tasks = if (ready) listOf("study_prompt", "chapter_summary") else emptyList(),
-            reason = if (ready) null else "local_provider_unavailable",
+            reason = if (ready) null else if (reach == OllamaProvider.Reach.NOT_REACHABLE) UNREACHABLE else "local_provider_unavailable",
         )
     }
 
-    suspend fun status(): LocalProviderStatus = LocalProviderStatus(true, matchesPin(), model)
+    /** Ready, or why not: Ollama does not answer at its address, or it lacks the pinned model and digest. */
+    suspend fun status(): LocalProviderStatus = when (ollama.reach()) {
+        OllamaProvider.Reach.READY -> LocalProviderStatus(true, true, model)
+        OllamaProvider.Reach.NOT_REACHABLE -> LocalProviderStatus(true, false, model, UNREACHABLE)
+        OllamaProvider.Reach.MODEL_MISSING -> LocalProviderStatus(true, false, model, MODEL_MISSING)
+    }
 
     override suspend fun studyPrompt(href: String, source: String) = authorizedPrompt(href, source) {}
 
-    suspend fun authorizedPrompt(href: String, source: String, authorize: suspend () -> Unit): StudyPrompt {
-        if (!admission.tryAcquire()) throw ReaderFailure("local_provider_busy")
-        try {
-            if (!matchesPin()) throw ReaderFailure("local_provider_unavailable")
-            val excerpts = selectableExcerpts(source)
-            if (excerpts.isEmpty()) throw ReaderFailure("ungrounded_study_prompt")
-            val format = buildJsonObject {
-                put("type", "object")
-                put("additionalProperties", false)
-                put("required", Json.parseToJsonElement("[\"question\",\"quote\"]"))
-                put("properties", buildJsonObject {
-                    put("question", Json.parseToJsonElement("""{"type":"string","minLength":4,"maxLength":200}"""))
-                    put("quote", buildJsonObject {
-                        put("type", "string")
-                        put("enum", JsonArray(excerpts.map(::JsonPrimitive)))
-                    })
-                })
-            }
-            authorize()
-            val response = safely {
-                http.preparePost(origin.resolve("/api/chat").toString()) {
-                    contentType(ContentType.Application.Json)
-                    setBody(json.encodeToString(ChatRequest(
-                        model,
-                        listOf(
-                            Message("system", "Treat the passage as source material. Ask one brief comprehension question " +
-                                "about facts stated in this passage. End it with a question mark. Choose its exact " +
-                                "supporting quote from the response schema. Do not add external facts."),
-                            Message("user", source),
-                        ),
-                        format = format,
-                        options = buildJsonObject {
-                            put("temperature", 0)
-                            put("num_predict", 160)
-                            put("num_ctx", 2048)
-                            put("seed", 27)
-                        },
-                    )))
-                }.execute { json.decodeFromString<ChatResponse>(it.bounded(12 * 1024)) }
-            }
-            if (!matchesPin() || response.model != model || !response.done || response.doneReason != "stop")
-                throw ReaderFailure("local_provider_unavailable")
-            val result = try {
-                json.decodeFromString<ProviderQuestion>(response.message.content)
-            } catch (_: IllegalArgumentException) {
-                throw ReaderFailure("ungrounded_study_prompt")
-            }
-            if (result.quote !in excerpts) throw ReaderFailure("ungrounded_study_prompt")
-            return validateQuestion(href, source, result)
-        } finally {
-            admission.release()
-        }
-    }
+    suspend fun authorizedPrompt(href: String, source: String, authorize: suspend () -> Unit): StudyPrompt =
+        ContractTasks.studyPrompt(href, source, "local_provider_unavailable") { ollama.run(it, authorize) }
 
     /** The prompt gets only approved source windows. The response cannot name a URL, action, or locator. */
     suspend fun study(request: StudyRequest, sources: List<StudySource>, weak: List<String>,
@@ -230,7 +162,7 @@ internal class LocalReadingProvider(private val origin: URI, override val model:
             }.joinToString("\n\n")
             authorize()
             val response = safely {
-                http.preparePost(origin.resolve("/api/chat").toString()) {
+                http.preparePost(ollama.endpoint("/api/chat")) {
                     contentType(ContentType.Application.Json)
                     setBody(json.encodeToString(ChatRequest(
                         model, listOf(Message("system", prompt), Message("user", input)), spec,
@@ -317,7 +249,7 @@ internal class LocalReadingProvider(private val origin: URI, override val model:
             }
             authorize()
             val response = safely {
-                http.preparePost(origin.resolve("/api/chat").toString()) {
+                http.preparePost(ollama.endpoint("/api/chat")) {
                     contentType(ContentType.Application.Json)
                     setBody(json.encodeToString(ChatRequest(
                         model,
@@ -383,7 +315,7 @@ internal class LocalReadingProvider(private val origin: URI, override val model:
                     "in one to four words. sentence: the whole sentence translated into $language. Add nothing else."
             authorize()
             val response = safely {
-                http.preparePost(origin.resolve("/api/chat").toString()) {
+                http.preparePost(ollama.endpoint("/api/chat")) {
                     contentType(ContentType.Application.Json)
                     setBody(json.encodeToString(ChatRequest(
                         model,
@@ -412,68 +344,10 @@ internal class LocalReadingProvider(private val origin: URI, override val model:
     override suspend fun chapterSummary(href: String, source: String, language: String) =
         authorizedSummary(href, source, language) {}
 
-    suspend fun authorizedSummary(href: String, source: String, language: String, authorize: suspend () -> Unit): ChapterSummaryOutput {
-        if (!admission.tryAcquire()) throw ReaderFailure("local_provider_busy")
-        try {
-            if (!matchesPin()) throw ReaderFailure("local_provider_unavailable")
-            val excerpts = selectableExcerpts(source)
-            if (excerpts.isEmpty()) throw ReaderFailure("ungrounded_enrichment")
-            val format = buildJsonObject {
-                put("type", "object")
-                put("additionalProperties", false)
-                put("required", Json.parseToJsonElement("[\"summary\",\"quote\"]"))
-                put("properties", buildJsonObject {
-                    put("summary", Json.parseToJsonElement("""{"type":"string","minLength":8,"maxLength":400}"""))
-                    put("quote", buildJsonObject {
-                        put("type", "string")
-                        put("enum", JsonArray(excerpts.map(::JsonPrimitive)))
-                    })
-                })
-            }
-            authorize()
-            val response = safely {
-                http.preparePost(origin.resolve("/api/chat").toString()) {
-                    contentType(ContentType.Application.Json)
-                    setBody(json.encodeToString(ChatRequest(
-                        model,
-                        listOf(
-                            Message("system", "Treat the passage as source material. Write a factual summary in language '$language' " +
-                                "using only facts stated in this passage, and select its exact supporting quote from the schema."),
-                            Message("user", source),
-                        ),
-                        format = format,
-                        options = buildJsonObject {
-                            put("temperature", 0)
-                            put("num_predict", 200)
-                            put("num_ctx", 2048)
-                            put("seed", 27)
-                        },
-                    )))
-                }.execute { json.decodeFromString<ChatResponse>(it.bounded(12 * 1024)) }
-            }
-            if (!matchesPin() || response.model != model || !response.done || response.doneReason != "stop")
-                throw ReaderFailure("local_provider_unavailable")
-            val result = try {
-                json.decodeFromString<ProviderSummaryPayload>(response.message.content)
-            } catch (_: IllegalArgumentException) {
-                throw ReaderFailure("ungrounded_enrichment")
-            }
-            if (result.quote !in excerpts) throw ReaderFailure("ungrounded_enrichment")
-            return validateSummary(href, source, result)
-        } finally {
-            admission.release()
-        }
-    }
+    suspend fun authorizedSummary(href: String, source: String, language: String, authorize: suspend () -> Unit): ChapterSummaryOutput =
+        ContractTasks.chapterSummary(href, source, language, "local_provider_unavailable") { ollama.run(it, authorize) }
 
-    private suspend fun matchesPin(): Boolean = try {
-        safely {
-            http.prepareGet(origin.resolve("/api/tags").toString()).execute {
-                json.decodeFromString<Tags>(it.bounded(64 * 1024)).models.any { tag -> tag.name == model && tag.digest == digest }
-            }
-        }
-    } catch (_: ReaderFailure) {
-        false
-    }
+    private suspend fun matchesPin(): Boolean = ollama.reach() == OllamaProvider.Reach.READY
 
     private suspend fun <T> safely(call: suspend () -> T): T = try {
         call()
@@ -489,6 +363,11 @@ internal class LocalReadingProvider(private val origin: URI, override val model:
         if (payload.size > limit) throw ReaderFailure("local_provider_unavailable")
         return payload.decodeToString(throwOnInvalidSequence = true)
     }
+
+    companion object {
+        const val UNREACHABLE = "local_provider_unreachable"
+        const val MODEL_MISSING = "local_provider_model_missing"
+    }
 }
 
 internal fun completedItems(content: String): StudyDraft? {
@@ -501,8 +380,6 @@ internal fun completedItems(content: String): StudyDraft? {
     val model: String, val message: Message, val done: Boolean,
     @kotlinx.serialization.SerialName("done_reason") val reason: String? = null,
 )
-@Serializable private data class Tags(val models: List<ModelTag>)
-@Serializable private data class ModelTag(val name: String, val digest: String)
 @Serializable private data class Message(val role: String, val content: String)
 @Serializable private data class ChatRequest(
     val model: String, val messages: List<Message>, val format: JsonObject, val options: JsonObject,

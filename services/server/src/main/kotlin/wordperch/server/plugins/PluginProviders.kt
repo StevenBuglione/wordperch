@@ -1,21 +1,77 @@
 package wordperch.server.plugins
 
+import wordperch.plugin.api.AccountModel
 import wordperch.plugin.api.Destination
+import wordperch.plugin.api.Disclosure
+import wordperch.plugin.api.Draft
+import wordperch.plugin.api.Execution
 import wordperch.plugin.api.ExtensionPoint
+import wordperch.plugin.api.IntelligenceProvider
 import wordperch.plugin.api.Passage
+import wordperch.plugin.api.ProviderDeclaration
+import wordperch.plugin.api.ProviderFailure
+import wordperch.plugin.api.ProviderProblem
 import wordperch.plugin.api.ReadingAssistant
+import wordperch.plugin.api.TaskCapability
+import wordperch.plugin.api.TaskRequest
+import wordperch.plugin.api.TaskResult
 import wordperch.plugin.host.Extension
 import wordperch.plugin.host.PluginHost
 import wordperch.plugin.host.PluginUnavailable
 import wordperch.server.library.ReaderFailure
 import wordperch.server.providers.ChapterSummaryOutput
+import wordperch.server.providers.ContractTasks
 import wordperch.server.providers.ProviderDescriptor
-import wordperch.server.providers.ProviderQuestion
-import wordperch.server.providers.ProviderSummaryPayload
 import wordperch.server.providers.ReadingProvider
 import wordperch.server.providers.StudyPrompt
-import wordperch.server.providers.validateQuestion
-import wordperch.server.providers.validateSummary
+
+/**
+ * A plugin's [ReadingAssistant] as a contract provider (#169), so core runs it through the same path as the built-in
+ * ones. It has no account; its destination is what the plugin declares.
+ */
+internal class ReadingAssistantProvider(private val extension: Extension<ReadingAssistant>, facts: AssistantFacts) : IntelligenceProvider {
+    override val declaration = ProviderDeclaration(
+        id = "plugin-${facts.id}".take(40),
+        label = facts.id.take(40),
+        execution = Execution.IN_PROCESS,
+        destination = facts.destination,
+        recipient = if (facts.destination == Destination.LOCAL) "local" else "plugin",
+        payer = if (facts.destination == Destination.LOCAL) "local" else "plugin",
+        account = AccountModel.NONE,
+        tasks = listOf(TaskCapability("study_prompt"), TaskCapability("chapter_summary")),
+        disclosure = Disclosure(
+            cost = "Set by the plugin's own service.",
+            dataHandling = if (facts.destination == Destination.LOCAL) "Passages stay on your server."
+                else "Passages go to the service the plugin uses.",
+            licensing = "Under the plugin's own terms.",
+        ),
+    )
+
+    override suspend fun run(request: TaskRequest): TaskResult {
+        if (request.passages.size != 1 || request.model != null) throw ProviderFailure(ProviderProblem.UNSUPPORTED)
+        val passage = Passage(request.locator.orEmpty(), request.passages.single())
+        val draft = try {
+            extension.use { assistant ->
+                when (request.task) {
+                    "study_prompt" -> assistant.studyQuestion(passage).let { Draft.Question(it.question, it.quote) }
+                    "chapter_summary" -> assistant.chapterSummary(passage, request.language).let { Draft.Summary(it.summary, it.quote) }
+                    else -> throw ProviderFailure(ProviderProblem.UNSUPPORTED)
+                }
+            }
+        } catch (failure: ProviderFailure) {
+            throw failure
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: PluginUnavailable) {
+            throw ProviderFailure(ProviderProblem.UNAVAILABLE, ContractTasks.PLUGIN_GONE)
+        } catch (failed: ReaderFailure) {
+            throw failed
+        } catch (_: Exception) {
+            throw ProviderFailure(ProviderProblem.FAILED)
+        }
+        return TaskResult(draft)
+    }
+}
 
 /**
  * Presents a plugin's [ReadingAssistant] as one of the server's reading providers. Plugin
@@ -29,15 +85,7 @@ internal class PluginReadingProvider(private val extension: Extension<ReadingAss
     override val model = assistant.model
     override val profile = "plugin:${extension.pluginId}:${assistant.id}:${assistant.model}"
 
-    private suspend fun <R> call(failure: String, block: suspend (ReadingAssistant) -> R): R = try {
-        extension.use(block)
-    } catch (_: PluginUnavailable) {
-        throw ReaderFailure("provider_not_found")
-    } catch (failed: ReaderFailure) {
-        throw failed
-    } catch (_: Exception) {
-        throw ReaderFailure(failure)
-    }
+    val provider = ReadingAssistantProvider(extension, assistant)
 
     override suspend fun probe(): ProviderDescriptor {
         val ready = try { extension.use { it.ready() } } catch (_: Exception) { false }
@@ -48,15 +96,11 @@ internal class PluginReadingProvider(private val extension: Extension<ReadingAss
         )
     }
 
-    override suspend fun studyPrompt(href: String, source: String): StudyPrompt {
-        val output = call("ungrounded_study_prompt") { it.studyQuestion(Passage(href, source)) }
-        return validateQuestion(href, source, ProviderQuestion(output.question, output.quote))
-    }
+    override suspend fun studyPrompt(href: String, source: String): StudyPrompt =
+        ContractTasks.studyPrompt(href, source, "provider_unavailable", provider::run)
 
-    override suspend fun chapterSummary(href: String, source: String, language: String): ChapterSummaryOutput {
-        val output = call("ungrounded_enrichment") { it.chapterSummary(Passage(href, source), language) }
-        return validateSummary(href, source, ProviderSummaryPayload(output.summary, output.quote))
-    }
+    override suspend fun chapterSummary(href: String, source: String, language: String): ChapterSummaryOutput =
+        ContractTasks.chapterSummary(href, source, language, "provider_unavailable", provider::run)
 }
 
 internal data class AssistantFacts(val id: String, val model: String, val destination: Destination)

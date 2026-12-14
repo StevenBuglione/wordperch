@@ -1057,6 +1057,14 @@ internal fun jobReason(reason: String?): String = when (reason) {
     else -> "Stopped: ${reason.replace('_', ' ')}"
 }
 
+/** Why the server's own model can't take work, in one sentence. */
+internal fun localModelProblem(reason: String?): String = when (reason) {
+    null -> "Your server's AI model isn't ready."
+    "local_provider_unreachable" -> "Ollama isn't answering on your server. Start it, then refresh."
+    "local_provider_model_missing" -> "Ollama is running, but it doesn't have the pinned model."
+    else -> "Your server's AI model isn't ready: ${jobReason(reason).lowercase()}"
+}
+
 /** A job's progress, in words, for the table. */
 internal fun jobProgress(state: String, done: Int, total: Int, reason: String?): String = when (state) {
     "queued" -> "Waiting"
@@ -1136,7 +1144,7 @@ private fun PrepareBooks(model: AppModel, onStarted: () -> Unit) {
     val allowed = status.value
     if (allowed == null) { Pending(status.problem, status.reload); return }
     if (!allowed.enabled || !allowed.ready) {
-        WpText("Your server's AI model isn't ready${allowed.reason?.let { ": ${jobReason(it).lowercase()}" } ?: "."}", 15f, c.text3)
+        WpText(localModelProblem(allowed.reason), 15f, c.text3)
         return
     }
     val query = rememberTextFieldState()

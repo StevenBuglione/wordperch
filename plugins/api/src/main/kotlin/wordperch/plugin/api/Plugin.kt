@@ -8,8 +8,11 @@ import kotlin.time.Duration
  */
 object PluginApi {
     const val MAJOR: Int = 1
-    /** 1: the AI provider and library provider ([wordperch.plugin.api.library.LibraryProvider]) contracts. */
-    const val MINOR: Int = 1
+    /**
+     * 1: the AI provider and library provider ([wordperch.plugin.api.library.LibraryProvider]) contracts.
+     * 2: [TaskRequest.locator], so a provider can name where its passages come from.
+     */
+    const val MINOR: Int = 2
 }
 
 /**

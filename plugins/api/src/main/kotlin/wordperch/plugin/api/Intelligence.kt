@@ -231,6 +231,8 @@ class TaskRequest(
     val language: String = "en",
     /** The provider's model id core resolved, or null for the provider's qualified default. */
     val model: String? = null,
+    /** Core's reference for where the passages come from, such as a chapter's href. Never a title or more text. */
+    val locator: String? = null,
 ) {
     init { require(passages.isNotEmpty()) }
     override fun toString() = "TaskRequest($task)"

@@ -1,6 +1,11 @@
 package wordperch.server.providers
 
 import kotlinx.serialization.Serializable
+import wordperch.plugin.api.Draft
+import wordperch.plugin.api.ProviderFailure
+import wordperch.plugin.api.ProviderProblem
+import wordperch.plugin.api.TaskRequest
+import wordperch.plugin.api.TaskResult
 import wordperch.server.library.ReaderFailure
 
 @Serializable internal data class ProviderDescriptor(
@@ -86,4 +91,43 @@ internal fun validateSummary(href: String, source: String, output: ProviderSumma
         !wordperch.reader.validOffsets(source, start, start + quote.length)
     ) throw ReaderFailure("ungrounded_enrichment")
     return ChapterSummaryOutput(summary, quote, href, start, start + quote.length)
+}
+
+/**
+ * Core's one path for the tasks every registered reading provider serves (#169): the built-in Ollama provider and the
+ * [wordperch.plugin.api.ReadingAssistant] shim both draft through [wordperch.plugin.api.IntelligenceProvider.run], and
+ * core alone checks the quote and its offsets. [unavailable] names the provider's own "cannot run now" failure.
+ */
+internal object ContractTasks {
+    const val HOUSEHOLD = "household"
+    /** A [ProviderFailure] detail: the plugin behind a shim stopped. */
+    const val PLUGIN_GONE = "plugin_gone"
+    /** A [ProviderFailure] detail: the provider is already running a task. */
+    const val BUSY = "busy"
+
+    suspend fun studyPrompt(href: String, source: String, unavailable: String, run: suspend (TaskRequest) -> TaskResult): StudyPrompt {
+        val draft = draft("ungrounded_study_prompt", unavailable) { run(TaskRequest(HOUSEHOLD, "study_prompt", listOf(source), locator = href)) }
+        val question = draft as? Draft.Question ?: throw ReaderFailure("ungrounded_study_prompt")
+        return validateQuestion(href, source, ProviderQuestion(question.question, question.quote))
+    }
+
+    suspend fun chapterSummary(href: String, source: String, language: String, unavailable: String,
+                               run: suspend (TaskRequest) -> TaskResult): ChapterSummaryOutput {
+        val draft = draft("ungrounded_enrichment", unavailable) {
+            run(TaskRequest(HOUSEHOLD, "chapter_summary", listOf(source), language, locator = href))
+        }
+        val summary = draft as? Draft.Summary ?: throw ReaderFailure("ungrounded_enrichment")
+        return validateSummary(href, source, ProviderSummaryPayload(summary.summary, summary.quote))
+    }
+
+    private suspend fun draft(ungrounded: String, unavailable: String, run: suspend () -> TaskResult): Draft = try {
+        run().draft
+    } catch (failure: ProviderFailure) {
+        throw ReaderFailure(when {
+            failure.problem == ProviderProblem.FAILED -> ungrounded
+            failure.detail == PLUGIN_GONE -> "provider_not_found"
+            failure.detail == BUSY -> "local_provider_busy"
+            else -> unavailable
+        })
+    }
 }
