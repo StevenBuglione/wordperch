@@ -65,6 +65,11 @@ kotlin {
             implementation(libs.ktor.client.mock)
             implementation(libs.kotlinx.coroutines.test)
         }
+        // Drives real composition for behaviour a screen promises, such as the chat letting go of the keyboard (#211).
+        named("desktopTest").dependencies {
+            implementation(libs.compose.ui.test)
+            implementation(compose.desktop.currentOs)
+        }
     }
 }
 
@@ -72,6 +77,8 @@ kotlin {
 tasks.withType<Test>().configureEach { systemProperty("java.awt.headless", "true") }
 // DeviceBundleTest (#105) reads the store builds' build files and sources, so a change to any of them reruns it.
 tasks.named<Test>("desktopTest") {
+    // The composition tests draw off screen, so they run on machines with no display, the main gate included.
+    systemProperty("java.awt.headless", "true")
     val root = rootProject.layout.projectDirectory
     inputs.files(root.file("gradle/libs.versions.toml"), fileTree(root) { include("apps/android/**/*.kts", "ui/**/build.gradle.kts", "shared/**/build.gradle.kts") ; exclude("**/build/**") })
         .withPropertyName("storeBuildFiles").withPathSensitivity(PathSensitivity.RELATIVE)

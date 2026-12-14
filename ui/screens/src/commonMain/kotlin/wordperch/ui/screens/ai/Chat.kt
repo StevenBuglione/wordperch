@@ -17,6 +17,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -138,9 +145,13 @@ internal fun ChatConversation(
         if (bookChip && book != null && title != null) add(AiContext("book", bookScope(title, upTo, tv), book, upTo))
         if (messages.isEmpty() && selection != null) add(selection)
     }
+    // The keyboard goes as ChatGPT's and Messages' does (#211): on Send, and on any touch in the conversation, so the
+    // answer has the whole screen.
+    val dismiss = rememberKeyboardDismissal()
     fun send(text: String) {
         val q = text.trim()
         if (q.length < 2 || live != null) return
+        dismiss()
         freeFirst(choice) { scope.launch {
             try {
                 val id = threadId ?: chats.create(mode, start.book, start.bookTitle, choice).id.also { threadId = it; onThread(it) }
@@ -164,7 +175,7 @@ internal fun ChatConversation(
         else if (header) ChatHeader(model, title, expanded)
         val list = rememberLazyListState()
         LaunchedEffect(messages.size, live) { if (messages.isNotEmpty()) list.animateScrollToItem(messages.size + 1) }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list,
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag(CONVERSATION_TAG).dismissesKeyboard(dismiss), state = list,
             horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (tv) 0.dp else 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(if (tv) 28.dp else 18.dp)) {
@@ -209,6 +220,28 @@ internal fun ChatConversation(
     if (connecting) ProviderPicker(model) { connecting = false }
     afterNotice?.let { then ->
         FreeModelNotice(model, onAccepted = { afterNotice = null; then() }, onCancel = { afterNotice = null })
+    }
+}
+
+internal const val CONVERSATION_TAG = "chat-conversation"
+internal const val COMPOSER_TAG = "chat-composer"
+
+/** Hides the keyboard and lets go of the field, so a phone's conversation reclaims the screen at once. */
+@Composable
+internal fun rememberKeyboardDismissal(): () -> Unit {
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    return remember(focus, keyboard) { { keyboard?.hide(); focus.clearFocus(force = true) } }
+}
+
+/**
+ * Any touch in the conversation, a tap or the start of a scroll, puts the keyboard away, as Messages and ChatGPT do. It
+ * only watches: the touch still scrolls, and a tap still reaches what it lands on.
+ */
+internal fun Modifier.dismissesKeyboard(dismiss: () -> Unit): Modifier = pointerInput(dismiss) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+        dismiss()
     }
 }
 
@@ -439,7 +472,10 @@ private fun Composer(
         }
         Box(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) {
             if (field.text.isEmpty()) WpText(placeholder, 17f, c.text3, maxLines = 1)
-            BasicTextField(field, Modifier.fillMaxWidth().semantics { contentDescription = placeholder },
+            val dismiss = rememberKeyboardDismissal()
+            BasicTextField(field, Modifier.fillMaxWidth().testTag(COMPOSER_TAG).semantics { contentDescription = placeholder }
+                // Escape leaves the field, as on any web page.
+                .onPreviewKeyEvent { e -> if (e.key == androidx.compose.ui.input.key.Key.Escape && e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) { dismiss(); true } else false },
                 textStyle = TextStyle(color = c.text1, fontSize = 17.sp, fontFamily = wp.ui),
                 cursorBrush = SolidColor(c.text1), lineLimits = TextFieldLineLimits.MultiLine(1, 6),
                 onKeyboardAction = { submit() })

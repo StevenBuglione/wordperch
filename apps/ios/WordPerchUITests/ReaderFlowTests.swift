@@ -220,6 +220,38 @@ final class ReaderFlowTests: XCTestCase {
     }
 
     /// Turning the iPhone sideways turns WordPerch with it, and the reader's Orientation setting can hold it upright.
+    /// The chat puts the keyboard away as Messages does (#211): a drag through the conversation, a tap outside the
+    /// composer and Send each hide it, so the answer has the screen.
+    func testChatKeyboard() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let value = env["WP_STUDY_PORT"], let port = UInt16(value), port > 1023 else {
+            throw XCTSkip("Run tests/integration/apple_study.py on a disposable simulator.")
+        }
+        try openStudy(port)
+        need(button("Chats"), "chats-tab", timeout: 20)
+        button("Chats").tap()
+        need(button("New chat"), "new-chat")
+        button("New chat").tap()
+        let composer = field()
+        need(composer, "composer")
+        let keyboard = app.keyboards.firstMatch
+        func hidden(_ step: String) {
+            XCTAssertTrue(keyboard.waitForNonExistence(timeout: 4), "\(step) puts the keyboard away")
+            keep("keyboard-after-" + step)
+        }
+        type("Why does Mara keep the key?", into: composer)
+        keep("keyboard-up")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)))
+        hidden("drag")
+        type("", into: composer)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
+        hidden("tap")
+        type("", into: composer)
+        button("Send").tap()
+        hidden("send")
+    }
+
     func testTurnsSideways() throws {
         guard let value = ProcessInfo.processInfo.environment["WP_STUDY_PORT"], let port = UInt16(value), port > 1023 else {
             throw XCTSkip("Run tests/integration/apple_study.py --test testTurnsSideways on a disposable simulator.")

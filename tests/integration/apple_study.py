@@ -18,6 +18,7 @@ PASSED = {
     "testSavedStudy": "Passed native study recovery with the original quiz, citations and usage",
     "testTurnsSideways": "Passed turning sideways on Home and in the reader, and holding the reader upright",
     "testFocusLongWords": "Passed Focus keeping long words whole at 38% and splitting only one that can't fit",
+    "testChatKeyboard": "Passed the chat putting the keyboard away on a drag, a tap outside the composer and Send",
 }
 # Each long word opens its own paragraph, so Focus's "Ahead a sentence" reaches the next one (#181).
 LONG_WORDS = (
