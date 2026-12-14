@@ -208,7 +208,7 @@ private val shots = listOf(
     Shot("note-options", clicks = listOf("Note options")) { it.tab("notebook") },
     Shot("personalize") { it.tour = "settings:Personalize" },
     Shot("settings-about", scrollTo = "Connected to") { it.tour = "settings:About" },
-    Shot("book") { it.open(Route.Book("75", "Dune")) },
+    Shot("book") { it.open(Route.Book("75", "The River Gate")) },
     Shot("book-confirm", clicks = listOf("Start over")) { it.tour = "book:75:menu" },
     Shot("book-report", clicks = listOf("Report a problem with this book")) { it.tour = "book:75:menu" },
     Shot("ask-return", clicks = listOf("Ask")) { it.tour = "reader:75:controls" },
@@ -270,7 +270,7 @@ private val shots = listOf(
     Shot("reader-manga-end") { it.open(Route.Reader("75", "Lantern Alley #1")) },
     // The next issue the library has is #4 (#136): the end of the issue says #2 and #3 aren't there.
     Shot("reader-comic-end-gap") { it.open(Route.Reader("75", "Sky Harbor #1")) },
-    Shot("book-details", clicks = listOf("Details")) { it.open(Route.Book("75", "Dune")) },
+    Shot("book-details", clicks = listOf("Details")) { it.open(Route.Book("75", "The River Gate")) },
     Shot("connector", clicks = listOf("Try the connector", "Link a computer")) { it.tour = "settings:Intelligence" },
     Shot("plan-ready", clicks = listOf("Personal connections")) { it.tour = "settings:Intelligence" },
     Shot("plan-choices", clicks = listOf("Personal connections", "Model")) { it.tour = "settings:Intelligence" },
@@ -301,8 +301,8 @@ private val shots = listOf(
     Shot("reading-apps", clicks = listOf("Reading apps")) { it.tour = "settings:Library and server" },
     // Books kept for reading without the server (#93): Details' Keep on this device off and on, the offline mark on
     // covers, Settings' downloads, Home while the library is down, and the owner's cap in server admin.
-    Shot("offline-details", clicks = listOf("Details")) { it.open(Route.Book("75", "Dune")) },
-    Shot("offline-kept", clicks = listOf("Details")) { it.open(Route.Book("75", "Dune")) },
+    Shot("offline-details", clicks = listOf("Details")) { it.open(Route.Book("75", "The River Gate")) },
+    Shot("offline-kept", clicks = listOf("Details")) { it.open(Route.Book("75", "The River Gate")) },
     Shot("offline-covers") { it.tab("library") },
     Shot("offline-library-down"),
     // A comic kept on this device opens while the server can't give it: pages, place and next issue from the device (#125).
@@ -311,7 +311,7 @@ private val shots = listOf(
     Shot("admin-offline-copies") { it.reset(wordperch.ui.screens.Route.Admin("settings")) },
     // Lending a book to another reader in the household (#100): a borrowed book, the lender's Lend page, the
     // borrower's Renew and Give back, and the owner's switch.
-    Shot("book-borrowed") { it.open(Route.Book("75", "Dune")) },
+    Shot("book-borrowed") { it.open(Route.Book("75", "The River Gate")) },
     Shot("book-borrowed-menu", clicks = listOf("Borrowed from Sam")) { it.tour = "book:75:menu" },
     Shot("book-lend", clicks = listOf("Lend")) { it.tour = "book:75:menu" },
     Shot("admin-lending") { it.reset(wordperch.ui.screens.Route.Admin("settings")) },
@@ -326,8 +326,8 @@ private val shots = listOf(
     // and its row in the reader's More menu, opened as a sheet.
     Shot("plugin-ui-settings", clicks = listOf("Study style")) { it.tour = "settings:Library and server" },
     Shot("plugin-ui-settings-changed", clicks = listOf("Study style", "Chapter summaries", "Searching")) { it.tour = "settings:Library and server" },
-    Shot("plugin-ui-book", clicks = listOf("Details")) { it.open(Route.Book("75", "Dune")) },
-    Shot("plugin-ui-book-tv", clicks = listOf("Study this book")) { it.open(Route.Book("75", "Dune")) },
+    Shot("plugin-ui-book", clicks = listOf("Details")) { it.open(Route.Book("75", "The River Gate")) },
+    Shot("plugin-ui-book-tv", clicks = listOf("Study this book")) { it.open(Route.Book("75", "The River Gate")) },
     Shot("plugin-ui-reader", tap = 0.5f to 0.45f, clicks = listOf("More", "Review later")) { it.tour = "reader:75:page" },
     Shot("account-empty", clicks = listOf("Delete my profile")) { it.tour = "settings:Account" },
     Shot("account-chatgpt", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
@@ -474,7 +474,7 @@ private val shots = listOf(
     // Your reading (#140): the statistics and goals (read-only on TV), the year's figures, and one book's dates.
     Shot("reading-stats") { it.tour = "settings:Your reading" },
     Shot("reading-stats-year", clicks = listOf("This year"), scrollTo = "Books") { it.tour = "settings:Your reading" },
-    Shot("reading-stats-book", clicks = listOf("The River Gate", "Change")) { it.tour = "settings:Your reading" },
+    Shot("reading-stats-book", clicks = listOf("The Mill at Dusk", "Change")) { it.tour = "settings:Your reading" },
     // A reader's own fonts and the page's fine layout (#144).
     Shot("fonts", clicks = listOf("Your fonts")) { it.tour = "settings:Reading" },
     Shot("fonts-family", clicks = listOf("Your fonts", "Harbor Display")) { it.tour = "settings:Reading" },
@@ -779,7 +779,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
                 wordperch.client.SavedEntry(id, title, author, "ed-$id", bytes, 1765700000, placeUnsent = unsent, automatic = automatic)
             it.put("saved.placesListed", "1")
             it.put("saved.books", kotlinx.serialization.json.Json.encodeToString(listOf(
-                kept("75", "Dune", "Frank Herbert", 2_400_000),
+                kept("75", "The River Gate", "Wren Halloway", 2_400_000),
                 kept("3174", "Piranesi", "Susanna Clarke", 860_000, unsent = true),
                 kept("3062", "Station Eleven", "Emily St. John Mandel", 1_300_000),
                 kept("2084", "Red Rising", "Pierce Brown", 210_000, automatic = true))))
@@ -1143,7 +1143,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         // Single-pane Notes needs a selection first, including on portrait tablets. Settings' "Explain" is a feature row, not a note action.
         if ("Explain" in shot.clicks && !shot.key.startsWith("model-") && onAllNodes(hasTextL("Explain")).fetchSemanticsNodes().isEmpty()) {
             val title = if (shot.key.startsWith("highlight-plan-")) "Who has the iron key?"
-                else "Why does Paul trust Duncan without testing him?"
+                else "Why does Jory trust Mara without asking about the key?"
             onAllNodes(hasTextL(title)).onFirst().performClick()
             mainClock.advanceTimeBy(800)
             waitForIdle()
@@ -1650,7 +1650,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         }
         if (shot.key in setOf("saved-study", "saved-passage")) {
             val original = shot.key == "saved-passage"
-            val title = hasTextL(if (original) "Why does Paul trust Duncan without testing him?"
+            val title = hasTextL(if (original) "Why does Jory trust Mara without asking about the key?"
                 else "The sound tells Paul someone has entered.")
             val heading = androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
             onAllNodes(title and heading).onFirst().assertIsDisplayed()
@@ -2683,7 +2683,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             runCatching { onRoot().performTouchInput { swipe(center, center.copy(y = center.y - height / 3f), 400) } }
             repeat(4) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(250); waitForIdle() }
             sceneCheck(present("From Sam until Jan 13")) { "$name: the Borrowed row says whose books they are and until when" }
-            sceneCheck(present("Dune")) { "$name: the Borrowed row holds the lent book" }
+            sceneCheck(present("The River Gate")) { "$name: the Borrowed row holds the lent book" }
             ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name-row.png"))
         }
         if (shot.key.startsWith("home-curated")) {
@@ -3062,7 +3062,7 @@ private fun KitSheet() {
         WpSegmented(listOf("Publication", "Chronological", "Author"), 0, {})
         WpField(rememberTextFieldState(), "Search 412 series", Modifier.width(if (wp.isTv) 880.dp else 362.dp))
         Column(Modifier.width(if (wp.isTv) 880.dp else 362.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            WpListRow("Dune", "Frank Herbert, Chapter 7", {}, selected = true, cover = {})
+            WpListRow("The River Gate", "Wren Halloway, Chapter 7", {}, selected = true, cover = {})
             WpListRow("Middlemarch", "George Eliot, Chapter 2", {}, cover = {})
             WpSkeleton()
             WpSettingsRow("Text size", SettingTrailing.Chevron("Medium"), description = "Applies to every book", onClick = {})
@@ -3070,7 +3070,7 @@ private fun KitSheet() {
             WpProgress(0.38f, "Chapter 7, about 8 hours left")
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            WpCover("Dune")
+            WpCover("The River Gate")
             WpCover("Middlemarch", size = CoverSize.HERO)
             WpCard(Modifier.width(if (wp.isTv) 400.dp else 220.dp), label = "2 minute recap") {
                 WpText("Chapter 6 in three moments.", wp.sizes.typeBodySize, wp.colors.text1, book = true)
@@ -3202,7 +3202,7 @@ private fun androidx.compose.ui.test.ComposeUiTest.talkScene(key: String, name: 
     settle(800)
     sceneCheck(voice.opened == 1 && "listen" !in voice.log && !voice.hearing && !voice.audible) { "$name: Talk must only connect: ${voice.log}" }
     val audio = if (model.isTv) "TV speakers" else "This device's speaker"
-    for (label in listOf("Scope: This book only", "Account: Sample account", "Audio: $audio", "Spoken answers", "Text only", "End conversation"))
+    for (label in listOf("Scope: This book only", "Account: Claude · your plan", "Audio: $audio", "Spoken answers", "Text only", "End conversation"))
         node(label).assertIsDisplayed()
     // The status is a live region, so a screen reader announces each change.
     val status = onAllNodes(hasTextL("Ready. Choose Speak to ask about this passage.")).onFirst().assertIsDisplayed()
@@ -3262,7 +3262,7 @@ private fun androidx.compose.ui.test.ComposeUiTest.talkScene(key: String, name: 
             press("Speak")
             settle(2_000)
             sceneCheck(voice.audible)
-            runOnUiThread { model.open(wordperch.ui.screens.Route.Book("75", "Dune")) }
+            runOnUiThread { model.open(wordperch.ui.screens.Route.Book("75", "The River Gate")) }
             settle(1_000)
             sceneCheck(voice.log.last() == "close" && !voice.audible && !voice.hearing) { "$name kept the session after leaving: ${voice.log}" }
             sceneCheck(onAllNodes(hasLabel("End conversation")).fetchSemanticsNodes().isEmpty())
@@ -3491,7 +3491,7 @@ private fun androidx.compose.ui.test.ComposeUiTest.tabScene(key: String, name: S
         val down = offset(page())
         sceneCheck(down > 0f) { "$name: Home should scroll for this check" }
         // A book opened from Home, then Home again: back to its root, still where it was scrolled.
-        runOnUiThread { model.open(Route.Book("75", "Dune")) }
+        runOnUiThread { model.open(Route.Book("75", "The River Gate")) }
         settle()
         runOnUiThread { model.tab("home") }
         settle()
@@ -3510,7 +3510,7 @@ private fun androidx.compose.ui.test.ComposeUiTest.tabScene(key: String, name: S
     scroll(page(), 0f, 500f)
     val down = offset(page())
     sceneCheck(down > 0f) { "$name: Library should scroll for this check" }
-    val book = Route.Book("75", "Dune")
+    val book = Route.Book("75", "The River Gate")
     runOnUiThread { model.open(book) }
     settle()
     runOnUiThread { model.tab("notebook") }

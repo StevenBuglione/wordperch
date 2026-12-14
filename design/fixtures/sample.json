@@ -7,7 +7,7 @@
   "libraryCount": 4881,
   "current": "75",
   "passage": {
-    "text": "“I must not fear. Fear is the mind-killer.”",
+    "text": "“Keep the lantern lit until I come back,” Mara said.",
     "chapter": 7
   },
   "catchUp": [
@@ -19,7 +19,7 @@
     {
       "kind": "cast",
       "title": "Who's who",
-      "body": "Paul, Jessica, Leto, Duncan and five others you've met."
+      "body": "Mara, Jory, the ferryman and five others you've met."
     },
     {
       "kind": "quiz",
@@ -35,12 +35,12 @@
   "books": [
     {
       "id": "75",
-      "title": "Dune",
-      "author": "Frank Herbert",
-      "series": "Dune Chronicles",
+      "title": "The River Gate",
+      "author": "Wren Halloway",
+      "series": "The Riverlands",
       "seriesIndex": 1,
-      "genre": "Science fiction",
-      "year": 1965,
+      "genre": "Fiction",
+      "year": 2025,
       "chapters": 48,
       "minutes": 840,
       "primary": "#C79172",
@@ -51,7 +51,7 @@
       "notes": 38,
       "people": 9,
       "lastDevice": "your phone yesterday",
-      "summary": "Paul Atreides travels with his family to Arrakis, a desert planet that is the only source of the spice melange. A great house's fall, a people of the deep desert and a destiny Paul never asked for await."
+      "summary": "Mara leaves the old iron key with Jory by the river, and the town below the mill starts asking what it opens."
     },
     {
       "id": "2084",
@@ -180,60 +180,60 @@
     }
   ],
   "readerText": [
-    "Behind him the door opened. Duncan Idaho came in still dusty from the road, and for a moment the room smelled of sand and something sweeter underneath it.",
-    "“You've grown,” Duncan said. “Or the house has shrunk.” Paul laughed, and it was the first time he had laughed since they landed.",
-    "They talked about the Fremen, about the water discipline of the deep desert, and about a word Duncan had heard in the market that no one would explain to him.",
-    "When Duncan left, Paul stayed at the window a long time. The light went from white to copper, and the ships below looked smaller than they had."
+    "Behind him the door opened. Mara came in still wet from the river, and for a moment the room smelled of reeds and rain and something sweeter underneath it.",
+    "“You kept the lantern lit,” Mara said. “Or the night was shorter than I thought.” Jory laughed, and it was the first time he had laughed since the gate was shut.",
+    "They talked about the ferrymen, about the old rule of the river crossing, and about the iron key Mara had carried from the mill and would not explain to him.",
+    "When Mara left, Jory stayed at the window a long time. The light went from white to copper, and the boats below looked smaller than they had."
   ],
   "notes": [
     {
       "id": "n3",
-      "title": "Why does Paul trust Duncan without testing him?",
-      "bookTitle": "Dune",
+      "title": "Why does Jory trust Mara without asking about the key?",
+      "bookTitle": "The River Gate",
       "chapter": "Chapter 7",
-      "body": "Why does Paul trust Duncan without testing him?"
+      "body": "Why does Jory trust Mara without asking about the key?"
     },
     {
       "id": "n4",
-      "title": "What is the gom jabbar actually for?",
-      "bookTitle": "Dune",
+      "title": "What does the iron key actually open?",
+      "bookTitle": "The River Gate",
       "chapter": "Chapter 1",
-      "body": "What is the gom jabbar actually for?"
+      "body": "What does the iron key actually open?"
     },
     {
       "id": "n5",
-      "title": "Who is the traitor inside the Atreides household?",
-      "bookTitle": "Dune",
+      "title": "Who told the ferryman about the mill?",
+      "bookTitle": "The River Gate",
       "chapter": "Chapter 3",
-      "body": "Who is the traitor inside the Atreides household?"
+      "body": "Who told the ferryman about the mill?"
     },
     {
       "id": "n6",
-      "title": "Why does the spice only exist on Arrakis?",
-      "bookTitle": "Dune",
+      "title": "Why is the gate only shut at night?",
+      "bookTitle": "The River Gate",
       "chapter": "Chapter 4",
-      "body": "Why does the spice only exist on Arrakis?"
+      "body": "Why is the gate only shut at night?"
     },
     {
       "id": "n1",
-      "title": "Duncan",
-      "bookTitle": "Dune",
+      "title": "Mara",
+      "bookTitle": "The River Gate",
       "chapter": "Chapter 4",
-      "body": "Duncan feels like the one adult Paul trusts without testing."
+      "body": "Mara feels like the one person Jory trusts without asking."
     },
     {
       "id": "n2",
-      "title": "Fremen",
-      "bookTitle": "Dune",
+      "title": "Ferrymen",
+      "bookTitle": "The River Gate",
       "chapter": "Chapter 6",
-      "body": "Duncan returns with word of the Fremen. Watch him."
+      "body": "Mara comes back with word from the ferrymen. Watch her."
     },
     {
       "id": "n7",
-      "title": "Fear",
-      "bookTitle": "Dune",
+      "title": "Lantern",
+      "bookTitle": "The River Gate",
       "chapter": "Chapter 1",
-      "body": "“I must not fear. Fear is the mind-killer.”"
+      "body": "“Keep the lantern lit until I come back.”"
     },
     {
       "id": "n8",

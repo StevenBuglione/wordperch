@@ -156,7 +156,7 @@ class FakeServer(
     /** #31: "hold" never answers Ask, "busy" refuses it because the model is busy, "xray-hold" never answers Describe. */
     private val askFixture: String? = null,
     /**
-     * A lending scene (#100): "book-borrowed…" has Dune lent to the reader by Sam; "book-lend" lets the reader lend it to
+     * A lending scene (#100): "book-borrowed…" has The River Gate lent to the reader by Sam; "book-lend" lets the reader lend it to
      * Sam or Robin; "admin-lending" is the owner's switch. All synthetic.
      */
     private val loanFixture: String? = null,
@@ -404,8 +404,8 @@ class FakeServer(
             year = period(yearStart).let { it.copy(booksFinished = it.booksFinished + 9) },
             streak = wordperch.reader.readingStreak(days.map { it.day }, today), wordsPerMinute = 238, days = days,
             books = listOf(
-                book("75", "Dune", today - 30, emptyList(), 412, null, today),
-                book("b1", "The River Gate", today - 64, listOf(today - 41, today - 9), 980, "loved", today - 9),
+                book("75", "The River Gate", today - 30, emptyList(), 412, null, today),
+                book("b1", "The Mill at Dusk", today - 64, listOf(today - 41, today - 9), 980, "loved", today - 9),
                 book("b2", "A Lantern for Winter", today - 52, listOf(today - 44), 361, "liked", today - 44),
                 book("b3", "Salt and Iron", null, listOf(today - 400), 0, "not", today - 400),
             ),
@@ -645,7 +645,7 @@ class FakeServer(
             put("reading", JsonArray(fixture.books.filter { it.id != current.id && it.progress in 1..99 && it.id !in shelved }.map { book(it, tv) }))
             val borrowedHome = loanFixture == "home-borrowed" && q.isEmpty()
             if ((curatedHome || borrowedHome) && q.isEmpty()) put("shelves", buildJsonArray {
-                // #100: Dune, lent to the reader by Sam.
+                // #100: The River Gate, lent to the reader by Sam.
                 if (borrowedHome) add(buildJsonObject {
                     put("id", "borrowed"); put("title", "Borrowed"); put("why", "From Sam until Jan 13")
                     put("books", JsonArray(listOf(JsonObject(book(fixture.book("75"), tv) + ("loan" to borrowedLoan())))))
@@ -1092,7 +1092,7 @@ class FakeServer(
                 inboxDown -> respond("""{"code":"unavailable"}""", HttpStatusCode.ServiceUnavailable, type)
                 else -> {
                     val now = System.currentTimeMillis() / 1000
-                    ok("""{"items":[{"id":"book:75","kind":"book","title":"A new book is ready","body":"Dune","bookId":"75","at":${now - 600},"unread":true},""" +
+                    ok("""{"items":[{"id":"book:75","kind":"book","title":"A new book is ready","body":"The River Gate","bookId":"75","at":${now - 600},"unread":true},""" +
                         """{"id":"admin:1","kind":"admin","title":"From your server's admin","body":"The library moves to the new disk tonight.","at":${now - 7200},"unread":false}],"unread":1}""")
                 }
             }

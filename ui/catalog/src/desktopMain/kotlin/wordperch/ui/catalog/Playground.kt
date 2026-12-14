@@ -81,7 +81,7 @@ private val frames = listOf(
     Frame("Web", Device.WEB, 1440, 900, WindowInsets(0, 0, 0, 0)),
 )
 
-/** A screen to open, as the developer tour the apps take (`wp.tour`), against the sample library's Dune (id 75). */
+/** A screen to open, as the developer tour the apps take (`wp.tour`), against the sample library's The River Gate (id 75). */
 private class Place(val label: String, val go: (AppModel) -> Unit)
 
 // Only available in the desktop Playground. The stable reading services never receive requests.

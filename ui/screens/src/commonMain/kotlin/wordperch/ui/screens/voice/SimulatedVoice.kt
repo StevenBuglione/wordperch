@@ -10,7 +10,7 @@ import kotlinx.coroutines.launch
  * provider. Each switch rehearses one way a live session can go wrong.
  */
 data class VoiceScript(
-    val account: String = "Sample account", // i18n-ignore: a stand-in for the transport's own account name
+    val account: String = "Claude · your plan", // i18n-ignore: a stand-in for the transport's own account name
     val audioDestination: String = "This device's speaker", // i18n-ignore: a stand-in for the transport's own text
     val canHear: Boolean = true,
     /** What the synthetic listener "hears" for each listening window, in turn; the last repeats. */

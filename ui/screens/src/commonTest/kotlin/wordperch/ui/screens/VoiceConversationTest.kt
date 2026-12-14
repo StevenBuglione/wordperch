@@ -42,7 +42,7 @@ class VoiceConversationTest {
         assertFalse(r.voice.hearing)
         assertFalse(r.voice.audible)
         assertEquals("Ready. Choose Speak to ask about this passage.", r.talk.status())
-        assertEquals("Sample account", r.talk.account)
+        assertEquals("Claude · your plan", r.talk.account)
         assertEquals("This device's speaker", r.talk.audioDestination)
     }
 
