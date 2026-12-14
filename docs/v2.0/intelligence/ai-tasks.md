@@ -18,9 +18,10 @@ A task is one run that sends a reader's text, a book's text or audio to a model.
   - `queued`, while waiting for a model that answers one request at a time; the step says so.
   - `running`.
   - `done`.
-  - `stopped`.
-  - `failed`, with the reason code.
-  - `refused`, when it never ran: a limit, consent, a private book or the provider said no.
+  - `stopped`, with `stoppedBy` (`reader` or `owner`).
+  - `failed`, with the reason code and `error` {code, message}: why, in plain words.
+  - `refused`, when it never ran: a limit, consent, a private book or the provider said no. `refusal` gives `reason` (`book_private`, `quota`, `consent`, `busy` or `other`), the code and plain words that say nothing was sent, and the private book.
+- **Steps:** each step has a present-tense `label` while it runs ("Reading chapter 3") and, once done, a `doneLabel` in the past ("Read chapter 3", "Sent 6 passages to the model"), so the list collapses to what happened. A step cut short by a stop or a failure has none. `count` says how many it handled, such as the passages sent. The server writes both tenses; a client never makes them up.
 - **Provider:** the provider's #202 declaration supplies the label, the monogram and `via`.
   - The account line is `your plan`, `your account` or `your key`.
   - A free model (a `:free` id) shows as "Free · OpenRouter", with `free` set. The label comes from the server, so its wording changes in one place.
@@ -32,7 +33,7 @@ A task is one run that sends a reader's text, a book's text or audio to a model.
 
 ## Storage
 
-- **Durable:** `ai_task` (migration V82) keeps each task for 30 days after it ends. A task still running when the server stopped reads as `failed` with `server_restarted`.
+- **Durable:** `ai_task` (migrations V82 and V84, which adds `stopped_by`) keeps each task for 30 days after it ends. A task still running when the server stopped reads as `failed` with `server_restarted`.
 - **Live:** an in-memory registry, `AiTaskStore`. There is one per database, so a library switch keeps it. It holds each running task's job for Stop, and each reader's event flow.
 - **The older stores** keep their own jobs: receipts for usage and limits, job tables for scheduling, study tickets for sealing. Nothing reads what is running from them any more.
 
@@ -96,6 +97,6 @@ The paired TV has the same routes under `/api/v2/display/me/ai`, and answers Ask
 
 - **Streamed text:** only providers that stream can send `text` deltas, and none of the reading providers does yet. Talk shows steps; its spoken answer stays on its own socket.
 - **Other thread modes:** X-Ray, Recap, Study, Notes and Talk threads can be kept, and a message in one is refused with `ai_thread_mode_unsupported` (422) until those features answer in a thread. Explain answers through Ask's grounding; Explain's own lenses on a selection come later.
-- **Structured problems and step tenses:** `problem` is still the reason code, and a step has one label. The #211 shapes (refusal, stoppedBy, activeLabel and doneLabel) come next.
+- **Quota numbers:** a quota refusal doesn't carry `used` and `limit` yet.
 - **Action cards and more models:** confirm, cancel and undo for proposed actions. Each account offers the one model its route runs; several models per account need #202 discovery to list them.
 - **UI:** the indicator, the Activity view and the chat belong to #211 slices (c) to (e); they read the state above.

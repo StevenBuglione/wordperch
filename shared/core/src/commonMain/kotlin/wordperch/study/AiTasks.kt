@@ -28,6 +28,12 @@ data class AiTask(
     val finishedAt: Long? = null,
     /** The reason code when it failed or was refused: the same codes the request itself answers with. */
     val problem: String? = null,
+    /** Why it failed, in plain words ready to show. Set when it failed. */
+    val error: AiTaskError? = null,
+    /** Why it never ran, in plain words: nothing was sent. Set when it was refused. */
+    val refusal: AiRefusal? = null,
+    /** Who stopped it, when it was stopped: `reader` or `owner`. */
+    val stoppedBy: String? = null,
     /** Whether Stop can still reach it: false once it has ended, and for a run that can't be stopped part-way. */
     val cancellable: Boolean = false,
     /** The thread preset it runs in (#211): ask, explain, words, xray, recap, study, talk, or null for background work. */
@@ -64,7 +70,7 @@ enum class AiTaskKind {
 
 @Serializable
 enum class AiTaskStatus {
-    /** Waiting for its turn, as on Home Library, which answers one request at a time. */
+    /** Waiting for its turn, behind a model that answers one request at a time. */
     @SerialName("queued") QUEUED,
     @SerialName("running") RUNNING,
     @SerialName("done") DONE,
@@ -112,18 +118,42 @@ data class AiQueue(val position: Int, val reason: String, val afterTask: String?
 @Serializable
 data class AiSent(val passages: Int = 0, val notes: Int = 0, val destination: String)
 
-/** One step as it happens. [label] is plain words ready to show, such as "Reading chapter 3". */
+/** Why a task failed: the reason code and plain words, such as "OpenRouter isn't answering right now. Try again". */
+@Serializable
+data class AiTaskError(val code: String, val message: String)
+
+/**
+ * Why a task never ran; nothing was sent. [reason] is `book_private`, `quota`, `consent`, `busy` or `other`, and
+ * [message] says it in plain words. [book] is the private book; [used] and [limit] are a quota's, when known.
+ */
+@Serializable
+data class AiRefusal(
+    val reason: String,
+    val code: String,
+    val message: String,
+    val book: String? = null,
+    val used: Int? = null,
+    val limit: Int? = null,
+)
+
+/**
+ * One step as it happens. [label] is plain words ready to show while it runs, such as "Reading chapter 3"; once it is
+ * done, [doneLabel] says it in the past, such as "Read chapter 3", so the list collapses to what happened. A step cut
+ * short by a stop or a failure has no [doneLabel]. [count] is how many it handled, such as the passages sent.
+ */
 @Serializable
 data class AiStep(
     val kind: AiStepKind,
     val label: String,
     val at: Long,
     val endedAt: Long? = null,
+    val doneLabel: String? = null,
+    val count: Int? = null,
 )
 
 @Serializable
 enum class AiStepKind {
-    /** Waiting for Home Library, or another model that answers one request at a time. */
+    /** Waiting for a model that answers one request at a time. */
     @SerialName("waiting") WAITING,
     @SerialName("finding") FINDING,
     @SerialName("reading") READING,

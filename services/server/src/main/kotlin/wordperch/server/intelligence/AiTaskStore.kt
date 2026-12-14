@@ -77,16 +77,21 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
         @Volatile var stopped = false
             private set
         @Volatile internal var cancellable = true
+        /** Who asked it to stop: `reader` or `owner`. */
+        @Volatile private var stoppedBy: String? = null
 
         val id get() = task.id
 
-        /** Ends the step before and starts [kind] with [label], unless it is that step already. */
-        fun step(kind: AiStepKind, label: String) = update { current ->
+        /**
+         * Ends the step before, which then says what it did ("Read chapter 3"), and starts [kind] with [label], unless it
+         * is that step already. [count] is how many the step handles, such as the passages it sends.
+         */
+        fun step(kind: AiStepKind, label: String, count: Int? = null) = update { current ->
             val last = current.steps.lastOrNull()
             if (last != null && last.kind == kind && last.label == label && last.endedAt == null) return@update null
             val at = now()
-            val closed = current.steps.map { if (it.endedAt == null) it.copy(endedAt = at) else it }
-            current.copy(steps = (closed + AiStep(kind, label.take(120), at)).takeLast(MAX_STEPS))
+            val closed = current.steps.map { if (it.endedAt == null) done(it, at) else it }
+            current.copy(steps = (closed + AiStep(kind, label.take(120), at, count = count)).takeLast(MAX_STEPS))
         }?.also { publish(AiTaskEvent.Step(id, it.steps.last())) }
 
         /** Waiting for a model that answers one request at a time, such as Home Library. */
@@ -96,10 +101,10 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
             step(AiStepKind.WAITING, label)
         }
 
-        fun running(kind: AiStepKind = AiStepKind.WRITING, label: String = "Writing") {
+        fun running(kind: AiStepKind = AiStepKind.WRITING, label: String = "Writing", count: Int? = null) {
             if (task.status != AiTaskStatus.RUNNING && !task.status.ended)
                 update { it.copy(status = AiTaskStatus.RUNNING, queue = null) }?.let { publish(AiTaskEvent.Changed(it)) }
-            step(kind, label)
+            step(kind, label, count)
         }
 
         /** What left the server, as it leaves: every model run says how much it sent and to whom (#211). */
@@ -124,9 +129,10 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
             if (delta.isNotEmpty() && !task.status.ended) publish(AiTaskEvent.Text(id, delta))
         }
 
-        /** Stops the work. Returns false when it had already ended. */
-        fun cancel(): Boolean {
+        /** Stops the work, for [by]: `reader` or `owner`. Returns false when it had already ended. */
+        fun cancel(by: String = "reader"): Boolean {
             if (task.status.ended || !cancellable) return false
+            stoppedBy = by
             stopped = true
             job?.cancel(CancellationException(STOPPED)) ?: end(AiTaskStatus.STOPPED)
             return true
@@ -138,8 +144,10 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
             val ended = update { current ->
                 if (current.status.ended) return@update null
                 val at = now()
+                // A step cut short by a stop or a failure keeps its present-tense label: it didn't happen.
                 current.copy(status = status, problem = problem?.take(80), finishedAt = at, cancellable = false, queue = null,
-                    steps = current.steps.map { if (it.endedAt == null) it.copy(endedAt = at) else it },
+                    stoppedBy = if (status == AiTaskStatus.STOPPED) stoppedBy ?: "reader" else null,
+                    steps = current.steps.map { if (it.endedAt != null) it else if (status == AiTaskStatus.DONE) done(it, at) else it.copy(endedAt = at) },
                     retryable = status == AiTaskStatus.FAILED && problem in RETRYABLE ||
                         status == AiTaskStatus.REFUSED && problem in BUSY,
                     summary = current.sent?.let { sent -> summary(sent) })
@@ -150,7 +158,7 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
 
         @Synchronized private fun update(change: (AiTask) -> AiTask?): AiTask? {
             val next = change(task) ?: return null
-            val shown = next.copy(cancellable = !next.status.ended && cancellable)
+            val shown = AiProblems.explained(next.copy(cancellable = !next.status.ended && cancellable))
             task = shown
             write(shown)
             return shown
@@ -180,6 +188,22 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
         private val BUSY = setOf("local_provider_busy", "openrouter_free_busy")
 
         private fun count(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}s"
+
+        private val PAST = mapOf(
+            "Listening" to "Listened", "Answering" to "Answered", "Summarizing" to "Summarized", "Writing" to "Wrote",
+            "Waiting" to "Waited", "Reading" to "Read", "Finding" to "Found", "Checking" to "Checked", "Sending" to "Sent",
+            "Saving" to "Saved", "Speaking" to "Spoke", "Thinking" to "Thought", "Searching" to "Searched",
+            "Preparing" to "Prepared", "Describing" to "Described", "Looking" to "Looked",
+        )
+
+        /** A step's label once it is done: "Reading chapter 3" reads "Read chapter 3", and "Writing" "Wrote the answer". */
+        fun past(label: String): String {
+            if (label == "Writing") return "Wrote the answer"
+            val first = label.substringBefore(' ')
+            return PAST[first]?.let { it + label.removePrefix(first) } ?: label
+        }
+
+        private fun done(step: AiStep, at: Long) = step.copy(endedAt = at, doneLabel = step.doneLabel ?: past(step.label))
 
         /** The collapsed line: "Read 6 passages and 3 notes". */
         fun summary(sent: AiSent): String? {
@@ -342,7 +366,7 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
     /** Stops a background task for the owner. */
     fun cancelBackground(id: String): AiTask {
         val handle = live[id]?.takeIf { it.task.origin != AiTaskOrigin.READER } ?: throw ReaderFailure("ai_task_not_found")
-        handle.cancel()
+        handle.cancel("owner")
         return handle.task
     }
 
@@ -360,7 +384,7 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
 
     private fun write(task: AiTask) = store.transaction { db ->
         db.prepareStatement("""UPDATE ai_task SET status=?,steps=?,provider=?,finished_at=?,problem=?,book_title=?,sent=?,
-            retryable=?,summary=? WHERE id=?""").use {
+            retryable=?,summary=?,stopped_by=? WHERE id=?""").use {
             it.setString(1, task.status.wire())
             it.setString(2, json.encodeToString(steps, task.steps))
             it.setString(3, task.provider?.let { p -> json.encodeToString(AiTaskProvider.serializer(), p) })
@@ -370,14 +394,15 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
             it.setString(7, task.sent?.let { s -> json.encodeToString(AiSent.serializer(), s) })
             it.setBoolean(8, task.retryable)
             it.setString(9, task.summary)
-            it.setString(10, task.id)
+            it.setString(10, task.stoppedBy)
+            it.setString(11, task.id)
             it.executeUpdate()
         }
     }
 
     private fun read(where: String, vararg args: Any): List<AiTask> = store.dataSource.connection.use { db: Connection ->
         db.prepareStatement("""SELECT id,kind,status,origin,title,book_id,book_title,thread_id,provider,steps,started_at,
-            finished_at,problem,mode,sent,retryable,summary,message_id FROM ai_task WHERE $where ORDER BY started_at DESC,rowid DESC LIMIT 50""").use { statement ->
+            finished_at,problem,mode,sent,retryable,summary,message_id,stopped_by FROM ai_task WHERE $where ORDER BY started_at DESC,rowid DESC LIMIT 50""").use { statement ->
             args.forEachIndexed { i, arg -> statement.setObject(i + 1, arg) }
             statement.executeQuery().use { rows -> buildList { while (rows.next()) add(task(rows)) } }
         }
@@ -385,7 +410,7 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
 
     private fun task(r: ResultSet): AiTask {
         val status = AiTaskStatus.entries.first { it.wire() == r.getString(3) }
-        return AiTask(
+        return AiProblems.explained(AiTask(
             id = r.getString(1),
             kind = AiTaskKind.entries.firstOrNull { it.wire() == r.getString(2) } ?: AiTaskKind.OTHER,
             status = status,
@@ -396,8 +421,8 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
             startedAt = r.getLong(11), finishedAt = r.getObject(12)?.let { r.getLong(12) }, problem = r.getString(13),
             cancellable = !status.ended && live[r.getString(1)]?.cancellable == true,
             mode = r.getString(14), sent = r.getString(15)?.let { json.decodeFromString(AiSent.serializer(), it) },
-            retryable = r.getBoolean(16), summary = r.getString(17), message = r.getString(18),
-        )
+            retryable = r.getBoolean(16), summary = r.getString(17), message = r.getString(18), stoppedBy = r.getString(19),
+        ))
     }
 }
 

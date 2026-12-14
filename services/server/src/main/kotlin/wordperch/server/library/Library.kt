@@ -3192,7 +3192,7 @@ internal class Library(
             }
             outgoing?.let { sent ->
                 handle.sent(sent)
-                handle.running(AiStepKind.SENDING, "Sent ${if (sent.passages == 1) "1 passage" else "${sent.passages} passages"} to ${choice.model}")
+                handle.running(AiStepKind.SENDING, "Sent ${if (sent.passages == 1) "1 passage" else "${sent.passages} passages"} to ${choice.model}", sent.passages)
             }
             handle.running(AiStepKind.WRITING, "Writing")
         }
@@ -3203,7 +3203,7 @@ internal class Library(
             { request ->
                 outgoing(request)
                 // Home Library answers one request at a time: a second one says what it waits for (#211).
-                if (choice.provider!!.ollama.admission.availablePermits == 0) handle.queued("Waiting for Home Library")
+                if (choice.provider!!.ollama.admission.availablePermits == 0) handle.queued("Waiting for the model")
                 choice.provider.ollama.run(request, authorize)
             }
         } else {

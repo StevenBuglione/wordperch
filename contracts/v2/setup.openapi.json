@@ -12400,6 +12400,14 @@
           "endedAt": {
             "type": "integer",
             "format": "int64"
+          },
+          "doneLabel": {
+            "type": "string",
+            "description": "Once done, what it did in the past tense, such as \"Read chapter 3\". None for a step cut short."
+          },
+          "count": {
+            "type": "integer",
+            "description": "How many the step handled, such as the passages sent."
           }
         }
       },
@@ -12492,6 +12500,20 @@
             "type": "string",
             "description": "The reason code when failed or refused."
           },
+          "error": {
+            "$ref": "#/components/schemas/AiTaskError"
+          },
+          "refusal": {
+            "$ref": "#/components/schemas/AiRefusal"
+          },
+          "stoppedBy": {
+            "type": "string",
+            "enum": [
+              "reader",
+              "owner"
+            ],
+            "description": "Who stopped it, when it was stopped."
+          },
           "cancellable": {
             "type": "boolean",
             "default": false
@@ -12513,6 +12535,58 @@
           "summary": {
             "type": "string",
             "description": "The collapsed line once it ends, such as \"Read 6 passages\"."
+          }
+        }
+      },
+      "AiTaskError": {
+        "type": "object",
+        "description": "Why a task failed, in plain words.",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "AiRefusal": {
+        "type": "object",
+        "description": "Why a task never ran; nothing was sent.",
+        "required": [
+          "reason",
+          "code",
+          "message"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "book_private",
+              "quota",
+              "consent",
+              "busy",
+              "other"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "book": {
+            "type": "string"
+          },
+          "used": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
           }
         }
       },

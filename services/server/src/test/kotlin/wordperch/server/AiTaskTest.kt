@@ -68,19 +68,26 @@ class AiTaskTest {
         val tasks = store.aiTasks
         val id = id()
         val answer = tasks.run("one", id, AiTaskKind.ASK, "Who has the iron key?", book = "book", provider = home) { task ->
-            task.queued("Waiting for Home Library")
+            task.queued("Waiting for the model")
             assertEquals(wordperch.study.AiQueue(1, "model_busy"), task.task.queue)
             task.running()
             assertNull(task.task.queue, "running leaves the line")
-            task.sent(wordperch.study.AiSent(passages = 3, notes = 1, destination = "your server"))
+            task.sent(wordperch.study.AiSent(passages = 3, notes = 1, destination = "OpenRouter"))
+            task.running(AiStepKind.SENDING, "Sending 3 passages to the model", count = 3)
             task.running()
             "Jory"
         }
         assertEquals("Jory", answer)
         val done = tasks.list("one").recent.single()
         assertEquals(AiTaskStatus.DONE, done.status)
-        assertEquals(listOf(AiStepKind.WAITING, AiStepKind.WRITING), done.steps.map { it.kind }, "a repeated step is one step")
+        assertEquals(listOf(AiStepKind.WAITING, AiStepKind.WRITING, AiStepKind.SENDING, AiStepKind.WRITING), done.steps.map { it.kind },
+            "a repeated step is one step")
         assertTrue(done.steps.all { it.endedAt != null })
+        // Done steps say what they did, in the past, so the list collapses to what happened.
+        assertEquals(listOf("Waited for the model", "Wrote the answer", "Sent 3 passages to the model", "Wrote the answer"),
+            done.steps.map { it.doneLabel })
+        assertEquals(3, done.steps[2].count)
+        assertNull(done.error); assertNull(done.refusal); assertNull(done.stoppedBy)
         assertTrue(done.finishedAt!! >= done.startedAt)
         assertEquals(home, done.provider)
         assertEquals("Read 3 passages and 1 note", done.summary)
@@ -123,7 +130,20 @@ class AiTaskTest {
             assertEquals(status, ended.status, reason)
             assertEquals(reason, ended.problem)
             assertEquals(reason in setOf("local_provider_unavailable", "openrouter_free_busy"), ended.retryable, reason)
+            // Each says why in plain words: a refusal says nothing was sent, a failure says what to do.
+            if (status == AiTaskStatus.REFUSED) {
+                val refusal = assertNotNull(ended.refusal, reason)
+                assertEquals(reason, refusal.code)
+                assertEquals(mapOf("intelligence_limit_daily" to "quota", "intelligence_book_private" to "book_private",
+                    "openrouter_free_busy" to "busy")[reason], refusal.reason)
+                assertTrue(refusal.message.endsWith("Nothing was sent."), refusal.message)
+                assertNull(ended.error)
+            } else {
+                assertEquals(wordperch.study.AiTaskError(reason, "The model didn't answer. Nothing more was sent. Try again."), ended.error)
+                assertNull(ended.refusal)
+            }
         }
+        assertEquals("book_private", tasks.list("one").recent.mapNotNull { it.refusal }.single { it.reason == "book_private" }.reason)
     }
 
     @Test fun stopCancelsTheWorkOnTheServerAndTellsTheWaitingRequest() = scenario { scope ->
@@ -150,6 +170,8 @@ class AiTaskTest {
         val stopped = assertNotNull(tasks.get("one", id))
         assertEquals(AiTaskStatus.STOPPED, stopped.status)
         assertNull(stopped.problem)
+        assertEquals("reader", stopped.stoppedBy)
+        assertTrue(stopped.steps.none { it.doneLabel != null }, "a step cut short didn't happen: it keeps its present tense")
         assertEquals(AiTaskStatus.STOPPED, tasks.cancel("one", id).status, "stopping again changes nothing")
     }
 
@@ -217,6 +239,7 @@ class AiTaskTest {
         tasks.cancelBackground(admin.running.single().id)
         background.join()
         assertEquals(AiTaskStatus.STOPPED, tasks.admin().recent.single().status)
+        assertEquals("owner", tasks.admin().recent.single().stoppedBy)
         assertEquals("ai_task_not_found", assertFailsWith<ReaderFailure> {
             tasks.cancelBackground(tasks.list("one").running.single().id)
         }.reason)

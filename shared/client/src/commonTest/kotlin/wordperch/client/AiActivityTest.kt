@@ -42,8 +42,8 @@ class AiActivityTest {
         assertEquals(listOf("b", "a", "old"), activity.tasks.value.map { it.id }, "running first, newest first")
         assertEquals(2, activity.running.value)
 
-        activity.apply(AiTaskEvent.Step("a", AiStep(AiStepKind.WAITING, "Waiting for Home Library", 1_100)))
-        activity.apply(AiTaskEvent.Step("a", AiStep(AiStepKind.WAITING, "Waiting for Home Library", 1_150)))
+        activity.apply(AiTaskEvent.Step("a", AiStep(AiStepKind.WAITING, "Waiting for the model", 1_100)))
+        activity.apply(AiTaskEvent.Step("a", AiStep(AiStepKind.WAITING, "Waiting for the model", 1_150)))
         activity.apply(AiTaskEvent.Step("a", AiStep(AiStepKind.WRITING, "Writing", 1_200)))
         activity.apply(AiTaskEvent.Step("unknown", AiStep(AiStepKind.WRITING, "Writing", 1_200)))
         activity.apply(AiTaskEvent.Text("a", "Jory "))

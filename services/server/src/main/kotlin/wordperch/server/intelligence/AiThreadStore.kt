@@ -15,7 +15,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
-import wordperch.server.assistant.accountProblem
 import wordperch.server.install.Store
 import wordperch.server.library.ReaderFailure
 import wordperch.study.AiMessage
@@ -108,20 +107,7 @@ internal class AiThreadStore(
         }
 
         /** Plain words for a reason code, for the message that says why no answer came. */
-        fun problem(code: String): String = accountProblem(code) ?: when (code) {
-            "local_provider_busy" -> "The model is busy with another request. Try again in a moment."
-            "local_provider_unavailable", "provider_unavailable", "upstream_unavailable" ->
-                "The model didn't answer. Nothing more was sent. Try again."
-            "ai_book_private" -> "This book is kept private from AI. Nothing was sent."
-            "ai_limit_reached", "spend_limit_reached" -> "You've reached your AI limit for now. Nothing was sent."
-            "invalid_question" -> "Ask in a few words, up to 300 characters."
-            "invalid_word" -> "Pick one word or a short phrase."
-            "book_not_found" -> "That book isn't in your library any more."
-            "provider_grant_required", "provider_not_found" -> "Choose a model you've allowed in Settings, under Intelligence. Nothing was sent."
-            "server_restarted" -> "The server restarted before the answer was written. Try again."
-            "ai_answer_empty" -> "The model didn't answer this time. Try again or pick another model."
-            else -> "No answer this time. Nothing more will be sent."
-        }
+        fun problem(code: String): String = AiProblems.words(code)
 
         private val RETRYABLE = setOf("local_provider_busy", "local_provider_unavailable", "provider_unavailable",
             "upstream_unavailable", "openrouter_free_busy", "server_restarted", "server_error", "provider_outcome_unknown", "ai_answer_empty")
