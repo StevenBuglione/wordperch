@@ -104,8 +104,9 @@ internal enum class Retention {
     /** Data collection denied and zero data retention required: the only choice for a reader's text. */
     ZERO_DATA,
     /**
-     * A free endpoint that may log prompts. Only for the live lab's synthetic sentence (#17): every price must be
-     * zero, and the server never registers such a route for readers.
+     * A free endpoint that may log prompts: every price must be zero. Readers' text goes to one only through OpenCode
+     * with Free models only on, and only after the reader accepted that free models may keep and use it (#157, #207).
+     * The live lab sends it a synthetic sentence (#17).
      */
     FREE_SAMPLE,
 }
@@ -122,7 +123,7 @@ internal class RouterRoute(
 ) {
     init {
         require(MODEL.matches(model) && !model.startsWith("openrouter/", true) && !model.endsWith("latest", true)) { "model" }
-        require(TAG.matches(endpoint) || endpoint == ANY_FREE && model.endsWith(":free")) { "endpoint" }
+        require(TAG.matches(endpoint) || endpoint == ANY) { "endpoint" }
         require(ceilingUsd.signum() > 0 && ceilingUsd <= BigDecimal.ONE) { "ceiling" }
         require(retention == Retention.ZERO_DATA || model.endsWith(":free")) { "only a free variant may log prompts" }
     }
@@ -141,10 +142,11 @@ internal class RouterRoute(
 
     companion object {
         /**
-         * For a reader's own `:free` model (#157, #207), whose endpoints nobody named: the first endpoint, by tag, whose
-         * every price is zero. Each request then names that one endpoint, with no fallbacks.
+         * For a reader's own model (#157, #207), whose endpoints nobody named. A `:free` model takes the first endpoint,
+         * by tag, whose every price is zero; any other takes the cheapest for a task, then by tag. Each request then names
+         * that one endpoint, with no fallbacks.
          */
-        const val ANY_FREE = "*"
+        const val ANY = "*"
         private val MODEL = Regex("[a-zA-Z0-9][a-zA-Z0-9_.-]*/[a-zA-Z0-9][a-zA-Z0-9_.-]*(:[a-z0-9]+)?")
         private val TAG = Regex("[a-z0-9][a-z0-9_-]*(/[a-z0-9][a-z0-9_-]*){0,2}")
     }
@@ -270,6 +272,8 @@ internal class OpenRouterProvider(
     internal inner class Prepared(val request: TaskRequest, val task: RouterFormat, val key: String, internal val endpoint: Endpoint,
                                   val ceiling: BigDecimal, val packet: JsonObject) {
         val model get() = route.model
+        /** Whether this route runs only free endpoints: then the task's price ceiling is zero. */
+        val freeOnly get() = this@OpenRouterProvider.freeOnly
         override fun toString() = "Prepared(${task.name})"
 
         /** The fields every completion for this task must carry, whatever the harness sends: all but the text. */
@@ -456,8 +460,12 @@ internal class OpenRouterProvider(
         if (architecture.strings("input_modalities")?.contains("text") != true ||
             architecture.strings("output_modalities")?.contains("text") != true) return null
         val listed = (data["endpoints"] as? JsonArray)?.map { it as? JsonObject ?: return null } ?: return null
-        if (route.endpoint == RouterRoute.ANY_FREE)
-            return listed.mapNotNull { item -> item.text("tag")?.let { tag -> listing(item, tag) } }.filter { it.free }.minByOrNull { it.tag }
+        if (route.endpoint == RouterRoute.ANY) {
+            val up = listed.mapNotNull { item -> item.text("tag")?.let { tag -> listing(item, tag) } }
+            if (route.model.endsWith(":free")) return up.filter { it.free }.minByOrNull { it.tag }
+                ?: throw ProviderFailure(ProviderProblem.QUOTA, "no free endpoint is up")
+            return up.minWithOrNull(compareBy<Endpoint>({ it.prompt + it.completion }, { it.tag }))
+        }
         // A base tag can cover regional or service-tier variants. Exactly one listing may match.
         val item = listed.filter { val tag = it.text("tag"); tag == route.endpoint || tag?.startsWith("${route.endpoint}/") == true }
             .singleOrNull() ?: return null
@@ -527,7 +535,7 @@ internal class OpenRouterProvider(
             put("require_parameters", true)
             when (route.retention) {
                 Retention.ZERO_DATA -> { put("data_collection", "deny"); put("zdr", true) }
-                // Only the lab's synthetic sentence, on an endpoint whose every price is zero.
+                // An endpoint whose every price is zero: the lab's sentence, or a reader's text once they accepted.
                 Retention.FREE_SAMPLE -> put("data_collection", "allow")
             }
             // Endpoint prices are per token; routing limits are dollars per million tokens.

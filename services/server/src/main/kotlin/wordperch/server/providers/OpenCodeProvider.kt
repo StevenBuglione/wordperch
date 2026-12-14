@@ -52,7 +52,10 @@ internal class OpenCodeProvider(
     private val containers: () -> OpenCodeContainers,
     private val runs: AgentRuns? = null,
     private val seconds: Long = 180,
-    /** The route for [TaskRequest.reader]: their own free model (#207). [router] holds every reader's key either way. */
+    /**
+     * The route for [TaskRequest.reader]: their own free model, or the zero-retention one when they turned Free models
+     * only off (#207). [router] holds every reader's key either way.
+     */
     private val forReader: (reader: String) -> OpenRouterProvider = { router },
 ) : IntelligenceProvider {
     override val declaration = DECLARATION
@@ -63,7 +66,7 @@ internal class OpenCodeProvider(
     override suspend fun run(request: TaskRequest): TaskResult {
         // Every check before sending; a failure here means nothing was sent.
         val prepared = forReader(request.reader).prepare(request)
-        if (prepared.ceiling.signum() != 0) throw ProviderFailure(ProviderProblem.UNAVAILABLE, "only free models run for readers")
+        if (prepared.freeOnly && prepared.ceiling.signum() != 0) throw ProviderFailure(ProviderProblem.UNAVAILABLE, "only free models run here")
         val harness = try { containers() } catch (failure: OpenCodeFailure) {
             throw ProviderFailure(ProviderProblem.UNAVAILABLE, failure.detail)
         }
@@ -111,6 +114,9 @@ internal class OpenCodeProvider(
      */
     private fun receipt(outcome: OpenCodeOutcome): Receipt {
         fun unknown(why: String): Nothing = throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN, why)
+        // OpenRouter's rate limit refused every completion: nothing ran, so nothing was charged.
+        if (outcome.completions.isNotEmpty() && outcome.completions.all { it.status == 429L })
+            throw ProviderFailure(ProviderProblem.QUOTA, "OpenRouter is rate limiting the model")
         // A refused completion never reached OpenRouter; other refusals (a CONNECT, a catalogue) sent nothing at all.
         if (outcome.relay.any { it.decision == "deny" && it.path in OpenCodeRelay.COMPLETIONS })
             throw ProviderFailure(ProviderProblem.FAILED, "the key relay refused a completion from OpenCode")
@@ -127,6 +133,9 @@ internal class OpenCodeProvider(
     private fun failed(failure: OpenCodeFailure) = when (failure.problem) {
         OpenCodeProblem.SANDBOX, OpenCodeProblem.RELAY -> ProviderFailure(ProviderProblem.UNAVAILABLE, failure.detail)
         OpenCodeProblem.TIMEOUT -> ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN, failure.detail)
+        // Every completion OpenRouter saw it refused for its rate limit; any other completion could have run.
+        OpenCodeProblem.BUSY -> ProviderFailure(if (failure.relay.filter { it.completion }.all { it.status == 429L })
+            ProviderProblem.QUOTA else ProviderProblem.OUTCOME_UNKNOWN, failure.detail)
         // Something may have been sent before the stop: only OpenRouter's record can say.
         OpenCodeProblem.MODEL, OpenCodeProblem.TOOL, OpenCodeProblem.FAILED, OpenCodeProblem.CANCELLED ->
             ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN, failure.detail)
@@ -159,8 +168,9 @@ internal class OpenCodeProvider(
             account = AccountModel.READER_KEY,
             tasks = OpenRouterProvider.DECLARATION.tasks.map { TaskCapability(it.task) },
             disclosure = Disclosure(
-                cost = "Only free models run here: WordPerch checks that the endpoint's every price is zero before " +
-                    "sending, and refuses a key without a credit limit.",
+                cost = "With Free models only on, WordPerch checks that the endpoint's every price is zero before sending. " +
+                    "Turned off, a zero-retention endpoint answers from your own credits, within the limits you set. " +
+                    "A key without a credit limit is refused.",
                 dataHandling = "The passages go through OpenCode to OpenRouter and the one endpoint WordPerch names. " +
                     "Your key stays in your vault on this server and never enters OpenCode.",
                 licensing = "OpenRouter's terms and the model provider's terms apply to your account and its use. " +

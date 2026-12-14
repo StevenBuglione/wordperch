@@ -57,6 +57,8 @@ internal class ReaderProviders(
      * recorded or sent, such as OpenRouter's free models' terms through OpenCode (#207, #157).
      */
     private val precheck: (reader: String) -> String? = { null },
+    /** The reason [reader] is told for a failed task, from the usual `<provider id>_<problem>` one. */
+    private val explain: (reader: String, reason: String) -> String = { _, reason -> reason },
     private val now: () -> Long = { System.currentTimeMillis() / 1000 },
 ) {
     /** What the provider declared: its tasks and the plain sentences consent screens show. */
@@ -257,7 +259,7 @@ internal class ReaderProviders(
                         receipt.settle(TaskReceipt.Outcome.REFUSED)
                         settled = true
                     }
-                    throw ReaderFailure(reason(failure.problem)).apply { initCause(failure.cause ?: failure) }
+                    throw ReaderFailure(explain(reader, reason(failure.problem))).apply { initCause(failure.cause ?: failure) }
                 }
                 guarded {
                     try {

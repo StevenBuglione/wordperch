@@ -205,37 +205,45 @@ internal class AccountRoutes(
                 harness = "opencode", cost = OPENCODE_COST, dataHandling = OPENCODE_DATA)))
         }
 
-        /** Why OpenCode won't run a reader's key with Free models only off: only free models run here for now (#157). */
-        const val FREE_ONLY = "openrouter_free_only"
-
         /**
-         * Readers' OpenRouter keys through OpenCode (#157), as the owner turned them on (#207). Each task runs on the
-         * reader's own free model, or the owner's, on whichever one of its endpoints costs nothing, and only once the
-         * reader accepted how free models use their text. A reader who turned Free models only off is refused: only
-         * free models run here.
+         * Readers' OpenRouter keys through OpenCode (#157), as the owner turned them on (#207). Each task runs on one
+         * endpoint, named in every request, with no fallbacks:
+         * - Free models only on (the default): the reader's own `:free` model, or the owner's, on the first endpoint
+         *   whose every price is zero, which may keep what it's sent. Only once the reader accepted that; a busy free
+         *   model is `openrouter_free_busy`, never a paid one.
+         * - Off, as the reader chose: the same model's paid variant, zero-retention only, on its cheapest endpoint,
+         *   billed to the reader's own key within their limit for one request and the key's own credit limit.
          */
         private fun readersOpenCode(store: wordperch.server.install.Store, vault: CredentialVault,
                                     owner: wordperch.server.admin.ReaderOpenCode, base: URI?,
                                     openCode: (OpenRouterProvider, (String) -> OpenRouterProvider) -> IntelligenceProvider): AccountRoute {
             val api = base ?: URI("https://openrouter.ai/api/v1")
             val keys = VaultKeys(vault)
-            fun route(model: String) = RouterRoute(model, RouterRoute.ANY_FREE, BigDecimal("0.01"), Retention.FREE_SAMPLE)
             fun preferences(reader: String) = store.transaction { db -> Intelligence.preferences(db, reader).settings }
-            val router = OpenRouterProvider(keys, route(owner.freeModel), api, freeOnly = true)
-            val provider = openCode(router) { reader ->
-                val model = wordperch.server.admin.ServerSettings.readerOpenCode(store).freeModelFor(preferences(reader))
-                    ?: throw ProviderFailure(ProviderProblem.UNAVAILABLE, "no free model for this reader")
-                OpenRouterProvider(keys, route(model), api, freeOnly = true)
-            }
-            val check = { reader: String ->
+            fun free(model: String) = OpenRouterProvider(keys, RouterRoute(model, RouterRoute.ANY, FREE_CEILING, Retention.FREE_SAMPLE), api, freeOnly = true)
+            // The reader's own limit for one request bounds a paid task; this is only the route's upper bound.
+            fun zeroRetention(model: String) = OpenRouterProvider(keys, RouterRoute(model, RouterRoute.ANY, BigDecimal.ONE), api)
+            val provider = openCode(free(owner.freeModel)) { reader ->
                 val settings = preferences(reader)
-                if (!settings.openRouterFreeOnly) FREE_ONLY
-                else wordperch.server.admin.ServerSettings.readerOpenCode(store).refusal(settings)
+                val now = wordperch.server.admin.ServerSettings.readerOpenCode(store)
+                now.freeModelFor(settings)?.let(::free)
+                    ?: zeroRetention((settings.openRouterFreeModel?.takeIf(wordperch.server.admin.ReaderOpenCode::isFreeModel)
+                        ?: now.freeModel).removeSuffix(":free"))
+            }
+            val check = { reader: String -> wordperch.server.admin.ServerSettings.readerOpenCode(store).refusal(preferences(reader)) }
+            // While Free models only is on, OpenRouter's rate limit or no free endpoint means free models are busy.
+            val explain = { reader: String, reason: String ->
+                if (reason == "openrouter_quota" && preferences(reader).openRouterFreeOnly) FREE_BUSY else reason
             }
             return AccountRoute(AiSignIns.Entry("openrouter", "OpenRouter", "openrouter.ai",
-                ReaderProviders(provider, Provider.OPENROUTER, precheck = check), method = "api_key", slot = VaultSlot.OPENROUTER,
-                harness = "opencode", cost = OPENCODE_COST, dataHandling = OPENCODE_DATA), owner.freeModel, charge = "unknown")
+                ReaderProviders(provider, Provider.OPENROUTER, precheck = check, explain = explain), method = "api_key",
+                slot = VaultSlot.OPENROUTER, harness = "opencode", cost = OPENCODE_COST, dataHandling = OPENCODE_DATA),
+                owner.freeModel, charge = "unknown")
         }
+
+        /** Free models are busy: a rate limit, or no free endpoint up. Nothing ran. */
+        const val FREE_BUSY = "openrouter_free_busy"
+        private val FREE_CEILING = BigDecimal("0.01")
 
         /** What a reader's OpenRouter key through OpenCode costs and sends, while Free models only is on by default. */
         const val OPENCODE_COST = "With Free models only on, OpenCode uses free models and your key pays nothing. " +

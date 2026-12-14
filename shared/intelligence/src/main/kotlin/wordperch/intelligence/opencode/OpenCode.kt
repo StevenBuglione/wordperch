@@ -50,10 +50,15 @@ import wordperch.intelligence.sandbox.TarEntry
  *
  * The settings follow the December 13 trial in `docs/v2.0/intelligence/provider-lab.md#opencode-sandbox-trial--december-13-2026`.
  */
-enum class OpenCodeProblem { SANDBOX, MODEL, TOOL, RELAY, FAILED, CANCELLED, TIMEOUT }
+enum class OpenCodeProblem { SANDBOX, MODEL, TOOL, RELAY, FAILED, CANCELLED, TIMEOUT, BUSY }
 
-/** [detail] is safe for an operator: it never holds a key, passage or model output. */
-class OpenCodeFailure(val problem: OpenCodeProblem, val detail: String) : Exception("$problem: $detail")
+/**
+ * [detail] is safe for an operator: it never holds a key, passage or model output. [relay] is what the key relay logged
+ * before the run ended, so a caller can tell what reached OpenRouter. [OpenCodeProblem.BUSY] means OpenRouter answered
+ * a completion with 429 and the run was stopped rather than left to OpenCode's own retries.
+ */
+class OpenCodeFailure(val problem: OpenCodeProblem, val detail: String, val relay: List<OpenCodeRelay.Line> = emptyList()) :
+    Exception("$problem: $detail")
 
 /** The release the recipe names, checked by the archive's SHA-256 as the release's `SHA256SUMS` lists it. */
 object OpenCodeRelease {
@@ -285,7 +290,18 @@ class OpenCodeContainers(
             val address = guarded { runtime.addresses(started.container)[runtime.internalNetwork(provider)] }
                 ?.takeIf { IPV4.matches(it) } ?: throw OpenCodeFailure(OpenCodeProblem.RELAY, "The key relay has no internal address")
             val process = guarded { runtime.start(agentRun(model, "http://$address:${OpenCodeRelay.PORT}")) }.also { agent = it }
-            val text = Acp(process).use { acp -> acp.ask(OpenCodeConfig.sessionModel(model), prompt, seconds, stop) }
+            // OpenRouter refusing a completion for its rate limit ends the run at once: nothing ran, so nothing is retried.
+            val busy = { lines.any { it.completion && it.status == 429L } }
+            val text = try {
+                Acp(process).use { acp -> acp.ask(OpenCodeConfig.sessionModel(model), prompt, seconds) { stop() || busy() } }
+            } catch (failure: OpenCodeFailure) {
+                // The relay logs a completion when its response ends; give its line a moment to arrive.
+                val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+                while (System.nanoTime() < until && lines.none { it.completion }) Thread.sleep(50)
+                val problem = if (busy() && !stop()) OpenCodeProblem.BUSY else failure.problem
+                val detail = if (problem == OpenCodeProblem.BUSY) "OpenRouter is rate limiting the model" else failure.detail
+                throw OpenCodeFailure(problem, detail, lines.toList())
+            }
             // The relay logs a completion when its response ends; give its line a moment to arrive.
             val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
             while (System.nanoTime() < until && lines.none { it.completion }) Thread.sleep(50)

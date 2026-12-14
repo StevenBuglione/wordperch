@@ -169,7 +169,16 @@ The synthetic receipt must match the [generation record](https://openrouter.ai/d
 - one non-streamed Explain whose response matched its generation record at cost USD 0;
 - a stream disconnected at its first event, which stopped after 9 tokens at cost USD 0, though the record kept `cancelled: false`.
 
-Connected-key behavior is visible only after a request. The free endpoint may log prompts or train on them, so this route can never carry book text. Reader routing stays disabled.
+Connected-key behavior is visible only after a request. The free endpoint may log prompts or train on them.
+
+**Readers through OpenCode, December 14, 2026 ([#157](https://github.com/StevenBuglione/wordperch/issues/157)).** The owner decided that readers' OpenRouter keys run only through OpenCode, for every task. Two modes follow from that decision ([how it runs](implementation.md#openrouter-through-opencode)):
+
+- **Free models only, the default.** A free endpoint may carry a reader's book text only after that reader accepts this disclosure: "OpenRouter's free models may keep and use the text you send, including book passages. Turn off Free models only to use zero-retention models, billed to your own key." The acceptance is kept with the reader and its time, and asked again when the wording changes. A busy free model is never replaced by a paid one.
+- **Off, by the reader's choice.** Zero-retention endpoints only (`data_collection: deny`, `zdr: true`), billed to the reader's own key within their limits. This mode is never automatic and never a fallback.
+
+In both modes a task sends only what it needs. The server enforces the price, the retention and the acceptance. The disclosure sheet, the switch and their wording are Settings' ([#207](https://github.com/StevenBuglione/wordperch/issues/207)).
+
+The owner placed OpenCode 2.5.1's release archive, `opencode-linux-x64.tar.gz`, on the workstation with their approval. Its SHA-256 matches the pin in `OpenCodeRelease`. It holds one entry, `opencode`. `gh attestation verify --repo anomalyco/opencode` passes, signed by `anomalyco/opencode/.github/workflows/release.yml` from the `dev` branch ref.
 
 **Pass when** the synthetic run shows the actual provider and payer, route unavailability cannot trigger a replacement, denied or expired authorization leaves no key, and key removal, exhausted credit and privacy incompatibility block dispatch.
 

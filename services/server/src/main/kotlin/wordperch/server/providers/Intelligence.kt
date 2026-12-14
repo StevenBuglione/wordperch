@@ -30,14 +30,24 @@ internal object Intelligence {
             it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
         }
 
+    /**
+     * When the wording of OpenRouter's free-model disclosure last changed (#157, #207), in epoch seconds. An acceptance
+     * before it reads as none, so every client shows the sheet again and runs are refused until the reader accepts the
+     * new words. Move it forward whenever that wording changes.
+     */
+    const val FREE_TERMS_SINCE = 1_797_268_027L
+
     fun preferences(db: Connection, reader: String): IntelligenceChange =
         db.prepareStatement("SELECT revision,settings FROM ai_preference WHERE principal_id=?").use {
             it.setString(1, reader)
             it.executeQuery().use { r ->
-                if (r.next()) IntelligenceChange(r.getLong(1), Json.decodeFromString<IntelligencePreferences>(r.getString(2)))
+                if (r.next()) IntelligenceChange(r.getLong(1), current(Json.decodeFromString<IntelligencePreferences>(r.getString(2))))
                 else IntelligenceChange(0, IntelligencePreferences())
             }
         }
+
+    private fun current(settings: IntelligencePreferences) =
+        settings.copy(openRouterFreeAcceptedAt = settings.openRouterFreeAcceptedAt?.takeIf { it >= FREE_TERMS_SINCE })
 
     fun privacy(db: Connection, reader: String, book: String): BookPrivacy =
         db.prepareStatement("SELECT revision,private FROM ai_book_policy WHERE principal_id=? AND book_id=?").use {
@@ -93,9 +103,14 @@ internal object Intelligence {
             throw ReaderFailure("provider_grant_required")
     }
 
-    fun update(db: Connection, reader: String, change: IntelligenceChange, models: List<ModelOption>) {
-        val settings = change.settings
+    fun update(db: Connection, reader: String, change: IntelligenceChange, models: List<ModelOption>,
+               now: Long = System.currentTimeMillis() / 1000) {
         val current = preferences(db, reader)
+        // The server records when the reader accepted free models' terms, never the device's clock; withdrawing clears it.
+        val settings = change.settings.copy(openRouterFreeAcceptedAt = when {
+            change.settings.openRouterFreeAcceptedAt == null -> null
+            else -> current.settings.openRouterFreeAcceptedAt ?: now
+        })
         if (current.revision != change.revision) throw ReaderFailure("intelligence_conflict")
         // Revocation must not trap a reader in old settings. Unavailable models may stay in
         // their original slots, but cannot be chosen again or copied to another feature.

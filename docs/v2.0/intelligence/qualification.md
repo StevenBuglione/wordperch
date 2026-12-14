@@ -629,6 +629,23 @@ The record reports the dated canonical slug rather than the requested alias. It 
 - Strict retention and zero data retention are not part of this route, because free endpoints may log prompts and train on them.
 - No paid route, insufficient-credit response or remote key revocation was exercised.
 
+### OpenRouter through OpenCode
+
+December 14, 2026 · [Issue 157](https://github.com/StevenBuglione/wordperch/issues/157) · Linux x86-64 workstation, rootless Podman, OpenCode 2.5.1 from the owner's release archive.
+
+`OpenCodeLiveTest` ran one synthetic Explain through the server's own path, with the lab's kept free-only key on `meta/muse-ember-1.1:free`. The steps:
+
+- The image was built by the server's own plan from `opencode-linux-x64.tar.gz`. The archive's SHA-256 matched the pin before unpacking. The image was qualified by its version.
+- The key relay got the key on standard input and reached OpenRouter only through the egress proxy.
+- Before sending, the provider re-checked that every price on the endpoint was zero. The public listing showed `meta` and `google-vertex/global` both at USD 0.
+
+The receipt (1322 prompt and 149 completion tokens, USD 0) matched OpenRouter's generation record, and the grounded draft quoted the passage. No container was left. The archive's provenance is in the [decision record](providers.md#openrouter).
+
+**Still unverified:**
+- No live paid zero-retention request. The lab key is free-only, so stand-ins cover that mode (`ReaderOpenCodeTest`).
+- No live rate limit. The stand-in covers OpenCode being stopped at OpenRouter's 429.
+- No household run yet.
+
 ### ChatGPT and Codex on the household server
 
 December 14, 2026 · [Issue 170](https://github.com/StevenBuglione/wordperch/issues/170) · [decision record](providers.md#chatgpt-and-codex-on-the-household-server). No route here has run against OpenAI. Every check below used stand-ins.

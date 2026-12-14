@@ -156,7 +156,8 @@ class ReaderOpenCodeTest {
         assertEquals(ReaderOpenCode.FREE_TERMS_REQUIRED, openCode.refusal(mine))
         choose { it.copy(openRouterFreeAcceptedAt = 1_765_000_000) }
         mine = intelligence().settings
-        assertEquals(1_765_000_000L, mine.openRouterFreeAcceptedAt)
+        // The server stamps the acceptance itself, never the device's clock.
+        assertTrue(mine.openRouterFreeAcceptedAt!! >= wordperch.server.providers.Intelligence.FREE_TERMS_SINCE)
         assertNull(openCode.refusal(mine))
         assertNull(openCode.refusal(mine.copy(openRouterFreeOnly = false, openRouterFreeAcceptedAt = null)))
 
@@ -194,12 +195,60 @@ class ReaderOpenCodeTest {
         assertEquals(0L, result.usage.cost)
         val sent = router.sent.single()
         assertEquals(DEFAULT_FREE_MODEL, sent["model"]!!.jsonPrimitive.content)
-        assertEquals(listOf("b-free"), sent["provider"]!!.jsonObject["only"]!!.jsonArray.map { it.jsonPrimitive.content })
+        val provider = sent["provider"]!!.jsonObject
+        assertEquals(listOf("b-free"), provider["only"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals("allow", provider["data_collection"]!!.jsonPrimitive.content)
 
-        // Turning Free models only off doesn't reach a paid model here: only free models run through OpenCode.
+        // Busy free models say so and never reach a paid one: OpenRouter's rate limit, then no free endpoint up.
+        router.nextCompletion(StandInRouter.Completion.RATE_LIMITED)
+        assertEquals(AccountRoutes.FREE_BUSY, refused())
+        assertEquals(2, router.sent.size)
+        assertTrue(router.sent.all { it["model"]!!.jsonPrimitive.content == DEFAULT_FREE_MODEL })
+        router.listing = StandInRouter.listing(StandInRouter.endpoint("a-priced"), DEFAULT_FREE_MODEL)
+        assertEquals(AccountRoutes.FREE_BUSY, refused())
+        assertEquals(2, router.sent.size)
+
+        // Free models only off, as the reader chose: the same model's paid variant, zero-retention, on its cheapest
+        // endpoint and billed to their own key.
         choose { it.copy(openRouterFreeOnly = false) }
-        assertEquals(AccountRoutes.FREE_ONLY, refused())
-        assertEquals(1, router.sent.size)
+        val paid = DEFAULT_FREE_MODEL.removeSuffix(":free")
+        router.model = paid
+        router.free = false
+        router.listing = StandInRouter.listing(StandInRouter.endpoint("a-dear",
+            pricing = """"prompt":"0.000001","completion":"0.000004","request":"0","image":"0"""") + "," +
+            StandInRouter.endpoint("z-cheap"), paid)
+        val billed = explain()
+        assertTrue(billed.usage.cost!! > 0)
+        val zeroRetention = router.sent.last()
+        assertEquals(paid, zeroRetention["model"]!!.jsonPrimitive.content)
+        val routing = zeroRetention["provider"]!!.jsonObject
+        assertEquals(listOf("z-cheap"), routing["only"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals("deny" to true, routing["data_collection"]!!.jsonPrimitive.content to routing["zdr"]!!.jsonPrimitive.boolean)
+        assertEquals(false, routing["allow_fallbacks"]!!.jsonPrimitive.boolean)
+        // There, OpenRouter's rate limit is its own reason, not free models being busy.
+        router.nextCompletion(StandInRouter.Completion.RATE_LIMITED)
+        assertEquals("openrouter_quota", refused())
+    }
+
+    @Test fun anAcceptanceOfOlderWordingIsAskedAgain() = household {
+        val principal = setup.active!!.readerId(f.reader)
+        fun store(at: Long) = f.store.transaction { db ->
+            db.prepareStatement("INSERT INTO ai_preference VALUES(?,1,?) ON CONFLICT(principal_id) DO UPDATE SET settings=excluded.settings").use {
+                it.setString(1, principal)
+                it.setString(2, Json.encodeToString(IntelligencePreferences(openRouterFreeAcceptedAt = at)))
+                it.executeUpdate()
+            }
+        }
+        store(wordperch.server.providers.Intelligence.FREE_TERMS_SINCE - 1)
+        assertNull(intelligence().settings.openRouterFreeAcceptedAt)
+        assertEquals(ReaderOpenCode.FREE_TERMS_REQUIRED, ServerSettings.readerOpenCode(f.store).refusal(intelligence().settings))
+        store(wordperch.server.providers.Intelligence.FREE_TERMS_SINCE)
+        assertEquals(wordperch.server.providers.Intelligence.FREE_TERMS_SINCE, intelligence().settings.openRouterFreeAcceptedAt)
+        // Withdrawn, it is gone; accepted again, the server stamps the time.
+        choose { it.copy(openRouterFreeAcceptedAt = null) }
+        assertNull(intelligence().settings.openRouterFreeAcceptedAt)
+        choose { it.copy(openRouterFreeAcceptedAt = 1) }
+        assertTrue(intelligence().settings.openRouterFreeAcceptedAt!! > wordperch.server.providers.Intelligence.FREE_TERMS_SINCE)
     }
 
     @Test fun onlyAFreeModelIsKeptAndOnlyTheOwnerMayChangeIt() = household {

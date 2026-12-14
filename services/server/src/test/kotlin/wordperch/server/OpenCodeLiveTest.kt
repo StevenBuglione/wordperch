@@ -52,7 +52,8 @@ import wordperch.server.providers.openCodeQualification
  * to OpenRouter's record. It runs only when every part is named:
  *
  * - `-Pwordperch.test.engines`, `.egress` and `.relay` (static builds of tools/dev/opencode's proxy and relay),
- * - `.opencode` (OpenCode 2.5.1's program) and `.glibc` (a folder with the loader and the libraries it links),
+ * - `.opencode` (OpenCode 2.5.1's release archive, as the owner placed it: checked against the pin before unpacking)
+ *   and `.glibc` (a folder with the loader and the libraries it links),
  * - `.openrouterKey`, a lab key record for free models only. The model is the lab's free one, re-checked at $0 by the
  *   provider before anything is sent. The text is synthetic.
  */
@@ -66,8 +67,6 @@ class OpenCodeLiveTest {
         assumeTrue("set -Pwordperch.test.engines, .egress, .relay, .opencode, .glibc and .openrouterKey for the live OpenCode check",
             sockets.isNotEmpty() && listOf(egressBinary, relayBinary, program, glibc, keyFile).all { it != null })
         val trust = Path.of("/etc/ssl/certs/ca-certificates.crt")
-        val bytes = Files.readAllBytes(program!!)
-        val sha = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
         // The key record is read here only to go into the vault; it is never printed.
         fun bearer(value: kotlinx.serialization.json.JsonElement): String? = (value as? kotlinx.serialization.json.JsonObject)?.let { o ->
             o["bearer"]?.jsonPrimitive?.content ?: o.values.firstNotNullOfOrNull(::bearer)
@@ -80,8 +79,9 @@ class OpenCodeLiveTest {
             val runtime = AgentRuntime(status, ByteArray(32).also(SecureRandom()::nextBytes))
             val egress = AgentEgress.Supervised(runtime, EgressPlans({ listOf(OpenCodeProvider.DECLARATION) }),
                 AgentEgress.lazyImage { runtime.buildEgressImage(Files.readAllBytes(egressBinary!!)) }).also { it.start() }
-            val plan = HarnessPlan(ImageRecipe("opencode", "2.5.1", sha, "live"), LocalProgram(program),
-                OpenCodeImage.layout(glibc!!, trust), openCodeQualification(runtime), unmanaged = true)
+            // The server's own plan, from the archive as the household places it.
+            val plan = AgentImages.openCodePlan(runtime, mapOf("WORDPERCH_OPENCODE_ARCHIVE" to program!!.toString(),
+                "WORDPERCH_OPENCODE_GLIBC" to glibc!!.toString(), "WORDPERCH_OPENCODE_TRUST_STORE" to trust.toString()))
             val images = AgentImages.Managed(runtime, RecipeImages(runtime, MemoryImageLedger()), { listOf(plan) }, AgentImages.MANUAL)
             val relay = runtime.buildRelayImage(Files.readAllBytes(relayBinary!!), trust)
             val bench = RouterBench()
