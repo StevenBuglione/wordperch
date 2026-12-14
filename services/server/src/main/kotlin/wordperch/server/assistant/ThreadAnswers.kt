@@ -78,6 +78,10 @@ internal fun askParts(answer: AskAnswer): AiAnswer {
         answer.subtitle?.let { if (isNotEmpty()) append("\n"); append(it) }
         for (fact in answer.facts) { if (isNotEmpty()) append("\n"); append("• ").append(fact) }
         answer.because?.let { if (isNotEmpty()) append("\n\n"); append(it) }
+        // Without a model's words, say what the passages say, chapter by chapter, rather than nothing (#215).
+        if (answer.facts.isEmpty() && answer.because == null && answer.subtitle == null) for (m in answer.moments) {
+            if (isNotEmpty()) append("\n"); append("• Chapter ").append(m.chapter).append(": ").append(m.quote)
+        }
     }
     val parts = buildList {
         add(AiPart.Text(words))

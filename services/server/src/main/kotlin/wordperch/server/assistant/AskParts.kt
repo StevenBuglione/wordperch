@@ -91,7 +91,13 @@ internal fun builtParts(question: String, scope: AskScope): List<AskPart> {
         val notes = scope.notes.sortedWith(compareBy({ it.chapter ?: 0 }, { it.start })).take(20).map { AskNote(it.chapter, it.body, it.quote) }
         parts += AskPart("notes", "notes", "Your notes", if (notes.isEmpty()) "You haven't written any notes in this book yet." else so, notes = notes)
     }
-    if (has("quiz", "test me", "test my")) {
+    val plan = if (has("quiz", "test me", "test my")) planReading(scope, question) else null
+    // "Quiz me on chapter 5" (#215): questions from those chapters' own words. A chapter past the reader gets no quiz.
+    val planned = plan?.takeIf { it.ahead == null }?.let { planQuiz(scope, it) }
+    if (planned != null) {
+        val where = if (planned.chapters.size == 1) "Chapter ${planned.chapters[0]}" else "Chapters ${planned.chapters.first()}–${planned.chapters.last()}"
+        parts += AskPart("quiz", "quiz", "A quiz on $where", "From the book's own words, as far as you've read", quiz = planned.questions)
+    } else if (plan != null && plan.ahead == null) {
         // Questions whose answers are counts and first chapters, checked against the text so far.
         val pool = stats.filter { it.total >= 3 }.take(12)
         val items = pool.take(4).mapIndexedNotNull { i, s ->

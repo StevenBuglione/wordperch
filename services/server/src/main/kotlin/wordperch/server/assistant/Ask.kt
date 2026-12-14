@@ -86,6 +86,7 @@ private val askStopwords = setOf(
     "review", "recall", "summarize", "describe", "compare", "trust", "still", "just", "really", "one", "which", "between", "relationship",
     // Openers of a request, so "Catch me up…" isn't read as a name.
     "catch", "give", "show", "list", "help", "walk", "refresh", "please", "quick", "quickly", "briefly", "brief",
+    "summarise", "sum", "recap", "quiz", "test", "outline",
 )
 
 /** The names in a question: capitalized words not opening it, joined when adjacent ("Duncan Idaho"). */
@@ -108,7 +109,7 @@ internal fun askSubjects(question: String): List<String> {
  * Words that say where or how much rather than what: "the last chapter", "what happened first". They count only beside
  * a real match, so "last" alone never pulls in "at last" or "last night".
  */
-private val askWeakTerms = setOf(
+internal val askWeakTerms = setOf(
     "last", "first", "next", "previous", "prior", "latest", "recent", "recently", "current", "now", "then", "before",
     "after", "chapters", "part", "section", "page", "pages", "read", "reading", "finished", "summary", "summarise",
     "summarize", "recap", "whole", "everything", "anything", "something", "going", "went", "come", "came", "get", "got",
@@ -116,11 +117,24 @@ private val askWeakTerms = setOf(
     "five", "six", "seven", "eight", "nine", "ten", "few", "couple", "time", "ago", "until", "since", "all", "ended", "end",
 )
 
-/** [term] as a whole word, allowing a plural or possessive: "shutter" finds "shutters", "last" never finds "Blast". */
-private fun wholeWord(term: String, ignoreCase: Boolean = true) = Regex(
-    "(?<![\\p{L}\\p{N}])${Regex.escape(term)}(?:s|es|'s|’s)?(?![\\p{L}\\p{N}])",
-    if (ignoreCase) setOf(RegexOption.IGNORE_CASE) else emptySet(),
-)
+/**
+ * [term] as a whole word in its common forms: "shutter" finds "shutters", "vote" and "voted" find "voting", and "last"
+ * never finds "Blast". A name ([ignoreCase] false) allows only a plural or possessive.
+ */
+internal fun wholeWord(term: String, ignoreCase: Boolean = true): Regex {
+    if (!ignoreCase || term.contains(' ') || term.length < 4) return Regex(
+        "(?<![\\p{L}\\p{N}])${Regex.escape(term)}(?:s|es|'s|’s)?(?![\\p{L}\\p{N}])",
+        if (ignoreCase) setOf(RegexOption.IGNORE_CASE) else emptySet(),
+    )
+    val low = term.lowercase()
+    val stem = when {
+        low.endsWith("ing") && low.length > 5 -> low.dropLast(3)
+        low.endsWith("ied") && low.length > 4 -> low.dropLast(3) + "y"
+        low.endsWith("ed") && low.length > 4 -> low.dropLast(2)
+        else -> low
+    }.let { if (it.endsWith("e") && it.length > 3) it.dropLast(1) else it }
+    return Regex("(?<![\\p{L}\\p{N}])${Regex.escape(stem)}(?:e|es|ed|ing|s|'s|’s)?(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
+}
 
 /**
  * Where a question points in the reader's own reading, resolved before any search. [chapters] never go past upTo.
@@ -508,8 +522,9 @@ private suspend fun answerQuestion(
     val q = question.trim()
     if (scope.upTo == null) return AskAnswer(q, upTo = null, title = "Start reading first",
         empty = "Ask answers from the pages you've read. Open the book, and ask again once you've started.")
-    // "The last chapter", "so far", "chapter 12": the reader's place decides where to look, before any word match.
-    val position = askPosition(q, scope.upTo)
+    // "The last chapter", "so far", "chapter 12": the reader's place decides where to look, before any word match (#215).
+    val plan = planReading(scope, q)
+    val position = plan?.position
     position?.ahead?.let { ahead ->
         return AskAnswer(q, upTo = scope.upTo, title = "Chapter $ahead",
             empty = "You're up to Chapter ${scope.upTo}. Chapter $ahead is still ahead, so Ask won't look there yet.")
@@ -517,8 +532,10 @@ private suspend fun answerQuestion(
     // A follow-up like "and why?" leans on the question before it for its subject.
     val subjectSource = if (askSubjects(q).isEmpty() && previous != null && position == null) "$previous $q" else q
     val subjects = askSubjects(subjectSource)
-    val within = position?.chapters?.toSet()
-    val passages = askPassages(scope, subjectSource, within = within)
+    val within = plan?.chapters?.takeIf { it.isNotEmpty() }?.toSet()
+    if (plan?.intent == ReadingIntent.QUIZ) return quizAnswer(scope, q, plan)
+    val passages = if (subjectSource != q || plan == null) askPassages(scope, subjectSource, within = within)
+        else planPassages(scope, plan, q)
     val terms = askTerms(subjectSource).filterNot { it in askWeakTerms }
     val focus = subjects.flatMap { s -> listOf(s) + s.split(' ').filter { it.length >= 3 } }.ifEmpty { terms }
     // A note in the reader's own words says more than a bare highlight. With a position, only one from those chapters.
@@ -579,6 +596,24 @@ internal suspend fun explainNote(
         moments = moments, chapters = moments.map { it.chapter }.distinct())
 }
 
+/**
+ * "Quiz me on chapter 5" in words: what the quiz covers, with the passages it was made from. The questions themselves
+ * are the quiz part [builtParts] makes from the same plan.
+ */
+private fun quizAnswer(scope: AskScope, q: String, plan: ReadingPlan): AskAnswer {
+    val quiz = planQuiz(scope, plan) ?: return AskAnswer(q, upTo = scope.upTo, title = plan.label.ifEmpty { "Quiz" },
+        empty = "There isn't enough in ${plan.label.ifEmpty { "what you've read" }} yet to make a quiz from.")
+    val moments = quiz.sources.distinctBy { it.chapter }.map { s ->
+        val line = sentenceWith(s.quote, emptyList())
+        AskMoment(s.chapter, line, line, s.href, s.start, minOf(s.end, s.start + line.removeSuffix("…").length))
+    }
+    val n = quiz.questions.size
+    val where = if (quiz.chapters.size == 1) "Chapter ${quiz.chapters[0]}" else "Chapters ${quiz.chapters.first()}–${quiz.chapters.last()}"
+    return AskAnswer(q, upTo = scope.upTo, title = "A quiz on $where",
+        because = "${if (n == 1) "One question" else "$n questions"} from $where, made from the book's own words as far as you've read.",
+        moments = moments, chapters = quiz.chapters)
+}
+
 /** The question as the model sees it. It reads only excerpts, so it is told which chapters "the last chapter" means. */
 private fun askedOf(q: String, position: AskPosition?): String =
     position?.label?.takeIf { it.isNotEmpty() }?.let { "$q ($it: the passages below are all from there.)" } ?: q
@@ -599,7 +634,9 @@ private suspend fun composeAnswer(
         question = q, upTo = scope.upTo,
         title = subjects.firstOrNull() ?: position?.label?.takeIf { it.isNotEmpty() } ?: q.removeSuffix("?"),
         momentsLabel = pronounFor(passages, subjects.firstOrNull()),
-        moments = fallbackMoments.take(5),
+        // Five lines at most, spread from the first chapter to the last, so "so far" reaches where the reader is.
+        moments = if (fallbackMoments.size <= 5) fallbackMoments
+            else List(5) { i -> fallbackMoments[(i * (fallbackMoments.size - 1).toDouble() / 4).roundToInt()] }.distinct(),
         note = note?.let { AskNote(it.chapter, it.body.ifBlank { it.quote }, it.quote) },
         chapters = chapters, usedNote = note != null,
         followUps = subjects.firstOrNull()?.let { s -> listOf("Where does $s first appear?") }.orEmpty(),

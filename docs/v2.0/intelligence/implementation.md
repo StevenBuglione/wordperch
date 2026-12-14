@@ -128,6 +128,22 @@ Opening a person or place in **X-Ray** shows mentions without a model call. **De
 
 A question that points at the reader's place is resolved to chapters before anything is searched. The forms are "the last chapter", "the chapter I just read", "the previous chapter", "this chapter", "the last three chapters", "chapter 12", "chapters 4 to 6" and "so far". The current chapter may be only part read, so "the last chapter" means it and the chapter before. Only those chapters are searched. A question with nothing more specific to look for gets an even spread of their passages, and the model is told which chapters they come from. A chapter number past the reader's place is never looked at; Ask says it's still ahead. Other words match whole, so "last" never finds "Blast". Words like "last", "first" or "read" count only beside a real match. [`ask-position.json`](../../../tests/fixtures/ask-position.json) holds the cases.
 
+### The reading planner for models without tools (#215)
+
+A chat answer from a model without tool use goes through the reading planner, `ReadingPlanner.kt`. The planner first decides what the question asks for, then where to read, and only then sends anything:
+
+| Asked | Reads |
+| --- | --- |
+| A summary: "what was the last chapter about", "summarise so far" | An even spread of the chapters named, from the first to the reader's place |
+| A person: "who is Imre" | Where they come in and where they are now |
+| A reason: "why did Tobin vote to sell the lighthouse" | Passages about the topic or giving a reason, in chapters that name the subject, whether or not the passage says the name |
+| A quiz: "quiz me on chapter 5", "quiz me on the last chapter" | Questions made from those chapters' own words through the study quiz's checks. No model is asked. |
+| Anything else | Whole-word search of what has been read |
+
+Without a model's words, the answer gives the cited sentences chapter by chapter rather than nothing. Search matches the common forms of a word ("vote" finds "voted" and "voting"). It is not semantic: the server has no embedding index. `chapterPassages`, `readChapters` and `searchRead` are the planner's building blocks for the agent's book tools, and all of them stop at the reader's place.
+
+[`chat-quality.json`](../../../tests/fixtures/chat-quality.json) (`chat-quality-v1`) holds the chat quality cases for both the agent and this fallback. `ChatQuality.check` scores an answer by what the reader saw: words that aren't the question again, chapters cited within what the case allows, the facts it must mention, and nothing from past the reader's place. `ChatQualityTest` passes every case with no model and with a scripted model writing prose.
+
 ## Using Explain, Recap and Quiz
 
 ### Personal recap (#61)
