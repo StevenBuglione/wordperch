@@ -18,7 +18,7 @@ One [Gradle build](../../settings.gradle.kts) connects the clients and server. F
 | Reading positions, coverage, study or provider types | [Shared core](../../shared/core/src/commonMain/kotlin/wordperch) |
 | Network requests and session handling | [Shared client](../../shared/client) and [HTTP contract](../../contracts/v2/setup.openapi.json) |
 | Kavita, reader permissions, data or APIs | [Kotlin server](../../services/server/README.md) |
-| A plugin or its runtime | [Plugin API](../../plugins/api), [Open Library example](../../plugins/open-library), [host](../../services/plugin-host) |
+| A plugin or its runtime | [Core boundary](../v2.0/platform/core-boundary.md), [Plugin API](../../plugins/api), [Open Library example](../../plugins/open-library), [host](../../services/plugin-host) |
 | AI or optional personal accounts | [Implementation and safety checks](../v2.0/intelligence/implementation.md), [JVM contracts](../../shared/intelligence) and [connector](../../apps/connector) |
 | Launcher artwork | [App icon masters and exports](../../design/brand) |
 | Fixtures, install or recovery checks | [Synthetic fixtures](../../tests/fixtures), [integration tests](../../tests/integration), [verification commands](../../tools/verify) and [deployment](../../deploy) |
