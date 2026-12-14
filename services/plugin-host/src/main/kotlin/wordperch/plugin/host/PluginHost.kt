@@ -59,6 +59,11 @@ class PluginHost(
         val drainTimeout: Duration = 10.seconds,
         /** Lets tests reach a plugin's fake upstream over loopback http. Never set in production. */
         val allowLoopbackHttp: Boolean = false,
+        /**
+         * Lets [wasmLibrary] run a WebAssembly library guest: the #94 spike, off by default. The server never sets it,
+         * and nothing loads a Wasm plugin from the plugins folder; see docs/v2.0/platform/wasm-runtime.md.
+         */
+        val wasmPlugins: Boolean = false,
     )
 
     private val lock = ReentrantLock()
@@ -86,6 +91,15 @@ class PluginHost(
         Files.createDirectories(incoming)
         if (Files.isDirectory(runtime)) runtime.toFile().deleteRecursively()
         Files.createDirectories(runtime)
+    }
+
+    /**
+     * A library provider whose logic runs in the WebAssembly [module], reaching nothing but [upstream] (#94). Refused
+     * unless [Options.wasmPlugins] is set.
+     */
+    fun wasmLibrary(module: ByteArray, upstream: wordperch.plugin.host.wasm.WasmUpstream): wordperch.plugin.api.library.LibraryProvider {
+        check(options.wasmPlugins) { "WebAssembly plugins are off." }
+        return wordperch.plugin.host.wasm.WasmLibraryProvider(module, upstream)
     }
 
     /** Whether tests may reach plugin upstreams and stand-in registries over loopback http. Never in production. */

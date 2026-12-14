@@ -78,7 +78,8 @@ the plugin:
 - **One guide for all kinds.** Rejected. An agent building a library has no use for grounding rules, and the
   reverse. One guide per kind, copied into the plugin, keeps everything it needs in the folder it works in.
 - **Rust and WIT SDKs first,** as the issue proposed. These wait for #94. The guides and contracts carry over: the
-  WIT world will define the same operations, and the suites will run against the Wasm build.
+  WIT world will define the same operations, and the suites will run against the Wasm build. The
+  [#94 spike](wasm-runtime.md) proved the second part: the library suite passes unchanged against a Rust guest.
 
 ## Verification
 

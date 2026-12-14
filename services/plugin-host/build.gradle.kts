@@ -7,7 +7,12 @@ plugins {
 dependencies {
     api(project(":plugins:api"))
     implementation(libs.kotlinx.coroutines)
+    // The Wasm plugin spike (#94): off unless PluginHost.Options.wasmPlugins is set.
+    implementation(libs.chicory.runtime)
+    implementation(libs.chicory.compiler)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(project(":plugins:testing:library-contract"))
+    testImplementation(project(":plugins:samples:hello-library"))
 }
 
 // The tests load real plugin JARs built from the fixture projects.
@@ -26,4 +31,11 @@ tasks.test {
         inputs.files(configuration)
         jvmArgumentProviders += CommandLineArgumentProvider { listOf("-Dfixture.$name=${configuration.singleFile}") }
     }
+}
+
+// The Rust guest of the Wasm spike, built by plugins/wasm-samples/hello-library/build and committed as a binary.
+tasks.test {
+    val guest = rootProject.layout.projectDirectory.file("plugins/wasm-samples/hello-library/hello_library.wasm")
+    inputs.file(guest).withPropertyName("wasmGuest").withPathSensitivity(PathSensitivity.NONE)
+    systemProperty("wasm.hello-library", guest.asFile.absolutePath)
 }

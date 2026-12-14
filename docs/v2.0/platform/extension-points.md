@@ -113,7 +113,7 @@ can't change what a reviewed app does. The rules and the checklist are in [App s
 |---|---|---|
 | Library and AI providers from plugins | #89, #96 | #90, #191: loading those contracts from plugin JARs. |
 | A voice provider contract | #104 | The voice work; today only the `live` capability rule exists. |
-| Wasm components for untrusted plugins | #94 | The Wasm host. |
+| Wasm modules for untrusted plugins | #94 | The Wasm host: the [spike](wasm-runtime.md) runs a library guest on Chicory behind a flag; loading from registry packages waits on #95 and on the server opening library providers from plugins. |
 | Sign-in (OIDC), search and embeddings, backup targets, notification channels, content sources | #106's list | A first plugin that needs one, then a contract with its own contract suite. |
 | Home rows from plugins | #99 | The household Home rows ([Home rows](home-rows.md)) and a view slot on phones. |
 | Selection actions, study activities, whole screens, themes | #106's list | Each needs a store review under #105. Themes would be tokens and fonts only. |
