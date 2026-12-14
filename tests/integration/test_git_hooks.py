@@ -23,6 +23,7 @@ class GitHookTests(unittest.TestCase):
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "LEFTHOOK"))}
         self.env.update(HOME=temp.name, XDG_CONFIG_HOME=temp.name, GIT_CONFIG_NOSYSTEM="1")
         for name in ("lefthook.yml", "tools/git-hooks/commits.py", "tools/git-hooks/pre-push/subjects",
+                     "tools/git-hooks/migrations.py", "tools/git-hooks/pre-push/migrations",
                      "tools/dev/setup-hooks", ".github/release-please-config.json"):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -59,6 +60,29 @@ class GitHookTests(unittest.TestCase):
                 self.assertIn("Invalid outgoing commits", self.run_cmd(
                     "git", "push", "origin", "HEAD:refs/heads/" + branch, success=False))
         self.run_cmd("git", "push", "origin", "--delete", "main")
+
+    def test_a_migration_numbered_below_main_is_refused(self):
+        self.run_cmd("tools/dev/setup-hooks")
+        folder = self.root / "services/server/src/main/resources/db/migration"
+        folder.mkdir(parents=True)
+
+        def migration(name):
+            (folder / name).write_text("SELECT 1;\n")
+            self.run_cmd("git", "add", str(folder / name))
+            self.run_cmd("git", "commit", "-m", "feat(server): add " + name)
+
+        migration("V1__first.sql")
+        migration("V3__third.sql")
+        self.run_cmd("git", "push", "origin", "HEAD:refs/heads/main")
+        migration("V2__late.sql")
+        self.assertIn("Renumber it above V3", self.run_cmd(
+            "git", "push", "origin", "HEAD:refs/heads/main", success=False))
+        self.run_cmd("git", "mv", str(folder / "V2__late.sql"), str(folder / "V4__late.sql"))
+        self.run_cmd("git", "commit", "-m", "fix(server): renumber the late migration")
+        self.run_cmd("git", "push", "origin", "HEAD:refs/heads/main")
+        # Another branch may carry any number until it reaches main.
+        migration("V0__branch_only.sql")
+        self.run_cmd("git", "push", "origin", "HEAD:refs/heads/topic")
 
     def test_bootstrap_and_native_merge(self):
         self.run_cmd("git", "commit", "--allow-empty", "-m", "Pre-policy subject")

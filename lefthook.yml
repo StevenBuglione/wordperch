@@ -13,3 +13,6 @@ pre-push:
     subjects:
       runner: sh
       use_stdin: true
+    migrations:
+      runner: sh
+      use_stdin: true
