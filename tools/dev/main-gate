@@ -9,14 +9,23 @@
 #   PASS|FAIL <commit> <time> <minutes>m <subject> | <failed tasks>
 # and the full output to main-gate-<commit>.out beside it. The gate's checkout is ~/.cache/wordperch/main-gate.
 set -uo pipefail
+usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; }
 once=
-if [[ ${1:-} == --once ]]; then once=1; shift; fi
+case ${1:-} in
+  -h|--help) usage; exit 0 ;;
+  --once) once=1; shift ;;
+  -*) echo "main-gate: unknown option $1" >&2; usage >&2; exit 2 ;;
+esac
 machine=${1:-venus}
+[[ $machine =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "main-gate: bad machine name $machine" >&2; exit 2; }
 repo=$(git rev-parse --show-toplevel)
 home=${XDG_CACHE_HOME:-$HOME/.cache}/wordperch
 gate=$home/main-gate
 log=$home/main-gate.log
 mkdir -p "$home"
+# One gate at a time: a second loop in the same checkout would corrupt both runs and the log.
+exec 9>"$home/main-gate.lock"
+flock -n 9 || { echo "main-gate: another gate is already running (see $home/main-gate.lock)" >&2; exit 75; }
 git -C "$repo" fetch -q origin main
 [[ -d $gate ]] || git -C "$repo" worktree add -q --detach "$gate" origin/main
 # The same check the household build runs, so a commit the gate passes builds for the household.
@@ -28,7 +37,9 @@ while :; do
     git -C "$gate" checkout -q --detach "$head"
     out=$home/main-gate-${head:0:8}.out
     start=$SECONDS
-    if (cd "$gate" && tools/dev/remote run "$machine" -- tools/dev/gradlew "${tasks[@]}") >"$out" 2>&1; then
+    # PASS needs Gradle's own success line, not only a zero exit status.
+    if (cd "$gate" && tools/dev/remote run "$machine" -- tools/dev/gradlew "${tasks[@]}") >"$out" 2>&1 \
+        && grep -q "BUILD SUCCESSFUL" "$out"; then
       result=PASS
     else
       result=FAIL
