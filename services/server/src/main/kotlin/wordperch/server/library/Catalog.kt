@@ -261,7 +261,7 @@ internal class Catalog(
             insert.setString(12, c.language?.trim()?.ifBlank { null })
             insert.setString(13, c.isbn?.trim()?.ifBlank { null })
             insert.setLong(14, c.wordCount); insert.setInt(15, c.pages); insert.setInt(16, c.ageRating)
-            insert.setInt(17, if (c.formats.isEmpty() || c.formats.any { it.equals(".epub", ignoreCase = true) }) 1 else 0)
+            insert.setInt(17, if (c.formats.isEmpty() || c.formats.any { it.equals(".epub", ignoreCase = true) || it.equals(".pdf", ignoreCase = true) }) 1 else 0)
             insert.setString(18, c.createdAt ?: series.createdAt)
             insert.setString(19, ids.getValue(chapter).id)
             insert.addBatch()

@@ -19,6 +19,8 @@ dependencies {
     implementation(libs.ktor.client)
     implementation(libs.tink)
     implementation(libs.jsoup)
+    // Text PDFs become reading text on the server (#124).
+    implementation(libs.pdfbox)
     implementation(libs.openui.lang)
     implementation(project(":shared:core"))
     implementation(project(":shared:intelligence"))

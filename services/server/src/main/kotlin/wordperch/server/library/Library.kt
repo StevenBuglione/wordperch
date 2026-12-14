@@ -750,27 +750,30 @@ internal class Library(
                         // A failure about this one file reaches the reader as it is; one about the library stays a library failure.
                         throw if (e.reason in LibraryFailure.CONTENT) ReaderFailure(e.reason) else e
                     }
-                    val publication = Epub.readPublication(path)
+                    // A text PDF becomes the same reading model as an EPUB (#124); anything else must be an EPUB.
+                    val pdf = Pdf.isPdf(path)
+                    val publication = if (pdf) Pdf.readPublication(path) else Epub.readPublication(path)
                     val originals = Files.createDirectories(staging.resolve("originals"))
                     FileChannel.open(path, WRITE).use { it.force(true) }
-                    // The same content digest always names the same verified bytes.
+                    // The same content digest always names the same verified bytes. Every original keeps the
+                    // ".epub" name that backups and restores look for; a PDF is told apart by its own first bytes.
                     Files.move(path, originals.resolve("$digest.epub"), ATOMIC_MOVE)
-                    Triple(digest, title, publication)
+                    Staged(digest, title, publication, if (pdf) PDF_TEXT_VERSION else EPUB_TEXT_VERSION)
                 } finally {
                     // A cancelled client still releases its private temporary bytes.
                     withContext(NonCancellable + Dispatchers.IO) { Files.deleteIfExists(path) }
                 }
             }
         }
-        val blockDescriptors = withContext(Dispatchers.Default) { readingBlocks(staged.third.resources) }
+        val blockDescriptors = withContext(Dispatchers.Default) { readingBlocks(staged.publication.resources) }
         return withContext(Dispatchers.IO) {
             store.transaction { db ->
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
-                val textVersion = "wp-epub-text-1"
+                val textVersion = staged.textVersion
                 db.prepareStatement("INSERT OR IGNORE INTO reading_edition VALUES(?,?,?,?)").use {
                     it.setString(1, UUID.randomUUID().toString())
                     it.setString(2, id)
-                    it.setString(3, staged.first)
+                    it.setString(3, staged.digest)
                     it.setString(4, textVersion)
                     it.executeUpdate()
                 }
@@ -778,12 +781,12 @@ internal class Library(
                     SELECT id FROM reading_edition WHERE series_id=? AND source_sha256=? AND text_version=?
                 """).use {
                     it.setString(1, id)
-                    it.setString(2, staged.first)
+                    it.setString(2, staged.digest)
                     it.setString(3, textVersion)
                     it.executeQuery().use { rows -> check(rows.next()); rows.getString(1) }
                 }
                 db.prepareStatement("INSERT OR IGNORE INTO reading_resource VALUES(?,?,?,?)").use { insert ->
-                    for (resource in staged.third.resources) {
+                    for (resource in staged.publication.resources) {
                         insert.setString(1, edition)
                         insert.setString(2, resource.href)
                         insert.setString(3, resource.text)
@@ -807,13 +810,13 @@ internal class Library(
                 }
                 db.prepareStatement("INSERT OR IGNORE INTO edition_metadata VALUES(?,?)").use {
                     it.setString(1, edition)
-                    it.setString(2, Json.encodeToString(staged.third.metadata))
+                    it.setString(2, Json.encodeToString(staged.publication.metadata))
                     it.executeUpdate()
                 }
                 // A replaced file: the reader's notes follow their passages into it, or wait for them to review.
                 NoteCarryOver.carryOver(db, grant.id, id, edition, clock.instant().epochSecond)
                 NoteCarryOver.carryPlaces(db, grant.id, id, edition)
-                ReadingCopy(edition, staged.second, staged.first, textVersion)
+                ReadingCopy(edition, staged.title, staged.digest, textVersion)
             }
         }
     }
@@ -844,7 +847,7 @@ internal class Library(
         val (digest, path) = preparedFile(token, edition, display)
         val key = "$digest\n$href"
         synchronized(markups) { markups[key] }?.let { return it }
-        val found = withContext(Dispatchers.IO) { ChapterMarkup(href, Epub.markup(path, href)) }
+        val found = withContext(Dispatchers.IO) { ChapterMarkup(href, if (Pdf.isPdf(path)) Pdf.markup(path, href) else Epub.markup(path, href)) }
         synchronized(markups) { markups[key] = found }
         return found
     }
@@ -882,7 +885,7 @@ internal class Library(
                 }
             }
             if (checksum.digest().toHexString() != digest) throw ReaderFailure("edition_requires_prepare")
-            OriginalEpub(path, digest)
+            OriginalEpub(path, digest, pdf = Pdf.isPdf(path))
         }
     }
 
@@ -3800,7 +3803,14 @@ internal fun nearestSpelling(query: String, names: List<String>): String? {
 internal class ReaderFailure(val reason: String) : Exception(reason)
 /** What a reader asks of the shelf: a search, one writer's or series' books, a reading state and an order. */
 internal data class ShelfAsk(val query: String = "", val author: String? = null, val series: String? = null, val status: String = "all", val sort: String = "added")
-internal data class OriginalEpub(val path: Path, val sha256: String)
+/** A prepared book's original file: an EPUB, or a PDF when [pdf] (#124). */
+internal data class OriginalEpub(val path: Path, val sha256: String, val pdf: Boolean = false)
+
+/** A verified book on its way into the database, with the reading text version its format uses. */
+private class Staged(val digest: String, val title: String, val publication: EpubPublication, val textVersion: String)
+
+internal const val EPUB_TEXT_VERSION = "wp-epub-text-1"
+internal const val PDF_TEXT_VERSION = "wp-pdf-text-1"
 
 /**
  * A session used now ends [Store.READER_SESSION_SECONDS] from now; written at most once a day per session. A session

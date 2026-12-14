@@ -1,0 +1,100 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /Outlines 3 0 R /Lang (en) >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R 8 0 R 10 0 R 12 0 R] /Count 4 >>
+endobj
+3 0 obj
+<< /Type /Outlines /First 13 0 R /Last 14 0 R /Count 2 >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Length 138 >>
+stream
+BT /F1 18 Tf 72 720 Td (The Tide Clock) Tj ET
+BT /F1 12 Tf 72 686 Td (A short original story for testing how WordPerch reads a PDF.) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+7 0 obj
+<< /Length 643 >>
+stream
+BT /F1 18 Tf 72 720 Td (The Keeper) Tj ET
+BT /F1 12 Tf 72 686 Td (Mara wound the tide clock every morning before the gulls woke. Its brass) Tj ET
+BT /F1 12 Tf 72 670 Td (hands did not count hours; they counted how far the sea had come up the) Tj ET
+BT /F1 12 Tf 72 654 Td (harbor stones, and the whole town set its day by them.) Tj ET
+BT /F1 12 Tf 72 626 Td (Nobody remembered who had built the light-) Tj ET
+BT /F1 12 Tf 72 610 Td (house or the clock beside it. The plaque had been painted over so many) Tj ET
+BT /F1 12 Tf 72 594 Td (times that only the word PATIENCE could still be felt under a thumb.) Tj ET
+BT /F1 10 Tf 306 40 Td (2) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 7 0 R >>
+endobj
+9 0 obj
+<< /Length 303 >>
+stream
+BT /F1 12 Tf 72 720 Td (In winter the clock ran slow. Mara oiled the gears with lamp oil and) Tj ET
+BT /F1 12 Tf 72 704 Td (talked to them, because her grandmother had, and because the silence of) Tj ET
+BT /F1 12 Tf 72 688 Td (the tower was larger than she liked.) Tj ET
+BT /F1 10 Tf 306 40 Td (3) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 9 0 R >>
+endobj
+11 0 obj
+<< /Length 569 >>
+stream
+BT /F1 18 Tf 72 720 Td (The Storm) Tj ET
+BT /F1 12 Tf 72 686 Td (The storm came on a Tuesday with no warning from the clock at all. The) Tj ET
+BT /F1 12 Tf 72 670 Td (hands stood still at half tide while the water climbed past every mark) Tj ET
+BT /F1 12 Tf 72 654 Td (Mara knew.) Tj ET
+BT /F1 12 Tf 72 626 Td (She stayed with the clock until morning, and when the sea went back down) Tj ET
+BT /F1 12 Tf 72 610 Td (she found the hands had moved again, as if they had only been holding) Tj ET
+BT /F1 12 Tf 72 594 Td (their breath.) Tj ET
+BT /F1 10 Tf 306 40 Td (4) Tj ET
+endstream
+endobj
+12 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 11 0 R >>
+endobj
+13 0 obj
+<< /Title (The Keeper) /Parent 3 0 R /Next 14 0 R /Dest [8 0 R /XYZ null null null] >>
+endobj
+14 0 obj
+<< /Title (The Storm) /Parent 3 0 R /Prev 13 0 R /Dest [12 0 R /XYZ null null null] >>
+endobj
+15 0 obj
+<< /Title (The Tide Clock) /Author (WordPerch Fixtures) >>
+endobj
+xref
+0 16
+0000000000 65535 f 
+0000000015 00000 n 
+0000000091 00000 n 
+0000000168 00000 n 
+0000000241 00000 n 
+0000000338 00000 n 
+0000000527 00000 n 
+0000000653 00000 n 
+0000001347 00000 n 
+0000001473 00000 n 
+0000001827 00000 n 
+0000001954 00000 n 
+0000002575 00000 n 
+0000002703 00000 n 
+0000002806 00000 n 
+0000002909 00000 n 
+trailer
+<< /Size 16 /Root 1 0 R /Info 15 0 R >>
+startxref
+2984
+%%EOF

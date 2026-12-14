@@ -1,0 +1,33 @@
+{
+  "text": {
+    "title": "The Tide Clock",
+    "author": "WordPerch Fixtures",
+    "outline": [
+      {"title": "The Keeper", "page": 2},
+      {"title": "The Storm", "page": 4}
+    ],
+    "pages": [
+      {"blocks": [
+        {"text": "The Tide Clock", "heading": true},
+        {"text": "A short original story for testing how WordPerch reads a PDF."}
+      ]},
+      {"number": "2", "blocks": [
+        {"text": "The Keeper", "heading": true},
+        {"text": "Mara wound the tide clock every morning before the gulls woke. Its brass hands did not count hours; they counted how far the sea had come up the harbor stones, and the whole town set its day by them."},
+        {"text": "Nobody remembered who had built the light|house or the clock beside it. The plaque had been painted over so many times that only the word PATIENCE could still be felt under a thumb."}
+      ]},
+      {"number": "3", "blocks": [
+        {"text": "In winter the clock ran slow. Mara oiled the gears with lamp oil and talked to them, because her grandmother had, and because the silence of the tower was larger than she liked."}
+      ]},
+      {"number": "4", "blocks": [
+        {"text": "The Storm", "heading": true},
+        {"text": "The storm came on a Tuesday with no warning from the clock at all. The hands stood still at half tide while the water climbed past every mark Mara knew."},
+        {"text": "She stayed with the clock until morning, and when the sea went back down she found the hands had moved again, as if they had only been holding their breath."}
+      ]}
+    ]
+  },
+  "scanned": {
+    "title": "Harbor Survey (scanned)",
+    "pages": 2
+  }
+}

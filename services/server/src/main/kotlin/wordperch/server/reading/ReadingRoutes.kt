@@ -108,9 +108,10 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
             val edition = requireNotNull(call.parameters["edition"])
             val original = library.original(call.request.cookies[readerCookie], edition)
             call.privateResponse()
-            call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=book.epub")
+            // The original file as the library gave it: the EPUB, or the PDF with its own layout (#124).
+            call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=book.${if (original.pdf) "pdf" else "epub"}")
             call.response.header(HttpHeaders.ETag, "\"${original.sha256}\"")
-            call.respond(LocalPathContent(original.path, ContentType.parse("application/epub+zip")))
+            call.respond(LocalPathContent(original.path, ContentType.parse(if (original.pdf) "application/pdf" else "application/epub+zip")))
         }
     }
     route("/api/v2/editions/{edition}/checkpoint-recovery") {
