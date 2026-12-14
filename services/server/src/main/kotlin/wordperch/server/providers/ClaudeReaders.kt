@@ -24,7 +24,7 @@ import wordperch.study.providers.*
  * reader redeems on another device ([SignInStep]). Nothing here stores, logs or returns a credential or code.
  *
  * Where each reader's profile lives and how Claude starts is [ClaudeHosting]: profile directories on this machine
- * today ([HostClaudeProfiles]), one volume per reader in a managed container under #154.
+ * today ([LocalClaudeProfiles], each run in a [ClaudeSandbox] container), one volume per reader under #154.
  */
 internal class ClaudeReaders(
     private val hosting: ClaudeHosting,
@@ -64,7 +64,10 @@ internal class ClaudeReaders(
     }
 
     fun status(reader: String): ClaudeAccount {
-        return session(reader, create = false)?.account() ?: ClaudeAccount.SIGNED_OUT
+        val session = session(reader, create = false) ?: return ClaudeAccount.SIGNED_OUT
+        return try { session.account() } catch (failure: ClaudeFailure) {
+            if (failure.problem == ClaudeProblem.SANDBOX) throw ReaderFailure("claude_unavailable") else throw failure
+        }
     }
 
     /**
@@ -100,8 +103,8 @@ internal class ClaudeReaders(
         prune()
         flows.values.filter { it.owner == reader }.forEach { flows.remove(it.id)?.signIn?.cancel() }
         val session = session(reader, create = true)!!
-        val flow = try { session.beginSignIn() } catch (_: ClaudeFailure) {
-            throw ReaderFailure("claude_sign_in_failed")
+        val flow = try { session.beginSignIn() } catch (failure: ClaudeFailure) {
+            throw ReaderFailure(if (failure.problem == ClaudeProblem.SANDBOX) "claude_unavailable" else "claude_sign_in_failed")
         }
         val id = secretToken()
         val expires = now() + SIGN_IN_SECONDS
@@ -152,6 +155,7 @@ internal class ClaudeReaders(
                 ClaudeProblem.SIGNED_OUT -> "claude_signed_out"
                 ClaudeProblem.ACCOUNT -> "claude_account"
                 ClaudeProblem.CANCELLED -> "claude_cancelled"
+                ClaudeProblem.SANDBOX -> "claude_unavailable"
                 else -> "claude_failed"
             })
         } finally {
@@ -180,11 +184,14 @@ internal interface ClaudeHosting {
     fun remove(reader: String)
 }
 
-/** Profile directories on this machine, `0700` under [root], with the verified host binary. */
-internal class HostClaudeProfiles(
+/**
+ * Profile directories on this machine, `0700` under [root]. Claude runs only inside [sandbox], with only that
+ * reader's profile mounted. There is no way to run it as a host process.
+ */
+internal class LocalClaudeProfiles(
     root: Path,
     private val binaries: ClaudeBinaries,
-    private val launch: ClaudeLauncher = HostClaude::startProcess,
+    private val sandbox: ClaudeSandbox,
 ) : ClaudeHosting {
     private val root: Path = root.toAbsolutePath().normalize()
 
@@ -207,7 +214,7 @@ internal class HostClaudeProfiles(
         val path = directory(reader)
         if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS))
             Files.createDirectory(path, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
-        return HostClaude(binaries.resolve(), ClaudeProfile(path), launch)
+        return ContainerClaude(binaries.resolve(), ClaudeProfile(path), sandbox)
     }
 
     override fun remove(reader: String) { directory(reader).toFile().deleteRecursively() }

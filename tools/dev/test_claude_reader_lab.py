@@ -1,4 +1,4 @@
-"""No Claude binary, account, network or build. Profile refusals and the sign-out order only."""
+"""No Claude binary, account, network, container or build. Profile refusals, sign-out order, the proxy allowlist."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import os
@@ -45,6 +45,17 @@ class KeptProfile(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "absolute"):
                 lab["kept_profile"]()
 
+    def box(self):
+        """Stands in for the sandbox: no engine, image or proxy."""
+        test = self
+
+        class Box:
+            proxy = type("P", (), {"report": lambda self: None})()
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+            def arguments(self): return ["podman", "sha256:" + "a" * 64, "relay", "net"]
+        return Box
+
     def test_sign_out_keeps_the_profile_unless_logout_and_lost_access_are_both_confirmed(self):
         lab["kept_profile"]()
         for outcomes, removed in [((0, 0), True), ((3, 0), False), ((0, 3), False)]:
@@ -55,7 +66,7 @@ class KeptProfile(unittest.TestCase):
                 calls.append(mode)
                 return outcomes[len(calls) - 1]
 
-            with patch.dict(lab["main"].__globals__, {"lab": fake}):
+            with patch.dict(lab["main"].__globals__, {"lab": fake, "Sandbox": self.box()}):
                 if removed:
                     self.assertEqual(0, lab["main"](["--sign-out"]))
                 else:
@@ -73,16 +84,29 @@ class KeptProfile(unittest.TestCase):
     def test_the_lab_never_forwards_anthropic_or_claude_variables(self):
         seen = {}
 
+        commands = []
+
         def run(command, env, **options):
             seen.update(env)
-            return type("Done", (), {"returncode": 0})()
+            commands.append(command)
+            return type("Done", (), {"returncode": 0, "stdout": ""})()
 
         lab["kept_profile"]()
         with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "x", "CLAUDE_CONFIG_DIR": "/elsewhere", "CLAUDE_CODE_OAUTH_TOKEN": "y"}), \
                 patch.dict(lab["lab"].__globals__, {"classpath": lambda: "cp", "java": lambda: "java", "binary": lambda: Path("/bin/true")}), \
                 patch.object(lab["subprocess"], "run", run):
-            lab["lab"]("status", self.profile)
+            lab["lab"]("status", self.profile, self.box()())
         self.assertFalse([k for k in seen if k.startswith(("ANTHROPIC_", "CLAUDE_"))])
+        # Every lab run names the sandbox: engine, image, relay and network folder.
+        self.assertEqual(["podman", "sha256:" + "a" * 64, "relay", "net"], commands[0][-4:])
+
+    def test_the_proxy_admits_only_anthropic_hosts_on_443(self):
+        for host in ("api.anthropic.com", "claude.ai", "platform.claude.com", "anthropic.com"):
+            self.assertTrue(lab["allowed"](host, "443"), host)
+        for host, port in (("api.anthropic.com", "80"), ("example.com", "443"), ("anthropic.com.evil.test", "443"),
+                           ("evilanthropic.com", "443"), ("claude.ai.example", "443"), ("127.0.0.1", "443"),
+                           ("localhost", "443"), ("", "443")):
+            self.assertFalse(lab["allowed"](host, port), host)
 
 
 if __name__ == "__main__":

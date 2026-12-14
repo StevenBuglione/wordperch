@@ -23,9 +23,10 @@ import wordperch.intelligence.PassagePlan
  * reader's one-time code to that reader's own login process, and never reads, stores or logs a credential.
  * Reader-facing copy says "Claude". See docs/v2.0/intelligence/providers.md#claude-subscription.
  *
- * Where the program runs is one seam, [ClaudeRuntime]. [HostClaude] starts the verified binary as a host process with a
- * profile directory. A managed container (#154) implements the same contract with an image built from Anthropic's
- * installer and one reader's volume. The session, sign-in, Explain and answer checks do not change.
+ * Claude runs only in a sandbox: a rootless container ([ClaudeSandbox]) with a read-only root filesystem, no
+ * capabilities, no network of its own and only this reader's profile mounted. [ContainerClaude] is the only
+ * [ClaudeRuntime], and a [ClaudeRun] can be made only here, so no caller can start the binary as a host process.
+ * Managed images (#154) replace the interim runtime image without changing the session, sign-in or answer checks.
  */
 
 /** Reader-facing wording. Anthropic's terms forbid presenting this as Claude Code. */
@@ -53,7 +54,7 @@ object ClaudeRoute {
     const val signIn = "Claude's own sign-in on claude.ai. WordPerch passes Claude's one-time code to Claude once and never keeps it."
 }
 
-enum class ClaudeProblem { BINARY, PROFILE, SIGNED_OUT, ACCOUNT, SIGN_IN, ISOLATION, MODEL, RESPONSE, EVIDENCE, CANCELLED, TIMEOUT }
+enum class ClaudeProblem { BINARY, SANDBOX, PROFILE, SIGNED_OUT, ACCOUNT, SIGN_IN, ISOLATION, MODEL, RESPONSE, EVIDENCE, CANCELLED, TIMEOUT }
 
 /** Carries a category only. No output, account detail, code or path can become a diagnostic. */
 class ClaudeFailure(val problem: ClaudeProblem) : Exception(problem.name)
@@ -189,13 +190,18 @@ object ClaudeProcess {
         put("additionalProperties", false)
     }.toString()
 
-    /** No inherited variable: no API key, token, proxy, alternate endpoint, cloud provider, browser or ambient profile. */
-    fun environment(profile: ClaudeProfile, home: Path, temporary: Path, empty: Path): Map<String, String> = mapOf(
-        "HOME" to home.toString(),
-        "CLAUDE_CONFIG_DIR" to profile.directory.toString(),
-        "TMPDIR" to temporary.toString(),
-        "PATH" to empty.toString(),
+    /** Inside the container. Nothing is inherited: no API key, token, alternate endpoint, cloud provider or browser. */
+    val environment: Map<String, String> = linkedMapOf(
+        "HOME" to "/home/claude",
+        "CLAUDE_CONFIG_DIR" to "/profile",
+        "TMPDIR" to "/tmp",
+        "PATH" to "/var/empty",
         "LANG" to "C.UTF-8",
+        "LD_LIBRARY_PATH" to "/lib",
+        "SSL_CERT_FILE" to "/etc/ssl/certs/ca-certificates.crt",
+        "HTTPS_PROXY" to "http://127.0.0.1:${ClaudeSandbox.PROXY_PORT}",
+        "HTTP_PROXY" to "http://127.0.0.1:${ClaudeSandbox.PROXY_PORT}",
+        "NO_PROXY" to "localhost,127.0.0.1,::1",
         "DISABLE_AUTOUPDATER" to "1",
         "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC" to "1",
     )
@@ -216,15 +222,24 @@ object ClaudeProcess {
     val signOutArguments = listOf("auth", "logout")
 }
 
-/** One started Claude program. [workingDirectory] is its folder as Claude itself will report it. [close] cleans up. */
-class ClaudeRun(val process: Process, val workingDirectory: String, private val release: () -> Unit = {}) : AutoCloseable {
-    override fun close() { stop(process); release() }
+/** One started Claude program. [workingDirectory] is its folder as Claude itself will report it. Made only here. */
+class ClaudeRun internal constructor(
+    val process: Process,
+    val workingDirectory: String,
+    private val release: () -> Unit,
+) : AutoCloseable {
+    private val closed = AtomicBoolean()
+    override fun close() {
+        if (!closed.compareAndSet(false, true)) return
+        stop(process)
+        release()
+    }
 }
 
 /**
- * Where one reader's Claude runs. Every implementation starts the qualified, unmodified program with Claude's own
- * [arguments][ClaudeProcess] (never a program path), in a new empty working folder, with only this reader's profile
- * and nothing inherited. A runtime is bound to one reader's profile when it is made and never switches.
+ * Where one reader's Claude runs. Each run starts the qualified, unmodified program with Claude's own
+ * [arguments][ClaudeProcess] (never a program path), in a new empty working folder, with only this reader's profile.
+ * [ContainerClaude] is the only implementation that can start anything: [ClaudeRun] has no public constructor.
  */
 interface ClaudeRuntime {
     /** The qualified version this runtime starts, checked against the session's own report. */
@@ -232,47 +247,104 @@ interface ClaudeRuntime {
     fun start(arguments: List<String>): ClaudeRun
 }
 
-typealias ClaudeLauncher = (List<String>, Map<String, String>, Path) -> Process
+/**
+ * A rootless Podman sandbox. Every run is a new container with a read-only root filesystem, every capability dropped,
+ * `no-new-privileges`, process and memory limits, no network of its own, the host user's ID instead of root, and
+ * tmpfs for `/tmp`, `/work` and `HOME`. Only three host paths are mounted: the reader's profile (read-write), the
+ * verified binary and the relay (both read-only), plus [network], whose `proxy.sock` is an allowlist proxy that
+ * admits only Anthropic's hosts. Inside, the relay passes `HTTPS_PROXY` connections to that socket.
+ *
+ * [image] is a local image ID, never pulled. Anything that is not a rootless Podman engine is refused before any
+ * container starts. [engineProcess] starts the engine itself. Tests replace it to answer for the engine.
+ */
+class ClaudeSandbox(
+    val engine: Path,
+    val image: String,
+    val relay: Path,
+    val network: Path,
+    private val engineProcess: (List<String>) -> Process = ::startEngine,
+) {
+    init {
+        guarded(ClaudeProblem.SANDBOX) {
+            require(engine.isAbsolute && engine.fileName.toString() == "podman" && Files.isExecutable(engine))
+            require(Regex("sha256:[0-9a-f]{64}").matches(image))
+            require(relay.isAbsolute && Files.isRegularFile(relay) && network.isAbsolute && Files.isDirectory(network))
+        }
+    }
 
-/** The verified binary as a host process, with a profile directory and a fresh scratch folder per run. */
-class HostClaude(
-    private val install: ClaudeInstall,
-    private val profile: ClaudeProfile,
-    private val launch: ClaudeLauncher = ::startProcess,
-) : ClaudeRuntime {
-    override val version get() = install.version
-    override fun toString() = "HostClaude(redacted)"
+    override fun toString() = "ClaudeSandbox(podman)"
 
-    override fun start(arguments: List<String>): ClaudeRun {
-        val root = Files.createTempDirectory("wordperch-claude-")
-        val clean = { root.toFile().deleteRecursively(); Unit }
-        try {
-            val home = Files.createDirectory(root.resolve("home"))
-            val work = Files.createDirectory(root.resolve("work"))
-            val temporary = Files.createDirectory(root.resolve("tmp"))
-            val empty = Files.createDirectory(root.resolve("bin"))
-            val env = ClaudeProcess.environment(profile, home, temporary, empty)
-            return ClaudeRun(launch(listOf(install.binary.toString()) + arguments, env, work), work.toRealPath().toString(), clean)
-        } catch (failure: Exception) {
-            clean()
-            throw failure
+    /** Checked once, before the first container: a rootful engine is refused. */
+    private val rootless by lazy {
+        runCatching {
+            val probe = engineProcess(listOf(engine.toString(), "info", "--format", "{{.Host.Security.Rootless}}"))
+            val out = probe.inputStream.use { it.readNBytes(64).decodeToString().trim() }
+            probe.waitFor(30, TimeUnit.SECONDS) && probe.exitValue() == 0 && out == "true"
+        }.getOrDefault(false)
+    }
+
+    /** The full engine command for one run. Exposed for tests. Nothing here comes from a reader or the model. */
+    fun command(name: String, install: ClaudeInstall, profile: ClaudeProfile, arguments: List<String>): List<String> {
+        val uid = Files.getAttribute(profile.directory, "unix:uid", LinkOption.NOFOLLOW_LINKS)
+        val gid = Files.getAttribute(profile.directory, "unix:gid", LinkOption.NOFOLLOW_LINKS)
+        fun tmpfs(path: String, size: String) = listOf("--mount", "type=tmpfs,destination=$path,tmpfs-size=$size,tmpfs-mode=1777")
+        return buildList {
+            addAll(listOf(engine.toString(), "run", "--rm", "-i", "--name", name, "--pull=never", "--read-only",
+                "--read-only-tmpfs=false", "--network=none", "--cap-drop=all", "--security-opt=no-new-privileges",
+                "--userns=keep-id", "--user", "$uid:$gid", "--pids-limit=256", "--memory=2g", "--no-hosts",
+                "--log-driver=none"))
+            addAll(tmpfs("/tmp", "64m")); addAll(tmpfs("/work", "16m")); addAll(tmpfs("/home/claude", "16m"))
+            addAll(listOf("-v", "${profile.directory}:/profile:rw", "-v", "${install.binary}:/opt/claude/claude:ro",
+                "-v", "$relay:/bin/relay:ro", "-v", "$network:/net:ro", "--workdir", "/work"))
+            ClaudeProcess.environment.forEach { (key, value) -> add("--env"); add("$key=$value") }
+            addAll(listOf(image, "/bin/relay", PROXY_PORT.toString(), "--", "/opt/claude/claude"))
+            addAll(arguments)
+        }
+    }
+
+    internal fun start(install: ClaudeInstall, profile: ClaudeProfile, arguments: List<String>): ClaudeRun {
+        if (!rootless) throw ClaudeFailure(ClaudeProblem.SANDBOX)
+        val name = "wordperch-claude-" + java.util.UUID.randomUUID().toString().replace("-", "").take(20)
+        val process = engineProcess(command(name, install, profile, arguments))
+        return ClaudeRun(process, "/work") {
+            runCatching {
+                val removal = engineProcess(listOf(engine.toString(), "rm", "--force", "--time", "0", "--ignore", name))
+                removal.inputStream.close()
+                if (!removal.waitFor(30, TimeUnit.SECONDS)) removal.destroyForcibly()
+            }
         }
     }
 
     companion object {
-        fun startProcess(command: List<String>, env: Map<String, String>, work: Path): Process {
-            val builder = ProcessBuilder(command).directory(work.toFile())
-            builder.environment().clear()
-            builder.environment().putAll(env)
+        const val PROXY_PORT = 18443
+
+        /** Host variables the engine itself needs. No ANTHROPIC_* or CLAUDE_* variable reaches it. */
+        private val engineVariables = setOf("HOME", "USER", "LOGNAME", "PATH", "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME",
+            "XDG_DATA_HOME", "CONTAINERS_CONF", "CONTAINERS_STORAGE_CONF", "CONTAINERS_REGISTRIES_CONF")
+
+        fun startEngine(command: List<String>): Process {
+            val builder = ProcessBuilder(command)
+            builder.environment().keys.retainAll(engineVariables)
             return builder.start()
         }
     }
 }
 
+/** The verified binary in a [ClaudeSandbox] with one reader's profile. */
+class ContainerClaude(
+    private val install: ClaudeInstall,
+    private val profile: ClaudeProfile,
+    private val sandbox: ClaudeSandbox,
+) : ClaudeRuntime {
+    override val version get() = install.version
+    override fun toString() = "ContainerClaude(redacted)"
+    override fun start(arguments: List<String>): ClaudeRun = sandbox.start(install, profile, arguments)
+}
+
 /** Every Claude program for one reader, each run separate. */
 class ClaudeSession(private val runtime: ClaudeRuntime) {
-    constructor(install: ClaudeInstall, profile: ClaudeProfile, launch: ClaudeLauncher = HostClaude::startProcess) :
-        this(HostClaude(install, profile, launch))
+    constructor(install: ClaudeInstall, profile: ClaudeProfile, sandbox: ClaudeSandbox) :
+        this(ContainerClaude(install, profile, sandbox))
 
     override fun toString() = "ClaudeSession(redacted)"
 
@@ -350,7 +422,9 @@ class ClaudeSignIn private constructor(
         }.getOrDefault(false)
 
         internal fun start(session: ClaudeSession, runtime: ClaudeRuntime, seconds: Long): ClaudeSignIn {
-            val run = try { runtime.start(ClaudeProcess.signInArguments) } catch (_: Exception) {
+            val run = try { runtime.start(ClaudeProcess.signInArguments) } catch (failure: ClaudeFailure) {
+                throw failure
+            } catch (_: Exception) {
                 throw ClaudeFailure(ClaudeProblem.BINARY)
             }
             val process = run.process
@@ -417,16 +491,18 @@ class ClaudeExplain internal constructor(
 
 /** A single bounded process run with cancellation of the whole tree. */
 private class Run(private val runtime: ClaudeRuntime, private val cancelled: AtomicBoolean?) {
-    private val running = AtomicReference<Process?>()
+    private val running = AtomicReference<ClaudeRun?>()
 
-    fun cancel() { running.get()?.let(::stop) }
+    fun cancel() { running.get()?.close() }
 
     /** Returns the bounded output and the working folder as Claude reports it. */
     fun exec(arguments: List<String>, input: String?, seconds: Long): Pair<String, String> {
         if (cancelled?.get() == true) throw ClaudeFailure(ClaudeProblem.CANCELLED)
-        val started = guarded(ClaudeProblem.BINARY) { runtime.start(arguments) }
+        val started = try { runtime.start(arguments) } catch (failure: ClaudeFailure) { throw failure } catch (_: Exception) {
+            throw ClaudeFailure(ClaudeProblem.BINARY)
+        }
         val process = started.process
-        running.set(process)
+        running.set(started)
         try {
             if (cancelled?.get() == true) throw ClaudeFailure(ClaudeProblem.CANCELLED)
             val output = CompletableFuture.supplyAsync { bounded(process.inputStream) }

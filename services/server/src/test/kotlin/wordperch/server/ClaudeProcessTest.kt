@@ -9,7 +9,7 @@ import kotlinx.serialization.json.*
 import wordperch.intelligence.Qualification
 import wordperch.intelligence.claude.*
 
-/** The fixed Claude process boundary (#69) with a stand-in binary. No network, account or real Claude build. */
+/** The fixed Claude process boundary (#69) with a stand-in binary and engine. No network, account, container or real Claude build. */
 class ClaudeProcessTest {
     private val root = Files.createTempDirectory("claude-test-")
     private val binary = executable("claude", "#!/bin/sh\nexit 0\n")
@@ -19,6 +19,9 @@ class ClaudeProcessTest {
         PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"))))
     private val passage = Qualification.fixtureText
     private val launches = mutableListOf<Triple<List<String>, Map<String, String>, Path>>()
+    private var current: FakeClaude = { _, _, _ -> error("no fake set") }
+    private val engine = ClaudeFakeEngine(root) { current }
+    private fun session(launch: FakeClaude): ClaudeSession { current = launch; return ClaudeSession(install, profile, engine.sandbox()) }
 
     @AfterTest fun clean() { root.toFile().deleteRecursively() }
 
@@ -33,10 +36,10 @@ class ClaudeProcessTest {
     private fun status(loggedIn: Boolean = true, method: String = "claude.ai", provider: String = "firstParty") =
         """{"loggedIn":$loggedIn,"authMethod":"$method","apiProvider":"$provider","email":"private@example.test"}"""
 
-    private fun init(work: Path, tools: String = """["StructuredOutput"]""", key: String = "none",
+    private fun init(@Suppress("UNUSED_PARAMETER") work: Path, tools: String = """["StructuredOutput"]""", key: String = "none", cwd: String = "/work",
                      version: String = "9.9.9", model: String = "claude-haiku-5-5", mcp: String = "[]", skills: String = "[]",
                      plugins: String = """[{"name":"x","path":"builtin"}]""") =
-        """{"type":"system","subtype":"init","cwd":"${work.toRealPath()}","session_id":"s","tools":$tools,"mcp_servers":$mcp,""" +
+        """{"type":"system","subtype":"init","cwd":"$cwd","session_id":"s","tools":$tools,"mcp_servers":$mcp,""" +
             """"model":"$model","permissionMode":"dontAsk","slash_commands":[],"skills":$skills,"apiKeySource":"$key",""" +
             """"claude_code_version":"$version","plugins":$plugins,"additional_directories":[]}"""
 
@@ -54,7 +57,7 @@ class ClaudeProcessTest {
     private fun good(work: Path) = listOf(display, init(work), assistant(toolUse), toolResult, result())
 
     /** Replies like the binary: auth status, then one Explain. Records every launch. */
-    private fun fake(account: String = status(), events: (Path) -> List<String> = ::good, hang: Boolean = false): ClaudeLauncher =
+    private fun fake(account: String = status(), events: (Path) -> List<String> = ::good, hang: Boolean = false): FakeClaude =
         { command, env, work ->
             launches += Triple(command, env, work)
             val out = root.resolve("out-${launches.size}")
@@ -63,8 +66,7 @@ class ClaudeProcessTest {
                 "fake", out.toString()).directory(work.toFile()).start()
         }
 
-    private fun explain(launch: ClaudeLauncher, deadline: Long = 10) =
-        ClaudeSession(install, profile, launch).explain(ClaudeModel.HAIKU, deadline)
+    private fun explain(launch: FakeClaude, deadline: Long = 10) = session(launch).explain(ClaudeModel.HAIKU, deadline)
 
     @Test fun oneExplainRunsTheVerifiedBinaryWithEveryToolAndCustomizationOff() {
         val answer = explain(fake()).run(passage)
@@ -84,12 +86,43 @@ class ClaudeProcessTest {
         // The passage travels on standard input only, never on the command line.
         assertTrue(command.none { passage in it || "Mara" in it })
         assertFalse("--bare" in command || "--dangerously-skip-permissions" in command || "--add-dir" in command)
-        // A clean environment: this reader's profile, an empty home, no key, token, proxy, endpoint or browser.
+        // A clean environment: this reader's profile, a tmpfs home, no key, token, endpoint or browser.
         assertEquals(profile.directory.toString(), env["CLAUDE_CONFIG_DIR"])
-        assertEquals(setOf("HOME", "CLAUDE_CONFIG_DIR", "TMPDIR", "PATH", "LANG", "DISABLE_AUTOUPDATER",
-            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"), env.keys)
-        assertNotEquals(System.getProperty("user.home"), env["HOME"])
-        assertFalse(Files.exists(work), "The temporary working directory is removed")
+        assertEquals(ClaudeProcess.environment.keys + "CLAUDE_CONFIG_DIR", env.keys)
+        assertTrue(env.keys.none { it.startsWith("ANTHROPIC_") || it == "CLAUDE_CODE_OAUTH_TOKEN" || it == "BROWSER" || it == "DISPLAY" })
+        assertEquals("http://127.0.0.1:${ClaudeSandbox.PROXY_PORT}", env["HTTPS_PROXY"])
+        assertTrue(Files.isDirectory(work))
+        // Every run is a rootless, read-only container with no network of its own and only four host paths.
+        val run = engine.runs.last()
+        for (flag in listOf("--rm", "--pull=never", "--read-only", "--network=none", "--cap-drop=all",
+            "--security-opt=no-new-privileges", "--userns=keep-id", "--pids-limit=256")) assertTrue(flag in run, flag)
+        assertFalse(run.any { it == "--privileged" || it.startsWith("--network=host") || it.startsWith("--cap-add") })
+        val mounts = run.zipWithNext().filter { it.first == "-v" }.map { it.second }
+        assertEquals(listOf("${profile.directory}:/profile:rw", "${install.binary}:/opt/claude/claude:ro",
+            "${engine.sandbox().relay}:/bin/relay:ro", "${engine.sandbox().network}:/net:ro"), mounts)
+        assertEquals(listOf("/tmp", "/work", "/home/claude"),
+            run.zipWithNext().filter { it.first == "--mount" }.map { it.second.substringAfter("destination=").substringBefore(',') })
+        assertTrue(run.none { passage in it || "Mara" in it })
+        val name = run[run.indexOf("--name") + 1]
+        assertTrue(name in engine.removed, "The container is removed after the run")
+    }
+
+    @Test fun claudeNeverStartsOutsideARootlessSandbox() {
+        val relay = engine.sandbox().relay
+        val network = engine.sandbox().network
+        val image = "sha256:" + "a".repeat(64)
+        // The binary itself, a non-container program, an image name instead of a local ID or a missing relay.
+        for (attempt in listOf<() -> ClaudeSandbox>(
+            { ClaudeSandbox(install.binary, image, relay, network) },
+            { ClaudeSandbox(executable("docker", "#!/bin/sh\nexit 9\n"), image, relay, network) },
+            { ClaudeSandbox(engine.sandbox().engine, "docker.io/library/claude:latest", relay, network) },
+            { ClaudeSandbox(engine.sandbox().engine, image, root.resolve("none"), network) },
+        )) assertEquals(ClaudeProblem.SANDBOX, assertFailsWith<ClaudeFailure> { attempt() }.problem)
+        // A rootful engine runs nothing at all, not even a status check.
+        engine.rootless = false
+        assertEquals(ClaudeProblem.SANDBOX, assertFailsWith<ClaudeFailure> { explain(fake()).run(passage) }.problem)
+        assertEquals(ClaudeProblem.SANDBOX, assertFailsWith<ClaudeFailure> { session(fake()).beginSignIn(1) }.problem)
+        assertTrue(engine.runs.isEmpty() && launches.isEmpty())
     }
 
     @Test fun signedOutApiKeyConsoleAndCloudAccountsNeverExplain() {
@@ -116,6 +149,7 @@ class ClaudeProcessTest {
             { w -> listOf(init(w), """{"type":"system","subtype":"hook_started","session_id":"s"}""", result()) },
             { _ -> listOf(result()) },
             { w -> listOf(init(w), """{"type":"stream_event","session_id":"s"}""", result()) },
+            { w -> listOf(init(w, cwd = "/home/reader"), result()) },
         )
         for (events in unsafe) assertEquals(ClaudeProblem.ISOLATION,
             assertFailsWith<ClaudeFailure> { explain(fake(events = events)).run(passage) }.problem)
@@ -160,7 +194,7 @@ class ClaudeProcessTest {
     @Test fun signInRelaysOneValidCodeToClaudesOwnLoginOnly() {
         val received = root.resolve("received")
         var signedIn = false
-        val login: ClaudeLauncher = { command, env, work ->
+        val login: FakeClaude = { command, env, work ->
             launches += Triple(command, env, work)
             if ("login" in command) ProcessBuilder("sh", "-c",
                 "echo 'Opening browser to sign in…'; echo 'If the browser did not open, visit:'; " +
@@ -168,7 +202,7 @@ class ClaudeProcessTest {
                     "read code; printf '%s' \"\$code\" > \"$1\"", "fake", received.toString()).directory(work.toFile()).start()
             else fake(status(loggedIn = signedIn))(command, env, work)
         }
-        val session = ClaudeSession(install, profile, login)
+        val session = session(login)
         val flow = session.beginSignIn(5)
         assertEquals("https://claude.ai/oauth/authorize?code=true&state=abc", flow.authorizeUrl)
         assertEquals(listOf(install.binary.toString(), "auth", "login", "--claudeai"), launches.first().first)
@@ -189,10 +223,10 @@ class ClaudeProcessTest {
     }
 
     @Test fun aSignInWithoutAnthropicsAddressIsStoppedAndCanBeCancelled() {
-        val silent: ClaudeLauncher = { _, _, work -> ProcessBuilder("sh", "-c", "echo 'visit https://evil.test/x'; sleep 30").directory(work.toFile()).start() }
-        assertEquals(ClaudeProblem.SIGN_IN, assertFailsWith<ClaudeFailure> { ClaudeSession(install, profile, silent).beginSignIn(1) }.problem)
-        val pending: ClaudeLauncher = { _, _, work -> ProcessBuilder("sh", "-c", "echo https://claude.ai/oauth/authorize?a=b; sleep 30").directory(work.toFile()).start() }
-        val flow = ClaudeSession(install, profile, pending).beginSignIn(5)
+        val silent: FakeClaude = { _, _, work -> ProcessBuilder("sh", "-c", "echo 'visit https://evil.test/x'; sleep 30").directory(work.toFile()).start() }
+        assertEquals(ClaudeProblem.SIGN_IN, assertFailsWith<ClaudeFailure> { session(silent).beginSignIn(1) }.problem)
+        val pending: FakeClaude = { _, _, work -> ProcessBuilder("sh", "-c", "echo https://claude.ai/oauth/authorize?a=b; sleep 30").directory(work.toFile()).start() }
+        val flow = session(pending).beginSignIn(5)
         flow.cancel()
         assertFailsWith<ClaudeFailure> { flow.submit("abcdefgh123") }
     }

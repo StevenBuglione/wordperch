@@ -557,6 +557,19 @@ The record reports the dated canonical slug rather than the requested alias. It 
 
 ### Claude per-reader Explain
 
+**The live run below was not sandboxed.** On December 14, 2026 the owner ruled that any AI agent process must run in a sandbox. Every step below ran Claude as a host process. Claude had a cleared environment and temporary folders, but it could still reach the whole filesystem and network. Its result does not qualify the route. The route is qualified again only by a sandboxed rerun, which needs a new sign-in, because `--sign-out` removed the profile.
+
+- **What Claude could reach.** The canary output shows that the model made no tool call and that no canary value or hook marker appeared. It does not show whether the binary itself read a planted file at startup, such as the `CLAUDE.md` in the profile, which Claude normally loads as memory. Nothing traced file access.
+- **Earlier runs without an account.** Before the lab existed, `claude --version` ran once with the developer's ambient environment. `--help`, `auth status` and two not-signed-in Explain attempts ran with an empty temporary profile and the Nix package. Anthropic's installer ran its own install step. None of these could use an account.
+
+**Sandbox check, no account (December 14, 2026).** `--check` ran the probe and Claude's own status in a rootless Podman 6.1.4 container built from the [runtime row](providers.md#claude-subscription).
+
+| Check | Result |
+| --- | --- |
+| Identity and files | User ID 1000, not root. None of 21 host paths was visible, including `~`, `~/.claude`, `~/.ssh`, the repository, the household install, the lab state, the Nix store, the runtime folder with the D-Bus and Podman sockets, `/bin/sh` and `/etc/shadow`. The root filesystem was read-only and `/work` was empty. Only `relay` and the probe were running. |
+| Network | Direct connections to 1.1.1.1:443, 8.8.8.8:53 and an IPv6 address were refused. Through the proxy, `api.anthropic.com:443` and `claude.ai:443` were admitted. `api.anthropic.com:80`, `example.com:443` and `github.com:443` were denied. |
+| Claude | Anthropic's verified 2.1.337 reported signed out in an empty profile, with no network request. No container was left afterwards. |
+
 December 13, 2026 · [Issue 69](https://github.com/StevenBuglione/wordperch/issues/69) · Linux x86-64 workstation, JDK 17, [`ClaudeReaders`](../../../services/server/src/main/kotlin/wordperch/server/providers/ClaudeReaders.kt) from the server test classpath, Anthropic's Claude 2.1.337, model family Haiku, effort low.
 
 **What ran.** [`tools/dev/claude_reader_lab.py`](../../../tools/dev/claude_reader_lab.py) drove the server's per-reader registry for one lab reader. The reader's Claude profile sat under a kept `0700` lab folder outside the repository and the owner's `~/.claude`. The lab clears every `ANTHROPIC_*` and `CLAUDE_*` variable before starting Java. The owner approved the download, the sign-in and each plan-funded request. The owner typed the one-time code. Claude, the assistant, never saw it.
@@ -576,7 +589,7 @@ Totals: six plan-funded requests: one Explain, one cancel attempt that completed
 
 **Boundaries.** One reader, one account, one model family and one Linux distribution, driven from the lab rather than HTTP. Reader separation, the TV refusal and QR redemption are covered by [`ClaudeReadersTest`](../../../services/server/src/test/kotlin/wordperch/server/ClaudeReadersTest.kt) with a stand-in binary, not live. Remote revocation at claude.ai, plan limits, retention, macOS and Windows were not checked. The canary covers files and instructions Claude could load. It does not prove Claude's server-side handling.
 
-**Repeat.** Each live step needs the owner's approval. Run `python3 -I tools/dev/claude_reader_lab.py --status`, then `--sign-in`, `--explain`, `--cancel`, `--canary` and `--sign-out`. Set `WORDPERCH_CLAUDE_BIN` to pick another install. Run `python3 -I tools/dev/test_claude_reader_lab.py` for the profile checks.
+**Repeat.** Each live step needs the owner's approval and runs in the sandbox. Run `python3 -I tools/dev/claude_reader_lab.py --check` first (no account), then `--sign-in`, `--status`, `--explain`, `--cancel`, `--canary` and `--sign-out`. Set `WORDPERCH_CLAUDE_BIN` to pick another install. Run `python3 -I tools/dev/test_claude_reader_lab.py` for the profile checks.
 
 ## Rehearse connector upgrades and voice interruptions
 

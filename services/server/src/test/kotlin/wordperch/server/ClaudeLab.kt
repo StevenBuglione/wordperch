@@ -7,27 +7,34 @@ import wordperch.intelligence.Qualification
 import wordperch.intelligence.claude.*
 import wordperch.server.library.ReaderFailure
 import wordperch.server.providers.ClaudeReaders
-import wordperch.server.providers.HostClaudeProfiles
+import wordperch.server.providers.LocalClaudeProfiles
 import wordperch.study.providers.SignInSurface
 
 /**
- * Test sources only. Started by tools/dev/claude_personal_lab.py on the developer's own workstation. Runs the
- * server's per-reader Claude flow for one lab reader whose profile lives under the kept lab directory. Prints
- * categories and synthetic answers only. Never account details, codes, addresses or profile contents.
+ * Test sources only. Started by tools/dev/claude_reader_lab.py on the developer's own workstation. Runs the
+ * server's per-reader Claude flow for one lab reader whose profile lives under the kept lab directory. Claude runs
+ * only in the rootless Podman sandbox the lab prepares. Prints categories and synthetic answers only. Never account
+ * details, codes, addresses or profile contents.
+ *
+ *     ClaudeLab <mode> <binary> <profiles> <podman> <image-id> <relay> <network-dir> [canary-plan]
  */
 internal object ClaudeLab {
     private const val READER = "lab-owner"
 
     @JvmStatic fun main(args: Array<String>) {
-        require(args.size == 3 || args.size == 4)
+        require(args.size == 7 || args.size == 8)
         val (mode, binary, directory) = args
+        val sandbox = try { ClaudeSandbox(Path.of(args[3]), args[4], Path.of(args[5]), Path.of(args[6])) } catch (_: ClaudeFailure) {
+            println("Refused: no rootless Podman sandbox")
+            exitProcess(4)
+        }
         val install = try { ClaudeInstall.verify(Path.of(binary)) } catch (refused: ClaudeBinaryRefused) {
             println("Refused: " + refused.refusal.reason)
             exitProcess(4)
         }
         println("Verified Anthropic's Claude ${install.version}")
         var raw = ""
-        val readers = ClaudeReaders(HostClaudeProfiles(Path.of(directory), ClaudeBinaries(managed = install.binary)), transcript = { raw = it })
+        val readers = ClaudeReaders(LocalClaudeProfiles(Path.of(directory), ClaudeBinaries(managed = install.binary), sandbox), transcript = { raw = it })
         fun explain(passage: String) = readers.explain(READER, passage)
         when (mode) {
             "status" -> println("Account " + readers.status(READER))
@@ -49,8 +56,17 @@ internal object ClaudeLab {
                 println("Explain after sign-out: $reason")
                 if (reason != "claude_signed_out") exitProcess(3)
             }
-            "cancel" -> cancel(readers)
-            "canary" -> canary(Path.of(args[3])) { passage -> raw = ""; runCatching { explain(passage) }.exceptionOrNull() to raw }
+            "cancel" -> cancel(readers, sandbox)
+            "sandbox-command" -> {
+                // The exact container command a run would use, for the lab's probe. Starts nothing.
+                val digest = java.security.MessageDigest.getInstance("SHA-256").digest("wordperch-claude-profile\u0000$READER".encodeToByteArray())
+                val folder = Path.of(directory).resolve(digest.joinToString("") { "%02x".format(it) }.take(32))
+                if (!Files.exists(folder)) Files.createDirectories(folder, java.nio.file.attribute.PosixFilePermissions.asFileAttribute(
+                    java.nio.file.attribute.PosixFilePermissions.fromString("rwx------")))
+                val command = sandbox.command("wordperch-claude-probe-" + System.nanoTime(), install, ClaudeProfile(folder), emptyList())
+                println("COMMAND " + kotlinx.serialization.json.JsonArray(command.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+            }
+            "canary" -> canary(Path.of(args[7])) { passage -> raw = ""; runCatching { explain(passage) }.exceptionOrNull() to raw }
             else -> error("mode")
         }
     }
@@ -68,7 +84,7 @@ internal object ClaudeLab {
     }
 
     /** Cancel while the Explain process runs. Nothing may come back and no child may survive. */
-    private fun cancel(readers: ClaudeReaders) {
+    private fun cancel(readers: ClaudeReaders, sandbox: ClaudeSandbox) {
         val seen = mutableSetOf<ProcessHandle>()
         val watcher = Thread {
             val deadline = System.nanoTime() + 30_000_000_000L
@@ -87,8 +103,13 @@ internal object ClaudeLab {
         watcher.join()
         Thread.sleep(300)
         val alive = seen.count { it.isAlive }
-        println("Cancel returned $reason after ${(System.nanoTime() - started) / 1_000_000} ms; Claude processes still running: $alive")
-        if (reason != "claude_cancelled" || alive != 0) exitProcess(3)
+        val list = ProcessBuilder(sandbox.engine.toString(), "ps", "--all", "--filter", "name=wordperch-claude-", "--format", "{{.Names}}")
+            .apply { environment().keys.retainAll(setOf("HOME", "USER", "PATH", "XDG_RUNTIME_DIR")) }.start()
+        val containers = list.inputStream.bufferedReader().readLines().count { it.isNotBlank() }
+        list.waitFor()
+        println("Cancel returned $reason after ${(System.nanoTime() - started) / 1_000_000} ms; " +
+            "engine processes still running: $alive; Claude containers left: $containers")
+        if (reason != "claude_cancelled" || alive != 0 || containers != 0) exitProcess(3)
     }
 
     /**
