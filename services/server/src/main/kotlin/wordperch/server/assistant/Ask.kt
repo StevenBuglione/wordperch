@@ -328,11 +328,33 @@ private fun clean(s: String, max: Int): String? =
  * The answer for [question] within [scope]. [write] is the model, when there is one; whatever it
  * returns is checked against the passages before any of it is used.
  */
+/** A model asked in a conversation (#211) answered with nothing the passages back up, or with nothing at all. */
+internal const val UNANSWERED = "ai_answer_empty"
+
 internal suspend fun answerQuestion(
     scope: AskScope,
     question: String,
     previous: String?,
     write: (suspend (AskBrief) -> AskDraft?)?,
+): AskAnswer = answerQuestion(scope, question, previous, write, strict = false)
+
+/**
+ * A conversation's Ask (#211), where the answer is the model's words: a model that fails, or writes nothing the
+ * passages back up, is an error ([UNANSWERED] or the provider's reason) rather than the book's passages alone.
+ */
+internal suspend fun answerInConversation(
+    scope: AskScope,
+    question: String,
+    previous: String?,
+    write: suspend (AskBrief) -> AskDraft?,
+): AskAnswer = answerQuestion(scope, question, previous, write, strict = true)
+
+private suspend fun answerQuestion(
+    scope: AskScope,
+    question: String,
+    previous: String?,
+    write: (suspend (AskBrief) -> AskDraft?)?,
+    strict: Boolean,
 ): AskAnswer {
     val q = question.trim()
     if (scope.upTo == null) return AskAnswer(q, upTo = null, title = "Start reading first",
@@ -354,7 +376,7 @@ internal suspend fun answerQuestion(
             empty = if (name != null) "$name doesn't come up in what you've read, up to Chapter ${scope.upTo}."
             else "Nothing in what you've read answers that yet, up to Chapter ${scope.upTo}.")
     }
-    return composeAnswer(scope, q, previous, subjects, passages, focus, note, write)
+    return composeAnswer(scope, q, previous, subjects, passages, focus, note, write, strict)
 }
 
 /**
@@ -397,7 +419,7 @@ internal suspend fun explainNote(
 
 private suspend fun composeAnswer(
     scope: AskScope, q: String, previous: String?, subjects: List<String>, passages: List<AskPassage>,
-    focus: List<String>, note: ReaderNote?, write: (suspend (AskBrief) -> AskDraft?)?,
+    focus: List<String>, note: ReaderNote?, write: (suspend (AskBrief) -> AskDraft?)?, strict: Boolean = false,
 ): AskAnswer {
     val excerpts = passages.map { excerptOf(it, focus) }
     val fallbackMoments = passages.distinctBy { it.chapter }.map { p ->
@@ -421,9 +443,12 @@ private suspend fun composeAnswer(
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
             // Stopped by the reader (#212): the request ends as stopped, not with the passages alone.
             if (e is wordperch.server.library.ReaderFailure && e.reason == "ai_task_stopped") throw e
+            // In a conversation the reply is the answer: one that didn't follow the answer's shape is no answer.
+            if (strict) throw if (e is wordperch.server.library.ReaderFailure && e.reason == "openrouter_failed")
+                wordperch.server.library.ReaderFailure(UNANSWERED) else e
             null
         }
-    } ?: return base
+    } ?: if (strict && write != null) throw wordperch.server.library.ReaderFailure(UNANSWERED) else return base
     // The user's premise, a previous turn and private annotations are never evidence.
     val source = excerpts.joinToString("\n") { it.first }
     // The name asked about is the title; the model's own choice is used only when none was named.
@@ -442,7 +467,10 @@ private suspend fun composeAnswer(
     }.distinctBy { it.chapter }.sortedBy { it.chapter }.take(5)
     val followUps = draft.followUps.mapNotNull { clean(it, 60) }.filter { it.endsWith("?") }.take(3)
     // A model answer with nothing the passages back up is no better than the passages.
-    if (facts.isEmpty() && because == null) return base
+    if (facts.isEmpty() && because == null) {
+        if (strict) throw wordperch.server.library.ReaderFailure(UNANSWERED)
+        return base
+    }
     val components = ReadingUi.answer(draft.openUi)
     return base.copy(
         title = title, subtitle = subtitle, facts = facts, because = because,

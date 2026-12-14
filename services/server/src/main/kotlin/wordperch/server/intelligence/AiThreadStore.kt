@@ -119,11 +119,12 @@ internal class AiThreadStore(
             "book_not_found" -> "That book isn't in your library any more."
             "provider_grant_required", "provider_not_found" -> "Choose a model you've allowed in Settings, under Intelligence. Nothing was sent."
             "server_restarted" -> "The server restarted before the answer was written. Try again."
+            "ai_answer_empty" -> "The model didn't answer this time. Try again or pick another model."
             else -> "No answer this time. Nothing more will be sent."
         }
 
         private val RETRYABLE = setOf("local_provider_busy", "local_provider_unavailable", "provider_unavailable",
-            "upstream_unavailable", "openrouter_free_busy", "server_restarted", "server_error", "provider_outcome_unknown")
+            "upstream_unavailable", "openrouter_free_busy", "server_restarted", "server_error", "provider_outcome_unknown", "ai_answer_empty")
     }
 
     private fun now() = clock.millis()

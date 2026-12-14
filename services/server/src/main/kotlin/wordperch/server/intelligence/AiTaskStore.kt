@@ -176,7 +176,7 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
 
         /** Failures that were the provider's, the network's or a restart's: trying again may work. */
         private val RETRYABLE = setOf("local_provider_unavailable", "provider_outcome_unknown", "server_restarted",
-            "codex_voice_dropped", "server_error", "provider_unavailable", "upstream_unavailable")
+            "codex_voice_dropped", "server_error", "provider_unavailable", "upstream_unavailable", "ai_answer_empty")
         private val BUSY = setOf("local_provider_busy", "openrouter_free_busy")
 
         private fun count(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}s"
@@ -191,6 +191,8 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
         /** How a failure reads in Activity: refused when it never ran, stopped when stopped, failed otherwise. */
         fun outcome(reason: String) = when {
             reason == STOPPED -> AiTaskStatus.STOPPED
+            // OpenRouter's own failures after the request was sent ran; the others stopped it before anything left.
+            reason == "openrouter_failed" || reason == "openrouter_outcome_unknown" -> AiTaskStatus.FAILED
             reason in REFUSALS || reason.startsWith("openrouter_") -> AiTaskStatus.REFUSED
             else -> AiTaskStatus.FAILED
         }

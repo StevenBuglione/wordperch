@@ -28,7 +28,8 @@ internal fun Library.threadAnswers(token: String?, display: Boolean, locals: Lis
             "ask", "explain" -> {
                 val previous = earlier.lastOrNull { it.role == AiRole.READER }?.text()
                 val input = AskRequest(explained(text, question), previous = previous?.take(300), choice = choice, operationId = operation)
-                askParts(if (display) askForDisplay(token, book, input, locals) else askForReader(token, book, input, locals))
+                askParts(if (display) askForDisplay(token, book, input, locals, strict = true)
+                    else askForReader(token, book, input, locals, strict = true))
             }
             "words" -> {
                 if (display) throw ReaderFailure("ai_thread_mode_unsupported")
@@ -48,16 +49,24 @@ private fun AiMessage.text(): String = parts.firstNotNullOfOrNull { (it as? AiPa
 internal fun explained(text: String, question: AiMessage): String {
     val quote = question.context.firstNotNullOfOrNull { c -> c.quote?.trim()?.takeIf(String::isNotEmpty) } ?: return text
     if (text.contains(quote.take(60))) return text
-    return "${text.trimEnd(':', ' ')}: “${quote.take(400)}”"
+    // Ask takes up to 300 characters, so the quote is cut to fit beside the reader's words.
+    val asked = text.trimEnd(':', ' ')
+    val room = 300 - asked.length - 4
+    if (room < 20) return text
+    return "$asked: “${quote.take(room)}”"
 }
 
 /** An Ask answer as parts: its words, its OpenUI view, the moments it cites, the whole card and what to ask next. */
 internal fun askParts(answer: AskAnswer): AiAnswer {
+    // The answer in the model's words. The card's title is the subject asked about, or else the question itself, which
+    // is never repeated back as the answer.
+    val asked = answer.question.trim().removeSuffix("?").trim()
+    val heading = answer.title.takeUnless { it.trim().removeSuffix("?").trim().equals(asked, ignoreCase = true) }
     val words = answer.empty ?: buildString {
-        append(answer.title)
-        answer.subtitle?.let { append("\n").append(it) }
-        for (fact in answer.facts) append("\n• ").append(fact)
-        answer.because?.let { append("\n\n").append(it) }
+        heading?.let { append(it) }
+        answer.subtitle?.let { if (isNotEmpty()) append("\n"); append(it) }
+        for (fact in answer.facts) { if (isNotEmpty()) append("\n"); append("• ").append(fact) }
+        answer.because?.let { if (isNotEmpty()) append("\n\n"); append(it) }
     }
     val parts = buildList {
         add(AiPart.Text(words))
@@ -66,7 +75,7 @@ internal fun askParts(answer: AskAnswer): AiAnswer {
         add(AiPart.Card("ask", cards.encodeToJsonElement(AskAnswer.serializer(), answer)))
         if (answer.followUps.isNotEmpty()) add(AiPart.FollowUps(answer.followUps))
     }
-    return AiAnswer(parts, AiScope(answer.upTo), answer.empty ?: answer.title)
+    return AiAnswer(parts, AiScope(answer.upTo), answer.empty ?: heading ?: answer.facts.firstOrNull() ?: answer.because)
 }
 
 /** A word lookup as parts: the definition and translation in words, the places it comes up, and the whole card. */

@@ -72,6 +72,18 @@ class AiThreadTest {
         return json.decodeFromString<T>(text)
     }
 
+    /** The answer's words are the model's: a card titled with the question never says the question back (#211). */
+    @Test fun anAnswerNeverRepeatsTheQuestionAsItsWords() {
+        val answer = wordperch.server.assistant.AskAnswer("what the last chapter about", title = "what the last chapter about",
+            facts = listOf("Mara walks home."), because = "She left the key with Jory.", written = true)
+        val parts = wordperch.server.assistant.askParts(answer)
+        val words = (parts.parts.first() as AiPart.Text).text
+        assertEquals("• Mara walks home.\n\nShe left the key with Jory.", words)
+        assertEquals("Mara walks home.", parts.line)
+        val named = wordperch.server.assistant.askParts(answer.copy(title = "Mara"))
+        assertEquals("Mara\n• Mara walks home.\n\nShe left the key with Jory.", (named.parts.first() as AiPart.Text).text)
+    }
+
     @Test fun theModelSheetSaysWhatEachAccountCostsAndWhereTextGoes() {
         val free = AiModelCatalog.account(ModelOption("account:or", "vendor/model:free", "OpenRouter", "openrouter", listOf("ask"), billing = "metered"))
         assertEquals("Free · OpenRouter", free.label)
@@ -193,6 +205,29 @@ class AiThreadTest {
                 assertEquals(operation, read<AiSendResult>(send("POST", "$base/${thread.id}/messages",
                     """{"text":"Who has the iron key?","operationId":"$operation"}""")).message.id)
                 assertEquals(2, read<AiThreadPage>(send("GET", "$base/${thread.id}")).messages.size)
+
+                // The model's answer comes back, never the question: a reply with nothing the passages back up, or that
+                // isn't an answer at all, fails its task and says so (#211), rather than echo the reader's words as done.
+                for (mode in listOf(StandInRouter.Completion.EMPTY_ANSWER, StandInRouter.Completion.NOT_JSON)) {
+                    router.nextCompletion(mode)
+                    val attempt = UUID.randomUUID().toString()
+                    read<AiSendResult>(send("POST", "$base/${thread.id}/messages",
+                        """{"text":"Who has the iron key now?","operationId":"$attempt"}"""))
+                    threads.settled(thread.id)
+                    val reply = read<AiThreadPage>(send("GET", "$base/${thread.id}")).messages.last()
+                    assertEquals(AiRole.ASSISTANT, reply.role, mode.name)
+                    assertTrue(reply.parts.none { it is AiPart.Text }, "$mode: ${reply.parts}")
+                    val problem = reply.parts.filterIsInstance<AiPart.Problem>().single()
+                    val failed = json.decodeFromString<AiTasks>(send("GET", "/app/api/v2/me/ai/tasks").bodyAsText()).recent.first { it.id == attempt }
+                    assertEquals(AiTaskStatus.FAILED, failed.status, mode.name)
+                    assertEquals(problem.code, failed.problem)
+                    assertEquals(thread.id, failed.thread)
+                    assertEquals(attempt, reply.task)
+                    assertEquals("ai_answer_empty", problem.code, mode.name)
+                    assertEquals("The model didn't answer this time. Try again or pick another model.", problem.message)
+                    assertTrue(problem.retryable)
+                    assertTrue(failed.retryable)
+                }
 
                 // Search covers titles and what was said; another reader sees nothing; the TV sees its reader's.
                 assertEquals(listOf(thread.id), read<AiThreads>(send("GET", "$base?q=iron")).threads.map { it.id })

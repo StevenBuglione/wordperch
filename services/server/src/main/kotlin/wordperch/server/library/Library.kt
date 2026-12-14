@@ -3091,13 +3091,13 @@ internal class Library(
 
     /** Ask about one book, from a reader's own session. */
     suspend fun askForReader(token: String?, id: String, input: wordperch.server.assistant.AskRequest,
-                             provider: List<LocalReadingProvider>): wordperch.server.assistant.AskAnswer =
-        ask(grant(token), id, input, provider)
+                             provider: List<LocalReadingProvider>, strict: Boolean = false): wordperch.server.assistant.AskAnswer =
+        ask(grant(token), id, input, provider, strict)
 
     /** Ask about one book from a paired TV, for the reader it belongs to. */
     suspend fun askForDisplay(token: String?, id: String, input: wordperch.server.assistant.AskRequest,
-                              provider: List<LocalReadingProvider>): wordperch.server.assistant.AskAnswer =
-        ask(displayGrant(token).second, id, input, provider)
+                              provider: List<LocalReadingProvider>, strict: Boolean = false): wordperch.server.assistant.AskAnswer =
+        ask(displayGrant(token).second, id, input, provider, strict)
 
     private suspend fun modelChoice(grant: Grant, book: String, task: String, provider: List<LocalReadingProvider>,
                                     requested: String? = null) = withContext(Dispatchers.IO) {
@@ -3291,8 +3291,12 @@ internal class Library(
         }
     }
 
+    /**
+     * [strict] is a conversation's Ask (#211): its answer is the model's words. The whole answer is then one task, which
+     * the model call joins, so a reply with nothing usable ends it failed rather than done with the passages alone.
+     */
     private suspend fun ask(grant: Grant, id: String, input: wordperch.server.assistant.AskRequest,
-                            provider: List<LocalReadingProvider>): wordperch.server.assistant.AskAnswer {
+                            provider: List<LocalReadingProvider>, strict: Boolean = false): wordperch.server.assistant.AskAnswer {
         val question = input.question.trim()
         val previous = input.previous?.trim()?.takeIf { it.isNotEmpty() }
         if (input.noteId != null && input.noteId.length !in 1..256) throw ReaderFailure("invalid_question")
@@ -3321,6 +3325,11 @@ internal class Library(
             val text = wordperch.server.assistant.answerQuestion(scope, question, previous, null)
             if (text.empty != null) wordperch.server.assistant.AskAnswer(question, upTo = scope.upTo, title = parts.first().title)
             else text
+        } else if (strict && choice != null && write != null) {
+            store.aiTasks.within(grant.id, input.operationId ?: java.util.UUID.randomUUID().toString(), AiTaskKind.ASK,
+                question, book = id, provider = AiTaskProviders.of(choice)) {
+                wordperch.server.assistant.answerInConversation(scope, question, previous, write)
+            }
         } else wordperch.server.assistant.answerQuestion(scope, question, previous, write))
             .copy(bookTitle = title, parts = parts)
         if (choice != null) withBook(grant, id) { _, _, _, _ -> Unit }

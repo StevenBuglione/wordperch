@@ -43,6 +43,8 @@ internal class StandInRouter : AutoCloseable {
         ANSWER, DROP, DROP_MID_STREAM, SERVER_ERROR, TIMEOUT, NO_CREDIT, KEY_REFUSED, RATE_LIMITED, NO_ENDPOINT,
         BAD_REQUEST, UNFINISHED, OTHER_PROVIDER, OTHER_MODEL, TOOL_CALL, NO_ID, STREAM_ERROR, NO_DONE, UNGROUNDED,
         NOT_JSON, DATED_MODEL,
+        /** An answer in the right shape that says nothing: no facts, no reason, as a weak free model may send. */
+        EMPTY_ANSWER,
     }
 
     enum class Record { MATCHING, LATE, MISSING, OTHER_COST, OTHER_TOKENS, CANCELLED, OTHER_PROVIDER, OTHER_MODEL, ROUTER }
@@ -194,7 +196,10 @@ internal class StandInRouter : AutoCloseable {
         val user = packet.getValue("messages").jsonArray.last().jsonObject.getValue("content").jsonPrimitive.content
         val citation = buildJsonArray { add(buildJsonObject { put("passage", 1); put("label", "the key by the river") }) }
         return when (name) {
-            "answer" -> buildJsonObject {
+            "answer" -> if (completion == Completion.EMPTY_ANSWER) buildJsonObject {
+                put("title", ""); put("subtitle", ""); put("facts", buildJsonArray {}); put("because", "")
+                put("citations", citation); put("followUps", buildJsonArray {})
+            } else buildJsonObject {
                 put("title", "The old iron key"); put("subtitle", "What Mara left"); put("facts", buildJsonArray { add("Jory has it.") })
                 put("because", "Mara left it with Jory beside the river."); put("citations", citation)
                 put("followUps", buildJsonArray { add("Why did Mara walk home?") })
