@@ -23,7 +23,7 @@ import wordperch.intelligence.PassagePlan
  * reader's one-time code to that reader's own login process, and never reads, stores or logs a credential.
  * Reader-facing copy says "Claude". See docs/v2.0/intelligence/providers.md#claude-subscription.
  *
- * Claude runs only in a sandbox: a rootless container ([ClaudeSandbox]) with a read-only root filesystem, no
+ * Claude runs only in a sandbox: a rootless Podman or Docker container ([ClaudeSandbox]) with a read-only root filesystem, no
  * capabilities, no network of its own and only this reader's profile mounted. [ContainerClaude] is the only
  * [ClaudeRuntime], and a [ClaudeRun] can be made only here, so no caller can start the binary as a host process.
  * Managed images (#154) replace the interim runtime image without changing the session, sign-in or answer checks.
@@ -248,51 +248,83 @@ interface ClaudeRuntime {
 }
 
 /**
- * A rootless Podman sandbox. Every run is a new container with a read-only root filesystem, every capability dropped,
- * `no-new-privileges`, process and memory limits, no network of its own, the host user's ID instead of root, and
- * tmpfs for `/tmp`, `/work` and `HOME`. Only three host paths are mounted: the reader's profile (read-write), the
- * verified binary and the relay (both read-only), plus [network], whose `proxy.sock` is an allowlist proxy that
- * admits only Anthropic's hosts. Inside, the relay passes `HTTPS_PROXY` connections to that socket.
+ * A container sandbox on rootless Podman or rootless Docker. Every run is a new container with a read-only root
+ * filesystem, every capability dropped, `no-new-privileges`, process and memory limits, no network of its own, and
+ * tmpfs for `/tmp`, `/work` and `HOME`. Only the reader's profile (read-write), the verified binary and the relay
+ * (both read-only), and [network] are mounted. [network] holds `proxy.sock`, an allowlist proxy that admits only
+ * Anthropic's hosts. Inside, the relay passes `HTTPS_PROXY` connections to that socket.
  *
- * [image] is a local image ID, never pulled. Anything that is not a rootless Podman engine is refused before any
- * container starts. [engineProcess] starts the engine itself. Tests replace it to answer for the engine.
+ * Identity: Podman keeps the host user's ID (`--userns=keep-id`). Rootless Docker runs the container as its own root,
+ * which is the unprivileged host user, because any other container user maps to a subordinate ID that cannot open the
+ * reader's `0700` profile. A rootful engine is refused unless [allowRootful] is set. Then the container runs as the
+ * host user's ID and [warning] must be shown, because the engine itself runs as root.
+ *
+ * [image] is a local image ID, never pulled. Anything that is not Podman or Docker is refused before any container
+ * starts. [engineProcess] starts the engine itself. Tests replace it to answer for the engine.
  */
 class ClaudeSandbox(
     val engine: Path,
     val image: String,
     val relay: Path,
     val network: Path,
+    private val allowRootful: Boolean = false,
     private val engineProcess: (List<String>) -> Process = ::startEngine,
 ) {
+    enum class Engine { PODMAN, DOCKER }
+    private enum class Mode { ROOTLESS, ROOTFUL, UNAVAILABLE }
+
+    val kind: Engine = when (engine.fileName?.toString()) {
+        "podman" -> Engine.PODMAN
+        "docker" -> Engine.DOCKER
+        else -> throw ClaudeFailure(ClaudeProblem.SANDBOX)
+    }
+
     init {
         guarded(ClaudeProblem.SANDBOX) {
-            require(engine.isAbsolute && engine.fileName.toString() == "podman" && Files.isExecutable(engine))
+            require(engine.isAbsolute && Files.isExecutable(engine))
             require(Regex("sha256:[0-9a-f]{64}").matches(image))
             require(relay.isAbsolute && Files.isRegularFile(relay) && network.isAbsolute && Files.isDirectory(network))
         }
     }
 
-    override fun toString() = "ClaudeSandbox(podman)"
+    override fun toString() = "ClaudeSandbox($kind)"
 
-    /** Checked once, before the first container: a rootful engine is refused. */
-    private val rootless by lazy {
+    /** Asked once, before the first container. */
+    private val mode by lazy {
         runCatching {
-            val probe = engineProcess(listOf(engine.toString(), "info", "--format", "{{.Host.Security.Rootless}}"))
-            val out = probe.inputStream.use { it.readNBytes(64).decodeToString().trim() }
-            probe.waitFor(30, TimeUnit.SECONDS) && probe.exitValue() == 0 && out == "true"
-        }.getOrDefault(false)
+            val format = if (kind == Engine.PODMAN) "{{.Host.Security.Rootless}}" else "{{json .SecurityOptions}}"
+            val probe = engineProcess(listOf(engine.toString(), "info", "--format", format))
+            val out = probe.inputStream.use { it.readNBytes(4096).decodeToString().trim() }
+            if (!probe.waitFor(30, TimeUnit.SECONDS) || probe.exitValue() != 0) Mode.UNAVAILABLE
+            else if (if (kind == Engine.PODMAN) out == "true" else "\"name=rootless\"" in out) Mode.ROOTLESS
+            else if (kind == Engine.PODMAN && out != "false") Mode.UNAVAILABLE
+            else Mode.ROOTFUL
+        }.getOrDefault(Mode.UNAVAILABLE)
     }
 
-    /** The full engine command for one run. Exposed for tests. Nothing here comes from a reader or the model. */
+    /** Null on a rootless engine. Otherwise what a lab or settings screen must show before Claude runs. */
+    val warning: String? get() = if (mode == Mode.ROOTFUL) ROOTFUL_WARNING else null
+
+    private fun ready() {
+        if (mode == Mode.UNAVAILABLE || (mode == Mode.ROOTFUL && !allowRootful)) throw ClaudeFailure(ClaudeProblem.SANDBOX)
+    }
+
+    /** The full engine command for one run. Exposed for tests and the lab. Nothing here comes from a reader or the model. */
     fun command(name: String, install: ClaudeInstall, profile: ClaudeProfile, arguments: List<String>): List<String> {
+        ready()
         val uid = Files.getAttribute(profile.directory, "unix:uid", LinkOption.NOFOLLOW_LINKS)
         val gid = Files.getAttribute(profile.directory, "unix:gid", LinkOption.NOFOLLOW_LINKS)
         fun tmpfs(path: String, size: String) = listOf("--mount", "type=tmpfs,destination=$path,tmpfs-size=$size,tmpfs-mode=1777")
         return buildList {
             addAll(listOf(engine.toString(), "run", "--rm", "-i", "--name", name, "--pull=never", "--read-only",
-                "--read-only-tmpfs=false", "--network=none", "--cap-drop=all", "--security-opt=no-new-privileges",
-                "--userns=keep-id", "--user", "$uid:$gid", "--pids-limit=256", "--memory=2g", "--no-hosts",
-                "--log-driver=none"))
+                "--network=none", "--cap-drop=all", "--security-opt=no-new-privileges", "--pids-limit=256",
+                "--memory=2g", "--log-driver=none"))
+            when {
+                mode == Mode.ROOTFUL -> addAll(listOf("--user", "$uid:$gid"))
+                kind == Engine.PODMAN -> addAll(listOf("--userns=keep-id", "--user", "$uid:$gid"))
+                else -> addAll(listOf("--user", "0:0"))
+            }
+            if (kind == Engine.PODMAN) addAll(listOf("--read-only-tmpfs=false", "--no-hosts"))
             addAll(tmpfs("/tmp", "64m")); addAll(tmpfs("/work", "16m")); addAll(tmpfs("/home/claude", "16m"))
             addAll(listOf("-v", "${profile.directory}:/profile:rw", "-v", "${install.binary}:/opt/claude/claude:ro",
                 "-v", "$relay:/bin/relay:ro", "-v", "$network:/net:ro", "--workdir", "/work"))
@@ -303,24 +335,28 @@ class ClaudeSandbox(
     }
 
     internal fun start(install: ClaudeInstall, profile: ClaudeProfile, arguments: List<String>): ClaudeRun {
-        if (!rootless) throw ClaudeFailure(ClaudeProblem.SANDBOX)
+        ready()
         val name = "wordperch-claude-" + java.util.UUID.randomUUID().toString().replace("-", "").take(20)
         val process = engineProcess(command(name, install, profile, arguments))
+        val removal = if (kind == Engine.PODMAN) listOf("rm", "--force", "--time", "0", "--ignore", name) else listOf("rm", "--force", name)
         return ClaudeRun(process, "/work") {
             runCatching {
-                val removal = engineProcess(listOf(engine.toString(), "rm", "--force", "--time", "0", "--ignore", name))
-                removal.inputStream.close()
-                if (!removal.waitFor(30, TimeUnit.SECONDS)) removal.destroyForcibly()
+                val remove = engineProcess(listOf(engine.toString()) + removal)
+                remove.inputStream.close()
+                if (!remove.waitFor(30, TimeUnit.SECONDS)) remove.destroyForcibly()
             }
         }
     }
 
     companion object {
         const val PROXY_PORT = 18443
+        const val ROOTFUL_WARNING = "The container engine runs as root. Anyone who can use it controls this computer. " +
+            "Claude still runs as your user, without capabilities or a network of its own, but prefer rootless Podman or Docker."
 
         /** Host variables the engine itself needs. No ANTHROPIC_* or CLAUDE_* variable reaches it. */
         private val engineVariables = setOf("HOME", "USER", "LOGNAME", "PATH", "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME",
-            "XDG_DATA_HOME", "CONTAINERS_CONF", "CONTAINERS_STORAGE_CONF", "CONTAINERS_REGISTRIES_CONF")
+            "XDG_DATA_HOME", "CONTAINERS_CONF", "CONTAINERS_STORAGE_CONF", "CONTAINERS_REGISTRIES_CONF",
+            "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG")
 
         fun startEngine(command: List<String>): Process {
             val builder = ProcessBuilder(command)

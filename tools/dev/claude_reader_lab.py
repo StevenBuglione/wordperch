@@ -2,8 +2,10 @@
 """Claude lab (#69). The server's per-reader Claude flow for one lab reader: the developer's own official
 Claude binary, own Claude plan, own workstation.
 
-Claude runs only inside a rootless Podman container: read-only root filesystem, every capability dropped,
-no-new-privileges, the user's own ID, tmpfs for /tmp, /work and HOME, and no network of its own. Only the lab
+Claude runs only inside a rootless Podman or Docker container: read-only root filesystem, every capability
+dropped, no-new-privileges, the user's own ID (rootless Docker's container root is that same unprivileged user),
+tmpfs for /tmp, /work and HOME, and no network of its own. WORDPERCH_CLAUDE_ENGINE picks podman (default) or
+docker. A rootful engine is refused unless WORDPERCH_CLAUDE_ROOTFUL=allow, which prints a warning. Only the lab
 reader's profile, the verified binary and a relay are mounted. The relay passes Claude's HTTPS_PROXY connections
 to a proxy here that admits only Anthropic's hosts on port 443 and reports each destination. The runtime image
 holds only the glibc loader and libraries from the local Nix store, the system trust store and a user entry. It is
@@ -210,14 +212,26 @@ class Proxy:
 
 
 def engine():
-    found = shutil.which("podman")
-    require(found, "Podman is required: Claude runs only in a rootless container")
+    """Rootless Podman or Docker. Returns (path, rootless)."""
+    name = os.environ.get("WORDPERCH_CLAUDE_ENGINE", "podman")
+    require(name in ("podman", "docker"), "WORDPERCH_CLAUDE_ENGINE must be podman or docker")
+    if name == "docker" and "DOCKER_HOST" not in os.environ:
+        socket_path = Path(os.environ.get("XDG_RUNTIME_DIR", "/nonexistent")) / "docker.sock"
+        if socket_path.is_socket():
+            os.environ["DOCKER_HOST"] = f"unix://{socket_path}"
+    found = shutil.which(name)
+    require(found, f"{name} is required: Claude runs only in a container")
     path = Path(found).resolve()
-    require(path.name == "podman", "Podman is required: Claude runs only in a rootless container")
-    rootless = subprocess.run([str(path), "info", "--format", "{{.Host.Security.Rootless}}"], capture_output=True,
-                              text=True, timeout=60).stdout.strip()
-    require(rootless == "true", "Podman must run rootless")
-    return path
+    require(path.name == name, f"{name} is required: Claude runs only in a container")
+    format_ = "{{.Host.Security.Rootless}}" if name == "podman" else "{{json .SecurityOptions}}"
+    done = subprocess.run([str(path), "info", "--format", format_], capture_output=True, text=True, timeout=60)
+    require(done.returncode == 0, f"{name} is not reachable")
+    rootless = done.stdout.strip() == "true" if name == "podman" else '"name=rootless"' in done.stdout
+    if not rootless:
+        require(os.environ.get("WORDPERCH_CLAUDE_ROOTFUL") == "allow",
+                f"{name} runs as root. Use a rootless engine, or set WORDPERCH_CLAUDE_ROOTFUL=allow to accept the risk")
+        print(f"WARNING: {name} runs as root. Anyone who can use it controls this computer.")
+    return path, rootless
 
 
 def runtime_image(podman):
@@ -243,10 +257,11 @@ def runtime_image(podman):
         add("etc/group", f"claude:x:{gid}:\n".encode())
     data = buffer.getvalue()
     tag = "localhost/wordperch-claude-runtime:" + hashlib.sha256(data).hexdigest()[:16]
-    if subprocess.run([str(podman), "image", "exists", tag]).returncode != 0:
-        subprocess.run([str(podman), "import", "--quiet", "-", tag], input=data, check=True, timeout=120,
+    inspect = [str(podman), "image", "inspect", "--format", "{{.Id}}", tag]
+    if subprocess.run(inspect, capture_output=True).returncode != 0:
+        subprocess.run([str(podman), "import", "-", tag], input=data, check=True, timeout=120,
                        stdout=subprocess.DEVNULL)
-    image = subprocess.check_output([str(podman), "image", "inspect", "--format", "{{.Id}}", tag], text=True).strip()
+    image = subprocess.check_output(inspect, text=True).strip().removeprefix("sha256:")
     require(re.fullmatch(r"[0-9a-f]{64}", image), "Unexpected image ID")
     return "sha256:" + image
 
@@ -261,7 +276,7 @@ class Sandbox:
                 "XDG_RUNTIME_DIR must be your private runtime folder")
         self.temporary = tempfile.TemporaryDirectory(prefix="wordperch-claude-", dir=runtime)
         self.root = Path(self.temporary.name)
-        self.engine = engine()
+        self.engine, self.rootless = engine()
         go = shutil.which("go") or str(store_path("go") / "bin/go")
         build = dict(os.environ, CGO_ENABLED="0", GO111MODULE="off", GOTOOLCHAIN="local", GOFLAGS="-trimpath",
                      GOCACHE=str(self.root / "gocache"))
@@ -273,7 +288,8 @@ class Sandbox:
         self.network.mkdir()
         self.proxy = Proxy(self.network / "proxy.sock")
         self.image = runtime_image(self.engine)
-        print(f"Sandbox: rootless Podman, image {self.image[:19]}…, Anthropic-only proxy")
+        print(f"Sandbox: {'rootless' if self.rootless else 'ROOTFUL'} {self.engine.name}, image {self.image[:19]}…, "
+              "Anthropic-only proxy")
         return self
 
     def __exit__(self, *_):
@@ -318,12 +334,17 @@ def probe(box, root):
     require(out.returncode == 0, "The probe did not run in the sandbox")
     report = json.loads(out.stdout)
     visible = [p for p, seen in report["paths"].items() if seen == "visible"]
-    print("Probe: uid", report["uid"], "| visible host paths", visible or "none", "| root", sorted(report["root"]))
+    print("Probe: uid", report["uid"], "| uid map", report.get("uid_map"), "| visible host paths", visible or "none",
+          "| root", sorted(report["root"]))
     print("Probe: work", report["work"] or "empty", "| processes", report["processes"],
           "| environment", sorted(report["environment"]))
     print("Probe: root filesystem writable", report["writable_root"], "| direct", report["direct"],
           "| proxied", report["proxied"])
-    require(report["uid"] != 0, "The sandbox runs as root")
+    # Rootless Docker runs the container as its own root, mapped to the unprivileged host user.
+    mapping = report.get("uid_map") or []
+    host_root = report["uid"] == 0 and not (box.rootless and box.engine.name == "docker" and len(mapping) == 3
+                                             and mapping[0] == "0" and mapping[1] == str(os.getuid()) and mapping[2] == "1")
+    require(not host_root and os.getuid() != 0, "The sandbox runs as root")
     require(not visible, "Host paths are visible in the sandbox")
     require(not report["work"], "The working folder is not empty")
     require(not report["writable_root"], "The root filesystem is writable")

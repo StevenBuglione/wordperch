@@ -13,7 +13,7 @@ typealias FakeClaude = (List<String>, Map<String, String>, Path) -> Process
  * sandbox's arguments. A run reaches [claude] with the arguments after the mounted binary, the `--env` values
  * (with `CLAUDE_CONFIG_DIR` mapped back to the mounted profile) and a fresh scratch folder.
  */
-class ClaudeFakeEngine(private val root: Path, private val claude: () -> FakeClaude) {
+class ClaudeFakeEngine(private val root: Path, private val name: String = "podman", private val claude: () -> FakeClaude) {
     var rootless = true
     val runs = mutableListOf<List<String>>()
     val removed = mutableListOf<String>()
@@ -23,16 +23,23 @@ class ClaudeFakeEngine(private val root: Path, private val claude: () -> FakeCla
         Files.setPosixFilePermissions(it, PosixFilePermissions.fromString("rwxr-xr-x"))
     }
 
-    private val engine = Files.createDirectories(root.resolve("engine")).let { file("engine/podman", "#!/bin/sh\nexit 9\n") }
+    private val engine = Files.createDirectories(root.resolve("engine-$name")).let { file("engine-$name/$name", "#!/bin/sh\nexit 9\n") }
     private val relay = file("relay", "#!/bin/sh\nexit 9\n")
     private val network = Files.createDirectories(root.resolve("net"))
 
-    fun sandbox(image: String = "sha256:" + "a".repeat(64)) = ClaudeSandbox(engine, image, relay, network, ::start)
+    fun sandbox(image: String = "sha256:" + "a".repeat(64), allowRootful: Boolean = false) =
+        ClaudeSandbox(engine, image, relay, network, allowRootful, ::start)
+
+    private fun info(): String = when {
+        name == "podman" -> rootless.toString()
+        rootless -> """["name=seccomp,profile=builtin","name=rootless","name=cgroupns"]"""
+        else -> """["name=seccomp,profile=builtin","name=cgroupns"]"""
+    }
 
     private fun start(command: List<String>): Process {
         require(command.first() == engine.toString())
         return when (command[1]) {
-            "info" -> ProcessBuilder("echo", rootless.toString()).start()
+            "info" -> ProcessBuilder("echo", info()).start()
             "rm" -> { removed += command.last(); ProcessBuilder("true").start() }
             "run" -> {
                 runs += command

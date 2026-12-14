@@ -114,7 +114,7 @@ class ClaudeProcessTest {
         // The binary itself, a non-container program, an image name instead of a local ID or a missing relay.
         for (attempt in listOf<() -> ClaudeSandbox>(
             { ClaudeSandbox(install.binary, image, relay, network) },
-            { ClaudeSandbox(executable("docker", "#!/bin/sh\nexit 9\n"), image, relay, network) },
+            { ClaudeSandbox(executable("bwrap", "#!/bin/sh\nexit 9\n"), image, relay, network) },
             { ClaudeSandbox(engine.sandbox().engine, "docker.io/library/claude:latest", relay, network) },
             { ClaudeSandbox(engine.sandbox().engine, image, root.resolve("none"), network) },
         )) assertEquals(ClaudeProblem.SANDBOX, assertFailsWith<ClaudeFailure> { attempt() }.problem)
@@ -123,6 +123,41 @@ class ClaudeProcessTest {
         assertEquals(ClaudeProblem.SANDBOX, assertFailsWith<ClaudeFailure> { explain(fake()).run(passage) }.problem)
         assertEquals(ClaudeProblem.SANDBOX, assertFailsWith<ClaudeFailure> { session(fake()).beginSignIn(1) }.problem)
         assertTrue(engine.runs.isEmpty() && launches.isEmpty())
+    }
+
+    @Test fun rootlessDockerRunsAsItsOwnRootWhichIsTheUnprivilegedHostUser() {
+        val docker = ClaudeFakeEngine(root, "docker") { fake() }
+        val sandbox = docker.sandbox()
+        assertEquals(ClaudeSandbox.Engine.DOCKER, sandbox.kind)
+        assertNull(sandbox.warning)
+        assertEquals("left the old iron key with Jory", ClaudeSession(install, profile, sandbox).explain().run(passage).evidence)
+        val run = docker.runs.last()
+        for (flag in listOf("--rm", "--pull=never", "--read-only", "--network=none", "--cap-drop=all",
+            "--security-opt=no-new-privileges", "--pids-limit=256")) assertTrue(flag in run, flag)
+        assertEquals("0:0", run[run.indexOf("--user") + 1])
+        assertFalse(run.any { it.startsWith("--userns") || it.startsWith("--read-only-tmpfs") || it == "--no-hosts" })
+        assertEquals(4, run.count { it == "-v" })
+        assertEquals(docker.runs.map { it[it.indexOf("--name") + 1] }, docker.removed)
+    }
+
+    @Test fun aRootfulEngineRunsOnlyWhenAllowedAndThenWarnsAndKeepsTheHostUser() {
+        for (name in listOf("podman", "docker")) {
+            val rootful = ClaudeFakeEngine(root, name) { fake() }.apply { rootless = false }
+            assertEquals(ClaudeProblem.SANDBOX, assertFailsWith<ClaudeFailure> {
+                ClaudeSession(install, profile, rootful.sandbox()).account() }.problem, name)
+            assertTrue(rootful.runs.isEmpty(), name)
+            val allowed = rootful.sandbox(allowRootful = true)
+            assertEquals(ClaudeSandbox.ROOTFUL_WARNING, allowed.warning)
+            assertEquals(ClaudeAccount.PLAN, ClaudeSession(install, profile, allowed).account())
+            val run = rootful.runs.last()
+            val uid = Files.getAttribute(profile.directory, "unix:uid")
+            assertTrue(run[run.indexOf("--user") + 1].startsWith("$uid:"), name)
+            assertFalse(run.any { it.startsWith("--userns") }, name)
+        }
+        // An engine that cannot answer is never treated as rootless.
+        val broken = ClaudeSandbox(engine.sandbox().engine, "sha256:" + "a".repeat(64), engine.sandbox().relay,
+            engine.sandbox().network, true) { ProcessBuilder("false").start() }
+        assertEquals(ClaudeProblem.SANDBOX, assertFailsWith<ClaudeFailure> { ClaudeSession(install, profile, broken).account() }.problem)
     }
 
     @Test fun signedOutApiKeyConsoleAndCloudAccountsNeverExplain() {

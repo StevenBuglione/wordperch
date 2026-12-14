@@ -13,7 +13,8 @@ import wordperch.study.providers.SignInSurface
 /**
  * Test sources only. Started by tools/dev/claude_reader_lab.py on the developer's own workstation. Runs the
  * server's per-reader Claude flow for one lab reader whose profile lives under the kept lab directory. Claude runs
- * only in the rootless Podman sandbox the lab prepares. Prints categories and synthetic answers only. Never account
+ * only in the rootless Podman or Docker sandbox the lab prepares. `WORDPERCH_CLAUDE_ROOTFUL=allow` admits a rootful
+ * engine with its warning. Prints categories and synthetic answers only. Never account
  * details, codes, addresses or profile contents.
  *
  *     ClaudeLab <mode> <binary> <profiles> <podman> <image-id> <relay> <network-dir> [canary-plan]
@@ -24,10 +25,14 @@ internal object ClaudeLab {
     @JvmStatic fun main(args: Array<String>) {
         require(args.size == 7 || args.size == 8)
         val (mode, binary, directory) = args
-        val sandbox = try { ClaudeSandbox(Path.of(args[3]), args[4], Path.of(args[5]), Path.of(args[6])) } catch (_: ClaudeFailure) {
-            println("Refused: no rootless Podman sandbox")
+        val sandbox = try {
+            ClaudeSandbox(Path.of(args[3]), args[4], Path.of(args[5]), Path.of(args[6]),
+                allowRootful = System.getenv("WORDPERCH_CLAUDE_ROOTFUL") == "allow")
+        } catch (_: ClaudeFailure) {
+            println("Refused: no Podman or Docker sandbox")
             exitProcess(4)
         }
+        sandbox.warning?.let { println("WARNING: $it") }
         val install = try { ClaudeInstall.verify(Path.of(binary)) } catch (refused: ClaudeBinaryRefused) {
             println("Refused: " + refused.refusal.reason)
             exitProcess(4)
@@ -104,7 +109,7 @@ internal object ClaudeLab {
         Thread.sleep(300)
         val alive = seen.count { it.isAlive }
         val list = ProcessBuilder(sandbox.engine.toString(), "ps", "--all", "--filter", "name=wordperch-claude-", "--format", "{{.Names}}")
-            .apply { environment().keys.retainAll(setOf("HOME", "USER", "PATH", "XDG_RUNTIME_DIR")) }.start()
+            .apply { environment().keys.retainAll(setOf("HOME", "USER", "PATH", "XDG_RUNTIME_DIR", "DOCKER_HOST")) }.start()
         val containers = list.inputStream.bufferedReader().readLines().count { it.isNotBlank() }
         list.waitFor()
         println("Cancel returned $reason after ${(System.nanoTime() - started) / 1_000_000} ms; " +

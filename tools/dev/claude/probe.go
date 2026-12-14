@@ -28,6 +28,9 @@ func main() {
 		*target = append(*target, a)
 	}
 	report := map[string]any{"uid": os.Getuid()}
+	if m, err := os.ReadFile("/proc/self/uid_map"); err == nil {
+		report["uid_map"] = strings.Fields(strings.SplitN(string(m), "\n", 2)[0])
+	}
 	seen := map[string]string{}
 	for _, p := range paths {
 		if _, err := os.Lstat(p); err == nil {

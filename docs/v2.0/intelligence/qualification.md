@@ -562,13 +562,13 @@ The record reports the dated canonical slug rather than the requested alias. It 
 - **What Claude could reach.** The canary output shows that the model made no tool call and that no canary value or hook marker appeared. It does not show whether the binary itself read a planted file at startup, such as the `CLAUDE.md` in the profile, which Claude normally loads as memory. Nothing traced file access.
 - **Earlier runs without an account.** Before the lab existed, `claude --version` ran once with the developer's ambient environment. `--help`, `auth status` and two not-signed-in Explain attempts ran with an empty temporary profile and the Nix package. Anthropic's installer ran its own install step. None of these could use an account.
 
-**Sandbox check, no account (December 14, 2026).** `--check` ran the probe and Claude's own status in a rootless Podman 6.1.4 container built from the [runtime row](providers.md#claude-subscription).
+**Sandbox check, no account (December 14, 2026).** `--check` ran the probe and Claude's own status in containers built from the [runtime row](providers.md#claude-subscription), once on rootless Podman 6.1.4 and once on rootless Docker 29.9.2. The results were the same on both, except for identity.
 
 | Check | Result |
 | --- | --- |
-| Identity and files | User ID 1000, not root. None of 21 host paths was visible, including `~`, `~/.claude`, `~/.ssh`, the repository, the household install, the lab state, the Nix store, the runtime folder with the D-Bus and Podman sockets, `/bin/sh` and `/etc/shadow`. The root filesystem was read-only and `/work` was empty. Only `relay` and the probe were running. |
+| Identity and files | Podman: user ID 1000. Docker: the container's own root, which maps to host user 1000 only (`0 1000 1`). Neither is host root. None of 21 host paths was visible, including `~`, `~/.claude`, `~/.ssh`, the repository, the household install, the lab state, the Nix store, the runtime folder with the D-Bus and Podman sockets, `/bin/sh` and `/etc/shadow`. The root filesystem was read-only and `/work` was empty. Only `relay` and the probe were running. |
 | Network | Direct connections to 1.1.1.1:443, 8.8.8.8:53 and an IPv6 address were refused. Through the proxy, `api.anthropic.com:443` and `claude.ai:443` were admitted. `api.anthropic.com:80`, `example.com:443` and `github.com:443` were denied. |
-| Claude | Anthropic's verified 2.1.337 reported signed out in an empty profile, with no network request. No container was left afterwards. |
+| Claude | Anthropic's verified 2.1.337 reported signed out in an empty profile, with no network request, on both engines. No container was left afterwards. A rootful engine is covered by `ClaudeProcessTest` only, because this workstation has none. |
 
 December 13, 2026 · [Issue 69](https://github.com/StevenBuglione/wordperch/issues/69) · Linux x86-64 workstation, JDK 17, [`ClaudeReaders`](../../../services/server/src/main/kotlin/wordperch/server/providers/ClaudeReaders.kt) from the server test classpath, Anthropic's Claude 2.1.337, model family Haiku, effort low.
 
