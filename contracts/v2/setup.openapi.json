@@ -4320,6 +4320,346 @@
         }
       }
     },
+    "/api/v2/me/ai/tasks": {
+      "get": {
+        "operationId": "listReaderAiTasks",
+        "summary": "The reader's AI tasks: running now, and the last seven days, newest first (#212).",
+        "responses": {
+          "200": {
+            "description": "Running and recent tasks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTasks"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/me/ai/tasks/events": {
+      "get": {
+        "operationId": "followReaderAiTasks",
+        "summary": "One NDJSON stream of the reader's tasks: a snapshot of what is running, then each change, step and piece of streamed answer, and a ping every 25 seconds.",
+        "responses": {
+          "200": {
+            "description": "One AiTaskEvent per line",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTaskEvent"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/me/ai/tasks/{id}": {
+      "get": {
+        "operationId": "readReaderAiTask",
+        "summary": "One of the reader's tasks.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The task's id: the run's operation id where it has one.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTask"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/me/ai/tasks/{id}/cancel": {
+      "post": {
+        "operationId": "cancelReaderAiTask",
+        "summary": "Stops one of the reader's tasks on the server, whatever its kind. The request that waits for it ends with ai_task_stopped. A task that already ended is returned as it is.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The task's id: the run's operation id where it has one.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The task, stopped or as it ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTask"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/me/ai/tasks": {
+      "get": {
+        "operationId": "listDisplayAiTasks",
+        "summary": "The reader's AI tasks: running now, and the last seven days, newest first (#212). A paired TV sees its reader's tasks.",
+        "responses": {
+          "200": {
+            "description": "Running and recent tasks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTasks"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/me/ai/tasks/events": {
+      "get": {
+        "operationId": "followDisplayAiTasks",
+        "summary": "One NDJSON stream of the reader's tasks: a snapshot of what is running, then each change, step and piece of streamed answer, and a ping every 25 seconds. A paired TV sees its reader's tasks.",
+        "responses": {
+          "200": {
+            "description": "One AiTaskEvent per line",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTaskEvent"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/me/ai/tasks/{id}": {
+      "get": {
+        "operationId": "readDisplayAiTask",
+        "summary": "One of the reader's tasks. A paired TV sees its reader's tasks.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The task's id: the run's operation id where it has one.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTask"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/me/ai/tasks/{id}/cancel": {
+      "post": {
+        "operationId": "cancelDisplayAiTask",
+        "summary": "Stops one of the reader's tasks on the server, whatever its kind. The request that waits for it ends with ai_task_stopped. A task that already ended is returned as it is. A paired TV sees its reader's tasks.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The task's id: the run's operation id where it has one.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The task, stopped or as it ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTask"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/admin/ai/tasks": {
+      "get": {
+        "operationId": "listAdminAiTasks",
+        "summary": "Background AI work (Prepare books, Home edition) running and recent, and how many reader tasks are running. Never a reader's question or book.",
+        "responses": {
+          "200": {
+            "description": "Background tasks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAiTasks"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/admin/ai/tasks/{id}/cancel": {
+      "post": {
+        "operationId": "cancelAdminAiTask",
+        "summary": "Stops a background AI task.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The task's id: the run's operation id where it has one.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTask"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v2/me/intelligence/usage": {
       "get": {
         "operationId": "readerModelUsage",
@@ -11104,6 +11444,302 @@
           "destination",
           "tasks"
         ]
+      },
+      "AiTaskProvider": {
+        "type": "object",
+        "description": "Who answers: the provider's declared branding (#202) and a plain account line.",
+        "required": [
+          "id",
+          "label",
+          "monogram"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "monogram": {
+            "type": "string",
+            "description": "One or two letters core draws as the badge."
+          },
+          "account": {
+            "type": "string",
+            "description": "\"your plan\", \"your account\" or \"your key\"; absent for this server's own model."
+          },
+          "model": {
+            "type": "string"
+          },
+          "via": {
+            "type": "string",
+            "description": "The program that carries the requests, such as OpenCode."
+          },
+          "free": {
+            "type": "boolean",
+            "default": false,
+            "description": "A free model, shown as \"Free · OpenRouter\"."
+          }
+        }
+      },
+      "AiStep": {
+        "type": "object",
+        "required": [
+          "kind",
+          "label",
+          "at"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "finding",
+              "reading",
+              "checking_notes",
+              "sending",
+              "writing",
+              "listening",
+              "speaking",
+              "saving",
+              "other"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "description": "Plain words, ready to show."
+          },
+          "at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Epoch milliseconds."
+          },
+          "endedAt": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AiTask": {
+        "type": "object",
+        "description": "One run that sends a reader's text, a book's text or audio to a model (#211, #212).",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "title",
+          "startedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ask",
+              "explain",
+              "recap",
+              "quiz",
+              "compare",
+              "word",
+              "describe",
+              "talk",
+              "prepare_books",
+              "home_edition",
+              "study_prompt",
+              "preview",
+              "other"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "stopped",
+              "failed",
+              "refused"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "reader",
+              "background",
+              "preview"
+            ],
+            "default": "reader"
+          },
+          "title": {
+            "type": "string"
+          },
+          "book": {
+            "type": "string"
+          },
+          "bookTitle": {
+            "type": "string"
+          },
+          "thread": {
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/AiTaskProvider"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiStep"
+            }
+          },
+          "startedAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "finishedAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "problem": {
+            "type": "string",
+            "description": "The reason code when failed or refused."
+          },
+          "cancellable": {
+            "type": "boolean",
+            "default": false
+          },
+          "mode": {
+            "type": "string",
+            "description": "The thread preset: ask, explain, words, xray, recap, study or talk; absent for background work."
+          },
+          "queue": {
+            "$ref": "#/components/schemas/AiQueue"
+          },
+          "sent": {
+            "$ref": "#/components/schemas/AiSent"
+          },
+          "retryable": {
+            "type": "boolean",
+            "default": false
+          },
+          "summary": {
+            "type": "string",
+            "description": "The collapsed line once it ends, such as \"Read 6 passages\"."
+          }
+        }
+      },
+      "AiQueue": {
+        "type": "object",
+        "description": "A queued task's place in line.",
+        "required": [
+          "position",
+          "reason"
+        ],
+        "properties": {
+          "position": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string",
+            "description": "model_busy or after_task."
+          },
+          "afterTask": {
+            "type": "string"
+          }
+        }
+      },
+      "AiSent": {
+        "type": "object",
+        "description": "What a run sent, and to whom by name.",
+        "required": [
+          "destination"
+        ],
+        "properties": {
+          "passages": {
+            "type": "integer"
+          },
+          "notes": {
+            "type": "integer"
+          },
+          "destination": {
+            "type": "string"
+          }
+        }
+      },
+      "AiTasks": {
+        "type": "object",
+        "properties": {
+          "running": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiTask"
+            }
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiTask"
+            }
+          }
+        }
+      },
+      "AdminAiTasks": {
+        "type": "object",
+        "properties": {
+          "running": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiTask"
+            }
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiTask"
+            }
+          },
+          "readersRunning": {
+            "type": "integer"
+          }
+        }
+      },
+      "AiTaskEvent": {
+        "type": "object",
+        "description": "One line of the task stream, told apart by type: snapshot (tasks), task (task), step (id, step), text (id, delta) or ping.",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "snapshot",
+              "task",
+              "step",
+              "text",
+              "ping"
+            ]
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiTask"
+            }
+          },
+          "task": {
+            "$ref": "#/components/schemas/AiTask"
+          },
+          "id": {
+            "type": "string"
+          },
+          "step": {
+            "$ref": "#/components/schemas/AiStep"
+          },
+          "delta": {
+            "type": "string"
+          }
+        }
       },
       "ModelReceipt": {
         "type": "object",

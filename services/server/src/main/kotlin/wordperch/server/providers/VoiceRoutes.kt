@@ -1,5 +1,11 @@
 package wordperch.server.providers
 
+import kotlinx.coroutines.Job
+import wordperch.server.intelligence.AiTaskStore
+import wordperch.server.intelligence.AiTaskProviders
+import wordperch.study.AiTaskKind
+import wordperch.study.AiTaskStatus
+import wordperch.study.AiStepKind
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.response.respond
@@ -151,6 +157,8 @@ private class VoiceSocket(
     private var listeningUntil = 0L
     private var muted = false
     private var spoken = true
+    /** This session as an AI task (#212): Activity shows it while it runs, and its Stop ends the session. */
+    private var task: AiTaskStore.Handle? = null
 
     suspend fun run(passage: suspend (String, String, Int) -> wordperch.server.library.VoicePassageText) {
         val open = withTimeoutOrNull(10_000) { (socket.incoming.receive() as? Frame.Text)?.let(::parse) }
@@ -174,8 +182,17 @@ private class VoiceSocket(
                 if (signedOut) CodexVoice.SIGNED_OUT else "ChatGPT's voice can't start on this server right now. Try again later.")
         }
         var ending: String? = null
+        val stop = Job()
+        val task = store.aiTasks.start(reader, java.util.UUID.randomUUID().toString(), AiTaskKind.TALK, "Talk",
+            book = book, bookTitle = text.title,
+            provider = AiTaskProviders.of(voice.declaration, AccountRoute.PREFIX + voice.provider.declaration.id, CodexVoice.MODEL,
+                AiTaskProviders.account("allowance")))
+        task.job = stop
+        this.task = task
+        task.sent(wordperch.study.AiSent(passages = 1, destination = AiTaskProviders.destination(voice.provider.declaration.recipient)))
         try {
             socket.send(Frame.Text("""{"type":"connected"}"""))
+            task.step(AiStepKind.LISTENING, "Listening")
             var idleUntil = now() + CodexVoice.IDLE_SECONDS
             val endAt = now() + CodexVoice.MAX_SECONDS
             while (ending == null) {
@@ -201,6 +218,7 @@ private class VoiceSocket(
                         }
                     }
                     events.onReceive { event -> ending = forward(event) }
+                    stop.onJoin { ending = "stopped" }
                     onTimeout(maxOf(1, wait) * 1000) {
                         when {
                             now() >= endAt -> ending = "time_limit"
@@ -215,6 +233,11 @@ private class VoiceSocket(
         } finally {
             session.close()
             receipt.settle(TaskReceipt.Outcome.Finished(Usage()))
+            when (ending) {
+                "stopped" -> task.end(AiTaskStatus.STOPPED)
+                "dropped" -> task.end(AiTaskStatus.FAILED, "codex_voice_dropped")
+                else -> task.end(AiTaskStatus.DONE)
+            }
             val seconds = (System.nanoTime() - started) / 1_000_000_000
             runCatching {
                 socket.send(Frame.Text(buildJsonObject { put("type", "ended"); put("reason", ending ?: "ended"); put("seconds", seconds) }.toString()))
@@ -227,10 +250,14 @@ private class VoiceSocket(
     private suspend fun forward(event: RealtimeEvent): String? {
         when (event) {
             is RealtimeEvent.Heard -> {
+                task?.step(AiStepKind.LISTENING, "Listening")
                 if (event.final) listeningUntil = 0
                 send(buildJsonObject { put("type", "heard"); put("text", event.text); put("final", event.final) }.toString())
             }
-            is RealtimeEvent.Answer -> if (!muted) send(buildJsonObject { put("type", "answer"); put("text", event.text); put("final", event.final) }.toString())
+            is RealtimeEvent.Answer -> if (!muted) {
+                task?.step(AiStepKind.SPEAKING, "Answering")
+                send(buildJsonObject { put("type", "answer"); put("text", event.text); put("final", event.final) }.toString())
+            }
             is RealtimeEvent.Audio -> if (spoken && !muted) socket.send(Frame.Binary(true, event.pcm))
             is RealtimeEvent.Failed -> {
                 val signedOut = event.problem == CodexProblem.SIGNED_OUT

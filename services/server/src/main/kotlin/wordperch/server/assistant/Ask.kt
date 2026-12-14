@@ -418,7 +418,11 @@ private suspend fun composeAnswer(
     val draft = write?.let {
         try {
             it(AskBrief(q, previous, excerpts.map { e -> e.first }))
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+            // Stopped by the reader (#212): the request ends as stopped, not with the passages alone.
+            if (e is wordperch.server.library.ReaderFailure && e.reason == "ai_task_stopped") throw e
+            null
+        }
     } ?: return base
     // The user's premise, a previous turn and private annotations are never evidence.
     val source = excerpts.joinToString("\n") { it.first }

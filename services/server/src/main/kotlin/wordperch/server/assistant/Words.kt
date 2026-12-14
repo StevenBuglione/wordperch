@@ -193,7 +193,7 @@ internal suspend fun lookUpWord(
         if (definition == null) out.copy(defineReason = "Your server's AI couldn't define this word.")
         else out.copy(partOfSpeech = tidy(d.partOfSpeech, 20)?.lowercase(), definition = definition, definedBy = "model")
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: wordperch.server.library.ReaderFailure) {
-        if (e.reason in setOf("intelligence_conflict", "provider_grant_required", "sign_in_required", "invalid_question")) throw e
+        if (e.reason in setOf("intelligence_conflict", "provider_grant_required", "sign_in_required", "invalid_question", "ai_task_stopped")) throw e
         out.copy(defineReason = if (e.reason == "local_provider_busy") "Your server's AI is busy. Try again in a moment."
             else "Your server's AI isn't answering right now, so it can't define words.")
     }
@@ -206,7 +206,7 @@ internal suspend fun lookUpWord(
         if (translation == null) out.copy(translateReason = "Your server's AI couldn't translate this word.")
         else out.copy(translation = translation, sentenceTranslation = tidy(t.sentence, 480)?.takeIf { sentence != word })
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: wordperch.server.library.ReaderFailure) {
-        if (e.reason in setOf("intelligence_conflict", "provider_grant_required", "sign_in_required", "invalid_question")) throw e
+        if (e.reason in setOf("intelligence_conflict", "provider_grant_required", "sign_in_required", "invalid_question", "ai_task_stopped")) throw e
         out.copy(translateReason = if (e.reason == "local_provider_busy") "Your server's AI is busy. Try again in a moment."
             else "Your server's AI isn't answering right now, so it can't translate.")
     }

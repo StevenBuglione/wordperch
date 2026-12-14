@@ -24,6 +24,8 @@ import wordperch.server.intelligence.RuntimeBroker
 import wordperch.intelligence.HighlightPractice
 import wordperch.intelligence.PassagePlan
 import wordperch.server.intelligence.StudyOperations
+import wordperch.server.intelligence.AiTaskStore
+import wordperch.server.intelligence.AiTaskProviders
 import wordperch.server.intelligence.StudyPlan
 import wordperch.server.intelligence.staleStudy
 import wordperch.server.assistant.*
@@ -3100,17 +3102,39 @@ internal class Library(
 
     // Check at the actual dispatch boundary, after waiting for admission and verifying the digest.
     // Never hold a transaction across inference. A cancelled operation cannot publish a late reply.
+    /**
+     * Runs one model call, as one AI task (#212): inside the task the caller started, such as an Ask or a metadata
+     * job, or as a task of its own, such as a study run. Stop on that task cancels the call here, on the server.
+     */
     private suspend fun <T> runLocal(
         grant: Grant, book: String, task: String, choice: LocalChoice,
         evidence: (Connection) -> Unit, operationId: String? = null,
         ticket: StudyOperations.Ticket? = null,
         publication: Publication<T>? = null,
+        /** What Activity calls it: the question, the word or the person. */
+        title: String? = null,
         generate: suspend (run: suspend (TaskRequest) -> TaskResult) -> T,
     ): T {
         check(ticket == null || publication == null)
         if (choice.capability.task.id != task) throw ReaderFailure("provider_grant_required")
         val operation = operationId ?: java.util.UUID.randomUUID().toString()
         if (!uuidFormat.matches(operation)) throw ReaderFailure("invalid_question")
+        val kind = AiTaskProviders.kind(ticket?.request?.mode ?: task, ticket?.request?.compareTo != null)
+        val background = task == "chapter_summary"
+        return store.aiTasks.within(if (background) null else grant.id, operation, kind, title ?: AiTaskProviders.title(kind),
+            if (background) AiTaskOrigin.BACKGROUND else AiTaskOrigin.READER, book, AiTaskProviders.of(choice)) { handle ->
+            dispatchLocal(grant, book, task, choice, evidence, operation, ticket, publication, handle, generate)
+        }
+    }
+
+    private suspend fun <T> dispatchLocal(
+        grant: Grant, book: String, task: String, choice: LocalChoice,
+        evidence: (Connection) -> Unit, operation: String,
+        ticket: StudyOperations.Ticket?,
+        publication: Publication<T>?,
+        handle: AiTaskStore.Handle,
+        generate: suspend (run: suspend (TaskRequest) -> TaskResult) -> T,
+    ): T {
         var state = "failed"
         var started = false
         var committed = false
@@ -3118,9 +3142,12 @@ internal class Library(
         val account = choice.account
         // The reader's per-request spend bound, reserved with the receipt (#17), or null.
         var reserved: Long? = null
+        // What this request sends, recorded on the task as it leaves (#211): "6 passages sent to Anthropic".
+        var outgoing: AiSent? = null
         val authorize: suspend () -> Unit = {
-            withBook(grant, book) { _, _, _, access ->
+            withBook(grant, book) { _, row, _, access ->
                 if (publication != null && !access.canDownload) throw ReaderFailure("download_denied")
+                if (handle.task.book == book) handle.bookTitle(row.name)
             }
             withContext(Dispatchers.IO) {
                 store.transaction { db ->
@@ -3139,9 +3166,22 @@ internal class Library(
                 started = true
                 ticket?.dispatched = true
             }
+            outgoing?.let { sent ->
+                handle.sent(sent)
+                handle.running(AiStepKind.SENDING, "Sent ${if (sent.passages == 1) "1 passage" else "${sent.passages} passages"} to ${choice.model}")
+            }
+            handle.running(AiStepKind.WRITING, "Writing")
+        }
+        fun outgoing(request: TaskRequest) {
+            outgoing = AiSent(passages = request.passages.size, destination = AiTaskProviders.destination(choice))
         }
         val run: suspend (TaskRequest) -> TaskResult = if (account == null) {
-            { request -> choice.provider!!.ollama.run(request, authorize) }
+            { request ->
+                outgoing(request)
+                // Home Library answers one request at a time: a second one says what it waits for (#211).
+                if (choice.provider!!.ollama.admission.availablePermits == 0) handle.queued("Waiting for Home Library")
+                choice.provider.ollama.run(request, authorize)
+            }
         } else {
             // The reader's own account (#191): its provider checks route, privacy and price before sending (#17), and
             // reports what it charged. This receipt stays open until the result is published, as for this server's models.
@@ -3167,7 +3207,7 @@ internal class Library(
                     Unit
                 }
             }
-            { request -> account.run(grant.id, request, receipt) }
+            { request -> outgoing(request); account.run(grant.id, request, receipt) }
         }
         try {
             val result = generate(run)
@@ -3189,7 +3229,7 @@ internal class Library(
             state = "completed"
             return result
         } catch (failure: ReaderFailure) {
-            state = when (failure.reason) {
+            state = if (handle.stopped) "cancelled" else when (failure.reason) {
                 "local_provider_unavailable", "provider_outcome_unknown" -> "unknown"
                 "study_job_fenced", "metadata_job_fenced", "study_schedule_grant_required",
                 "provider_grant_required", "curator_grant_required" -> "cancelled"
@@ -3218,7 +3258,8 @@ internal class Library(
                        operation: String? = null, subject: String? = null):
         (suspend (AskBrief) -> AskDraft?)? = choice?.let {
         { brief ->
-            runLocal(grant, book, task, it, { db -> checkScope(db, grant, book, scope, note) }, operation) { run ->
+            runLocal(grant, book, task, it, { db -> checkScope(db, grant, book, scope, note) }, operation,
+                title = subject ?: brief.question) { run ->
                 val excerpts = if (note == null) brief.excerpts else brief.excerpts.take(1)
                 ContractTasks.answer(grant.id, AskBrief(brief.question, brief.previous, excerpts), subject,
                     "local_provider_unavailable", run)
@@ -3854,7 +3895,8 @@ internal class Library(
                     if (l == null || !input.define) key
                     else java.util.UUID.nameUUIDFromBytes("translate:$key".encodeToByteArray()).toString()
                 }
-                runLocal(grant, id, "word", model, { db -> checkScope(db, grant, id, scope) }, operation) { run ->
+                runLocal(grant, id, "word", model, { db -> checkScope(db, grant, id, scope) }, operation,
+                    title = if (l != null) "Translate “$w”" else "Define “$w”") { run ->
                     ContractTasks.word(grant.id, w, s, l, "local_provider_unavailable", run)
                 }
             } })
@@ -3865,6 +3907,9 @@ internal class Library(
         } }
         return result
     }
+
+    /** The reader a session acts for, to list and stop their AI tasks (#212). A paired TV acts for its reader. */
+    suspend fun aiTaskReader(token: String?, display: Boolean): String = account(token, display) { _, g -> g.id }
 
     // Settings: what the server keeps for a reader, on any of their devices. A paired TV acts for its reader.
     private suspend fun <T> account(token: String?, display: Boolean, write: Boolean = false, block: (Connection, Grant) -> T): T {
@@ -4733,7 +4778,12 @@ internal class Library(
             }
 
             total = resources.size
+            // One background task for the whole book, whose chapters are its steps (#212): Activity and Admin show it,
+            // and the owner's Stop ends the run between or during chapters.
+            store.aiTasks.run(null, job.id, AiTaskKind.PREPARE_BOOKS, "Chapter summaries", AiTaskOrigin.BACKGROUND,
+                book = job.seriesId, provider = AiTaskProviders.of(chosen)) { task ->
             for ((href, spineIndex, slice) in resources) {
+                task.step(AiStepKind.READING, "Summarizing chapter ${completed + 1} of $total")
                 fun validateChapter(db: Connection) {
                     validate(db, claim)
                     if (newestEdition(db, job.seriesId) != copy.editionId ||
@@ -4774,6 +4824,7 @@ internal class Library(
                     ContractTasks.chapterSummary(href, slice, job.language, "local_provider_unavailable", run)
                 }
                 completed++
+            }
             }
         } catch (failure: ReaderFailure) {
             if (failure.reason == "intelligence_conflict") return

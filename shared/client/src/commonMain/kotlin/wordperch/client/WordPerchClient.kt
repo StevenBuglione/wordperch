@@ -7,6 +7,7 @@ import io.ktor.utils.io.readUTF8Line
 import io.ktor.client.plugins.timeout
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.request.preparePost
+import io.ktor.client.request.prepareGet
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpTimeout
@@ -355,6 +356,48 @@ class WordPerchClient(
     private fun receiptId(id: String) = id.also { require(it.matches(Regex("[A-Za-z0-9_-]{1,64}"))) }
 
     private fun studyBase(display: Boolean) = if (display) "api/v2/display" else "api/v2"
+
+    private fun aiTaskBase(display: Boolean) = if (display) "api/v2/display/me/ai/tasks" else "api/v2/me/ai/tasks"
+
+    /** The reader's AI tasks (#211, #212): what is running now, and what ran in the last seven days. A TV lists its reader's. */
+    suspend fun aiTasks(display: Boolean = false): AiTasks = http.get(aiTaskBase(display)).ok()
+
+    suspend fun aiTask(id: String, display: Boolean = false): AiTask = http.get("${aiTaskBase(display)}/${taskId(id)}").ok()
+
+    /** Stops a task on the server, whatever kind it is. A task that already ended comes back as it is. */
+    suspend fun cancelAiTask(id: String, display: Boolean = false): AiTask =
+        http.post("${aiTaskBase(display)}/${taskId(id)}/cancel") { mutation() }.ok()
+
+    /**
+     * Follows the reader's task stream until the server or the network closes it, handing each event to [onEvent]: a
+     * snapshot of what is running first, then every change. An event this app doesn't know yet is skipped.
+     */
+    suspend fun aiTaskEvents(display: Boolean = false, onEvent: suspend (AiTaskEvent) -> Unit) {
+        http.prepareGet("${aiTaskBase(display)}/events") {
+            // The stream stays open; the server's pings show it is alive.
+            timeout { requestTimeoutMillis = Long.MAX_VALUE; socketTimeoutMillis = 90_000 }
+        }.execute { response ->
+            if (!response.status.isSuccess()) response.ok<Unit>()
+            val body = response.bodyAsChannel()
+            while (true) {
+                val line = body.readUTF8Line(1024 * 1024) ?: return@execute
+                if (line.isBlank()) continue
+                val event = try { json.decodeFromString<AiTaskEvent>(line) }
+                    catch (_: kotlinx.serialization.SerializationException) { continue }
+                    catch (_: IllegalArgumentException) { continue }
+                onEvent(event)
+            }
+        }
+    }
+
+    /** The owner's view of background AI work, and how many reader tasks are running. */
+    suspend fun adminAiTasks(): AdminAiTasks = http.get("api/v2/admin/ai/tasks").ok()
+
+    suspend fun cancelBackgroundAiTask(id: String): AiTask =
+        http.post("api/v2/admin/ai/tasks/${taskId(id)}/cancel") { mutation() }.ok()
+
+    private fun taskId(id: String) = id.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,64}")) }
+        ?: throw ApiException(404, "ai_task_not_found")
     private fun operationPath(id: String, display: Boolean): String {
         require(id.matches(Regex("[0-9a-fA-F-]{36}")))
         return "${studyBase(display)}/intelligence/operations/$id"

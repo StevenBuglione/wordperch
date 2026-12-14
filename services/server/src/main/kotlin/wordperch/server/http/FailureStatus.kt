@@ -22,7 +22,9 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "shared_session_missing", "study_note_not_found", "study_note_revision_not_found", "provider_reader_not_found", "provider_not_found",
     "enrichment_not_found", "metadata_batch_not_found", "metadata_job_not_found", "metadata_schedule_not_found",
     "assistant_turn_not_found", "audio_ticket_invalid", "series_not_found", "author_not_found", "note_not_found", "note_revision_not_found", "suggestion_not_found", "bookmark_not_found", "feedback_not_found", "push_device_not_found",
-    "credential_not_found", "credential_slot_not_found", "intelligence_receipt_not_found" -> HttpStatusCode.NotFound
+    "credential_not_found", "credential_slot_not_found", "intelligence_receipt_not_found", "ai_task_not_found" -> HttpStatusCode.NotFound
+    // The reader stopped this AI task from Activity or the chat while its request waited (#212).
+    "ai_task_stopped" -> HttpStatusCode.Conflict
     "intelligence_limit_daily", "intelligence_limit_monthly", "intelligence_limit_spend" -> HttpStatusCode.TooManyRequests
     // Comparing with a reader's own account (#67): it needs their confirmation, happens once per request, and the
     // combined spend bound can leave nothing for it.

@@ -29,6 +29,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
+import wordperch.server.intelligence.AiTaskProviders
 
 /**
  * One structured answer from the household's pinned local model, for Home (#99). [user] holds library metadata only:
@@ -97,6 +98,18 @@ internal class HomeEditions(
     private val strings = ListSerializer(String.serializer())
 
     private fun <T> db(block: (Connection) -> T): T = store.dataSource.connection.use(block)
+
+    /**
+     * One model call, recorded as a background AI task (#212). Home sends library metadata only, never a book's text,
+     * but it is still a model run: it shows in Admin with Stop, and leaves a record.
+     */
+    private suspend fun recorded(model: HomeModel, title: String, system: String, user: String, format: JsonObject, predict: Int) =
+        store.aiTasks.run(null, UUID.randomUUID().toString(), wordperch.study.AiTaskKind.HOME_EDITION, title,
+            wordperch.study.AiTaskOrigin.BACKGROUND,
+            provider = wordperch.study.AiTaskProvider("home-library", AiTaskProviders.HOME_LIBRARY, "HL")) { task ->
+            task.running(wordperch.study.AiStepKind.WRITING, "Writing")
+            model.draft(system, user, format, predict)
+        }
 
     fun today(): LocalDate = LocalDate.ofInstant(clock.instant(), zone)
 
@@ -319,7 +332,7 @@ internal class HomeEditions(
             })
         }.toString()
         val reply = try {
-            model.draft(
+            recorded(model, "Home rows",
                 "You arrange the themed rows of a household reading app's home screen. Choose which rows to show, at most " +
                     "$MAX_COMBINED of them combined ones, and put them in the order a reader should see them. For each, " +
                     "write a short, warm title and a one-line reason it is showing. Use only the themes, reasons and genres " +
@@ -402,7 +415,7 @@ internal class HomeEditions(
                 })
             }.toString()
             val reply = try {
-                model.draft("For each book, choose up to three theme tags from the schema that clearly fit it, judging only by its " +
+                recorded(model, "Home tags", "For each book, choose up to three theme tags from the schema that clearly fit it, judging only by its " +
                     "title, genres and description. Choose none when none clearly fit.", user, format, 60 * batch.size)
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 log.warn("Home tags: the model didn't answer ({})", e.javaClass.simpleName); return tagged

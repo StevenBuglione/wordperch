@@ -285,6 +285,7 @@ internal suspend fun ApplicationCall.studyResponse(stream: StudyStream) {
  * carries words, not codes, so these match the reader app's own.
  */
 internal fun accountProblem(reason: String): String? = when (reason) {
+    "ai_task_stopped" -> "Stopped. Nothing more will be sent."
     "openrouter_free_busy" -> "Free models are busy right now. Try again shortly. Nothing was sent."
     "openrouter_free_consent_required" -> "Accept how OpenRouter's free models use your text in Settings, under Intelligence, " +
         "OpenCode, or turn off Free models only. Nothing was sent."

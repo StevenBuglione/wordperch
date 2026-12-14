@@ -67,6 +67,8 @@ internal class Store(
     internal val assetsPath: Path = assets
     internal val dataSource: PooledDataSource
     private val writer = ReentrantLock(true)
+    /** Every AI task this database records, running or recent (#212). One per database, so a library switch keeps it. */
+    internal val aiTasks: wordperch.server.intelligence.AiTaskStore by lazy { wordperch.server.intelligence.AiTaskStore(this, clock) }
 
     init {
         requireWritableDirectory(state)

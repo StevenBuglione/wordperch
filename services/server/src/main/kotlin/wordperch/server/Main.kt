@@ -541,6 +541,7 @@ internal fun Application.wordperch(
             displayRoutes(ctx)
             assistantRoutes(ctx)
             connectorRoutes(ctx)
+            aiTaskRoutes(ctx)
             studyRoutes(ctx)
             catalogRoutes(ctx)
             metadataRoutes(ctx)
@@ -634,4 +635,6 @@ internal class ServerContext(
     val providerSessions: wordperch.server.auth.ProviderSessions? get() = identity.sessions
     /** The operator's ChatGPT voice through Codex (#170), when this server lists Codex. */
     val codexVoice: wordperch.server.providers.CodexVoice? get() = fixedVoice ?: setup?.accounts?.voice
+
+    init { demo?.tasks = store.aiTasks }
 }

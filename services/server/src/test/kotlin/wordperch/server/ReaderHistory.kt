@@ -344,7 +344,7 @@ internal object ReaderHistory {
             "a paired TV and what it shows now; a restore unpairs TVs" to listOf("display_device", "display_pairing", "display_reader_session",
                 "display_now", "display_remote_command", "display_presentation", "audio_ticket"),
             "work in flight and its record; a restore stops unfinished work, and what a reader keeps becomes a note" to listOf(
-                "study_prompt_job", "dictation_intake", "ai_operation", "assistant_turn"),
+                "study_prompt_job", "dictation_intake", "ai_operation", "ai_task", "assistant_turn"),
             "a grade a device queued; a restore drops it so it cannot replay" to listOf("ai_card_action"),
             "an automation's queue and its recent results; a restore drops them so old sends cannot replay" to listOf("automation_event", "automation_delivery"),
             "a copy of the library's catalog, fetched again from the library" to listOf("catalog_series", "catalog_book", "catalog_writer", "catalog_sync",

@@ -1,5 +1,11 @@
 package wordperch.server.intelligence
 
+import kotlinx.coroutines.Job
+import wordperch.study.AiStepKind
+import wordperch.study.AiTaskKind
+import wordperch.study.AiTaskOrigin
+import wordperch.study.AiTaskProvider
+import wordperch.study.AiTaskStatus
 import wordperch.study.providers.Capability
 import wordperch.study.providers.Distribution
 import wordperch.study.providers.InferencePath
@@ -53,8 +59,42 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
             textOnly, setOf(Capability.explain)) }
     }
 
-    private class Action(val owner: Actor, val task: PendingTask, val device: String, var status: String = "pending",
-                         val highlight: HighlightWork? = null) {
+    /**
+     * Where preview runs are recorded as AI tasks (#212), so Activity lists them with Stop. Set once by the server;
+     * null in tests that check the broker alone.
+     */
+    @Volatile var tasks: AiTaskStore? = null
+
+    private inner class Action(val owner: Actor, val task: PendingTask, val device: String,
+                               val highlight: HighlightWork? = null) {
+        /** This run as a preview task: waiting while the device or its reader decides, running once claimed. */
+        private val record = tasks?.let { store ->
+            runCatching {
+                store.start(owner.id, task.id, AiTaskKind.PREVIEW, previewTitle(task, highlight != null), AiTaskOrigin.PREVIEW,
+                    status = AiTaskStatus.QUEUED,
+                    provider = AiTaskProvider("preview:${task.context}", "Your computer", "PC", model = task.model.take(80)))
+            }.getOrNull()
+        }?.also { handle ->
+            handle.step(AiStepKind.WAITING, "Waiting for your computer")
+            // Stop from Activity withdraws the request here, as the screen's own Cancel does.
+            handle.job = Job().also { stop ->
+                stop.invokeOnCompletion { synchronized(this@RuntimeBroker) {
+                    if (status in listOf("pending", "claimed")) { status = "cancelled"; highlight?.stop() }
+                } }
+            }
+        }
+        var status: String = "pending"
+            set(value) {
+                field = value
+                record?.let { handle -> when (value) {
+                    "claimed" -> handle.running(AiStepKind.WRITING, "Writing on your computer")
+                    "completed" -> handle.end(AiTaskStatus.DONE)
+                    "cancelled" -> handle.end(AiTaskStatus.STOPPED)
+                    "declined" -> handle.end(AiTaskStatus.REFUSED, "declined")
+                    "pending" -> Unit
+                    else -> handle.end(AiTaskStatus.FAILED, value)
+                } }
+            }
         var answer: String? = null
         var presented = false
         var released = false
@@ -79,6 +119,12 @@ internal class RuntimeBroker(val planTrials: Boolean = false, val highlightPract
     private val epoch = nonce()
     private val random = SecureRandom()
     private fun deny(): Nothing = throw ReaderFailure("intelligence_conflict")
+
+    private fun previewTitle(task: PendingTask, highlight: Boolean) = when {
+        task.context == "demo" -> "Connector sample"
+        highlight -> "Explain on your computer"
+        else -> "Plan trial"
+    }
 
     private fun prune() {
         val time = now()
