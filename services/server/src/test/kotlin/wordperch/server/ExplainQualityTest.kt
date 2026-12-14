@@ -151,6 +151,22 @@ class ExplainQualityTest {
         }
     }
 
+    @Test fun aLongHighlightKeepsItsWholeQuoteSoSavedAnswersStayLinked() = runBlocking {
+        val sentence = "The lamplighter counted the steps down to the harbour and wrote each number in the margin. "
+        val text = sentence.repeat(9).trim()
+        assertTrue(text.length > 450)
+        val passage = AskPassage(2, "harbour", 40, 40 + text.length, text)
+        val earlier = AskPassage(1, "steps", 0, 39, "He counted steps before the lamps were lit.")
+        val note = ReaderNote("long", "book", passage.href, passage.start, passage.end, text, "private", 1, 1, 1)
+        val scope = AskScope(2, listOf(earlier, passage), listOf(note))
+        val request = StudyRequest("explain", noteId = note.id)
+        val anchor = studySources(scope, request).last()
+        assertEquals(Triple(note.start, note.end, note.quote), Triple(anchor.start, anchor.end, anchor.quote))
+        assertTrue(buildStudyPage(request, 2, listOf(anchor), null, StudyRecord()).authorized(scope))
+        val recap = studySources(AskScope(2, listOf(passage), emptyList()), StudyRequest("recap"))
+        assertTrue(recap.all { it.quote.length <= 450 })
+    }
+
     @Test fun acceptedExamplesAreDistinctFromEvidenceAndFallbacks() {
         val rejected = selections.filter { case ->
             val point = case.example ?: return@filter false

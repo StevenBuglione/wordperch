@@ -16,6 +16,7 @@ import wordperch.client.AskAnswer
 import wordperch.client.AskMoment
 import wordperch.client.DisplayNote
 import wordperch.client.ReaderNoteInput
+import wordperch.client.WordPerchClient
 import wordperch.ui.kit.*
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Failed
@@ -90,24 +91,54 @@ internal fun SaveStudyCard(model: AppModel, book: String, a: AskAnswer, prompt: 
     val m = a.moments.lastOrNull() ?: return
     val answer = (listOfNotNull(a.because) + a.facts).distinct().joinToString(" ").ifBlank { return }
     val body = StudyDraft(StudyForm.Card, prompt, answer).body
+    val input = ReaderNoteInput(m.href, m.start, m.end, m.quote.removeSuffix("…"), body, chapter = m.chapter)
+    SaveNoteButton(model, book, input, "Make flashcard", "Flashcard saved", WpIcons.plus, refresh)
+}
+
+/** Saves [input] once; see [NoteSaves]. */
+@Composable
+internal fun SaveNoteButton(
+    model: AppModel, book: String, input: ReaderNoteInput, label: String, done: String,
+    icon: WpIcon, refresh: () -> Unit = {}, kind: ButtonKind = ButtonKind.SECONDARY, compact: Boolean = true,
+) {
+    val saves = model.noteSaves
+    val key = saves.key(model.noteOwner(), book, input)
     val scope = rememberCoroutineScope()
-    var working by remember(a) { mutableStateOf(false) }
-    var saved by remember(a) { mutableStateOf(false) }
-    val id = remember(book, a) { operationUuid() }
-    WpButton(when { saved -> "Flashcard saved"; working -> "Saving…"; else -> "Make flashcard" }, {
-        if (working || saved) return@WpButton
-        working = true
+    val saved = key in saves.saved
+    val working = key in saves.working
+    WpButton(when { saved -> done; working -> "Saving…"; else -> label }, {
+        val client = model.client ?: return@WpButton
         scope.launch {
-            try {
-                checkNotNull(model.client).addNote(book, ReaderNoteInput(m.href, m.start, m.end,
-                    m.quote.removeSuffix("…"), body, chapter = m.chapter, id = id))
-                saved = true
-                refresh()
-            } catch (e: CancellationException) { throw e }
+            try { if (saves.save(client, key, book, input)) refresh() }
+            catch (e: CancellationException) { throw e }
             catch (e: Throwable) { model.notice = failure(e).message }
-            finally { working = false }
         }
-    }, kind = ButtonKind.SECONDARY, icon = if (saved) WpIcons.check else WpIcons.plus, compact = true, enabled = !saved && !working)
+    }, kind = kind, icon = if (saved) WpIcons.check else icon, compact = compact, enabled = !saved && !working)
+}
+
+/**
+ * Notes saved from study screens, in memory for the life of the app. A key is the reader, book,
+ * passage and words of one note. The same note offered again, on another screen or after a lost
+ * reply, reuses its id and shows as saved, and the server keeps one note for that id.
+ */
+internal class NoteSaves {
+    private val ids = mutableMapOf<String, String>()
+    internal val saved = mutableStateListOf<String>()
+    internal val working = mutableStateListOf<String>()
+    fun key(owner: String, book: String, n: ReaderNoteInput) =
+        listOf(owner, book, n.href, n.start, n.end, n.quote, n.body).joinToString("\u0000")
+    fun id(key: String) = ids.getOrPut(key) { operationUuid() }
+
+    /** False when the note is already saved or being saved. A failure leaves it to try again with the same id. */
+    suspend fun save(client: WordPerchClient, key: String, book: String, input: ReaderNoteInput, display: Boolean = false): Boolean {
+        if (key in saved || key in working) return false
+        working += key
+        try {
+            client.addNote(book, input.copy(id = id(key)), display = display)
+            saved += key
+            return true
+        } finally { working -= key }
+    }
 }
 
 @Composable

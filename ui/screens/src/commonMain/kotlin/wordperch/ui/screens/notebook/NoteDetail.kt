@@ -234,7 +234,7 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
                 if (book != null && !tv) {
                     val views = remember(book) { PinnedParts(model.platform.store, model.noteOwner() + "." + book) }
                     if (views.parts.isNotEmpty()) {
-                        WpText("Pinned from Ask", 16f * k, c.text1, weight = FontWeight.SemiBold)
+                        WpText("Pinned from Ask on this device", 16f * k, c.text1, weight = FontWeight.SemiBold)
                         PinnedWorkspace(views)
                     }
                 }

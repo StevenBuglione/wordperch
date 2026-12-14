@@ -104,7 +104,7 @@ internal fun AskPartCard(part: AskPart, pins: PinnedParts?, onRemove: (() -> Uni
             if (!tv && pins != null) {
                 val on = pins.pinned(part)
                 ToolbarButton(if (on) WpIcons.bookmark else WpIcons.bookmarkPlus,
-                    if (on) "Unpin view" else "Pin to this book", primary = on) {
+                    if (on) "Unpin view" else "Pin to this book on this device", primary = on) {
                     if (on) pins.unpin(part) else pins.pin(part)
                 }
             }

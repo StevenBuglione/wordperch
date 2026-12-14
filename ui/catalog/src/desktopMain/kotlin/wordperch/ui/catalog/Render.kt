@@ -30,6 +30,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -294,6 +295,8 @@ private val shots = listOf(
     Shot("quiz-return") { it.tour = "ask:75:Quiz me" },
     Shot("quiz-results-return") { it.tour = "ask:75:Quiz me" },
     Shot("quiz-recap-return") { it.tour = "ask:75:Recap" },
+    // A missed question saved as a flashcard on its feedback screen shows as saved again in the results (#22).
+    Shot("quiz-card-saved") { it.tour = "ask:75:Quiz me" },
     // Results below the quality bar (#64) and the plain fallback a reader sees instead.
     Shot("explain-unchecked", clicks = listOf("Explain")) { it.tab("notebook") },
     Shot("explain-unchecked-passages", clicks = listOf("Explain", "Use passages")) { it.tab("notebook") },
@@ -469,7 +472,7 @@ fun main(args: Array<String>) {
                 if (shot.key == "cited-words") "Behind him the door opened. He paused." else "The door opened. He paused.",
                 "Behind him the door opened.",
                 "He looked up from the table."))
-            shot.key in setOf("quiz-return", "quiz-results-return", "quiz-recap-return") ->
+            shot.key in setOf("quiz-return", "quiz-results-return", "quiz-recap-return", "quiz-card-saved") ->
                 fixture.copy(readerText = listOf(STUDY_DOOR_QUOTE) + fixture.readerText.drop(1))
             shot.key.startsWith("study-home") -> fixture.copy(notes = fixture.notes +
                 FixtureNote("saved-recap", fixture.current, fixture.book(fixture.current).title, "Chapter 7",
@@ -490,7 +493,7 @@ fun main(args: Array<String>) {
             "explain-unchecked", "explain-unchecked-passages", "explain-unchecked-large" -> "explain"
             "recap-unchecked" -> "recap"; "quiz-unchecked", "quiz-unchecked-large" -> "quiz"; "study-malformed" -> "frame"; else -> null
         },
-        shortQuiz = shot.key in setOf("quiz-short", "quiz-results-return", "quiz-recap-return"),
+        shortQuiz = shot.key in setOf("quiz-short", "quiz-results-return", "quiz-recap-return", "quiz-card-saved"),
         companionFixture = shot.key.takeIf { it.startsWith("companion-") },
         activityFixture = shot.key == "activity",
         guideFixture = shot.key.takeIf { it in setOf("model-advice", "model-quality", "model-pin", "model-missing", "model-next-ask") },
@@ -784,6 +787,37 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             val account = target("ChatGPT")
             check(sidebar.height >= 44 && account.height >= 44) { "Small account controls: $sidebar, $account" }
             check(account.right <= size.width - 40 && sidebar.left >= 40) { "Missing Settings margins: $sidebar, $account" }
+        }
+        if (shot.key == "quiz-card-saved") {
+            fun settle() {
+                repeat(if (model.isTv) 4 else 8) {
+                    Thread.sleep(40)
+                    androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                    mainClock.advanceTimeBy(if (model.isTv) 70 else 125)
+                    waitForIdle()
+                }
+            }
+            fun choose(label: String) {
+                val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
+                row.performScrollTo()
+                mainClock.advanceTimeBy(if (model.isTv) 80 else 400)
+                row.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
+                settle()
+            }
+            choose("His voice")
+            // A paired TV reads the reader's notes but writes none, so it offers no flashcard.
+            if (!model.isTv) choose("Make flashcard")
+            choose("See results")
+            onAllNodes(androidx.compose.ui.test.hasText("0 of 1")).onFirst().assertExists()
+            if (model.isTv) {
+                onAllNodes(androidx.compose.ui.test.hasText("Make flashcard")).assertCountEquals(0)
+                check(server.addedNotes.isEmpty()) { server.addedNotes }
+            } else {
+                onAllNodes(androidx.compose.ui.test.hasText("Make flashcard")).assertCountEquals(0)
+                onAllNodes(androidx.compose.ui.test.hasText("Flashcard saved")).onFirst().performScrollTo().assertIsDisplayed()
+                check(server.addedNotes.size == 1) { server.addedNotes }
+            }
+            check(server.log.count { it.endsWith("/intelligence/run") } == 1) { server.log }
         }
         if (shot.key in setOf("quiz-return", "quiz-results-return", "quiz-recap-return")) {
             val fromStory = shot.key == "quiz-recap-return"

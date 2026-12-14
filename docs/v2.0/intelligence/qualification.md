@@ -320,6 +320,12 @@ December 13, 2026 · Both Notes and highlight practice cases passed with the pac
 
 No schema migration or data rewrite is involved. An older client can read the same tagged text. A downgrade also restores the older suggestion behavior, so avoid bulk note changes there. Reopen the current version before accepting suggestions. Existing edits that already changed a marker need individual review.
 
+### Saving once from study screens
+
+`NoteSavesTest` checks that the same flashcard from a quiz's feedback and results screens is one note, a retry after a lost reply reuses its id, a second tap while saving sends nothing, and another reader, book, passage or answer gets its own note. `ExplainQualityTest` checks that an explanation of an 818-character highlight cites the whole highlight at its exact offsets, while recap excerpts stay within 450 characters. The `quiz-card-saved` Playground scene misses a question, makes a flashcard on its feedback screen and opens the results. Phone and tablet show **Flashcard saved** with one note sent and one generation. TV offers no flashcard and sends no note.
+
+December 14, 2026 · These tests and 13 neighbouring study, saved-study, citation and chapter-review scenes at phone, tablet and TV passed on the NixOS workstation with synthetic content. No provider, device or live library was used.
+
 ### Suggested changes with Reduce Motion
 
 Run `python3 -I tests/integration/note_suggestions.py --screens /tmp/notes-review` after building the server distribution and production Wasm. Use a local Chromium executable and Playwright WebKit. The test uses a synthetic book with a highlight, ordinary note, flashcard, explanation and recap on one passage. Only the two ordinary entries can appear in the proposed merge. Verify the native Accept button paints before any key press, then check that **Skip** removes it without changing any revision, dispatching a model or adding usage.

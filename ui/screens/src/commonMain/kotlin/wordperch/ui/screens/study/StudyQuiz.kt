@@ -264,7 +264,8 @@ private fun StudySourceActions(model: AppModel, book: AskBook, ref: StudySource,
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         WpButton("Chapter ${ref.chapter}", read,
             kind = ButtonKind.SECONDARY, icon = WpIcons.bookOpen, compact = true)
-        if (!model.isTv) SaveStudyCard(model, book.id, AskAnswer("", title = "Review",
+        // An ordering or matching answer spans several passages, so as a card it would cite only the first.
+        if (!model.isTv && q.kind !in setOf("Sequence", "Match")) SaveStudyCard(model, book.id, AskAnswer("", title = "Review",
             facts = listOf(q.correct.joinToString("  →  ") { q.options[it] }), moments = listOf(ref.moment())), q.prompt.take(350), refresh)
     }
 }

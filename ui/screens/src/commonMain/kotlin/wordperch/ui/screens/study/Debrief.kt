@@ -44,7 +44,7 @@ import wordperch.ui.screens.Route
 import wordperch.ui.screens.Skeletons
 import wordperch.ui.screens.failure
 import wordperch.ui.screens.notebook.Page
-import wordperch.ui.screens.reader.operationUuid
+import wordperch.ui.screens.notebook.noteOwner
 
 /**
  * The chapter debrief (F-17): moments from the chapter just read, each with Save and Ask, then Quiz me or Keep
@@ -68,10 +68,19 @@ fun DebriefScreen(model: AppModel, route: Route.Debrief) {
             .onFailure { failed = failure(it) }
     }
     fun key(m: DebriefMoment) = "${m.href}#${m.start}"
-    fun save(m: DebriefMoment) = scope.launch {
-        runCatching { client.addNote(route.bookId, ReaderNoteInput(m.href, m.start, m.end, m.quote.removeSuffix("…"), "", route.chapter, operationUuid()), display = tv) }
-            .onSuccess { saved += key(m); model.notice = "Saved to your notebook." }
-            .onFailure { model.notice = "Couldn't save it. ${failure(it).message}" }
+    // One id per moment: a second tap or a retry after a lost reply keeps a single note.
+    fun save(m: DebriefMoment) {
+        val input = ReaderNoteInput(m.href, m.start, m.end, m.quote.removeSuffix("…"), "", route.chapter)
+        val saves = model.noteSaves
+        scope.launch {
+            val id = saves.key(model.noteOwner(), route.bookId, input)
+            runCatching { saves.save(client, id, route.bookId, input, display = tv) }
+                .onSuccess {
+                    if (it || id in saves.saved) saved += key(m)
+                    if (it) model.notice = "Saved to your notebook."
+                }
+                .onFailure { model.notice = "Couldn't save it. ${failure(it).message}" }
+        }
     }
     val keepReading = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(debrief != null) { if (tv && debrief != null) runCatching { keepReading.requestFocus() } }

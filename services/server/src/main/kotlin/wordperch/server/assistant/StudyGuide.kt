@@ -76,7 +76,9 @@ internal fun studySources(scope: AskScope, request: StudyRequest): List<StudySou
     }
     val names = NameIndex(chosen).hits.groupBy { it.passage }
     return chosen.mapIndexed { i, p ->
-        val quote = if (p.text.length <= 450) p.text else p.text.take(450).substringBeforeLast(' ').dropLastWhile { it.isHighSurrogate() }
+        // The reader's own highlight stays whole, so a saved answer keeps its exact link to that note.
+        val whole = anchor != null && i == chosen.lastIndex
+        val quote = if (whole || p.text.length <= 450) p.text else p.text.take(450).substringBeforeLast(' ').dropLastWhile { it.isHighSurrogate() }
         StudySource(p.chapter, p.href, p.start, minOf(p.end, p.start + quote.length), quote,
             names[i].orEmpty().map { it.name }.distinct().filter { it in quote }.take(5),
             notes[p.href].orEmpty().any { it.start >= p.start && it.end <= p.end })

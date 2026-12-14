@@ -1105,7 +1105,12 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                         onSave = { body ->
                             val close = { sheet = null; picked = null }
                             if (existing != null) changeNote(existing, body, close)
-                            else addNote(ReaderNoteInput(passage.href, passage.start, passage.end, passage.text.take(4000), body, map.section(passage.href)?.chapter), null, close)
+                            else {
+                                // A note keeps at most 4,000 characters; its end moves with the quote so the link stays exact.
+                                val quote = passage.text.take(4000).dropLastWhile { it.isHighSurrogate() }
+                                addNote(ReaderNoteInput(passage.href, passage.start, minOf(passage.end, passage.start + quote.length), quote, body,
+                                    map.section(passage.href)?.chapter), null, close)
+                            }
                         },
                         onDelete = existing?.let { n -> { removeNote(n) { sheet = null; picked = null } } },
                         onClose = { sheet = null; picked = null; word = null },

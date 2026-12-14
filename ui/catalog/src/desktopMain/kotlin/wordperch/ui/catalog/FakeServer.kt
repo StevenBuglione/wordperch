@@ -112,6 +112,8 @@ class FakeServer(
     @Volatile var inboxDown = inboxFixture == "down"
     private val inFlight = java.util.concurrent.atomic.AtomicInteger()
     val log = java.util.concurrent.CopyOnWriteArrayList<String>()
+    /** The id of every note a screen added, in order; the same id twice is a retry, not a second note. */
+    val addedNotes = java.util.concurrent.CopyOnWriteArrayList<String>()
     @Volatile private var last = System.currentTimeMillis()
 
     /** True once no request has been open for a moment, so the screen has what it asked for. */
@@ -564,6 +566,14 @@ class FakeServer(
             path.endsWith("/api/v2/devices") -> ok(json.parseToJsonElement("""[{"id":"d1","name":"Living room TV","expiresAt":2000000000}]"""))
             path.endsWith("/pairings") -> respond("""{"id":"p1","code":"Q5P7SQT3","proof":"x","expiresAt":2000000000}""", HttpStatusCode.Created, type)
             path.endsWith("/exchange") -> respond("""{"code":"display_pairing_pending"}""", HttpStatusCode.Conflict, type)
+            request.method == io.ktor.http.HttpMethod.Post && Regex("/books/[^/]+/notes$").containsMatchIn(path) -> {
+                val input = json.decodeFromString(wordperch.client.ReaderNoteInput.serializer(),
+                    (request.body as io.ktor.http.content.TextContent).text)
+                val noteId = input.id ?: java.util.UUID.randomUUID().toString()
+                addedNotes += noteId
+                ok(json.encodeToString(wordperch.client.ReaderNote.serializer(), wordperch.client.ReaderNote(noteId, id.orEmpty(),
+                    input.href, input.start, input.end, input.quote, input.body, input.chapter, 1, 1)))
+            }
             else -> respond("""{"code":"not_found"}""", HttpStatusCode.NotFound, type)
         }
     }

@@ -75,6 +75,7 @@ import wordperch.ui.screens.ToolbarButton
 import wordperch.ui.screens.failure
 import wordperch.ui.screens.library.CatchUpAsk
 import wordperch.ui.screens.library.loadHome
+import wordperch.ui.screens.notebook.SaveNoteButton
 import wordperch.ui.screens.notebook.SaveStudyCard
 import wordperch.ui.screens.notebook.noteOwner
 import wordperch.ui.screens.reader.operationUuid
@@ -448,8 +449,6 @@ private fun NoteBlock(chapter: Int?, body: String) {
 @Composable
 private fun AnswerActions(model: AppModel, book: AskBook, a: AskAnswer) {
     val last = a.moments.lastOrNull() ?: return
-    val scope = rememberCoroutineScope()
-    var saved by remember(a) { mutableStateOf<String?>(null) }
     val lastLabel = when {
         a.momentsLabel.startsWith("His") -> "Read his last scene"
         a.momentsLabel.startsWith("Her") -> "Read her last scene"
@@ -458,24 +457,16 @@ private fun AnswerActions(model: AppModel, book: AskBook, a: AskAnswer) {
     }
     FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // A TV has no notebook of its own to write to; it reads the reader's notes but doesn't keep new ones.
-        if (!model.isTv) WpButton(saved ?: "Save to notebook", {
-            if (saved != null) return@WpButton
-            saved = "Saving…"
-            scope.launch {
-                saved = try {
-                    val c = model.client ?: error("No server")
-                    val body = buildString {
-                        append("Asked: ${a.question}\n\n${a.title}")
-                        a.subtitle?.let { append(", $it") }
-                        a.because?.let { append("\n$it") }
-                        a.facts.forEach { append("\n· $it") }
-                    }
-                    c.addNote(book.id, ReaderNoteInput(last.href, last.start, last.end, last.quote.removeSuffix("…"), body))
-                    "Saved to notebook"
-                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                catch (e: Throwable) { model.notice = failure(e).message; null }
+        if (!model.isTv) {
+            val body = buildString {
+                append("Asked: ${a.question}\n\n${a.title}")
+                a.subtitle?.let { append(", $it") }
+                a.because?.let { append("\n$it") }
+                a.facts.forEach { append("\n· $it") }
             }
-        }, enabled = saved == null, icon = if (saved == "Saved to notebook") WpIcons.check else WpIcons.bookmark)
+            SaveNoteButton(model, book.id, ReaderNoteInput(last.href, last.start, last.end, last.quote.removeSuffix("…"), body, last.chapter),
+                "Save to notebook", "Saved to notebook", WpIcons.bookmark, kind = ButtonKind.PRIMARY, compact = false)
+        }
         if (!model.isTv && a.written) SaveStudyCard(model, book.id, a, a.question)
         WpButton(lastLabel, { readAt(model, book, last) }, kind = if (model.isTv) ButtonKind.PRIMARY else ButtonKind.SECONDARY, icon = WpIcons.bookOpen)
     }

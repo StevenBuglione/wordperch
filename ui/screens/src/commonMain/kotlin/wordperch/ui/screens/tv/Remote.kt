@@ -228,7 +228,8 @@ private fun NoteHere(model: AppModel, now: RemoteNow, done: (String) -> Unit) {
             val passage = now.passage ?: return@WpButton
             val localNotes = model.waitingNotes
             val reader = (model.session as? Session.Reader)?.profile?.id
-            val note = ReaderNoteInput(now.href!!, now.passageStart!!, now.passageEnd!!, passage.take(4000), words.text.toString().trim(),
+            val quote = passage.take(4000).dropLastWhile { it.isHighSurrogate() }
+            val note = ReaderNoteInput(now.href!!, now.passageStart!!, minOf(now.passageEnd!!, now.passageStart!! + quote.length), quote, words.text.toString().trim(),
                 now.chapter?.filter { it.isDigit() }?.toIntOrNull(), operationUuid())
             scope.launch {
                 runCatching { client.addNote(now.bookId!!, note, expectedReader = reader) }

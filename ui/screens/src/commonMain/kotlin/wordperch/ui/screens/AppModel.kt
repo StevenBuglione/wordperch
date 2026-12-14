@@ -207,6 +207,8 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     fun later(block: suspend () -> Unit) { scope.launch { runCatching { block() } } }
 
     private val store = platform.store
+    /** Ids for notes saved from study screens, so a retry or a second button never writes twice. */
+    internal val noteSaves = wordperch.ui.screens.notebook.NoteSaves()
     internal val style = Personalization(store)
     internal var hideNavigation by mutableStateOf(false)
     private val cookies = StoredCookies(store)
