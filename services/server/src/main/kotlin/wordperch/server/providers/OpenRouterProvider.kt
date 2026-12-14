@@ -1,6 +1,9 @@
 package wordperch.server.providers
 
+import java.io.BufferedReader
 import java.io.IOException
+import java.io.InputStream
+import java.io.InputStreamReader
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.net.URI
@@ -8,11 +11,15 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -91,27 +98,57 @@ internal class VaultKeys(private val vault: CredentialVault, private val slot: V
         vault.statuses(reader).filter { mine(it.kind, it.provider) }.forEach { vault.remove(reader, it.handle) }
 }
 
+/** What the named endpoint may keep of the text. */
+internal enum class Retention {
+    /** Data collection denied and zero data retention required: the only choice for a reader's text. */
+    ZERO_DATA,
+    /**
+     * A free endpoint that may log prompts. Only for the live lab's synthetic sentence (#17): every price must be
+     * zero, and the server never registers such a route for readers.
+     */
+    FREE_SAMPLE,
+}
+
 /**
  * The one route the server names for OpenRouter (#68): a model on one endpoint. OpenRouter may not choose another
  * endpoint, provider or model. [ceilingUsd] bounds what one task may cost before anything is sent.
  */
-internal class RouterRoute(val model: String, val endpoint: String, val ceilingUsd: BigDecimal) {
+internal class RouterRoute(
+    val model: String,
+    val endpoint: String,
+    val ceilingUsd: BigDecimal,
+    val retention: Retention = Retention.ZERO_DATA,
+) {
     init {
         require(MODEL.matches(model) && !model.startsWith("openrouter/", true) && !model.endsWith("latest", true)) { "model" }
         require(TAG.matches(endpoint)) { "endpoint" }
         require(ceilingUsd.signum() > 0 && ceilingUsd <= BigDecimal.ONE) { "ceiling" }
+        require(retention == Retention.ZERO_DATA || model.endsWith(":free")) { "only a free variant may log prompts" }
     }
+
+    private val base = model.substringBefore(':')
+    private val variant = model.removePrefix(base)
+    private val dated = Regex(Regex.escape(base) + "-[0-9]{8}" + Regex.escape(variant))
+
+    /**
+     * Whether OpenRouter's reply or record names this route's model. Records name the catalog's dated slug with the
+     * variant, such as `meta/muse-ember-1.1-20261208:free` for `meta/muse-ember-1.1:free` (#68's live run).
+     */
+    fun names(slug: String?) = slug == model || slug != null && dated.matches(slug)
 
     override fun toString() = "RouterRoute($model, $endpoint)"
 
     private companion object {
-        val MODEL = Regex("[a-zA-Z0-9][a-zA-Z0-9_.-]*/[a-zA-Z0-9][a-zA-Z0-9_.:-]*")
+        val MODEL = Regex("[a-zA-Z0-9][a-zA-Z0-9_.-]*/[a-zA-Z0-9][a-zA-Z0-9_.-]*(:[a-z0-9]+)?")
         val TAG = Regex("[a-z0-9][a-z0-9_-]*(/[a-z0-9][a-z0-9_-]*){0,2}")
     }
 }
 
-/** How long to wait for OpenRouter's generation record after an answer. Reading it again is not a retry of the task. */
-internal class Reconciliation(val reads: Int = 6, val pause: Duration = Duration.ofSeconds(1)) {
+/**
+ * How long to wait for OpenRouter's generation record after an answer. The record lagged the reply by one to three
+ * minutes in #68's live run. Reading it again is not a retry of the task.
+ */
+internal class Reconciliation(val reads: Int = 13, val pause: Duration = Duration.ofSeconds(15)) {
     init { require(reads in 1..20) }
 }
 
@@ -120,18 +157,21 @@ internal class Reconciliation(val reads: Int = 6, val pause: Duration = Duration
  * in-process route of [route per task](docs/v2.0/intelligence/provider-plugins.md#route-per-task); agent tasks that
  * need tools go to the OpenCode recipe (#157).
  *
- * It keeps #68's guarantees:
- * - **The named route only.** Every request names one endpoint with fallbacks off, and a reply from any other
- *   provider or model is refused. Nothing is retried: one task sends at most one completion request.
- * - **A receipt that matches OpenRouter's own record.** The price is read from OpenRouter's endpoint listing before
- *   anything is sent, and the reply's tokens and cost must match the generation record. [Usage] carries that record's
- *   reference, native token counts and cost. Whatever can't be confirmed is [ProviderProblem.OUTCOME_UNKNOWN], never an
- *   estimate.
- * - **Cancellation closes the upstream request.** Cancelling [run] cancels the HTTP exchange, which closes its
- *   connection.
+ * It keeps #68's guarantees, verified in #17:
+ * - **The named route only.** Before sending, the key must be the reader's own (no management or organization key),
+ *   the account's privacy filter must still list the model, and the endpoint listing must give one endpoint with known
+ *   prices. Every request names that endpoint with fallbacks off; a reply from any other provider or model is refused.
+ *   Nothing is retried: one task sends at most one completion request.
+ * - **A receipt that matches OpenRouter's own record.** The reply's tokens and cost must match the generation record.
+ *   [Usage] carries that record's reference, native token counts and cost. Whatever can't be confirmed is
+ *   [ProviderProblem.OUTCOME_UNKNOWN], never an estimate.
+ * - **Cancellation closes the upstream request, and is billed only as OpenRouter reports.** The answer streams, so its
+ *   generation id reaches [TaskRequest.onReference] before the answer does. Cancelling [run] closes the connection,
+ *   and [usage] later reads what OpenRouter recorded for that id without sending anything.
  *
  * The key comes from the reader's vault through [keys] and goes only into that reader's requests to OpenRouter. It
- * never reaches a failure, a result or a log. Removing it here doesn't disable it at OpenRouter (#17).
+ * never reaches a failure, a result or a log. Removing it here doesn't disable it at OpenRouter: the reader does that
+ * on OpenRouter's keys page (#17).
  */
 internal class OpenRouterProvider(
     private val keys: ReaderKeys,
@@ -152,6 +192,7 @@ internal class OpenRouterProvider(
         .version(HttpClient.Version.HTTP_1_1)
         .connectTimeout(Duration.ofSeconds(10))
         .followRedirects(HttpClient.Redirect.NEVER)
+        .proxy(HttpClient.Builder.NO_PROXY)
         .build()
 
     private val root = base.toString().trimEnd('/')
@@ -165,6 +206,8 @@ internal class OpenRouterProvider(
         }
     }
 
+    private suspend fun key(reader: String) = vault { keys.key(reader) }?.reveal() ?: throw ProviderFailure(ProviderProblem.SIGNED_OUT)
+
     override suspend fun status(reader: String): AccountStatus {
         connection(reader)
         return if (vault { keys.has(reader) }) AccountStatus.CONNECTED else AccountStatus.SIGNED_OUT
@@ -176,7 +219,10 @@ internal class OpenRouterProvider(
         return KeySignIn(reader)
     }
 
-    /** Removes the key from this server only. Disabling it at OpenRouter is the reader's step there (#17). */
+    /**
+     * Removes the key from this server only. The key still works at OpenRouter until the reader disables or deletes it
+     * on OpenRouter's keys page, which WordPerch can't do with an inference key (#17).
+     */
     override suspend fun disconnect(reader: String): Disconnection {
         connection(reader)
         vault { keys.remove(reader) }
@@ -185,7 +231,7 @@ internal class OpenRouterProvider(
 
     private inner class KeySignIn(private val reader: String) : SignIn {
         private val used = AtomicBoolean()
-        override val authorizeUrl = "https://openrouter.ai/settings/keys"
+        override val authorizeUrl = KEYS_PAGE
         override val domain = "openrouter.ai"
         override fun toString() = "SignIn(redacted)"
 
@@ -219,10 +265,12 @@ internal class OpenRouterProvider(
             request.passages.any(String::isBlank)) throw ProviderFailure(ProviderProblem.UNSUPPORTED, "passages exceed the route's limit")
         val reader = request.reader
         connection(reader)
-        val key = vault { keys.key(reader) }?.reveal() ?: throw ProviderFailure(ProviderProblem.SIGNED_OUT)
+        val key = key(reader)
 
-        // Before sending: the key, the price and the credit. A failure here means nothing was sent.
+        // Before sending: the key and its payer, the account's privacy filter, the price and the credit.
+        // A failure here means nothing was sent.
         val remaining = limitRemaining(refusing(reader) { keyRecord(key) })
+        permitted(key)
         val endpoint = endpoint(key)
         val packet = packet(task, request, endpoint)
         val inputBound = packet.toString().encodeToByteArray().size.toLong()
@@ -233,71 +281,71 @@ internal class OpenRouterProvider(
         if (remaining < ceiling) throw ProviderFailure(ProviderProblem.CREDIT, "the key's remaining limit is below the task's price ceiling")
 
         // Sent: from here on, anything that can't be confirmed is an unknown outcome, never retried.
-        val reply = try {
-            exchange(post("chat/completions", key, packet))
-        } catch (lost: IOException) {
-            throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN, "the connection ended before OpenRouter answered", lost)
-        }
-        when (reply.status) {
-            200 -> Unit
-            401 -> { vault { keys.refused(reader) }; throw ProviderFailure(ProviderProblem.SIGNED_OUT, "OpenRouter refused the key") }
-            402 -> throw ProviderFailure(ProviderProblem.CREDIT, "OpenRouter reported insufficient credit")
-            429 -> throw ProviderFailure(ProviderProblem.UNAVAILABLE, "OpenRouter is rate limiting the key")
-            // No endpoint met the routing requirements, so nothing ran.
-            503 -> throw ProviderFailure(ProviderProblem.UNAVAILABLE, "the named endpoint is unavailable")
-            408 -> throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN, "OpenRouter answered 408 after the request was sent")
-            in 400..499 -> throw ProviderFailure(ProviderProblem.FAILED, "OpenRouter refused the request (${reply.status})")
-            else -> throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN, "OpenRouter answered ${reply.status} after the request was sent")
-        }
-        val answer = answer(reply.json, endpoint)
+        val answer = complete(reader, key, packet, endpoint, request.onReference)
         val record = generation(key, answer.id)
         if (!record.matches(answer, endpoint)) throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN,
             "OpenRouter's record of ${answer.id} doesn't match its reply")
         if (record.cost > ceiling) throw ProviderFailure(ProviderProblem.FAILED, "${answer.id} cost more than the route's ceiling")
         val draft = task.draft(answer.content, request.passages)
             ?: throw ProviderFailure(ProviderProblem.FAILED, "${answer.id} didn't follow the schema or quote the passages")
-        return TaskResult(draft, Usage(
-            model = route.model,
-            inputUnits = record.input,
-            outputUnits = record.output,
-            // Millionths of a dollar, rounded up so a receipt never shows less than OpenRouter charged.
-            cost = record.cost.movePointRight(6).setScale(0, RoundingMode.CEILING).longValueExact(),
-            currency = "USD",
-            reference = answer.id,
-            destinations = listOf(base.host),
-        ))
+        return TaskResult(draft, record.usage())
+    }
+
+    /**
+     * What OpenRouter recorded for a request this provider sent for [reader], read with that reader's key and without
+     * sending anything. Null while OpenRouter has no record yet. A cancelled request is billed exactly as recorded here.
+     */
+    override suspend fun usage(reader: String, reference: String): Usage? {
+        connection(reader)
+        if (!GENERATION.matches(reference)) throw ProviderFailure(ProviderProblem.UNSUPPORTED, "not a generation id")
+        val key = key(reader)
+        val reply = refusing(reader) { read(get("generation?id=$reference", key)).also { if (it.status == 401) throw KeyRefused() } }
+        return when (reply.status) {
+            404 -> null
+            200 -> {
+                val data = reply.json?.get("data") as? JsonObject
+                    ?: throw ProviderFailure(ProviderProblem.UNAVAILABLE, "$reference: an unreadable generation record")
+                if (data.text("id") != reference || !route.names(data.text("model")) || data["total_cost"]?.let(::decimal) == null)
+                    throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN, "OpenRouter's record of $reference isn't for this route")
+                Record(reference, data).usage()
+            }
+            else -> throw ProviderFailure(ProviderProblem.UNAVAILABLE, "OpenRouter answered ${reply.status} for $reference")
+        }
     }
 
     private class Reply(val status: Int, val json: JsonObject?)
     private class KeyRefused : Exception()
 
     private fun get(path: String, key: String) = HttpRequest.newBuilder(URI("$root/$path"))
-        .timeout(Duration.ofSeconds(20)).header("Authorization", "Bearer $key").header("Accept", "application/json").GET().build()
+        .timeout(Duration.ofSeconds(30)).header("Authorization", "Bearer $key").header("Accept", "application/json").GET().build()
 
     private fun post(path: String, key: String, body: JsonObject) = HttpRequest.newBuilder(URI("$root/$path"))
-        .timeout(Duration.ofSeconds(120)).header("Authorization", "Bearer $key").header("Content-Type", "application/json")
-        .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build()
+        .timeout(Duration.ofSeconds(30)).header("Authorization", "Bearer $key").header("Content-Type", "application/json")
+        .header("Accept", "text/event-stream").POST(HttpRequest.BodyPublishers.ofString(body.toString())).build()
 
     /**
-     * One exchange. Cancelling the caller cancels it with `cancel(true)`, which closes the connection to OpenRouter:
-     * the JDK client leaves the connection open on `cancel(false)`, which is what a plain `await` would send.
+     * The response's head. Cancelling the caller cancels the exchange with `cancel(true)`, which closes the connection
+     * to OpenRouter: the JDK client leaves the connection open on `cancel(false)`, which a plain `await` would send.
      */
-    private suspend fun exchange(request: HttpRequest): Reply {
-        val pending = http.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray())
-        val response = suspendCancellableCoroutine { waiting ->
+    private suspend fun <T> head(pending: CompletableFuture<HttpResponse<T>>): HttpResponse<T> =
+        suspendCancellableCoroutine { waiting ->
             waiting.invokeOnCancellation { pending.cancel(true) }
             pending.whenComplete { value, problem ->
                 if (problem == null) waiting.resume(value)
                 else waiting.resumeWithException((problem as? CompletionException)?.cause ?: problem)
             }
         }
-        val body = response.body().takeIf { it.size <= MAX_REPLY_BYTES }
+
+    /** One read of OpenRouter's JSON API. */
+    private suspend fun exchange(request: HttpRequest, limit: Int = MAX_REPLY_BYTES): Reply {
+        val response = head(http.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()))
+        val body = withContext(Dispatchers.IO) { response.body().use { it.readNBytes(limit + 1) } }.takeIf { it.size <= limit }
         val json = body?.let { runCatching { Json.parseToJsonElement(it.decodeToString()) as? JsonObject }.getOrNull() }
         return Reply(response.statusCode(), json)
     }
 
     /** A read before anything is sent: a network failure here is simply unavailable. */
-    private suspend fun read(request: HttpRequest): Reply = try { exchange(request) } catch (lost: IOException) {
+    private suspend fun read(request: HttpRequest, limit: Int = MAX_REPLY_BYTES): Reply = try { exchange(request, limit) } catch (lost: IOException) {
         throw ProviderFailure(ProviderProblem.UNAVAILABLE, "OpenRouter can't be reached", lost)
     }
 
@@ -306,7 +354,10 @@ internal class OpenRouterProvider(
         throw ProviderFailure(ProviderProblem.SIGNED_OUT, "OpenRouter refused the key")
     }
 
-    /** OpenRouter's record of the key. A management or provisioning key can't run tasks. */
+    /**
+     * OpenRouter's record of the key. Only the reader's own inference key pays: a management, provisioning or
+     * organization key is refused.
+     */
     private suspend fun keyRecord(key: String): JsonObject {
         val reply = read(get("key", key))
         when (reply.status) {
@@ -317,6 +368,7 @@ internal class OpenRouterProvider(
         val data = reply.json?.get("data") as? JsonObject ?: throw ProviderFailure(ProviderProblem.UNAVAILABLE, "an unreadable key record")
         if (data["is_management_key"] == JsonPrimitive(true) || data["is_provisioning_key"] == JsonPrimitive(true))
             throw ProviderFailure(ProviderProblem.ACCOUNT, "a management key can't run tasks")
+        if (data.present("organization_id")) throw ProviderFailure(ProviderProblem.ACCOUNT, "an organization's key: the reader isn't the payer")
         return data
     }
 
@@ -328,8 +380,18 @@ internal class OpenRouterProvider(
         return remaining
     }
 
+    /** OpenRouter's own filter of its catalog by the account's privacy settings. Absence means the account forbids it. */
+    private suspend fun permitted(key: String) {
+        val reply = read(get("models/user", key), MAX_CATALOG_BYTES)
+        if (reply.status != 200) throw ProviderFailure(ProviderProblem.UNAVAILABLE, "the account's model filter is unavailable (${reply.status})")
+        val models = reply.json?.get("data") as? JsonArray ?: throw ProviderFailure(ProviderProblem.UNAVAILABLE, "an unreadable model filter")
+        if (models.none { (it as? JsonObject)?.text("id") == route.model })
+            throw ProviderFailure(ProviderProblem.ACCOUNT, "the account's privacy settings exclude the route")
+    }
+
     /** The named endpoint, from OpenRouter's own listing, with prices that are complete and known. */
-    private class Endpoint(val provider: String, val prompt: BigDecimal, val completion: BigDecimal, val contextLength: Long)
+    private class Endpoint(val provider: String, val prompt: BigDecimal, val completion: BigDecimal, val contextLength: Long,
+                           val reasons: Boolean)
 
     private suspend fun endpoint(key: String): Endpoint {
         val reply = read(get("models/${route.model}/endpoints", key))
@@ -350,31 +412,36 @@ internal class OpenRouterProvider(
         if (item.text("tag") != route.endpoint || item["status"]?.let(::decimal)?.signum() != 0) return null
         if (item.text("service_tier") != null) return null
         val parameters = item.strings("supported_parameters") ?: return null
-        if (!parameters.containsAll(listOf("max_tokens", "structured_outputs"))) return null
+        if (!parameters.containsAll(REQUIRED_PARAMETERS)) return null
         val context = item["context_length"]?.let(::decimal)?.toLong() ?: return null
         item["max_completion_tokens"]?.takeUnless { it == JsonNull }?.let { limit ->
             if ((decimal(limit) ?: return null) < MAX_OUTPUT.toBigDecimal()) return null
         }
         val pricing = item["pricing"] as? JsonObject ?: return null
-        val prices = pricing.mapValues { (_, value) -> decimal(value) ?: return null }
+        // A discount is a rate, not a price.
+        val prices = pricing.filterKeys { it != "discount" }.mapValues { (_, value) -> decimal(value) ?: return null }
         val prompt = prices["prompt"] ?: return null
         val completion = prices["completion"] ?: return null
-        if (prompt.signum() < 0 || completion.signum() < 0) return null
         // No other billing dimension may cost anything; cached prompt reads may only cost less than the prompt.
         for ((name, price) in prices) when (name) {
             "prompt", "completion" -> Unit
             "input_cache_read" -> if (price > prompt) return null
             else -> if (price.signum() != 0) return null
         }
+        // A route that may log prompts must cost nothing at all.
+        if (route.retention == Retention.FREE_SAMPLE && prices.values.any { it.signum() != 0 }) return null
         val provider = item.text("provider_name")?.takeIf { it.isNotBlank() } ?: return null
-        return Endpoint(provider, prompt, completion, context)
+        return Endpoint(provider, prompt, completion, context, "reasoning" in parameters)
     }
 
     private fun packet(task: Task, request: TaskRequest, endpoint: Endpoint) = buildJsonObject {
         put("model", route.model)
-        put("stream", false)
+        put("stream", true)
         put("max_tokens", MAX_OUTPUT)
         put("temperature", 0)
+        putJsonObject("usage") { put("include", true) }
+        // A reasoning model spent 555 of the 600 tokens thinking in #17's live run. Keep it brief, and out of the reply.
+        if (endpoint.reasons) putJsonObject("reasoning") { put("effort", "minimal"); put("exclude", true) }
         putJsonArray("messages") {
             addJsonObject {
                 put("role", "system")
@@ -403,8 +470,11 @@ internal class OpenRouterProvider(
             putJsonArray("only") { add(route.endpoint) }
             put("allow_fallbacks", false)
             put("require_parameters", true)
-            put("data_collection", "deny")
-            put("zdr", true)
+            when (route.retention) {
+                Retention.ZERO_DATA -> { put("data_collection", "deny"); put("zdr", true) }
+                // Only the lab's synthetic sentence, on an endpoint whose every price is zero.
+                Retention.FREE_SAMPLE -> put("data_collection", "allow")
+            }
             // Endpoint prices are per token; routing limits are dollars per million tokens.
             putJsonObject("max_price") {
                 put("prompt", endpoint.prompt.movePointRight(6))
@@ -416,37 +486,139 @@ internal class OpenRouterProvider(
 
     private class Answer(val id: String, val content: String, val input: Long, val output: Long, val cost: BigDecimal)
 
-    /** The reply, which must come from the named endpoint and model and must have finished normally. */
-    private fun answer(json: JsonObject?, endpoint: Endpoint): Answer {
-        val id = json?.text("id")?.takeIf { GENERATION.matches(it) }
-            ?: throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN, "the reply has no generation id")
+    /** The streamed answer, as OpenRouter's server-sent events report it. */
+    private class Events {
+        var id: String? = null
+        var provider: String? = null
+        var model: String? = null
+        val content = StringBuilder()
+        var finish: String? = null
+        var usage: JsonObject? = null
+        var unclear: String? = null
+        var done = false
+    }
+
+    /**
+     * Sends the one completion request and reads its stream. The generation id goes to [onReference] as soon as the
+     * first event names it. Cancelling closes the stream, and with it the connection.
+     */
+    private suspend fun complete(reader: String, key: String, packet: JsonObject, endpoint: Endpoint, onReference: (String) -> Unit): Answer {
+        val response = try {
+            head(http.sendAsync(post("chat/completions", key, packet), HttpResponse.BodyHandlers.ofInputStream()))
+        } catch (lost: IOException) {
+            throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN, "the connection ended before OpenRouter answered", lost)
+        }
+        val input = response.body()
+        if (response.statusCode() != 200) {
+            withContext(Dispatchers.IO) { runCatching { input.use { it.readNBytes(MAX_REPLY_BYTES) } } }
+            when (response.statusCode()) {
+                401 -> { vault { keys.refused(reader) }; throw ProviderFailure(ProviderProblem.SIGNED_OUT, "OpenRouter refused the key") }
+                402 -> throw ProviderFailure(ProviderProblem.CREDIT, "OpenRouter reported insufficient credit")
+                429 -> throw ProviderFailure(ProviderProblem.UNAVAILABLE, "OpenRouter is rate limiting the key")
+                // No endpoint met the routing requirements, so nothing ran.
+                503 -> throw ProviderFailure(ProviderProblem.UNAVAILABLE, "the named endpoint is unavailable")
+                408 -> throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN, "OpenRouter answered 408 after the request was sent")
+                in 400..499 -> throw ProviderFailure(ProviderProblem.FAILED, "OpenRouter refused the request (${response.statusCode()})")
+                else -> throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN, "OpenRouter answered ${response.statusCode()} after the request was sent")
+            }
+        }
+        val events = Events()
+        try {
+            coroutineScope {
+                val reading = async(Dispatchers.IO) { read(input, events, onReference) }
+                try { reading.await() } catch (stopped: CancellationException) {
+                    // Closing the stream before its end closes the connection to OpenRouter.
+                    input.close()
+                    throw stopped
+                }
+            }
+        } catch (lost: IOException) {
+            throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN, "${events.id ?: "the request"}: the stream ended early", lost)
+        } finally {
+            withContext(Dispatchers.IO) { runCatching { input.close() } }
+        }
+        return answer(events, endpoint)
+    }
+
+    private fun read(input: InputStream, events: Events, onReference: (String) -> Unit) {
+        val lines = BufferedReader(InputStreamReader(input, Charsets.UTF_8))
+        var size = 0
+        while (true) {
+            val line = lines.readLine() ?: break
+            size += line.length
+            if (size > MAX_REPLY_BYTES) { events.unclear = "the stream is too long"; return }
+            // Comments such as ": OPENROUTER PROCESSING" keep the connection alive.
+            if (!line.startsWith("data:")) continue
+            val data = line.removePrefix("data:").trim()
+            if (data == "[DONE]") { events.done = true; return }
+            val event = runCatching { Json.parseToJsonElement(data) as? JsonObject }.getOrNull()
+                ?: run { events.unclear = "an unreadable event"; return }
+            val id = event.text("id")
+            if (id != null) {
+                if (events.id == null) {
+                    if (!GENERATION.matches(id)) { events.unclear = "a malformed generation id"; return }
+                    events.id = id
+                    onReference(id)
+                } else if (id != events.id) { events.unclear = "two generation ids"; return }
+            }
+            event.text("provider")?.let { events.provider = it }
+            event.text("model")?.let { events.model = it }
+            if (event.present("error")) { events.unclear = "the stream carries an error"; return }
+            (event["usage"] as? JsonObject)?.let { events.usage = it }
+            val choice = (event["choices"] as? JsonArray)?.singleOrNull() as? JsonObject ?: continue
+            val delta = choice["delta"] as? JsonObject
+            if (delta != null) {
+                if (delta.present("tool_calls") || delta.present("function_call") || delta.present("refusal")) {
+                    events.unclear = "not a plain answer"; return
+                }
+                delta.text("content")?.let { events.content.append(it) }
+            }
+            choice.text("finish_reason")?.let { events.finish = it }
+        }
+    }
+
+    /** The streamed answer, which must come from the named endpoint and model and must have finished normally. */
+    private fun answer(events: Events, endpoint: Endpoint): Answer {
+        val id = events.id ?: throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN, "the reply has no generation id")
         fun unclear(why: String): Nothing = throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN, "$id: $why")
-        if (json["error"] != null && json["error"] != JsonNull) unclear("the reply carries an error")
-        if (json.text("provider") != endpoint.provider || json.text("model") != route.model) unclear("another provider or model answered")
-        val choice = (json["choices"] as? JsonArray)?.singleOrNull() as? JsonObject ?: unclear("not one choice")
-        if (choice.text("finish_reason") != "stop") unclear("the answer didn't finish")
-        val message = choice["message"] as? JsonObject ?: unclear("no message")
-        if (message.text("role") != "assistant" || message.present("tool_calls") || message.present("function_call") ||
-            message.present("refusal")) unclear("not a plain answer")
-        val content = message.text("content") ?: unclear("no content")
-        val usage = json["usage"] as? JsonObject ?: unclear("no usage")
+        events.unclear?.let(::unclear)
+        if (!events.done) unclear("the stream ended without its last event")
+        if (events.provider != endpoint.provider || !route.names(events.model)) unclear("another provider or model answered")
+        if (events.finish != "stop") unclear("the answer didn't finish")
+        val usage = events.usage ?: unclear("no usage")
         val input = usage["prompt_tokens"]?.let(::count) ?: unclear("no prompt tokens")
         val output = usage["completion_tokens"]?.let(::count) ?: unclear("no completion tokens")
         val cost = usage["cost"]?.let(::decimal) ?: unclear("no cost")
         if (usage["is_byok"] == JsonPrimitive(true) || output > MAX_OUTPUT) unclear("usage outside the route")
-        return Answer(id, content, input, output, cost)
+        return Answer(id, events.content.toString(), input, output, cost)
     }
 
-    private class Record(val id: String, val json: JsonObject) {
+    private inner class Record(val id: String, val json: JsonObject) {
         val input = json["native_tokens_prompt"]?.let(::count)
         val output = json["native_tokens_completion"]?.let(::count)
         val cost = json["total_cost"]?.let(::decimal) ?: BigDecimal.valueOf(-1)
 
+        /**
+         * OpenRouter records `streamed` for its own upstream call, so it isn't matched. The service tier may only be
+         * the default one.
+         */
         fun matches(answer: Answer, endpoint: Endpoint) = id == answer.id && json.text("id") == answer.id &&
-            json.text("provider_name") == endpoint.provider &&
+            route.names(json.text("model")) && json.text("provider_name") == endpoint.provider &&
             input == answer.input && output == answer.output && cost.signum() >= 0 && cost.compareTo(answer.cost) == 0 &&
             json["cancelled"] == JsonPrimitive(false) && json["is_byok"] == JsonPrimitive(false) &&
-            json["streamed"] != JsonPrimitive(true) && json.text("finish_reason").let { it == null || it == "stop" }
+            !json.present("router") && json.text("service_tier").let { it == null || it == "default" } &&
+            json.text("finish_reason").let { it == null || it == "stop" }
+
+        fun usage() = Usage(
+            model = route.model,
+            inputUnits = input,
+            outputUnits = output,
+            // Millionths of a dollar, rounded up so a receipt never shows less than OpenRouter charged.
+            cost = cost.takeIf { it.signum() >= 0 }?.movePointRight(6)?.setScale(0, RoundingMode.CEILING)?.longValueExact(),
+            currency = "USD",
+            reference = id,
+            destinations = listOf(base.host),
+        )
     }
 
     /** OpenRouter's own record of the generation, read until it appears. A missing record is an unknown outcome. */
@@ -458,8 +630,6 @@ internal class OpenRouterProvider(
                 200 -> {
                     val data = reply.json?.get("data") as? JsonObject
                         ?: throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN, "$id: an unreadable generation record")
-                    if (data.text("model") != route.model) throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN,
-                        "OpenRouter's record of $id names another model")
                     return Record(id, data)
                 }
                 null, 404 -> Unit
@@ -496,15 +666,20 @@ internal class OpenRouterProvider(
     }
 
     companion object {
+        /** Where a reader creates, limits, disables and deletes their keys. WordPerch can't disable a key itself. */
+        const val KEYS_PAGE = "https://openrouter.ai/settings/keys"
         private val LOOPBACK = setOf("127.0.0.1", "localhost", "[::1]", "::1")
         /** OpenRouter's API keys: `sk-or-v1-` and 64 hex digits. */
         private val KEY = Regex("sk-or-v1-[0-9a-f]{64}")
         private val GENERATION = Regex("gen-[A-Za-z0-9_-]{1,128}")
         private val LANGUAGE = Regex("[a-z]{2,3}(-[A-Za-z0-9]{2,8})?")
+        /** The request's parameters the endpoint must list, so `require_parameters` can hold it to them. */
+        val REQUIRED_PARAMETERS = listOf("max_tokens", "structured_outputs")
         private const val MAX_OUTPUT = 600
         private const val MAX_PASSAGES = 8
         private const val MAX_PASSAGE_BYTES = 24 * 1024
         private const val MAX_REPLY_BYTES = 1 shl 20
+        private const val MAX_CATALOG_BYTES = 16 shl 20
         private const val MAX_TEXT = 1200
         private const val MAX_QUOTE = 600
 
@@ -549,7 +724,7 @@ internal class OpenRouterProvider(
                     "denied and zero data retention required. Your key stays in your vault on this server.",
                 licensing = "OpenRouter's terms and the model provider's terms apply to your account and its use.",
                 signIn = "Create a key with a credit limit on OpenRouter and paste it here. Removing it here doesn't " +
-                    "disable it on OpenRouter.",
+                    "disable it on OpenRouter: do that on OpenRouter's keys page.",
             ),
         )
     }

@@ -26,10 +26,27 @@ if [[ ${1:-} == openrouter-free ]]; then
       -cp 'apps/connector/build/classes/kotlin/lab:apps/connector/build/classes/kotlin/test:apps/connector/build/install/wordperch-connector/lib/*' \
       wordperch.connector.FreeRouterLab "$@"
 fi
+if [[ ${1:-} == openrouter-server ]]; then
+    # The server's own OpenRouter provider (#17) with the key openrouter-free keeps: a :free model
+    # only, every price zero, fixture text only. It never creates, replaces or removes that key.
+    shift
+    unset JAVA_TOOL_OPTIONS JDK_JAVA_OPTIONS _JAVA_OPTIONS CLASSPATH
+    if [[ -e /etc/NIXOS ]]; then
+        wrapper=tools/dev/gradlew
+        runtime=(nix shell nixpkgs#jdk17 -c java)
+    else
+        wrapper=./gradlew
+        runtime=(java)
+    fi
+    "$wrapper" --quiet :services:server:installDist :services:server:labClasses
+    exec "${runtime[@]}" -XX:-HeapDumpOnOutOfMemoryError -XX:-CreateCoredumpOnCrash \
+      -cp 'services/server/build/classes/kotlin/lab:services/server/build/classes/kotlin/test:services/server/build/install/wordperch/lib/*' \
+      wordperch.server.RouterLab "$@"
+fi
 if [[ $# == 2 && $1 == chatgpt-reader && $2 =~ ^http://127[.]0[.]0[.]1:[0-9]{1,5}$ ]]; then
     :
 elif [[ $# != 1 || ( $1 != chatgpt && $1 != chatgpt-explain && $1 != openrouter ) ]]; then
-    echo "Usage: tools/dev/intelligence-lab chatgpt|chatgpt-explain|openrouter|claude-console|antigravity, openrouter-free [--keep-signin] status|explain|cancel, openrouter-free --sign-out, or chatgpt-reader http://127.0.0.1:PORT or desktop <sign-in checks...>" >&2
+    echo "Usage: tools/dev/intelligence-lab chatgpt|chatgpt-explain|openrouter|claude-console|antigravity, openrouter-free [--keep-signin] status|explain|cancel, openrouter-free --sign-out, openrouter-server check|explain|cancel|record GEN, or chatgpt-reader http://127.0.0.1:PORT or desktop <sign-in checks...>" >&2
     exit 2
 fi
 [[ -t 0 && -t 1 ]] || { echo 'Run interactively on your own Linux desktop.' >&2; exit 2; }

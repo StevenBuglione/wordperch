@@ -98,8 +98,10 @@ class OpenRouterProviderTest {
 
     @AfterTest fun close() = bench.close()
 
+    private val references = java.util.concurrent.CopyOnWriteArrayList<String>()
+
     private fun request(task: String = "explain", model: String? = null, reader: String = "reader-a") =
-        TaskRequest(reader, task, listOf(StandInRouter.PASSAGE), model = model)
+        TaskRequest(reader, task, listOf(StandInRouter.PASSAGE), model = model, onReference = { references += it })
 
     private fun connect(reader: String = "reader-a", key: String = router.good) = runBlocking {
         val signIn = provider.beginSignIn(reader)
@@ -119,6 +121,7 @@ class OpenRouterProviderTest {
 
     @Test fun eachTaskNamesOneEndpointAndItsReceiptMatchesOpenRoutersRecord() {
         connect()
+        router.requests.clear()
         val result = run()
         val draft = result.draft as Draft.Explanation
         assertEquals(StandInRouter.EVIDENCE, draft.evidence)
@@ -138,7 +141,10 @@ class OpenRouterProviderTest {
         assertEquals(JsonPrimitive(StandInRouter.MODEL), packet["model"])
         assertNull(packet["models"], "no fallback models")
         assertNull(packet["tools"], "no tools")
-        assertEquals(JsonPrimitive(false), packet["stream"])
+        // Streamed, so the generation id is known before the answer and a cancelled task can still be billed.
+        assertEquals(JsonPrimitive(true), packet["stream"])
+        assertEquals(listOf("gen-standin-1"), references)
+        assertNull(packet["reasoning"], "only an endpoint that lists reasoning gets reasoning settings")
         val routing = packet.getValue("provider").jsonObject
         assertEquals(JsonArray(listOf(JsonPrimitive(StandInRouter.TAG))), routing["only"])
         assertEquals(JsonPrimitive(false), routing["allow_fallbacks"])
@@ -149,6 +155,36 @@ class OpenRouterProviderTest {
         assertEquals(listOf("0.1", "0.4", "0"), listOf("prompt", "completion", "request").map { (cap[it] as JsonPrimitive).content })
         assertEquals(1, router.posts())
         assertTrue("GET /api/v1/generation" in router.requests)
+        // Before sending: the key, the account's privacy filter and the endpoint's prices, in that order.
+        assertEquals(listOf("GET /api/v1/key", "GET /api/v1/models/user", "GET /api/v1/models/${StandInRouter.MODEL}/endpoints",
+            "POST /api/v1/chat/completions"), router.requests.take(4))
+    }
+
+    /** #68's live run: records name the dated slug and report `streamed: true` and the default tier. */
+    @Test fun theRecordsDatedSlugAndStreamedFlagStillMatch() {
+        connect()
+        router.completion = StandInRouter.Completion.DATED_MODEL
+        assertEquals(24L, run().usage.cost)
+        assertTrue(StandInRouter.ROUTE.names("synthetic/reader-1-20261208"))
+        for (slug in listOf("synthetic/reader-1-2026120", "synthetic/reader-12-20261208", "synthetic/reader-1-20261208:free", "synthetic/reader"))
+            assertFalse(StandInRouter.ROUTE.names(slug), slug)
+    }
+
+    /** #17: only the reader's own key pays, and only while the account's privacy settings still allow the route. */
+    @Test fun anotherPayerOrAPrivacyMismatchSendsNothing() {
+        connect()
+        router.organizationKey = true
+        assertEquals(ProviderProblem.ACCOUNT, failure().problem)
+        router.organizationKey = false
+        router.permitted = false
+        assertEquals(ProviderProblem.ACCOUNT, failure().problem)
+        assertEquals(0, router.posts())
+        // An organization's key is never kept.
+        router.permitted = true
+        router.organizationKey = true
+        val signIn = runBlocking { provider.beginSignIn("reader-b") }
+        assertEquals(ProviderProblem.ACCOUNT, assertFailsWith<ProviderFailure> { runBlocking { signIn.submit(router.good) } }.problem)
+        assertNull(bench.state("reader-b"))
     }
 
     @Test fun quizAndRecapQuoteThePassage() {
@@ -234,25 +270,29 @@ class OpenRouterProviderTest {
 
     @Test fun anUnclearOutcomeIsNeverRetriedOrGivenAReceipt() {
         connect()
-        val unclear = listOf(StandInRouter.Completion.DROP, StandInRouter.Completion.SERVER_ERROR, StandInRouter.Completion.TIMEOUT,
-            StandInRouter.Completion.UNFINISHED, StandInRouter.Completion.OTHER_PROVIDER, StandInRouter.Completion.OTHER_MODEL,
-            StandInRouter.Completion.TOOL_CALL, StandInRouter.Completion.NO_ID)
+        val unclear = listOf(StandInRouter.Completion.DROP, StandInRouter.Completion.DROP_MID_STREAM, StandInRouter.Completion.SERVER_ERROR,
+            StandInRouter.Completion.TIMEOUT, StandInRouter.Completion.UNFINISHED, StandInRouter.Completion.OTHER_PROVIDER,
+            StandInRouter.Completion.OTHER_MODEL, StandInRouter.Completion.TOOL_CALL, StandInRouter.Completion.NO_ID,
+            StandInRouter.Completion.STREAM_ERROR, StandInRouter.Completion.NO_DONE)
         for ((index, completion) in unclear.withIndex()) {
             router.completion = completion
             assertEquals(ProviderProblem.OUTCOME_UNKNOWN, failure().problem, "$completion")
             assertEquals(index + 1, router.posts(), "$completion was sent exactly once")
         }
         router.completion = StandInRouter.Completion.ANSWER
-        for (record in listOf(StandInRouter.Record.MISSING, StandInRouter.Record.OTHER_COST, StandInRouter.Record.OTHER_TOKENS,
-            StandInRouter.Record.CANCELLED, StandInRouter.Record.OTHER_PROVIDER)) {
+        val records = listOf(StandInRouter.Record.MISSING, StandInRouter.Record.OTHER_COST, StandInRouter.Record.OTHER_TOKENS,
+            StandInRouter.Record.CANCELLED, StandInRouter.Record.OTHER_PROVIDER, StandInRouter.Record.OTHER_MODEL, StandInRouter.Record.ROUTER)
+        for (record in records) {
             router.record = record
             assertEquals(ProviderProblem.OUTCOME_UNKNOWN, failure().problem, "$record")
         }
-        assertEquals(unclear.size + 5, router.posts())
+        assertEquals(unclear.size + records.size, router.posts())
         // A record that appears after a moment is read again, not the task.
         router.record = StandInRouter.Record.LATE
         assertEquals(24L, run().usage.cost)
-        assertEquals(unclear.size + 6, router.posts())
+        assertEquals(unclear.size + records.size + 1, router.posts())
+        // Every stream that named its generation passed the id on first, so each can be checked again later.
+        assertTrue(references.isNotEmpty() && references.all { it.startsWith("gen-standin-") })
     }
 
     @Test fun refusalsBeforeAnythingRanAreNotUnknown() {
@@ -269,11 +309,12 @@ class OpenRouterProviderTest {
         assertEquals(known.size, router.posts())
     }
 
-    @Test fun cancellingClosesTheUpstreamRequest() = runBlocking {
+    /** #17: a cancelled task closes its upstream connection and is billed only as OpenRouter records it. */
+    @Test fun cancellingClosesTheUpstreamRequestAndIsBilledAsRecorded() = runBlocking {
         connect()
         router.stallNextCompletion()
         val task = async(Dispatchers.Default) { provider.run(request()) }
-        withTimeout(10_000) { while (router.posts() == 0) delay(20) }
+        withTimeout(10_000) { while (references.isEmpty()) delay(20) }
         delay(100)
         assertFalse(task.isCompleted)
         task.cancel()
@@ -281,6 +322,46 @@ class OpenRouterProviderTest {
         assertTrue(task.isCancelled)
         assertTrue(router.closed.await(10, TimeUnit.SECONDS), "the connection to OpenRouter closed")
         assertEquals(1, router.posts())
+
+        // Reading the record again sends nothing: 120 prompt and 9 completion tokens, $0.0000156, rounded up.
+        val reference = references.single()
+        val billed = provider.usage("reader-a", reference)!!
+        assertEquals(reference, billed.reference)
+        assertEquals(StandInRouter.INPUT, billed.inputUnits)
+        assertEquals(StandInRouter.PARTIAL, billed.outputUnits)
+        assertEquals(16L, billed.cost)
+        assertEquals("USD", billed.currency)
+        assertEquals(1, router.posts())
+        assertNull(provider.usage("reader-a", "gen-standin-404"))
+        // Only the reader whose key sent it can look it up, and only a generation id.
+        assertEquals(ProviderProblem.SIGNED_OUT, assertFailsWith<ProviderFailure> { provider.usage("reader-b", reference) }.problem)
+        assertEquals(ProviderProblem.UNSUPPORTED, assertFailsWith<ProviderFailure> { provider.usage("reader-a", "../key") }.problem)
+    }
+
+    /** The lab's free route: a `:free` variant may log prompts only when every price is zero, and says so. */
+    @Test fun aFreeSampleRouteMustCostNothing() {
+        val free = wordperch.server.providers.RouterRoute("${StandInRouter.MODEL}:free", StandInRouter.TAG, java.math.BigDecimal("0.01"),
+            wordperch.server.providers.Retention.FREE_SAMPLE)
+        assertFailsWith<IllegalArgumentException> {
+            wordperch.server.providers.RouterRoute(StandInRouter.MODEL, StandInRouter.TAG, java.math.BigDecimal("0.01"),
+                wordperch.server.providers.Retention.FREE_SAMPLE)
+        }
+        val sample = OpenRouterProvider(VaultKeys(bench.vault), free, router.base, Reconciliation(4, Duration.ofMillis(20)))
+        connect()
+        router.model = free.model
+        router.listing = StandInRouter.listing(model = free.model)
+        assertEquals(ProviderProblem.UNAVAILABLE, assertFailsWith<ProviderFailure> { runBlocking { sample.run(request()) } }.problem)
+        assertEquals(0, router.posts())
+        router.listing = StandInRouter.listing(StandInRouter.endpoint(pricing = """"prompt":"0","completion":"0","request":"0","discount":0""",
+            parameters = """"max_tokens","reasoning","structured_outputs""""), free.model)
+        router.free = true
+        val result = runBlocking { sample.run(request()) }
+        assertEquals(0L, result.usage.cost)
+        val routing = router.sent.single().getValue("provider").jsonObject
+        assertEquals(JsonPrimitive("allow"), routing["data_collection"])
+        assertNull(routing["zdr"])
+        assertEquals("""{"effort":"minimal","exclude":true}""", router.sent.single()["reasoning"].toString())
+        assertEquals(listOf("0", "0", "0"), listOf("prompt", "completion", "request").map { (routing.getValue("max_price").jsonObject[it] as JsonPrimitive).content })
     }
 
     @Test fun aKeyIsCheckedBeforeItIsKeptAndRemovalIsLocal() = runBlocking {

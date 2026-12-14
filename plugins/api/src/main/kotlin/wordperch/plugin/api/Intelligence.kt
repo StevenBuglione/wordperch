@@ -24,6 +24,13 @@ interface IntelligenceProvider {
      * output, a code or a credential.
      */
     suspend fun run(request: TaskRequest): TaskResult
+
+    /**
+     * The provider's own record of a request it already sent for [reader], read again without sending anything:
+     * how a task that was cancelled or ended unclear is billed only as the provider reports (#17). [reference] is
+     * what [TaskRequest.onReference] received. Null while the provider has no record, or when it keeps none.
+     */
+    suspend fun usage(reader: String, reference: String): Usage? = null
 }
 
 /** What a provider is, shown on approval and consent screens. Plugin metadata can narrow access, never widen it. */
@@ -321,6 +328,12 @@ class TaskRequest(
      * partial set exactly like the final draft before showing any of it.
      */
     val progress: (suspend (Draft) -> Unit)? = null,
+    /**
+     * Called at most once, as soon as the provider knows its own reference for the request and before the result, so
+     * core can still reconcile a task that is cancelled or ends unclear afterwards ([IntelligenceProvider.usage]).
+     * It carries no text.
+     */
+    val onReference: (String) -> Unit = {},
 ) {
     init { require(passages.isNotEmpty()) }
     override fun toString() = "TaskRequest($task)"
