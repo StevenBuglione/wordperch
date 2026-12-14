@@ -21,7 +21,7 @@ This page explains the rules the schema cannot express. Where they differ, the O
 
 - Every `/v1` request carries `Authorization: Bearer <reader link>`. A reader link is one account's credential on the library.
 - WordPerch stores reader links encrypted and sends a link only on that reader's requests.
-- With `PASSWORD_EXCHANGE`, `POST /v1/links` turns `{"username", "password"}` into `{"secret"}`. WordPerch keeps the secret and never stores the password.
+- With `PASSWORD_EXCHANGE`, `POST /v1/links` turns `{"username", "password"}` into `{"secret"}`. It is the one `/v1` request without a credential. WordPerch keeps the secret and never stores the password.
 - The server answers every request with what that account may see: its sections, its age limit, its download right. An item the account cannot see answers 404, never 403, so a reader cannot learn that it exists.
 - WordPerch applies the owner's own per-reader permissions on top. The library does not need to know them.
 
@@ -36,7 +36,7 @@ This page explains the rules the schema cannot express. Where they differ, the O
 | `catalog` | `GET /v1/catalog?page&size` | |
 | `series` | `GET /v1/series?page&size&author|collection` | |
 | `seriesDetail`, `seriesMetadata`, `books`, `readingOrder`, `cover` | `GET /v1/series/{series}`, `…/metadata`, `…/books`, `…/reading-order`, `…/cover` | |
-| `search`, `authors`, `collections` | `GET /v1/search?query`, `/v1/authors`, `/v1/collections` | |
+| `search`, `authors`, `collections` | `GET /v1/search?q`, `/v1/authors`, `/v1/collections` | |
 | `content` | `GET /v1/books/{book}/content` | |
 | `progress` | `GET /v1/books/{book}/progress` | |
 | `writeProgress` | `PUT /v1/books/{book}/progress` | `PROGRESS_WRITE` |
@@ -56,9 +56,9 @@ This page explains the rules the schema cannot express. Where they differ, the O
 **Change feed.** With `CHANGE_FEED`, `GET /v1/changes` without `since` returns everything. Each page returns a `cursor` for the next call. A server that can no longer honour an old cursor answers `upstream_contract`, and WordPerch falls back to a full pass.
 
 **Content.**
-- `content` answers with `Content-Length` and `Repr-Digest: sha-256=:<base64>:` (RFC 9530) for the whole file.
+- `content` answers with `Content-Length` and `Repr-Digest: sha-256=:<base64>:` (RFC 9530) for the whole file. A file sent without either, such as a chunked one, is `upstream_contract`.
 - WordPerch streams the body into its own storage. It stops and reports `epub_size_limit` when `Content-Length` or the bytes read pass its limit.
-- It reports `incomplete_epub` when the length or the digest does not match.
+- It reports `incomplete_epub` when the length or the digest does not match, including a connection that ends early. A download that goes 30 seconds without a byte is `upstream_unavailable`.
 - WordPerch parses the EPUB itself. The server does not convert or repackage files on the way out.
 - Range requests are optional and never required.
 
@@ -70,17 +70,39 @@ This page explains the rules the schema cannot express. Where they differ, the O
   - `locator` is an opaque position in the server's own format, such as a CFI or a Readium locator.
 - A server returns whatever it knows, and answers 204 when the account never opened the book.
 - WordPerch's own checkpoint wins. The library's position is a starting point for a book never opened in WordPerch.
-- With `PROGRESS_WRITE`, WordPerch sends its position after reading. When the server already holds a newer position (a later `updatedAt`), it keeps that one and answers 409.
+- With `PROGRESS_WRITE`, WordPerch sends its position after reading. When the server already holds a newer position (a later `updatedAt`), it keeps that one and answers 409 with no body. That is not a failure: WordPerch's own place is unchanged.
 
 **Failures.**
 - Every error body is `{"code": "<code>"}` with one of the fifteen codes in the schema.
-- The status follows the code: 401 for a rejected credential, 403 for `download_denied` or `upstream_access_denied`, 404 for anything unknown or invisible, 409 for a stale progress write and 503 for `upstream_unavailable`.
-- An unlisted optional operation answers 404 or 501; WordPerch reports `upstream_unsupported` either way.
+- The status follows the code: 401 for a rejected credential, 403 for `download_denied` or `upstream_access_denied`, 404 for anything unknown or invisible, 501 for `upstream_unsupported` and 503 for `upstream_unavailable`.
+- WordPerch reads the body's code when it is one of the fifteen, and otherwise the status alone.
+- WordPerch never calls an optional operation whose capability is unlisted. A listed one the server can't perform after all answers 501, which WordPerch reports as `upstream_unsupported`.
+- Redirects are refused (`upstream_redirect_denied`): the owner enters the final base URL.
 - Error messages are never shown to readers, so the server should not put private details in them.
 
 ## Conformance
 
-`LibraryProviderContract` in [`plugins/testing/library-contract`](../../../plugins/testing/library-contract) is the conformance suite. It runs one synthetic library through a provider and checks every rule above that a provider can break. Today it runs against the in-memory reference provider and the Kavita provider. The native protocol client and an HTTP reference server ([#174](https://github.com/StevenBuglione/wordperch/issues/174)) will let a library's developers run the same suite against their own server.
+`LibraryProviderContract` in [`plugins/testing/library-contract`](../../../plugins/testing/library-contract) is the conformance suite. It runs one synthetic library (`ContractLibrary`) through a provider and checks every rule above that a provider can break. It runs against:
+
+- the in-memory reference provider;
+- the Kavita provider, through a fake Kavita;
+- the protocol client, `ProtocolLibraryProvider` in [`plugins/library-protocol`](../../../plugins/library-protocol), over HTTP against `LibraryProtocolServer`, the reference server.
+
+The reference server serves the contract library through the in-memory provider. It checks every request and response against the OpenAPI document with `LibraryProtocolSchema`, and answers 500 to any exchange that breaks it. `ProtocolFaultsTest` covers what the contract library never does wrong: a mismatched digest, a short body, a length past the limit, another major version and unlisted operations.
+
+### Running the suite against your own server
+
+1. Start a test instance of your server that holds exactly the contract library. `ContractLibrary` lists every account with its secret and password, section, series, author, collection, reading list and saved position. `Book.content` holds each book's EPUB bytes and `Series.cover` each cover. All of it is synthetic.
+2. Answer each account's secret as its reader link. Apply each account's sections, age limit and download right as the protocol describes.
+3. From a WordPerch checkout, run:
+
+   ```
+   tools/dev/gradlew :plugins:library-protocol:test --tests '*ExternalServerConformanceTest' -PlibraryUrl=http://127.0.0.1:8080/wordperch-library
+   ```
+
+   Without `-PlibraryUrl` the test is skipped.
+
+The suite checks optional operations only when your discovery document lists their capability. It checks that the rest fail as unsupported without a request. To compare answers side by side, start `LibraryProtocolServer` from a test and send it the same requests: it is the reference for every shape and status.
 
 ## Survey sources
 

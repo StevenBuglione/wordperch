@@ -68,6 +68,7 @@
       "post": {
         "operationId": "exchange",
         "summary": "Exchange a username and password for a reader link. The password is not kept.",
+        "security": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -90,6 +91,9 @@
             }
           },
           "401": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "501": {
             "$ref": "#/components/responses/Failure"
           },
           "503": {
@@ -660,7 +664,7 @@
       },
       "put": {
         "operationId": "writeProgress",
-        "summary": "Record a position. A newer saved position wins and answers 409.",
+        "summary": "Record a position. When the library already holds a newer one (a later updatedAt), it keeps that one and answers 409.",
         "parameters": [
           {
             "name": "book",
@@ -692,6 +696,9 @@
             "$ref": "#/components/responses/Failure"
           },
           "409": {
+            "description": "The library holds a newer position and kept it. Not an error for the client."
+          },
+          "501": {
             "$ref": "#/components/responses/Failure"
           },
           "503": {
@@ -729,6 +736,9 @@
           "401": {
             "$ref": "#/components/responses/Failure"
           },
+          "501": {
+            "$ref": "#/components/responses/Failure"
+          },
           "503": {
             "$ref": "#/components/responses/Failure"
           }
@@ -755,6 +765,9 @@
             }
           },
           "401": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "501": {
             "$ref": "#/components/responses/Failure"
           },
           "503": {
@@ -788,6 +801,9 @@
             }
           },
           "401": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "501": {
             "$ref": "#/components/responses/Failure"
           },
           "503": {
@@ -831,6 +847,9 @@
           "404": {
             "$ref": "#/components/responses/Failure"
           },
+          "501": {
+            "$ref": "#/components/responses/Failure"
+          },
           "503": {
             "$ref": "#/components/responses/Failure"
           }
@@ -870,6 +889,9 @@
           "404": {
             "$ref": "#/components/responses/Failure"
           },
+          "501": {
+            "$ref": "#/components/responses/Failure"
+          },
           "503": {
             "$ref": "#/components/responses/Failure"
           }
@@ -907,6 +929,9 @@
             "$ref": "#/components/responses/Failure"
           },
           "404": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "501": {
             "$ref": "#/components/responses/Failure"
           },
           "503": {

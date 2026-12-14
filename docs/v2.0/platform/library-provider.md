@@ -83,27 +83,29 @@ What this decided:
 | Core's catalog mirror | Stored provider IDs in integer columns until V55. Since #90's [work and copy migration](library-identity.md#the-migration) the columns are text, but `Upstream.kt` still converts IDs to integers for core's types, so only libraries with decimal integer IDs can be connected until #90's second deliverable. Kavita's revision is the later of its two change timestamps, which is what the mirror stored before the contract, so no series is read again after an upgrade. |
 | `KavitaPlace.kt` | **Decided: stays in core.** It turns a library position into a WordPerch place. That depends on core's anchors and fixture parity, so the conversion happens on core's side of the contract. This departs from #88's plan to move it into `plugins/kavita`. |
 | Plugin boundary | The root build fails if any module under `plugins/` depends on one under `services/`. |
+| Native protocol client (`plugins/library-protocol`) | `ProtocolLibraryProvider` speaks the [WordPerch Library Protocol](library-protocol.md) (#174). It passes the contract over HTTP, but setup can't connect a protocol library yet: adding one is part of #90's connection model. |
 
 ## Verification
 
 - `LibraryProviderContract` in [`plugins/testing/library-contract`](../../../plugins/testing/library-contract) checks every provider against one synthetic library (`ContractLibrary`). It covers installation, account identity, sections, stable catalog paging and revisions, reading order and metadata, visibility by section and age limit, series filters, search, covers, exact content with its hash, the size limit and download rights, progress, optional operations and failure codes.
 - It runs against `InMemoryLibraryProvider` with every capability and with none, and against `KavitaLibraryProvider` through `FakeKavita`, which serves the same library through Kavita's REST API.
 - `LibraryProtocolTest` keeps the OpenAPI document and the Kotlin interface in step.
+- The same contract runs over HTTP: `ProtocolLibraryProvider` against `LibraryProtocolServer`, the protocol's reference server over `InMemoryLibraryProvider`, with every capability and with none. The server checks every request and response against the OpenAPI document, and the suite must reach every operation. `ProtocolFaultsTest` covers the servers the contract library never imitates: a wrong digest, a short body, a length past the limit, protocol 2.0, an unlisted or unimplemented optional operation, failure codes and statuses, a stale progress write, and IDs that need escaping.
 - The existing server suite passes unchanged, which covers sign-in, catalog sync, shelves, preparing books, covers, Kavita places, reading lists and source replacement.
 - `LibraryProviderFlowTest` runs the same flows through `Library` with `InMemoryLibraryProvider`: sign-in and password exchange, shelves and catalog sync, section and age visibility, covers, preparing books with their hashes, opening at the library's own position, reading lists and download rights. It also runs them with a provider that declares no optional capabilities.
 
 ```
-tools/dev/gradlew :plugins:testing:library-contract:test :plugins:kavita:test :services:plugin-host:test :services:server:test
+tools/dev/gradlew :plugins:testing:library-contract:test :plugins:kavita:test :plugins:library-protocol:test :services:plugin-host:test :services:server:test
 ```
 
 ## Next deliverables
 
 1. **Core reaches Kavita only through `LibraryProvider`** ([#173](https://github.com/StevenBuglione/wordperch/issues/173), done). `Library.kt` and `Catalog.kt` call the contract, and `LibraryWiring.kt` is the only server file that imports `wordperch.plugins.kavita`.
-2. **A native protocol client and conformance kit** ([#174](https://github.com/StevenBuglione/wordperch/issues/174)). Add a `LibraryProvider` that speaks `contracts/library/v1.openapi.json`, plus a reference server over `ContractLibrary`, so `LibraryProviderContract` runs over HTTP. That test becomes the conformance suite a library's developers run.
+2. **A native protocol client and conformance kit** ([#174](https://github.com/StevenBuglione/wordperch/issues/174), done). `ProtocolLibraryProvider` in `plugins/library-protocol` speaks `contracts/library/v1.openapi.json`, and `LibraryProtocolServer` serves `ContractLibrary` over it. A library's developers run the suite against their own server as the [protocol's conformance section](library-protocol.md#conformance) describes.
 3. String identifiers in core's mirror, and several libraries at once, are part of #90; see [Several libraries: work, edition and copy](library-identity.md). Account links in the vault are #91. Progress and annotation write-back are #92.
 
 ## Dependencies
 
 - **Blocked by** #88, now closed, which settled the boundary.
 - **Blocks** #90, #91, #92, #93, #97, #124, #125, #126, #127, #133 and #134, through the links recorded on #89.
-- **Sub-issues:** #173 (done) and #174.
+- **Sub-issues:** #173 and #174, both done.

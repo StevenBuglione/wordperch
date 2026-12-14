@@ -19,7 +19,7 @@ One [Gradle build](../../settings.gradle.kts) connects the clients and server. F
 | Network requests and session handling | [Shared client](../../shared/client) and [HTTP contract](../../contracts/v2/setup.openapi.json) |
 | Kavita, reader permissions, data or APIs | [Kotlin server](../../services/server/README.md) |
 | A plugin or its runtime | [Core boundary](../v2.0/platform/core-boundary.md), [agent runtime](../v2.0/platform/agent-runtime.md), [Plugin API](../../plugins/api), [Open Library example](../../plugins/open-library), [host](../../services/plugin-host) |
-| A library provider or the native protocol | [Provider contract](../v2.0/platform/library-provider.md), [protocol](../v2.0/platform/library-protocol.md), [Kavita provider](../../plugins/kavita), [contract tests](../../plugins/testing/library-contract) |
+| A library provider or the native protocol | [Provider contract](../v2.0/platform/library-provider.md), [protocol](../v2.0/platform/library-protocol.md), [Kavita provider](../../plugins/kavita), [protocol client](../../plugins/library-protocol), [contract tests and reference server](../../plugins/testing/library-contract) |
 | AI or optional personal accounts | [Implementation and safety checks](../v2.0/intelligence/implementation.md), [JVM contracts](../../shared/intelligence) and [connector](../../apps/connector) |
 | Launcher artwork | [App icon masters and exports](../../design/brand) |
 | Fixtures, install or recovery checks | [Synthetic fixtures](../../tests/fixtures), [integration tests](../../tests/integration), [verification commands](../../tools/verify) and [deployment](../../deploy) |
