@@ -1046,7 +1046,7 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
             })
         Option("Recent activity", Trailing.Next(when {
             planUnknown -> "Review usage"
-            unknown > 0 -> "$unknown unconfirmed"
+            unknown > 0 -> "$unknown to check"
             state.recent.isEmpty() -> null
             else -> state.recent.size.toString()
         }) {

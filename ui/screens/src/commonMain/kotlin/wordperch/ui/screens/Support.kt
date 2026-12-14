@@ -82,6 +82,17 @@ fun failure(e: Throwable): Load.Failed = when (e) {
         "intelligence_limit_daily", "intelligence_limit_monthly" -> Load.Failed(wordperch.ui.screens.settings.limitMessage(e.code)!!)
         "upstream_key_rejected" -> Load.Failed("Your library key changed. Sign in again with the new key.", signedOut = true)
         "upstream_unavailable", "upstream_contract", "upstream_version" -> Load.Failed("Your server can't reach the library right now. Try again in a moment.")
+        // Intelligence (#31): say what happened and what to do, in the reader's words, on every screen that asks.
+        "local_provider_busy", "shared_writer_busy" -> Load.Failed("Your server's reading model is busy with another request. Try again in a moment.")
+        "provider_unavailable", "provider_not_found", "ai_provider_not_found", "local_provider_unavailable" ->
+            Load.Failed("The reading model on your server isn't available right now. Try again later, or ask the server's owner.")
+        "provider_grant_required" -> Load.Failed("You no longer have access to this model. Choose another in Settings, Intelligence.")
+        "remote_provider_consent_required", "intelligence_confirmation_required" ->
+            Load.Failed("This model needs your approval before it can read your passages. You can approve it in Settings, Intelligence.")
+        "intelligence_conflict" -> Load.Failed("Your reading or model settings changed. Try again to use the latest ones.")
+        "reading_place_required", "study_prompt_needs_reading" -> Load.Failed("Read a little of this book in WordPerch first. Answers only use the pages you've read.")
+        "invalid_question" -> Load.Failed("WordPerch couldn't use that question. Try asking it another way.")
+        "source_changed", "source_changed_reselect" -> Load.Failed("This book's file changed on your server. Open the book again to continue.")
         // A bare status (http_503) means the server itself is down or restarting, not that something is wrong with the book.
         else -> if (e.code.startsWith("http_") || e.status >= 502) Load.Failed("Your server isn't answering right now. It may be restarting; try again in a moment.")
             else Load.Failed("Something went wrong on your server. Try again.")

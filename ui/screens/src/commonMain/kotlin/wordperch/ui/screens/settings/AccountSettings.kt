@@ -415,13 +415,13 @@ internal fun AccountControls(model: AppModel, provider: Provider, accounts: Pers
         note == Notice.MODEL_LIST_FAILED && reply.state == AccountState.SIGNED_OUT ->
             "Your session ended. Sign in again to see models."
         reply.state == AccountState.EXPIRED -> if (chat)
-            "Session expired. Sign out and revoke before reconnecting. No reading requests are enabled."
+            "Your ChatGPT sign-in expired. Sign out and revoke, then connect again. Nothing from your books is sent until then."
             else "This key has expired. Remove it from this device before reconnecting."
-        reply.state == AccountState.IDENTITY -> "Signed in with identity access only. No plan permission."
+        reply.state == AccountState.IDENTITY -> "Signed in, but ChatGPT didn’t allow WordPerch to use your plan."
         reply.state == AccountState.PLAN && accounts.passages != null ->
             "Choose a model, then use Explain with ChatGPT on a saved highlight. You approve each passage on this computer."
-        reply.state == AccountState.PLAN -> "Plan permission granted. No reading requests are enabled."
-        reply.state == AccountState.KEY -> "Personal key saved on this device. Reading requests are off."
+        reply.state == AccountState.PLAN -> "Connected to your ChatGPT plan. Nothing from your books is sent until you choose a model and approve a passage."
+        reply.state == AccountState.KEY -> "Personal key saved on this device. Nothing from your books is sent with it yet."
         reviewOnly -> "No saved connection on this device."
         chat -> "Use your own ChatGPT plan. Eligible requests count toward your plan or credits."
         else -> "Creates a real personal key. Keep the $0.01 limit with no reset. No credits will be spent here."

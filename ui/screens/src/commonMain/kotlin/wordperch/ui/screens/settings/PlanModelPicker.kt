@@ -93,7 +93,7 @@ internal fun PlanModelPicker(
                 .background(if (reset.focused || reset.hovered) c.control else Color.Transparent)
                 .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                WpText("Clear preference", 15f, c.position)
+                WpText("Clear preference", 15f, c.text1, weight = FontWeight.Medium)
             }
         }
     }
