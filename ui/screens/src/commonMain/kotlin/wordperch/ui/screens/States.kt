@@ -19,7 +19,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -63,7 +65,9 @@ fun Problem(
             }
             WpText(title, if (tv) 48f else if (phone) 24f else 22f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold,
                 letterSpacing = if (phone) -0.4f else 0f, align = TextAlign.Center)
-            WpText(body, if (tv) 28f else 15f, c.text3, Modifier.widthIn(max = if (tv) 760.dp else if (short) 520.dp else if (phone) 320.dp else 400.dp),
+            // A problem replaces a wait, so its reason is read out as it appears (#31).
+            WpText(body, if (tv) 28f else 15f, c.text3, Modifier.widthIn(max = if (tv) 760.dp else if (short) 520.dp else if (phone) 320.dp else 400.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
                 lineHeight = if (tv) 40f / 28f else 21f / 15f, align = TextAlign.Center)
             if (primary != null || secondary != null) {
                 if (phone && !short) {

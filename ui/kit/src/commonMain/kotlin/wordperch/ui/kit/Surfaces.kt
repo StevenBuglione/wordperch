@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -88,6 +89,8 @@ fun WpStateBlock(
     primary: StateAction? = null,
     secondary: StateAction? = null,
     footnote: String? = null,
+    /** Read the body out when it appears, for a state that replaces a wait, such as a failed answer. */
+    announce: Boolean = false,
 ) {
     val m = wp.metrics
     val c = wp.colors
@@ -100,7 +103,9 @@ fun WpStateBlock(
             WpIconView(icon, m.stateIcon, c.text2)
         }
         WpText(title, wp.sizes.typeEchoSize, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold, align = TextAlign.Center)
-        WpText(body, wp.sizes.typeBodySize, c.text3, Modifier.widthIn(max = m.stateBodyWidth.dp), align = TextAlign.Center)
+        WpText(body, wp.sizes.typeBodySize, c.text3, Modifier.widthIn(max = m.stateBodyWidth.dp).then(
+            if (announce) Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite } else Modifier),
+            align = TextAlign.Center)
         if (primary != null || secondary != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 primary?.let { WpButton(it.label, it.onClick, icon = it.icon) }

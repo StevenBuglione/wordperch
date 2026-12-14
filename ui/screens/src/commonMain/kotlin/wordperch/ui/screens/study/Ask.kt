@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
@@ -161,9 +162,13 @@ private fun AskConversation(model: AppModel, book: AskBook, first: String?) {
         }
         return
     }
-    val operation = remember(model.session, book.id, question, submitted) { operationUuid() }
-    val answer = rememberLoad(model.client, book.id, question, submitted) {
-        val q = question ?: return@rememberLoad null
+    // Each ask is its own round, so the same question asked again after Stop is sent again.
+    var round by remember(book.id) { mutableIntStateOf(0) }
+    val operation = remember(model.session, book.id, question, submitted, round) { operationUuid() }
+    // Stop drops the request this device is waiting on (#31); asking again starts a new one.
+    var stopped by remember(book.id, question, submitted, round) { mutableStateOf(false) }
+    val answer = rememberLoad(model.client, book.id, question, submitted, round, stopped) {
+        val q = question?.takeIf { !stopped } ?: return@rememberLoad null
         val c = model.client ?: error("No server")
         if (model.isTv) c.displayAsk(book.id, q, previous, choice = submitted, operationId = operation)
         else c.ask(book.id, q, previous, choice = submitted, operationId = operation)
@@ -175,6 +180,7 @@ private fun AskConversation(model: AppModel, book: AskBook, first: String?) {
         submitted = choice
         choice = null
         question = q
+        round++
     }
     val ready = (answer.state as? Load.Ready)?.value
     val layout = remember(ready) { ready?.let(::answerLayout).orEmpty() }
@@ -182,9 +188,14 @@ private fun AskConversation(model: AppModel, book: AskBook, first: String?) {
     AskFrame(model, book.title.ifBlank { ready?.bookTitle.orEmpty() }, ready?.upTo, onAsk = ::ask, followUps = if (revealed) ready?.followUps.orEmpty() else emptyList(),
         scrollKey = question, prompt = if (question == null) "Ask about ${book.title.ifBlank { "this book" }}" else null) { short ->
         when (val state = answer.state) {
-            Load.Loading -> { if (question != null) AskQuestion(question!!); AskLoading() }
+            Load.Loading -> {
+                if (question != null) AskQuestion(question!!)
+                AskLoading(onStop = if (question == null) null else {
+                    { stopped = true; model.notice = "Stopped. Your server may still finish the work, but nothing will be shown." }
+                })
+            }
             is Load.Failed -> WpStateBlock(WpIcons.circleAlert, "Couldn't answer that", state.message,
-                primary = StateAction("Try again", answer.retry))
+                primary = StateAction("Try again", answer.retry), announce = true)
             is Load.Ready -> {
                 val a = state.value
                 if (a != null) WpText("Next question", if (wp.isTv) 22f else 14f, wp.colors.text2)
@@ -271,9 +282,16 @@ private fun AskQuestion(question: String) {
 }
 
 @Composable
-private fun AskLoading() {
+private fun AskLoading(onStop: (() -> Unit)? = null) {
+    val stop = remember { androidx.compose.ui.focus.FocusRequester() }
+    // On TV the remote needs somewhere to be while the answer comes: on Stop.
+    if (onStop != null && wp.isTv) LaunchedEffect(Unit) { runCatching { stop.requestFocus() } }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        WpText("Finding passages…", if (wp.isTv) 22f else 14f, wp.colors.text3)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            WpText("Finding passages…", if (wp.isTv) 22f else 14f, wp.colors.text2,
+                Modifier.weight(1f, fill = false).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
+            if (onStop != null) WpButton("Stop", onStop, Modifier.focusRequester(stop), kind = ButtonKind.SECONDARY, compact = !wp.isTv)
+        }
         WpSkeleton(Modifier.width(220.dp).height(34.dp))
         WpSkeleton(Modifier.fillMaxWidth(0.7f).height(16.dp))
         WpSkeleton(Modifier.fillMaxWidth(0.55f).height(16.dp))
@@ -366,8 +384,9 @@ private fun AskAnswerView(
     val partsOnly = a.parts.isNotEmpty() && (a.empty != null || (a.facts.isEmpty() && a.moments.isEmpty()))
     val echo = a.title.trimEnd('?').equals(a.question.trimEnd('?'), ignoreCase = true)
     if (!echo && !partsOnly) AskQuestion(a.question)
+    // The answer's heading is announced when it arrives, so a screen reader hears that the wait is over (#31).
     if (!partsOnly) WpText(if (echo) a.question else a.title, if (tv) 52f else if (wide) 38f else 28f, c.text1,
-        Modifier.semantics { heading() }, book = true, maxLines = 3)
+        Modifier.semantics { heading(); liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }, book = true, maxLines = 3)
     // Built views come first when the question asked for one.
     if (a.parts.isNotEmpty()) {
         val pins = if (tv) null else remember(book.id) { PinnedParts(model.platform.store, model.noteOwner() + "." + book.id) }
@@ -375,7 +394,8 @@ private fun AskAnswerView(
         if (a.empty != null || (a.facts.isEmpty() && a.moments.isEmpty())) return
     }
     if (a.empty != null) {
-        WpText(a.empty!!, if (tv) 24f else 16f, c.text2, lineHeight = 1.4f)
+        WpText(a.empty!!, if (tv) 24f else 16f, c.text2,
+            Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }, lineHeight = 1.4f)
         return
     }
     for (block in layout) when (block) {

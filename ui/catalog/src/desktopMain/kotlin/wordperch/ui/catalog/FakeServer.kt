@@ -131,6 +131,8 @@ class FakeServer(
     private val pluginsFixture: Boolean = false,
     /** An "offline-…" scene (#93): "offline-library-down" has a server that can't reach its library; "admin-offline-copies" the owner's cap. */
     private val offlineFixture: String? = null,
+    /** #31: "hold" never answers Ask, "busy" refuses it because the model is busy, "xray-hold" never answers Describe. */
+    private val askFixture: String? = null,
 ) {
     /** Handle (the provider's name here), state and last use of each secret the fixture reader keeps. */
     private val vault = mutableListOf(
@@ -707,6 +709,10 @@ class FakeServer(
                 FixturePdf.page(pdf, path.substringAfterLast('/').toInt(), request.url.parameters["width"]?.toIntOrNull() ?: 1080),
                 HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
             path.endsWith("/prepare") -> ok("""{"editionId":"e$id","title":"${fixture.book(id!!).title}","sourceSha256":"x","textVersion":"1"}""")
+            path.endsWith("/ask") && askFixture == "hold" -> { waiting.incrementAndGet(); try { awaitCancellation() } finally { waiting.decrementAndGet() } }
+            path.endsWith("/ask") && askFixture == "busy" -> respond("""{"code":"local_provider_busy"}""", HttpStatusCode.TooManyRequests, type)
+            path.endsWith("/xray/person") && askFixture == "xray-hold" && request.method == io.ktor.http.HttpMethod.Post ->
+                { waiting.incrementAndGet(); try { awaitCancellation() } finally { waiting.decrementAndGet() } }
             path.endsWith("/ask") && guideFixture == "model-next-ask" ->
                 ok(json.encodeToString(wordperch.client.AskAnswer("Who has the key?", title = "The key",
                     because = "Mara left the old iron key with Jory.", written = true)))

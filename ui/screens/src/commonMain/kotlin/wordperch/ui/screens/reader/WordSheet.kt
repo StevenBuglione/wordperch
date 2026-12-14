@@ -114,13 +114,13 @@ internal fun WordSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val f = found
             when {
-                failed != null && f == null && tab != 1 -> WpText("Couldn't look this up. $failed", 15f, c.text2, lineHeight = 1.45f)
-                tab == 0 -> if (f == null) Skeletons(2) else if (f.definition != null) {
+                failed != null && f == null && tab != 1 -> WpText("Couldn't look this up. $failed", 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.45f)
+                tab == 0 -> if (f == null) Skeletons(2, "Looking up ${picked.word}") else if (f.definition != null) {
                     f.partOfSpeech?.let { WpText(it, 14f, c.text3, italic = true, book = true) }
                     WpText(f.definition.orEmpty(), 18f, c.text1, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, book = true, lineHeight = 1.45f)
                     WpText(if (f.definedBy == "dictionary") "Server dictionary" else "Defined by your server’s AI",
                         13f, c.text3, lineHeight = 1.4f)
-                } else WpText(f.defineReason ?: "No definition for this word.", 15f, c.text2, lineHeight = 1.45f)
+                } else WpText(f.defineReason ?: "No definition for this word.", 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.45f)
                 tab == 1 -> {
                     val search = rememberTextFieldState()
                     val term = search.text.toString().trim()
@@ -132,10 +132,10 @@ internal fun WordSheet(
                         when {
                             language == null -> WpText("Pick a language. This device remembers it.", 15f, c.text2)
                             translateFailure != null -> {
-                                WpText(translateFailure.orEmpty(), 15f, c.text2)
+                                WpText(translateFailure.orEmpty(), 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                                 WpButton("Try again", { translateFailure = null; retry++ }, kind = ButtonKind.SECONDARY, compact = true)
                             }
-                            t == null -> Skeletons(2)
+                            t == null -> Skeletons(2, "Translating")
                             t.translation != null -> {
                                 WpText(t.translation.orEmpty(), 22f, c.text1, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, book = true, weight = FontWeight.Medium)
                                 t.sentenceTranslation?.let { s ->
@@ -146,7 +146,7 @@ internal fun WordSheet(
                                 }
                                 WpText("Translated by your server’s AI", 13f, c.text3, lineHeight = 1.4f)
                             }
-                            else -> WpText(t.translateReason ?: "This word couldn't be translated.", 15f, c.text2, lineHeight = 1.45f)
+                            else -> WpText(t.translateReason ?: "This word couldn't be translated.", 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.45f)
                         }
                     }
                     val choose: @Composable () -> Unit = {

@@ -9,6 +9,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import wordperch.ui.kit.StateAction
 import wordperch.ui.kit.WpIcons
 import wordperch.ui.kit.WpSkeleton
@@ -36,9 +39,13 @@ fun Failed(model: AppModel, failed: Load.Failed, retry: () -> Unit, modifier: Mo
 
 /** Placeholder rows while a page loads; they appear only after 300 ms, so a quick answer never flashes them. */
 @Composable
-fun Skeletons(count: Int = 6) {
+fun Skeletons(count: Int = 6, label: String = "Loading") {
     if (!afterAMoment()) return
-    Column(Modifier.fillMaxWidth()) { repeat(count) { WpSkeleton() } }
+    // Placeholders say what's happening to a screen reader, once, instead of nothing (#31).
+    Column(Modifier.fillMaxWidth().clearAndSetSemantics {
+        contentDescription = label
+        liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite
+    }) { repeat(count) { WpSkeleton() } }
 }
 
 /** False for the first 300 ms after this enters the screen, then true. */

@@ -188,7 +188,7 @@ internal fun TvReader(model: AppModel, route: Route.Reader) {
             is Load.Ready -> {
                 if (route.citation != null && st.value.citation == null) {
                     LaunchedEffect(st.value) {
-                        if (model.route == route) model.notice = "Couldn’t match the quote at this location."
+                        if (model.route == route) model.notice = "This passage has changed since it was saved, so it isn’t highlighted."
                     }
                 }
                 // A scanned PDF is read only as its pages; a text PDF as its pages when the reader chose Original (#124).

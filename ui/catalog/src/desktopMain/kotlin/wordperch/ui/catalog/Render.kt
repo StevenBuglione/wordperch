@@ -51,6 +51,7 @@ import javax.imageio.ImageIO
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.put
 import org.jetbrains.skia.EncodedImageFormat
 import wordperch.client.MemoryStore
@@ -194,6 +195,11 @@ private val shots = listOf(
     Shot("passage-note", type = mapOf("phone" to "Read this again", "tablet" to "Read this again", "web" to "Read this again")) { it.tour = "reader:75:note" },
     Shot("xray-entry") { it.openXrayOn = "Mara"; it.tour = "reader:75:xray" },
     Shot("xray-description", clicks = listOf("Describe")) { it.openXrayOn = "Mara"; it.tour = "reader:75:xray" },
+    // #31: the waits and refusals a screen reader must hear, and the Stop that is always there.
+    Shot("xray-preparing", clicks = listOf("Describe")) { it.openXrayOn = "Mara"; it.tour = "reader:75:xray" },
+    Shot("ask-waiting") { it.tour = "ask:75:Who has the key?" },
+    Shot("ask-stopped", clicks = listOf("Stop")) { it.tour = "ask:75:Who has the key?" },
+    Shot("ask-busy") { it.tour = "ask:75:Who has the key?" },
     Shot("word-define") { it.tour = "reader:75:word" },
     Shot("word-translate", clicks = listOf("Translate", "Spanish")) { it.tour = "reader:75:word" },
     Shot("reader") { it.tour = "reader:75:page" },
@@ -657,7 +663,8 @@ fun main(args: Array<String>) {
         usageFixture = shot.key.takeIf { it.startsWith("usage-") }?.removePrefix("usage-"),
         aiFixture = shot.key.takeIf { it.startsWith("ai-") },
         pluginsFixture = shot.key.startsWith("plugins-"),
-        offlineFixture = shot.key.takeIf { it.startsWith("offline-") || it == "admin-offline-copies" })
+        offlineFixture = shot.key.takeIf { it.startsWith("offline-") || it == "admin-offline-copies" },
+        askFixture = when (shot.key) { "ask-waiting", "ask-stopped" -> "hold"; "ask-busy" -> "busy"; "xray-preparing" -> "xray-hold"; else -> null })
     // The live review: only the shots asked for, in every frame including phone landscape and the web.
     if (System.getenv("WP_LIVE") != null) {
         // Explicit portrait captures exercise the narrow split view without expanding every parity run.
@@ -1198,7 +1205,22 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             onAllNodes(androidx.compose.ui.test.hasText("No charge", substring = true)).onFirst().assertExists()
             if (model.isTv) onAllNodes(androidx.compose.ui.test.hasText("Done")).onFirst().assertIsFocused()
         }
-        if (shot.key.startsWith("xray-")) {
+        // #31: every wait shows a Stop, says what's happening, and is read out; a refusal says why in plain words.
+        val announced = androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+        if (shot.key == "ask-waiting" || shot.key == "xray-preparing") {
+            val stop = onAllNodes(androidx.compose.ui.test.hasText("Stop")).onFirst().assertIsDisplayed()
+            if (model.isTv) stop.assertIsFocused()
+            val wait = if (shot.key == "ask-waiting") "Finding passages…" else "Preparing a description…"
+            onAllNodes(androidx.compose.ui.test.hasText(wait) and announced).onFirst().assertExists()
+        }
+        if (shot.key == "ask-stopped") {
+            onAllNodes(androidx.compose.ui.test.hasText("Finding passages…")).onFirst().assertDoesNotExist()
+            onAllNodes(androidx.compose.ui.test.hasText("Stopped.", substring = true)).onFirst().assertExists()
+            check(server.log.count { it.endsWith("/ask") } == 1)
+        }
+        if (shot.key == "ask-busy")
+            onAllNodes(androidx.compose.ui.test.hasText("busy with another request", substring = true) and announced).onFirst().assertExists()
+        if (shot.key.startsWith("xray-") && shot.key != "xray-preparing") {
             val generated = shot.key == "xray-description"
             val button = visible(if (!generated) "Describe" else if (device == "phone") "Ask" else "Ask about them")
             if (model.isTv) button.assertIsFocused()
@@ -1221,7 +1243,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 check(marked.spanStyles.any { it.start == 0 && it.end == quote.length && it.item.background.alpha > 0f })
             } else {
                 onNode(cited).assertDoesNotExist()
-                visible("Couldn’t match the quote at this location.")
+                visible("This passage has changed since it was saved, so it isn’t highlighted.")
             }
             onNode(androidx.compose.ui.test.hasText(quote) and !cited).assertIsDisplayed()
             check(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
@@ -1559,6 +1581,13 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         val texts = ArrayList<kotlinx.serialization.json.JsonObject>()
         collectTexts(onRoot(useUnmergedTree = true).fetchSemanticsNode(), texts)
         File(out, "$name.json").writeText(JsonArray(texts).toString())
+        val review = audit(onRoot().fetchSemanticsNode(), device)
+        File(out, "$name.audit.json").writeText(review.toString())
+        // #31: on Intelligence screens every control is labeled and, off TV, at least 48 by 48 dp.
+        if (intelligenceScene.containsMatchIn(shot.key)) {
+            check(review["unlabeled"]!!.jsonArray.isEmpty()) { "$name has unlabeled controls: ${review["unlabeled"]}" }
+            check(review["small"]!!.jsonArray.isEmpty()) { "$name has controls under 48 dp: ${review["small"]}" }
+        }
         if (shot.key == "inbox-failed") {
             // The network returns: Try again loads the list and the remote moves to its first item.
             server.inboxDown = false
@@ -2045,6 +2074,51 @@ private fun halfLeading(layout: TextLayoutResult): Float {
 }
 
 /** Every visible text with its tight bounds and style, the same fields the prototype's HTML gives. */
+/**
+ * What #31's accessibility audit reads from a screen: every control a finger or pointer can use, with its label and
+ * touch area; what a screen reader announces on its own (live regions); whether Stop or Cancel can be reached; and,
+ * on TV, which control has focus. Renders are at density 1, so sizes are in dp.
+ */
+/** The Intelligence screens #31 audits: Explain, Ask, Word, X-Ray, Recap, Quiz, saved study, answers and the model sheets. */
+private val intelligenceScene = Regex("^(explain|ask|word|xray|recap|quiz|saved|study|cards-answer|plan-|model-|account-model|intelligence|highlight-|compare-|chapter-recap|talk-answering|cited-)")
+
+internal fun audit(root: SemanticsNode, device: String): kotlinx.serialization.json.JsonObject {
+    fun label(n: SemanticsNode): String = (n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() +
+        n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
+        listOfNotNull(n.config.getOrNull(SemanticsProperties.EditableText)?.text)).joinToString(" ").trim()
+    val controls = ArrayList<kotlinx.serialization.json.JsonObject>()
+    val live = ArrayList<String>()
+    var focused: String? = null
+    fun walk(n: SemanticsNode) {
+        val c = n.config
+        val visible = n.boundsInRoot.width > 0 && n.boundsInRoot.height > 0
+        // A control scrolled partly out of view is measured whole: its laid-out size, or its touch area if larger.
+        val clipped = n.boundsInRoot.height < n.size.height - 1 || n.boundsInRoot.width < n.size.width - 1
+        if (visible && (SemanticsActions.OnClick in c || SemanticsActions.SetText in c) && !c.contains(SemanticsProperties.Disabled)) {
+            val touch = n.touchBoundsInRoot
+            controls += kotlinx.serialization.json.buildJsonObject {
+                put("label", kotlinx.serialization.json.JsonPrimitive(label(n)))
+                put("width", kotlinx.serialization.json.JsonPrimitive(if (clipped) maxOf(n.size.width, touch.width.toInt()) else touch.width.toInt()))
+                put("height", kotlinx.serialization.json.JsonPrimitive(if (clipped) maxOf(n.size.height, touch.height.toInt()) else touch.height.toInt()))
+            }
+        }
+        if (visible && c.getOrNull(SemanticsProperties.LiveRegion) != null) live += label(n).ifBlank { n.children.joinToString(" ") { label(it) } }
+        if (c.getOrNull(SemanticsProperties.Focused) == true && focused == null) focused = label(n)
+        n.children.forEach(::walk)
+    }
+    walk(root)
+    val small = controls.filter { device != "tv" && (it["width"].toString().toInt() < 48 || it["height"].toString().toInt() < 48) }
+    val unlabeled = controls.filter { it["label"].toString() == "\"\"" }
+    return kotlinx.serialization.json.buildJsonObject {
+        put("device", kotlinx.serialization.json.JsonPrimitive(device))
+        put("small", JsonArray(small)); put("unlabeled", JsonArray(unlabeled))
+        put("live", JsonArray(live.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+        put("stop", kotlinx.serialization.json.JsonPrimitive(controls.any { it["label"].toString().trim('"').split(' ').first() in setOf("Stop", "Cancel") }))
+        put("focused", kotlinx.serialization.json.JsonPrimitive(focused))
+        put("controls", JsonArray(controls))
+    }
+}
+
 private fun collectTexts(node: SemanticsNode, out: MutableList<kotlinx.serialization.json.JsonObject>) {
     val text = node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
         ?: node.config.getOrNull(SemanticsProperties.EditableText)?.text

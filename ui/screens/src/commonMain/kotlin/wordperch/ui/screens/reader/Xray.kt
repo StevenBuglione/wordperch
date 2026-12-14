@@ -30,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -101,7 +103,7 @@ internal fun XraySheet(
         val x = index
         if (x?.behind == true) CatchUp(client, bookId, display = false) { round++ }
         when {
-            failed != null -> WpText("Couldn't load X-Ray. $failed", 15f, c.text2)
+            failed != null -> WpText("Couldn't load X-Ray. $failed", 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             x == null -> Skeletons(3)
             x.upTo == null -> if (!x.behind) WpStateBlock(WpIcons.sparkles, "Start reading first", "X-Ray shows the people and places you've met, so it fills in as you read.")
             x.entries.isEmpty() && (which != "book" || guide.isEmpty()) -> WpStateBlock(WpIcons.sparkles, "Nobody here yet",
@@ -212,7 +214,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.XrayPersonView(
     val failed = selection.error
     val p = selection.person
     if (p == null) {
-        if (failed != null) WpText("Couldn't load $name. $failed", 15f, c.text2) else Skeletons(3)
+        if (failed != null) WpText("Couldn't load $name. $failed", 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) else Skeletons(3)
         return
     }
     val scroll = rememberScrollState()
@@ -221,15 +223,17 @@ private fun androidx.compose.foundation.layout.ColumnScope.XrayPersonView(
         WpText(p.mentionSummary(), 15f, c.text2, lineHeight = 1.45f)
         val about = described?.about
         when {
-            about != null && (about.because != null || about.facts.isNotEmpty()) -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Each change here is announced: the wait, a Stop, a refusal and the description itself (#31).
+            about != null && (about.because != null || about.facts.isNotEmpty()) -> Column(
+                Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 WpText("So far", 13f, c.text3, weight = FontWeight.SemiBold)
                 about.subtitle?.let { WpText(it, 16f, c.text1, book = true, italic = true) }
                 about.because?.let { WpText(it, 16f, c.text1, book = true, lineHeight = 1.5f) }
                 about.facts.forEach { WpText("• $it", 15f, c.text2, lineHeight = 1.45f) }
                 WpText("From your reading · ${p.offer?.model}", 13f, c.text3)
             }
-            selection.request != null -> WpText("Preparing a description…", 14f, c.text2)
-            selection.notice != null -> WpText(selection.notice.orEmpty(), 14f, c.text2)
+            selection.request != null -> WpText("Preparing a description…", 14f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            selection.notice != null -> WpText(selection.notice.orEmpty(), 14f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             p.offer != null -> WpText("Describe uses ${p.offer?.model} on your server and the passages you’ve read.", 14f, c.text2)
         }
         if (p.chapters.count { it > 0 } > 1) ChapterStrip(p.chapters)
