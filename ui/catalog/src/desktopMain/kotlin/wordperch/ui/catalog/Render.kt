@@ -288,6 +288,9 @@ private val shots = listOf(
     Shot("quiz-recap-return") { it.tour = "ask:75:Recap" },
     Shot("chapter-end") { it.tour = "debrief:75:4" },
     // A conversation about the passage on screen (#55), against the simulated transport.
+    // Each tab keeps its place; tapping the tab showing returns to its root, then its top (#103).
+    Shot("tab-place") { it.tab("library") },
+    Shot("tab-top"),
     Shot("talk-ready", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
     Shot("talk-answering", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
     Shot("talk-still", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
@@ -303,6 +306,8 @@ private val shots = listOf(
 private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "talk-text", "talk-denied" -> device == Device.TV
     "talk-keys" -> frame !in setOf("tablet", "web")
+    // A TV's tabs show only on their root screens, so there is no deeper place to keep there.
+    "tab-place" -> device == Device.TV
     else -> false
 }
 
@@ -1135,6 +1140,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         }
         if (shot.key.startsWith("talk-")) talkScene(shot.key, name, model, server)
         if (shot.key.startsWith("note-proposal")) proposalScene(shot.key, name, model, server)
+        if (shot.key.startsWith("tab-")) tabScene(shot.key, name, model)
         if (System.getenv("WP_PARITY_TREE") != null) println(onRoot(useUnmergedTree = true).printToString(6))
         val image = onRoot().captureToImage().toAwtImage()
         ImageIO.write(image, "png", File(out, "$name.png"))
@@ -1716,4 +1722,104 @@ private fun androidx.compose.ui.test.ComposeUiTest.proposalScene(key: String, na
         }
     }
     check(proposer.asked == 1) { "$name: applying asked again" }
+}
+
+/**
+ * The tab bar's promises (#103). "tab-place": Library keeps a book opened from it, and its scroll,
+ * while the reader is in Notes. "tab-top": tapping Home while on it scrolls the page and its shelves
+ * back to the start; on a TV the remote's focus stays on the tab and Down still reaches the featured book.
+ */
+private fun androidx.compose.ui.test.ComposeUiTest.tabScene(key: String, name: String, model: AppModel) {
+    fun settle(millis: Long = 1_200) {
+        repeat((millis / 100).toInt()) {
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            mainClock.advanceTimeBy(100)
+            waitForIdle()
+        }
+    }
+    val role = androidx.compose.ui.test.SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)
+    fun tab(label: String) = onNode(role and (androidx.compose.ui.test.hasText(label) or androidx.compose.ui.test.hasContentDescription(label)))
+    fun tap(label: String) {
+        tab(label).assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+    }
+    fun scrollers(vertical: Boolean) = onAllNodes(androidx.compose.ui.test.hasScrollAction()).fetchSemanticsNodes().filter {
+        it.config.getOrNull(if (vertical) SemanticsProperties.VerticalScrollAxisRange else SemanticsProperties.HorizontalScrollAxisRange) != null
+    }
+    // The page's own scroll: the tallest vertical scroller on screen.
+    fun page() = scrollers(true).maxByOrNull { it.boundsInRoot.height } ?: error("$name: no scrolling page")
+    fun offset(node: SemanticsNode, vertical: Boolean = true) =
+        node.config[if (vertical) SemanticsProperties.VerticalScrollAxisRange else SemanticsProperties.HorizontalScrollAxisRange].value()
+    fun scroll(node: SemanticsNode, x: Float, y: Float) {
+        onNode(androidx.compose.ui.test.SemanticsMatcher("node ${node.id}") { it.id == node.id })
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(x, y) }
+        settle(400)
+    }
+    fun stack() = model.stack.toList()
+    if (model.isTv) {
+        // Select Home on the tab bar while Home shows: focus stays on the tab, and the page is at its top.
+        tab("Home").performSemanticsAction(SemanticsActions.RequestFocus)
+        settle(400)
+        tab("Home").assertIsFocused()
+        onRoot().performKeyInput { pressKey(Key.Enter) }
+        settle()
+        tab("Home").assertIsFocused()
+        check(stack() == listOf(Route.Home())) { "$name: selecting Home again should stay on Home, not ${stack()}" }
+        check(model.tabAnnouncement == "Home, top") { "$name: selecting Home again should say \"Home, top\", not ${model.tabAnnouncement}" }
+        check(offset(page()) == 0f) { "$name: Home should be at its top, not ${offset(page())}" }
+        // The featured book is still the way down from the tab bar (#120).
+        onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        settle()
+        check(onAllNodes(androidx.compose.ui.test.isFocused() and role).fetchSemanticsNodes().isEmpty()) { "$name: Down from the tab bar should reach the featured book" }
+        return
+    }
+    if (key == "tab-top") {
+        scroll(page(), 0f, 600f)
+        val shelf = scrollers(false).firstOrNull { it.boundsInRoot.top >= 0f }
+        shelf?.let { scroll(it, 240f, 0f) }
+        val down = offset(page())
+        check(down > 0f) { "$name: Home should scroll for this check" }
+        // A book opened from Home, then Home again: back to its root, still where it was scrolled.
+        runOnUiThread { model.open(Route.Book("75", "Dune")) }
+        settle()
+        runOnUiThread { model.tab("home") }
+        settle()
+        check(stack() == listOf(Route.Home())) { "$name: Home again from a book should return to Home's root, not ${stack()}" }
+        check(model.tabAnnouncement == "Home") { "$name: returning to the root should say \"Home\", not ${model.tabAnnouncement}" }
+        check(kotlin.math.abs(offset(page()) - down) < 2f) { "$name: Home should keep its scroll ($down) going back to its root, not ${offset(page())}" }
+        // On the root, the tab bar's Home scrolls to the top and brings the shelves back to their start.
+        tap("Home")
+        check(offset(page()) == 0f) { "$name: tapping Home on Home should scroll to the top, not ${offset(page())}" }
+        check(model.tabAnnouncement == "Home, top") { "$name: tapping Home on Home should say \"Home, top\", not ${model.tabAnnouncement}" }
+        val shelves = scrollers(false).map { offset(it, vertical = false) }
+        check(shelves.all { it == 0f }) { "$name: Home's shelves should be back at their start, not $shelves" }
+        return
+    }
+    // tab-place: scroll the library, open a book from it, then leave for Notes as the reader's menu does.
+    scroll(page(), 0f, 500f)
+    val down = offset(page())
+    check(down > 0f) { "$name: Library should scroll for this check" }
+    val book = Route.Book("75", "Dune")
+    runOnUiThread { model.open(book) }
+    settle()
+    runOnUiThread { model.tab("notebook") }
+    settle()
+    check(stack() == listOf(Route.Home("notebook"))) { "$name: Notes should open at its root, not ${stack()}" }
+    // Library on the tab bar comes back to the book, and Back to the library where it was scrolled.
+    tap("Library")
+    check(stack() == listOf(Route.Home("library"), book)) { "$name: Library should come back to the book left open, not ${stack()}" }
+    runOnUiThread { model.back() }
+    settle()
+    check(stack() == listOf(Route.Home("library"))) { "$name: Back should return to the library, not ${stack()}" }
+    check(kotlin.math.abs(offset(page()) - down) < 2f) { "$name: Library should keep its scroll ($down), not ${offset(page())}" }
+    // Notes and back on the tab bar keep the scroll too; Library again on Library goes to the top.
+    tap("Notes")
+    tap("Library")
+    check(kotlin.math.abs(offset(page()) - down) < 2f) { "$name: Library should keep its scroll ($down) across tabs, not ${offset(page())}" }
+    tap("Library")
+    check(offset(page()) == 0f) { "$name: tapping Library on Library should scroll to the top, not ${offset(page())}" }
+    // Back from another tab's root goes Home.
+    runOnUiThread { model.back() }
+    settle()
+    check(stack() == listOf(Route.Home())) { "$name: Back from Library should go Home, not ${stack()}" }
 }

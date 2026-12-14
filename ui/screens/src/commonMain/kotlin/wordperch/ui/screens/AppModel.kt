@@ -2,11 +2,13 @@ package wordperch.ui.screens
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import wordperch.client.ApiException
 import wordperch.client.DisplayDevice
@@ -279,7 +281,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     // Only carried back to the TV's Home screen. Never serialize this or retain a UI requester.
     internal var tvStudyOrigin: TvStudyOrigin? = null
     internal fun openNotebook(shortcut: NotebookShortcut) {
-        tab("notebook")
+        if (currentTab == "notebook") { notebookShortcut = null; popToRoot() } else tab("notebook")
         notebookShortcut = shortcut
     }
 
@@ -462,6 +464,37 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     val covers = CoverCache()
     val stack = mutableStateListOf<Route>(Route.Connect)
     val route: Route get() = stack.last()
+
+    /** The tab the stack belongs to: its root's. Null before sign-in and in setup or the admin. */
+    val currentTab: String? get() = (stack.firstOrNull() as? Route.Home)?.tab
+
+    /**
+     * The other tabs' screens, by tab, as the reader left them: switching back returns there (#103).
+     * Signing in, signing out and opening a link start every tab afresh.
+     */
+    internal val tabStacks = mutableStateMapOf<String, List<Route>>()
+
+    /** The tab whose root the reader tapped again while on it: its screen scrolls back to the top. */
+    internal val tabTops = MutableSharedFlow<String>(extraBufferCapacity = 4)
+
+    /** What a screen reader says after the active tab was tapped, such as "Library, top". */
+    var tabAnnouncement by mutableStateOf<String?>(null)
+        internal set
+
+    /** A key for [entry]'s saved screen state, unique to its place in its tab; null when it isn't in the stack. */
+    internal fun entryKey(entry: Route): String? {
+        val tab = currentTab ?: return null
+        val index = stack.indexOfLast { it === entry }.takeIf { it >= 0 } ?: return null
+        return entryKey(tab, index, entry)
+    }
+
+    /** The keys of every screen still kept, in this tab and the others. */
+    internal fun liveEntryKeys(): Set<String> = buildSet {
+        currentTab?.let { tab -> stack.forEachIndexed { i, r -> add(entryKey(tab, i, r)) } }
+        for ((tab, kept) in tabStacks) kept.forEachIndexed { i, r -> add(entryKey(tab, i, r)) }
+    }
+
+    private fun entryKey(tab: String, index: Int, entry: Route) = "$tab/$index/$entry"
 
 
     /** On launch, picks up the saved server and session, or starts at the first step. */
@@ -789,15 +822,63 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         scope.launch { done(saved.save(c, bookId, title, null, kotlin.time.Clock.System.now().epochSeconds)) }
     }
 
+    /**
+     * Shows a tab, where the reader left it. Tapping the tab already showing goes back to its root
+     * screen, and on the root scrolls it to the top.
+     */
     fun tab(id: String) {
         notebookShortcut = null
         // A phone's tab bar has no Series or Authors: they are pages under the library.
         if (platform.device == Device.PHONE && (id == "series" || id == "authors")) {
-            reset(Route.Home("library"))
-            open(Route.Shelf(if (id == "series") "series-list" else "author-list", 0, ""))
-            return
+            val shelf = Route.Shelf(if (id == "series") "series-list" else "author-list", 0, "")
+            if (currentTab == "library" && stack.size == 2 && stack[1] == shelf) return reselect()
+            return switchTab("library", listOf(Route.Home("library"), shelf))
         }
-        reset(Route.Home(id))
+        if (currentTab == id) return reselect()
+        switchTab(id, tabStacks[id] ?: listOf(Route.Home(id)))
+    }
+
+    private fun reselect() {
+        val tab = currentTab ?: return
+        if (stack.size > 1) {
+            popToRoot()
+            tabAnnouncement = tabName(tab)
+        } else {
+            tabTops.tryEmit(tab)
+            tabAnnouncement = "${tabName(tab)}, top"
+        }
+    }
+
+    /** Deeper in a tab: back to its root, as Back would get there. */
+    private fun popToRoot() {
+        if (stack.size <= 1) return
+        if (stack.any { it is Route.Reader }) nowReading = null
+        coverPositions.navigate(route, stack.first())
+        studyReturn = null
+        androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
+            while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        }
+    }
+
+    private fun tabName(tab: String) = when (tab) { "notebook" -> "Notes"; else -> tab.replaceFirstChar { it.uppercase() } }
+
+    /** Keeps the tab showing as it is, then shows [id] as [screens]. */
+    private fun switchTab(id: String, screens: List<Route>) {
+        // A tab keeps its own screens: a detour to another tab's page (Settings from an explanation) ends here.
+        currentTab?.let { tabStacks[it] = stack.toList().let { s -> s.take(1) + s.drop(1).takeWhile { r -> r !is Route.Home } } }
+        tabStacks.remove(id)
+        // Home and Library rebuild the resume row from the latest checkpoint once the book is out of sight.
+        if (route is Route.Reader) nowReading = null
+        studyReturn = null
+        tvStudyOrigin = null
+        coverPositions.cancel()
+        tabAnnouncement = null
+        androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
+            stack.clear()
+            stack.addAll(screens)
+        }
+        val pending = tour
+        if (pending != null && session != null) applyTour()
     }
 
     /** A screen's own first Back step, such as closing an open panel; returns true when it took the press. */
@@ -837,9 +918,10 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         if (backStep?.invoke() == true) return true
         if (stack.size <= 1) {
             val current = route
+            // Back from another tab's root goes to Home, as the reader left it. It never steps into a third tab.
             if (current is Route.Home && current.tab != "home") {
                 val origin = tvStudyOrigin.takeIf { current.tab == "notebook" }
-                reset(Route.Home())
+                switchTab("home", tabStacks["home"] ?: listOf(Route.Home()))
                 tvStudyOrigin = origin
                 return true
             }
@@ -862,8 +944,10 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         tvStudyOrigin = null
         coverPositions.cancel()
         libraryOrigin = null
+        tabAnnouncement = null
         // Startup can finish between composition frames. Never publish an empty back stack.
         androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
+            tabStacks.clear()
             stack.clear()
             stack.add(to)
         }

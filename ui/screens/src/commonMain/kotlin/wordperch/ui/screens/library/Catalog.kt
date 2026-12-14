@@ -61,6 +61,7 @@ import wordperch.ui.screens.Load
 import wordperch.ui.screens.Route
 import wordperch.ui.screens.Skeletons
 import wordperch.ui.screens.failure
+import wordperch.ui.screens.rememberTabList
 
 // Series and Authors, as the prototype has them: a searchable list beside the chosen one's detail on a TV, tablet or
 // wide window, and the list then the detail as pages of their own on a phone. Both come from the catalog the server
@@ -150,6 +151,7 @@ private fun SeriesList(model: AppModel, load: SeriesLoad, selected: Int?, onChoo
     val shown = matching.filter { filter == "all" || it.status == filter }
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = rememberTabList(model),
         contentPadding = if (wp.isPhone) PaddingValues(start = wp.sizes.spaceMarginX.dp, end = wp.sizes.spaceMarginX.dp, top = pageTop(), bottom = 32.dp)
         else PaddingValues(bottom = 60.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -308,6 +310,7 @@ private fun AuthorList(model: AppModel, state: Load<List<Author>>, retry: () -> 
     val shown = matching.filter { filter == "all" || it.status == filter }
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = rememberTabList(model),
         contentPadding = if (wp.isPhone) PaddingValues(start = wp.sizes.spaceMarginX.dp, end = wp.sizes.spaceMarginX.dp, top = pageTop(), bottom = 32.dp)
         else PaddingValues(bottom = 60.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),

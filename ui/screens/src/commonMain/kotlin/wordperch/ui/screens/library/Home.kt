@@ -94,6 +94,8 @@ import wordperch.ui.screens.setup.ReadingWay
 import wordperch.ui.screens.sizeLabel
 import wordperch.ui.screens.tv.TvReadingStrip
 import wordperch.ui.tokens.Device
+import wordperch.ui.screens.rememberTabList
+import wordperch.ui.screens.rememberTabScroll
 
 /** "Chapter 7, about 8 h 40 m left", or the share read when chapters are unknown. */
 internal fun positionCaption(book: DisplayBook): String? {
@@ -216,7 +218,7 @@ private fun OfflineHome(model: AppModel) {
     }
     // Books saved on this device still open without the server.
     val margin = wp.sizes.spaceMarginX.dp
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = pageTop() + 8.dp, bottom = 32.dp),
+    Column(Modifier.fillMaxSize().verticalScroll(rememberTabScroll(model)).padding(top = pageTop() + 8.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val waiting = model.waitingNotes.waiting.size
         WpStateBlock(WpIcons.cloudOff, "Can't reach your server", "You can still read the books saved on this device." +
@@ -242,7 +244,7 @@ private fun PhoneHome(model: AppModel, home: DisplayHome, book: DisplayBook, nam
     val c = wp.colors
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxHeight < 510.dp && maxWidth > maxHeight
-        val scroll = rememberScrollState()
+        val scroll = rememberTabScroll(model)
         val density = LocalDensity.current
         val narrowActions = maxWidth < (370 * density.fontScale).dp
         val still = wp.reduceMotion
@@ -326,7 +328,7 @@ private fun TabletHome(model: AppModel, home: DisplayHome, book: DisplayBook) {
         // A browser window (WEB) follows the prototype's 1440-wide web board: wider margins, a larger cover.
         val web = wp.device == Device.WEB
         val margin = if (web) wp.sizes.spaceMarginX.dp else 40.dp
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 48.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberTabScroll(model)).padding(bottom = 48.dp)) {
             Box(Modifier.fillMaxWidth().heightIn(min = if (web) 560.dp else 463.dp)) {
                 val cover = if (web) DpSize(309.dp, 439.dp) else if (narrow) DpSize(184.dp, 262.dp) else DpSize(264.dp, 375.dp)
                 WpCover(book.title, Modifier.align(Alignment.TopEnd).padding(top = if (web) 121.dp else 88.dp, end = margin).bookMotion(model, book.id),
@@ -434,7 +436,7 @@ private fun CatchUpRow(model: AppModel, home: DisplayHome, book: DisplayBook, mo
         if (cards.isEmpty()) return@Column
         // A late quiz status may insert the first shortcut. Anchor this small row by scroll
         // offset so the old first item's lazy-list key cannot hide Resume to the left.
-        Row(Modifier.horizontalScroll(rememberScrollState())
+        Row(Modifier.horizontalScroll(rememberTabScroll(model))
             .padding(horizontal = margin, vertical = if (tv) 7.dp else 2.dp),
             horizontalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 10.dp)) {
             for (card in cards) key(card.kind) {
@@ -513,7 +515,7 @@ private fun BookRail(model: AppModel, label: String, others: List<DisplayBook>, 
             // Up next can be put in order once it holds more than one book.
             action?.takeIf { others.size > 1 }?.let { (text, go) -> WpButton(text, go, kind = ButtonKind.DIMMED, compact = true) }
         }
-        LazyRow(contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        LazyRow(state = rememberTabList(model), contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             items(others.take(20), key = { it.id }) { b ->
                 Column(Modifier.width(size.width), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     WpCover(b.title, Modifier.bookMotion(model, b.id), dimensions = size, radius = 6.dp, lifted = true, onClick = { model.open(Route.Book(b.id, b.title)) }) { CoverArt(model, b.id) }
@@ -537,7 +539,7 @@ private fun LibraryRow(model: AppModel, home: DisplayHome, modifier: Modifier = 
             RowLabel("Recently added", Modifier.weight(1f))
             WpButton("See all", { model.tab("library") }, kind = ButtonKind.DIMMED, compact = true)
         }
-        LazyRow(contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        LazyRow(state = rememberTabList(model), contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             items(books.take(20), key = { it.id }) { b ->
                 WpCover(b.title, Modifier.bookMotion(model, b.id), dimensions = size, radius = 6.dp, lifted = true, onClick = { model.open(Route.Book(b.id, b.title)) }) { CoverArt(model, b.id) }
             }
@@ -573,7 +575,8 @@ fun TvHomeScreen(model: AppModel, search: Boolean = false) {
     val density = LocalDensity.current
     val spec = remember(density) { with(density) { TvScrollSpec(170.dp.toPx(), 60.dp.toPx()) } }
     val ready = (home.state as? Load.Ready)?.value
-    val scroll = rememberScrollState()
+    // Selecting Home again on the tab bar brings the featured book back into view, as Up to it does.
+    val scroll = rememberTabScroll(model)
     if (!search) Backdrop(model, ready?.featured?.id)
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = s.spaceMarginY.dp)) {

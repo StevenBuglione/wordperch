@@ -43,6 +43,7 @@ import wordperch.ui.screens.library.pageTop
 import wordperch.ui.screens.rememberLoad
 import wordperch.ui.screens.settings.NoteOrder
 import wordperch.ui.screens.study.dueCards
+import wordperch.ui.screens.followsTabTop
 
 
 /** Top inset an open note or editor pads inside its own background on a phone (see NotebookScreen). */
@@ -154,7 +155,7 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
         }
     }
     val selected = visible.firstOrNull { it.id == selectedId } ?: visible.firstOrNull()
-    val list = rememberLazyListState()
+    val list = rememberLazyListState().also { it.followsTabTop(model) }
     val find = remember { FocusRequester() }
     var findActive by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current

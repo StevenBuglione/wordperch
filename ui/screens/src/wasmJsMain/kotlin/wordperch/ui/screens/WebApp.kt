@@ -115,6 +115,8 @@ class WebRouter(private val model: AppModel, private val server: String) {
             if (!model.back()) break
             // Back closed a panel and kept the screen: that used this history step.
             if (model.stack.toList() == before) break
+            // Back from a tab's root shows Home as the reader left it, which may be deeper than its root (#103).
+            if (model.stack.firstOrNull() != before.firstOrNull()) break
         }
         val now = depthOf(model.stack)
         // A panel that closed, or the app's root: put back the entries the screen still needs.

@@ -93,6 +93,7 @@ import wordperch.ui.screens.reader.GlassMenu
 import wordperch.ui.screens.reader.MenuRow
 import wordperch.ui.screens.sizeLabel
 import wordperch.ui.tokens.Motion
+import wordperch.ui.screens.followsTabTop
 
 /** Return to the selected cover without retaining the library itself or a device session. */
 internal data class LibraryOrigin(
@@ -128,7 +129,7 @@ private val sorts = listOf("added" to "Recently added", "title" to "Title", "aut
 fun LibraryScreen(model: AppModel) {
     val client = model.client ?: return
     val tv = model.isTv
-    val gridState = rememberLazyGridState()
+    val gridState = rememberLazyGridState().also { it.followsTabTop(model) }
     var origin by remember(client) { mutableStateOf(model.libraryOrigin.also { model.libraryOrigin = null }) }
     // One immutable value per load, so a lazy grid sees each page as a whole new list.
     var books by remember(client) { mutableStateOf(emptyList<LibraryItem>()) }
@@ -193,6 +194,8 @@ fun LibraryScreen(model: AppModel) {
         if (at >= 0) {
             // The loading header can still be the only measured item when the first page arrives.
             snapshotFlow { gridState.layoutInfo.totalItemsCount }.first { it >= books.size + 1 }
+            // That count is published while the grid measures: scroll once the pass is over.
+            androidx.compose.runtime.withFrameNanos { }
             gridState.scrollToItem(saved.first.coerceAtMost(books.size), saved.offset)
             if (gridState.layoutInfo.visibleItemsInfo.none { it.key == saved.id }) {
                 gridState.scrollToItem(at + 1) // item zero is the filter bar
@@ -246,6 +249,20 @@ fun LibraryScreen(model: AppModel) {
     // Capture this page in composition. A lazy grid must replace the loading item when
     // the catalogue arrives, even if the header recomposes independently of the grid.
     val pageBooks = books
+    // The shelf loads afresh each time it shows, so leaving it for another tab (or Home, by Back)
+    // keeps its place the way opening a book does (#103). A TV keeps the remote's focus on its tab bar instead.
+    if (!tv) {
+        val place = androidx.compose.runtime.rememberUpdatedState(Triple(pageBooks, view, sort))
+        androidx.compose.runtime.DisposableEffect(gridState) {
+            onDispose {
+                val (shown, v, so) = place.value
+                if (model.libraryOrigin != null || gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0) return@onDispose
+                val top = gridState.layoutInfo.visibleItemsInfo.firstNotNullOfOrNull { item -> shown.indexOfFirst { it.id == item.key }.takeIf { it >= 0 } }
+                    ?: return@onDispose
+                model.libraryOrigin = LibraryOrigin(shown[top].id, top, v, so, gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset)
+            }
+        }
+    }
     val pageState = state
     val local = model.saved.entries
     val showSort = view != "lists" && (view != "saved" || local.size > 1)

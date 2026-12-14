@@ -46,6 +46,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
@@ -178,6 +179,12 @@ private fun App(model: AppModel) {
                 val holder = androidx.compose.runtime.key(model.noteOwner()) {
                     rememberSaveableStateHolder()
                 }
+                // Each kept screen's saved state, such as its scroll, lasts as long as its place in a tab (#103).
+                val provided = remember(holder) { mutableSetOf<String>() }
+                val live = model.liveEntryKeys()
+                LaunchedEffect(holder, live) {
+                    provided.filter { it !in live }.forEach { holder.removeState(it); provided.remove(it) }
+                }
                 val content = remember { FocusRequester() }
                 val safe = LocalSafeInsets.current ?: WindowInsets.safeDrawing
                 val insets = if (model.isTv) Modifier else Modifier.windowInsetsPadding(safe)
@@ -232,9 +239,14 @@ private fun App(model: AppModel) {
                             }) {
                             CompositionLocalProvider(LocalScreenArt provides art) {
                                 if (model.starting) { if (model.client != null) HomeSkeleton() }
-                                else if (current is Route.Home && (!model.isTv && model.session is Session.Reader || current.tab == "notebook")) {
-                                    holder.SaveableStateProvider(current.tab) { Screen(model, current) }
-                                } else Screen(model, current)
+                                else {
+                                    // Taken while the screen is in the stack, so a screen leaving keeps its state to the end of its motion.
+                                    val kept = remember(current) { model.entryKey(current)?.takeIf { keepsState(model, current) } }
+                                    if (kept != null) {
+                                        provided += kept
+                                        holder.SaveableStateProvider(kept) { Screen(model, current) }
+                                    } else Screen(model, current)
+                                }
                             }
                         }
                     }
@@ -242,11 +254,27 @@ private fun App(model: AppModel) {
                 if (nav != null) {
                     CompositionLocalProvider(LocalGlass provides navGlass) { Navigation(model, nav, content, safe, resumeVisible) { dismissed.value = true } }
                 }
+                model.tabAnnouncement?.let { TabAnnouncement(it) { model.tabAnnouncement = null } }
                 if (model.isTv && model.tvInbox) TvInboxPopover(model)
                 model.notice?.let { NoticeBar(it, { model.notice = null }, Modifier.align(Alignment.BottomCenter).then(insets)) }
             }
         }
     }
+}
+
+/**
+ * The screens whose saved state (scroll, chosen filters) comes back with them: a tab's browsing
+ * screens for a reader, and Notes everywhere. The reader opens at the saved place on its own.
+ */
+private fun keepsState(model: AppModel, route: Route): Boolean =
+    route is Route.Home && route.tab == "notebook" ||
+        !model.isTv && model.session is Session.Reader && (route is Route.Home || route is Route.Shelf || route is Route.Book)
+
+/** Tells a screen reader what tapping the tab already showing did, such as "Library, top". */
+@Composable
+private fun TabAnnouncement(text: String, done: () -> Unit) {
+    LaunchedEffect(text) { kotlinx.coroutines.delay(3000); done() }
+    Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite; contentDescription = text })
 }
 
 /** Keep the content beside the cutout while a phone sheet can cover the whole width. */

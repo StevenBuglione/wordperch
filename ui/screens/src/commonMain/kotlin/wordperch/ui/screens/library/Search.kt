@@ -69,6 +69,7 @@ import wordperch.ui.screens.notebook.noteOwner
 import wordperch.ui.screens.notebook.passageOf
 import wordperch.ui.screens.rememberLoad
 import wordperch.ui.screens.settings.NoteOrder
+import wordperch.ui.screens.rememberTabList
 
 /** The safe-area top where a page's content starts, below the floating navigation on TV and tablet. */
 @Composable
@@ -151,6 +152,7 @@ fun SearchScreen(model: AppModel) {
     }
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = rememberTabList(model),
         contentPadding = PaddingValues(top = pageTop() + 4.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
