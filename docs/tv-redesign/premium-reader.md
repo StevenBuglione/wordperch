@@ -23,6 +23,32 @@ Start at **Focus**. Change device without changing the selected scene. **Focus a
 
 Back leaves the reader in one step and returns to the screen that opened it. An open menu or a seek preview gets the first Back. A fresh reader starts in **Page** unless they chose a different default. An explicit book preference takes priority. Change from Focus to Page and back without scrolling. The exact word should survive, even in the middle of a paragraph. Changing mode records the preference for this book and reader on the device. Direct links to passages open Page. After you start playback, Focus and Listen offer a ten-second continuation at chapter boundaries. The desktop preview times a silent voice locally. Native narration depends on the installed voice and browser support.
 
+### Steps between modes
+
+`tests/integration/player_flow.py` measures these in the production web build (Chromium desktop and WebKit at phone size). It fails if playback starts on its own. December 13, 2026:
+
+| Transition | Actions |
+| --- | --- |
+| Home to the book, in its chosen mode | 1 |
+| Page to Focus or Listen (show the controls, pick the mode) | 2 |
+| Focus to Listen, or either to Page | 1 |
+| Play, and pause | 1 each |
+| Focus or Listen to Home (Back, or Escape on desktop) | 1 |
+| Open and dismiss Settings over a paused player | 1 each, and playback stays paused |
+
+Opening a book, resuming it from Home, reloading the browser, switching modes and closing a menu never start playback. A browser reload or saved link to a book opens the mode chosen for it, still paused. Only links to a passage open Page. While Focus or Listen is up, the page underneath is hidden from screen readers.
+
+The mode switch grows with the system text size, up to a third of the space between Back and Settings. Past that the labels stop growing, so they never truncate. The `focus-large` and `listen-large` render scenes check that Back, Play, the three modes and Settings stay inside the safe area without overlapping. They run on a phone in both orientations, a tablet, the web and TV.
+
+Device differences:
+
+- **TV.** The TV draws on a fixed 1920-unit canvas, so the system text size doesn't change the player. A remote moves between controls instead of tapping, and Select plays or pauses.
+- **TV mode changes.** Page to Focus starts at the top paragraph on screen, not a word inside it. A round trip without scrolling keeps the exact word.
+- **Phone.** Page shows its toolbar after a tap. Desktop and tablet show it all the time.
+- **Large-text footer.** At 2× text on a portrait phone, Listen's "time left" footer can still shorten with an ellipsis. The essential controls don't.
+
+Physical checks stay with #4 (phones), #5 (Android TV remote) and #6 (iPhone Safari).
+
 On Home, open the featured cover, return, then open Library. Check the cover transition, title wrapping, filter counts, sorting, and returning to a shelf. On the phone, the resume strip appears when the main action scrolls out of sight. Tap its title to open the book directly. Back should return to the same shelf. Reduce Motion and solid controls are available in accessibility settings.
 
 ## Navigation, Notes and Ask

@@ -71,6 +71,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import wordperch.ui.kit.ButtonKind
 import wordperch.ui.kit.WpButton
@@ -215,7 +216,7 @@ internal fun ReaderControlLayer(
             .then(layers.top).pullToDismiss(onHide), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
             PlayerTool(WpIcons.chevronLeft, "Back", onBack)
-            ModeSwitch(mode, onMode, narrow = width < 360.dp)
+            ModeSwitch(mode, onMode, narrow = width < 360.dp, room = width - side * 2 - 44.dp * 2 - 16.dp)
             if (more != null) PlayerTool(WpIcons.ellipsis, "More", { menu = "more" })
             else PlayerTool(settingsIcon, settingsLabel, { menu = "settings" })
         }
@@ -337,9 +338,14 @@ internal fun PositionLabels(left: String?, right: String?, tv: Boolean = false) 
 
 /** Focus · Listen · Page: a glass capsule whose lit segment slides to the chosen mode. */
 @Composable
-internal fun ModeSwitch(mode: ReadMode, onMode: (ReadMode) -> Unit, modifier: Modifier = Modifier, narrow: Boolean = false) {
+internal fun ModeSwitch(mode: ReadMode, onMode: (ReadMode) -> Unit, modifier: Modifier = Modifier, narrow: Boolean = false, room: Dp = Dp.Infinity) {
     val c = wp.colors
-    val w = if (narrow) 56.dp else if (wp.isPhone) 72.dp else 86.dp
+    val base = if (narrow) 56.dp else if (wp.isPhone) 72.dp else 86.dp
+    // Larger text widens each segment, as far as the space between Back and Settings allows.
+    // Past that the label stops growing, so a mode always reads in full instead of "Lis…".
+    val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val w = maxOf(base, minOf(base * scale, room / 3))
+    val labelSize = 14f * minOf(1f, w / base / scale)
     var hover by remember { mutableStateOf<Int?>(null) }
     val active = hover ?: mode.ordinal
     val x by animateDpAsState(w * active, if (wp.reduceMotion) snap() else spring(0.78f, Spring.StiffnessMediumLow), label = "mode")
@@ -351,7 +357,7 @@ internal fun ModeSwitch(mode: ReadMode, onMode: (ReadMode) -> Unit, modifier: Mo
                 val i = rememberInteraction()
                 Box(Modifier.width(w).height(44.dp).clip(CircleShape).wpTap(i, { onMode(m) }, role = Role.Tab)
                     .semantics { selected = m == mode }, contentAlignment = Alignment.Center) {
-                    WpText(m.label, 14f, if (m.ordinal == active || i.hovered || i.focused) c.text1 else c.text3, weight = FontWeight.SemiBold, maxLines = 1)
+                    WpText(m.label, labelSize, if (m.ordinal == active || i.hovered || i.focused) c.text1 else c.text3, weight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
         }

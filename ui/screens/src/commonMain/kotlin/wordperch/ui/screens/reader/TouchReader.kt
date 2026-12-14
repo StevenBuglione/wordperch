@@ -928,8 +928,9 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     // A short chapter may have nothing to scroll. When reduced motion is on,
     // present the loaded text even if the initial jump never moves the list.
     val pageSurface = if (wp.reduceMotion) Modifier.presentOnChange(book.edition, texts.size, aim, notes.size) else Modifier
+    // Focus and Listen cover the page: a screen reader reads only the player, not the controls hidden under it.
     Box(pageSurface.fillMaxSize().windowInsetsPadding(safe)
-        .then(if (drawer || phoneSheet || clash != null) Modifier.clearAndSetSemantics { } else Modifier)) {
+        .then(if (drawer || phoneSheet || playback || clash != null) Modifier.clearAndSetSemantics { } else Modifier)) {
         // The page is recorded, with its own background and Night's faint artwork, for the glass controls over it.
         Box(Modifier.fillMaxSize().wpGlassSource(glass).background(look.theme.page ?: c.canvas)) {
             if (look.theme.page == null) Backdrop(model, bookId, quiet = true)

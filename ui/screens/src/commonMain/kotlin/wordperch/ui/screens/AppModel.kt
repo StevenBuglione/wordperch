@@ -714,6 +714,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         // "welcome" shows first launch's Welcome; any other developer tour hides it for this run, unrecorded.
         if (parts[0] == "welcome") { welcomed(false); tourHidesWelcome = false }
         else if (!tourIsLink) tourHidesWelcome = true
+        val link = tourIsLink
         tourIsLink = false
         when (parts[0]) {
             "welcome" -> reset(Route.Home())
@@ -722,7 +723,8 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
             "reader" -> {
                 reset(Route.Home())
                 // "reader:<id>:sleep" opens Listen with its sleep timer up.
-                tourPanel = parts.getOrNull(2)?.let { if (it == "sleep") { tourSleep = true; "listen" } else it } ?: "page"
+                // A browser address without a panel (a reload, a saved link) resumes the mode chosen for the book.
+                tourPanel = parts.getOrNull(2)?.let { if (it == "sleep") { tourSleep = true; "listen" } else it } ?: "page".takeUnless { link }
                 // "reader:<id>:at:<href>#<offset>" opens the book at that place.
                 if (parts.getOrNull(2) == "at") { tourPanel = null; open(Route.Reader(parts[1], "", parts.getOrNull(3))) }
                 else open(Route.Reader(parts[1], ""))

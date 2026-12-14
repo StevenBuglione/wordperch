@@ -130,7 +130,7 @@ private val noteModels = listOf("Explain", "ChatGPT")
 private val notePlan = noteModels + "Sample B"
 private val noteSend = notePlan + "Send for approval"
 
-private val largeTextPreviews = setOf("account-leave-large", "account-switch-large", "study-home-large", "recap-people-large")
+private val largeTextPreviews = setOf("account-leave-large", "account-switch-large", "study-home-large", "recap-people-large", "focus-large", "listen-large")
 
 private val shots = listOf(
     Shot("home"),
@@ -223,6 +223,8 @@ private val shots = listOf(
     Shot("focus", clicks = listOf("Play")) { it.tour = "reader:75:focus" },
     Shot("focus-paused") { it.tour = "reader:75:focus" },
     Shot("listen") { it.tour = "reader:75:listen" },
+    Shot("focus-large") { it.tour = "reader:75:focus" },
+    Shot("listen-large") { it.tour = "reader:75:listen" },
     Shot("page-display") { it.tour = "reader:75:type" },
     Shot("page-contents") { it.tour = "reader:75:contents" },
     Shot("page-menu", tap = 0.5f to 0.45f, clicks = listOf("Display")) { it.tour = "reader:75:page" },
@@ -523,8 +525,8 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             mainClock.advanceTimeBy(if (model.isTv) 380 else 1000)
             waitForIdle()
         }
-        // Single-pane Notes needs a selection first, including on portrait tablets.
-        if ("Explain" in shot.clicks && onAllNodes(androidx.compose.ui.test.hasText("Explain")).fetchSemanticsNodes().isEmpty()) {
+        // Single-pane Notes needs a selection first, including on portrait tablets. Settings' "Explain" is a feature row, not a note action.
+        if ("Explain" in shot.clicks && !shot.key.startsWith("model-") && onAllNodes(androidx.compose.ui.test.hasText("Explain")).fetchSemanticsNodes().isEmpty()) {
             val title = if (shot.key.startsWith("highlight-plan-")) "Who has the iron key?"
                 else "Why does Paul trust Duncan without testing him?"
             onAllNodes(androidx.compose.ui.test.hasText(title)).onFirst().performClick()
@@ -1169,6 +1171,37 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             waitForIdle()
             check(!shown("Close $panel") && shown("Contents") && shown("More")) {
                 "Dismissal should close only $panel and return to Page"
+            }
+        }
+        // A paused player keeps every essential action on screen, apart from the others, and only its own.
+        if (shot.key in setOf("focus-paused", "listen", "focus-large", "listen-large")) {
+            val screen = androidx.compose.ui.geometry.Rect(0f, 0f, size.width.toFloat(), size.height.toFloat())
+            val insets = safeArea(size)
+            val inside = androidx.compose.ui.geometry.Rect(
+                insets.getLeft(Density(1f), androidx.compose.ui.unit.LayoutDirection.Ltr).toFloat(), insets.getTop(Density(1f)).toFloat(),
+                size.width - insets.getRight(Density(1f), androidx.compose.ui.unit.LayoutDirection.Ltr).toFloat(), size.height - insets.getBottom(Density(1f)).toFloat())
+            fun node(label: String) = (onAllNodes(androidx.compose.ui.test.hasContentDescription(label, substring = false)).fetchSemanticsNodes() +
+                onAllNodes(androidx.compose.ui.test.hasText(label, substring = false)).fetchSemanticsNodes()).firstOrNull()
+            val essentials = if (model.isTv) listOf("Play", "Focus", "Listen", "Page") else listOf("Back", "Play", "Focus", "Listen", "Page", "Settings")
+            for (label in essentials) {
+                val b = checkNotNull(node(label)) { "$name has no $label" }.boundsInRoot
+                check(b.width > 0 && b.left >= inside.left - 0.5f && b.top >= inside.top - 0.5f && b.right <= inside.right + 0.5f && b.bottom <= inside.bottom + 0.5f) {
+                    "$name: $label at $b is outside the safe area $inside"
+                }
+            }
+            for (label in listOf("Search in book", "Bookmark this page", "Remove bookmark", "About ")) {
+                check(onAllNodes(androidx.compose.ui.test.hasContentDescription(label, substring = true)).fetchSemanticsNodes().none { it.boundsInRoot.overlaps(screen) }) {
+                    "$name still offers the hidden page's $label"
+                }
+            }
+            val taps = onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes()
+                .filter { it.boundsInRoot.width > 0 && it.boundsInRoot.overlaps(screen) }
+            fun label(n: androidx.compose.ui.semantics.SemanticsNode) = (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)
+                ?: n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.map { it.text })?.joinToString() ?: "#${n.id}"
+            for ((i, a) in taps.withIndex()) for (b in taps.drop(i + 1)) {
+                val o = a.boundsInRoot.intersect(b.boundsInRoot)
+                val nested = generateSequence(a.parent) { it.parent }.any { it.id == b.id } || generateSequence(b.parent) { it.parent }.any { it.id == a.id }
+                check(nested || o.width <= 1f || o.height <= 1f) { "$name: ${label(a)} and ${label(b)} overlap at $o" }
             }
         }
         if (shot.key in setOf("focus", "focus-paused", "listen")) {
