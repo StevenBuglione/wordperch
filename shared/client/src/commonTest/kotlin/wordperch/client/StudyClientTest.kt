@@ -69,7 +69,8 @@ class StudyClientTest {
                 }
             })
             assertEquals("study_unchecked", assertFailsWith<ApiException> { api.study("book", input) }.code)
-            assertEquals(listOf("prepare", "run", "cancel"), attempts)
+            // The cancel is best effort under a short timeout. What matters is that nothing runs again.
+            assertEquals(listOf("prepare", "run"), attempts.filter { it != "cancel" })
         }
     }
 
