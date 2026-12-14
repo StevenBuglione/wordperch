@@ -11,6 +11,14 @@ enum class Device { TV, WEB, TABLET, PHONE }
 
 /** Theme colors as 0xAARRGGBB. */
 class ColorTokens(
+    val accentEmber: Long,
+    val accentAmber: Long,
+    val accentPine: Long,
+    val accentFrost: Long,
+    val accentRose: Long,
+    val accentBloom: Long,
+    val accentTide: Long,
+    val accentInk: Long,
     val avatar: Long,
     val canvas: Long,
     val control: Long,
@@ -79,9 +87,9 @@ object Tokens {
     const val motionShimmerMs = 1600
 
     fun colors(mode: Mode): ColorTokens = when (mode) {
-        Mode.DARK -> ColorTokens(avatar = 0xFF3A3A3C, canvas = 0xFF0A0A0B, control = 0x1FFFFFFF, error = 0xFFFF453A, fill1 = 0x0AFFFFFF, fill2 = 0x0FFFFFFF, focusRing = 0xFFF5F5F7, glassControl = 0x24FFFFFF, glassNav = 0xB31C1C1E, hairline = 0x14FFFFFF, high = 0xFF2C2C2E, popover = 0xF71C1C1E, popoverEdge = 0x1AFFFFFF, position = 0xFFF4C26B, primary = 0xFFF5F5F7, raised = 0xFF1C1C1E, scrim = 0x80000000, selected = 0x2EFFFFFF, shadow = 0xB0000000, text1 = 0xFFF5F5F7, text2 = 0xFFD1D1D6, text3 = 0xFFA1A1A6, text4 = 0xFF8E8E93, textOnPrimary = 0xFF0A0A0B)
-        Mode.PAPER -> ColorTokens(avatar = 0xFFE2DCCF, canvas = 0xFFF4F1EA, control = 0x1F1D1B18, error = 0xFFC9302C, fill1 = 0x081D1B18, fill2 = 0x0F1D1B18, focusRing = 0xFF1D1B18, glassControl = 0x241D1B18, glassNav = 0xE6F4F1EA, hairline = 0x141D1B18, high = 0xFFE2DCCF, popover = 0xF7FBF9F4, popoverEdge = 0x1A1D1B18, position = 0xFFA86F12, primary = 0xFF1D1B18, raised = 0xFFEAE5DA, scrim = 0x661D1B18, selected = 0x2E1D1B18, shadow = 0x331D1B18, text1 = 0xFF1D1B18, text2 = 0xFF3D3933, text3 = 0xFF6B655C, text4 = 0xFF6B655C, textOnPrimary = 0xFFF4F1EA)
-        Mode.CONTRAST -> ColorTokens(avatar = 0xFF48484A, canvas = 0xFF000000, control = 0x33FFFFFF, error = 0xFFFF6961, fill1 = 0x14FFFFFF, fill2 = 0x1AFFFFFF, focusRing = 0xFFFFFFFF, glassControl = 0x3DFFFFFF, glassNav = 0xF21C1C1E, hairline = 0x40FFFFFF, high = 0xFF3A3A3C, popover = 0xFF1C1C1E, popoverEdge = 0x4DFFFFFF, position = 0xFFFFD68A, primary = 0xFFFFFFFF, raised = 0xFF1C1C1E, scrim = 0xB3000000, selected = 0x4DFFFFFF, shadow = 0xB0000000, text1 = 0xFFFFFFFF, text2 = 0xFFF2F2F7, text3 = 0xFFD1D1D6, text4 = 0xFFAEAEB2, textOnPrimary = 0xFF000000)
+        Mode.DARK -> ColorTokens(accentEmber = 0xFFE8875A, accentAmber = 0xFFE9B15F, accentPine = 0xFF6FBF8E, accentFrost = 0xFF8EC5E8, accentRose = 0xFFE88FA6, accentBloom = 0xFFB7D77A, accentTide = 0xFF6FC7C9, accentInk = 0xFFA9A4F0, avatar = 0xFF3A3A3C, canvas = 0xFF0A0A0B, control = 0x1FFFFFFF, error = 0xFFFF453A, fill1 = 0x0AFFFFFF, fill2 = 0x0FFFFFFF, focusRing = 0xFFF5F5F7, glassControl = 0x24FFFFFF, glassNav = 0xB31C1C1E, hairline = 0x14FFFFFF, high = 0xFF2C2C2E, popover = 0xF71C1C1E, popoverEdge = 0x1AFFFFFF, position = 0xFFF4C26B, primary = 0xFFF5F5F7, raised = 0xFF1C1C1E, scrim = 0x80000000, selected = 0x2EFFFFFF, shadow = 0xB0000000, text1 = 0xFFF5F5F7, text2 = 0xFFD1D1D6, text3 = 0xFFA1A1A6, text4 = 0xFF8E8E93, textOnPrimary = 0xFF0A0A0B)
+        Mode.PAPER -> ColorTokens(accentEmber = 0xFFA8471F, accentAmber = 0xFF9A6514, accentPine = 0xFF2F6E47, accentFrost = 0xFF2D6A92, accentRose = 0xFFA33B5A, accentBloom = 0xFF5A7A1E, accentTide = 0xFF1F7376, accentInk = 0xFF4D47A8, avatar = 0xFFE2DCCF, canvas = 0xFFF4F1EA, control = 0x1F1D1B18, error = 0xFFC9302C, fill1 = 0x081D1B18, fill2 = 0x0F1D1B18, focusRing = 0xFF1D1B18, glassControl = 0x241D1B18, glassNav = 0xE6F4F1EA, hairline = 0x141D1B18, high = 0xFFE2DCCF, popover = 0xF7FBF9F4, popoverEdge = 0x1A1D1B18, position = 0xFFA86F12, primary = 0xFF1D1B18, raised = 0xFFEAE5DA, scrim = 0x661D1B18, selected = 0x2E1D1B18, shadow = 0x331D1B18, text1 = 0xFF1D1B18, text2 = 0xFF3D3933, text3 = 0xFF6B655C, text4 = 0xFF6B655C, textOnPrimary = 0xFFF4F1EA)
+        Mode.CONTRAST -> ColorTokens(accentEmber = 0xFFFFA580, accentAmber = 0xFFFFD08A, accentPine = 0xFF98E5B5, accentFrost = 0xFFB5DEFF, accentRose = 0xFFFFB3C6, accentBloom = 0xFFD4F29A, accentTide = 0xFF9AEEF0, accentInk = 0xFFC9C5FF, avatar = 0xFF48484A, canvas = 0xFF000000, control = 0x33FFFFFF, error = 0xFFFF6961, fill1 = 0x14FFFFFF, fill2 = 0x1AFFFFFF, focusRing = 0xFFFFFFFF, glassControl = 0x3DFFFFFF, glassNav = 0xF21C1C1E, hairline = 0x40FFFFFF, high = 0xFF3A3A3C, popover = 0xFF1C1C1E, popoverEdge = 0x4DFFFFFF, position = 0xFFFFD68A, primary = 0xFFFFFFFF, raised = 0xFF1C1C1E, scrim = 0xB3000000, selected = 0x4DFFFFFF, shadow = 0xB0000000, text1 = 0xFFFFFFFF, text2 = 0xFFF2F2F7, text3 = 0xFFD1D1D6, text4 = 0xFFAEAEB2, textOnPrimary = 0xFF000000)
     }
 
     fun sizes(device: Device): SizeTokens = when (device) {

@@ -274,8 +274,15 @@ fun noteTags(body: String): List<String> {
     /** Your server can't reach your library: only books you may still read offline are listed (#93). */
     val libraryOffline: Boolean = false,
 )
-/** A curated Home row: [id] is "series", "authors", "short", "shelf" or "season"; [title] is the row's heading. */
-@Serializable data class HomeShelf(val id: String, val title: String, val books: List<DisplayBook> = emptyList())
+/**
+ * A curated Home row: [id] is "series", "authors", "short", "shelf", "because" or "season"; [title] is the row's heading
+ * and [why] its "Why this row" line. The household edition's themed rows are all "season", told apart by [theme];
+ * [accent] names a theme accent of the design tokens, and a [lead] row shows right after Continue reading (#99).
+ */
+@Serializable data class HomeShelf(
+    val id: String, val title: String, val books: List<DisplayBook> = emptyList(), val why: String? = null,
+    val theme: String? = null, val accent: String? = null, val lead: Boolean = false,
+)
 @Serializable data class Passage(val text: String, val chapter: Int? = null)
 @Serializable data class SectionInfo(
     val href: String, val index: Int, val length: Int, val chapter: Int? = null, val minutes: Int = 0, val notes: Int = 0,

@@ -212,6 +212,15 @@ internal class Library(
     /** The reader's libraries as Kavita lists them, kept here for lists, series, authors and search. */
     private val catalog = Catalog(store, provider, connection, clock, ids)
     /** Each other library's catalog. Its rows are shared with [catalog]'s queries; only its syncs are its own. */
+    /** The household Home edition (#99): each day's themed rows, from every library. */
+    internal val homeEditions = HomeEditions(store, clock, { catalog.household() }, { homeModel }).also { it.start() }
+
+    /** Every book's title, for the owner's preview of Home's editions. */
+    internal fun homeTitles(): Map<String, String> = catalog.household().associate { it.id to it.title }
+
+    /** The household's pinned local model for Home's editions, when the server has one. Set by [LibrarySetup]. */
+    @Volatile internal var homeModel: HomeModel? = null
+
     private val memberCatalogs = members.associate { it.connection to Catalog(store, it.provider, it.connection, clock, ids, ownProgress = false) }
     /** The sections of each other library, briefly remembered so a request doesn't ask every library for them. */
     private val memberSections = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Map<String, String>>>()
@@ -1527,16 +1536,26 @@ internal class Library(
         }
     }
 
-    /** [wpm] is the reader's Reading speed on the asking device, for Home's short reads (#99). */
-    suspend fun displayHome(token: String?, query: String, wpm: Int? = null): DisplayCinemaHome {
+    /**
+     * [wpm] is the reader's Reading speed on the asking device, for Home's short reads (#99). [utcOffset] is its clock's
+     * minutes ahead of UTC, so "the same all day" follows the reader's day; without it, the server's.
+     */
+    suspend fun displayHome(token: String?, query: String, wpm: Int? = null, utcOffset: Int? = null): DisplayCinemaHome {
         val (device, grant) = displayGrant(token)
-        return home(grant, query, device, wpm)
+        return home(grant, query, device, wpm, utcOffset)
     }
 
     /** The same home a paired TV shows, for a signed-in reader on a phone, tablet or the web. */
-    suspend fun readerHome(token: String?, query: String, wpm: Int? = null): DisplayCinemaHome = home(grant(token), query, null, wpm)
+    suspend fun readerHome(token: String?, query: String, wpm: Int? = null, utcOffset: Int? = null): DisplayCinemaHome =
+        home(grant(token), query, null, wpm, utcOffset)
 
-    private suspend fun home(grant: Grant, query: String, device: DisplayDevice?, wpm: Int? = null): DisplayCinemaHome {
+    /** The reader's date now: from their clock's [utcOffset] when it is a real one (UTC-14 to UTC+14), else the server's. */
+    internal fun readerDay(utcOffset: Int?): java.time.LocalDate {
+        val zone = utcOffset?.takeIf { it in -840..840 }?.let { java.time.ZoneOffset.ofTotalSeconds(it * 60) } ?: java.time.ZoneId.systemDefault()
+        return java.time.LocalDate.ofInstant(clock.instant(), zone)
+    }
+
+    private suspend fun home(grant: Grant, query: String, device: DisplayDevice?, wpm: Int? = null, utcOffset: Int? = null): DisplayCinemaHome {
         val trimmed = query.trim()
         // Books the reader has a place in, wherever they fall in the library's own order.
         val inProgress = if (trimmed.isNotEmpty()) emptyList() else withContext(Dispatchers.IO) {
@@ -1635,13 +1654,21 @@ internal class Library(
                     val finished = ReaderAccountStore.marked(db, grant.id, "finished").toSet() +
                         kavitaRead.filter { (_, p) -> p.pages > 0 && p.pagesRead >= p.pages }.keys
                     val touched = (started + kavitaOnly).associate { it.first.id to it.second }
+                    val day = readerDay(utcOffset)
+                    // The household edition's themed rows, narrowed below to the books this reader may open.
+                    val themes = homeEditions.forDay(day).rows.map { HomeShelves.Theme(it.theme, it.title, it.why, it.accent, it.books, it.lead, it.pinned) }
+                    // The book finished last: from the reader's own finishes, else Kavita's last reading of a finished book.
+                    val lastFinished = ReaderAccountStore.finishes(db, grant.id).lastOrNull { it.first in finished }?.first
+                        ?: finished.filter { kavitaTime(kavitaRead[it]?.lastReadAt) > 0 }.maxByOrNull { kavitaTime(kavitaRead[it]?.lastReadAt) }
+                    val byId = all.associateBy { it.id }
                     HomeShelves.curate(
-                        grant.id, java.time.LocalDate.ofInstant(clock.instant(), java.time.ZoneId.systemDefault()), clock.instant().epochSecond,
+                        grant.id, day, clock.instant().epochSecond,
                         wpm ?: HomeShelves.DEFAULT_WPM,
-                        all.map { HomeShelves.Book(it.id, it.upstreamSeries, it.seriesBooks, it.position, it.wordCount, it.writers.map { w -> w.id }, it.genres) },
+                        all.map { HomeShelves.Book(it.id, it.upstreamSeries, it.seriesBooks, it.position, it.wordCount, it.writers.map { w -> w.id }, it.genres + it.tags, it.title) },
                         HomeShelves.History(finished, touched.keys, touched,
-                            ReaderAccountStore.marked(db, grant.id, "hidden").toSet() + ReaderAccountStore.marked(db, grant.id, "next")),
-                    ).map { row -> row to row.books.mapNotNull { id -> all.firstOrNull { it.id == id } } }
+                            ReaderAccountStore.marked(db, grant.id, "hidden").toSet() + ReaderAccountStore.marked(db, grant.id, "next"), lastFinished),
+                        themes,
+                    ).map { row -> row to row.books.mapNotNull(byId::get) }
                 }
                 // Books back on the shelf leave Continue reading for their own row.
                 val shelved = curated.firstOrNull { it.first.id == "shelf" }?.first?.books.orEmpty().toSet()
@@ -1660,7 +1687,7 @@ internal class Library(
                 val catchUp = featured?.takeIf { it.editionId != null }?.let { catchUpFor(loadBookDetail(db, grant.id, it, upstream.third)) }.orEmpty()
                 val shelfSummaries = loadEditionSummaries(db, grant.id, curated.flatMap { it.first.books }.filter { it !in summaries })
                 val shelves = curated.map { (row, picked) ->
-                    DisplayCinemaShelf(row.id, row.title, picked.map { b ->
+                    DisplayCinemaShelf(row.id, row.title, row.why, row.theme, row.accent, row.lead, picked.map { b ->
                         (started + kavitaOnly).firstOrNull { it.first.id == b.id }?.first
                             ?: cinemaBook(b.id, b.title, upstream.first[b.libraryId].orEmpty(), summaries[b.id] ?: shelfSummaries[b.id], coverPath(b.id, device)).copy(author = b.author)
                     })
@@ -4526,6 +4553,7 @@ internal class Library(
 
     override fun close() {
         background.coroutineContext[Job]?.cancel()
+        homeEditions.close()
         studyOperations.close()
         catalog.close()
         memberCatalogs.values.forEach(Catalog::close)

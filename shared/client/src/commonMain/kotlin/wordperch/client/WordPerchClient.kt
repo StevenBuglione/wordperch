@@ -210,9 +210,14 @@ class WordPerchClient(
             }
         }.ok()
 
-    /** [wpm], the reader's Reading speed on this device, sizes Home's short reads (#99). */
-    suspend fun home(query: String = "", wpm: Int? = null): DisplayHome =
-        http.get("api/v2/home") { if (query.isNotBlank()) parameter("query", query); wpm?.let { parameter("wpm", it) } }.ok()
+    /**
+     * [wpm], the reader's Reading speed on this device, sizes Home's short reads (#99). [utcOffset], the device clock's
+     * minutes ahead of UTC, keeps Home's rows the same through the reader's own day.
+     */
+    suspend fun home(query: String = "", wpm: Int? = null, utcOffset: Int? = null): DisplayHome =
+        http.get("api/v2/home") {
+            if (query.isNotBlank()) parameter("query", query); wpm?.let { parameter("wpm", it) }; utcOffset?.let { parameter("utcOffset", it) }
+        }.ok()
     suspend fun bookDetail(id: String): DisplayBookDetail = http.get("api/v2/books/$id/detail").ok()
 
     suspend fun intelligence(display: Boolean = false, book: String? = null, expectedReader: String? = null): IntelligenceState =
@@ -656,8 +661,10 @@ class WordPerchClient(
 
     // The paired display's own API.
     suspend fun display(): DisplayDevice = http.get("api/v2/display").ok()
-    suspend fun displayHome(query: String = "", wpm: Int? = null): DisplayHome =
-        http.get("api/v2/display/home") { if (query.isNotBlank()) parameter("query", query); wpm?.let { parameter("wpm", it) } }.ok()
+    suspend fun displayHome(query: String = "", wpm: Int? = null, utcOffset: Int? = null): DisplayHome =
+        http.get("api/v2/display/home") {
+            if (query.isNotBlank()) parameter("query", query); wpm?.let { parameter("wpm", it) }; utcOffset?.let { parameter("utcOffset", it) }
+        }.ok()
     suspend fun displayDetail(bookId: String): DisplayBookDetail = http.get("api/v2/display/books/$bookId/detail").ok()
     /** One writer's or one series' books, as a paired TV sees them. */
     suspend fun displayShelf(

@@ -1471,6 +1471,13 @@
               "string",
               "null"
             ]
+          },
+          "tags": {
+            "type": "array",
+            "description": "The book's tags from the library's metadata, such as Winter or Cozy. Optional; absent means none.",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [

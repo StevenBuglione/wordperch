@@ -69,7 +69,7 @@ class CatalogTest {
 
     private fun chapter(id: Int, title: String = "", pages: Int = 100, read: Int = 0, writer: Pair<Int, String>? = 1 to "Frank Herbert", age: Int = 0, year: Int = 1965) = """
         {"id":$id,"titleName":"$title","title":"$id","pages":$pages,"pagesRead":$read,"ageRating":$age,"releaseDate":"$year-06-01T00:00:00",
-         "summary":"<p>Book $id &amp; more: the story of a desert planet and the family sent to rule it.</p>","genres":[{"title":"Science Fiction"}],"language":"en","wordCount":${pages * 300},
+         "summary":"<p>Book $id &amp; more: the story of a desert planet and the family sent to rule it.</p>","genres":[{"title":"Science Fiction"}],"tags":[{"title":"Winter"},{"title":"#tbr"}],"language":"en","wordCount":${pages * 300},
          "writers":[${writer?.let { """{"id":${it.first},"name":"${it.second}"}""" } ?: ""}],"files":[{"extension":".epub"}]}
     """
 
@@ -236,6 +236,8 @@ class CatalogTest {
                     assertEquals("old-dune", dune.first().id)
                     assertEquals("Book 4 & more: the story of a desert planet and the family sent to rule it.", dune.first().summary)
                     assertEquals(listOf("Science Fiction"), dune.first().genres)
+                    // The library's tags come through for Home's seasonal rows (#99); a hashtag stub doesn't.
+                    assertEquals(listOf("Winter"), dune.first().tags)
                     assertEquals(1969, dune[1].year)
 
                     val (all, total) = catalog.books(mine, null, BookQuery(sort = "title"))

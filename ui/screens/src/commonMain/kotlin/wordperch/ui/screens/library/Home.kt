@@ -27,6 +27,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
@@ -63,6 +65,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import wordperch.client.DisplayBook
 import wordperch.client.DisplayHome
+import wordperch.client.HomeShelf
 import wordperch.study.StudyRecord
 import wordperch.ui.kit.ButtonKind
 import wordperch.ui.kit.StateAction
@@ -194,7 +197,7 @@ private fun RowLabel(text: String, modifier: Modifier = Modifier) {
 fun ReaderHomeScreen(model: AppModel) {
     val client = model.client ?: return
     // Loaded again when the server comes back, so Home doesn't keep what failed while it was away.
-    val home = rememberLoad(client, model.offline) { client.home(wpm = model.readingSpeed).also { model.readerName = it.readerName } }
+    val home = rememberLoad(client, model.offline) { client.home(wpm = model.readingSpeed, utcOffset = model.platform.utcOffsetMinutes()).also { model.readerName = it.readerName } }
     val name = (model.session as? Session.Reader)?.profile?.name.orEmpty()
     when (val st = home.state) {
         Load.Loading -> HomeSkeleton()
@@ -378,19 +381,51 @@ private fun TabletHome(model: AppModel, home: DisplayHome, book: DisplayBook) {
     }
 }
 
+/**
+ * Home's rows in the order this device keeps, hidden rows left out, as keys for [homeRow]. A themed row that leads
+ * today (#99) comes right after Continue reading (Catch up and Also reading), unless Seasonal and themed rows are off.
+ */
+internal fun homeRowOrder(rows: List<HomeRow>, shelves: List<HomeShelf>): List<String> = buildList {
+    val shown = rows.filter { it.shown }
+    val leads = if (shown.any { it.id == "season" }) shelves.filter { it.lead } else emptyList()
+    var placed = false
+    fun lead() { if (!placed) { placed = true; leads.forEach { add("shelf:" + (it.theme ?: it.title)) } } }
+    for (row in shown) {
+        if (row.id !in setOf("catchup", "also")) lead()
+        if (row.id in setOf("catchup", "also", "upnext", "recent")) add(row.id)
+        else shelves.filter { it.id == row.id && !it.lead }.forEach { add("shelf:" + (it.theme ?: it.id)) }
+    }
+    lead()
+}
+
+private fun shelfFor(home: DisplayHome, key: String): HomeShelf? =
+    home.shelves.firstOrNull { "shelf:" + (it.theme ?: if (it.lead) it.title else it.id) == key }
+
 /** Home's rows on a phone, tablet or browser, in the order this device keeps; hidden rows are left out. */
 @Composable
 private fun HomeRows(model: AppModel, home: DisplayHome, book: DisplayBook, first: androidx.compose.ui.unit.Dp, gap: androidx.compose.ui.unit.Dp) {
-    model.homeRows.filter { it.shown }.forEachIndexed { i, row ->
+    homeRowOrder(model.homeRows, home.shelves).forEachIndexed { i, row ->
         val m = Modifier.padding(top = if (i == 0) first else gap)
-        when (row.id) {
-            "catchup" -> CatchUpRow(model, home, book, m)
-            "also" -> AlsoReadingRow(model, home, m)
-            "upnext" -> BookRail(model, "Up next", home.upNext, m, action = "Edit" to { model.open(Route.Shelf("upnext", "", "Up next")) })
-            "recent" -> LibraryRow(model, home, m)
-            // A curated row the server sent today (#99), under its own title.
-            else -> home.shelves.firstOrNull { it.id == row.id }?.let { BookRail(model, it.title, it.books, m) }
+        androidx.compose.runtime.key(row) {
+            when (row) {
+                "catchup" -> CatchUpRow(model, home, book, m)
+                "also" -> AlsoReadingRow(model, home, m)
+                "upnext" -> BookRail(model, "Up next", home.upNext, m, action = "Edit" to { model.open(Route.Shelf("upnext", "", "Up next")) })
+                "recent" -> LibraryRow(model, home, m)
+                // A curated row the server sent today (#99), under its own title and why it's there.
+                else -> shelfFor(home, row)?.let { BookRail(model, it.title, it.books, m, why = it.why, accent = it.accent) }
+            }
         }
+    }
+}
+
+/** A curated row's "Why this row" line, after a dot in its theme's accent when it has one. */
+@Composable
+private fun RowNote(why: String, accent: String?, modifier: Modifier = Modifier) {
+    val c = wp.colors
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (wp.isTv) 12.dp else 8.dp)) {
+        c.accent(accent)?.let { tone -> Box(Modifier.size(if (wp.isTv) 10.dp else 7.dp).clip(CircleShape).background(tone)) }
+        WpText(why, if (wp.isTv) 21f else 14f, c.text3, maxLines = 1)
     }
 }
 
@@ -532,13 +567,16 @@ private fun AlsoReadingRow(model: AppModel, home: DisplayHome, modifier: Modifie
 /** A titled row of covers; with [progress], each shows where the reader is in it. */
 @Composable
 private fun BookRail(model: AppModel, label: String, others: List<DisplayBook>, modifier: Modifier = Modifier, progress: Boolean = false,
-                     action: Pair<String, () -> Unit>? = null) {
+                     action: Pair<String, () -> Unit>? = null, why: String? = null, accent: String? = null) {
     if (others.isEmpty()) return
     val margin = wp.sizes.spaceMarginX.dp
     val size = if (wp.isPhone) DpSize(100.dp, 150.dp) else DpSize(116.dp, 174.dp)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(11.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = margin), verticalAlignment = Alignment.CenterVertically) {
-            RowLabel(label, Modifier.weight(1f))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                RowLabel(label)
+                why?.let { RowNote(it, accent) }
+            }
             // Up next can be put in order once it holds more than one book.
             action?.takeIf { others.size > 1 }?.let { (text, go) -> WpButton(text, go, kind = ButtonKind.DIMMED, compact = true) }
         }
@@ -597,7 +635,7 @@ fun TvHomeScreen(model: AppModel, search: Boolean = false) {
     val query = rememberTextFieldState()
     var filter by remember { mutableStateOf("") }
     if (search) LaunchedEffect(query) { snapshotFlow { query.text.toString() }.debounce(400).collect { filter = it.trim() } }
-    val home = rememberLoad(client, filter) { client.displayHome(filter, model.readingSpeed).also { model.readerName = it.readerName } }
+    val home = rememberLoad(client, filter) { client.displayHome(filter, model.readingSpeed, model.platform.utcOffsetMinutes()).also { model.readerName = it.readerName } }
     val s = wp.sizes
     val density = LocalDensity.current
     val spec = remember(density) { with(density) { TvScrollSpec(170.dp.toPx(), 60.dp.toPx()) } }
@@ -660,9 +698,9 @@ private fun TvHomeContent(model: AppModel, home: DisplayHome, search: Boolean, s
 private fun TvRows(model: AppModel, home: DisplayHome, featured: DisplayBook?, search: Boolean, hero: Boolean, origin: TvStudyOrigin?, first: FocusRequester) {
     val s = wp.sizes
     // Search shows only its results; Home shows this TV's rows, in the order chosen in Settings.
-    val rows = if (search) listOf(HomeRow("recent")) else model.homeRows.filter { it.shown }
+    val rows = if (search) listOf("recent") else homeRowOrder(model.homeRows, home.shelves)
     var above = hero
-    for (row in rows) when (row.id) {
+    for (row in rows) when (row) {
         "catchup" -> if (featured != null && !search) {
             CatchUpRow(model, home, featured, Modifier.padding(top = 46.dp), origin, first)
             above = true
@@ -697,9 +735,9 @@ private fun TvRows(model: AppModel, home: DisplayHome, featured: DisplayBook?, s
             }
             if (rest.isNotEmpty()) above = true
         }
-        // A curated row the server sent today (#99): a rail of covers, like Up next.
-        else -> home.shelves.firstOrNull { it.id == row.id && !search }?.let { shelf ->
-            TvRail(if (above) 50.dp else 0.dp, shelf.title) {
+        // A curated row the server sent today (#99): a rail of covers, like Up next, with why it's there.
+        else -> shelfFor(home, row)?.takeIf { !search }?.let { shelf ->
+            TvRail(if (above) 50.dp else 0.dp, shelf.title, shelf.why, shelf.accent) {
                 items(shelf.books, key = { it.id }) { book ->
                     WpCover(book.title, dimensions = DpSize(220.dp, 330.dp), radius = 10.dp, onClick = { model.open(Route.Book(book.id, book.title)) }) { CoverArt(model, book.id) }
                 }
@@ -712,10 +750,14 @@ private fun TvRows(model: AppModel, home: DisplayHome, featured: DisplayBook?, s
 
 /** A labelled row of covers on TV. */
 @Composable
-private fun TvRail(top: androidx.compose.ui.unit.Dp, label: String, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+private fun TvRail(top: androidx.compose.ui.unit.Dp, label: String, why: String? = null, accent: String? = null,
+                   content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     val s = wp.sizes
     Column(Modifier.padding(top = top), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-        RowLabel(label, Modifier.padding(horizontal = s.spaceMarginX.dp))
+        Column(Modifier.padding(horizontal = s.spaceMarginX.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            RowLabel(label)
+            why?.let { RowNote(it, accent) }
+        }
         LazyRow(contentPadding = PaddingValues(horizontal = s.spaceMarginX.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(30.dp), content = content)
     }
 }

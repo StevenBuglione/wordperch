@@ -1822,7 +1822,7 @@
     "/api/v2/home": {
       "get": {
         "operationId": "readerHome",
-        "parameters": [{"name": "query", "in": "query", "required": false, "schema": {"type": "string", "maxLength": 100}}, {"name": "wpm", "in": "query", "required": false, "description": "The reader's Reading speed on this device, for Home's short reads; out-of-range values use 250", "schema": {"type": "integer"}}],
+        "parameters": [{"name": "query", "in": "query", "required": false, "schema": {"type": "string", "maxLength": 100}}, {"name": "wpm", "in": "query", "required": false, "description": "The reader's Reading speed on this device, for Home's short reads; out-of-range values use 250", "schema": {"type": "integer"}}, {"name": "utcOffset", "in": "query", "required": false, "description": "The device clock's minutes ahead of UTC, so Home's rows hold for the reader's own day; out-of-range values use the server's time zone", "schema": {"type": "integer", "minimum": -840, "maximum": 840}}],
         "responses": {
           "200": {
             "description": "The signed-in reader's home: the book in progress, ways back in, and the shelf",
@@ -1854,7 +1854,7 @@
     "/api/v2/display/home": {
       "get": {
         "operationId": "displayHome",
-        "parameters": [{"name": "query", "in": "query", "required": false, "schema": {"type": "string", "maxLength": 100}}, {"name": "wpm", "in": "query", "required": false, "description": "The reader's Reading speed on this device, for Home's short reads; out-of-range values use 250", "schema": {"type": "integer"}}],
+        "parameters": [{"name": "query", "in": "query", "required": false, "schema": {"type": "string", "maxLength": 100}}, {"name": "wpm", "in": "query", "required": false, "description": "The reader's Reading speed on this device, for Home's short reads; out-of-range values use 250", "schema": {"type": "integer"}}, {"name": "utcOffset", "in": "query", "required": false, "description": "The device clock's minutes ahead of UTC, so Home's rows hold for the reader's own day; out-of-range values use the server's time zone", "schema": {"type": "integer", "minimum": -840, "maximum": 840}}],
         "responses": {
           "200": {
             "description": "The home a paired display shows for its reader",
@@ -2145,6 +2145,9 @@
         }
       }
     },
+    "/api/v2/admin/home": {"get": {"operationId": "adminHome", "summary": "The owner's Home controls with today's and tomorrow's editions", "responses": {"200": {"description": "The owner's Home controls and editions", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHome"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}, "put": {"operationId": "updateAdminHome", "summary": "Turns the household model, a theme or freezing on or off, or pins a theme", "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHomeChange"}}}}, "responses": {"200": {"description": "The owner's Home controls and editions", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHome"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}},
+    "/api/v2/admin/home/dates": {"post": {"operationId": "addAdminHomeDate", "summary": "Adds a date of the owner's, such as a book club meeting", "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHomeDateInput"}}}}, "responses": {"200": {"description": "The owner's Home controls and editions", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHome"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}},
+    "/api/v2/admin/home/dates/{id}": {"delete": {"operationId": "removeAdminHomeDate", "summary": "Removes a date of the owner's", "responses": {"200": {"description": "The owner's Home controls and editions", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHome"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]}},
     "/api/v2/admin/settings": {
       "get": {
         "operationId": "adminSettings",
@@ -8302,11 +8305,18 @@
           "href": {"type": ["string", "null"], "description": "Where in the book: a section's href, then # and the offset of the passage"}
         }
       },
-      "HomeShelf": {"type": "object", "required": ["id", "title", "books"], "properties": {"id": {"type": "string", "enum": ["series", "authors", "short", "shelf", "season"]}, "title": {"type": "string"}, "books": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}}}},
+      "HomeShelf": {"type": "object", "required": ["id", "title", "books"], "properties": {"id": {"type": "string", "enum": ["series", "authors", "short", "shelf", "because", "season"], "description": "Every themed row of the household edition is season; theme tells them apart."}, "title": {"type": "string"}, "why": {"type": "string", "description": "The row's \"Why this row\" line."}, "theme": {"type": "string", "description": "A themed row's theme or owner date, such as halloween."}, "accent": {"type": "string", "enum": ["ember", "amber", "pine", "frost", "rose", "bloom", "tide", "ink"], "description": "A design token's theme accent."}, "lead": {"type": "boolean", "description": "The row shows right after Continue reading."}, "books": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}}}},
+      "AdminHomeTheme": {"type": "object", "required": ["id", "title", "window", "showing", "off"], "properties": {"id": {"type": "string"}, "title": {"type": "string"}, "window": {"type": "string", "description": "Its current or next window, such as Oct 1 – Oct 31."}, "showing": {"type": "boolean"}, "off": {"type": "boolean"}}},
+      "AdminHomeDate": {"type": "object", "required": ["id", "title", "starts", "ends", "words", "off"], "properties": {"id": {"type": "string"}, "title": {"type": "string"}, "starts": {"type": "string", "format": "date"}, "ends": {"type": "string", "format": "date"}, "words": {"type": "array", "items": {"type": "string"}}, "off": {"type": "boolean"}}},
+      "AdminHomeRow": {"type": "object", "required": ["theme", "title", "why", "accent", "books", "sample", "lead", "pinned"], "properties": {"theme": {"type": "string"}, "title": {"type": "string"}, "why": {"type": "string"}, "accent": {"type": "string"}, "books": {"type": "integer", "description": "How many books the row offers the household."}, "sample": {"type": "array", "items": {"type": "string"}, "description": "The first few books' titles."}, "lead": {"type": "boolean"}, "pinned": {"type": "boolean"}}},
+      "AdminHomeEdition": {"type": "object", "required": ["day", "source", "rows"], "properties": {"day": {"type": "string", "format": "date"}, "source": {"type": "string", "enum": ["rules", "model"]}, "rows": {"type": "array", "items": {"$ref": "#/components/schemas/AdminHomeRow"}}}},
+      "AdminHome": {"type": "object", "required": ["ai", "aiAvailable", "themes", "dates", "today", "tomorrow"], "properties": {"ai": {"type": "boolean"}, "aiAvailable": {"type": "boolean", "description": "Whether the server has a pinned local model."}, "frozen": {"type": "string", "format": "date"}, "pinned": {"type": "string"}, "themes": {"type": "array", "items": {"$ref": "#/components/schemas/AdminHomeTheme"}}, "dates": {"type": "array", "items": {"$ref": "#/components/schemas/AdminHomeDate"}}, "today": {"$ref": "#/components/schemas/AdminHomeEdition"}, "tomorrow": {"$ref": "#/components/schemas/AdminHomeEdition"}}},
+      "AdminHomeChange": {"type": "object", "properties": {"ai": {"type": "boolean"}, "frozen": {"type": "boolean"}, "pin": {"type": "string", "description": "A theme or date to pin, or an empty string to unpin."}, "turnOff": {"type": "string"}, "turnOn": {"type": "string"}}},
+      "AdminHomeDateInput": {"type": "object", "required": ["title", "starts", "ends", "words"], "properties": {"title": {"type": "string", "minLength": 2, "maxLength": 40}, "starts": {"type": "string", "format": "date"}, "ends": {"type": "string", "format": "date"}, "words": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"type": "string", "maxLength": 40}}}},
       "Home": {
         "type": "object",
         "required": ["readerName", "canRead", "books", "notes"],
-        "properties": {"shelves": {"type": "array", "description": "Home's curated rows, each with at least three books; at most five.", "items": {"$ref": "#/components/schemas/HomeShelf"}},
+        "properties": {"shelves": {"type": "array", "description": "Home's curated rows, each with at least three books; at most five. The household edition's themed rows are among them.", "items": {"$ref": "#/components/schemas/HomeShelf"}},
           "deviceName": {"type": "string", "description": "The paired display's name; absent for a signed-in reader."},
           "readerName": {"type": "string"},
           "canRead": {"type": "boolean"},

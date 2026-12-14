@@ -67,7 +67,7 @@ class KavitaLibraryProvider(private val client: Kavita) : LibraryProvider {
             c.id.toString(), book.number, book.volumeName, c.title, c.titleName, c.range, c.isSpecial, c.pages, c.pagesRead,
             c.lastReadingProgressUtc, c.summary, c.writers.map { Person(it.id.toString(), it.name) },
             c.genres.mapNotNull { it.title ?: it.name }, c.ageRating, c.releaseDate, c.language, c.isbn, c.wordCount,
-            c.files.map { it.extension.orEmpty() }, c.createdUtc ?: c.created,
+            c.files.map { it.extension.orEmpty() }, c.createdUtc ?: c.created, c.tags.mapNotNull { it.title ?: it.name },
         )
     }
 

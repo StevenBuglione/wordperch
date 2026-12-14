@@ -169,6 +169,11 @@ internal object ReaderHistory {
         // #17: a reader's one-time consent to their own key, with spend bounds where the provider reports a cost.
         65 to listOf("""INSERT INTO reader_spend_consent(principal_id, provider, per_task, daily, currency, accepted_at, revision)
             VALUES('alice', 'openrouter', 20000, 200000, 'USD', 1700001500, 2), ('bob', 'openai', NULL, NULL, 'USD', 1700001501, 1)"""),
+        // The owner's Home choices (#99): their own dates, and the model, themes turned off, a pinned row and a frozen day.
+        67 to listOf(
+            "INSERT INTO home_date VALUES('date-0000abcd', 'Book club', '2026-03-02', '2026-03-09', '[\"mystery\"]', 1700001600)",
+            """INSERT INTO home_setting VALUES(1, '{"ai":true,"frozen":"2026-03-03","off":["summer"],"pinned":"date-0000abcd"}')""",
+        ),
     )
 
     /** What a reader had written by the time each schema was current. Later updates are writes made after an upgrade. */
@@ -258,6 +263,8 @@ internal object ReaderHistory {
         Fact("readers' plugin choices", 63, "SELECT * FROM plugin_reader_choice ORDER BY 1, 2"),
         Fact("offline access", 64, "SELECT * FROM offline_access ORDER BY 1, 2"),
         Fact("provider consents", 65, "SELECT * FROM reader_spend_consent ORDER BY 1, 2"),
+        Fact("Home dates", 67, "SELECT * FROM home_date ORDER BY id"),
+        Fact("Home settings", 67, "SELECT * FROM home_setting"),
     )
 
     /** Tables the walk leaves unchecked, and why: none of them holds something a reader or the owner made and keeps. */
@@ -280,6 +287,8 @@ internal object ReaderHistory {
             "a grade a device queued; a restore drops it so it cannot replay" to listOf("ai_card_action"),
             "a copy of the library's catalog, fetched again from the library" to listOf("catalog_series", "catalog_book", "catalog_writer", "catalog_sync"),
             "which prepared originals are on disk and when each was last read, reconciled with the files" to listOf("offline_original"),
+            "a day's Home edition, what it featured and the model's tags, made again from the catalog and the calendar" to listOf(
+                "home_edition", "home_featured", "home_book_tags"),
         )
         for ((reason, tables) in reasons) for (table in tables) put(table, reason)
     }

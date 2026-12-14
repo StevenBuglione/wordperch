@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -62,7 +63,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import wordperch.client.AdminHome
+import wordperch.client.AdminHomeChange
+import wordperch.client.AdminHomeDateInput
+import wordperch.client.AdminHomeEdition
 import wordperch.client.AdminOverview
+import wordperch.client.adminHome
+import wordperch.client.addAdminHomeDate
+import wordperch.client.changeAdminHome
+import wordperch.client.removeAdminHomeDate
 import wordperch.client.AgentRuntimeStatus
 import wordperch.client.HarnessReadiness
 import wordperch.client.agentRuntime
@@ -159,6 +168,7 @@ private val places = listOf(
     AdminPlace("", "Overview", WpIcons.layoutGrid),
     AdminPlace("libraries", "Libraries", WpIcons.libraryBig),
     AdminPlace("readers", "Readers and devices", WpIcons.users),
+    AdminPlace("home", "Home", WpIcons.house),
     AdminPlace("ai", "AI and X-Ray", WpIcons.sparkles),
     AdminPlace("plugins", "Plugins", WpIcons.puzzle),
     AdminPlace("feedback", "Feedback", WpIcons.messageCircle),
@@ -273,6 +283,7 @@ private fun PageBody(model: AppModel, page: String, overview: Live<AdminOverview
                 "libraries" -> LibrariesPage(model, overview)
                 "readers" -> ReadersPage(model, ui)
                 "ai" -> AiPage(model)
+                "home" -> HomePage(model)
                 "plugins" -> PluginsPage(model, overview)
                 "feedback" -> FeedbackPage(model)
                 "settings" -> SettingsPage(model, overview)
@@ -1977,4 +1988,156 @@ internal fun dateOf(at: Long): String {
     val month = if (mp < 10) mp + 3 else mp - 9
     val year = yoe + era * 400 + if (month <= 2) 1 else 0
     return "${months[(month - 1).toInt()]} $day, $year"
+}
+
+/* Home (#99): the household edition's themed rows. */
+
+/** "Fri, Dec 15" from an ISO date, for the owner's previews. */
+internal fun homeDay(iso: String): String {
+    val parts = iso.split('-').mapNotNull { it.toIntOrNull() }
+    if (parts.size != 3) return iso
+    val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    return "${months.getOrElse(parts[1] - 1) { "" }} ${parts[2]}"
+}
+
+/** The words the owner typed for a date, split on commas: at most eight. */
+internal fun homeWords(text: String): List<String> = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.take(8)
+
+private val isoDate = Regex("\\d{4}-\\d{2}-\\d{2}")
+
+@Composable
+private fun HomePage(model: AppModel) {
+    val c = wp.colors
+    val client = model.client ?: return
+    val live = rememberLive(client) { client.adminHome() }
+    val actions = rememberActions()
+    var home by remember(client) { mutableStateOf<AdminHome?>(null) }
+    LaunchedEffect(live.value) { live.value?.let { home = it } }
+    PageHeader("Home", "Beyond each reader's own rows, Home shows holidays, seasons and your dates, from your library's own genres and tags. Readers see only books they may open.") {
+        WpButton("Refresh", { live.reload() }, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw)
+    }
+    val value = home ?: run { Pending(live.problem, live.reload); return }
+    fun change(key: String, update: AdminHomeChange) = actions.run(key) { home = client.changeAdminHome(update) }
+    Panel {
+        HomeSwitch("Write row titles with your server's model", if (value.aiAvailable)
+            "Your server's own model tags books from their titles, genres and descriptions, then names each themed row and puts them in order. It never reads the books, and nothing leaves your server. Its titles arrive with the next day's Home."
+        else "Needs your server's own AI model.", value.ai, value.aiAvailable && actions.busy == null) { change("ai", AdminHomeChange(ai = it)) }
+        HomeSwitch("Freeze today's layout", value.frozen?.let { "Home keeps the themed rows of ${homeDay(it)} until you turn this off." }
+            ?: "Keep today's themed rows instead of changing them each day.", value.frozen != null, actions.busy == null) { change("freeze", AdminHomeChange(frozen = it)) }
+    }
+    Spacer(Modifier.height(36.dp))
+    var showToday by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel("Preview", Modifier.weight(1f))
+        WpChip("Today", showToday, { showToday = true })
+        WpChip("Tomorrow", !showToday, { showToday = false })
+    }
+    HomeEditionPreview(if (showToday) value.today else value.tomorrow, value.frozen != null)
+    Spacer(Modifier.height(36.dp))
+    SectionLabel("Holidays and seasons")
+    TableHead("Theme" to 2f, "When" to 1.3f, "Shows" to 0.7f, "" to 0.8f)
+    value.themes.forEach { t ->
+        TableRow {
+            Row(Modifier.weight(2f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WpText(t.title, 15f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                if (t.showing && !t.off) WpText("Today", 13f, c.text3)
+            }
+            WpText(t.window, 14f, c.text2, Modifier.weight(1.3f), maxLines = 1)
+            Box(Modifier.weight(0.7f)) {
+                Toggle(!t.off, "Show ${t.title}", actions.busy == null) { on -> change(t.id, if (on) AdminHomeChange(turnOn = t.id) else AdminHomeChange(turnOff = t.id)) }
+            }
+            Box(Modifier.weight(0.8f)) { PinButton(t.id, t.title, value.pinned, actions.busy == null) { change("pin", it) } }
+        }
+    }
+    Spacer(Modifier.height(36.dp))
+    SectionLabel("Your dates")
+    if (value.dates.isEmpty()) WpText("Add a date such as a book club meeting or a holiday of your own. Its row shows for its whole window, with books whose genres or tags match its words.", 14f, c.text3, lineHeight = 20f / 14f)
+    value.dates.forEach { d ->
+        TableRow {
+            Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                WpText(d.title, 15f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                WpText(d.words.joinToString(", "), 13f, c.text3, maxLines = 1)
+            }
+            WpText(if (d.starts == d.ends) homeDay(d.starts) else "${homeDay(d.starts)} – ${homeDay(d.ends)}", 14f, c.text2, Modifier.weight(1.3f), maxLines = 1)
+            Box(Modifier.weight(0.7f)) {
+                Toggle(!d.off, "Show ${d.title}", actions.busy == null) { on -> change(d.id, if (on) AdminHomeChange(turnOn = d.id) else AdminHomeChange(turnOff = d.id)) }
+            }
+            Row(Modifier.weight(0.8f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                PinButton(d.id, d.title, value.pinned, actions.busy == null) { change("pin", it) }
+                WpButton("Remove", { actions.run("remove-${d.id}") { home = client.removeAdminHomeDate(d.id) } }, kind = ButtonKind.DIMMED, compact = true, enabled = actions.busy == null)
+            }
+        }
+    }
+    AddHomeDate(actions.busy == null) { input -> actions.run("add-date", "Added ${input.title}.") { home = client.addAdminHomeDate(input) } }
+    Note(actions.message)
+}
+
+@Composable
+private fun HomeSwitch(label: String, detail: String, on: Boolean, enabled: Boolean, set: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            WpText(label, 15f, wp.colors.text1, weight = FontWeight.SemiBold)
+            WpText(detail, 14f, wp.colors.text3, lineHeight = 20f / 14f)
+        }
+        Toggle(on, label, enabled, set)
+    }
+}
+
+@Composable
+private fun PinButton(id: String, title: String, pinned: String?, enabled: Boolean, change: (AdminHomeChange) -> Unit) {
+    val mine = pinned == id
+    WpButton(if (mine) "Unpin" else "Pin", { change(AdminHomeChange(pin = if (mine) "" else id)) }, Modifier.semantics { contentDescription = (if (mine) "Unpin " else "Pin ") + title },
+        kind = if (mine) ButtonKind.SECONDARY else ButtonKind.DIMMED, compact = true, enabled = enabled)
+}
+
+/** One day's themed rows as every reader's Home will start from them. */
+@Composable
+private fun HomeEditionPreview(edition: AdminHomeEdition, frozen: Boolean) {
+    val c = wp.colors
+    WpText(homeDay(edition.day) + " · " + when {
+        frozen -> "Frozen"
+        edition.source == "model" -> "Titled by your server's model"
+        else -> "From the calendar and your library"
+    }, 14f, c.text3, Modifier.padding(bottom = 8.dp))
+    if (edition.rows.isEmpty()) {
+        WpText("No themed rows: nothing in your library matches this day's holidays, season or dates.", 14f, c.text3)
+        return
+    }
+    edition.rows.forEach { r ->
+        TableRow {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    c.accent(r.accent)?.let { Dot(it) }
+                    WpText(r.title, 15f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                    if (r.pinned) WpText("Pinned", 13f, c.text3) else if (r.lead) WpText("Leads Home", 13f, c.text3)
+                }
+                WpText(r.why, 14f, c.text2, maxLines = 1)
+                WpText(r.sample.joinToString(", ") + if (r.books > r.sample.size) " and ${r.books - r.sample.size} more" else "", 13f, c.text3, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddHomeDate(enabled: Boolean, add: (AdminHomeDateInput) -> Unit) {
+    val title = rememberTextFieldState()
+    val starts = rememberTextFieldState()
+    val ends = rememberTextFieldState()
+    val words = rememberTextFieldState()
+    val phone = wp.isPhone
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        wordperch.ui.kit.WpField(title, "Name, such as Book club", Modifier.fillMaxWidth(), icon = null)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            wordperch.ui.kit.WpField(starts, "From, 2026-12-20", if (phone) Modifier.fillMaxWidth() else Modifier.width(200.dp), icon = null)
+            wordperch.ui.kit.WpField(ends, "To, 2026-12-22", if (phone) Modifier.fillMaxWidth() else Modifier.width(200.dp), icon = null)
+        }
+        wordperch.ui.kit.WpField(words, "Genres or tags it shows, such as Mystery, Cozy", Modifier.fillMaxWidth(), icon = null)
+        val from = starts.text.toString().trim()
+        val to = ends.text.toString().trim().ifEmpty { from }
+        val ready = title.text.trim().length in 2..40 && isoDate.matches(from) && isoDate.matches(to) && homeWords(words.text.toString()).isNotEmpty()
+        WpButton("Add date", {
+            add(AdminHomeDateInput(title.text.toString().trim(), from, to, homeWords(words.text.toString())))
+            listOf(title, starts, ends, words).forEach { it.clearText() }
+        }, compact = true, enabled = enabled && ready, icon = WpIcons.plus)
+    }
 }

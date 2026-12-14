@@ -52,6 +52,8 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "invalid_reading_app" -> HttpStatusCode.UnprocessableEntity
     "reading_app_limit" -> HttpStatusCode.TooManyRequests
     "reading_app_not_found" -> HttpStatusCode.NotFound
+    "invalid_home_date", "invalid_home_change" -> HttpStatusCode.UnprocessableEntity
+    "home_date_not_found" -> HttpStatusCode.NotFound
     "invalid_agent_token" -> HttpStatusCode.UnprocessableEntity
     "agent_token_limit" -> HttpStatusCode.TooManyRequests
     "agent_token_not_found" -> HttpStatusCode.NotFound

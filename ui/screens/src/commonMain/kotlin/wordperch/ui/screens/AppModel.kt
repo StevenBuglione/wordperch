@@ -52,7 +52,9 @@ data class HomeRow(val id: String, val shown: Boolean = true) {
             "catchup" to "Catch up", "also" to "Also reading", "upnext" to "Up next", "recent" to "Recently added",
             // Curated from the reader's own library (#99); each shows only when the server has three books for it.
             "series" to "Next in your series", "authors" to "Unread from authors you finish", "short" to "Short reads for tonight",
-            "shelf" to "Back on your shelf", "season" to "Seasonal",
+            "shelf" to "Back on your shelf", "because" to "Because you read",
+            // The household edition's themed rows: holidays, seasons and the owner's dates, together.
+            "season" to "Seasonal and themed",
         )
         /** "upnext,-also,catchup": the saved order, hidden rows marked; rows added in later versions join at the end. */
         fun read(saved: String?): List<HomeRow> {

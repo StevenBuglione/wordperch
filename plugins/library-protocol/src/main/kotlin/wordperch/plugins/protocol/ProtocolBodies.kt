@@ -53,10 +53,10 @@ import wordperch.plugin.api.library.SeriesRef
     val id: String, val number: Double?, val volumeName: String?, val title: String?, val titleName: String?, val range: String?,
     val special: Boolean, val pages: Int, val pagesRead: Int, val lastReadAt: String?, val summary: String?, val writers: List<PersonBody>,
     val genres: List<String>, val ageRating: Int, val releaseDate: String?, val language: String?, val isbn: String?, val wordCount: Long,
-    val formats: List<String>, val createdAt: String?,
+    val formats: List<String>, val createdAt: String?, val tags: List<String> = emptyList(),
 ) {
     fun toListing() = BookListing(id, number, volumeName, title, titleName, range, special, pages, pagesRead, lastReadAt, summary,
-        writers.map(PersonBody::toPerson), genres, ageRating, releaseDate, language, isbn, wordCount, formats, createdAt)
+        writers.map(PersonBody::toPerson), genres, ageRating, releaseDate, language, isbn, wordCount, formats, createdAt, tags)
 }
 
 @Serializable internal class ProgressBody(

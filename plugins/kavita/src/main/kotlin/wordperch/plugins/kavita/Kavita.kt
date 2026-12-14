@@ -473,6 +473,8 @@ class KavitaFailure(reason: String) : LibraryFailure(reason)
     val summary: String? = null, val writers: List<KavitaPerson> = emptyList(), val genres: List<KavitaNamed> = emptyList(),
     val ageRating: Int = 0, val releaseDate: String? = null, val language: String? = null, val isbn: String? = null,
     val wordCount: Long = 0, val files: List<KavitaFileInfo> = emptyList(), val createdUtc: String? = null, val created: String? = null,
+    /** The book's tags, such as "Winter" or "Cozy", as the library's metadata gives them (#99). */
+    val tags: List<KavitaNamed> = emptyList(),
 )
 @Serializable data class KavitaFileInfo(val extension: String? = null)
 /** One book of a series: its chapter in Kavita, its number in the series when it has one, and its volume's name. */

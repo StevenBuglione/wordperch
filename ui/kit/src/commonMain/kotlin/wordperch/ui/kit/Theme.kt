@@ -50,6 +50,13 @@ class WpColors(t: ColorTokens, page: Color? = null, private val ink: Color? = nu
     val scrim = Color(t.scrim).let { if (solid) it.copy(alpha = maxOf(it.alpha, 0.92f)) else it }
     val shadow = Color(t.shadow)
     val focusRing = Color(t.focusRing)
+    private val accents = mapOf(
+        "ember" to t.accentEmber, "amber" to t.accentAmber, "pine" to t.accentPine, "frost" to t.accentFrost,
+        "rose" to t.accentRose, "bloom" to t.accentBloom, "tide" to t.accentTide, "ink" to t.accentInk,
+    ).mapValues { Color(it.value) }
+
+    /** A Home theme's accent (#99) by its token name, such as "ember"; null for a name the tokens don't have. */
+    fun accent(name: String?): Color? = name?.let(accents::get)
 
     // Text and tracks laid over a book's artwork, where the prototype lifts the greys a step.
     val textOnArt: Color get() = if (primary.luminance() > 0.5f) Color(0xFFE5E5EA) else text2

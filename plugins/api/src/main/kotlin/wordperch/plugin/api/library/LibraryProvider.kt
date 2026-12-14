@@ -228,6 +228,8 @@ data class BookListing(
     /** One extension per file, such as `.epub`; an empty string for a file whose type the library doesn't know. */
     val formats: List<String>,
     val createdAt: String?,
+    /** The book's tags from the library's metadata, such as "Winter" or "Cozy"; empty when it has none. */
+    val tags: List<String> = emptyList(),
 )
 
 data class Cover(val type: String, val bytes: ByteArray) {

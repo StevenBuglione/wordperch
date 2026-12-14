@@ -1,62 +1,70 @@
 package wordperch.server.library
 
 import java.time.LocalDate
-import java.time.MonthDay
 
 /**
- * Home's curated rows (#99, phase 1): plain rules over one reader's own library and history, with no AI.
+ * Home's curated rows for one reader (#99): plain rules over their own library and history, and the household
+ * edition's themed rows narrowed to what they may open and haven't read.
  *
  * - Each row needs [MIN_BOOKS] books or it's left out, holds at most [MAX_BOOKS], and a book appears in one row only.
- * - There are at most five: Next in your series, Unread from authors you finish, Short reads for tonight, Back on
- *   your shelf, and a seasonal row when the library's own genres match the season. Nothing is invented.
+ * - At most [MAX_ROWS]: Next in your series, Unread from authors you finish, Short reads for tonight, Back on your
+ *   shelf, Because you read, and the edition's themed rows. When there are more, a pinned or leading theme and the
+ *   reader's own shelf come first.
  * - The choice and order hold for the whole day, from the reader and the date: Home doesn't shuffle on every open.
+ * - A themed row puts the books nearest the reader's taste first: the genres of the books they finished.
  */
 internal object HomeShelves {
     const val MIN_BOOKS = 3
     const val MAX_BOOKS = 12
+    const val MAX_ROWS = 5
     /** A short read takes under this long at the reader's Reading speed. */
     const val SHORT_MINUTES = 120
     /** A started book untouched this long is back on the shelf. */
     const val STALE_SECONDS = 183L * 24 * 3600
     const val DEFAULT_WPM = 250
 
-    /** A book the reader may open, as the rules see it. */
+    /** A book the reader may open, as the rules see it. [genres] holds the library's genres and tags. */
     data class Book(
         val id: String, val series: String, val seriesBooks: Int, val position: Int, val words: Long,
-        val writers: List<String>, val genres: List<String> = emptyList(),
+        val writers: List<String>, val genres: List<String> = emptyList(), val title: String = id,
     )
 
     /**
      * What the reader has done: [finished] and [started] books, [touched] each started book's last reading in epoch
      * seconds, and [taken] books Home already shows elsewhere (the hero, Also reading, Up next) or that they hid.
+     * [lastFinished] is the book they finished most recently, for Because you read.
      */
     data class History(
         val finished: Set<String>, val started: Set<String>, val touched: Map<String, Long>, val taken: Set<String>,
+        val lastFinished: String? = null,
     )
 
-    data class Row(val id: String, val title: String, val books: List<String>)
+    /** A themed row of the household edition: its theme and the books it offers, in the edition's order. */
+    data class Theme(
+        val theme: String, val title: String, val why: String, val accent: String, val books: List<String>,
+        val lead: Boolean = false, val pinned: Boolean = false,
+    )
 
-    /** A season: its window in the year, the genre words that match it, and its row's title. */
-    data class Season(val from: MonthDay, val to: MonthDay, val words: List<String>, val title: String) {
-        fun covers(day: LocalDate): Boolean {
-            val d = MonthDay.from(day)
-            return if (from <= to) d in from..to else d >= from || d <= to
-        }
-    }
-
-    /** In order of preference: a holiday row wins over the winter one in December. US holidays and seasons. */
-    val seasons = listOf(
-        Season(MonthDay.of(10, 1), MonthDay.of(10, 31), listOf("halloween", "horror", "ghost", "gothic", "spooky", "supernatural", "paranormal"), "For October nights"),
-        Season(MonthDay.of(11, 20), MonthDay.of(12, 31), listOf("christmas", "holiday", "hanukkah", "festive"), "Holiday reads"),
-        Season(MonthDay.of(12, 1), MonthDay.of(2, 29), listOf("winter", "snow", "arctic", "polar"), "For winter evenings"),
-        Season(MonthDay.of(6, 1), MonthDay.of(8, 31), listOf("summer", "beach", "seaside"), "Summer reads"),
+    /** One row. Themed rows all have the id `season`, so Settings turns them off together; [theme] tells them apart. */
+    data class Row(
+        val id: String, val title: String, val books: List<String>, val why: String? = null,
+        val theme: String? = null, val accent: String? = null, val lead: Boolean = false,
     )
 
     /** A well-mixed sort key, so each day's order is unrelated to the last. */
-    private fun key(text: String): Long =
+    internal fun key(text: String): Long =
         java.nio.ByteBuffer.wrap(java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray())).long
 
-    fun curate(reader: String, day: LocalDate, now: Long, wpm: Int, books: List<Book>, history: History): List<Row> {
+    /** The themed rows from the calendar alone over [books]: what Home shows when the server has no edition. */
+    fun calendarThemes(day: LocalDate, books: List<Book>): List<Theme> = HomeCalendar.active(day, emptyList()).mapNotNull { a ->
+        val ids = books.filter { HomeCalendar.matches(a.words, a.tag, it.genres) }.map { it.id }
+        if (ids.size < MIN_BOOKS) null else Theme(a.id, a.title, a.why, a.accent, ids.sortedBy { key("$day|$it") }, a.lead)
+    }
+
+    fun curate(
+        reader: String, day: LocalDate, now: Long, wpm: Int, books: List<Book>, history: History,
+        themes: List<Theme> = calendarThemes(day, books),
+    ): List<Row> {
         val speed = wpm.takeIf { it in 60..2400 } ?: DEFAULT_WPM
         val byId = books.associateBy { it.id }
         val bySeries = books.filter { it.seriesBooks > 1 }.groupBy { it.series }.mapValues { (_, b) -> b.sortedBy { it.position } }
@@ -69,35 +77,60 @@ internal object HomeShelves {
             val series = bySeries[b.series] ?: return true
             return series.none { it.id in history.finished || it.id in history.started } && series.first().id == b.id
         }
-        fun row(id: String, title: String, picks: List<String>): Row? {
-            val chosen = picks.filter { it !in used }.take(MAX_BOOKS)
-            if (chosen.size < MIN_BOOKS) return null
-            used += chosen
-            return Row(id, title, chosen)
-        }
+        fun take(picks: List<String>): List<String>? =
+            picks.filter { it !in used }.take(MAX_BOOKS).takeIf { it.size >= MIN_BOOKS }?.also { used += it }
 
-        // Back on your shelf goes first: the books are the reader's own, and they leave Continue reading for it.
+        // The reader's taste: how many of the books they finished carry each genre.
+        val taste = books.filter { it.id in history.finished }.flatMap { b -> b.genres.map { it.lowercase() }.distinct() }
+            .groupingBy { it }.eachCount()
+        fun affinity(b: Book) = b.genres.sumOf { taste[it.lowercase()] ?: 0 }
+
         val stale = history.started.filter { it !in history.finished && it in byId && now - (history.touched[it] ?: now) >= STALE_SECONDS }
             .sortedByDescending { history.touched[it] ?: 0L }
-        val shelf = row("shelf", "Back on your shelf", stale)
-
-        val next = daily(bySeries.values.mapNotNull { series ->
-            val last = series.indexOfLast { it.id in history.finished }.takeIf { it >= 0 } ?: return@mapNotNull null
-            series.drop(last + 1).firstOrNull { it.id !in history.finished }?.takeIf(::untouched)?.id
-        })
-        val nextRow = row("series", "Next in your series", next)
-
-        val favourites = books.filter { it.id in history.finished }.flatMap { it.writers }.toSet()
-        val authorsRow = row("authors", "Unread from authors you finish",
-            daily(books.filter { b -> untouched(b) && opening(b) && b.writers.any { it in favourites } }.map { it.id }))
-
-        val shortRow = row("short", "Short reads for tonight",
-            daily(books.filter { b -> untouched(b) && opening(b) && b.words > 0 && b.words / speed < SHORT_MINUTES }.map { it.id }))
-
-        val season = seasons.filter { it.covers(day) }.firstNotNullOfOrNull { s ->
-            val matches = books.filter { b -> untouched(b) && opening(b) && b.genres.any { g -> s.words.any { w -> w in g.lowercase() } } }
-            if (matches.size - matches.count { it.id in used } < MIN_BOOKS) null else row("season", s.title, daily(matches.map { it.id }))
+        val shelf = { take(stale)?.let { Row("shelf", "Back on your shelf", it, "Started, then left for six months or more") } }
+        fun themed(t: Theme): () -> Row? = {
+            val picks = t.books.mapNotNull(byId::get).filter { untouched(it) && opening(it) }
+            val ranked = picks.withIndex().sortedWith(compareByDescending<IndexedValue<Book>> { affinity(it.value) }.thenBy { it.index })
+                .map { it.value.id }
+            take(ranked)?.let { Row("season", t.title, it, t.why, t.theme, t.accent, t.lead || t.pinned) }
         }
-        return listOfNotNull(nextRow, authorsRow, shortRow, shelf, season)
+        val series = {
+            val next = daily(bySeries.values.mapNotNull { s ->
+                val last = s.indexOfLast { it.id in history.finished }.takeIf { it >= 0 } ?: return@mapNotNull null
+                s.drop(last + 1).firstOrNull { it.id !in history.finished }?.takeIf(::untouched)?.id
+            })
+            take(next)?.let { Row("series", "Next in your series", it, "What comes next in series you're reading") }
+        }
+        val authors = {
+            val favourites = books.filter { it.id in history.finished }.flatMap { it.writers }.toSet()
+            take(daily(books.filter { b -> untouched(b) && opening(b) && b.writers.any { it in favourites } }.map { it.id }))
+                ?.let { Row("authors", "Unread from authors you finish", it, "By writers whose books you've finished") }
+        }
+        val because = {
+            history.lastFinished?.let(byId::get)?.takeIf { it.genres.isNotEmpty() }?.let { seed ->
+                val labels = seed.genres.map { it.lowercase() }.toSet()
+                val near = books.filter { b -> b.series != seed.series && b.writers.none { it in seed.writers } && untouched(b) && opening(b) }
+                    .map { it to it.genres.count { g -> g.lowercase() in labels } }.filter { it.second > 0 }
+                    .sortedWith(compareByDescending<Pair<Book, Int>> { it.second }.thenBy { key("$reader|$day|${it.first.id}") })
+                    .map { it.first.id }
+                take(near)?.let { Row("because", "Because you read ${seed.title}", it, "${seed.genres.first()}, like the last book you finished") }
+            }
+        }
+        val short = {
+            take(daily(books.filter { b -> untouched(b) && opening(b) && b.words > 0 && b.words / speed < SHORT_MINUTES }.map { it.id }))
+                ?.let { Row("short", "Short reads for tonight", it, "Under two hours at your reading speed") }
+        }
+        // In order of claim: when there are more rows than room, or two rows want one book, the earlier one wins.
+        val first = themes.filter { it.pinned || it.lead }
+        val claims: List<Pair<String, () -> Row?>> = first.map { "theme:${it.theme}" to themed(it) } +
+            listOf("shelf" to shelf, "series" to series, "authors" to authors, "because" to because) +
+            themes.filter { it !in first }.map { "theme:${it.theme}" to themed(it) } + listOf("short" to short)
+        val rows = HashMap<String, Row>()
+        for ((name, claim) in claims) {
+            if (rows.size >= MAX_ROWS) break
+            claim()?.let { rows[name] = it }
+        }
+        // Shown in a fixed order: the reader's own rows, then the themes as the edition ordered them.
+        return listOf("series", "authors", "short", "shelf", "because").mapNotNull { rows[it] } + themes.mapNotNull { rows["theme:${it.theme}"] }
     }
 }

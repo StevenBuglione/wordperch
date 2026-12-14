@@ -246,6 +246,8 @@ private fun run(args: Array<String>) {
     val accounts = wordperch.server.providers.AccountRoutes.fromEnvironment(env,
         wordperch.server.vault.CredentialVault(store, { setup.active?.vaultKey }))
     setup.accounts = accounts
+    // Home's editions may use the household's pinned local model, only when the owner turns it on (#99).
+    setup.homeModel = localProvider?.ollama?.let { o -> wordperch.server.library.HomeModel { s, u, f, p -> o.homeDraft(s, u, f, p) } }
     // Agent images are checked once a day and updated only while idle, or only on request (#154).
     val agentImages = wordperch.server.providers.AgentImages.system(env, state)
     try {
@@ -453,6 +455,7 @@ internal fun Application.wordperch(
             studyRoutes(ctx)
             catalogRoutes(ctx)
             metadataRoutes(ctx)
+            homeRoutes(ctx)
             readingRoutes(ctx)
             pluginRoutes(ctx)
             vaultRoutes(ctx)

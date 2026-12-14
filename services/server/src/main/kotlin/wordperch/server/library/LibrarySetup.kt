@@ -34,7 +34,15 @@ internal class LibrarySetup(
     @Volatile var active: Library? = null
         private set(value) {
             value?.accounts = accounts
+            value?.homeModel = homeModel
             field = value
+        }
+
+    /** The household's pinned local model for Home's editions (#99), when the server has one. */
+    @Volatile var homeModel: HomeModel? = null
+        set(value) {
+            field = value
+            active?.homeModel = value
         }
 
     /** The reader-account routes every library made here runs on (#191). */

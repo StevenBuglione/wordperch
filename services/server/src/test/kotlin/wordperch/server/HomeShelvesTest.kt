@@ -76,9 +76,69 @@ class HomeShelvesTest {
         assertNull(curate(day = LocalDate.of(2026, 4, 2)).firstOrNull { it.id == "season" })
         // In December without matching genres, no row.
         assertNull(curate(books = library.map { it.copy(genres = emptyList()) }).firstOrNull { it.id == "season" })
-        // Enough holiday books take the holiday row.
+        // Enough holiday books add the holiday row, which leads from December 15.
         val festive = library + listOf(Book("h2", "h2", 1, 1, 80_000, listOf("F"), listOf("Holiday")), Book("h3", "h3", 1, 1, 80_000, listOf("F"), listOf("Christmas romance")))
-        assertEquals("Holiday reads", curate(books = festive).single { it.id == "season" }.title)
+        val holiday = curate(books = festive).single { it.theme == "holiday" }
+        assertEquals("Holiday reads", holiday.title)
+        assertEquals("Christmas is on December 25", holiday.why)
+        assertFalse(holiday.lead)
+        assertTrue(curate(day = LocalDate.of(2026, 12, 15), books = festive).single { it.theme == "holiday" }.lead)
+    }
+
+    private fun theme(id: String, books: List<String>, lead: Boolean = false, pinned: Boolean = false) =
+        HomeShelves.Theme(id, "Row $id", "Because of $id", "ink", books, lead, pinned)
+
+    @Test fun anEditionsThemesKeepOnlyBooksTheReaderMayOpenAndHasntRead() {
+        // The edition offers books from every library; this reader's library lacks z1 and z2, and finished d1.
+        val rows = curate(day = LocalDate.of(2026, 4, 2)).let {
+            HomeShelves.curate("reader-1", LocalDate.of(2026, 4, 2), now, 250, library, history,
+                listOf(theme("club", listOf("z1", "z2", "d1", "w1", "w2"))))
+        }
+        assertNull(rows.firstOrNull { it.theme == "club" }, "two books left isn't a row")
+        val club = HomeShelves.curate("reader-1", LocalDate.of(2026, 4, 2), now, 250, library, history,
+            listOf(theme("club", listOf("z1", "d1", "w1", "w2", "w3")))).single { it.theme == "club" }
+        assertEquals(listOf("w1", "w2", "w3"), club.books)
+        assertEquals("season", club.id)
+        assertEquals("Because of club", club.why)
+    }
+
+    @Test fun themedRowsPutTheReadersTasteFirst() {
+        val books = library + listOf(
+            Book("g1", "g1", 1, 1, 80_000, listOf("R"), listOf("Mystery")), Book("g2", "g2", 1, 1, 80_000, listOf("G"), listOf("Mystery")),
+            Book("k1", "k1", 1, 1, 80_000, listOf("Q"), listOf("Romance")), Book("k2", "k2", 1, 1, 80_000, listOf("K"), listOf("Romance")),
+            Book("k3", "k3", 1, 1, 80_000, listOf("K"), listOf("Romance")), Book("k4", "k4", 1, 1, 80_000, listOf("K"), listOf("Romance")),
+        )
+        val themes = listOf(theme("t", listOf("k2", "k3", "k4", "k1")))
+        // A reader who finished a romance (by another writer, so Unread from authors doesn't take these) sees the
+        // romances in the edition's order.
+        val romantic = history.copy(finished = history.finished + "k1")
+        assertEquals(listOf("k2", "k3"), HomeShelves.curate("r", day, now, 250, books, romantic, themes).firstOrNull { it.theme == "t" }?.books?.take(2))
+        // One who finished mysteries sees mysteries first.
+        val mysteries = history.copy(finished = history.finished + "g1")
+        val mixed = listOf(theme("t", listOf("k1", "k2", "g2")))
+        assertEquals("g2", HomeShelves.curate("r", day, now, 250, books, mysteries, mixed).single { it.theme == "t" }.books.first())
+    }
+
+    @Test fun becauseYouReadFollowsTheLastFinishedBook() {
+        val books = library + listOf(Book("seed", "seed", 1, 1, 80_000, listOf("S"), listOf("Mystery", "Thriller"), "The Glass Key"),
+            Book("t1", "t1", 1, 1, 80_000, listOf("T"), listOf("Mystery", "Thriller")), Book("t2", "t2", 1, 1, 80_000, listOf("T2"), listOf("Mystery")),
+            Book("t3", "t3", 1, 1, 80_000, listOf("T3"), listOf("Thriller")), Book("t4", "t4", 1, 1, 80_000, listOf("S"), listOf("Mystery")))
+        val h = history.copy(finished = history.finished + "seed", lastFinished = "seed")
+        val because = HomeShelves.curate("r", LocalDate.of(2026, 4, 2), now, 250, books, h).single { it.id == "because" }
+        assertEquals("Because you read The Glass Key", because.title)
+        assertEquals("t1", because.books.first(), "the closest match first")
+        assertEquals(setOf("t1", "t2", "t3"), because.books.toSet(), "not the same writer's book")
+    }
+
+    @Test fun aPinnedOrLeadingThemeHasRoomBeforeTheReadersOwnRows() {
+        val many = library + (1..6).map { Book("p$it", "p$it", 1, 1, 80_000, listOf("P"), listOf("Poetry")) }
+        val themes = listOf(theme("late", listOf("p1", "p2", "p3")), theme("pinned", listOf("p4", "p5", "p6"), pinned = true))
+        val rows = HomeShelves.curate("reader-1", day, now, 250, many, history, themes)
+        assertEquals(HomeShelves.MAX_ROWS, rows.size)
+        assertTrue(rows.any { it.theme == "pinned" && it.lead }, "the pinned theme has room")
+        // Then the reader's shelf, series and authors, an ordinary theme, and short reads only if room is left.
+        assertEquals(listOf("series", "authors", "shelf", "season", "season"), rows.map { it.id })
+        assertEquals(listOf("late", "pinned"), rows.mapNotNull { it.theme }, "themes in the edition's order")
     }
 
     @Test fun atMostFiveRowsAndEachBookOnce() {

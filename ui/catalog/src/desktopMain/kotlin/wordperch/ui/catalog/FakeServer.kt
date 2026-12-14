@@ -110,6 +110,8 @@ class FakeServer(
      * a winter row from the library's genres, and books started long ago, which leave Also reading for their row.
      */
     private val curatedHome: Boolean = false,
+    /** An "admin-home" scene (#99): the owner's Home controls, which keep the changes the scene makes. */
+    private val homeAdmin: Boolean = false,
     /** An "oidc-…" scene: the server offers sign-in with a household identity provider, and the owner's reader permissions. */
     private val oidcFixture: Boolean = false,
     /** A "limits-…" scene: the owner has turned off Intelligence, downloads and uploads for this reader and their TV. */
@@ -287,12 +289,19 @@ class FakeServer(
             val shelved = if (curatedHome && q.isEmpty()) setOf("2084", "3062", "3174") else emptySet()
             put("reading", JsonArray(fixture.books.filter { it.id != current.id && it.progress in 1..99 && it.id !in shelved }.map { book(it, tv) }))
             if (curatedHome && q.isEmpty()) put("shelves", buildJsonArray {
+                // The household edition's holiday row leads today, right after Continue reading.
                 for ((id, title, books) in listOf(
                     Triple("series", "Next in your series", listOf("2433", "6083", "1922")),
-                    Triple("season", "For winter evenings", listOf("3839", "2011", "106")),
+                    Triple("season", "Holiday reads", listOf("3839", "2011", "106")),
                     Triple("shelf", "Back on your shelf", listOf("2084", "3062", "3174")),
                 )) add(buildJsonObject {
                     put("id", id); put("title", title)
+                    put("why", when (id) {
+                        "series" -> "What comes next in series you're reading"
+                        "season" -> "Christmas is on December 25"
+                        else -> "Started, then left for six months or more"
+                    })
+                    if (id == "season") { put("theme", "holiday"); put("accent", "pine"); put("lead", true) }
                     put("books", JsonArray(books.map { book(fixture.book(it), tv) }))
                 })
             })
@@ -307,6 +316,63 @@ class FakeServer(
                 }
             })
         }
+    }
+
+    // The owner's Home controls (#99), as a server keeps them between the scene's requests.
+    private var homeAi = false
+    private var homeFrozen: String? = null
+    private var homePinned: String? = null
+    private val homeOff = mutableSetOf<String>()
+    private val homeDates = mutableListOf<JsonObject>()
+    private val homeThemes = listOf(
+        listOf("halloween", "For October nights", "Oct 1 – Oct 31"), listOf("thanksgiving", "Cozy reads for Thanksgiving", "Nov 1 – Nov 26"),
+        listOf("holiday", "Holiday reads", "Nov 27 – Dec 26"), listOf("new-year", "A fresh start", "Dec 27 – Jan 10"),
+        listOf("valentines", "Love stories", "Feb 1 – Feb 14"), listOf("school", "Back to school", "Aug 15 – Sep 15"),
+        listOf("winter", "For winter evenings", "Dec 1 – Feb 28"), listOf("spring", "Spring reads", "Mar 1 – May 31"),
+        listOf("summer", "Summer reads", "Jun 1 – Aug 31"), listOf("autumn", "Autumn reads", "Sep 1 – Nov 30"),
+    )
+
+    private fun homeAdminAnswer(path: String, method: String, body: String): String {
+        val input = runCatching { json.parseToJsonElement(body) as JsonObject }.getOrNull()
+        fun text(key: String) = (input?.get(key) as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
+        fun flag(key: String) = (input?.get(key) as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull()
+        when {
+            method == "PUT" -> {
+                flag("ai")?.let { homeAi = it }
+                flag("frozen")?.let { homeFrozen = if (it) "2026-12-14" else null }
+                text("turnOff")?.let { homeOff += it; if (homePinned == it) homePinned = null }
+                text("turnOn")?.let { homeOff -= it }
+                text("pin")?.let { homePinned = it.ifEmpty { null }; homeOff -= it }
+            }
+            method == "POST" -> homeDates += buildJsonObject {
+                put("id", "date-0000000${homeDates.size + 1}"); put("title", text("title") ?: ""); put("starts", text("starts") ?: "")
+                put("ends", text("ends") ?: ""); put("words", input?.get("words") ?: JsonArray(emptyList())); put("off", false)
+            }
+            method == "DELETE" -> homeDates.removeAll { (it["id"] as kotlinx.serialization.json.JsonPrimitive).content == path.substringAfterLast('/') }
+        }
+        fun row(theme: String, title: String, why: String, accent: String, books: Int, sample: List<String>, lead: Boolean) = buildJsonObject {
+            put("theme", theme); put("title", title); put("why", if (theme == homePinned) "Pinned by your server's owner" else why); put("accent", accent)
+            put("books", books); put("sample", JsonArray(sample.map { kotlinx.serialization.json.JsonPrimitive(fixture.book(it).title) }))
+            put("lead", lead && theme != homePinned); put("pinned", theme == homePinned)
+        }
+        fun edition(day: String, leads: Boolean, model: Boolean) = buildJsonObject {
+            put("day", day); put("source", if (model) "model" else "rules")
+            val rows = listOf(
+                Triple("school", row("school", "Back to school", "It's back-to-school season", "ink", 5, listOf("196", "75", "3174"), false), false),
+                Triple("holiday", row("holiday", if (model) "Stories for the longest nights" else "Holiday reads", "Christmas is on December 25", "pine", 14, listOf("3839", "2011", "106"), leads), true),
+                Triple("winter", row("winter", "For winter evenings", "It's winter", "frost", 9, listOf("1922", "2433", "6083"), false), true),
+            ).filter { (id, _, inSeason) -> id !in homeOff && (inSeason || id == homePinned) }.sortedBy { it.first != homePinned }.map { it.second }
+            put("rows", JsonArray(rows))
+        }
+        return buildJsonObject {
+            put("ai", homeAi); put("aiAvailable", true); homeFrozen?.let { put("frozen", it) }; homePinned?.let { put("pinned", it) }
+            put("themes", JsonArray(homeThemes.map { (id, title, window) -> buildJsonObject {
+                put("id", id); put("title", title); put("window", window); put("showing", id in setOf("holiday", "winter")); put("off", id in homeOff)
+            } }))
+            put("dates", JsonArray(homeDates))
+            put("today", edition("2026-12-14", false, false))
+            put("tomorrow", if (homeFrozen != null) edition("2026-12-14", false, false) else edition("2026-12-15", true, homeAi))
+        }.toString()
     }
 
     private fun search(tv: Boolean, query: String): JsonObject {
@@ -507,13 +573,14 @@ class FakeServer(
             containersFixture != null && path.endsWith("/admin/local-provider/grants") -> ok("[]")
             containersFixture != null && path.endsWith("/admin/metadata/jobs") -> ok("""{"jobs":[],"running":0,"queued":0,"failed":0}""")
             containersFixture != null && path.endsWith("/reader/local-provider") -> ok("""{"enabled":false,"ready":false}""")
+            homeAdmin && path.contains("/admin/home") -> ok(homeAdminAnswer(path, request.method.value, request.body.toByteArray().decodeToString()))
             offlineFixture == "admin-offline-copies" && path.endsWith("/admin/overview") -> ok("""{"version":"dev","uptimeSeconds":86400,"kavitaOrigin":"http://kavita:5000","books":${fixture.books.size},"readers":2,"devices":1}""")
             offlineFixture == "admin-offline-copies" && path.endsWith("/admin/settings") ->
                 ok("""{"signInCovers":true,"name":"Home Library","offlineCacheGb":5,"offlineCacheUsed":1840000000}""")
             path.endsWith("/setup/status") -> ok("""{"state":"owner_exists"}""")
             path.endsWith("/auth/methods") -> ok(if (oidcFixture) """{"kavita":true,"oidc":{"name":"Household ID"}}""" else """{"kavita":true}""")
             oidcFixture && path.endsWith("/me/sign-in") -> ok("""{"kavita":true,"oidc":{"name":"Household ID"},"linked":null}""")
-            (oidcFixture || containersFixture != null || usageFixture == "admin" || pluginsFixture) && path.endsWith("/admin/overview") -> ok("""{"version":"dev","uptimeSeconds":86400,"kavitaOrigin":"http://kavita:5000","books":${fixture.books.size},"readers":2,"devices":1}""")
+            (oidcFixture || containersFixture != null || usageFixture == "admin" || pluginsFixture || homeAdmin) && path.endsWith("/admin/overview") -> ok("""{"version":"dev","uptimeSeconds":86400,"kavitaOrigin":"http://kavita:5000","books":${fixture.books.size},"readers":2,"devices":1}""")
             (oidcFixture || usageFixture == "admin") && path.endsWith("/admin/readers") -> ok("""{"readers":[
                 {"id":"7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11","name":"${fixture.reader}","active":true,"signedIn":true,"devices":[{"id":"d1","name":"Living room TV","expiresAt":2000000000}],"oidcLinked":true},
                 {"id":"3b8e2a10-5c4d-4e6f-8a9b-0c1d2e3f4a5b","name":"Sam","active":true,"signedIn":false,"devices":[],"oidcLinked":false}]}""")

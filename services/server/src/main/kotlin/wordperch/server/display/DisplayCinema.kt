@@ -97,9 +97,16 @@ internal data class DisplayCinemaHome(
     val libraryOffline: Boolean = false,
 )
 
-/** A curated Home row: [id] is "series", "authors", "short", "shelf" or "season". */
+/**
+ * A curated Home row: [id] is "series", "authors", "short", "shelf", "because" or "season". [why] is its "Why this row"
+ * line. Themed rows all have the id "season", told apart by [theme]; [accent] is a design token's theme accent, and a
+ * [lead] row shows right after Continue reading.
+ */
 @Serializable
-internal data class DisplayCinemaShelf(val id: String, val title: String, val books: List<DisplayCinemaBook>)
+internal data class DisplayCinemaShelf(
+    val id: String, val title: String, val why: String? = null, val theme: String? = null, val accent: String? = null,
+    val lead: Boolean = false, val books: List<DisplayCinemaBook>,
+)
 
 @Serializable
 internal data class DisplayPassage(val text: String, val chapter: Int? = null)

@@ -289,6 +289,8 @@ private val shots = listOf(
     Shot("home-curated"),
     Shot("home-curated-off") { it.arrangeHome(it.homeRows.map { r -> if (r.id == "season") r.copy(shown = false) else r }) },
     Shot("home-curated-settings") { it.tour = "settings:Reading" },
+    // The owner's Home controls (#99): previews, a theme turned off, one pinned, the layout frozen, and a date added.
+    Shot("admin-home") { it.reset(wordperch.ui.screens.Route.Admin("home")) },
     // Reading speed, behind every time estimate (#181).
     Shot("settings-reading") { it.tour = "settings:Reading" },
     Shot("sign-in", signedIn = false),
@@ -579,7 +581,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
     override val canExport get() = preview == "book-details"
     override fun openUrl(url: String) = Unit
     override val canBrowserSignIn get() = preview.startsWith("oidc-")
-    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite", "admin-offline-copies") || preview.startsWith("admin-containers-") || preview == "usage-admin" || preview == "plugins-registry"
+    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite", "admin-offline-copies") || preview.startsWith("admin-containers-") || preview == "usage-admin" || preview == "plugins-registry" || preview == "admin-home"
     override fun client(server: String, cookies: StoredCookies) = WordPerchClient(server, cookies, this.server.client())
 }
 
@@ -658,6 +660,7 @@ fun main(args: Array<String>) {
         inboxFixture = when (shot.key) { "inbox-loading" -> "hold"; "inbox-failed" -> "down"; "inbox-empty" -> "empty"; else -> null },
         oidcFixture = shot.key.startsWith("oidc-"),
         curatedHome = shot.key.startsWith("home-curated"),
+        homeAdmin = shot.key == "admin-home",
         limitsFixture = shot.key.startsWith("limits-"),
         containersFixture = shot.key.takeIf { it.startsWith("admin-containers-") }?.removePrefix("admin-containers-"),
         usageFixture = shot.key.takeIf { it.startsWith("usage-") }?.removePrefix("usage-"),
@@ -1950,7 +1953,12 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 "home-curated" -> {
                     reach("Next in your series")
                     check(present("Leviathan Wakes") && present("Children of Ruin")) { "$name: the series row should hold its books" }
-                    reach("For winter evenings")
+                    check(present("What comes next in series you're reading")) { "$name: each row says why it's there" }
+                    reach("Holiday reads")
+                    check(present("Christmas is on December 25")) { "$name: the themed row says why it's there" }
+                    // A leading themed row comes right after Continue reading, before the reader's other rows.
+                    fun top(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().fetchSemanticsNode().positionInRoot.y
+                    check(top("Holiday reads") < top("Next in your series")) { "$name: the leading row should come before Next in your series" }
                     reach("Back on your shelf")
                     check(!present("Also reading")) { "$name: books back on the shelf leave Also reading" }
                     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name-rows.png"))
@@ -1969,12 +1977,37 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 }
                 "home-curated-off" -> {
                     reach("Next in your series")
-                    check(!present("For winter evenings")) { "$name: a row turned off in Settings stays off Home" }
+                    check(!present("Holiday reads")) { "$name: a row turned off in Settings stays off Home" }
                 }
-                "home-curated-settings" -> for (label in listOf("Next in your series", "Unread from authors you finish", "Short reads for tonight", "Back on your shelf", "Seasonal")) {
+                "home-curated-settings" -> for (label in listOf("Next in your series", "Unread from authors you finish", "Short reads for tonight", "Back on your shelf", "Because you read", "Seasonal and themed")) {
                     check(present(label)) { "$name: Settings should list the $label row" }
                 }
             }
+        }
+        // #99: the owner's Home controls: tomorrow's preview, a theme turned off, one pinned, and the layout frozen.
+        if (shot.key == "admin-home") {
+            fun present(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label) or androidx.compose.ui.test.hasContentDescription(label))
+                .fetchSemanticsNodes().isNotEmpty()
+            fun settle() { repeat(6) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(250); waitForIdle() } }
+            fun press(label: String) {
+                val node = onAllNodes(androidx.compose.ui.test.hasContentDescription(label)).onFirst()
+                runCatching { node.performScrollTo() }
+                node.performClick()
+                settle()
+            }
+            settle()
+            for (label in listOf("Write row titles with your server's model", "Freeze today's layout", "Preview", "Holidays and seasons", "Your dates"))
+                check(present(label)) { "$name: the Home page should show $label" }
+            check(present("Holiday reads") && present("Leads Home")) { "$name: tomorrow's preview should show the holiday row leading" }
+            check(present("It's winter")) { "$name: tomorrow's preview should show the winter row" }
+            press("Show For winter evenings")
+            check(!present("It's winter")) { "$name: a theme turned off should leave the preview" }
+            press("Pin Back to school")
+            check(present("Pinned") && present("Pinned by your server's owner")) { "$name: a pinned theme should show, marked pinned" }
+            press("Freeze today's layout")
+            fun shows(part: String) = onAllNodes(androidx.compose.ui.test.hasText(part, substring = true)).fetchSemanticsNodes().isNotEmpty()
+            check(shows("· Frozen") && shows("Home keeps the themed rows of")) { "$name: freezing should keep today's rows" }
+            ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name-changed.png"))
         }
         // #102: a swipe from the leading edge goes back one step, the same step as Back. Fails on the code before it.
         if (shot.key in setOf("swipe-book", "swipe-reader", "swipe-settings")) {

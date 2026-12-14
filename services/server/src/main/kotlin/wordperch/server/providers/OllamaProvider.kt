@@ -150,6 +150,20 @@ internal class OllamaProvider(private val origin: URI, val model: String, val di
         }
     }
 
+    /**
+     * One structured answer for Home's edition (#99): library metadata in, never a book's text. It waits up to a minute
+     * behind a reader's request, since it runs in the background.
+     */
+    internal suspend fun homeDraft(system: String, user: String, format: JsonObject, predict: Int): String {
+        if (withTimeoutOrNull(60_000) { admission.acquire() } == null) throw ProviderFailure(ProviderProblem.UNAVAILABLE, BUSY)
+        try {
+            ensureReady()
+            return chat(system, user, format, options(predict, 4096), 32 * 1024).message.content
+        } finally {
+            admission.release()
+        }
+    }
+
     private suspend fun ensureReady() {
         when (reach()) {
             Reach.READY -> Unit

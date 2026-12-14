@@ -241,8 +241,8 @@ internal class Catalog(
         }
         val insert = db.prepareStatement("""
             INSERT INTO catalog_book(connection_id, upstream_series, upstream_chapter, book_id, position, number, title, sort_title,
-                summary, genres, release_year, language, isbn, word_count, pages, age_rating, readable, added_at, copy_id)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                summary, genres, release_year, language, isbn, word_count, pages, age_rating, readable, added_at, copy_id, tags)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         """)
         val writer = db.prepareStatement("INSERT OR IGNORE INTO catalog_writer VALUES(?,?,?,?,?,?)")
         val progress = db.prepareStatement("""
@@ -273,6 +273,8 @@ internal class Catalog(
             insert.setInt(17, if (c.formats.isEmpty() || c.formats.any { it.equals(".epub", ignoreCase = true) || it.equals(".pdf", ignoreCase = true) }) 1 else 0)
             insert.setString(18, c.createdAt ?: series.createdAt)
             insert.setString(19, ids.getValue(chapter).id)
+            insert.setString(20, json.encodeToString(ListSerializer(String.serializer()),
+                c.tags.mapNotNull { genreName(it) }.distinctBy { it.lowercase() }.take(12)))
             insert.addBatch()
             // A name with no letters is a tagging slip, such as an ISBN in the writer field.
             c.writers.mapNotNull { p -> p.name?.trim()?.takeIf { n -> n.any(Char::isLetter) }?.let { upstreamId(p.id) to it } }.distinctBy { it.first }
@@ -334,7 +336,7 @@ internal class Catalog(
         b.isbn, b.word_count, b.pages, b.readable, b.added_at, s.name, s.book_count, s.library_id,
         (SELECT group_concat(w.person_id || char(31) || w.name, char(30)) FROM (SELECT person_id, name FROM catalog_writer w
             WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter
-            ORDER BY w.position) w) AS writers, b.connection_id
+            ORDER BY w.position) w) AS writers, b.connection_id, b.tags
     """
 
     private fun readBook(r: ResultSet): CatalogBook {
@@ -352,6 +354,8 @@ internal class Catalog(
             pages = r.getInt(13), readable = r.getInt(14) == 1, addedAt = r.getString(15),
             seriesName = r.getString(16).takeIf { count > 1 }, seriesBooks = count, libraryId = ids.qualify(from, r.getString(18)), writers = writers,
             connection = from,
+            tags = runCatching { json.decodeFromString(ListSerializer(String.serializer()), r.getString(21)) }.getOrDefault(emptyList())
+                .mapNotNull { genreName(it) },
         )
     }
 
@@ -435,11 +439,22 @@ internal class Catalog(
         }
 
     /** One book, wherever it is: callers check the reader may see its library. */
+    /**
+     * Every book in every library, once each, for the household Home edition (#99). It is never shown as it is: each
+     * reader's Home narrows it to the books they may open.
+     */
+    fun household(): List<CatalogBook> = store.dataSource.connection.use { db ->
+        db.prepareStatement("""
+            SELECT $bookColumns FROM catalog_book b JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
+            ORDER BY b.book_id, b.connection_id=? DESC
+        """).use { st -> st.setString(1, connection); st.executeQuery().use { r -> buildList { while (r.next()) add(readBook(r)) } } }
+    }.distinctBy { it.id }
+
     fun book(id: String): CatalogBook? = store.dataSource.connection.use { db ->
         db.prepareStatement("""
             SELECT $bookColumns, b.age_rating FROM catalog_book b JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
             WHERE b.book_id=? ORDER BY b.connection_id=? DESC LIMIT 1
-        """).use { st -> st.setString(1, id); st.setString(2, connection); st.executeQuery().use { r -> if (r.next()) readBook(r).copy(ageRating = r.getInt(21)) else null } }
+        """).use { st -> st.setString(1, id); st.setString(2, connection); st.executeQuery().use { r -> if (r.next()) readBook(r).copy(ageRating = r.getInt(22)) else null } }
     }
 
     /** May a reader with these libraries and this age limit see [book]? */
@@ -526,7 +541,8 @@ internal class Catalog(
 
     companion object {
         /** Raised when the way books are read from Kavita changes, so the next sync reads every series again. */
-        const val FORMAT = 5
+        /** 6: tags (#99). */
+        const val FORMAT = 6
         /** A title's sort key: lower case, without a leading article. */
         fun sortKey(title: String): String = title.lowercase().trim().replace(Regex("^(the|a|an)\\s+"), "")
         /** "Frank Herbert" sorts under H; "Le Guin, Ursula K." already leads with the surname. */
@@ -577,6 +593,8 @@ internal data class CatalogBook(
     val writers: List<CatalogPerson>, val ageRating: Int = 0,
     /** The library this copy is in. [upstreamSeries], [libraryId] and the writers' IDs are as the API writes them. */
     val connection: String = "",
+    /** The library's own tags for the book, such as "Winter" (#99). */
+    val tags: List<String> = emptyList(),
 ) {
     val author: String? get() = writers.firstOrNull()?.name
 }
