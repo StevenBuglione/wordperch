@@ -32,6 +32,8 @@ import wordperch.plugin.api.Permission
 import wordperch.plugin.api.PluginEndpoint
 import wordperch.plugin.api.PluginRequest
 import wordperch.plugin.api.ViewNode
+import wordperch.plugin.api.problems
+import wordperch.plugin.api.ViewAction
 import wordperch.plugin.api.ViewRequest
 import wordperch.plugin.api.ViewSlot
 import wordperch.plugin.host.InvalidPlugin
@@ -170,26 +172,14 @@ internal fun Route.pluginRoutes(ctx: ServerContext) {
     }
 
     get("/api/v2/plugin-views") {
-        val slot = when (call.request.queryParameters["slot"]) {
-            "home" -> ViewSlot.HOME
-            "book_detail" -> ViewSlot.BOOK_DETAIL
-            "settings" -> ViewSlot.SETTINGS
-            else -> {
-                call.error(HttpStatusCode.UnprocessableEntity, "invalid_view_slot")
-                return@get
-            }
+        val slot = viewSlot(call.request.queryParameters["slot"]) ?: run {
+            call.error(HttpStatusCode.UnprocessableEntity, "invalid_view_slot")
+            return@get
         }
         val caller = call.caller(ctx) ?: return@get
         val bookId = call.request.queryParameters["book"]
-        val book = if (slot == ViewSlot.BOOK_DETAIL) {
-            val id = bookId ?: throw ReaderFailure("book_not_found")
-            val library = ctx.setup?.active ?: throw ReaderFailure("reader_unavailable")
-            if (caller.role != Access.READER) throw ReaderFailure("sign_in_required")
-            val reader = call.request.cookies[readerCookie]
-            val title = if (reader != null) library.detail(reader, id).title
-                else library.displayBookTitle(call.request.cookies[displayCookie], id)
-            BookQuery(title = title)
-        } else null
+        val href = call.request.queryParameters["href"]?.takeIf { slot == ViewSlot.READER && it.length <= 512 }
+        val book = viewBook(ctx, slot, caller, bookId)
         val serves = withContext(Dispatchers.IO) { registries.gate(caller) }
         val views = host.extensions(ExtensionPoint.Views).filter { serves(it.pluginId) }.mapNotNull { extension ->
             val shown = try {
@@ -198,8 +188,11 @@ internal fun Route.pluginRoutes(ctx: ServerContext) {
                         if (view.slot != slot || (view.access == Access.OWNER && caller.role != Access.OWNER)) return@use null
                         // Book details go only to plugins the owner allowed to read the library.
                         val mayRead = Permission.LIBRARY_READ in host.granted(extension.pluginId)
-                        val node = view.render(ViewRequest(caller, book?.takeIf { mayRead }, bookId)) ?: return@use null
-                        PluginViewOut(extension.pluginId, extension.pluginName, view.id, node)
+                        val node = view.render(ViewRequest(caller, book?.takeIf { mayRead }, bookId, href)) ?: return@use null
+                        val problems = node.problems(view.actions)
+                        // The plugin's author reads why in the server log; the reader just doesn't see the view.
+                        if (problems.isNotEmpty()) host.log("plugin ${extension.pluginId} view ${view.id} dropped: ${problems.take(3).joinToString("; ")}")
+                        PluginViewOut(extension.pluginId, extension.pluginName, view.id, node).takeIf { problems.isEmpty() }
                     }
                 }
             } catch (_: PluginUnavailable) {
@@ -208,10 +201,73 @@ internal fun Route.pluginRoutes(ctx: ServerContext) {
                 host.log("plugin ${extension.pluginId} view failed: ${error.javaClass.simpleName}: ${error.message}")
                 null
             }
-            shown?.takeIf { it.node.isSafe() }
+            shown
         }
         call.privateResponse()
         call.respond(PluginViews(views))
+    }
+
+    // A reader's use of a view's button, switch or choice (#107). The plugin answers on the server with the view's new
+    // tree, so nothing a plugin wrote runs on the device. Only the view's own declared actions are accepted.
+    post("/api/v2/plugin-views/{id}/{view}/actions") {
+        if (!call.trustedMutation(ctx.config)) return@post
+        val caller = call.caller(ctx) ?: return@post
+        val input = call.sourceRequest<ViewActionInput>("invalid_view_action", 16_384) ?: return@post
+        val slot = viewSlot(input.slot)
+        if (slot == null || !Regex("[a-z0-9-]{1,40}").matches(input.action) || (input.value?.length ?: 0) > 200 || (input.href?.length ?: 0) > 512) {
+            call.error(HttpStatusCode.UnprocessableEntity, "invalid_view_action")
+            return@post
+        }
+        val id = call.parameters["id"].orEmpty()
+        val viewId = call.parameters["view"].orEmpty()
+        val serves = withContext(Dispatchers.IO) { registries.gate(caller) }
+        val extension = host.extensions(ExtensionPoint.Views).filter { it.pluginId == id && serves(id) }.firstOrNull { extension ->
+            try { extension.use { it.id == viewId && it.slot == slot } } catch (_: PluginUnavailable) { false }
+        }
+        if (extension == null) {
+            call.error(HttpStatusCode.NotFound, "plugin_view_not_found")
+            return@post
+        }
+        val book = viewBook(ctx, slot, caller, input.book)
+        val mayRead = Permission.LIBRARY_READ in host.granted(id)
+        val outcome = try {
+            withTimeoutOrNull(CALL_TIMEOUT) {
+                extension.use { view ->
+                    when {
+                        view.access == Access.OWNER && caller.role != Access.OWNER -> ActionOutcome.Forbidden
+                        input.action !in view.actions -> ActionOutcome.Undeclared
+                        else -> {
+                            val request = ViewRequest(caller, book?.takeIf { mayRead }, input.book, input.href?.takeIf { slot == ViewSlot.READER })
+                            val node = view.act(ViewAction(input.action, request, input.on, input.value))
+                            when {
+                                node == null -> ActionOutcome.Gone
+                                node.isSafe(view.actions) -> ActionOutcome.Shown(PluginViewOut(id, extension.pluginName, view.id, node))
+                                else -> ActionOutcome.Unsafe
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (_: PluginUnavailable) {
+            call.error(HttpStatusCode.NotFound, "plugin_view_not_found")
+            return@post
+        } catch (error: Exception) {
+            host.log("plugin $id action failed: ${error.javaClass.simpleName}: ${error.message}")
+            call.error(HttpStatusCode.BadGateway, "plugin_failed")
+            return@post
+        }
+        call.privateResponse()
+        when (outcome) {
+            null -> call.error(HttpStatusCode.GatewayTimeout, "plugin_timeout")
+            ActionOutcome.Forbidden -> call.error(HttpStatusCode.Forbidden, "owner_required")
+            ActionOutcome.Undeclared -> call.error(HttpStatusCode.UnprocessableEntity, "undeclared_view_action")
+            ActionOutcome.Unsafe -> {
+                host.log("plugin $id view $viewId answered with a view outside the catalog's limits")
+                call.error(HttpStatusCode.BadGateway, "plugin_failed")
+            }
+            ActionOutcome.Gone -> call.respond(HttpStatusCode.NoContent)
+            is ActionOutcome.Shown -> call.respond(outcome.view)
+        }
     }
 
     get("/api/v2/books/{id}/suggestions") {
@@ -367,13 +423,36 @@ private suspend fun io.ktor.server.routing.RoutingContext.admin(action: () -> Pl
     call.respond(result)
 }
 
-/** Links must be https; nothing else in the catalog can carry an address. */
-private fun ViewNode.isSafe(): Boolean = when (this) {
-    is ViewNode.Section -> children.all { it.isSafe() } && children.size <= 50
-    is ViewNode.Link -> url.startsWith("https://") && url.length <= 2000
-    is ViewNode.Button -> endpoint.matches(Regex("[a-z0-9-]+(/[A-Za-z0-9_-]+)*"))
-    else -> true
+private fun viewSlot(name: String?): ViewSlot? = when (name) {
+    "home" -> ViewSlot.HOME
+    "book_detail" -> ViewSlot.BOOK_DETAIL
+    "settings" -> ViewSlot.SETTINGS
+    "reader" -> ViewSlot.READER
+    else -> null
 }
+
+/** The book a book's Details or the reader asks a view about, as the reader sees it; null for other slots. */
+private suspend fun io.ktor.server.routing.RoutingContext.viewBook(ctx: ServerContext, slot: ViewSlot, caller: Caller, bookId: String?): BookQuery? {
+    if (slot != ViewSlot.BOOK_DETAIL && slot != ViewSlot.READER) return null
+    val id = bookId ?: throw ReaderFailure("book_not_found")
+    val library = ctx.setup?.active ?: throw ReaderFailure("reader_unavailable")
+    if (caller.role != Access.READER) throw ReaderFailure("sign_in_required")
+    val reader = call.request.cookies[readerCookie]
+    val title = if (reader != null) library.detail(reader, id).title
+        else library.displayBookTitle(call.request.cookies[displayCookie], id)
+    return BookQuery(title = title)
+}
+
+private sealed interface ActionOutcome {
+    data object Forbidden : ActionOutcome
+    data object Undeclared : ActionOutcome
+    data object Unsafe : ActionOutcome
+    data object Gone : ActionOutcome
+    data class Shown(val view: PluginViewOut) : ActionOutcome
+}
+
+/** The catalog's limits (#107), as the plugin API states them: a tree with any [problems] is dropped whole. */
+internal fun ViewNode.isSafe(actions: Set<String>): Boolean = problems(actions).isEmpty()
 
 private fun MetadataCandidate.toOut() = SuggestionFields(
     reference, title, authors, description?.take(4000), firstPublishedYear, subjects.take(20), isbn13, pageCount,
@@ -391,6 +470,9 @@ private val CALL_TIMEOUT = 30.seconds
 @Serializable internal data class SettingsChange(val values: Map<String, String>)
 @Serializable internal data class PluginViewOut(val plugin: String, val pluginName: String, val view: String, val node: ViewNode)
 @Serializable internal data class PluginViews(val views: List<PluginViewOut>)
+@Serializable internal data class ViewActionInput(
+    val slot: String, val action: String, val on: Boolean? = null, val value: String? = null, val book: String? = null, val href: String? = null,
+)
 @Serializable internal data class SuggestionFields(
     val reference: String, val title: String?, val authors: List<String>, val description: String?,
     val firstPublishedYear: Int?, val subjects: List<String>, val isbn13: String?, val pageCount: Int?, val link: String?,

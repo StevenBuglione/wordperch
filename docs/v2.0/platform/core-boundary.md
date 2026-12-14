@@ -99,7 +99,7 @@ A recipe contains no code that runs in the server. It is a manifest and a Contai
   | — | `text:narrate` (#104): whole chapters for narration, beyond the fence, because the reader is about to hear them. It needs its own approval, consent and per-book opt-out. |
   | — | New data scopes from #106, such as `notes:read`, `highlights:propose` and `history:read`, each limited by the fence. |
 
-- **UI.** Plugins contribute `ViewNode` trees to host slots (`HOME`, `BOOK_DETAIL`, `SETTINGS`, extended by #107). Store rules for each slot come from #105.
+- **UI.** Plugins contribute `ViewNode` trees to host slots (`HOME`, `BOOK_DETAIL`, `SETTINGS` and, since #107, `READER`), with actions that run on the server: see [Plugin UI as data](plugin-ui.md). Store rules for each slot come from #105.
 - **Secrets.** A plugin reads its `SECRET` settings and per-reader credential handles through `PluginContext`. It never persists a secret itself. Harness sign-in uses the program's own flow, relayed by core (#101).
 - **Streaming and cancellation.** In process: coroutines and `Flow`. Recipes: the harness protocol, where cancelling must close the upstream request. The [OpenCode trial](../intelligence/provider-lab.md#opencode-sandbox-trial--december-13-2026) saw the connection close but could not confirm the provider stopped ([#159](https://github.com/StevenBuglione/wordperch/issues/159)). Wasm: decided in #94.
 

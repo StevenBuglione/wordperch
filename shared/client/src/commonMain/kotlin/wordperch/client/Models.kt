@@ -394,7 +394,22 @@ sealed class ViewNode {
     data class Button(val label: String, val endpoint: String, val body: JsonElement? = null, val style: String = "SECONDARY") : ViewNode()
     @Serializable @SerialName("progress")
     data class Progress(val label: String, val value: Double) : ViewNode()
+    /** Runs one of the view's declared actions on the server (#107). */
+    @Serializable @SerialName("action")
+    data class ActionButton(val label: String, val action: String, val style: String = "SECONDARY", val accessibilityLabel: String? = null) : ViewNode()
+    @Serializable @SerialName("toggle")
+    data class Toggle(val label: String, val action: String, val on: Boolean, val description: String? = null, val accessibilityLabel: String? = null) : ViewNode()
+    @Serializable @SerialName("choice")
+    data class Choice(val label: String, val action: String, val options: List<ChoiceOption>, val selected: String, val accessibilityLabel: String? = null) : ViewNode()
+    /** A part from a newer catalog than this app's; it shows nothing. */
+    @Serializable @SerialName("unsupported")
+    data object Unsupported : ViewNode()
 }
+
+@Serializable data class ChoiceOption(val value: String, val label: String)
+@Serializable data class PluginViewActionInput(
+    val slot: String, val action: String, val on: Boolean? = null, val value: String? = null, val book: String? = null, val href: String? = null,
+)
 
 /** A question about one book; [previous] is the question before it, for a follow-up. */
 @Serializable data class AskRequest(val question: String, val previous: String? = null, val noteId: String? = null,

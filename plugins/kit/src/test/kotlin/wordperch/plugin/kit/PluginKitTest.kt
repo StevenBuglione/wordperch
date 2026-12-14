@@ -12,6 +12,10 @@ import org.junit.rules.TemporaryFolder
 import wordperch.plugin.api.PluginApi
 import wordperch.plugin.api.PluginManifest
 import wordperch.plugin.api.SettingType
+import wordperch.plugin.api.ChoiceOption
+import wordperch.plugin.api.ViewLimits
+import wordperch.plugin.api.ViewNode
+import wordperch.plugin.api.problems
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
@@ -127,6 +131,38 @@ class PluginKitSchemaTest {
         // The kit requires apiMinor too; the server still loads plugins that predate it.
         assertEquals(serverRequired + "apiMinor", required)
         assertEquals(PluginApi.MAJOR, properties["api"]!!.jsonObject["const"]!!.jsonPrimitive.content.toInt())
+    }
+}
+
+/** The view catalog's JSON Schema (#107) names exactly the API's parts, their fields and the server's limits. */
+class ViewSchemaTest {
+    private val defs = Json.parseToJsonElement(root.resolve("tools/plugin-kit/view.schema.json").readText()).jsonObject["\$defs"]!!.jsonObject
+
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @Test fun thePartsAndFieldsAreTheApis() {
+        val parts = ViewNode.serializer().descriptor.getElementDescriptor(1).let { d -> (0 until d.elementsCount).map(d::getElementDescriptor) }
+        val listed = defs["node"]!!.jsonObject["oneOf"]!!.jsonArray.map { it.jsonObject["\$ref"]!!.jsonPrimitive.content.substringAfterLast('/') }
+        assertEquals(parts.map { it.serialName }.toSet(), listed.toSet())
+        for (part in parts) {
+            val def = defs[part.serialName]!!.jsonObject
+            val names = (0 until part.elementsCount).map(part::getElementName)
+            assertEquals(names.toSet() + "type", def["properties"]!!.jsonObject.keys, part.serialName)
+            val required = (0 until part.elementsCount).filterNot(part::isElementOptional).map(part::getElementName).toSet() + "type"
+            assertEquals(required, def["required"]!!.jsonArray.map { it.jsonPrimitive.content }.toSet(), part.serialName)
+        }
+    }
+
+    @Test fun theLimitsAreTheServers() {
+        fun prop(part: String, field: String) = defs[part]!!.jsonObject["properties"]!!.jsonObject[field]!!.jsonObject
+        fun int(o: JsonObject, key: String) = o[key]!!.jsonPrimitive.content.toInt()
+        assertEquals(ViewLimits.CHILDREN, int(prop("section", "children"), "maxItems"))
+        assertEquals(ViewLimits.LABEL, int(prop("row", "label"), "maxLength"))
+        assertEquals(ViewLimits.TEXT, int(prop("text", "text"), "maxLength"))
+        assertEquals(listOf(2, 12), listOf(int(prop("choice", "options"), "minItems"), int(prop("choice", "options"), "maxItems")))
+        // A tree the schema can't fault but the server would: the selected value must be an option.
+        val choice = ViewNode.Choice("Pace", "pace", listOf(ChoiceOption("a", "A"), ChoiceOption("b", "B")), "c")
+        assertEquals(1, choice.problems(setOf("pace")).size)
+        assertEquals(1, ViewNode.Toggle("Summaries", "undeclared", true).problems(setOf("pace")).size)
     }
 }
 

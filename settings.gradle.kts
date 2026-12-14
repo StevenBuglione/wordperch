@@ -33,7 +33,7 @@ include(":shared:core", ":shared:client", ":shared:intelligence")
 // The Kotlin server and the plugin runtime.
 include(":services:server", ":services:plugin-host")
 include(":plugins:api", ":plugins:open-library", ":plugins:kavita", ":plugins:library-protocol", ":plugins:kit")
-include(":plugins:testing:greeter-v1", ":plugins:testing:greeter-v2", ":plugins:testing:broken", ":plugins:testing:library-contract", ":plugins:testing:hook-recorder")
+include(":plugins:testing:greeter-v1", ":plugins:testing:greeter-v2", ":plugins:testing:broken", ":plugins:testing:library-contract", ":plugins:testing:hook-recorder", ":plugins:testing:view-lab")
 
 // Plugins scaffolded by tools/plugin-kit/new (#110).
 include(":plugins:samples:hello-library")

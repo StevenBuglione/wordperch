@@ -607,6 +607,8 @@ fun SettingsScreen(model: AppModel) {
                 Option("Plugins", Trailing.Next { ui.page = Page("Plugins") { ReaderPlugins(model, ui) } },
                     "Turn on, just for you, the plugins your server's owner allowed.")
             }
+            // Each plugin with a settings view gets its own page here (#107), drawn from the plugin's data with the kit.
+            PluginPages(model, ui)
             // The reader's automations send what they do to their notes app, Readwise, a webhook or a plugin (#108). Not on a TV.
             if (reader != null && !wp.isTv) Group("Your automations", "Only what you choose is sent, and never text from books you keep private.") {
                 Option("Automations", Trailing.Next { ui.page = Page("Automations") { Automations(model, ui) } },
@@ -626,7 +628,6 @@ fun SettingsScreen(model: AppModel) {
                     }
                 }, "Signs this device out of the current server.")
             }
-            PluginSlot(model, "settings")
         })
         add(Category("Privacy", WpIcons.shieldCheck, "What the AI read") {
             YourData(model, client, data, askKeep, server, ui, scope, reader != null)
@@ -2702,6 +2703,25 @@ private fun AgentTokens(model: AppModel, ui: SettingsUi) {
                     Option(token.label, Trailing.Value("Revoked"), "Token ending ${token.hint} · $changes")
                 }
             }
+        }
+    }
+}
+
+/**
+ * Settings → a plugin's page (#107): one row for each plugin that adds a settings view, opening its page. The page is
+ * the plugin's view, drawn with the kit; its switches, choices and buttons run on the server.
+ */
+@Composable
+private fun PluginPages(model: AppModel, ui: SettingsUi) {
+    val client = model.client ?: return
+    val views = wordperch.ui.screens.rememberLoad("settings", client) { client.pluginViews("settings") }
+    val ready = (views.state as? wordperch.ui.screens.Load.Ready)?.value
+    if (ready.isNullOrEmpty()) return
+    Group("Plugin settings", "Each page comes from a plugin your server runs. What you change there is kept on your server.") {
+        for (view in ready) {
+            val title = (view.node as? wordperch.client.ViewNode.Section)?.title ?: view.pluginName
+            Option(title, Trailing.Next { ui.page = Page(title) { PluginView(model, view, "settings", Modifier.fillMaxWidth(), card = false) } },
+                if (title != view.pluginName) "From ${view.pluginName}" else null)
         }
     }
 }

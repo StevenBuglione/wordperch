@@ -11,10 +11,11 @@ fixes what fails, so every rule is in a file it can open and a test it can run.
 | Piece | Where | What it does |
 |---|---|---|
 | Scaffold | `tools/plugin-kit/new <kind> <name> [--into plugins/…]` | Copies a template into `plugins/<name>`, fills in the names, adds the module to `settings.gradle.kts`, and refuses an existing name, an invalid id or package, or a folder outside `plugins/`. |
-| Templates | `tools/plugin-kit/templates/{library,provider,assistant}` | One per kind. Each has a manifest naming the current plugin API (1.9 since #108), the plugin code, a stand-in for its upstream, its contract suite wired into `test`, a manifest test, and an `AGENTS.md`. |
+| Templates | `tools/plugin-kit/templates/{library,provider,assistant}` | One per kind. Each has a manifest naming the current plugin API (1.10 since #107), the plugin code, a stand-in for its upstream, its contract suite wired into `test`, a manifest test, and an `AGENTS.md`. |
 | Guides | `AGENTS.md` in each template, copied into each plugin | For coding agents, followed end to end. Each covers the files, the steps, the contract and its grounding rules, what is forbidden, how to sign and install, and the checklist the suite enforces, naming each test. |
 | Validator | `tools/plugin-kit/check <plugin folder or plugin.json>…` | Applies the server's own `PluginManifest.problems()` and the kit's rules. The kit rejects unknown fields, requires an `apiMinor`, and requires the `main` class to exist in the sources. It names each problem in plain words and exits 1 on any. Advice, such as a missing author or a wildcard host, is printed but doesn't fail. |
 | Schema | `tools/plugin-kit/plugin.schema.json` | JSON Schema (2020-12) for `plugin.json`. `PluginKitSchemaTest` keeps its patterns and fields equal to `PluginManifest`'s. |
+| View schema | `tools/plugin-kit/view.schema.json` | JSON Schema for a plugin view's tree ([Plugin UI as data](plugin-ui.md)). `ViewSchemaTest` keeps its parts, fields and limits equal to `ViewNode`'s. |
 | Assistant contract | `ReadingAssistantContract` in `plugins/api` test fixtures | New. The server's rules for plugin assistants as tests: an accepted id and model, exact quotes, an honest `ready()`, cancellation, and independent calls. Library and AI providers already had theirs (`LibraryProviderContract`, `ProviderContract`). |
 | Samples | `plugins/samples/hello-{library,provider,assistant}` | Each is a fresh scaffold with no edits. `TemplatesTest` regenerates them and fails if a byte differs, so a template can't drift from the plugin that proves it. |
 | Plugin API 1.7 | `PluginManifest.apiMinor` | The minor a plugin was built against. A server with an older minor refuses the plugin with a plain message, rather than failing when the plugin calls something it lacks. Optional, so existing plugins still load. |
@@ -104,5 +105,4 @@ Everything runs locally on synthetic data: no registry, account, network or mode
 - WIT contracts and Rust SDKs ([#94](https://github.com/StevenBuglione/wordperch/issues/94)).
 - Loading library and AI-provider plugins ([#90](https://github.com/StevenBuglione/wordperch/issues/90),
   [#191](https://github.com/StevenBuglione/wordperch/issues/191)).
-- A Playground preview of plugin views.
 - The timed agent trial described under "How do we measure success?".

@@ -20,6 +20,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.io.IOException
 
@@ -133,6 +135,8 @@ class FakeServer(
     private val aiFixture: String? = null,
     /** A "plugins-…" scene (#95): a stand-in registry the owner browses, and the reader's own Plugins page. All synthetic. */
     private val pluginsFixture: Boolean = false,
+    /** A "plugin-ui-…" scene (#107): the hello-assistant sample's views in Settings, a book's Details and the reader's More. */
+    private val pluginUiFixture: Boolean = false,
     /** An "offline-…" scene (#93): "offline-library-down" has a server that can't reach its library; "admin-offline-copies" the owner's cap. */
     private val offlineFixture: String? = null,
     /** #31: "hold" never answers Ask, "busy" refuses it because the model is busy, "xray-hold" never answers Describe. */
@@ -149,6 +153,29 @@ class FakeServer(
     private var lentTo = mutableListOf<String>()
     private var lendingOn = true
     private val household = listOf("r-sam" to "Sam", "r-robin" to "Robin")
+
+
+    // The hello-assistant sample's views (#107), as its plugin draws them for one reader. All synthetic.
+    private var helloSummaries = false
+    private var helloDepth = "standard"
+    private var helloStudy = true
+    private var helloMarked = false
+
+    private fun helloView(view: String): String {
+        val node = when (view) {
+            "study-style" -> """{"type":"section","title":"Study style","children":[
+                {"type":"toggle","label":"Chapter summaries","action":"summaries","on":$helloSummaries,"description":"A short summary of each chapter you finish."},
+                {"type":"choice","label":"Questions","action":"depth","options":[{"value":"gentle","label":"Gentle"},{"value":"standard","label":"Standard"},
+                 {"value":"searching","label":"Searching"}],"selected":"$helloDepth","accessibilityLabel":"How searching study questions are"}],
+                "footnote":"Kept on your server, for you alone."}"""
+            "book-study" -> """{"type":"section","title":"Hello Assistant","children":[
+                {"type":"toggle","label":"Study this book","action":"study","on":$helloStudy,"description":"Questions from each chapter as you finish it."}]}"""
+            else -> """{"type":"section","title":"Review later","children":[
+                {"type":"text","text":"${if (helloMarked) "This chapter is marked for review." else "Mark this chapter to come back to it."}","style":"SECONDARY"},
+                {"type":"action","label":"${if (helloMarked) "Unmark" else "Mark for review"}","action":"review"}]}"""
+        }
+        return """{"plugin":"hello-assistant","pluginName":"Hello Assistant","view":"$view","node":$node}"""
+    }
 
     private fun borrowedLoan() = buildJsonObject {
         put("id", "11111111-2222-4333-8444-555555555555"); put("lender", "Sam")
@@ -994,6 +1021,23 @@ class FakeServer(
             }
             path.endsWith("/progress") -> respond("", HttpStatusCode.NoContent)
             path.matches(Regex(".*/api/v2/books/[^/]+")) -> ok("""{"id":"$id","title":"${fixture.book(id!!).title}","library":"Books"}""")
+            pluginUiFixture && path.endsWith("/actions") && path.contains("/plugin-views/") -> {
+                val input = json.parseToJsonElement((request.body as io.ktor.http.content.TextContent).text).jsonObject
+                val value = input["value"]?.jsonPrimitive?.content
+                val on = input["on"]?.jsonPrimitive?.content == "true"
+                when (input["action"]?.jsonPrimitive?.content) {
+                    "summaries" -> helloSummaries = on
+                    "depth" -> if (value != null) helloDepth = value
+                    "study" -> helloStudy = on
+                    "review" -> helloMarked = !helloMarked
+                }
+                val view = path.substringAfter("/plugin-views/").substringAfter('/').substringBefore('/')
+                ok(json.parseToJsonElement(helloView(view)))
+            }
+            pluginUiFixture && path.endsWith("/plugin-views") -> {
+                val view = when (request.url.parameters["slot"]) { "settings" -> "study-style"; "book_detail" -> "book-study"; "reader" -> "chapter-review"; else -> null }
+                ok(json.parseToJsonElement("""{"views":[${view?.let(::helloView).orEmpty()}]}"""))
+            }
             path.endsWith("/plugin-views") -> ok("""{"views":[]}""")
             path.endsWith("/open") && pdf != null -> ok(buildJsonObject {
                 put("editionId", "e${current().id}"); put("title", current().title); put("author", current().author)

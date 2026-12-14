@@ -87,18 +87,43 @@ class PluginResponse(val status: Int, val body: JsonElement?) {
 
 /**
  * A view in one of the host's slots. The plugin returns a tree of [ViewNode]s, a closed set the
- * apps render with their own components, so a plugin never ships UI code (decision D-1).
+ * apps render with their own components, so a plugin never ships UI code (decision D-1, #107).
  */
 interface PluginView {
     val id: String
     val slot: ViewSlot
     val access: Access get() = Access.READER
 
+    /**
+     * The actions this view's [ViewNode.ActionButton], [ViewNode.Toggle] and [ViewNode.Choice] parts may name,
+     * each `[a-z0-9-]{1,40}`. The server refuses a tree naming any other, and any other action. Since plugin API 1.10.
+     */
+    val actions: Set<String> get() = emptySet()
+
     /** Returns null to show nothing for this request. */
     suspend fun render(request: ViewRequest): ViewNode?
+
+    /**
+     * Runs one of [actions] for the reader who asked, and returns the view as it is now; null shows nothing. Keep
+     * each reader's state under their [Caller.readerId]. Since plugin API 1.10.
+     */
+    suspend fun act(action: ViewAction): ViewNode? = render(action.request)
 }
 
-enum class ViewSlot { HOME, BOOK_DETAIL, SETTINGS }
+/**
+ * Where a view appears. [SETTINGS] is the plugin's own page in Settings → Plugins; [READER] is a row in the reader's
+ * More menu that opens the view in a sheet (since plugin API 1.10).
+ */
+enum class ViewSlot { HOME, BOOK_DETAIL, SETTINGS, READER }
 
-/** [book] is set for [ViewSlot.BOOK_DETAIL] and only for plugins granted `library:read`. */
-data class ViewRequest(val caller: Caller, val book: BookQuery?, val bookId: String?)
+/**
+ * [book] is set for [ViewSlot.BOOK_DETAIL] and [ViewSlot.READER], and only for plugins granted `library:read`.
+ * [href] is the chapter open in the reader, for [ViewSlot.READER].
+ */
+data class ViewRequest(val caller: Caller, val book: BookQuery?, val bookId: String?, val href: String? = null)
+
+/**
+ * A reader's use of an interactive part: [action] as the part named it, with a [Toggle][ViewNode.Toggle]'s new state
+ * in [on] or a [Choice][ViewNode.Choice]'s picked value in [value]. [request] is the view's request, as for [PluginView.render].
+ */
+data class ViewAction(val action: String, val request: ViewRequest, val on: Boolean? = null, val value: String? = null)

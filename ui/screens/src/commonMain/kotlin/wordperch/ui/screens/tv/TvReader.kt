@@ -1,5 +1,7 @@
 package wordperch.ui.screens.tv
 
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -224,6 +226,11 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
     var busy by remember { mutableStateOf(false) }
     // Which panel is open over the page: controls, contents, type (Display), focus or xray.
     var panel by remember { mutableStateOf(model.initialPanel(bookId, passage) ?: model.openXrayOn?.takeIf { model.canAsk }?.let { "xray" }) }
+    var pluginView by remember { mutableStateOf<wordperch.client.PluginViewOut?>(null) }
+    // Plugin views for the More menu (#107), asked for with the chapter open, once the controls are shown.
+    val readerViews by produceState(emptyList<wordperch.client.PluginViewOut>(), bookId, href, panel == "controls") {
+        if (panel == "controls" && !model.offline) value = runCatching { client.pluginViews("reader", bookId, href) }.getOrDefault(value)
+    }
     // One conversation about the passage at the top of the page, for this reader and book only.
     // A paired display has no reader profile of its own: its pairing is who the conversation belongs to.
     val talker = when (val who = model.session) {
@@ -596,7 +603,11 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                         MenuRow("Bookmarks", icon = WpIcons.bookmark) { panel = "bookmarks" },
                         MenuRow(if (model.platform.canListen) "Speak a note" else "Note", icon = WpIcons.notebookPen) { panel = "note" },
                         MenuRow("About the book", icon = WpIcons.book) { panel = null; model.open(Route.Book(bookId, open.title)) },
-                    ))
+                    ) + readerViews.map { view ->
+                        MenuRow((view.node as? wordperch.client.ViewNode.Section)?.title ?: view.pluginName, icon = WpIcons.puzzle) {
+                            pluginView = view; panel = "plugin"
+                        }
+                    })
             }
             "contents" -> TvContents(open, href, completed, { h -> info[h]?.minutesAt() ?: 0 }, ::numberOf, Modifier.align(Alignment.TopStart)) { s -> panel = null; scope.launch { go(s.href) } }
             // The chapter's end: Complete chapter records it and opens the next; Look back opens its debrief.
@@ -626,6 +637,8 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                 }
                 LaunchedEffect(Unit) { runCatching { delay(80); focus.requestFocus() } }
             }
+            // What a plugin adds to the reader (#107), drawn from its data with the kit; Back returns to the controls.
+            "plugin" -> pluginView?.let { view -> TvPluginPanel(model, view, bookId, href, Modifier.align(Alignment.TopStart)) }
             "bookmarks" -> {
                 val top = paras.getOrNull(list.firstVisibleItemIndex)
                 val marked = top?.let { p -> marks.firstOrNull { it.href == href && it.offset == p.offset } }
@@ -683,6 +696,20 @@ private object Wash {
 }
 
 /** The reader's bookmarks, with marking this page first; Select on a bookmark goes there. */
+@Composable
+private fun TvPluginPanel(model: AppModel, view: wordperch.client.PluginViewOut, bookId: String, href: String, modifier: Modifier) {
+    val c = wp.colors
+    val first = remember { FocusRequester() }
+    Column(modifier.padding(start = wp.sizes.spaceMarginX.dp, top = 60.dp, bottom = 60.dp).width(720.dp)
+        .clip(RoundedCornerShape(wp.sizes.radiusSheet.dp)).background(c.raised).padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        WpText((view.node as? wordperch.client.ViewNode.Section)?.title ?: view.pluginName, 34f, c.text1, weight = FontWeight.SemiBold)
+        Box(Modifier.focusRequester(first).focusGroup()) {
+            wordperch.ui.screens.settings.PluginView(model, view, "reader", Modifier.fillMaxWidth(), bookId, href, card = false)
+        }
+    }
+    LaunchedEffect(Unit) { runCatching { delay(80); first.requestFocus() } }
+}
+
 @Composable
 private fun TvBookmarks(marks: List<ReaderBookmark>, marked: Boolean, modifier: Modifier, onToggle: () -> Unit, onPick: (ReaderBookmark) -> Unit) {
     val c = wp.colors

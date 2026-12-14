@@ -69,6 +69,29 @@ class WordPerchClientTest {
         assertEquals(ViewNode.Row("Pages", "321"), section.children.first())
     }
 
+    @Test fun aPartFromANewerCatalogIsSkippedAndActionsGoToTheServer() = runTest {
+        val seen = mutableListOf<String>()
+        val engine = MockEngine { request ->
+            seen += "${request.method.value} ${request.url.encodedPath} ${(request.body as? io.ktor.http.content.TextContent)?.text.orEmpty()}"
+            if (request.method == HttpMethod.Get) respond("""{"views":[{"plugin":"hello","pluginName":"Hello","view":"study",
+                "node":{"type":"section","title":"Study","children":[{"type":"hologram","depth":3},
+                {"type":"toggle","label":"Summaries","action":"summaries","on":false},
+                {"type":"choice","label":"Pace","action":"pace","options":[{"value":"slow","label":"Slow"},{"value":"fast","label":"Fast"}],"selected":"slow"}]}}]}""",
+                HttpStatusCode.OK, jsonHeaders)
+            else respond("""{"plugin":"hello","pluginName":"Hello","view":"study","node":{"type":"toggle","label":"Summaries","action":"summaries","on":true}}""",
+                HttpStatusCode.OK, jsonHeaders)
+        }
+        val client = WordPerchClient("https://x.test", engine = HttpClient(engine))
+        val view = client.pluginViews("settings").single()
+        val parts = assertIs<ViewNode.Section>(view.node).children
+        assertEquals(ViewNode.Unsupported, parts[0])
+        assertEquals(ViewNode.Toggle("Summaries", "summaries", false), parts[1])
+        assertEquals("slow", assertIs<ViewNode.Choice>(parts[2]).selected)
+        val after = client.actOnPluginView(view, "settings", "summaries", on = true)
+        assertEquals(ViewNode.Toggle("Summaries", "summaries", true), after?.node)
+        assertEquals("POST /api/v2/plugin-views/hello/study/actions {\"slot\":\"settings\",\"action\":\"summaries\",\"on\":true}", seen.last())
+    }
+
     @Test fun aMovedPositionIsReportedNotOverwritten() = runTest {
         val engine = MockEngine { request ->
             assertEquals(HttpMethod.Put, request.method)

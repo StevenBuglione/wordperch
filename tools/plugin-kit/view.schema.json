@@ -1,0 +1,367 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/StevenBuglione/wordperch/tools/plugin-kit/view.schema.json",
+  "title": "WordPerch plugin view",
+  "description": "A plugin view's tree (#107): the closed catalog in plugins/api/src/main/kotlin/wordperch/plugin/api/ViewNode.kt. The apps draw each part with their own components; no plugin code runs on a device. A whole view has at most 200 parts. ViewNode.problems(actions) applies these rules and the cross-part ones a schema can't, such as a choice's selected value being one of its options.",
+  "$ref": "#/$defs/node",
+  "$defs": {
+    "node": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/section"
+        },
+        {
+          "$ref": "#/$defs/text"
+        },
+        {
+          "$ref": "#/$defs/row"
+        },
+        {
+          "$ref": "#/$defs/chips"
+        },
+        {
+          "$ref": "#/$defs/link"
+        },
+        {
+          "$ref": "#/$defs/button"
+        },
+        {
+          "$ref": "#/$defs/progress"
+        },
+        {
+          "$ref": "#/$defs/action"
+        },
+        {
+          "$ref": "#/$defs/toggle"
+        },
+        {
+          "$ref": "#/$defs/choice"
+        }
+      ]
+    },
+    "option": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "section": {
+      "type": "object",
+      "description": "A titled group: a card on the TV and web, a list section on phones. Sections nest at most 3 levels.",
+      "properties": {
+        "type": {
+          "const": "section"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "children": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        },
+        "footnote": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "type",
+        "title",
+        "children"
+      ],
+      "additionalProperties": false
+    },
+    "text": {
+      "type": "object",
+      "description": "Words, in one of three styles.",
+      "properties": {
+        "type": {
+          "const": "text"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "style": {
+          "enum": [
+            "BODY",
+            "SECONDARY",
+            "FOOTNOTE"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "row": {
+      "type": "object",
+      "description": "A settings-style row: a label and its value.",
+      "properties": {
+        "type": {
+          "const": "row"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 120
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "chips": {
+      "type": "object",
+      "description": "Tags that do nothing when touched.",
+      "properties": {
+        "type": {
+          "const": "chips"
+        },
+        "labels": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        }
+      },
+      "required": [
+        "type",
+        "labels"
+      ],
+      "additionalProperties": false
+    },
+    "link": {
+      "type": "object",
+      "description": "Opens an https address in the reader's browser. Not shown on the TV.",
+      "properties": {
+        "type": {
+          "const": "link"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://",
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "button": {
+      "type": "object",
+      "description": "Plugin API 1.0: posts to one of the plugin's own endpoints. Prefer action.",
+      "properties": {
+        "type": {
+          "const": "button"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "endpoint": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+(/[A-Za-z0-9_-]+)*$"
+        },
+        "body": {},
+        "style": {
+          "enum": [
+            "PRIMARY",
+            "SECONDARY"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "endpoint"
+      ],
+      "additionalProperties": false
+    },
+    "progress": {
+      "type": "object",
+      "description": "A value from 0 to 1, drawn as a progress bar.",
+      "properties": {
+        "type": {
+          "const": "progress"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "value": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "action": {
+      "type": "object",
+      "description": "Since 1.10: a button that runs one of the view's declared actions on the server, which answers with the view's new tree.",
+      "properties": {
+        "type": {
+          "const": "action"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "action": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$",
+          "description": "One of the view's declared actions (PluginView.actions)."
+        },
+        "style": {
+          "enum": [
+            "PRIMARY",
+            "SECONDARY"
+          ]
+        },
+        "accessibilityLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Read by VoiceOver and TalkBack in place of the label."
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "toggle": {
+      "type": "object",
+      "description": "Since 1.10: a switch. Turning it runs its action with the new state as `on`.",
+      "properties": {
+        "type": {
+          "const": "toggle"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "action": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$",
+          "description": "One of the view's declared actions (PluginView.actions)."
+        },
+        "on": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "accessibilityLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Read by VoiceOver and TalkBack in place of the label."
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "action",
+        "on"
+      ],
+      "additionalProperties": false
+    },
+    "choice": {
+      "type": "object",
+      "description": "Since 1.10: one of 2 to 12 options. Picking one runs its action with the option's value. `selected` must be one of the values.",
+      "properties": {
+        "type": {
+          "const": "choice"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "action": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$",
+          "description": "One of the view's declared actions (PluginView.actions)."
+        },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/option"
+          }
+        },
+        "selected": {
+          "type": "string"
+        },
+        "accessibilityLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Read by VoiceOver and TalkBack in place of the label."
+        }
+      },
+      "required": [
+        "type",
+        "label",
+        "action",
+        "options",
+        "selected"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

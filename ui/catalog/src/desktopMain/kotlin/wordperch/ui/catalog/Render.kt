@@ -273,6 +273,13 @@ private val shots = listOf(
     Shot("automations-setup", clicks = listOf("Automations", "Set up")) { it.tour = "settings:Library and server" },
     Shot("plugins-registry", clicks = listOf("Browse")) { it.reset(wordperch.ui.screens.Route.Admin("plugins")) },
     Shot("plugins-reader", clicks = listOf("Plugins")) { it.tour = "settings:Library and server" },
+    // What a plugin adds as data (#107): its Settings page, before and after a change, its card on a book's Details,
+    // and its row in the reader's More menu, opened as a sheet.
+    Shot("plugin-ui-settings", clicks = listOf("Study style")) { it.tour = "settings:Library and server" },
+    Shot("plugin-ui-settings-changed", clicks = listOf("Study style", "Chapter summaries", "Searching")) { it.tour = "settings:Library and server" },
+    Shot("plugin-ui-book", clicks = listOf("Details")) { it.open(Route.Book("75", "Dune")) },
+    Shot("plugin-ui-book-tv", clicks = listOf("Study this book")) { it.open(Route.Book("75", "Dune")) },
+    Shot("plugin-ui-reader", tap = 0.5f to 0.45f, clicks = listOf("More", "Review later")) { it.tour = "reader:75:page" },
     Shot("account-empty", clicks = listOf("Delete my profile")) { it.tour = "settings:Account" },
     Shot("account-chatgpt", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
     Shot("account-expired", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
@@ -481,6 +488,9 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "ai-agents", "ai-agents-made", "automations", "automations-setup" -> device == Device.TV
     // Registry plugins (#95): the owner's admin and the reader's Plugins page are not on a TV.
     "plugins-registry", "plugins-reader" -> device == Device.TV
+    // A plugin's card on a book (#107): the TV's book page has no Details tab, so it shows the card under the chapters.
+    "plugin-ui-book" -> device == Device.TV
+    "plugin-ui-book-tv" -> device != Device.TV
     // A TV keeps no books of its own, so it has no toggle, mark or downloads (#93); it does say when the library is down.
     "offline-details", "offline-kept", "offline-covers", "offline-settings" -> device == Device.TV
     else -> false
@@ -704,6 +714,7 @@ fun main(args: Array<String>) {
         usageFixture = shot.key.takeIf { it.startsWith("usage-") }?.removePrefix("usage-"),
         aiFixture = shot.key.takeIf { it.startsWith("ai-") },
         pluginsFixture = shot.key.startsWith("plugins-"),
+        pluginUiFixture = shot.key.startsWith("plugin-ui-"),
         offlineFixture = shot.key.takeIf { it.startsWith("offline-") || it == "admin-offline-copies" },
         askFixture = when (shot.key) { "ask-waiting", "ask-stopped" -> "hold"; "ask-busy" -> "busy"; "xray-preparing" -> "xray-hold"; else -> null },
         loanFixture = shot.key.takeIf { it.startsWith("book-borrowed") || it == "book-lend" || it == "admin-lending" || it == "home-borrowed" })
@@ -897,7 +908,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                     mainClock.advanceTimeBy(100)
                     waitForIdle()
                 }
-            } else if (shot.key == "word-translate" && label == "Spanish" || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("book-confirm", "book-report", "activity", "connector") || shot.key == "usage-activity") {
+            } else if (shot.key == "word-translate" && label == "Spanish" || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("book-confirm", "book-report", "activity", "connector", "plugin-ui-book-tv") || shot.key == "usage-activity") {
                 val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
                 val fixedAction = shot.key.startsWith("account-leave") &&
                     label in listOf("Back to accounts", "Cancel", "Review deletion", "Continue")

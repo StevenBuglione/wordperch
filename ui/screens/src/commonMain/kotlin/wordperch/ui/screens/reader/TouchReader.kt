@@ -471,6 +471,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     // Listen and Focus open on their own; other panels open over the controls.
     var controls by remember { mutableStateOf(xrayStart != null || tourPanel != null && tourPanel !in setOf("listen", "focus", "note", "word", "end")) }
     var sheet by remember { mutableStateOf(tourPanel?.takeIf { it != "controls" && it != "end" } ?: xrayStart?.let { "xray" }) }
+    var pluginView by remember { mutableStateOf<wordperch.client.PluginViewOut?>(null) }
     val playback = sheet == "listen" || sheet == "focus"
     // A conversation is scoped to this reader and book; leaving either ends it and forgets it.
     val talk = rememberVoiceConversation(model, reader, bookId)
@@ -672,6 +673,12 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         return pageAnchor(index, top, end, settled, last)
     }
     val current by remember(book, paged) { derivedStateOf { at() } }
+    // Plugin views for the reader's More menu (#107), asked for with the chapter open, once the controls are shown.
+    val readerBook = model.currentBookId(blocks)
+    val readerHref = blocks.getOrNull(current)?.href
+    val readerViews by produceState(emptyList<wordperch.client.PluginViewOut>(), readerBook, readerHref, controls) {
+        if (controls && readerBook != null && !model.offline) value = runCatching { client.pluginViews("reader", readerBook, readerHref) }.getOrDefault(value)
+    }
     val place = map.place(blocks.getOrNull(current), current, blocks.size)
     val chapterLabel = place.section?.chapter?.let { "Chapter $it" }
     // How far into the chapter on screen the top of the page is: the bars and the progress line cover only the chapter.
@@ -1169,7 +1176,12 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                     if (model.canAsk) MenuRow("X-Ray", icon = WpIcons.sparkles) { sheet = "xray" } else null,
                     MenuRow("Notebook", icon = WpIcons.notebookPen) { model.tab("notebook") },
                     model.currentBookId(blocks)?.let { id -> MenuRow("About the book", icon = WpIcons.book) { model.open(Route.Book(id, title)) } },
-                ))
+                ) + readerViews.map { view ->
+                    // What a plugin adds to the reader (#107) opens in a sheet, drawn from its data with the kit.
+                    MenuRow((view.node as? wordperch.client.ViewNode.Section)?.title ?: view.pluginName, icon = WpIcons.puzzle) {
+                        pluginView = view; sheet = "plugin"; controls = false
+                    }
+                })
         } else {
             QuietFooter(place, chapterShare, Modifier.align(Alignment.BottomCenter))
         }
@@ -1198,6 +1210,15 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         // A clash or footnote drawn over it goes first.
         BackLayer(active = sheet != null && !playback && !drawer && clash == null && footnote == null) { word = null; picked = null; sheet = null }
         when (sheet) {
+            "plugin" -> pluginView?.let { view ->
+                Box(Modifier.align(if (phone) Alignment.BottomCenter else Alignment.TopEnd).padding(top = if (phone) 0.dp else 56.dp, end = if (phone) 0.dp else 24.dp)) {
+                    val heading = (view.node as? wordperch.client.ViewNode.Section)?.title ?: view.pluginName
+                    WpSheet(heading, (if (phone) Modifier.fillMaxWidth() else Modifier.width(400.dp)).heightIn(max = 680.dp),
+                        onDismiss = { sheet = null; pluginView = null }) {
+                        wordperch.ui.screens.settings.PluginView(model, view, "reader", Modifier.fillMaxWidth(), readerBook, readerHref, card = false)
+                    }
+                }
+            }
             "share" -> sharing?.let { q ->
                 Box(Modifier.align(if (phone) Alignment.BottomCenter else Alignment.Center)) {
                     ShareQuoteSheet(model, bookId, q) { sheet = null; sharing = null; picked = null }

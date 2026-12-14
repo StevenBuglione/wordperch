@@ -24,7 +24,7 @@ NAME = re.compile(r"[a-z][a-z0-9-]{1,39}")
 PACKAGE = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+")
 # The plugin API minor these templates are written against. tools/plugin-kit/check refuses a manifest whose minor the
 # server doesn't provide, so a scaffold always names one this checkout has.
-API_MINOR = 9
+API_MINOR = 10
 # Kotlin keywords can't be package segments.
 KEYWORDS = {"as", "break", "class", "continue", "do", "else", "false", "for", "fun", "if", "in", "interface", "is",
             "null", "object", "package", "return", "super", "this", "throw", "true", "try", "typealias", "val", "var",

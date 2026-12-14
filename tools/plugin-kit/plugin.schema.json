@@ -38,7 +38,7 @@
     "apiMinor": {
       "type": "integer",
       "minimum": 0,
-      "description": "The plugin API minor built against, such as 9 for 1.9. An older server refuses the plugin plainly."
+      "description": "The plugin API minor built against, such as 10 for 1.10. An older server refuses the plugin plainly."
     },
     "main": {
       "type": "string",

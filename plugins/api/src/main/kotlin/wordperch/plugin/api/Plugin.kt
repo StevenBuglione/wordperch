@@ -20,8 +20,10 @@ object PluginApi {
      * 8: [TaskRequest.onReference], [TaskRequest.maxCost] and [IntelligenceProvider.usage], so a cancelled or unclear
      *    task is billed only as the provider reports and a request is held to the reader's spend bound.
      * 9: [ExtensionPoint.Hooks], [ReaderEvent] and the `events:<kind>` permissions, for readers' automations (#108).
+     * 10: [ViewNode.ActionButton], [ViewNode.Toggle], [ViewNode.Choice], [PluginView.actions], [PluginView.act] and
+     *     [ViewSlot.READER], for plugin UI that round-trips its actions to the server (#107).
      */
-    const val MINOR: Int = 9
+    const val MINOR: Int = 10
 }
 
 /**

@@ -7061,13 +7061,20 @@
             "name": "slot",
             "in": "query",
             "required": true,
-            "schema": {"type": "string", "enum": ["home", "book_detail", "settings"]}
+            "schema": {"type": "string", "enum": ["home", "book_detail", "settings", "reader"]}
           },
           {
             "name": "book",
             "in": "query",
             "required": false,
             "schema": {"type": "string"}
+          },
+          {
+            "name": "href",
+            "in": "query",
+            "required": false,
+            "description": "The chapter open in the reader, for the reader slot.",
+            "schema": {"type": "string", "maxLength": 512}
           }
         ],
         "responses": {
@@ -7082,6 +7089,7 @@
         }
       }
     },
+    "/api/v2/plugin-views/{id}/{view}/actions": {"parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "view", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 40}}], "post": {"operationId": "pluginViewAction", "description": "Runs one of the view's declared actions for the reader (#107): a button, a switch or a choice. The plugin answers on the server with the view's new tree; nothing a plugin wrote runs on the device.", "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ViewActionInput"}}}}, "responses": {"200": {"description": "The view as it is now", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginViewOut"}}}}, "204": {"description": "The view shows nothing now"}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "502": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}, "504": {"$ref": "#/components/responses/Error"}}}},
     "/api/v2/books/{id}/suggestions": {
       "get": {
         "operationId": "bookMetadataSuggestions",
@@ -12107,6 +12115,7 @@
         },
         "required": ["spec", "isSet"]
       },
+      "ViewActionInput": {"type": "object", "required": ["slot", "action"], "properties": {"slot": {"type": "string", "enum": ["home", "book_detail", "settings", "reader"]}, "action": {"type": "string", "pattern": "^[a-z0-9-]{1,40}$"}, "on": {"type": "boolean", "description": "A switch's new state."}, "value": {"type": "string", "maxLength": 200, "description": "A choice's picked value."}, "book": {"type": "string"}, "href": {"type": "string", "maxLength": 512}}},
       "PluginViewOut": {
         "type": "object",
         "properties": {
@@ -12117,7 +12126,7 @@
             "type": "object",
             "required": ["type"],
             "properties": {"type": {"type": "string"}},
-            "description": "A view from the closed component catalog (F-16); clients draw it with components they already have."
+            "description": "A view from the closed component catalog (F-16, #107); clients draw it with components they already have and skip a part they don't know. Its JSON Schema is tools/plugin-kit/view.schema.json."
           }
         },
         "required": ["plugin", "pluginName", "view", "node"]

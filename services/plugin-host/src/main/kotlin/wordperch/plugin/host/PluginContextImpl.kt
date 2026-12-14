@@ -14,6 +14,7 @@ import wordperch.plugin.api.PermissionDenied
 import wordperch.plugin.api.ReaderEvents
 import wordperch.plugin.api.PluginContext
 import wordperch.plugin.api.PluginEndpoint
+import wordperch.plugin.api.PluginView
 import wordperch.plugin.api.PluginHttp
 import wordperch.plugin.api.PluginLog
 import wordperch.plugin.api.PluginManifest
@@ -101,6 +102,15 @@ internal class PluginContextImpl(
             for (kind in extension.events) require(ReaderEvents.permission(kind))
             val clash = loaded.contributions.any { (p, e) -> p == ExtensionPoint.Hooks && e is Hook && e.id == extension.id }
             kotlin.require(!clash) { "The hook ${extension.id} is already registered." }
+        }
+        if (extension is PluginView) {
+            // A view's id and actions name the call that runs them (#107), so they are plain words, and ids don't repeat.
+            kotlin.require(Regex("[a-z0-9-]{1,40}").matches(extension.id)) { "A view's id is 1 to 40 lowercase letters, digits and dashes." }
+            kotlin.require(extension.actions.size <= 50 && extension.actions.all { Regex("[a-z0-9-]{1,40}").matches(it) }) {
+                "A view declares at most 50 actions, each 1 to 40 lowercase letters, digits and dashes."
+            }
+            val clash = loaded.contributions.any { (p, e) -> p == ExtensionPoint.Views && e is PluginView && e.id == extension.id }
+            kotlin.require(!clash) { "The view ${extension.id} is already registered." }
         }
         if (extension is PluginEndpoint) {
             val clash = loaded.contributions.any { (p, e) -> p == ExtensionPoint.Endpoints && e is PluginEndpoint && e.method == extension.method && e.path == extension.path }

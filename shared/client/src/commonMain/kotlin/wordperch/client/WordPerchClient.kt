@@ -57,7 +57,14 @@ class WordPerchClient(
 ) {
     val baseUrl: String = serverUrl.trim().trimEnd('/')
     private val origin: String = URLBuilder().takeFrom(baseUrl).let { "${it.protocol.name}://${it.host}" + portSuffix(it) }
-    private val json = Json { ignoreUnknownKeys = true; classDiscriminator = "type" }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        classDiscriminator = "type"
+        // A plugin view part from a newer catalog than this app's is skipped, not a failed view (#107).
+        serializersModule = kotlinx.serialization.modules.SerializersModule {
+            polymorphicDefaultDeserializer(ViewNode::class) { ViewNode.Unsupported.serializer() }
+        }
+    }
 
     val http: HttpClient = (engine ?: HttpClient()).config {
         install(ContentNegotiation) { json(this@WordPerchClient.json) }
@@ -936,11 +943,26 @@ class WordPerchClient(
     suspend fun withdrawProvider(provider: String) { http.delete("api/v2/me/ai/${aiProvider(provider)}/consent") { mutation() }.ok<Unit>() }
     suspend fun deleteProfile() { http.delete("api/v2/me") { mutation() }.ok<Unit>() }
 
-    suspend fun pluginViews(slot: String, bookId: String? = null): List<PluginViewOut> =
+    suspend fun pluginViews(slot: String, bookId: String? = null, href: String? = null): List<PluginViewOut> =
         http.get("api/v2/plugin-views") {
             parameter("slot", slot)
             bookId?.let { parameter("book", it) }
+            href?.let { parameter("href", it) }
         }.ok<PluginViews>().views
+
+    /**
+     * Runs one of a plugin view's declared actions on the server (#107) and returns the view as it is now, or null when
+     * the plugin shows nothing after it.
+     */
+    suspend fun actOnPluginView(view: PluginViewOut, slot: String, action: String, on: Boolean? = null, value: String? = null,
+                                bookId: String? = null, href: String? = null): PluginViewOut? {
+        val response = http.post("api/v2/plugin-views/${view.plugin}/${view.view}/actions") {
+            mutation()
+            contentType(ContentType.Application.Json)
+            setBody(PluginViewActionInput(slot, action, on, value, bookId, href))
+        }
+        return if (response.status == HttpStatusCode.NoContent) null else response.ok<PluginViewOut>()
+    }
 
     suspend fun suggestions(bookId: String): List<Suggestion> = http.get("api/v2/books/$bookId/suggestions").ok<Suggestions>().suggestions
 

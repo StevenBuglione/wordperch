@@ -7,5 +7,5 @@
   "main": "__package__.__Name__Plugin",
   "description": "Writes study questions and chapter summaries on a model that runs on your own server. Passages stay on your server.",
   "author": "",
-  "permissions": ["text:read"]
+  "permissions": ["text:read", "storage"]
 }
