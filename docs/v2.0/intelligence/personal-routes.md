@@ -156,6 +156,8 @@ Added December 13, 2026 for the live lab runs in [#54](https://github.com/Steven
 
 None of these pages addresses a kept developer test profile specifically. This exception relies on the general local-storage rules above.
 
+**Installed personal app lab.** The [#46 restart run](qualification.md#installed-personal-app-across-restarts) keeps its text sign-in in `~/.local/state/wordperch/lab/personal-desktop`, under the same workstation, `0700`, owner, symlink and repository refusals. The token sits in a lab GNOME Keyring on a private D-Bus inside that profile, so the desktop keyring is never read or changed. The lab never reads the keyring's files or prints tickets, callback addresses or tokens. Sign out with **Sign out and revoke** in the app's Settings and confirm **Revoked**, then run `teardown --delete`. If revocation is unconfirmed, use ChatGPT **Login connections** before deleting the profile. The December 13 run revoked its connection, and the profile held no live session afterward.
+
 ## Denied combinations and their tests
 
 | Denied combination | Test |
