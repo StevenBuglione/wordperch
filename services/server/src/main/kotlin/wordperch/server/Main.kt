@@ -1,7 +1,5 @@
 package wordperch.server
 
-import wordperch.plugins.kavita.*
-
 import wordperch.server.auth.enforceReaderPermissions
 import wordperch.server.intelligence.*
 
@@ -14,6 +12,7 @@ import wordperch.server.display.*
 import wordperch.server.http.*
 import wordperch.server.install.*
 import wordperch.server.library.*
+import wordperch.plugin.api.library.LibraryFailure
 import wordperch.server.metadata.*
 import wordperch.server.ops.*
 import wordperch.server.providers.*
@@ -315,7 +314,7 @@ internal fun Application.wordperch(
                     throw cancelled
                 } catch (failure: ReaderFailure) {
                     failure.reason
-                } catch (_: KavitaFailure) {
+                } catch (_: LibraryFailure) {
                     "library_unavailable"
                 } catch (_: SQLException) {
                     "storage_unavailable"
@@ -380,7 +379,7 @@ internal fun Application.wordperch(
         status(HttpStatusCode.TooManyRequests) { call, status ->
             call.error(status, "request_rate_limited")
         }
-        exception<KavitaFailure> { call, error ->
+        exception<LibraryFailure> { call, error ->
             val status = when (error.reason) {
                 "upstream_key_rejected", "upstream_credentials_rejected" -> HttpStatusCode.Unauthorized
                 "upstream_access_denied" -> HttpStatusCode.Forbidden

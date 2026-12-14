@@ -225,7 +225,7 @@ data class BookListing(
     val language: String?,
     val isbn: String?,
     val wordCount: Long,
-    /** File extensions, such as `.epub`. */
+    /** One extension per file, such as `.epub`; an empty string for a file whose type the library doesn't know. */
     val formats: List<String>,
     val createdAt: String?,
 )
@@ -245,7 +245,8 @@ data class ContentReceipt(val bytes: Long, val sha256: String, val declaredBytes
 
 /**
  * A position as the library records it. Libraries disagree on positions, so each field is optional: [section] is
- * the zero-based spine section (Kavita's page in an EPUB), [anchor] an element ID or scroll anchor inside it,
+ * the zero-based spine section (Kavita's page in an EPUB), [anchor] an element path inside it whose
+ * last step names the block (`//BODY/P[4]`, Kavita's scroll anchor),
  * [fraction] how far through the whole book from 0 to 1, and [locator] a position string core may understand,
  * such as an EPUB CFI or a Readium locator. A newer [updatedAt] wins, as in the OPDS Progression draft.
  */

@@ -1,7 +1,5 @@
 package wordperch.server.auth
 
-import wordperch.plugins.kavita.*
-
 import io.ktor.http.ContentType
 import io.ktor.http.Cookie
 import io.ktor.http.HttpHeaders
@@ -57,7 +55,7 @@ import java.time.Instant
     val reader: String,
     val name: String,
     val permissions: ReaderPermissions,
-    val libraries: List<KavitaLibrary>,
+    val libraries: List<wordperch.server.library.ReaderLibrary>,
     /** False when Kavita could not list the reader's libraries just now; the saved choice still applies. */
     val librariesAvailable: Boolean = true,
     val oidcLinked: Boolean = false,
@@ -318,7 +316,7 @@ private suspend fun permissionsPage(ctx: ServerContext, id: String): ReaderPermi
     }
     val libraries = try {
         ctx.setup?.active?.kavitaLibrariesOf(id)
-    } catch (_: KavitaFailure) {
+    } catch (_: wordperch.plugin.api.library.LibraryFailure) {
         null
     } catch (_: ReaderFailure) {
         null

@@ -1,6 +1,7 @@
 package wordperch.server
 
 import wordperch.plugins.kavita.*
+import wordperch.plugin.api.library.AgeLimit
 
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.launch
@@ -119,7 +120,7 @@ class CatalogTest {
                 }
                 src
             }
-            Kavita(base).use { client ->
+            KavitaLibraryProvider(base).use { client ->
                 val catalog = Catalog(store, client, source.id, Clock.systemUTC())
                 catalog.use {
                     it.refresh("alice", "kv-key", setOf(1), false)
@@ -162,7 +163,7 @@ class CatalogTest {
             src
         }
         try {
-            Kavita(base).use { client ->
+            KavitaLibraryProvider(base).use { client ->
                 Catalog(store, client, source.id, Clock.systemUTC()).use { catalog ->
                     // Two requests asking at the same moment, as the reader and the home page did.
                     catalog.refresh("alice", "kv-key", setOf(1), false)
@@ -217,7 +218,7 @@ class CatalogTest {
             src
         }
         try {
-            Kavita(base).use { client ->
+            KavitaLibraryProvider(base).use { client ->
                 Catalog(store, client, source.id, Clock.systemUTC()).use { catalog ->
                     runBlocking { catalog.sync("alice", "kv-key", setOf(1, 2)) }
                     val mine = listOf(1)
@@ -252,8 +253,8 @@ class CatalogTest {
                     assertEquals(3 to 1, authors.last().books to authors.last().series)
 
                     // Kavita's age limit hides Ragtime (rated 10) from a reader limited to 5, and unrated books when asked.
-                    assertEquals(0, catalog.books(mine, KavitaAgeRestriction(5, includeUnknowns = false), BookQuery()).second)
-                    assertEquals(3, catalog.books(mine, KavitaAgeRestriction(5, includeUnknowns = true), BookQuery()).second)
+                    assertEquals(0, catalog.books(mine, AgeLimit(5, includeUnrated = false), BookQuery()).second)
+                    assertEquals(3, catalog.books(mine, AgeLimit(5, includeUnrated = true), BookQuery()).second)
 
                     // News names only books the reader may see: the other library's book and an over-age book are left out.
                     val other = catalog.books(listOf(2), null, BookQuery()).first.single().id
@@ -261,7 +262,7 @@ class CatalogTest {
                     assertEquals(all.map { it.id }.toSet(), catalog.visibleBooks(mine, null, everything))
                     assertEquals(setOf(other), catalog.visibleBooks(listOf(2), null, everything))
                     assertEquals(all.filter { it.title != "Ragtime" }.map { it.id }.toSet(),
-                        catalog.visibleBooks(mine, KavitaAgeRestriction(5, includeUnknowns = true), everything))
+                        catalog.visibleBooks(mine, AgeLimit(5, includeUnrated = true), everything))
                     assertTrue(catalog.visibleBooks(emptyList(), null, everything).isEmpty())
 
                     assertEquals(listOf("Dune"), catalog.books(mine, null, BookQuery(text = "dune", sort = "title")).first.take(1).map { it.title })

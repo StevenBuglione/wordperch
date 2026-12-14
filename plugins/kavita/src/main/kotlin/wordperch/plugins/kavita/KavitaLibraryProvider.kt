@@ -35,7 +35,7 @@ import javax.net.ssl.SSLContext
  * Kavita's IDs are integers; here they are their decimal strings. A book is a Kavita chapter: Kavita keeps the books
  * of a series as chapters of one series, and WordPerch treats each as a book of its own.
  */
-class KavitaLibraryProvider(val client: Kavita) : LibraryProvider {
+class KavitaLibraryProvider(private val client: Kavita) : LibraryProvider {
     constructor(base: URI, trust: SSLContext? = null) : this(Kavita(base, trust))
 
     override val kind = "kavita"
@@ -67,7 +67,7 @@ class KavitaLibraryProvider(val client: Kavita) : LibraryProvider {
             c.id.toString(), book.number, book.volumeName, c.title, c.titleName, c.range, c.isSpecial, c.pages, c.pagesRead,
             c.lastReadingProgressUtc, c.summary, c.writers.map { Person(it.id.toString(), it.name) },
             c.genres.mapNotNull { it.title ?: it.name }, c.ageRating, c.releaseDate, c.language, c.isbn, c.wordCount,
-            c.files.mapNotNull { it.extension }, c.createdUtc ?: c.created,
+            c.files.map { it.extension.orEmpty() }, c.createdUtc ?: c.created,
         )
     }
 
@@ -132,8 +132,9 @@ class KavitaLibraryProvider(val client: Kavita) : LibraryProvider {
 
     private fun KavitaCatalogSeries.listing() = SeriesListing(
         id.toString(), libraryId.toString(), name, sortName, created,
-        // Kavita changes one of these whenever a series gains a book or its files are rescanned.
-        "$lastChapterAdded|$lastFolderScanned", wordCount, pages, pagesRead, latestReadDate,
+        // Kavita moves one of these timestamps forward whenever a series gains a book or its files are rescanned, so the
+        // later of the two changes with them. Core has stored exactly this since before the contract.
+        listOf(lastChapterAdded, lastFolderScanned).maxOrNull().orEmpty(), wordCount, pages, pagesRead, latestReadDate,
     )
 
     /** Kavita's IDs are positive integers; anything else names nothing in this library. */

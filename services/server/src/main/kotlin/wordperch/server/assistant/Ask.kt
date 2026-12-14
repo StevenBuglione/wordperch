@@ -1,7 +1,5 @@
 package wordperch.server.assistant
 
-import wordperch.plugins.kavita.*
-
 import kotlinx.serialization.Serializable
 import wordperch.server.display.CHAPTER_MIN_CHARS
 import wordperch.server.library.ReaderNote

@@ -1,6 +1,5 @@
 package wordperch.server.library
 
-import wordperch.plugins.kavita.*
 import wordperch.plugin.api.library.LibraryFailure
 import wordperch.plugin.api.library.LibraryProvider
 import wordperch.plugin.api.library.ReaderLink
@@ -50,7 +49,7 @@ internal class LibrarySetup(
         if (existing != null && existing.origin != upstream.toASCIIString()) throw ReaderFailure("kavita_origin_already_bound")
         val cipher = withContext(Dispatchers.IO) { encryptionKey() }
         val trust = withContext(Dispatchers.IO) { trust(upstream) }
-        val (version, installId) = KavitaLibraryProvider(upstream, trust).use {
+        val (version, installId) = LibraryWiring.connect(upstream, trust).use {
             it.installation(ReaderLink(key)).let { installation -> installation.version to installation.installId }
         }
         val saved = withContext(Dispatchers.IO) {
@@ -75,7 +74,7 @@ internal class LibrarySetup(
     suspend fun reviewReplacement(owner: String, origin: String, key: String): SourceReplacementPreview = lock.withLock {
         val upstream = parse(origin)
         val trust = withContext(Dispatchers.IO) { trust(upstream) }
-        val (installId, version, libraries) = KavitaLibraryProvider(upstream, trust).use {
+        val (installId, version, libraries) = LibraryWiring.connect(upstream, trust).use {
             val identity = administratorInstallation(it, key)
             Triple(identity.first, identity.second, it.libraries(ReaderLink(key)).size)
         }
@@ -103,7 +102,7 @@ internal class LibrarySetup(
         val upstream = parse(preview.origin)
         val trust = withContext(Dispatchers.IO) { trust(upstream) }
         val cipher = withContext(Dispatchers.IO) { encryptionKey() }
-        val verified = KavitaLibraryProvider(upstream, trust).use { administratorInstallation(it, key).first }
+        val verified = LibraryWiring.connect(upstream, trust).use { administratorInstallation(it, key).first }
         if (preview.installId != verified) throw ReaderFailure("source_review_target_changed")
         val source = withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
             val switched = store.transaction { db ->
@@ -124,17 +123,17 @@ internal class LibrarySetup(
     private suspend fun administratorInstallation(library: LibraryProvider, key: String): Pair<String, String> {
         val installation = library.installation(ReaderLink(key))
         if (!installation.administrator) throw ReaderFailure("kavita_admin_required")
-        return (installation.installId ?: throw KavitaFailure(LibraryFailure.CONTRACT)) to installation.version
+        return (installation.installId ?: throw LibraryFailure(LibraryFailure.CONTRACT)) to installation.version
     }
 
     private fun parse(origin: String) = try {
-        Kavita.parse(origin, allowHttp)
+        LibraryWiring.origin(origin, allowHttp)
     } catch (_: Exception) {
         throw ReaderFailure("invalid_kavita_origin")
     }
 
     private fun trust(base: URI) = try {
-        if (base.scheme == "https") kavitaTrust(caPath) else null
+        if (base.scheme == "https") LibraryWiring.trust(caPath) else null
     } catch (_: Exception) {
         throw ReaderFailure("invalid_kavita_ca")
     }

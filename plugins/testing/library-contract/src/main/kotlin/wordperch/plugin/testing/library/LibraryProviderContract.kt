@@ -186,8 +186,8 @@ abstract class LibraryProviderContract {
     @Test fun progressIsTheAccountsOwn() = runBlocking {
         val saved = assertNotNull(library.progress(reader, "101"))
         assertEquals("101", saved.book)
-        assertEquals(2, saved.section)
-        assertEquals("p3", saved.anchor)
+        assertEquals(ContractLibrary.progress.single().section, saved.section)
+        assertEquals(ContractLibrary.progress.single().anchor, saved.anchor)
         assertNull(library.progress(reader, "102"))
         assertNull(library.progress(owner, "101"), "another account's place is not this one's")
     }

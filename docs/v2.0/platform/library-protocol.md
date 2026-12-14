@@ -65,7 +65,7 @@ This page explains the rules the schema cannot express. Where they differ, the O
 **Progress.**
 - A position is `{book, section?, anchor?, fraction?, locator?, updatedAt?}`:
   - `section` is the spine index;
-  - `anchor` is an element ID in that section;
+  - `anchor` is an element path in that section whose last step counts the block, such as `//BODY/P[4]` (Kavita's scroll anchor);
   - `fraction` is 0 to 1 through the book;
   - `locator` is an opaque position in the server's own format, such as a CFI or a Readium locator.
 - A server returns whatever it knows, and answers 204 when the account never opened the book.

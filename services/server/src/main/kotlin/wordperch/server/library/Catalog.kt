@@ -1,6 +1,12 @@
 package wordperch.server.library
 
-import wordperch.plugins.kavita.*
+import wordperch.plugin.api.library.AgeLimit
+import wordperch.plugin.api.library.BookListing
+import wordperch.plugin.api.library.LibraryFailure
+import wordperch.plugin.api.library.LibraryProvider
+import wordperch.plugin.api.library.PageRequest
+import wordperch.plugin.api.library.ReaderLink
+import wordperch.plugin.api.library.SeriesListing
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -45,7 +51,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 internal class Catalog(
     private val store: Store,
-    private val kavita: Kavita,
+    private val library: LibraryProvider,
     private val connection: String,
     private val clock: Clock,
 ) : AutoCloseable {
@@ -74,7 +80,7 @@ internal class Catalog(
             } catch (e: Exception) {
                 // A transport can report an interrupted request as an ordinary I/O failure.
                 coroutineContext.ensureActive()
-                val reason = (e as? KavitaFailure)?.reason ?: e.javaClass.simpleName
+                val reason = (e as? LibraryFailure)?.reason ?: e.javaClass.simpleName
                 log.warn("Catalog sync stopped: {}", reason)
                 // The last finished sync, if any, keeps answering; a failed one leaves it alone.
                 update(principal) { it.prepareStatement("UPDATE catalog_sync SET failure=? WHERE principal_id=? AND connection_id=?").use { s ->
@@ -119,10 +125,11 @@ internal class Catalog(
                     series_done=0, failure=NULL
             """).use { it.setString(1, principal); it.setString(2, connection); it.setLong(3, clock.instant().epochSecond); it.executeUpdate() }
         }
-        val listed = ArrayList<KavitaCatalogSeries>()
+        val link = ReaderLink(key)
+        val listed = ArrayList<SeriesListing>()
         var page = 1
         while (true) {
-            val (rows, more) = kavita.catalogPage(key, page, 200)
+            val (rows, more) = library.catalog(link, PageRequest(page, 200))
             listed += rows
             if (!more || rows.isEmpty() || page >= 500) break
             page++
@@ -153,19 +160,21 @@ internal class Catalog(
                     pages_read=excluded.pages_read, last_read_at=excluded.last_read_at
             """)
             for (row in listed) {
-                val name = bookTitle(row.name.trim()).ifBlank { row.name }
-                val changed = listOf(row.lastChapterAdded, row.lastFolderScanned).maxOrNull().orEmpty()
-                upsert.setString(1, connection); upsert.setInt(2, row.id); upsert.setInt(3, row.libraryId)
-                upsert.setString(4, name); upsert.setString(5, sortKey(bookTitle(row.sortName?.ifBlank { null } ?: name)))
-                upsert.setString(6, row.created); upsert.setString(7, changed); upsert.setLong(8, row.wordCount); upsert.setLong(9, generation)
+                val id = upstreamId(row.id)
+                val name = readerTitle(row.name.trim()).ifBlank { row.name }
+                // The provider's revision changes whenever the series' books do; it is kept as it came.
+                val changed = row.revision
+                upsert.setString(1, connection); upsert.setInt(2, id); upsert.setInt(3, upstreamId(row.section))
+                upsert.setString(4, name); upsert.setString(5, sortKey(readerTitle(row.sortName?.ifBlank { null } ?: name)))
+                upsert.setString(6, row.createdAt); upsert.setString(7, changed); upsert.setLong(8, row.wordCount); upsert.setLong(9, generation)
                 upsert.addBatch()
-                progress.setString(1, principal); progress.setString(2, connection); progress.setInt(3, row.id)
-                progress.setInt(4, row.pagesRead); progress.setString(5, row.latestReadDate?.takeIf { row.pagesRead > 0 })
+                progress.setString(1, principal); progress.setString(2, connection); progress.setInt(3, id)
+                progress.setInt(4, row.pagesRead); progress.setString(5, row.lastReadAt?.takeIf { row.pagesRead > 0 })
                 progress.addBatch()
-                val before = previous[row.id]
+                val before = previous[id]
                 // A series with several books is read again when its reading moved, for each book's own progress.
-                val moved = (before?.third ?: 0) > 1 && oldProgress[row.id] != row.pagesRead
-                if (before == null || before.first != "$FORMAT:$changed" || moved) stale += row.id
+                val moved = (before?.third ?: 0) > 1 && oldProgress[id] != row.pagesRead
+                if (before == null || before.first != "$FORMAT:$changed" || moved) stale += id
             }
             upsert.executeBatch(); upsert.close()
             progress.executeBatch(); progress.close()
@@ -176,7 +185,7 @@ internal class Catalog(
                 it.setInt(1, listed.size); it.setInt(2, listed.size - stale.size); it.setString(3, principal); it.setString(4, connection); it.executeUpdate()
             }
         }
-        val byId = listed.associateBy { it.id }
+        val byId = listed.associateBy { upstreamId(it.id) }
         val gate = Semaphore(6)
         var done = listed.size - stale.size
         coroutineScope {
@@ -184,7 +193,7 @@ internal class Catalog(
                 chunk.map { id ->
                     async {
                         gate.withPermit {
-                            try { id to kavita.books(key, id) } catch (e: CancellationException) { throw e } catch (e: KavitaFailure) {
+                            try { id to library.books(link, id.toString()) } catch (e: CancellationException) { throw e } catch (e: LibraryFailure) {
                                 if (e.reason == "upstream_key_rejected") throw e
                                 id to null
                             }
@@ -213,12 +222,13 @@ internal class Catalog(
         log.info("Catalog sync finished: {} series, {} read again", listed.size, stale.size)
     }
 
-    private fun storeBooks(db: Connection, principal: String, series: KavitaCatalogSeries, books: List<KavitaBook>) {
-        val seriesName = bookTitle(series.name.trim()).ifBlank { series.name }
+    private fun storeBooks(db: Connection, principal: String, series: SeriesListing, books: List<BookListing>) {
+        val seriesName = readerTitle(series.name.trim()).ifBlank { series.name }
+        val seriesId = upstreamId(series.id)
         val single = books.size == 1
-        val ids = bookIds(db, series.id, books.map { it.chapter.id }, single)
+        val ids = bookIds(db, seriesId, books.map { upstreamId(it.id) }, single)
         db.prepareStatement("DELETE FROM catalog_book WHERE connection_id=? AND upstream_series=?").use {
-            it.setString(1, connection); it.setInt(2, series.id); it.executeUpdate()
+            it.setString(1, connection); it.setInt(2, seriesId); it.executeUpdate()
         }
         val insert = db.prepareStatement("""
             INSERT INTO catalog_book(connection_id, upstream_series, upstream_chapter, book_id, position, number, title, sort_title,
@@ -232,44 +242,44 @@ internal class Catalog(
             ON CONFLICT(principal_id, connection_id, upstream_series, upstream_chapter) DO UPDATE SET
                 pages_read=excluded.pages_read, last_read_at=excluded.last_read_at
         """)
-        books.forEachIndexed { index, book ->
-            val c = book.chapter
-            val title = if (single) seriesName else listOf(c.titleName, book.volumeName, c.title).firstNotNullOfOrNull { t ->
+        books.forEachIndexed { index, c ->
+            val chapter = upstreamId(c.id)
+            val title = if (single) seriesName else listOf(c.titleName, c.volumeName, c.title).firstNotNullOfOrNull { t ->
                 t?.trim()?.takeIf { it.any(Char::isLetter) && !it.matches(Regex("(?i)(vol(ume)?\\.?|book|chapter)?\\s*[0-9.]+")) }
-            }?.let(::bookTitle)?.let { seriesSuffixFree(it, seriesName) } ?: book.number?.let { "$seriesName ${formatNumber(it)}" } ?: "$seriesName ${index + 1}"
-            val chapterKey = if (single) 0 else c.id
-            insert.setString(1, connection); insert.setInt(2, series.id); insert.setInt(3, chapterKey); insert.setString(4, ids.getValue(c.id))
+            }?.let(::readerTitle)?.let { seriesSuffixFree(it, seriesName) } ?: c.number?.let { "$seriesName ${formatNumber(it)}" } ?: "$seriesName ${index + 1}"
+            val chapterKey = if (single) 0 else chapter
+            insert.setString(1, connection); insert.setInt(2, seriesId); insert.setInt(3, chapterKey); insert.setString(4, ids.getValue(chapter))
             insert.setInt(5, index)
-            book.number.let { n -> if (n != null) insert.setDouble(6, n) else insert.setNull(6, java.sql.Types.REAL) }
+            c.number.let { n -> if (n != null) insert.setDouble(6, n) else insert.setNull(6, java.sql.Types.REAL) }
             insert.setString(7, title); insert.setString(8, sortKey(title))
             // A line such as "book by J. K. Rowling" is a tagging stub, not a description.
             insert.setString(9, c.summary?.let(::plainText)?.takeIf { it.length >= 60 })
             insert.setString(10, json.encodeToString(ListSerializer(String.serializer()),
-                c.genres.mapNotNull { genreName(it.title ?: it.name) }.distinctBy { it.lowercase() }.take(6)))
+                c.genres.mapNotNull { genreName(it) }.distinctBy { it.lowercase() }.take(6)))
             val year = c.releaseDate?.take(4)?.toIntOrNull()?.takeIf { it in 2..9999 }
             if (year != null) insert.setInt(11, year) else insert.setNull(11, java.sql.Types.INTEGER)
             insert.setString(12, c.language?.trim()?.ifBlank { null })
             insert.setString(13, c.isbn?.trim()?.ifBlank { null })
             insert.setLong(14, c.wordCount); insert.setInt(15, c.pages); insert.setInt(16, c.ageRating)
-            insert.setInt(17, if (c.files.isEmpty() || c.files.any { it.extension.equals(".epub", ignoreCase = true) }) 1 else 0)
-            insert.setString(18, c.createdUtc ?: c.created ?: series.created)
+            insert.setInt(17, if (c.formats.isEmpty() || c.formats.any { it.equals(".epub", ignoreCase = true) }) 1 else 0)
+            insert.setString(18, c.createdAt ?: series.createdAt)
             insert.addBatch()
             // A name with no letters is a tagging slip, such as an ISBN in the writer field.
-            c.writers.mapNotNull { p -> p.name?.trim()?.takeIf { n -> n.any(Char::isLetter) }?.let { p.id to it } }.distinctBy { it.first }
+            c.writers.mapNotNull { p -> p.name?.trim()?.takeIf { n -> n.any(Char::isLetter) }?.let { upstreamId(p.id) to it } }.distinctBy { it.first }
                 .forEachIndexed { at, (person, name) ->
-                    writer.setString(1, connection); writer.setInt(2, series.id); writer.setInt(3, chapterKey)
+                    writer.setString(1, connection); writer.setInt(2, seriesId); writer.setInt(3, chapterKey)
                     writer.setInt(4, person); writer.setString(5, name); writer.setInt(6, at); writer.addBatch()
                 }
             if (!single) {
-                progress.setString(1, principal); progress.setString(2, connection); progress.setInt(3, series.id); progress.setInt(4, chapterKey)
-                progress.setInt(5, c.pagesRead); progress.setString(6, c.lastReadingProgressUtc?.takeIf { c.pagesRead > 0 }); progress.addBatch()
+                progress.setString(1, principal); progress.setString(2, connection); progress.setInt(3, seriesId); progress.setInt(4, chapterKey)
+                progress.setInt(5, c.pagesRead); progress.setString(6, c.lastReadAt?.takeIf { c.pagesRead > 0 }); progress.addBatch()
             }
         }
         insert.executeBatch(); insert.close()
         writer.executeBatch(); writer.close()
         progress.executeBatch(); progress.close()
         db.prepareStatement("UPDATE catalog_series SET book_count=?, detail_changed_at=? || ':' || changed_at WHERE connection_id=? AND upstream_id=?").use {
-            it.setInt(1, books.size); it.setInt(2, FORMAT); it.setString(3, connection); it.setInt(4, series.id); it.executeUpdate()
+            it.setInt(1, books.size); it.setInt(2, FORMAT); it.setString(3, connection); it.setInt(4, seriesId); it.executeUpdate()
         }
     }
 
@@ -341,14 +351,14 @@ internal class Catalog(
         )
     }
 
-    private fun visible(libraries: Collection<Int>, age: KavitaAgeRestriction?): String {
+    private fun visible(libraries: Collection<Int>, age: AgeLimit?): String {
         val libs = if (libraries.isEmpty()) "s.library_id IN (-1)" else "s.library_id IN (${libraries.joinToString(",")})"
-        val limit = age?.ageRating?.takeIf { it > 0 } ?: return libs
-        return "$libs AND (b.age_rating BETWEEN 1 AND $limit${if (age.includeUnknowns) " OR b.age_rating <= 0" else ""})"
+        val limit = age?.rating?.takeIf { it > 0 } ?: return libs
+        return "$libs AND (b.age_rating BETWEEN 1 AND $limit${if (age.includeUnrated) " OR b.age_rating <= 0" else ""})"
     }
 
     /** The ones of [ids] the reader may see: in their libraries and within their age rating. */
-    fun visibleBooks(libraries: Collection<Int>, age: KavitaAgeRestriction?, ids: Collection<String>): Set<String> {
+    fun visibleBooks(libraries: Collection<Int>, age: AgeLimit?, ids: Collection<String>): Set<String> {
         if (ids.isEmpty()) return emptySet()
         return store.dataSource.connection.use { db ->
             ids.distinct().chunked(400).flatMap { chunk ->
@@ -365,7 +375,7 @@ internal class Catalog(
     }
 
     /** A page of books the reader may see, narrowed and ordered as [query] says, with how many there are in all. */
-    fun books(libraries: Collection<Int>, age: KavitaAgeRestriction?, query: BookQuery): Pair<List<CatalogBook>, Int> =
+    fun books(libraries: Collection<Int>, age: AgeLimit?, query: BookQuery): Pair<List<CatalogBook>, Int> =
         store.dataSource.connection.use { db ->
             val where = StringBuilder("b.connection_id=? AND ${visible(libraries, age)}")
             val args = ArrayList<Any>().apply { add(connection) }
@@ -418,14 +428,14 @@ internal class Catalog(
     }
 
     /** May a reader with these libraries and this age limit see [book]? */
-    fun allows(book: CatalogBook, libraries: Collection<Int>, age: KavitaAgeRestriction?): Boolean {
+    fun allows(book: CatalogBook, libraries: Collection<Int>, age: AgeLimit?): Boolean {
         if (book.libraryId !in libraries) return false
-        val limit = age?.ageRating?.takeIf { it > 0 } ?: return true
-        return if (book.ageRating <= 0) age.includeUnknowns else book.ageRating <= limit
+        val limit = age?.rating?.takeIf { it > 0 } ?: return true
+        return if (book.ageRating <= 0) age.includeUnrated else book.ageRating <= limit
     }
 
     /** Kavita series with more than one book the reader may see, A to Z. */
-    fun series(libraries: Collection<Int>, age: KavitaAgeRestriction?): List<CatalogSeries> = store.dataSource.connection.use { db ->
+    fun series(libraries: Collection<Int>, age: AgeLimit?): List<CatalogSeries> = store.dataSource.connection.use { db ->
         db.prepareStatement("""
             SELECT s.upstream_id, s.name, count(*), min(b.release_year), max(b.release_year), s.added_at,
                 (SELECT b2.book_id FROM catalog_book b2 WHERE b2.connection_id=s.connection_id AND b2.upstream_series=s.upstream_id ORDER BY b2.position LIMIT 1),
@@ -442,7 +452,7 @@ internal class Catalog(
     }
 
     /** Writers of books the reader may see, A to Z by surname, with how many of their books there are. */
-    fun authors(libraries: Collection<Int>, age: KavitaAgeRestriction?): List<CatalogAuthor> = store.dataSource.connection.use { db ->
+    fun authors(libraries: Collection<Int>, age: AgeLimit?): List<CatalogAuthor> = store.dataSource.connection.use { db ->
         db.prepareStatement("""
             SELECT w.person_id, w.name, count(DISTINCT b.book_id), count(DISTINCT CASE WHEN s.book_count > 1 THEN s.upstream_id END), min(b.book_id)
             FROM catalog_writer w
@@ -558,3 +568,11 @@ internal data class BookQuery(
     val text: String? = null, val author: Int? = null, val series: Int? = null, val only: Collection<String>? = null,
     val except: Collection<String>? = null, val sort: String = "added", val offset: Int = 0, val limit: Int = 30,
 )
+
+/**
+ * A title as a reader would write it: no leading "(1999) ", and "Dune--The Heir" as "Dune: The Heir". Libraries name
+ * series after their folders; the catalog stores what a reader should see. The Kavita provider cleans the names it
+ * lists live by the same rule.
+ */
+internal fun readerTitle(name: String): String = name.replaceFirst(Regex("^\\(\\d{4}\\)\\s+"), "")
+    .replace(Regex("(?<=\\w)\\s*-{2,}\\s*(?=\\w)"), ": ").ifBlank { name }

@@ -76,12 +76,13 @@ What this decided:
 
 | Piece | State after this change |
 | --- | --- |
-| Kavita client (`Kavita.kt`, `KavitaTrust.kt`) | Moved to `plugins/kavita`. Failures are `KavitaFailure`, a `LibraryFailure`, with unchanged codes. Content failures are rethrown as `ReaderFailure` at the one call that downloads. |
-| Setup and source replacement (`LibrarySetup.kt`) | Through the contract: `installation` and `libraries`. |
-| Kavita sign-in by password (`Library.kavitaKey`) | Through the contract: `exchange`. |
-| Catalog, shelves, books, covers, progress, reading lists (`Library.kt`, `Catalog.kt`) | Still call the Kavita client directly, through `KavitaLibraryProvider.client`. Moving them is the next deliverable. |
-| Core's catalog mirror | Stores provider IDs in integer columns, so until #90's migration only libraries with decimal integer IDs can be connected. |
-| `KavitaPlace.kt` | Stays in core. It turns a library position into a WordPerch place, which is core's job (positions and fixture parity). |
+| Kavita client (`Kavita.kt`, `KavitaTrust.kt`) | In `plugins/kavita`, private to `KavitaLibraryProvider`. Failures are `LibraryFailure`s with unchanged codes. Content failures become `ReaderFailure`s at the one call that downloads. |
+| Choosing the provider (`library/LibraryWiring.kt`) | The only server file that names Kavita. It builds the provider and checks the library's URL and CA bundle. |
+| Setup, source replacement and password sign-in | Through the contract: `installation`, `libraries` and `exchange` (#89). |
+| Accounts, shelves, catalog sync, covers, preparing books, library progress and reading lists (`Library.kt`, `Catalog.kt`) | Through the contract (#173). Core hashes each downloaded book itself and refuses one whose length or hash differs from the provider's receipt. Reading lists are hidden when the provider doesn't declare `READING_LISTS`. |
+| Core's catalog mirror | Stores provider IDs in integer columns (`Upstream.kt` converts them), so until #90's migration only libraries with decimal integer IDs can be connected. Kavita's revision is the later of its two change timestamps, which is what the mirror stored before the contract, so no series is read again after an upgrade. |
+| `KavitaPlace.kt` | **Decided: stays in core.** It turns a library position into a WordPerch place. That depends on core's anchors and fixture parity, so the conversion happens on core's side of the contract. This departs from #88's plan to move it into `plugins/kavita`. |
+| Plugin boundary | The root build fails if any module under `plugins/` depends on one under `services/`. |
 
 ## Verification
 
@@ -89,6 +90,7 @@ What this decided:
 - It runs against `InMemoryLibraryProvider` with every capability and with none, and against `KavitaLibraryProvider` through `FakeKavita`, which serves the same library through Kavita's REST API.
 - `LibraryProtocolTest` keeps the OpenAPI document and the Kotlin interface in step.
 - The existing server suite passes unchanged, which covers sign-in, catalog sync, shelves, preparing books, covers, Kavita places, reading lists and source replacement.
+- `LibraryProviderFlowTest` runs the same flows through `Library` with `InMemoryLibraryProvider`: sign-in and password exchange, shelves and catalog sync, section and age visibility, covers, preparing books with their hashes, opening at the library's own position, reading lists and download rights. It also runs them with a provider that declares no optional capabilities.
 
 ```
 tools/dev/gradlew :plugins:testing:library-contract:test :plugins:kavita:test :services:plugin-host:test :services:server:test
@@ -96,7 +98,7 @@ tools/dev/gradlew :plugins:testing:library-contract:test :plugins:kavita:test :s
 
 ## Next deliverables
 
-1. **Core reaches Kavita only through `LibraryProvider`** ([#173](https://github.com/StevenBuglione/wordperch/issues/173)). Move `Library.kt` and `Catalog.kt` from the Kavita client to the contract: account checks in `withUpstream`, shelves, catalog sync on `catalog`/`books` revisions, covers, `content`, `progress` and reading lists. Remove `KavitaLibraryProvider.client` from core's view. Acceptance: no `wordperch.plugins.kavita` import outside setup wiring; the server suite passes with no changed expectations; and the server suite's Kavita-backed flows also pass against `InMemoryLibraryProvider`.
+1. **Core reaches Kavita only through `LibraryProvider`** ([#173](https://github.com/StevenBuglione/wordperch/issues/173), done). `Library.kt` and `Catalog.kt` call the contract, and `LibraryWiring.kt` is the only server file that imports `wordperch.plugins.kavita`.
 2. **A native protocol client and conformance kit** ([#174](https://github.com/StevenBuglione/wordperch/issues/174)). Add a `LibraryProvider` that speaks `contracts/library/v1.openapi.json`, plus a reference server over `ContractLibrary`, so `LibraryProviderContract` runs over HTTP. That test becomes the conformance suite a library's developers run.
 3. String identifiers in core's mirror, and several libraries at once, are part of #90. Account links in the vault are #91. Progress and annotation write-back are #92.
 
@@ -104,4 +106,4 @@ tools/dev/gradlew :plugins:testing:library-contract:test :plugins:kavita:test :s
 
 - **Blocked by** #88, now closed, which settled the boundary.
 - **Blocks** #90, #91, #92, #93, #97, #124, #125, #126, #127, #133 and #134, through the links recorded on #89.
-- **Sub-issues:** #173 and #174. Neither is blocked, and #174 does not wait for #173.
+- **Sub-issues:** #173 (done) and #174.

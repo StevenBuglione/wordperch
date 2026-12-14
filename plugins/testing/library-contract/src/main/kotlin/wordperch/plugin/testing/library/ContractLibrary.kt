@@ -1,6 +1,10 @@
 package wordperch.plugin.testing.library
 
+import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /**
  * The synthetic library every provider is tested against. A provider's test serves exactly this: the in-memory
@@ -67,7 +71,8 @@ object ContractLibrary {
 
     val readingLists = listOf(ReadingList(5, owner.id, "Summer", listOf(10 to 101)))
 
-    val progress = listOf(Progress(reader.id, 101, 2, "p3", "2026-05-01T08:00:00Z"))
+    /** The reader is on the book's second page (counting from 0), at its fourth paragraph. */
+    val progress = listOf(Progress(reader.id, 101, 1, "//html[1]/BODY/P[4]", "2026-05-01T08:00:00Z"))
 
     /** The series [account] may see: its sections, under its age limit. */
     fun visible(account: Account): List<Series> =
@@ -78,10 +83,37 @@ object ContractLibrary {
     fun book(id: Int): Pair<Series, Book>? = series.firstNotNullOfOrNull { s -> s.books.firstOrNull { it.id == id }?.let { s to it } }
 
     private fun book(id: Int, title: String, number: Double?): Book {
-        // Several 32 KiB transfers' worth, so a provider has to stream it in parts.
-        val text = "Synthetic book $id, $title. The lantern stays lit until morning. ".repeat(1600)
-        return Book(id, title, number, 120, 30_000, if (id % 2 == 1) "97800000${id}0" else null, text.encodeToByteArray(), "2025-06-01")
+        return Book(id, title, number, 2, 30_000, if (id % 2 == 1) "97800000${id}0" else null, epub(id, title), "2025-06-01")
     }
+
+    /**
+     * A small valid EPUB with two chapters of synthetic text, the same bytes every run. Each chapter is one page, as
+     * Kavita counts an EPUB's pages, and each has a heading and 500 numbered paragraphs for a position to point into. Its entries are stored rather
+     * than compressed, so it is several 32 KiB transfers' worth and a provider has to stream it in parts.
+     */
+    private fun epub(id: Int, title: String): ByteArray = ByteArrayOutputStream().also { bytes ->
+        ZipOutputStream(bytes).use { zip ->
+            fun entry(name: String, content: String) {
+                val data = content.encodeToByteArray()
+                zip.putNextEntry(ZipEntry(name).apply {
+                    method = ZipEntry.STORED; size = data.size.toLong(); compressedSize = data.size.toLong()
+                    crc = CRC32().apply { update(data) }.value; time = 1_767_225_600_000
+                })
+                zip.write(data)
+                zip.closeEntry()
+            }
+            entry("mimetype", "application/epub+zip")
+            entry("META-INF/container.xml", """<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>""")
+            entry("book.opf", """<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">""" +
+                """<dc:identifier id="id">contract-$id</dc:identifier><dc:title>$title</dc:title><dc:language>en</dc:language></metadata><manifest>""" +
+                """<item id="one" href="one.xhtml" media-type="application/xhtml+xml"/><item id="two" href="two.xhtml" media-type="application/xhtml+xml"/>""" +
+                """</manifest><spine><itemref idref="one"/><itemref idref="two"/></spine></package>""")
+            for ((name, heading) in listOf("one" to "Morning", "two" to "Evening")) {
+                val paragraph = "<p>Synthetic book $id, $title. The lantern stays lit until morning.</p>".repeat(500)
+                entry("$name.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><head><title>$heading</title></head><body><h1>$heading</h1>$paragraph</body></html>""")
+            }
+        }
+    }.toByteArray()
 
     /** A valid 1×1 PNG with the series' ID in a text chunk, so each cover's bytes differ. */
     private fun cover(series: Int): ByteArray {
