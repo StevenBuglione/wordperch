@@ -1,6 +1,7 @@
 package wordperch.server
 
-import wordperch.server.library.Cover
+import wordperch.plugin.api.library.Cover
+
 import wordperch.server.library.Showcase
 import java.nio.file.Files
 import kotlin.test.Test

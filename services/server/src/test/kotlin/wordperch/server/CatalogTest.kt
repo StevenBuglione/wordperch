@@ -1,5 +1,7 @@
 package wordperch.server
 
+import wordperch.plugins.kavita.*
+
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -7,10 +9,7 @@ import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import wordperch.server.install.Store
 import wordperch.server.library.BookQuery
-import wordperch.server.library.bookTitle
 import wordperch.server.library.Catalog
-import wordperch.server.library.Kavita
-import wordperch.server.library.KavitaAgeRestriction
 import wordperch.server.library.installSource
 import java.net.InetSocketAddress
 import java.net.URI

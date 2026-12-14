@@ -1,5 +1,7 @@
 package wordperch.server.content
 
+import wordperch.plugin.api.library.Cover
+
 import wordperch.server.http.*
 import wordperch.server.library.*
 import wordperch.study.VoiceBookmarkGrant

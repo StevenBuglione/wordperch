@@ -1,9 +1,9 @@
 package wordperch.server
 
+import wordperch.plugins.kavita.*
+
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
-import wordperch.server.library.Kavita
-import wordperch.server.library.KavitaFilter
 import java.net.InetSocketAddress
 import java.net.URI
 import kotlin.test.Test

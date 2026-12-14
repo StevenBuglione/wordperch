@@ -1,5 +1,7 @@
 package wordperch.server.http
 
+import wordperch.plugins.kavita.*
+
 import wordperch.server.display.*
 import wordperch.server.install.*
 import wordperch.server.library.*
@@ -60,7 +62,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /** Request and response conventions shared by every feature's routes. */
 internal val claimFormat = Regex("[A-Za-z0-9_-]{43}")
-internal val kavitaKeyFormat = Regex("[A-Za-z0-9._~-]{8,128}")
+internal val kavitaKeyFormat = wordperch.plugins.kavita.Kavita.KEY_FORMAT
 internal val uuidFormat = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 internal const val cookieName = "wordperch-owner"
 internal const val readerCookie = "wordperch-reader"

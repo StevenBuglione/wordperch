@@ -1,5 +1,7 @@
 package wordperch.server.display
 
+import wordperch.plugins.kavita.*
+
 import wordperch.server.assistant.*
 import wordperch.server.content.*
 import wordperch.server.metadata.*

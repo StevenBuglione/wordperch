@@ -22,6 +22,8 @@ dependencies {
     implementation(project(":shared:core"))
     implementation(project(":shared:intelligence"))
     implementation(project(":services:plugin-host"))
+    implementation(project(":plugins:kavita"))
+    testImplementation(project(":plugins:testing:library-contract"))
     implementation(libs.ktor.content)
     implementation(libs.ktor.json)
     implementation(libs.ktor.errors)

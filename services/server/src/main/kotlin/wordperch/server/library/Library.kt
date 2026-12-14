@@ -1,5 +1,9 @@
 package wordperch.server.library
 
+import wordperch.plugins.kavita.*
+import wordperch.plugin.api.library.Cover
+import wordperch.plugin.api.library.LibraryFailure
+
 import wordperch.study.*
 import wordperch.server.intelligence.RuntimeBroker
 import wordperch.intelligence.HighlightPractice
@@ -92,7 +96,9 @@ internal class Library(
 
     override fun seal(token: String, context: String): ByteArray = cipher.encrypt(token.encodeToByteArray(), context.encodeToByteArray())
     override fun open(sealed: ByteArray, context: String): String = cipher.decrypt(sealed, context.encodeToByteArray()).decodeToString()
-    private val kavita = Kavita(base, trust)
+    /** The library this source connects to. Calls not yet behind the contract use its Kavita client directly until #173. */
+    private val provider = KavitaLibraryProvider(base, trust)
+    private val kavita = provider.client
     /** The reader's libraries as Kavita lists them, kept here for lists, series, authors and search. */
     private val catalog = Catalog(store, kavita, connection, clock)
     /** Covers readers have opened, for the sign-in wall. */
@@ -111,7 +117,7 @@ internal class Library(
     }
 
     /** The API key of the Kavita account these credentials belong to. */
-    suspend fun kavitaKey(username: String, password: String): String = kavita.login(username, password)
+    suspend fun kavitaKey(username: String, password: String): String = provider.exchange(username, password).secret
 
     suspend fun signIn(key: String, invitation: String?): String {
         val account = kavita.account(key)
@@ -698,7 +704,12 @@ internal class Library(
             withContext(Dispatchers.IO) {
                 val path = Files.createTempFile(staging, "epub-", ".part")
                 try {
-                    val digest = kavita.acquire(key, pick.id, path)
+                    val digest = try {
+                        kavita.acquire(key, pick.id, path, MAX_EPUB_BYTES)
+                    } catch (e: KavitaFailure) {
+                        // A failure about this one file reaches the reader as it is; one about the library stays a library failure.
+                        throw if (e.reason in LibraryFailure.CONTENT) ReaderFailure(e.reason) else e
+                    }
                     val publication = Epub.readPublication(path)
                     val originals = Files.createDirectories(staging.resolve("originals"))
                     FileChannel.open(path, WRITE).use { it.force(true) }
@@ -3644,7 +3655,7 @@ internal class Library(
     override fun close() {
         studyOperations.close()
         catalog.close()
-        kavita.close()
+        provider.close()
     }
 }
 

@@ -1,5 +1,7 @@
 package wordperch.server.providers
 
+import wordperch.plugin.api.library.Cover
+
 import io.ktor.utils.io.readUTF8Line
 import wordperch.server.assistant.lenses
 import wordperch.server.assistant.StudyDraft

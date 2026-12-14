@@ -1,5 +1,7 @@
 package wordperch.server.auth
 
+import wordperch.plugins.kavita.*
+
 import io.ktor.http.ContentType
 import io.ktor.http.Cookie
 import io.ktor.http.HttpHeaders
@@ -37,8 +39,6 @@ import wordperch.server.http.trustedMutation
 import wordperch.server.http.uuidFormat
 import wordperch.server.install.Store
 import wordperch.server.install.verifier
-import wordperch.server.library.KavitaFailure
-import wordperch.server.library.KavitaLibrary
 import wordperch.server.library.ReaderFailure
 import wordperch.server.library.activeSource
 import java.security.MessageDigest

@@ -1,5 +1,7 @@
 package wordperch.server
 
+import wordperch.plugins.kavita.*
+
 import wordperch.server.auth.enforceReaderPermissions
 import wordperch.server.intelligence.*
 

@@ -1,0 +1,94 @@
+# WordPerch Library Protocol 1.1
+
+[Provider contract](library-provider.md) · [Core boundary](core-boundary.md) · [OpenAPI document](../../../contracts/library/v1.openapi.json)
+
+A library server that speaks this protocol connects to WordPerch with no adapter. It is the HTTP form of [`LibraryProvider`](../../../plugins/api/src/main/kotlin/wordperch/plugin/api/library/LibraryProvider.kt): one operation per method, the same capabilities and the same failure codes. [`contracts/library/v1.openapi.json`](../../../contracts/library/v1.openapi.json) is the normative description. `LibraryProtocolTest` fails when it and the Kotlin contract disagree.
+
+This page explains the rules the schema cannot express. Where they differ, the OpenAPI document wins for shapes and this page wins for behaviour.
+
+## Base, discovery and versions
+
+- The protocol lives under one base URL, `{origin}/wordperch-library`. The owner enters that URL when connecting the library.
+- `GET {base}/.well-known/wordperch-library` needs no credential and answers `{"protocol": "1.1", "kind": "…", "capabilities": […]}`.
+  - `protocol` is major.minor.
+  - `kind` names the server software, for example `"komga"`.
+  - `capabilities` lists the optional groups the server implements.
+- WordPerch refuses any major other than 1, ignores capabilities it does not know, and calls an optional operation only when its capability is listed.
+- The major is in every path (`/v1/…`). A minor adds only optional operations or optional fields, so a 1.1 client works with a 1.0 server and the reverse.
+- A server's capabilities stay fixed while it runs. WordPerch reads discovery when the library is connected and when the owner reconnects it.
+
+## Credentials
+
+- Every `/v1` request carries `Authorization: Bearer <reader link>`. A reader link is one account's credential on the library.
+- WordPerch stores reader links encrypted and sends a link only on that reader's requests.
+- With `PASSWORD_EXCHANGE`, `POST /v1/links` turns `{"username", "password"}` into `{"secret"}`. WordPerch keeps the secret and never stores the password.
+- The server answers every request with what that account may see: its sections, its age limit, its download right. An item the account cannot see answers 404, never 403, so a reader cannot learn that it exists.
+- WordPerch applies the owner's own per-reader permissions on top. The library does not need to know them.
+
+## Operations
+
+| Operation | Request | Capability |
+| --- | --- | --- |
+| `installation` | `GET /v1/installation` | |
+| `exchange` | `POST /v1/links` | `PASSWORD_EXCHANGE` |
+| `account` | `GET /v1/account` | |
+| `libraries` | `GET /v1/sections` | |
+| `catalog` | `GET /v1/catalog?page&size` | |
+| `series` | `GET /v1/series?page&size&author|collection` | |
+| `seriesDetail`, `seriesMetadata`, `books`, `readingOrder`, `cover` | `GET /v1/series/{series}`, `…/metadata`, `…/books`, `…/reading-order`, `…/cover` | |
+| `search`, `authors`, `collections` | `GET /v1/search?query`, `/v1/authors`, `/v1/collections` | |
+| `content` | `GET /v1/books/{book}/content` | |
+| `progress` | `GET /v1/books/{book}/progress` | |
+| `writeProgress` | `PUT /v1/books/{book}/progress` | `PROGRESS_WRITE` |
+| `changes` | `GET /v1/changes?since` | `CHANGE_FEED` |
+| `readingLists`, `createReadingList`, `readingListItems`, `addToReadingList`, `removeFromReadingList` | `/v1/reading-lists…` | `READING_LISTS` |
+
+`ANNOTATIONS` is a reserved capability name with no operation yet (see [#92](https://github.com/StevenBuglione/wordperch/issues/92)).
+
+## Behaviour the schema does not show
+
+**Identifiers.** All IDs are strings, unique within the library and stable for the item's whole life. A deleted and re-added book gets a new ID. Account IDs must not be reused. `createdAt` on the account lets WordPerch notice when one is.
+
+**Paging.** `page` counts from 1 and `size` is 1 to 500. `catalog` returns every series the account can see, in an order that does not change between pages of one pass (creation order, then ID). `hasMore` is true until the last page.
+
+**Revisions.** Each catalog row carries `revision`, an opaque string that changes whenever the series' books, their files or their metadata change. WordPerch refetches `books` only when it changes. Without `CHANGE_FEED`, a full catalog pass compared on revisions is how WordPerch notices changes.
+
+**Change feed.** With `CHANGE_FEED`, `GET /v1/changes` without `since` returns everything. Each page returns a `cursor` for the next call. A server that can no longer honour an old cursor answers `upstream_contract`, and WordPerch falls back to a full pass.
+
+**Content.**
+- `content` answers with `Content-Length` and `Repr-Digest: sha-256=:<base64>:` (RFC 9530) for the whole file.
+- WordPerch streams the body into its own storage. It stops and reports `epub_size_limit` when `Content-Length` or the bytes read pass its limit.
+- It reports `incomplete_epub` when the length or the digest does not match.
+- WordPerch parses the EPUB itself. The server does not convert or repackage files on the way out.
+- Range requests are optional and never required.
+
+**Progress.**
+- A position is `{book, section?, anchor?, fraction?, locator?, updatedAt?}`:
+  - `section` is the spine index;
+  - `anchor` is an element ID in that section;
+  - `fraction` is 0 to 1 through the book;
+  - `locator` is an opaque position in the server's own format, such as a CFI or a Readium locator.
+- A server returns whatever it knows, and answers 204 when the account never opened the book.
+- WordPerch's own checkpoint wins. The library's position is a starting point for a book never opened in WordPerch.
+- With `PROGRESS_WRITE`, WordPerch sends its position after reading. When the server already holds a newer position (a later `updatedAt`), it keeps that one and answers 409.
+
+**Failures.**
+- Every error body is `{"code": "<code>"}` with one of the fifteen codes in the schema.
+- The status follows the code: 401 for a rejected credential, 403 for `download_denied` or `upstream_access_denied`, 404 for anything unknown or invisible, 409 for a stale progress write and 503 for `upstream_unavailable`.
+- An unlisted optional operation answers 404 or 501; WordPerch reports `upstream_unsupported` either way.
+- Error messages are never shown to readers, so the server should not put private details in them.
+
+## Conformance
+
+`LibraryProviderContract` in [`plugins/testing/library-contract`](../../../plugins/testing/library-contract) is the conformance suite. It runs one synthetic library through a provider and checks every rule above that a provider can break. Today it runs against the in-memory reference provider and the Kavita provider. The native protocol client and an HTTP reference server ([#174](https://github.com/StevenBuglione/wordperch/issues/174)) will let a library's developers run the same suite against their own server.
+
+## Survey sources
+
+The [provider decision record](library-provider.md#fit-with-other-libraries-survey-december-2026) compares this contract with existing libraries. It used these sources:
+
+- Kavita 0.9: [OpenAPI document](https://github.com/Kareadita/Kavita/blob/develop/openapi.json).
+- Komga: [OpenAPI document](https://raw.githubusercontent.com/gotson/komga/refs/heads/master/komga/docs/openapi.json), [server-sent events](https://github.com/gotson/komga/blob/master/komga/src/main/kotlin/org/gotson/komga/interfaces/sse/SseController.kt), and its [OPDS](https://komga.org/docs/guides/opds) and [Kobo](https://komga.org/docs/guides/kobo) guides.
+- Audiobookshelf: [API reference](https://api.audiobookshelf.org/) and [`MediaProgress`](https://github.com/advplyr/audiobookshelf/blob/master/server/models/MediaProgress.js).
+- calibre: [content server](https://manual.calibre-ebook.com/server.html) and [`srv/ajax.py`](https://github.com/kovidgoyal/calibre/blob/master/src/calibre/srv/ajax.py). Calibre-Web: [`opds.py`](https://github.com/janeczku/calibre-web/blob/master/cps/opds.py) and [`kobo.py`](https://github.com/janeczku/calibre-web/blob/master/cps/kobo.py).
+- OPDS: [1.2](https://specs.opds.io/opds-1.2), [2.0](https://drafts.opds.io/opds-2.0), [Progression 1.0 draft](https://drafts.opds.io/opds-progression-1.0.html) and [Authentication 1.0](https://drafts.opds.io/authentication-for-opds-1.0).
+- [RFC 9530](https://www.rfc-editor.org/rfc/rfc9530) for `Repr-Digest`.

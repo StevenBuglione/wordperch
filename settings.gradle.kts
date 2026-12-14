@@ -32,5 +32,5 @@ include(":shared:core", ":shared:client", ":shared:intelligence")
 
 // The Kotlin server and the plugin runtime.
 include(":services:server", ":services:plugin-host")
-include(":plugins:api", ":plugins:open-library")
-include(":plugins:testing:greeter-v1", ":plugins:testing:greeter-v2", ":plugins:testing:broken")
+include(":plugins:api", ":plugins:open-library", ":plugins:kavita")
+include(":plugins:testing:greeter-v1", ":plugins:testing:greeter-v2", ":plugins:testing:broken", ":plugins:testing:library-contract")

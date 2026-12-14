@@ -1,5 +1,7 @@
 package wordperch.server.library
 
+import wordperch.plugins.kavita.*
+
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -238,7 +240,7 @@ internal class Catalog(
             val chapterKey = if (single) 0 else c.id
             insert.setString(1, connection); insert.setInt(2, series.id); insert.setInt(3, chapterKey); insert.setString(4, ids.getValue(c.id))
             insert.setInt(5, index)
-            if (book.number != null) insert.setDouble(6, book.number) else insert.setNull(6, java.sql.Types.REAL)
+            book.number.let { n -> if (n != null) insert.setDouble(6, n) else insert.setNull(6, java.sql.Types.REAL) }
             insert.setString(7, title); insert.setString(8, sortKey(title))
             // A line such as "book by J. K. Rowling" is a tagging stub, not a description.
             insert.setString(9, c.summary?.let(::plainText)?.takeIf { it.length >= 60 })

@@ -1,7 +1,9 @@
-package wordperch.server.library
+package wordperch.plugins.kavita
 
-import wordperch.server.content.*
-import wordperch.server.http.*
+import wordperch.plugin.api.library.ContentReceipt
+import wordperch.plugin.api.library.ContentSink
+import wordperch.plugin.api.library.Cover
+import wordperch.plugin.api.library.LibraryFailure
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.java.Java
@@ -38,7 +40,11 @@ import java.time.format.DateTimeParseException
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLException
 
-internal class Kavita(private val base: URI, trust: SSLContext? = null) : AutoCloseable {
+/**
+ * Kavita's REST API, for the accounts WordPerch's readers link. Pinned to Kavita 0.9.1.4: an account on any other
+ * version is refused with `upstream_version`. [KavitaLibraryProvider] puts it behind the library contract.
+ */
+class Kavita(private val base: URI, trust: SSLContext? = null) : AutoCloseable {
     private val json = Json { ignoreUnknownKeys = true }
     private val http = HttpClient(Java) {
         if (trust != null) engine { config { sslContext(trust) } }
@@ -72,7 +78,7 @@ internal class Kavita(private val base: URI, trust: SSLContext? = null) : AutoCl
         } catch (error: KavitaFailure) {
             throw if (error.reason == "upstream_key_rejected") KavitaFailure("upstream_credentials_rejected") else error
         }
-        return user.apiKey?.trim()?.takeIf { it.matches(kavitaKeyFormat) } ?: throw KavitaFailure("upstream_contract")
+        return user.apiKey?.trim()?.takeIf { it.matches(KEY_FORMAT) } ?: throw KavitaFailure("upstream_contract")
     }
 
     suspend fun installation(key: String): String = response<KavitaInstallation> {
@@ -280,7 +286,21 @@ internal class Kavita(private val base: URI, trust: SSLContext? = null) : AutoCl
         return (numbered + loose + specials).distinctBy { it.chapter.id }
     }
 
-    suspend fun acquire(key: String, chapterId: Int, path: Path): String {
+    /** Downloads one book to [path], at most [limit] bytes, and returns its SHA-256 in lowercase hex. */
+    suspend fun acquire(key: String, chapterId: Int, path: Path, limit: Long): String = try {
+        withContext(Dispatchers.IO) {
+            Files.newOutputStream(path).use { out -> download(key, chapterId, limit) { bytes, offset, length -> out.write(bytes, offset, length) } }.sha256
+        }
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: KavitaFailure) {
+        throw error
+    } catch (_: Exception) {
+        throw KavitaFailure(LibraryFailure.UNAVAILABLE)
+    }
+
+    /** Streams one book into [sink], at most [limit] bytes, hashing exactly what it wrote. */
+    suspend fun download(key: String, chapterId: Int, limit: Long, sink: ContentSink): ContentReceipt {
         try {
             return http.prepareGet(endpoint("Download/chapter")) {
                 header("x-api-key", key)
@@ -288,38 +308,35 @@ internal class Kavita(private val base: URI, trust: SSLContext? = null) : AutoCl
             }.execute { response ->
                 when (response.status.value) {
                     200 -> Unit
-                    401, 403 -> throw ReaderFailure("download_denied")
-                    404 -> throw ReaderFailure("book_not_found")
-                    else -> throw KavitaFailure("upstream_unavailable")
+                    401, 403 -> throw KavitaFailure(LibraryFailure.DOWNLOAD_DENIED)
+                    404 -> throw KavitaFailure(LibraryFailure.BOOK_NOT_FOUND)
+                    else -> throw KavitaFailure(LibraryFailure.UNAVAILABLE)
                 }
                 val digest = MessageDigest.getInstance("SHA-256")
-                withContext(Dispatchers.IO) {
+                val expected = response.headers["Content-Length"]?.toLongOrNull()
+                val total = withContext(Dispatchers.IO) {
                     val input = response.bodyAsChannel()
                     val buffer = ByteArray(32 * 1024)
                     var total = 0L
-                    Files.newOutputStream(path).use { out ->
-                        while (true) {
-                            val count = input.readAvailable(buffer, 0, buffer.size)
-                            if (count == -1) break
-                            total += count
-                            if (total > MAX_EPUB_BYTES) throw ReaderFailure("epub_size_limit")
-                            digest.update(buffer, 0, count)
-                            out.write(buffer, 0, count)
-                        }
+                    while (true) {
+                        val count = input.readAvailable(buffer, 0, buffer.size)
+                        if (count == -1) break
+                        total += count
+                        if (total > limit) throw KavitaFailure(LibraryFailure.TOO_LARGE)
+                        digest.update(buffer, 0, count)
+                        sink.write(buffer, 0, count)
                     }
-                    val expected = response.headers["Content-Length"]?.toLongOrNull()
-                    if (total == 0L || expected != null && expected != total) throw ReaderFailure("incomplete_epub")
+                    if (total == 0L || expected != null && expected != total) throw KavitaFailure(LibraryFailure.INCOMPLETE)
+                    total
                 }
-                digest.digest().toHexString()
+                ContentReceipt(total, digest.digest().toHexString(), expected)
             }
         } catch (error: CancellationException) {
-            throw error
-        } catch (error: ReaderFailure) {
             throw error
         } catch (error: KavitaFailure) {
             throw error
         } catch (_: Exception) {
-            throw KavitaFailure("upstream_unavailable")
+            throw KavitaFailure(LibraryFailure.UNAVAILABLE)
         }
     }
 
@@ -371,6 +388,9 @@ internal class Kavita(private val base: URI, trust: SSLContext? = null) : AutoCl
     override fun close() = http.close()
 
     companion object {
+        /** The shape of a Kavita API key. */
+        val KEY_FORMAT = Regex("[A-Za-z0-9._~-]{8,128}")
+
         fun parse(value: String, allowPrivateHttp: Boolean): URI {
             val candidate = URI(value.trim().trimEnd('/'))
             require(candidate.host != null && candidate.rawUserInfo == null &&
@@ -385,7 +405,7 @@ internal class Kavita(private val base: URI, trust: SSLContext? = null) : AutoCl
     }
 }
 
-@Serializable internal data class KavitaAccount(
+@Serializable data class KavitaAccount(
     val id: Int, val username: String, val kavitaVersion: String, val createdUtc: String, val roles: List<String> = emptyList(),
     val ageRestriction: KavitaAgeRestriction? = null,
     /** False when the owner has turned downloads off for this reader in WordPerch. */
@@ -410,22 +430,21 @@ internal class Kavita(private val base: URI, trust: SSLContext? = null) : AutoCl
         return instant.toString()
     }
 }
-@Serializable internal data class KavitaLibrary(val id: Int, val name: String)
+@Serializable data class KavitaLibrary(val id: Int, val name: String)
 @Serializable private data class KavitaInstallation(val installId: String)
-@Serializable internal data class KavitaSeries(
+@Serializable data class KavitaSeries(
     val id: Int, val libraryId: Int, val name: String,
     /** The book within the series this row stands for, when a WordPerch book is one of several; 0 for the series' only book. */
     @kotlinx.serialization.Transient val chapter: Int = 0,
 )
 
-/** A book's title as readers see it: libraries often name files "(1936) Keep the Aspidistra Flying" to sort by year. */
 /** A title as a reader would write it: no leading "(1999) ", and "Dune--The Heir" as "Dune: The Heir". */
-internal fun bookTitle(name: String): String = name.replaceFirst(Regex("^\\(\\d{4}\\)\\s+"), "")
+fun bookTitle(name: String): String = name.replaceFirst(Regex("^\\(\\d{4}\\)\\s+"), "")
     .replace(Regex("(?<=\\w)\\s*-{2,}\\s*(?=\\w)"), ": ").ifBlank { name }
 @Serializable private data class KavitaLoginBody(val username: String, val password: String)
 @Serializable private data class KavitaLogin(val apiKey: String? = null)
-@Serializable internal data class KavitaNamed(val title: String? = null, val name: String? = null)
-@Serializable internal data class KavitaMetadata(
+@Serializable data class KavitaNamed(val title: String? = null, val name: String? = null)
+@Serializable data class KavitaMetadata(
     val summary: String? = null,
     val genres: List<KavitaNamed> = emptyList(),
     val releaseYear: Int = 0,
@@ -434,12 +453,11 @@ internal fun bookTitle(name: String): String = name.replaceFirst(Regex("^\\(\\d{
 @Serializable private data class KavitaSearch(val series: List<KavitaSearchItem>)
 @Serializable private data class KavitaSearchItem(val seriesId: Int, val libraryId: Int, val name: String)
 
-internal class KavitaFailure(val reason: String) : Exception(reason)
+/** A Kavita failure, with one of the library contract's codes. */
+class KavitaFailure(reason: String) : LibraryFailure(reason)
 
-internal data class Cover(val type: String, val bytes: ByteArray)
-
-@Serializable internal data class KavitaAgeRestriction(val ageRating: Int = 0, val includeUnknowns: Boolean = true)
-@Serializable internal data class KavitaCatalogSeries(
+@Serializable data class KavitaAgeRestriction(val ageRating: Int = 0, val includeUnknowns: Boolean = true)
+@Serializable data class KavitaCatalogSeries(
     val id: Int, val libraryId: Int, val name: String, val sortName: String? = null, val created: String = "",
     val lastChapterAdded: String = "", val lastFolderScanned: String = "", val wordCount: Long = 0,
     val pages: Int = 0, val pagesRead: Int = 0, val latestReadDate: String? = null,
@@ -449,34 +467,34 @@ internal data class Cover(val type: String, val bytes: ByteArray)
     val specials: List<KavitaDetailChapter> = emptyList(), val storylineChapters: List<KavitaDetailChapter> = emptyList(),
 )
 @Serializable private data class KavitaDetailVolume(val name: String? = null, val minNumber: Double? = null, val chapters: List<KavitaDetailChapter> = emptyList())
-@Serializable internal data class KavitaDetailChapter(
+@Serializable data class KavitaDetailChapter(
     val id: Int, val title: String? = null, val titleName: String? = null, val range: String? = null, val minNumber: Double? = null,
     val isSpecial: Boolean = false, val pages: Int = 0, val pagesRead: Int = 0, val lastReadingProgressUtc: String? = null,
     val summary: String? = null, val writers: List<KavitaPerson> = emptyList(), val genres: List<KavitaNamed> = emptyList(),
     val ageRating: Int = 0, val releaseDate: String? = null, val language: String? = null, val isbn: String? = null,
     val wordCount: Long = 0, val files: List<KavitaFileInfo> = emptyList(), val createdUtc: String? = null, val created: String? = null,
 )
-@Serializable internal data class KavitaFileInfo(val extension: String? = null)
+@Serializable data class KavitaFileInfo(val extension: String? = null)
 /** One book of a series: its chapter in Kavita, its number in the series when it has one, and its volume's name. */
-internal data class KavitaBook(val chapter: KavitaDetailChapter, val number: Double?, val volumeName: String?)
+data class KavitaBook(val chapter: KavitaDetailChapter, val number: Double?, val volumeName: String?)
 @Serializable private data class KavitaVolume(val chapters: List<KavitaChapter>, val name: String? = null, val minNumber: Double? = null)
 @Serializable private data class KavitaChapter(val id: Int, val titleName: String? = null, val title: String? = null)
-internal data class KavitaFile(val id: Int, val title: String?)
+data class KavitaFile(val id: Int, val title: String?)
 
 /** One of Kavita's series filters: field 17 is Writers and field 7 is collection tags. */
-internal sealed class KavitaFilter(val field: Int, val id: Int) {
+sealed class KavitaFilter(val field: Int, val id: Int) {
     class Writer(id: Int) : KavitaFilter(17, id)
     class Collection(id: Int) : KavitaFilter(7, id)
 }
-@Serializable internal data class KavitaPerson(val id: Int, val name: String? = null)
-@Serializable internal data class KavitaCollection(val id: Int, val title: String? = null, val itemCount: Int? = null)
-@Serializable internal data class KavitaReadingList(val id: Int, val title: String = "", val itemCount: Int = 0, val promoted: Boolean = false, val ownerUserName: String? = null)
-@Serializable internal data class KavitaReadingListItem(val id: Int, val order: Int = 0, val chapterId: Int, val seriesId: Int)
-@Serializable internal data class KavitaListTitle(val title: String)
-internal data class KavitaPage(val rows: List<KavitaSeries>, val hasMore: Boolean, val total: Int? = null)
+@Serializable data class KavitaPerson(val id: Int, val name: String? = null)
+@Serializable data class KavitaCollection(val id: Int, val title: String? = null, val itemCount: Int? = null)
+@Serializable data class KavitaReadingList(val id: Int, val title: String = "", val itemCount: Int = 0, val promoted: Boolean = false, val ownerUserName: String? = null)
+@Serializable data class KavitaReadingListItem(val id: Int, val order: Int = 0, val chapterId: Int, val seriesId: Int)
+@Serializable data class KavitaListTitle(val title: String)
+data class KavitaPage(val rows: List<KavitaSeries>, val hasMore: Boolean, val total: Int? = null)
 @Serializable private data class KavitaPagination(val totalPages: Int, val totalItems: Int? = null)
 
-@Serializable internal data class KavitaReaderProgress(
+@Serializable data class KavitaReaderProgress(
     val chapterId: Int = 0,
     val pageNum: Int = 0,
     val bookScrollId: String? = null,

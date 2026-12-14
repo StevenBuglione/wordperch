@@ -1,5 +1,10 @@
 package wordperch.server.library
 
+import wordperch.plugins.kavita.*
+import wordperch.plugin.api.library.LibraryFailure
+import wordperch.plugin.api.library.LibraryProvider
+import wordperch.plugin.api.library.ReaderLink
+
 import wordperch.server.install.*
 
 import kotlinx.coroutines.Dispatchers
@@ -45,9 +50,8 @@ internal class LibrarySetup(
         if (existing != null && existing.origin != upstream.toASCIIString()) throw ReaderFailure("kavita_origin_already_bound")
         val cipher = withContext(Dispatchers.IO) { encryptionKey() }
         val trust = withContext(Dispatchers.IO) { trust(upstream) }
-        val (version, installId) = Kavita(upstream, trust).use {
-            val account = it.account(key)
-            account.kavitaVersion to if ("Admin" in account.roles) it.installation(key) else null
+        val (version, installId) = KavitaLibraryProvider(upstream, trust).use {
+            it.installation(ReaderLink(key)).let { installation -> installation.version to installation.installId }
         }
         val saved = withContext(Dispatchers.IO) {
             store.transaction { db ->
@@ -71,9 +75,9 @@ internal class LibrarySetup(
     suspend fun reviewReplacement(owner: String, origin: String, key: String): SourceReplacementPreview = lock.withLock {
         val upstream = parse(origin)
         val trust = withContext(Dispatchers.IO) { trust(upstream) }
-        val (installId, version, libraries) = Kavita(upstream, trust).use {
+        val (installId, version, libraries) = KavitaLibraryProvider(upstream, trust).use {
             val identity = administratorInstallation(it, key)
-            Triple(identity.first, identity.second, it.libraries(key).size)
+            Triple(identity.first, identity.second, it.libraries(ReaderLink(key)).size)
         }
         withContext(Dispatchers.IO) {
             store.transaction { db ->
@@ -99,7 +103,7 @@ internal class LibrarySetup(
         val upstream = parse(preview.origin)
         val trust = withContext(Dispatchers.IO) { trust(upstream) }
         val cipher = withContext(Dispatchers.IO) { encryptionKey() }
-        val verified = Kavita(upstream, trust).use { administratorInstallation(it, key).first }
+        val verified = KavitaLibraryProvider(upstream, trust).use { administratorInstallation(it, key).first }
         if (preview.installId != verified) throw ReaderFailure("source_review_target_changed")
         val source = withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
             val switched = store.transaction { db ->
@@ -116,10 +120,11 @@ internal class LibrarySetup(
         SourceReplacementResult(source.generation)
     }
 
-    private suspend fun administratorInstallation(kavita: Kavita, key: String): Pair<String, String> {
-        val account = kavita.account(key)
-        if ("Admin" !in account.roles) throw ReaderFailure("kavita_admin_required")
-        return kavita.installation(key) to account.kavitaVersion
+    /** The library's installation ID and version, read with an administrator's credential. */
+    private suspend fun administratorInstallation(library: LibraryProvider, key: String): Pair<String, String> {
+        val installation = library.installation(ReaderLink(key))
+        if (!installation.administrator) throw ReaderFailure("kavita_admin_required")
+        return (installation.installId ?: throw KavitaFailure(LibraryFailure.CONTRACT)) to installation.version
     }
 
     private fun parse(origin: String) = try {

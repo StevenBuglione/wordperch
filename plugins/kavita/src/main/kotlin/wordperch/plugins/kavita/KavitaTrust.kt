@@ -1,4 +1,4 @@
-package wordperch.server.library
+package wordperch.plugins.kavita
 
 import java.nio.file.Files
 import java.nio.file.Path
@@ -8,7 +8,8 @@ import java.security.cert.X509Certificate
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.SSLContext
 
-internal fun kavitaTrust(path: Path?): SSLContext? {
+/** The TLS trust for a Kavita whose certificate comes from the owner's own CA bundle, or null for the system's. */
+fun kavitaTrust(path: Path?): SSLContext? {
     if (path == null) return null
     require(Files.isRegularFile(path) && Files.size(path) in 1..65_536) { "Invalid Kavita CA bundle." }
     val certificates = Files.newInputStream(path).use {

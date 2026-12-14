@@ -1,5 +1,7 @@
 package wordperch.server.library
 
+import wordperch.plugin.api.library.Cover
+
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import java.nio.file.Path

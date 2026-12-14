@@ -1,5 +1,7 @@
 package wordperch.server.library
 
+import wordperch.plugins.kavita.*
+
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonArray
