@@ -9,6 +9,7 @@ import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -294,6 +295,23 @@ class OfflineCopiesTest {
 
     private fun originals(world: World): Path = Files.walk(world.root).use { paths ->
         paths.filter { it.fileName.toString() == "originals" && it.isDirectory() && !it.toString().contains("backup") }.findFirst().get()
+    }
+
+    @Test
+    fun aKeptOriginalThatChangedOnDiskIsFetchedAgainOnTheNextOpen() = scenario { world ->
+        val mara = books(alice, 4).getValue("Mara's Key")
+        val edition = edition(alice, mara)
+        val digest = digestOf(world, mara)
+        val file = originals(world).resolve("$digest.epub")
+        val bytes = Files.readAllBytes(file)
+        // A changed byte on disk: the file no longer matches its digest, so it isn't served.
+        Files.write(file, bytes.copyOf().also { it[0] = (it[0].toInt() xor 1).toByte() })
+        assertEquals(HttpStatusCode.Conflict, get(alice, "editions/$edition/content").status)
+        // Opening the book again within the hour fetches it from the library rather than trusting the copy (#77).
+        assertEquals(edition, edition(alice, mara))
+        val served = get(alice, "editions/$edition/content")
+        assertEquals(HttpStatusCode.OK, served.status)
+        assertTrue(bytes.contentEquals(served.readRawBytes()))
     }
 
     @Test

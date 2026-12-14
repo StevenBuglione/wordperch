@@ -85,6 +85,7 @@ import java.nio.file.Path
 import java.nio.file.StandardOpenOption.CREATE_NEW
 import java.nio.file.StandardOpenOption.WRITE
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
 import java.security.GeneralSecurityException
@@ -1327,6 +1328,33 @@ internal class Library(
     /** The books opened since the server started, by book ID, each as its file was last fetched. */
     private val verifiedCopies = java.util.concurrent.ConcurrentHashMap<String, VerifiedCopy>()
 
+    /** When each reused copy was last checked against the library in the background, by book ID, in [System.nanoTime]. */
+    private val copyChecks = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /**
+     * Checks a reused copy of book [id] against the library behind the reader's back: the open stays instant, and a file
+     * the library replaced (a rescan, say) is noticed on the next open rather than after the catalog's next sync. At most
+     * one check a book every [COPY_CHECK_SECONDS].
+     */
+    private fun checkReusedCopy(source: BookSource, row: UpstreamSeries, id: String, digest: String) {
+        // Measured on the monotonic clock: this spaces out the server's own work, whatever time the library keeps.
+        val now = System.nanoTime()
+        var due = false
+        copyChecks.compute(id) { _, last -> if (last == null || now - last >= COPY_CHECK_SECONDS * 1_000_000_000L) now.also { due = true } else last }
+        if (!due) return
+        inBackground {
+            // Asked again: the request's own answer belonged to the request.
+            val files = source.provider.readingOrder(source.link, row.id).map { upstreamId(it.id) }
+            val pick = if (row.chapter != WHOLE_SERIES) files.firstOrNull { it == row.chapter } else files.firstOrNull()
+            if (pick == null) { verifiedCopies.remove(id); return@inBackground }
+            val fetched = withContext(Dispatchers.IO) {
+                val path = Files.createTempFile(staging, "check-", ".part")
+                try { acquire(source, pick, path) } finally { Files.deleteIfExists(path) }
+            }
+            if (fetched != digest) verifiedCopies.computeIfPresent(id) { _, v -> v.takeIf { it.digest != digest } }
+        }
+    }
+
     /** The edition of book [id] prepared from the file with [digest], as text read the current way; null if there is none. */
     private fun preparedFrom(id: String, digest: String): String? = store.dataSource.connection.use { db ->
         db.prepareStatement("SELECT id FROM reading_edition WHERE series_id=? AND source_sha256=? AND text_version=?").use {
@@ -1344,7 +1372,10 @@ internal class Library(
             verifiedCopies[id]?.takeIf { v ->
                 revision != null && v.revision == revision && clock.instant().epochSecond - v.at < VERIFIED_SECONDS &&
                     withContext(Dispatchers.IO) { Files.isRegularFile(staging.resolve("originals").resolve("${v.digest}.epub"), NOFOLLOW_LINKS) }
-            }?.let { v -> return@withReadableBook Staged(v.digest, row.name, null, EPUB_TEXT_VERSION, existing = v.edition, revision = revision, reused = true) }
+            }?.let { v ->
+                checkReusedCopy(source, row, id, v.digest)
+                return@withReadableBook Staged(v.digest, row.name, null, EPUB_TEXT_VERSION, existing = v.edition, revision = revision, reused = true)
+            }
             val files = source.readingOrder(row.id).map { upstreamId(it.id) }
             // A book is one Kavita chapter. Chapter "0" is a series' only book; an ID from before the catalog that names
             // a series with several books reads its first until the catalog gives each book its own ID.
@@ -1368,11 +1399,16 @@ internal class Library(
                     val isPdf = Pdf.isPdf(path)
                     val isComic = !isPdf && Comic.kind(path) != null
                     if (!isComic && Files.size(path) > MAX_EPUB_BYTES) throw ReaderFailure(LibraryFailure.TOO_LARGE)
-                    // Reopening a book (#77): the EPUB Kavita sent is the one already prepared, so its text, blocks and
-                    // original are all in place, and it needs no second reading.
+                    // Reopening a book (#77): the EPUB Kavita sent is the one already prepared, so its text and blocks are
+                    // in place and it needs no second reading. The bytes just fetched, which match the digest, replace
+                    // the kept original, so one changed or damaged on disk is whole again.
                     if (!isPdf && !isComic) preparedFrom(id, digest)?.let { edition ->
                         val kept = staging.resolve("originals").resolve("$digest.epub")
-                        if (Files.isRegularFile(kept, NOFOLLOW_LINKS)) return@withContext Staged(digest, title, null, EPUB_TEXT_VERSION, existing = edition, revision = revision)
+                        if (Files.isRegularFile(kept, NOFOLLOW_LINKS)) {
+                            FileChannel.open(path, WRITE).use { it.force(true) }
+                            synchronized(originalsLock) { Files.move(path, kept, ATOMIC_MOVE, REPLACE_EXISTING) }
+                            return@withContext Staged(digest, title, null, EPUB_TEXT_VERSION, existing = edition, revision = revision)
+                        }
                     }
                     val pdf = if (isPdf) Pdf.read(path) else null
                     val comic = if (isComic) Comic.read(path, Files.createDirectories(pageCache(digest).resolve("src"))) else null
@@ -1462,10 +1498,10 @@ internal class Library(
                 ReadingCopy(edition, staged.title, staged.digest, textVersion, staged.layout?.let { layoutName(it) })
             }
         }.also { copy ->
-            // A fresh fetch starts the hour again; reusing the copy doesn't.
-            if (copy.textVersion == EPUB_TEXT_VERSION && staged.revision != null) {
-                val at = verifiedCopies[id]?.takeIf { staged.reused }?.at ?: clock.instant().epochSecond
-                verifiedCopies[id] = VerifiedCopy(copy.editionId, copy.sourceSha256, staged.revision, at)
+            // A fresh fetch starts the hour again; reusing the copy leaves its entry as it is, or gone if the check
+            // behind the open found the library's file changed meanwhile.
+            if (copy.textVersion == EPUB_TEXT_VERSION && staged.revision != null && !staged.reused) {
+                verifiedCopies[id] = VerifiedCopy(copy.editionId, copy.sourceSha256, staged.revision, clock.instant().epochSecond)
             }
             // A copy reused within the hour (#77) wrote no file, and the open that verified it already fetched the next book.
             if (next && !staged.reused) prepareNext(grant, id)
@@ -1708,11 +1744,17 @@ internal class Library(
             digest to title
         }
         check(digest.matches(Regex("[a-f0-9]{64}")))
+        // A kept original that is gone or no longer matches its digest must be fetched again: the next prepare can't
+        // reuse the copy verified earlier (#77) without checking it.
+        fun stale(): Nothing {
+            verifiedCopies.values.removeIf { it.digest == digest }
+            throw ReaderFailure("edition_requires_prepare")
+        }
         return withContext(Dispatchers.IO) {
             val path = staging.resolve("originals").resolve("$digest.epub")
-            if (!Files.isRegularFile(path, NOFOLLOW_LINKS)) throw ReaderFailure("edition_requires_prepare")
+            if (!Files.isRegularFile(path, NOFOLLOW_LINKS)) stale()
             val size = Files.size(path)
-            if (size !in 1..MAX_ORIGINAL_BYTES) throw ReaderFailure("edition_requires_prepare")
+            if (size !in 1..MAX_ORIGINAL_BYTES) stale()
             val checksum = MessageDigest.getInstance("SHA-256")
             DigestInputStream(Files.newInputStream(path), checksum).use { bytes ->
                 var total = 0L
@@ -1722,11 +1764,9 @@ internal class Library(
                     if (count < 0) break
                     total += count
                 }
-                if (total != size) {
-                    throw ReaderFailure("edition_requires_prepare")
-                }
+                if (total != size) stale()
             }
-            if (checksum.digest().toHexString() != digest) throw ReaderFailure("edition_requires_prepare")
+            if (checksum.digest().toHexString() != digest) stale()
             val pdf = Pdf.isPdf(path)
             OriginalEpub(path, digest, pdf = pdf, title = title, comic = if (pdf) null else Comic.kind(path))
         }
@@ -5681,6 +5721,7 @@ internal const val EPUB_TEXT_VERSION = "wp-epub-text-1"
 
 /** How long a book's checked file stands for it without being fetched again while its series is unchanged (#77). */
 private const val VERIFIED_SECONDS = 3600L
+private const val COPY_CHECK_SECONDS = 10L
 internal const val PDF_TEXT_VERSION = "wp-pdf-text-1"
 
 /** What a reading copy's pages are, for the reader: see [wordperch.server.content.ReadingCopy.layout]. */

@@ -219,13 +219,17 @@ class LargeLibraryShelfTest {
         val first = prepare(alice, book)
         val fetched = kavita.downloads.get()
         assertEquals(first, prepare(alice, book), "Opening it again uses the copy prepared")
-        assertEquals(fetched, kavita.downloads.get(), "without fetching its file again")
-        // Kavita finds a newer file. Until the catalog's next refresh sees the series change, the copy still stands.
-        kavita.revise(series, "2027-04-01T00:00:00")
         assertEquals(first, prepare(alice, book))
-        synced(world, alice, aliceId, again = true)
-        val second = prepare(alice, book)
-        assertTrue(second != first, "The newer file is fetched and prepared once its series changed")
+        // The opens don't wait for the file: at most one check of it with the library runs behind them.
+        delay(1_000)
+        assertTrue(kavita.downloads.get() <= fetched + 1, "without fetching its file on every open")
+        // Kavita finds a newer file. A check behind a later open notices it before the catalog's next refresh does,
+        // as a forced rescan must show within the household check's 40 seconds.
+        kavita.revise(series, "2027-04-01T00:00:00")
+        var second = prepare(alice, book)
+        val until = System.nanoTime() + 30_000_000_000L
+        while (second == first && System.nanoTime() < until) { delay(500); second = prepare(alice, book) }
+        assertTrue(second != first, "The newer file is fetched and prepared")
         assertEquals(second, prepare(alice, book), "and that copy is used from then on")
     }
 
