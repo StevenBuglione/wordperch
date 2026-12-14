@@ -82,7 +82,7 @@ def check(browser, wp, reader, book, screens):
         click("tab", "Library")
         expect("library reselected", "/library", 2)
         # From another tab's root, Back goes Home.
-        click("tab", "Notes")
+        click("tab", "Notebook")
         expect("notes", "/notebook", 2)
         page.go_back()
         page.wait_for_timeout(1200)

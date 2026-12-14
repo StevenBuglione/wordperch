@@ -71,11 +71,11 @@ import wordperch.ui.screens.i18n.stringResource
 import wordperch.ui.screens.i18n.tr
 
 /**
- * The primary destinations, in one bar: Home, Library, Chats where the reader can ask (#211), and Notes. Search is in
+ * The primary destinations, in one bar: Home, Library, Chats where the reader can ask (#211), and Notebook. Search is in
  * the Library's header, and lights Library while it's open.
  */
 internal fun Appearance.destinations(phone: Boolean, chats: Boolean = false): List<NavTab> {
-    // An order saved before Chats existed keeps Chats where it belongs, just before Notes.
+    // An order saved before Chats existed keeps Chats where it belongs, just before Notebook.
     val order = if (order.isEmpty() || "chats" in order) order else order.flatMap { if (it == "notebook") listOf("chats", it) else listOf(it) }
     return buildList {
         add(NavTab("home", tr(Res.string.app_tab_home), WpIcons.house))

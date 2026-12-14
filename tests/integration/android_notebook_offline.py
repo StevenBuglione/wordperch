@@ -126,7 +126,7 @@ def run(adb, screens):
                 shell("wm", "size", pixels)
                 shell("wm", "density", density)
                 time.sleep(2)
-                tap("Notes")
+                tap("Notebook")
                 tap(original)
                 tap("Edit note")
                 enter(mine, replace=True)

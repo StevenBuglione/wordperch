@@ -72,7 +72,7 @@
     <string name="app_tab_library">Library</string>
     <string name="app_tab_series">Series</string>
     <string name="app_tab_authors">Authors</string>
-    <string name="app_tab_notes">Notes</string>
+    <string name="app_tab_notes">Notebook</string>
     <string name="app_tab_search">Search</string>
     <string name="app_tab_ask">Ask</string>
     <string name="app_now_reading">Now reading</string>

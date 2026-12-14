@@ -63,7 +63,7 @@
     <string name="app_tab_library">Biblioteca</string>
     <string name="app_tab_series">Series</string>
     <string name="app_tab_authors">Autores</string>
-    <string name="app_tab_notes">Notas</string>
+    <string name="app_tab_notes">Cuaderno</string>
     <string name="app_tab_search">Buscar</string>
     <string name="app_tab_ask">Preguntar</string>
     <string name="app_now_reading">Leyendo ahora</string>
