@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 
 /** How a comic's pages make screens, which way they turn, and what a series keeps (#125). */
 class ComicTest {
-    private fun page(i: Int, wide: Boolean = false) = PdfPage(if (wide) 960f else 480f, 720f, "comic-page-%04d".format(i + 1), 0)
+    private fun page(i: Int, wide: Boolean = false) = PdfPage(if (wide) 960f else 480f, 720f, "comic-page-" + (i + 1).toString().padStart(4, '0'), 0)
 
     @Test fun oneScreenAPageWhenSingle() {
         val pages = List(4) { page(it) }
