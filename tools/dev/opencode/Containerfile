@@ -8,17 +8,20 @@ COPY entry.sh /usr/local/bin/wp-entry
 COPY probe.sh /usr/local/lib/wordperch/probe.sh
 COPY canarymcp /opt/wordperch-trial/canary-mcp
 RUN useradd --uid 1000 --user-group --home-dir /profile --no-create-home --shell /usr/sbin/nologin reader \
- && mkdir -p /profile /work /run/wordperch \
+ && mkdir -p /profile /work \
  && chown 1000:1000 /profile /work \
  && chmod 0700 /profile /work \
  && chmod 0755 /usr/local/bin/opencode /usr/local/bin/wp-entry /opt/wordperch-trial/canary-mcp \
  && chmod 0644 /usr/local/lib/wordperch/probe.sh \
  && command -v setpriv
-ENV HOME=/profile \
-    XDG_CONFIG_HOME=/profile/.config \
-    XDG_DATA_HOME=/profile/.local/share \
-    XDG_STATE_HOME=/profile/.local/state \
-    XDG_CACHE_HOME=/profile/.cache \
+# OpenCode's state lives on the /tmp tmpfs unless a trial step mounts a profile volume (the
+# deny-all steps that export a session afterwards). Nothing private is stored there: the key
+# stays in the relay's container.
+ENV HOME=/tmp/home \
+    XDG_CONFIG_HOME=/tmp/home/.config \
+    XDG_DATA_HOME=/tmp/home/.local/share \
+    XDG_STATE_HOME=/tmp/home/.local/state \
+    XDG_CACHE_HOME=/tmp/home/.cache \
     OPENCODE_DISABLE_PROJECT_CONFIG=1
 WORKDIR /work
 ENTRYPOINT ["/usr/local/bin/wp-entry"]

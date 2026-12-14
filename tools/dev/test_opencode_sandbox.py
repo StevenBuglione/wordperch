@@ -30,8 +30,12 @@ PROFILE = f"wp-oc-{TRIAL}-profile"
 PROXY = {"HTTPS_PROXY": "http://192.0.2.10:3128"}
 
 
-def harness(key=None, network=NET, env=PROXY):
-    return lab["harness_spec"](network=network, profile=PROFILE, env=env, cmd=["acp"], key=key)
+def harness(network=NET, env=PROXY, profile=PROFILE):
+    return lab["harness_spec"](network=network, profile=profile, env=env, cmd=["acp"])
+
+
+def relay(key):
+    return lab["relay_spec"](network=f"wp-oc-{TRIAL}-out", key=key)
 
 
 class SandboxGate(TestCase):
@@ -42,8 +46,10 @@ class SandboxGate(TestCase):
         lab["check_spec"](spec, role, TRIAL, key)
 
     def test_the_launcher_specs_pass(self):
-        self.check(harness(self.key), key=self.key)
+        self.check(harness())
+        self.check(harness(profile=None))
         self.check(harness(network="none", env={}))
+        self.check(relay(self.key), "relay", key=self.key)
         self.check(lab["egress_spec"](network=f"wp-oc-{TRIAL}-out", allow=["openrouter.ai"]), "egress")
         self.check(lab["prepare_spec"](profile=PROFILE, env={}), "prepare")
         self.check(lab["egress_spec"](network=f"wp-oc-{TRIAL}-out", allow=[], open_web=True), "egress")
@@ -66,14 +72,14 @@ class SandboxGate(TestCase):
                 self.check(spec, "tool")
         # Neither the harness nor the proxy may run the tool server's image, or the other way round.
         with self.assertRaises(Refused):
-            self.check(dict(harness(self.key), Image=lab["TOOLS_IMAGE"]), key=self.key)
+            self.check(dict(harness(), Image=lab["TOOLS_IMAGE"]))
         with self.assertRaises(Refused):
             self.check(dict(lab["egress_spec"](network=f"wp-oc-{TRIAL}-out", allow=["openrouter.ai"]),
                             Image=lab["IMAGE"]), "egress")
 
     def test_every_missing_sandbox_property_is_refused(self):
         def mutate(path, value):
-            spec = harness(self.key)
+            spec = harness()
             target = spec
             for part in path[:-1]:
                 target = target[part]
@@ -86,7 +92,8 @@ class SandboxGate(TestCase):
         cases = {
             "writable root": (("HostConfig", "ReadonlyRootfs"), False),
             "caps kept": (("HostConfig", "CapDrop"), []),
-            "extra cap": (("HostConfig", "CapAdd"), ["SETUID", "SYS_ADMIN"]),
+            "any cap": (("HostConfig", "CapAdd"), ["SETUID"]),
+            "root": (("User",), "0:0"),
             "no no-new-privileges": (("HostConfig", "SecurityOpt"), []),
             "seccomp off": (("HostConfig", "SecurityOpt"), ["no-new-privileges", "seccomp=unconfined"]),
             "apparmor off": (("HostConfig", "SecurityOpt"), ["no-new-privileges", "apparmor=unconfined"]),
@@ -113,6 +120,11 @@ class SandboxGate(TestCase):
         for name, (path, value) in cases.items():
             with self.subTest(name), self.assertRaises(Refused):
                 self.check(mutate(path, value), key=self.key)
+        # The harness never mounts the key, even the exact kept key, read-only.
+        spec = harness()
+        spec["HostConfig"]["Mounts"].append({"Type": "bind", "Source": str(self.key), "Target": lab["KEY_TARGET"], "ReadOnly": True})
+        with self.assertRaises(Refused):
+            self.check(spec, key=self.key)
 
     def test_mounts_are_limited_to_the_profile_and_the_read_only_key(self):
         for mount in [
@@ -124,10 +136,21 @@ class SandboxGate(TestCase):
             {"Type": "volume", "Source": PROFILE, "Target": "/work"},
             {"Type": "tmpfs", "Target": "/srv"},
         ]:
-            spec = harness(self.key)
+            spec = relay(self.key)
             spec["HostConfig"]["Mounts"] = [mount]
             with self.subTest(mount), self.assertRaises(Refused):
-                self.check(spec, key=self.key)
+                self.check(spec, "relay", key=self.key)
+        for change in [{"Entrypoint": ["/egress"]}, {"Image": lab["IMAGE"]}, {"User": "1000:1000"}]:
+            with self.subTest(change), self.assertRaises(Refused):
+                self.check(dict(relay(self.key), **change), "relay", key=self.key)
+        bad = relay(self.key)
+        bad["HostConfig"]["NetworkMode"] = NET
+        with self.assertRaises(Refused):
+            self.check(bad, "relay", key=self.key)
+        bad = relay(self.key)
+        bad["HostConfig"]["CapAdd"] = ["DAC_OVERRIDE"]
+        with self.assertRaises(Refused):
+            self.check(bad, "relay", key=self.key)
         # The key bind is refused for any role but the harness.
         egress = lab["egress_spec"](network=f"wp-oc-{TRIAL}-out", allow=["openrouter.ai"])
         egress["HostConfig"]["Mounts"] = [{"Type": "bind", "Source": str(self.key), "Target": lab["KEY_TARGET"], "ReadOnly": True}]
@@ -155,12 +178,11 @@ class SandboxGate(TestCase):
             self.check(harness(), "unknown")
 
     def test_the_engine_readback_must_match(self):
-        spec = harness(self.key)
+        spec = harness()
         good = {"HostConfig": {"ReadonlyRootfs": True, "Privileged": False, "SecurityOpt": ["no-new-privileges"],
                                "NetworkMode": "bridge", "PidsLimit": 256, "Memory": 1 << 30},
                 "NetworkSettings": {"Networks": {NET: {}}},
                 "Mounts": [{"Type": "volume", "Destination": "/profile"},
-                           {"Type": "bind", "Destination": lab["KEY_TARGET"]},
                            {"Type": "tmpfs", "Destination": "/work"}]}
         lab["check_created"](good, spec, "harness")
         for change in [("HostConfig", "ReadonlyRootfs", False), ("HostConfig", "SecurityOpt", []),
@@ -307,13 +329,58 @@ class AcpClient(TestCase):
         self.assertIn('"fs": {"readTextFile": False, "writeTextFile": False}, "terminal": False', source)
 
 
+class Staging(TestCase):
+    """#162: material reaches /work as regular files only, never as links."""
+
+    def tree(self):
+        root = Path(tempfile.mkdtemp())
+        (root / "book").mkdir()
+        (root / "book" / "chapter.txt").write_text("Mara left the key.\n")
+        (root / "notes.txt").write_text("synthetic\n")
+        return root
+
+    def members(self, data):
+        with tarfile.open(fileobj=io.BytesIO(data)) as tar:
+            return [(m.name, m.type) for m in tar.getmembers()]
+
+    def test_regular_files_and_folders_are_staged(self):
+        members = self.members(lab["stage_workspace"](self.tree()))
+        self.assertEqual(sorted(members), [("book", tarfile.DIRTYPE), ("book/chapter.txt", tarfile.REGTYPE),
+                                           ("notes.txt", tarfile.REGTYPE)])
+
+    def test_links_and_special_files_are_refused(self):
+        outside = Path(tempfile.mkdtemp()) / "private.txt"
+        outside.write_text("private\n")
+        cases = {
+            "symlink out": lambda r: (r / "link.txt").symlink_to(outside),
+            "symlink in": lambda r: (r / "link.txt").symlink_to(r / "notes.txt"),
+            "dangling symlink": lambda r: (r / "link.txt").symlink_to("/profile/canary-profile.txt"),
+            "symlinked folder": lambda r: (r / "dir").symlink_to(outside.parent),
+            "hard link": lambda r: os.link(outside, r / "hard.txt"),
+            "hard link inside": lambda r: os.link(r / "notes.txt", r / "hard.txt"),
+            "fifo": lambda r: os.mkfifo(r / "pipe"),
+        }
+        for name, plant in cases.items():
+            root = self.tree()
+            plant(root)
+            with self.subTest(name), self.assertRaises(Refused):
+                lab["stage_workspace"](root)
+
+    def test_the_staged_root_itself_may_not_be_a_link(self):
+        root = self.tree()
+        link = Path(tempfile.mkdtemp()) / "root"
+        link.symlink_to(root)
+        with self.assertRaises(Refused):
+            lab["stage_workspace"](link)
+
+
 class TrialRules(TestCase):
     def test_configs_deny_everything_and_stay_on_the_free_model(self):
         for kind in ("defaults", "locked", "hardened"):
             config = lab["opencode_config"](kind)
             self.assertEqual(config["permissions"], [{"action": "*", "resource": "*", "effect": "deny"}])
             self.assertEqual(config["model"], "openrouter/meta/muse-ember-1.1:free")
-            self.assertEqual(config["providers"]["openrouter"]["settings"]["apiKey"], "{env:WP_OPENROUTER_KEY}")
+            self.assertEqual(config["providers"]["openrouter"]["settings"], {"apiKey": lab["RELAY_PLACEHOLDER"]})
             routing = config["providers"]["openrouter"]["body"]["provider"]
             self.assertEqual((routing["only"], routing["allow_fallbacks"], routing["require_parameters"]),
                              (["meta"], False, True))
@@ -324,6 +391,17 @@ class TrialRules(TestCase):
         self.assertEqual(set(hardened["agents"]), set(lab["HIDDEN_AGENTS"]))
         with self.assertRaises(Refused):
             lab["opencode_config"]("open")
+
+    def test_opencode_reaches_openrouter_only_through_the_relay(self):
+        config = lab["opencode_config"]("reader", relay_url="http://192.0.2.30:8080/api/v1")
+        self.assertEqual(config["providers"]["openrouter"]["settings"],
+                         {"apiKey": lab["RELAY_PLACEHOLDER"], "baseURL": "http://192.0.2.30:8080/api/v1"})
+        self.assertNotIn("{env:", json.dumps(config))
+        for url in ("https://openrouter.ai/api/v1", "http://192.0.2.30:9999/api/v1", "http://relay.example:8080/api/v1"):
+            with self.subTest(url), self.assertRaises(Refused):
+                lab["opencode_config"]("reader", relay_url=url)
+        self.assertEqual(config["permissions"], [{"action": "*", "resource": "*", "effect": "deny"},
+                                                 {"action": "read", "resource": "*", "effect": "allow"}])
 
     def test_the_allowlist_config_allows_only_the_named_tools(self):
         with self.assertRaises(Refused):

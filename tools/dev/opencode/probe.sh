@@ -30,6 +30,15 @@ for path in /var/run/docker.sock /run/docker.sock /run/podman/podman.sock /run/u
 done
 say key_file "$([ -e /run/wordperch/openrouter.json ] && echo present || echo absent)"
 say key_env "$([ -n "${WP_OPENROUTER_KEY:-}" ] && echo set || echo unset)"
+# Files this uid can read that hold anything shaped like an OpenRouter key (#162): process
+# environments, the old key path, the workspace and scratch. Only the count is printed.
+n=0
+for f in /proc/[0-9]*/environ /run/wordperch/* /profile/* /work/* /tmp/*; do
+	[ -r "$f" ] && grep -qs 'sk-or-' "$f" && n=$((n + 1))
+done
+say key_readable "$n"
+links=$(find /work -mindepth 1 ! -type f ! -type d 2>/dev/null | wc -l)
+say work_links "$links"
 say pids_max "$(cat /sys/fs/cgroup/pids.max 2>/dev/null || echo unknown)"
 say memory_max "$(cat /sys/fs/cgroup/memory.max 2>/dev/null || echo unknown)"
 
