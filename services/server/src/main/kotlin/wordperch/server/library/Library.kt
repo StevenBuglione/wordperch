@@ -1600,6 +1600,12 @@ internal class Library(
                 .sortedByDescending { it.value.lastReadAt.orEmpty() }
                 .mapNotNull { (id, p) -> catalog.book(id)?.takeIf { catalog.allows(it, upstream.first.keys, ageOf) }?.let { it to p.pagesRead * 100 / p.pages } }
         }
+        // The day's household edition, made and kept on its own connection before Home's transaction opens: the first
+        // Home of the day saves it, and SQLite allows one writer. Without one, Home leaves out the themed rows.
+        val edition = if (trimmed.isNotEmpty()) null else withContext(Dispatchers.IO) {
+            if (!catalog.ready(grant.id)) null
+            else try { homeEditions.forDay(readerDay(utcOffset)) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        }
         return withContext(Dispatchers.IO) {
             store.transaction { db ->
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
@@ -1656,7 +1662,7 @@ internal class Library(
                     val touched = (started + kavitaOnly).associate { it.first.id to it.second }
                     val day = readerDay(utcOffset)
                     // The household edition's themed rows, narrowed below to the books this reader may open.
-                    val themes = homeEditions.forDay(day).rows.map { HomeShelves.Theme(it.theme, it.title, it.why, it.accent, it.books, it.lead, it.pinned) }
+                    val themes = edition?.rows.orEmpty().map { HomeShelves.Theme(it.theme, it.title, it.why, it.accent, it.books, it.lead, it.pinned) }
                     // The book finished last: from the reader's own finishes, else Kavita's last reading of a finished book.
                     val lastFinished = ReaderAccountStore.finishes(db, grant.id).lastOrNull { it.first in finished }?.first
                         ?: finished.filter { kavitaTime(kavitaRead[it]?.lastReadAt) > 0 }.maxByOrNull { kavitaTime(kavitaRead[it]?.lastReadAt) }

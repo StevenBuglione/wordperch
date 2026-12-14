@@ -58,7 +58,7 @@ import wordperch.server.ops.verifyDatabaseBackup
  * Stories library and is partway through The River Gate in Kavita's own reader; Bob (key 2) sees only the Archive.
  * Every book, title and name here is made up.
  */
-private class OfflineKavita : AutoCloseable {
+internal class OfflineKavita : AutoCloseable {
     private val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val origin = "http://127.0.0.1:${http.address.port}"
     /** Every request fails as an unreachable library would. */

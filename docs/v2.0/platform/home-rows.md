@@ -136,6 +136,7 @@ Phones, tablets and the web show horizontal shelves, and a TV shows focusable ra
   - tagging once per change;
   - the model staying silent while it is off.
 - `CatalogTest` checks that Kavita's tags reach the catalog.
+- `HomeRouteTest` checks that the first Home of the day makes and keeps the edition and still answers, for a reader whose Home writes as it reads.
 - `HomeRowOrderTest` covers where leading themed rows go.
 - These render scenes run at every size:
   - `home-curated`: the why lines, and the leading row placed before Next in your series;
