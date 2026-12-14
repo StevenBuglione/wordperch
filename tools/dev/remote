@@ -123,8 +123,9 @@ def execute(name, m, remote, stdin=None):
     if slots == 1:
         guard = LOCK.held(f"machine-{name}", label)
     elif m.get("relay"):
-        # Each slot of a relayed machine is locked on its own, with its own relay port.
-        guard = LOCK.any_free([f"machine-{name}-{i}" for i in range(slots)], label)
+        # Each slot of a relayed machine is locked on its own, with its own relay port. Slot 0 keeps
+        # the machine's plain lock name, which older checkouts take for relay_port.
+        guard = LOCK.any_free([f"machine-{name}"] + [f"machine-{name}-{i}" for i in range(1, slots)], label)
     else:
         guard = contextlib.nullcontext()
     with guard as slot:
