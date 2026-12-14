@@ -713,6 +713,18 @@ def iphone_config():
     return {k: config[k] for k in ("mac", "team", "udid")}
 
 
+def start_archive(number, commit):
+    """Start signing the archive for a build that is still being built and tested here.
+    iphone() checks the result and archives again if this early job failed."""
+    config = iphone_config()
+    log = (HOME / f"iphone-archive-{number}.log").open("w")
+    os.chmod(log.name, 0o600)
+    with log:
+        return subprocess.Popen(["tools/release/ios-archive", str(number), config["team"], config["mac"]],
+                                env=dict(os.environ, WORDPERCH_ARCHIVE_COMMIT=commit),
+                                stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+
+
 def iphone(number, *, install=False, status_only=False):
     require(not (status_only and install), "Status cannot install an update")
     info = json.loads((release(number) / "release.json").read_text())
@@ -985,7 +997,8 @@ def update(server_only=False, progress=None, *, dry_run=False):
         ready()
         report(f"Dry run. Active server and browser build {current} verified.")
         if number > latest:
-            report(f"Would build and test {number} at {commit[:12]}.")
+            report(f"Would build and test {number} at {commit[:12]}"
+                   + (", signing the iPhone archive on the Mac at the same time." if not server_only else "."))
         elif number > current:
             report(f"Would reuse verified package {number} at {commit[:12]}.")
         else:
@@ -999,7 +1012,12 @@ def update(server_only=False, progress=None, *, dry_run=False):
         ai_preview(Path.cwd(), report)
         report("No build or deployment ran. No Mac, iPhone or TV was contacted.")
         return number
+    early = None
     if number > latest:
+        if not server_only:
+            # The Mac signs the iPhone archive while this computer builds and tests the server.
+            report(f"Starting the signed iPhone archive for build {number} on the Mac")
+            early = start_archive(number, commit)
         report(f"Building and testing {number} at {commit[:12]} from origin/main")
         build(number)
     candidate = release(number)
@@ -1007,6 +1025,9 @@ def update(server_only=False, progress=None, *, dry_run=False):
     if current < number:
         if not server_only:
             report(f"Preparing and verifying the signed iPhone archive for build {number}")
+            if early:
+                # Let the early job finish first: iphone() would treat its half-sent source as interrupted.
+                early.wait()
             iphone(number)
         run("git", "fetch", "origin", "main")
         # Pushes during a long batch are expected (tools/release/household-detached). Promote the tested

@@ -862,6 +862,31 @@ esac
         self.assertEqual([("check", 201), ("server", 201), ("install", 201),
                           ("install", 201)], calls)
 
+    def test_new_build_signs_the_iphone_archive_while_the_server_builds(self):
+        calls = []
+        class Job:
+            def wait(self):
+                calls.append("archive done")
+        def start(number, commit):
+            calls.append(("archive started", number, commit))
+            return Job()
+        def build(number):
+            calls.append(("build", number))
+            self.h["stage"](number, "new", self.root / "server", self.root / "web", self.root / "app.apk")
+        def phone(number, install=False):
+            calls.append(("install" if install else "check", number))
+        def promote(number):
+            calls.append(("server", number))
+            self.h["select"](self.h["release"](number))
+        with patch.dict(self.h["update"].__globals__, run=lambda *_: None,
+                        output=lambda *a: "" if a[1] == "status" else "new",
+                        iphone_config=lambda: {}, start_archive=start, build=build, iphone=phone,
+                        promote=promote, ready=lambda: None, verify_private_reader=lambda: None):
+            self.h["update"]()
+        # The archive starts before the server build and finishes before the archive check.
+        self.assertEqual([("archive started", 202, "new"), ("build", 202), "archive done", ("check", 202),
+                          ("server", 202), ("install", 202)], calls)
+
     def test_wrong_revision_or_failed_signing_never_stops_the_server(self):
         def reject(*args, **kwargs):
             raise RuntimeError("invalid archive")
