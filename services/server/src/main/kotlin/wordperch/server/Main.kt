@@ -160,9 +160,7 @@ private fun run(args: Array<String>) {
     val origins = setOf("http://127.0.0.1:$localPort", "http://localhost:$localPort") + listOfNotNull(externalOrigin.ifEmpty { null })
     val config = WebConfig(
         origins, env["WORDPERCH_BASE_PATH"].orEmpty(), Path(env["WORDPERCH_WEB_DIR"] ?: "web").toAbsolutePath(),
-        voiceTrial = env["WORDPERCH_VOICE_TRIAL"] == "1" && externalOrigin.isBlank() &&
-            env["WORDPERCH_BIND_ADDRESS"] == "127.0.0.1" && env["WORDPERCH_BASE_PATH"].isNullOrEmpty() &&
-            localPort == (env["WORDPERCH_PORT"] ?: "8785").toInt(),
+        voiceTrial = voiceTrial(env),
     )
     config.requireWasmClient()
     val setup = LibrarySetup(
@@ -221,27 +219,38 @@ private fun run(args: Array<String>) {
     try {
         embeddedServer(Netty, host = env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1", port = port) {
             wordperch(store, config, setup, localProvider, registry, plugins, push,
-                demo = if (env["WORDPERCH_PERSONAL_PASSAGES"] == "1") {
-                    require(externalOrigin.isBlank() && config.base.isEmpty() && localPort == port &&
-                        (env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1") == "127.0.0.1" &&
-                        env["WORDPERCH_CONNECTOR_DEMO"] != "1") { "Personal passages require a standalone local reader" }
-                    RuntimeBroker(personalPassages = true)
-                } else if (env["WORDPERCH_CONNECTOR_DEMO"] == "1") RuntimeBroker(
-                    companionPractice = env["WORDPERCH_COMPANION_PRACTICE"] == "1",
-                    noteTrials = env["WORDPERCH_NOTES_TRIAL"] == "1" && externalOrigin.isBlank() &&
-                        (env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1") == "127.0.0.1" &&
-                        config.base.isEmpty() && localPort == port,
-                    highlightPractice = env["WORDPERCH_HIGHLIGHT_PRACTICE"] == "1" && externalOrigin.isBlank() &&
-                        (env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1") == "127.0.0.1" &&
-                        config.base.isEmpty() && localPort == port,
-                    planTrials = env["WORDPERCH_PLAN_TRIAL"] == "1" && externalOrigin.isBlank() &&
-                        (env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1") == "127.0.0.1" &&
-                        config.base.isEmpty() && localPort == port
-                ) else null)
+                demo = previewRoutes(env))
         }.start(wait = true)
     } finally {
         setup.active?.close()
     }
+}
+
+/** Personal and voice previews run only on a standalone numeric-loopback reader: no public origin, path prefix or
+ * second listener. A household installation never qualifies, so no switch can open a personal route there.
+ * See docs/v2.0/intelligence/personal-routes.md. */
+internal fun standaloneLoopback(env: Map<String, String>): Boolean =
+    env["WORDPERCH_PUBLIC_ORIGIN"].orEmpty().trim().removeSuffix("/").isBlank() &&
+        env["WORDPERCH_BASE_PATH"].isNullOrEmpty() &&
+        (env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1") == "127.0.0.1" &&
+        (env["WORDPERCH_LOCAL_PORT"] ?: "8785").toInt() == (env["WORDPERCH_PORT"] ?: "8785").toInt()
+
+/** Managed Codex voice is separate from the text plan route and also needs an explicit loopback bind. */
+internal fun voiceTrial(env: Map<String, String>): Boolean =
+    env["WORDPERCH_VOICE_TRIAL"] == "1" && env["WORDPERCH_BIND_ADDRESS"] == "127.0.0.1" && standaloneLoopback(env)
+
+/** Each preview has its own default-off switch. Unset, the server offers no personal route at all. */
+internal fun previewRoutes(env: Map<String, String>): RuntimeBroker? {
+    val local = standaloneLoopback(env)
+    return if (env["WORDPERCH_PERSONAL_PASSAGES"] == "1") {
+        require(local && env["WORDPERCH_CONNECTOR_DEMO"] != "1") { "Personal passages require a standalone local reader" }
+        RuntimeBroker(personalPassages = true)
+    } else if (env["WORDPERCH_CONNECTOR_DEMO"] == "1") RuntimeBroker(
+        companionPractice = env["WORDPERCH_COMPANION_PRACTICE"] == "1",
+        noteTrials = env["WORDPERCH_NOTES_TRIAL"] == "1" && local,
+        highlightPractice = env["WORDPERCH_HIGHLIGHT_PRACTICE"] == "1" && local,
+        planTrials = env["WORDPERCH_PLAN_TRIAL"] == "1" && local,
+    ) else null
 }
 
 internal fun Application.wordperch(
