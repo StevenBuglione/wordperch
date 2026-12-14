@@ -1,0 +1,11 @@
+{
+  "id": "__name__",
+  "name": "__label__",
+  "version": "0.1.0",
+  "api": 1,
+  "apiMinor": __minor__,
+  "main": "__package__.__Name__Plugin",
+  "description": "Explains passages and answers questions about them on a model that runs on your own server. Passages stay on your server.",
+  "author": "",
+  "permissions": ["text:read"]
+}

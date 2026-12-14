@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/StevenBuglione/wordperch/tools/plugin-kit/plugin.schema.json",
+  "title": "WordPerch plugin manifest",
+  "description": "META-INF/wordperch/plugin.json in a plugin JAR. The server reads it before loading any code. tools/plugin-kit/check applies these rules and the server's own; PluginKitSchemaTest keeps the patterns equal to PluginManifest's.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "version",
+    "api",
+    "apiMinor",
+    "main"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,39}(\\.[a-z][a-z0-9-]{0,39}){0,4}$",
+      "description": "Lowercase words joined by dots or dashes, such as anki-export. Stable for the plugin's life."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "description": "What owners see."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z.-]+)?$",
+      "description": "Semantic version, such as 1.2.0. An update must be higher."
+    },
+    "api": {
+      "type": "integer",
+      "const": 1,
+      "description": "The plugin API major version. The server loads only its own major."
+    },
+    "apiMinor": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The plugin API minor built against, such as 7 for 1.7. An older server refuses the plugin plainly."
+    },
+    "main": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)+$",
+      "description": "The fully qualified class implementing WordPerchPlugin, with a public no-argument constructor."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 400,
+      "description": "What the plugin does and what it sends where. Owners read it before granting permissions."
+    },
+    "author": {
+      "type": "string"
+    },
+    "permissions": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Everything the plugin may do beyond running. The owner approves exactly these.",
+      "items": {
+        "anyOf": [
+          {
+            "const": "storage",
+            "description": "A private key-value store kept across restarts and upgrades."
+          },
+          {
+            "const": "library:read",
+            "description": "Book titles and authors, for metadata sources and book-detail views."
+          },
+          {
+            "const": "text:read",
+            "description": "Passages of book text, for reading assistants."
+          },
+          {
+            "type": "string",
+            "pattern": "^network:(\\*\\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
+            "description": "Outbound HTTPS to one host, or *.host for its subdomains."
+          }
+        ]
+      }
+    },
+    "settings": {
+      "type": "array",
+      "description": "Values the owner enters in Admin. A SECRET is never shown again once entered.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "label"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-zA-Z0-9_]{0,39}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "type": {
+            "enum": [
+              "TEXT",
+              "SECRET",
+              "BOOLEAN"
+            ],
+            "default": "TEXT"
+          },
+          "required": {
+            "type": "boolean",
+            "default": false
+          },
+          "help": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

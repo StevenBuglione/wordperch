@@ -1,0 +1,11 @@
+{
+  "id": "hello-library",
+  "name": "Hello Library",
+  "version": "0.1.0",
+  "api": 1,
+  "apiMinor": 7,
+  "main": "wordperch.plugins.hellolibrary.HelloLibraryPlugin",
+  "description": "Reads books from a Hello Library library. Sends each reader's library credential only to library.example.",
+  "author": "",
+  "permissions": ["network:library.example"]
+}

@@ -11,12 +11,14 @@ dependencies {
 }
 
 // The tests load real plugin JARs built from the fixture projects.
-val fixtures = listOf("greeter-v1", "greeter-v2", "broken")
-val fixtureJars = fixtures.associateWith { name ->
+// The plugin kit's samples (#110) are installed here too, as an owner would install them.
+val fixtures = listOf("greeter-v1", "greeter-v2", "broken").associateWith { ":plugins:testing:$it" } +
+    listOf("hello-library", "hello-provider", "hello-assistant").associateWith { ":plugins:samples:$it" }
+val fixtureJars = fixtures.mapValues { (name, path) ->
     configurations.create("fixture-$name") {
         isCanBeConsumed = false
         isTransitive = false
-    }.also { dependencies.add(it.name, project(":plugins:testing:$name")) }
+    }.also { dependencies.add(it.name, project(path)) }
 }
 
 tasks.test {

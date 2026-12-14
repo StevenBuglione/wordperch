@@ -1,0 +1,11 @@
+{
+  "id": "hello-assistant",
+  "name": "Hello Assistant",
+  "version": "0.1.0",
+  "api": 1,
+  "apiMinor": 7,
+  "main": "wordperch.plugins.helloassistant.HelloAssistantPlugin",
+  "description": "Writes study questions and chapter summaries on a model that runs on your own server. Passages stay on your server.",
+  "author": "",
+  "permissions": ["text:read"]
+}

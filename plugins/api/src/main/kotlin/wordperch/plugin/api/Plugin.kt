@@ -16,8 +16,9 @@ object PluginApi {
      * 4: [ProviderProblem.QUOTA] and [Usage.estimated], so a receipt can tell a refusal and an estimate apart.
      * 5: [SignIn.finished], so a device-code sign-in's screen can say it was refused or expired (#101).
      * 6: [ProviderDeclaration.deviceSignIn], a provider's declared device sign-in endpoints and client (#101).
+     * 7: [PluginManifest.apiMinor], so a plugin names the minor it needs and an older server refuses it plainly (#110).
      */
-    const val MINOR: Int = 6
+    const val MINOR: Int = 7
 }
 
 /**
