@@ -30,6 +30,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import wordperch.ui.kit.wpTap
+import wordperch.ui.kit.rememberInteraction
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -72,8 +77,10 @@ internal fun rememberVoiceConversation(model: AppModel, readerId: String?, bookI
 }
 
 /**
- * The conversation's controls: what it is about, the account, where audio plays, how answers arrive,
- * its status, and stop and end. Focus starts on the action the phase calls for.
+ * The conversation (#211): what it is about, the WordPerch waveform that moves while the reader speaks or an answer
+ * plays, whether the microphone is on, the words heard or said now and the ones before, where the conversation goes
+ * and how answers arrive, and round controls for the phase's action and End. Focus starts on the action the phase
+ * calls for.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -89,11 +96,50 @@ internal fun VoicePanel(conversation: VoiceConversation, modifier: Modifier = Mo
     val typed = rememberTextFieldState()
     fun end() { conversation.end(); onEnd() }
 
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (tv) 20.dp else 12.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (tv) 20.dp else 14.dp)) {
         // What the conversation is about.
         WpText(listOfNotNull(at.bookTitle.ifBlank { null }, at.chapter).joinToString(" · ").ifBlank { "This book" },
             small, c.text3, maxLines = 1)
-        WpText(at.excerpt, if (tv) 26f else 15f, c.text2, book = true, maxLines = if (tv) 2 else 3, lineHeight = 1.4f)
+        val moving = phase == VoicePhase.LISTENING || phase == VoicePhase.ANSWERING || conversation.playing
+        // A phone on its side has no room to spare: the controls come first there.
+        if (!wordperch.ui.screens.LocalShortPhone.current) TalkWave(moving, if (tv) 150.dp else 132.dp)
+
+        // While the microphone is live the panel says so in words, beside the system's own indicator.
+        val urgent = phase == VoicePhase.DROPPED || phase == VoicePhase.DENIED
+        Row(Modifier.align(Alignment.CenterHorizontally).clip(CircleShape)
+            .background(if (phase == VoicePhase.LISTENING) c.error.copy(alpha = 0.16f) else c.fill1)
+            .padding(horizontal = if (tv) 20.dp else 14.dp, vertical = if (tv) 10.dp else 7.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 8.dp)) {
+            if (phase == VoicePhase.LISTENING) {
+                Box(Modifier.size(if (tv) 12.dp else 8.dp).clip(CircleShape).background(c.error))
+                WpText("Microphone on", small, c.text1, Modifier.semantics { contentDescription = "Microphone on" }, weight = FontWeight.Medium, maxLines = 1)
+            } else Activity(phase in setOf(VoicePhase.THINKING, VoicePhase.ANSWERING, VoicePhase.CONNECTING), tv)
+        }
+        // The status, announced politely; a lost connection or a refusal interrupts.
+        WpText(conversation.status(), body, c.text2, Modifier.fillMaxWidth().semantics {
+            liveRegion = if (urgent) LiveRegionMode.Assertive else LiveRegionMode.Polite
+        }, align = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 1.35f)
+
+        // The words heard now, or the latest answer, large; the conversation before them, smaller.
+        val now = conversation.hearing.takeIf { it.isNotBlank() }?.let { "“$it”" } ?: conversation.lines.lastOrNull()?.let { line ->
+            if (line.fromReader) "“${line.text.trim()}”" else line.text.trim() + if (line.interrupted) " (stopped)" else ""
+        }
+        val earlier = if (conversation.hearing.isNotBlank()) conversation.lines else conversation.lines.dropLast(1)
+        if (earlier.isNotEmpty()) {
+            val scroll = rememberScrollState()
+            LaunchedEffect(earlier.size) { scroll.scrollTo(scroll.maxValue) }
+            Column(Modifier.fillMaxWidth().heightIn(max = if (tv) 150.dp else 110.dp).verticalScroll(scroll),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (line in earlier) {
+                    val who = if (line.fromReader) "You" else "Answer"
+                    WpText("$who: ${line.text.trim()}" + if (line.interrupted) " (stopped)" else "", small,
+                        if (line.fromReader) c.text3 else c.text2, lineHeight = 1.4f)
+                }
+            }
+        }
+        now?.let { WpText(it, if (tv) 32f else 21f, c.text1, Modifier.fillMaxWidth(), weight = FontWeight.Medium, lineHeight = 1.3f, maxLines = 6) }
+
+        // Where the conversation goes, and how answers arrive.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(if (tv) 28.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Detail("Scope", "This book only", small)
             Detail("Account", conversation.account, small)
@@ -102,57 +148,23 @@ internal fun VoicePanel(conversation: VoiceConversation, modifier: Modifier = Mo
         WpSegmented(listOf("Spoken answers", "Text only"), if (conversation.replies == VoiceReplies.SPOKEN) 0 else 1,
             { conversation.choose(if (it == 0) VoiceReplies.SPOKEN else VoiceReplies.TEXT) }, Modifier.fillMaxWidth())
 
-        // The status, announced politely; a lost connection or a refusal interrupts.
-        val urgent = phase == VoicePhase.DROPPED || phase == VoicePhase.DENIED
-        val status = conversation.status()
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Activity(phase in setOf(VoicePhase.LISTENING, VoicePhase.THINKING, VoicePhase.ANSWERING, VoicePhase.CONNECTING), tv)
-            WpText(status, body, c.text1, Modifier.weight(1f).semantics {
-                liveRegion = if (urgent) LiveRegionMode.Assertive else LiveRegionMode.Polite
-            }, weight = FontWeight.Medium, lineHeight = 1.35f)
-        }
-        // While the microphone is live the panel says so in words, beside the system's own indicator.
-        if (phase == VoicePhase.LISTENING) Row(
-            Modifier.clip(CircleShape).background(c.error.copy(alpha = 0.16f)).padding(horizontal = if (tv) 18.dp else 12.dp, vertical = if (tv) 8.dp else 5.dp)
-                .semantics(mergeDescendants = true) { contentDescription = "Microphone on" },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 6.dp),
-        ) {
-            WpIconView(WpIcons.mic, if (tv) 22f else 14f, c.error)
-            WpText("Microphone on", small, c.text1, weight = FontWeight.Medium, maxLines = 1)
-        }
-
-        if (conversation.lines.isNotEmpty() || conversation.hearing.isNotBlank()) {
-            val scroll = rememberScrollState()
-            LaunchedEffect(conversation.lines.size, conversation.lines.lastOrNull()?.text?.length) { scroll.scrollTo(scroll.maxValue) }
-            Column(Modifier.fillMaxWidth().heightIn(max = if (tv) 260.dp else 220.dp).verticalScroll(scroll),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (line in conversation.lines) {
-                    val who = if (line.fromReader) "You" else "Answer"
-                    WpText("$who: ${line.text.trim()}" + if (line.interrupted) " (stopped)" else "", body,
-                        if (line.fromReader) c.text2 else c.text1, lineHeight = 1.4f)
-                }
-                if (conversation.hearing.isNotBlank()) WpText("You: ${conversation.hearing}", body, c.text3, lineHeight = 1.4f)
-            }
-        }
-
         val typing = !tv && (phase in setOf(VoicePhase.READY, VoicePhase.TIMED_OUT) ||
             phase == VoicePhase.DENIED && conversation.microphoneDenied)
-        // The phase's main action first, where focus starts; End is always last.
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(if (tv) 20.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
-            itemVerticalAlignment = Alignment.CenterVertically) {
+        // The phase's action first, where focus starts; End is always last.
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(if (tv) 40.dp else 28.dp, Alignment.CenterHorizontally)) {
             val lead = Modifier.focusRequester(first)
             when (phase) {
-                VoicePhase.CONNECTING -> WpButton("Stop", ::end, lead, icon = WpIcons.x)
+                VoicePhase.CONNECTING -> RoundAction("Stop", WpIcons.x, ::end, lead)
                 VoicePhase.READY, VoicePhase.TIMED_OUT ->
-                    if (conversation.canHear) WpButton("Speak", conversation::speak, lead, icon = WpIcons.mic)
-                VoicePhase.LISTENING -> WpButton("Stop listening", conversation::interrupt, lead, icon = WpIcons.x)
-                VoicePhase.THINKING, VoicePhase.ANSWERING -> WpButton("Stop", conversation::interrupt, lead, icon = WpIcons.pause)
-                VoicePhase.DROPPED -> WpButton("Reconnect", conversation::resume, lead, icon = WpIcons.refreshCw)
-                VoicePhase.PAUSED -> WpButton("Continue", conversation::resume, lead, icon = WpIcons.play)
+                    if (conversation.canHear) RoundAction("Speak", WpIcons.mic, conversation::speak, lead)
+                VoicePhase.LISTENING -> RoundAction("Stop listening", WpIcons.micOff, conversation::interrupt, lead, caption = "Mute")
+                VoicePhase.THINKING, VoicePhase.ANSWERING -> RoundAction("Stop", WpIcons.square, conversation::interrupt, lead, caption = "Interrupt")
+                VoicePhase.DROPPED -> RoundAction("Reconnect", WpIcons.refreshCw, conversation::resume, lead)
+                VoicePhase.PAUSED -> RoundAction("Continue", WpIcons.play, conversation::resume, lead)
                 VoicePhase.DENIED, VoicePhase.ENDED -> Unit
             }
             val leadless = phase == VoicePhase.DENIED || (phase in setOf(VoicePhase.READY, VoicePhase.TIMED_OUT) && !conversation.canHear)
-            WpButton("End conversation", ::end, if (leadless && !typing) lead else Modifier, kind = ButtonKind.SECONDARY, icon = WpIcons.x)
+            RoundAction("End conversation", WpIcons.x, ::end, if (leadless && !typing) lead else Modifier, caption = "End", danger = true)
         }
         if (typing) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val field = if (!conversation.canHear) Modifier.weight(1f).focusRequester(first) else Modifier.weight(1f)
@@ -163,6 +175,72 @@ internal fun VoicePanel(conversation: VoiceConversation, modifier: Modifier = Mo
         WpText(if (tv) "Nothing listens until you choose Speak. Back ends and forgets the conversation."
             else "Nothing listens until you choose Speak. Ending forgets this conversation.", small, c.text4, lineHeight = 1.35f)
     }
+}
+
+/**
+ * A round control with its word beneath, as a call's controls are. [label] is what it does for a screen reader and the
+ * remote; [caption] is the short word shown, such as End for End conversation.
+ */
+@Composable
+private fun RoundAction(label: String, icon: wordperch.ui.kit.WpIcon, onClick: () -> Unit, modifier: Modifier = Modifier,
+    caption: String = label, danger: Boolean = false) {
+    val c = wp.colors
+    val tv = wp.isTv
+    val i = rememberInteraction()
+    val fill = when {
+        i.focused && tv -> c.primary
+        danger -> c.error
+        i.hovered || i.pressed -> c.fill2
+        else -> c.fill1
+    }
+    val ink = when {
+        i.focused && tv -> c.textOnPrimary
+        danger -> Color.White
+        else -> c.text1
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 7.dp)) {
+        Box(modifier.size(if (tv) 88.dp else 60.dp).clip(CircleShape).background(fill)
+            .wpTap(i, onClick, role = androidx.compose.ui.semantics.Role.Button).semantics { contentDescription = label },
+            contentAlignment = Alignment.Center) {
+            WpIconView(icon, if (tv) 34f else 24f, ink)
+        }
+        WpText(caption, if (tv) 22f else 13f, c.text2, Modifier.clearAndSetSemantics { }, maxLines = 1)
+    }
+}
+
+/**
+ * The WordPerch waveform: bars in the app's tide accent, tallest in the middle and quieter towards the ends, that
+ * rise and fall while the reader speaks or an answer plays and rest low otherwise. Under Reduce Motion they hold still.
+ * It shows activity, not the sound itself.
+ */
+@Composable
+internal fun TalkWave(moving: Boolean, height: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    val c = wp.colors
+    val tide = c.accent("tide") ?: c.primary
+    val bars = 23
+    val live = moving && !wp.reduceMotion
+    val wave = rememberInfiniteTransition()
+    val t by wave.animateFloat(0f, (2 * kotlin.math.PI).toFloat(), infiniteRepeatable(tween(Motion.SPIN, easing = androidx.compose.animation.core.LinearEasing)))
+    val calm by androidx.compose.animation.core.animateFloatAsState(if (moving) 1f else 0f, tween(Motion.FADE))
+    Box(modifier.fillMaxWidth().height(height).clip(androidx.compose.foundation.shape.RoundedCornerShape(if (wp.isTv) 32.dp else 26.dp))
+        .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(tide.copy(alpha = 0.18f), c.fill1)))
+        .clearAndSetSemantics { }
+        .drawBehind {
+            val gap = size.width * 0.012f
+            val span = size.width * 0.66f
+            val w = (span - gap * (bars - 1)) / bars
+            val left = (size.width - span) / 2
+            for (i in 0 until bars) {
+                val shape = kotlin.math.sin(kotlin.math.PI * (i + 0.5) / bars).toFloat()
+                val pulse = if (live) 0.55f + 0.45f * kotlin.math.sin(t + i * 0.7f) else 0.8f
+                val level = 0.16f + 0.84f * shape * (0.3f + 0.7f * calm * pulse)
+                val h = size.height * 0.62f * level
+                val x = left + i * (w + gap)
+                drawRoundRect(if (i > bars * 0.7f) tide.copy(alpha = 0.45f) else tide,
+                    androidx.compose.ui.geometry.Offset(x, (size.height - h) / 2), androidx.compose.ui.geometry.Size(w, h),
+                    androidx.compose.ui.geometry.CornerRadius(w / 2, w / 2))
+            }
+        })
 }
 
 @Composable
