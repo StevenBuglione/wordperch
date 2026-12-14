@@ -93,7 +93,11 @@ import kotlinx.serialization.json.JsonElement
  * [layout] is "pdf" for a PDF that also reads in its original layout, "pdf-scan" for one read only that way (#124),
  * and "comic" for a comic or manga, read page by page (#125).
  */
-@Serializable data class ReadingCopy(val editionId: String, val title: String, val sourceSha256: String, val textVersion: String, val layout: String? = null)
+/** [placeNotice] "another_edition": the reader's place was in another edition and isn't in this one word for word (#188). */
+@Serializable data class ReadingCopy(
+    val editionId: String, val title: String, val sourceSha256: String, val textVersion: String, val layout: String? = null,
+    val placeNotice: String? = null,
+)
 
 /** One page of a PDF: its size in points, and where its text begins in the reading text (#124). */
 @Serializable data class PdfPage(val width: Float, val height: Float, val href: String, val offset: Int)
@@ -269,6 +273,8 @@ import kotlinx.serialization.json.JsonElement
     val kind: String = "study", val quote: String? = null, val bookId: String? = null, val href: String? = null,
     val revision: Int? = null,
     val review: wordperch.study.CardReview? = null,
+    /** "review" while the note is anchored to another edition of the book (#188); "left" once kept without a place. */
+    val placement: String? = null,
 )
 @Serializable data class NotebookPage(val notes: List<DisplayNote>, val more: Boolean = false, val forms: Map<String, List<String>> = emptyMap())
 /** A place the reader marked to come back to, with the words it starts on. */

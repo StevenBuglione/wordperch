@@ -366,6 +366,8 @@ internal fun TouchReader(model: AppModel, route: Route.Reader) {
     val opened = rememberLoad(route.id, client) {
         try {
             val copy = client.prepare(route.id)
+            // Their place was in another edition of the book, and its words aren't in this one (#188).
+            if (copy.placeNotice == "another_edition") model.notice = "Your place was in another edition."
             val detail = runCatching { client.bookDetail(route.id) }.getOrNull()
             TouchBook(copy.editionId, client.manifest(copy.editionId), client.progress(copy.editionId), detail, layout = copy.layout)
         } catch (e: kotlinx.coroutines.CancellationException) {

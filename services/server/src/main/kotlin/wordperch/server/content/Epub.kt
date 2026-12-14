@@ -345,4 +345,9 @@ internal data class EpubPublication(val resources: List<ReadingResource>, val me
      * "comic" for a comic or manga, read page by page (#125).
      */
     val layout: String? = null,
+    /**
+     * "another_edition" when the reader's place was in another edition of this book and its text isn't in this one
+     * word for word: they open at the section with the same title, else at the start, and are told so (#188).
+     */
+    val placeNotice: String? = null,
 )

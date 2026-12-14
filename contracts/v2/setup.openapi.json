@@ -9602,7 +9602,8 @@
           "title": {"type": "string"},
           "sourceSha256": {"type": "string"},
           "textVersion": {"type": "string"},
-          "layout": {"type": ["string", "null"], "enum": ["pdf", "pdf-scan", "comic", null], "description": "A PDF's pages can be read in their original layout; a scan only that way. A comic or manga is read page by page (#125)."}
+          "layout": {"type": ["string", "null"], "enum": ["pdf", "pdf-scan", "comic", null], "description": "A PDF's pages can be read in their original layout; a scan only that way. A comic or manga is read page by page (#125)."},
+          "placeNotice": {"type": ["string", "null"], "enum": ["another_edition", null], "description": "The reader's place was in another edition of this book and its text isn't in this one word for word: it opens at the section with the same title, else at the start, and the reader is told \"Your place was in another edition\" (#188)."}
         }
       },
       "CheckpointRequest": {
@@ -11675,6 +11676,14 @@
               "integer",
               "null"
             ]
+          },
+          "placement": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": ["review", "left", null],
+            "description": "A reader's note whose passage isn't in the edition they read: review while it is anchored to another edition (#188), left once they kept it without a place."
           }
         }
       },

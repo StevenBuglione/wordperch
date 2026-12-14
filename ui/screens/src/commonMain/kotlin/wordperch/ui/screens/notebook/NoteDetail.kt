@@ -216,6 +216,8 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (open != null) WpButton("Read passage", open, icon = WpIcons.bookOpen, compact = true)
+                    else if (book != null && n.placement == "review")
+                        WpButton("Place it", { model.open(Route.PlaceNotes(book, n.bookTitle)) }, icon = WpIcons.notebookPen, compact = true)
                     else if (book != null) WpButton("Open book", { model.open(Route.Book(book, n.bookTitle)) }, icon = WpIcons.bookOpen, compact = true)
                     if (book != null && model.canAsk) {
                         val question = title.takeIf { it.endsWith("?") && it.length in 2..300 && saved.mode != StudyForm.Card }

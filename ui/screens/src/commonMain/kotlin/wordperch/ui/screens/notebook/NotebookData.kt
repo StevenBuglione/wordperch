@@ -91,9 +91,12 @@ internal val DisplayNote.headline: String get() = when {
     category == NoteKind.QUESTION && title.trimEnd().endsWith("?") -> title
     else -> prose.ifBlank { quote?.takeUnless { it.isBlank() } ?: title }
 }
-internal val DisplayNote.location: String? get() = chapter.trim().takeIf {
+internal val DisplayNote.location: String? get() = if (placement == "review") ANCHORED_ELSEWHERE else chapter.trim().takeIf {
     it.isNotEmpty() && '/' !in it && !it.contains(".htm", ignoreCase = true) && !it.endsWith(".md")
 }
+
+/** A note whose passage isn't in the edition the reader reads (#188): it highlights nothing there until placed. */
+internal const val ANCHORED_ELSEWHERE = "Anchored to another edition"
 internal val DisplayNote.sourceKey: String get() = bookId ?: "title:$bookTitle"
 
 internal class NotePins(private val store: KeyValueStore, owner: String) {

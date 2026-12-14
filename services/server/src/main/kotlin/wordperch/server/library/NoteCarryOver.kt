@@ -1,7 +1,10 @@
 package wordperch.server.library
 
 import kotlinx.serialization.Serializable
+import wordperch.reader.EditionMap
+import wordperch.reader.ReadRange
 import wordperch.server.display.readingPosition
+import wordperch.server.reading.saveRange
 import java.sql.Connection
 
 /** Where a note could go in the book's new text, and that text, for the reader to compare with the old passage. */
@@ -18,12 +21,16 @@ internal data class NoteReviews(val reviews: List<NoteReview>)
 @Serializable
 internal data class NotePlace(val href: String, val start: Int, val end: Int)
 
+/** What opening an edition brought over from the book's other editions (#188). */
+internal data class Carried(val moved: Int, val lostPlace: Boolean)
+
 /**
- * Notes across a change of edition (F-14, Edition changed). When Kavita replaces a book's file, each of the
- * reader's notes on an older edition moves to the new one if its passage is there word for word: in the same
- * section, the occurrence nearest its old place; elsewhere, only if the passage occurs once. Any other note keeps
- * its old place, is marked for review and highlights nothing, until the reader uses a suggested spot, picks
- * another, or leaves it unplaced. Nothing is moved on a guess.
+ * Notes, places and confirmed reading across editions of one book: a replaced file (F-14, Edition changed) or the
+ * same book in another library (#188). Each of the reader's notes on another edition moves to the one opened if its
+ * passage is there word for word ([EditionMap.locate]). Any other note keeps its own edition and place, is marked
+ * `review` ("anchored to another edition") and highlights nothing here, until the reader uses a suggested spot,
+ * picks another, or leaves it unplaced; opening its own edition again puts it back in place. Nothing is moved on a
+ * guess.
  */
 internal object NoteCarryOver {
     private fun texts(db: Connection, edition: String): Map<String, String> =
@@ -40,12 +47,8 @@ internal object NoteCarryOver {
     }
 
     /** The passage, word for word, in the new text: same section nearest the old place, or the one place it occurs. */
-    fun locate(texts: Map<String, String>, href: String, start: Int, quote: String): Pair<String, Int>? {
-        if (quote.isBlank()) return null
-        texts[href]?.let { t -> occurrences(t, quote).minByOrNull { kotlin.math.abs(it - start) }?.let { return href to it } }
-        val elsewhere = texts.flatMap { (h, t) -> occurrences(t, quote).map { h to it } }
-        return elsewhere.singleOrNull()
-    }
+    fun locate(texts: Map<String, String>, href: String, start: Int, quote: String): Pair<String, Int>? =
+        EditionMap.locate(texts, href, start, quote)
 
     /**
      * The closest spot for a passage that changed: the longest opening of it (at least 24 characters) found in the
@@ -86,6 +89,10 @@ internal object NoteCarryOver {
             it.setString(1, principal); it.setString(2, book); it.setString(3, edition)
             it.executeQuery().use { r -> buildList { while (r.next()) add(Old(r.getString(1), r.getString(2), r.getInt(3), r.getString(4))) } }
         }
+        // Notes marked while another edition was open are in place again on their own edition.
+        db.prepareStatement("UPDATE reader_note SET placement=NULL WHERE principal_id=? AND book_id=? AND edition_id=? AND placement='review'").use {
+            it.setString(1, principal); it.setString(2, book); it.setString(3, edition); it.executeUpdate()
+        }
         if (old.isEmpty()) return 0
         val texts = texts(db, edition)
         if (texts.isEmpty()) return 0
@@ -99,33 +106,25 @@ internal object NoteCarryOver {
         return moved
     }
 
-    /**
-     * Where a place in an older edition is in [edition]: the text that followed it there (60 characters, or fewer
-     * near a paragraph's end), found word for word as [locate] finds a passage. Null when the old text is gone
-     * or no longer there.
-     */
+    /** Where a place in another edition is in [edition], as [EditionMap.place] finds it. Null when the old text is gone. */
     private fun follow(db: Connection, from: String, texts: Map<String, String>, href: String, offset: Int, cache: MutableMap<String, Map<String, String>>): Pair<String, Int>? {
         val old = cache.getOrPut(from) { texts(db, from) }[href] ?: return null
-        if (offset !in 0..old.length) return null
-        for (size in listOf(60, 40, 24)) {
-            var end = minOf(old.length, offset + size)
-            old.indexOf("\n", offset).takeIf { it in (offset + 1) until end }?.let { end = it }
-            val needle = old.substring(offset, end)
-            if (needle.isBlank() || needle.length < minOf(16, old.length - offset)) continue
-            locate(texts, href, offset, needle)?.let { return it }
-        }
-        // At a section's very end there is nothing after it: the same section's end, if the section is still there.
-        return if (offset >= old.length && texts[href] != null) href to texts.getValue(href).length else null
+        return EditionMap.place(old, texts, href, offset)
     }
 
     /**
-     * The reader's bookmarks and saved place on older editions of [book], moved to [edition] where the text they
-     * mark is still there. The place moves only when the reader has none in [edition] yet; it keeps the device
-     * that saved it. Bookmarks whose text is gone stay where they were.
+     * The reader's bookmarks, place and confirmed reading on other editions of [book], brought to [edition] where the
+     * text they mark is there word for word. Bookmarks whose text is gone stay where they were.
+     *
+     * The place comes over only when the reader has none in [edition] yet: from their latest checkpoint on another
+     * edition, and it keeps the device that saved it. When that text isn't found, the reader starts at the section
+     * with the same title, else at the start, and [Carried.lostPlace] says so. Confirmed reading comes over each time,
+     * so reading done in another library's edition counts here too, but only for ranges whose both ends are found
+     * ([EditionMap.range]); nothing else counts as read here.
      */
-    fun carryPlaces(db: Connection, principal: String, book: String, edition: String): Int {
+    fun carryPlaces(db: Connection, principal: String, book: String, edition: String): Carried {
         val texts = texts(db, edition)
-        if (texts.isEmpty()) return 0
+        if (texts.isEmpty()) return Carried(0, false)
         val cache = HashMap<String, Map<String, String>>()
         var moved = 0
         class Mark(val id: String, val from: String, val href: String, val offset: Int)
@@ -151,6 +150,8 @@ internal object NoteCarryOver {
         val hasPlace = db.prepareStatement("SELECT 1 FROM reading_checkpoint WHERE principal_id=? AND edition_id=?").use {
             it.setString(1, principal); it.setString(2, edition); it.executeQuery().use { r -> r.next() }
         }
+        moved += carryConfirmed(db, principal, book, edition, texts, cache)
+        var lost = false
         if (!hasPlace) {
             val last = db.prepareStatement("""
                 SELECT c.edition_id, c.href, c.utf16_offset, c.saved_by FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
@@ -159,18 +160,47 @@ internal object NoteCarryOver {
                 it.setString(1, principal); it.setString(2, book); it.setString(3, edition)
                 it.executeQuery().use { r -> if (r.next()) listOf(r.getString(1), r.getString(2), r.getInt(3).toString(), r.getString(4)) else null }
             }
-            if (last != null) follow(db, last[0]!!, texts, last[1]!!, last[2]!!.toInt(), cache)?.let { (href, offset) ->
-                db.prepareStatement("""
+            if (last != null) {
+                val found = follow(db, last[0]!!, texts, last[1]!!, last[2]!!.toInt(), cache)
+                // Not found word for word: the start of the section with the same title, else the book's start.
+                val place = found ?: cache.getOrPut(last[0]!!) { texts(db, last[0]!!) }[last[1]!!]
+                    ?.let { EditionMap.section(it, texts) }?.let { it to 0 }
+                lost = found == null
+                if (place != null) db.prepareStatement("""
                     INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision,saved_at,saved_by)
                     VALUES(?,?,?,?,1,CAST(strftime('%s','now') AS INTEGER),?)
                 """).use {
-                    it.setString(1, principal); it.setString(2, edition); it.setString(3, href); it.setInt(4, offset); it.setString(5, last[3])
+                    it.setString(1, principal); it.setString(2, edition); it.setString(3, place.first); it.setInt(4, place.second); it.setString(5, last[3])
                     it.executeUpdate()
                 }
-                moved++
+                if (found != null) moved++
             }
         }
-        return moved
+        return Carried(moved, lost)
+    }
+
+    /**
+     * The reader's confirmed ranges on other editions of [book], in [edition] where both ends of a range are found.
+     * A range already confirmed here merges with itself, so this is safe to repeat. Returns how many were found.
+     */
+    private fun carryConfirmed(db: Connection, principal: String, book: String, edition: String, texts: Map<String, String>,
+                               cache: MutableMap<String, Map<String, String>>): Int {
+        class Range(val from: String, val href: String, val start: Int, val end: Int)
+        val ranges = db.prepareStatement("""
+            SELECT c.edition_id, c.href, c.start_utf16, c.end_utf16 FROM confirmed_reading_range c JOIN reading_edition e ON e.id=c.edition_id
+            WHERE c.principal_id=? AND e.series_id=? AND c.edition_id<>? ORDER BY c.edition_id, c.href, c.start_utf16
+        """).use {
+            it.setString(1, principal); it.setString(2, book); it.setString(3, edition)
+            it.executeQuery().use { r -> buildList { while (r.next()) add(Range(r.getString(1), r.getString(2), r.getInt(3), r.getInt(4))) } }
+        }
+        var carried = 0
+        for (r in ranges) {
+            val old = cache.getOrPut(r.from) { texts(db, r.from) }[r.href] ?: continue
+            val (href, start, end) = EditionMap.range(old, texts, r.href, r.start, r.end) ?: continue
+            saveRange(db, principal, edition, href, texts.getValue(href), ReadRange(start, end))
+            carried++
+        }
+        return carried
     }
 
     private fun move(db: Connection, id: String, edition: String, href: String, start: Int, end: Int, quote: String?, now: Long) {

@@ -10,6 +10,8 @@ import wordperch.ui.screens.notebook.NoteKind
 import wordperch.ui.screens.notebook.NotePins
 import wordperch.ui.screens.notebook.SavedStudy
 import wordperch.ui.screens.notebook.category
+import wordperch.ui.screens.notebook.location
+import wordperch.ui.screens.notebook.ANCHORED_ELSEWHERE
 import wordperch.ui.screens.notebook.recentStudy
 import wordperch.ui.screens.notebook.paragraphAt
 import wordperch.ui.screens.notebook.recallPrompt
@@ -150,5 +152,13 @@ class NotebookTest {
         val fallback = listOf(AnswerBlock.Summary, AnswerBlock.Sources)
         assertEquals(fallback, layout("root = Stack([Unknown(), Trail()])"))
         assertEquals(fallback, answerLayout(answer.copy(openUi = "root = Stack([Trail(), Summary()])", moments = emptyList())))
+    }
+
+    @Test
+    fun aNoteAnchoredToAnotherEditionSaysSoInsteadOfItsChapter() {
+        assertEquals("Chapter 10", a.location)
+        assertEquals(ANCHORED_ELSEWHERE, a.copy(placement = "review", href = null).location)
+        assertEquals("Anchored to another edition", ANCHORED_ELSEWHERE)
+        assertEquals("Chapter 10", a.copy(placement = "left").location, "a note kept without a place shows where it was")
     }
 }

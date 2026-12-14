@@ -53,5 +53,151 @@
       {"file": "chapter-3.xhtml", "pairs": [0,14,44,54], "prefix": 14},
       {"file": "chapter-3.xhtml", "pairs": [0,29], "prefix": -1}
     ]
+  },
+  "editions": {
+    "old": [
+      {
+        "file": "old-1.xhtml",
+        "canonicalText": "Arrival\n\nThe ferry left at dawn. Mara counted the gulls on the rail.\n\nThe bell rang twice. Nobody turned."
+      },
+      {
+        "file": "old-2.xhtml",
+        "canonicalText": "The Ledger\n\nA ledger lay open on the desk. The bell rang twice.\n\nIts last page was torn."
+      },
+      {
+        "file": "old-3.xhtml",
+        "canonicalText": "Epilogue\n\nThe harbor slept under the fog until the morning ferry."
+      }
+    ],
+    "new": [
+      {
+        "file": "front.xhtml",
+        "canonicalText": "Preface\n\nThis edition adds a map of the harbor."
+      },
+      {
+        "file": "old-1.xhtml",
+        "canonicalText": "Arrival\n\nThe ferry left at dawn. Mara counted the gulls on the rail.\n\nThe bell rang twice. Nobody turned."
+      },
+      {
+        "file": "chapter-2.xhtml",
+        "canonicalText": "The Ledger\n\nA ledger lay open on the desk. The bell rang twice.\n\nIts final page was torn."
+      }
+    ],
+    "notes": [
+      {
+        "why": "same section, nearest its old place",
+        "file": "old-1.xhtml",
+        "start": 70,
+        "quote": "The bell rang twice.",
+        "expect": {
+          "file": "old-1.xhtml",
+          "at": 70
+        }
+      },
+      {
+        "why": "its section is gone and the passage occurs twice elsewhere: no place",
+        "file": "old-2.xhtml",
+        "start": 43,
+        "quote": "The bell rang twice.",
+        "expect": null
+      },
+      {
+        "why": "its section is gone and the passage occurs once elsewhere",
+        "file": "old-2.xhtml",
+        "start": 12,
+        "quote": "A ledger lay open on the desk.",
+        "expect": {
+          "file": "chapter-2.xhtml",
+          "at": 12
+        }
+      },
+      {
+        "why": "the passage changed: no place",
+        "file": "old-2.xhtml",
+        "start": 65,
+        "quote": "Its last page was torn.",
+        "expect": null
+      }
+    ],
+    "places": [
+      {
+        "why": "the text after it is in the same section",
+        "file": "old-1.xhtml",
+        "at": 33,
+        "expect": {
+          "file": "old-1.xhtml",
+          "at": 33
+        }
+      },
+      {
+        "why": "the text after it is found once, in a renamed section",
+        "file": "old-2.xhtml",
+        "at": 12,
+        "expect": {
+          "file": "chapter-2.xhtml",
+          "at": 12
+        }
+      },
+      {
+        "why": "the text after it changed: no place",
+        "file": "old-2.xhtml",
+        "at": 65,
+        "expect": null
+      },
+      {
+        "why": "a section's end is the end of the section with the same name",
+        "file": "old-1.xhtml",
+        "at": 105,
+        "expect": {
+          "file": "old-1.xhtml",
+          "at": 105
+        }
+      }
+    ],
+    "ranges": [
+      {
+        "why": "both ends are found",
+        "file": "old-2.xhtml",
+        "start": 12,
+        "end": 42,
+        "expect": {
+          "file": "chapter-2.xhtml",
+          "start": 12,
+          "end": 42
+        }
+      },
+      {
+        "why": "its end changed: the range stays behind",
+        "file": "old-2.xhtml",
+        "start": 12,
+        "end": 88,
+        "expect": null
+      },
+      {
+        "why": "a whole section found in the same section",
+        "file": "old-1.xhtml",
+        "start": 0,
+        "end": 105,
+        "expect": {
+          "file": "old-1.xhtml",
+          "start": 0,
+          "end": 105
+        }
+      }
+    ],
+    "sections": [
+      {
+        "file": "old-2.xhtml",
+        "expect": "chapter-2.xhtml"
+      },
+      {
+        "file": "old-1.xhtml",
+        "expect": "old-1.xhtml"
+      },
+      {
+        "file": "old-3.xhtml",
+        "expect": null
+      }
+    ]
   }
 }

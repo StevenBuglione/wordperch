@@ -98,6 +98,8 @@ class FakeServer(
     private val savedStudy: Boolean = false,
     /** Offers the personal recap's scopes (#61). Other scenes answer as an older server does, so a recap runs at once. */
     private val recapScopes: Boolean = false,
+    /** The Duncan note is anchored to another edition of its book (#188). */
+    private val anchoredNote: Boolean = false,
     private val resumeStudy: Boolean = false,
     private val companionFixture: String? = null,
     private val activityFixture: Boolean = false,
@@ -613,6 +615,12 @@ class FakeServer(
             if (sampleCards && n.id == "n3") {
                 put("body", "What tells Paul that someone has entered the room?\n\nHe hears the door open behind him.\n\n#flashcard")
                 put("review", json.encodeToJsonElement(CardReview.serializer(), review))
+            }
+            if (anchoredNote && n.id == "n1") {
+                put("kind", "note")
+                put("quote", "The swordmaster laughed and kept his counsel.")
+                put("revision", 1)
+                put("placement", "review")
             }
             if ((resumeStudy || savedStudy) && n.id == "saved-recap") {
                 put("kind", "note")
