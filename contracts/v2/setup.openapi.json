@@ -6382,6 +6382,9 @@
     "/api/v2/me/ai": {
       "get": {"operationId": "listAiConnections", "description": "Each AI provider this reader may sign in to with their own account, and whether they are connected. A paired TV sees the same, read-only. Only providers the operator turned on are listed. No token is ever returned.", "responses": {"200": {"description": "Connections", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiConnections"}}}}, "401": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}
     },
+    "/api/v2/me/voice": {
+      "get": {"operationId": "getVoiceAvailability", "description": "Whether this reader may talk with the operator's ChatGPT voice through Codex now, and if not, why (#170). Only the reader who operates the server, while the owner has both the plan and its voice on and ChatGPT is connected. The session itself is the WebSocket at /api/v2/me/voice/live, from a trusted origin: the device opens with the book and its place, the server takes the passage from its own copy within what the reader has read, and speech is passed on only in a listening window the reader opened. Speech both ways is binary frames of 24 kHz 16-bit mono PCM. The server's text frames are connected, heard and answer (pieces as they come, then final with the whole line), dropped or denied with a code and reason, and ended. Nothing is recorded; the reader's history keeps one receipt with its start and end.", "responses": {"200": {"description": "Availability", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceAvailability"}}}}, "401": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}
+    },
     "/api/v2/me/ai/{provider}": {
       "parameters": [{"name": "provider", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}}],
       "delete": {"operationId": "disconnectAiProvider", "description": "Signs this reader out of the provider and removes the token held on the server. Readers only; a TV gets 403.", "responses": {"200": {"description": "Disconnected; removed is false when the provider could not confirm sign-out", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiDisconnected"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}
@@ -9669,6 +9672,17 @@
         "required": ["provider", "label", "domain", "state"],
         "properties": {"provider": {"type": "string"}, "label": {"type": "string"}, "domain": {"type": "string"}, "state": {"type": "string", "enum": ["signed_out", "connected", "needs_sign_in", "other_account", "unavailable", "not_for_you"]}, "method": {"type": "string", "enum": ["device_code", "paste_code", "api_key"]}, "lastUsedAt": {"type": ["integer", "null"], "format": "int64"}, "credential": {"type": ["string", "null"], "description": "For an api_key provider, the vault slot (kind/provider) its key is pasted into with linkCredential."}, "tasks": {"type": "array", "items": {"type": "string"}, "description": "The reading tasks the provider declared it may run for this reader."}, "cost": {"type": ["string", "null"], "description": "Who pays, as the provider declared it for consent screens."}, "dataHandling": {"type": ["string", "null"], "description": "What the provider receives and keeps, as it declared it for consent screens."}, "reason": {"type": ["string", "null"], "description": "With not_for_you: why this reader can't connect it yet, such as ChatGPT through Codex, which serves only the server's operator."}, "harness": {"type": ["string", "null"], "description": "The harness that runs it, such as opencode (#207): Settings lists it under that harness."}}
       },
+      "VoiceAvailability": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["available", "account"],
+        "properties": {
+          "available": {"type": "boolean"},
+          "account": {"type": "string", "description": "The account the voice uses, as the reader knows it."},
+          "reason": {"type": ["string", "null"], "description": "Why not, in words to show the reader."},
+          "code": {"type": ["string", "null"], "enum": ["codex_operator_only", "codex_voice_off", "codex_voice_unavailable", "signed_out", null]}
+        }
+      },
       "AiConnections": {
         "type": "object",
         "required": ["connections", "signInHere"],
@@ -9993,7 +10007,8 @@
               "freeModel": {"type": "string", "default": "meta/muse-ember-1.1:free", "description": "The free model readers' OpenRouter keys use while Free models only is on, unless a reader chooses another. Its name ends in :free."},
               "fixed": {"type": "boolean", "readOnly": true, "description": "The server's environment lists OpenRouter, so it decides; Admin only shows it."}
             }
-          }
+          },
+          "codexVoice": {"type": "boolean", "default": false, "description": "The operator's ChatGPT voice through Codex (#170). Needs codexOperator on; turning codexOperator off turns this off too. Only the operator may talk with it."}
         }
       },
       "BorrowedLoan": {

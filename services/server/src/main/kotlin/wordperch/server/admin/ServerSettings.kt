@@ -34,6 +34,11 @@ internal data class ServerSettingsBody(
     val codexOffered: Boolean = false,
     /** Whether readers may connect OpenCode, with OpenRouter as its first service, and its free model (#207). */
     val readerOpenCode: ReaderOpenCode = ReaderOpenCode(),
+    /**
+     * The operator's ChatGPT voice through Codex (#170), off until the owner turns it on, and only while the operator's
+     * plan is on. Turning the plan off turns this off too.
+     */
+    val codexVoice: Boolean = false,
 )
 
 /**
@@ -93,6 +98,7 @@ internal data class ServerSettingsChange(
     val signInCovers: Boolean? = null, val name: String? = null, val offlineCacheGb: Int? = null, val lending: Boolean? = null,
     val claudeReaders: Boolean? = null, val codexOperator: Boolean? = null,
     val readerOpenCode: ReaderOpenCodeChange? = null,
+    val codexVoice: Boolean? = null,
 )
 
 internal const val DEFAULT_SERVER_NAME = "Home Library"
@@ -109,6 +115,7 @@ internal object ServerSettings {
     private const val CLAUDE_READERS = "ai.claude_readers"
     private const val CODEX_OPERATOR = "ai.codex_operator"
     private const val READER_OPENCODE = "ai.reader_opencode"
+    private const val CODEX_VOICE = "ai.codex_voice"
 
     fun read(store: Store): ServerSettingsBody = ServerSettingsBody(
         signInCovers = value(store, SIGN_IN_COVERS)?.toBooleanStrictOrNull() ?: true,
@@ -120,6 +127,7 @@ internal object ServerSettings {
         codexOperator = codexOperator(store) != null,
         codexOperatorName = codexOperator(store)?.let { readerName(store, it) },
         readerOpenCode = readerOpenCode(store),
+        codexVoice = codexVoice(store) != null,
     )
 
     /**
@@ -130,13 +138,18 @@ internal object ServerSettings {
         val name = change.name?.let(::cleanName)
         if (change.name != null && name == null) return false
         if (change.codexOperator == true && reader == null) return false
+        // Voice is only ever the operator's, so it needs the operator's plan on, now or in this same change.
+        if (change.codexVoice == true && change.codexOperator != true && (change.codexOperator == false || codexOperator(store) == null)) return false
         when (change.codexOperator) {
             true -> put(store, CODEX_OPERATOR, reader!!)
             false -> store.transaction { db ->
-                db.prepareStatement("DELETE FROM server_setting WHERE name=?").use { it.setString(1, CODEX_OPERATOR); it.executeUpdate() }
+                db.prepareStatement("DELETE FROM server_setting WHERE name IN (?,?)").use {
+                    it.setString(1, CODEX_OPERATOR); it.setString(2, CODEX_VOICE); it.executeUpdate()
+                }
             }
             null -> {}
         }
+        change.codexVoice?.let { put(store, CODEX_VOICE, it.toString()) }
         if (change.offlineCacheGb != null && change.offlineCacheGb !in OFFLINE_CACHE_CHOICES) return false
         // The free model is checked before anything is kept: it must be a `:free` one (#207).
         val openCode = change.readerOpenCode?.let { asked ->
@@ -180,6 +193,10 @@ internal object ServerSettings {
 
     /** The reader who operates this server, for ChatGPT through Codex (#170), or null while the owner has it off. */
     fun codexOperator(store: Store): String? = value(store, CODEX_OPERATOR)
+
+    /** The operator, while the owner also has their ChatGPT voice through Codex on (#170); otherwise null. */
+    fun codexVoice(store: Store): String? =
+        codexOperator(store)?.takeIf { value(store, CODEX_VOICE)?.toBooleanStrictOrNull() == true }
 
     private fun readerName(store: Store, reader: String): String? = store.dataSource.connection.use { db ->
         db.prepareStatement("SELECT name FROM library_reader WHERE id=?").use { q ->

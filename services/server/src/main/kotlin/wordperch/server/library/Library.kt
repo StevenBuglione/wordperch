@@ -3487,6 +3487,28 @@ internal class Library(
     }
 
     /** [quote] prices a comparison on the reader's own account, when it is prepared: never on a run or a restore. */
+    /**
+     * The passage a reader's Talk is about (#170), taken here from the edition they're reading, never from the device:
+     * the passage at [href] and [offset] with up to two before it, all within what they've already read. A book the
+     * reader keeps private from AI, or a place past their reach, is refused. Readers only; a paired TV has no Talk.
+     */
+    suspend fun voicePassage(token: String?, id: String, href: String, offset: Int): VoicePassageText {
+        val grant = grant(token)
+        if (href.length !in 1..512 || offset !in 0..50_000_000) throw ReaderFailure("invalid_question")
+        val title = withBook(grant, id) { _, series, _, _ -> series.name }
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (Intelligence.privacy(db, grant.id, id).private) throw ReaderFailure("book_private")
+                val edition = loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId ?: throw ReaderFailure("book_not_prepared")
+                val passages = askScope(db, grant.id, edition, id, confirmedReach(db, grant.id, edition).place()).passages
+                val at = passages.indexOfFirst { it.href == href && offset in it.start until maxOf(it.end, it.start + 1) }
+                    .takeIf { it >= 0 } ?: throw ReaderFailure("passage_out_of_reach")
+                val text = passages.subList(maxOf(0, at - 2), at + 1).joinToString("\n\n") { it.text }.takeLast(VOICE_PASSAGE_CHARS)
+                VoicePassageText(title.take(200), text)
+            }
+        }
+    }
+
     private suspend fun planStudy(grant: Grant, id: String, input: StudyRequest,
                                   provider: List<LocalReadingProvider>, broker: RuntimeBroker? = null,
                                   quote: Boolean = false): StudyPlan {
@@ -5759,3 +5781,11 @@ internal class BookSource(
     /** The series' files in reading order: the answer already asked for, or a new request. */
     suspend fun readingOrder(series: String): List<wordperch.plugin.api.library.BookRef> = order?.await()?.getOrThrow() ?: provider.readingOrder(link, series)
 }
+
+/** What the operator's voice may talk about: the book's title and the passage on screen, from the server's copy. */
+internal class VoicePassageText(val title: String, val text: String) {
+    override fun toString() = "VoicePassageText(redacted)"
+}
+
+/** About a page of text: the passage on screen and a little before it. */
+internal const val VOICE_PASSAGE_CHARS = 4_000

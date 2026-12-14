@@ -212,6 +212,10 @@ internal fun Route.adminRoutes(ctx: ServerContext) {
         val reader = if (body.codexOperator == true) runCatching {
             ctx.setup?.active?.readerId(call.request.cookies[readerCookie])
         }.getOrNull() ?: return@put call.error(HttpStatusCode.Conflict, "codex_operator_reader_required") else null
+        // The voice is only ever the operator's: it needs the operator's plan on, now or in this same change.
+        if (body.codexVoice == true && body.codexOperator != true &&
+            (body.codexOperator == false || withContext(Dispatchers.IO) { ServerSettings.codexOperator(store) } == null))
+            return@put call.error(HttpStatusCode.Conflict, "codex_voice_operator_required")
         if (!withContext(Dispatchers.IO) { ServerSettings.write(store, body, reader) }) return@put call.error(HttpStatusCode.BadRequest, "invalid_settings")
         // Readers' OpenCode turns on or off for the next request, with no restart.
         if (body.readerOpenCode != null) ctx.setup?.refreshAccounts()

@@ -141,6 +141,11 @@ interface Platform {
      * platforms return null; the catalog supplies a simulated transport. A live one stays opt-in.
      */
     fun voice(scope: kotlinx.coroutines.CoroutineScope): wordperch.ui.screens.voice.VoiceTransport? = null
+    /**
+     * The microphone and speaker for the server's live voice (#170), where this device has them. Talk through the
+     * server appears only for a reader the server allows, and never on a TV.
+     */
+    fun voiceAudio(): wordperch.ui.screens.voice.VoiceAudio? = null
     /** Reports when the app is shown (true) or sent to the background (false); returns a way to stop. */
     fun watchVisibility(changed: (Boolean) -> Unit): () -> Unit = {}
     /** Whether this app offers first-run setup and the server's admin: only in a browser. */
@@ -747,7 +752,9 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     var systemReduceMotion by mutableStateOf(platform.systemReduceMotion)
         private set
     /** The reader's conversation service, if this device offers one (see [Platform.voice]). */
-    internal val voice: wordperch.ui.screens.voice.VoiceTransport? by lazy { platform.voice(scope) }
+    internal val voice: wordperch.ui.screens.voice.VoiceTransport? by lazy {
+        platform.voice(scope) ?: platform.takeUnless { isTv }?.voiceAudio()?.let { wordperch.ui.screens.voice.ServerVoice({ client }, it, scope) }
+    }
     val reduceMotion: Boolean get() = systemReduceMotion || localReduceMotion
     internal fun watchMotion(): () -> Unit {
         val stop = platform.watchMotion { systemReduceMotion = platform.systemReduceMotion }

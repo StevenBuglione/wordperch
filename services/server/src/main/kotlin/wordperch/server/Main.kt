@@ -280,7 +280,7 @@ private fun run(args: Array<String>) {
         agentHost.openCode(router, forReader) }
     val listed = gated(wordperch.server.providers.AccountRoutes.fromEnvironment(env, vault, claude = claude,
         codex = { v -> agentHost.codex(v) }, operator = { wordperch.server.admin.ServerSettings.codexOperator(store) },
-        openCode = { router -> openCode(router) { router } }))
+        openCode = { router -> openCode(router) { router } }, speaker = { wordperch.server.admin.ServerSettings.codexVoice(store) }))
     setup.envAccounts = listed
     if (listed.signIns.offers("openrouter")) setup.accounts = listed
     else {
@@ -341,6 +341,7 @@ internal fun Application.wordperch(
     agentEgress: wordperch.server.providers.AgentEgress = wordperch.server.providers.AgentEgress.none(),
     agentRuns: wordperch.server.providers.AgentRuns = wordperch.server.providers.AgentRuns(),
     aiSignIns: wordperch.server.providers.AiSignIns = wordperch.server.providers.AiSignIns(),
+    codexVoice: wordperch.server.providers.CodexVoice? = null,
     automationOptions: wordperch.server.automation.AutomationOptions = wordperch.server.automation.AutomationOptions(),
     automationClock: java.time.Clock = java.time.Clock.systemUTC(),
     /** Where backups started from Admin → Jobs go; by default a folder beside the database. */
@@ -469,8 +470,13 @@ internal fun Application.wordperch(
     // Claude for readers waits for the owner's own switch (#155); the other providers are on as the operator listed them.
     aiSignIns.allowed = { wordperch.server.admin.ServerSettings.aiAllowed(store, it) }
     val ctx = ServerContext(store, config, setup, provider, registry, plugins, push, pushSender, demo, identity, agentRuntime, agentImages, aiSignIns,
-        automations, jobs, agentEgress, agentRuns)
+        automations, jobs, agentEgress, agentRuns, codexVoice)
     install(ContentNegotiation) { json() }
+    // Only the operator's voice uses these (#170): small frames, and a dead connection ends its session.
+    install(io.ktor.server.websocket.WebSockets) {
+        pingPeriodMillis = 15_000; timeoutMillis = 30_000
+        maxFrameSize = 64L * 1024; masking = false
+    }
     install(RateLimit) {
         register(pairingLimit) {
             rateLimiter(limit = 180, refillPeriod = 60.seconds)
@@ -543,6 +549,7 @@ internal fun Application.wordperch(
             adminRoutes(ctx)
             agentRuntimeRoutes(ctx)
             aiSignInRoutes(ctx)
+            voiceRoutes(ctx)
             aiConsentRoutes(ctx)
             accountRoutes(ctx)
             readingAppRoutes(ctx)
@@ -613,6 +620,8 @@ internal class ServerContext(
     val agentEgress: wordperch.server.providers.AgentEgress = wordperch.server.providers.AgentEgress.none(),
     /** The last runs of each agent program (#175). */
     val agentRuns: wordperch.server.providers.AgentRuns = wordperch.server.providers.AgentRuns(),
+    /** For tests: the voice fixed for this server. Otherwise the setup's current routes decide. */
+    private val fixedVoice: wordperch.server.providers.CodexVoice? = null,
 ) {
     /** The AI providers readers sign in to with their own accounts (#101): none until the owner or operator turns one on. */
     val aiSignIns: wordperch.server.providers.AiSignIns
@@ -620,4 +629,6 @@ internal class ServerContext(
     /** The identity provider readers sign in with now, or null when none is set. */
     val oidc: wordperch.server.auth.OpenIdConnect? get() = identity.oidc
     val providerSessions: wordperch.server.auth.ProviderSessions? get() = identity.sessions
+    /** The operator's ChatGPT voice through Codex (#170), when this server lists Codex. */
+    val codexVoice: wordperch.server.providers.CodexVoice? get() = fixedVoice ?: setup?.accounts?.voice
 }

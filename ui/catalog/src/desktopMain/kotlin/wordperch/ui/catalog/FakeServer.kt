@@ -1112,7 +1112,7 @@ class FakeServer(
             containersFixture == "claude" && path.endsWith("/admin/settings") -> ok("""{"claudeReaders":false,"claudeOffered":true}""")
             // The owner's Codex switch (#170), on for the reader who runs the server.
             containersFixture == "codex" && path.endsWith("/admin/settings") ->
-                ok("""{"claudeReaders":false,"claudeOffered":true,"codexOperator":true,"codexOperatorName":"Sam","codexOffered":true}""")
+                ok("""{"claudeReaders":false,"claudeOffered":true,"codexOperator":true,"codexOperatorName":"Sam","codexOffered":true,"codexVoice":true}""")
             containersFixture != null && path.endsWith("/admin/local-provider/grants") -> ok("[]")
             containersFixture != null && path.endsWith("/admin/settings") -> {
                 if (request.method.value == "PUT") Regex("\"on\"\\s*:\\s*(true|false)").find(request.body.toByteArray().decodeToString())?.let { readerKeysOn = it.groupValues[1] == "true" }

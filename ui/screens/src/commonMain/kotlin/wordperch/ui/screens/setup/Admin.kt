@@ -255,6 +255,7 @@ private fun adminProblem(e: Throwable): String = when {
     e is AgentRollbackRefused -> e.detail.trimEnd('.') + "."
     e is ApiException && (e.status == 401 || e.status == 403) -> "Your owner session ended. Sign in as the owner again."
     e is ApiException && e.code == "codex_operator_reader_required" -> CODEX_NEEDS_READER
+    e is ApiException && e.code == "codex_voice_operator_required" -> "Turn on the operator’s ChatGPT plan first."
     else -> failure(e).message
 }
 
@@ -3017,17 +3018,48 @@ private fun CodexOperator(client: WordPerchClient) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (point in CODEX_TERMS) WpText("· $point", 13f, c.text2, lineHeight = 18f / 13f)
         }
+        // The voice is a separate choice, only ever the operator's, so it needs the plan on first.
+        val voice = settings.value?.codexVoice == true
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp).semantics { stateDescription = if (voice) "On" else "Off" },
+            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                WpText(CODEX_VOICE_SWITCH, 15f, c.text1, weight = FontWeight.Medium)
+                WpText(when {
+                    !now -> "Needs the plan above on first."
+                    voice -> "On for ${settings.value?.codexOperatorName ?: "you"}, on their own phone, tablet or computer, never on a TV."
+                    else -> "Off. Turning it on lets the operator talk with ChatGPT about the passage they’re reading."
+                }, 13f, c.text3, lineHeight = 18f / 13f)
+            }
+            Toggle(voice, CODEX_VOICE_SWITCH, actions.busy == null && (now || voice)) { next ->
+                actions.run("codex-voice") {
+                    client.changeServerSettings(ServerSettings(codexVoice = next))
+                    settings.reload()
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (point in CODEX_VOICE_TERMS) WpText("· $point", 13f, c.text2, lineHeight = 18f / 13f)
+        }
         Note(actions.message)
     }
 }
 
 internal const val CODEX_SWITCH = "Allow the operator’s ChatGPT plan through Codex"
+internal const val CODEX_VOICE_SWITCH = "Allow the operator’s ChatGPT voice through Codex"
+
+/** What turning the operator's voice on means, from the record of OpenAI's terms (providers.md, #170). */
+internal val CODEX_VOICE_TERMS = listOf(
+    "Non-commercial use only. OpenAI’s terms limit ChatGPT voice output to non-commercial use, such as your own reading at home.",
+    "The microphone opens only after you tap Talk, for one question at a time, and the reader shows when it’s listening.",
+    "No audio is kept. Your speech and the voice pass through your server in memory; your history keeps only when each talk started and ended.",
+    "It uses your plan’s Codex allowance, which OpenAI counts by the minute for voice.",
+)
 
 /** What the owner agrees to by turning the Codex route on, from the record of OpenAI's terms (providers.md, #170). */
 internal val CODEX_TERMS = listOf(
     "Your own ChatGPT plan, through OpenAI’s own Codex program on the server you run: OpenAI documents this for your own headless machine.",
     "Only you can sign in to it here. Other people’s accounts wait for OpenAI’s answer on shared servers.",
-    "Only Explain runs on it, in the sandbox, with the passage you chose. It counts against your plan’s limits.",
+    "Explain runs on it in the sandbox, with the passage you chose, and so does the voice below once it’s on. Both count against your plan’s limits.",
     "Your sign-in stays in this server’s encrypted vault. Anyone who controls the server or its backups could use it.",
 )
 

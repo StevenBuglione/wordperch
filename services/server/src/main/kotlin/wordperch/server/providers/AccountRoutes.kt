@@ -79,6 +79,8 @@ internal class AccountRoutes(
      * agent runtime runs them (#157). They have a sign-in, a vault slot and consent, but no `account:` choice.
      */
     private val signInOnly: List<AiSignIns.Entry> = emptyList(),
+    /** The operator's ChatGPT voice (#170), on the same Codex provider as their plan, when Codex is listed. */
+    val voice: CodexVoice? = null,
 ) {
     val signIns = AiSignIns(listed.map { it.entry } + signInOnly)
 
@@ -90,7 +92,7 @@ internal class AccountRoutes(
     /** The routes [reader] may pick: ChatGPT through Codex only for the operator (#170). */
     fun routesFor(reader: String): List<AccountRoute> = routes.filter { it.entry.notFor(reader) == null }
     /** The operator's list with the owner's own choices from Admin (#207). */
-    operator fun plus(other: AccountRoutes) = AccountRoutes(listed + other.listed, signInOnly + other.signInOnly)
+    operator fun plus(other: AccountRoutes) = AccountRoutes(listed + other.listed, signInOnly + other.signInOnly, voice ?: other.voice)
 
     companion object {
         val NONE = AccountRoutes()
@@ -118,9 +120,12 @@ internal class AccountRoutes(
         fun fromEnvironment(env: Map<String, String>, vault: CredentialVault, openRouterBase: URI? = null,
                             claude: ClaudeHosting? = null, codex: ((CredentialVault) -> CodexProvider)? = null,
                             operator: () -> String? = { null },
-                            openCode: ((OpenRouterProvider) -> IntelligenceProvider)? = null): AccountRoutes {
+                            openCode: ((OpenRouterProvider) -> IntelligenceProvider)? = null,
+                            speaker: () -> String? = { null }): AccountRoutes {
             val listed = env["WORDPERCH_AI_PROVIDERS"].orEmpty().split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
             require(listed.distinct() == listed) { "WORDPERCH_AI_PROVIDERS lists a provider twice." }
+            // One Codex provider serves both the plan and its voice, so they share each reader's single step.
+            val codexProvider = if ("codex" in listed) requireNotNull(codex) { "WORDPERCH_AI_PROVIDERS: Codex needs the agent runtime." }(vault) else null
             return AccountRoutes(listed.map { id ->
                 waiting[id]?.let { throw IllegalArgumentException("WORDPERCH_AI_PROVIDERS can't include $id yet. $it") }
                 when (id) {
@@ -128,10 +133,10 @@ internal class AccountRoutes(
                         "WORDPERCH_AI_PROVIDERS: OpenRouter runs only through OpenCode, which needs the agent runtime."
                     }, openRouterBase)
                     "claude" -> claude(requireNotNull(claude) { "WORDPERCH_AI_PROVIDERS: Claude needs the agent runtime." })
-                    "codex" -> codex(requireNotNull(codex) { "WORDPERCH_AI_PROVIDERS: Codex needs the agent runtime." }(vault), operator)
+                    "codex" -> codex(codexProvider!!, operator)
                     else -> throw IllegalArgumentException("WORDPERCH_AI_PROVIDERS: unknown provider $id.")
                 }
-            })
+            }, voice = codexProvider?.let { CodexVoice(it, speaker, operator) })
         }
 
         /**

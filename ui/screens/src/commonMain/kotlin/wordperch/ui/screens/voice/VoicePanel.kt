@@ -45,6 +45,7 @@ import kotlinx.coroutines.delay
 import wordperch.ui.kit.ButtonKind
 import wordperch.ui.kit.WpButton
 import wordperch.ui.kit.WpField
+import wordperch.ui.kit.WpIconView
 import wordperch.ui.kit.WpIcons
 import wordperch.ui.kit.WpSegmented
 import wordperch.ui.kit.WpText
@@ -59,6 +60,8 @@ import wordperch.ui.screens.AppModel
 internal fun rememberVoiceConversation(model: AppModel, readerId: String?, bookId: String): VoiceConversation? {
     val transport = model.voice ?: return null
     if (readerId == null) return null
+    LaunchedEffect(transport, readerId, bookId) { transport.refresh() }
+    if (!transport.ready) return null
     val scope = rememberCoroutineScope()
     val conversation = remember(transport, readerId, bookId) { VoiceConversation(transport, scope) }
     DisposableEffect(conversation) {
@@ -107,6 +110,15 @@ internal fun VoicePanel(conversation: VoiceConversation, modifier: Modifier = Mo
             WpText(status, body, c.text1, Modifier.weight(1f).semantics {
                 liveRegion = if (urgent) LiveRegionMode.Assertive else LiveRegionMode.Polite
             }, weight = FontWeight.Medium, lineHeight = 1.35f)
+        }
+        // While the microphone is live the panel says so in words, beside the system's own indicator.
+        if (phase == VoicePhase.LISTENING) Row(
+            Modifier.clip(CircleShape).background(c.error.copy(alpha = 0.16f)).padding(horizontal = if (tv) 18.dp else 12.dp, vertical = if (tv) 8.dp else 5.dp)
+                .semantics(mergeDescendants = true) { contentDescription = "Microphone on" },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 6.dp),
+        ) {
+            WpIconView(WpIcons.mic, if (tv) 22f else 14f, c.error)
+            WpText("Microphone on", small, c.text1, weight = FontWeight.Medium, maxLines = 1)
         }
 
         if (conversation.lines.isNotEmpty() || conversation.hearing.isNotBlank()) {

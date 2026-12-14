@@ -215,6 +215,8 @@ class AgentRollbackRefused(val detail: String) : Exception(detail)
     val codexOffered: Boolean? = null,
     /** Whether readers may connect OpenCode, with OpenRouter as its first service (#207). */
     val readerOpenCode: ReaderOpenCode? = null,
+    /** The operator's ChatGPT voice through Codex (#170); needs [codexOperator] on. */
+    val codexVoice: Boolean? = null,
 )
 
 /**

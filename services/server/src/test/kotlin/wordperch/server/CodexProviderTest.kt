@@ -159,6 +159,7 @@ internal class CodexStandIn : AutoCloseable {
                 "1. Open this link in your browser and sign in\\n   \\033[94mhttps://auth.openai.com/codex/device\\033[0m\\n" +
                 "2. Enter this one-time code \\033[94mABCD-12345\\033[0m\\n'; sleep 0.4; $finish").start()
         }
+        if ("app-server" in command) return AppServer(authFile).also { voices += it }
         check(command[1] == "exec")
         val found = runCatching { Files.readString(authFile) }.getOrNull()
         val refresh = refreshOf(found)
@@ -199,6 +200,97 @@ internal class CodexStandIn : AutoCloseable {
     override fun close() {
         running.values.forEach { it.destroyForcibly() }
         root.deleteRecursively()
+    }
+
+    /** How much of the reader's speech, in bytes, the stand-in hears as one sentence. */
+    val SENTENCE = 1920
+
+    /** Every App Server a voice session started, in order. */
+    val voices = CopyOnWriteArrayList<AppServer>()
+
+    /**
+     * A stand-in for `codex app-server --listen stdio://` (#170): it answers the realtime calls WordPerch makes, reads
+     * the sign-in from the volume like Codex, and replies to each utterance or typed question with a fixed answer and
+     * a little audio. Its refresh follows [refreshNext]; a revoked token makes OpenAI refuse the session.
+     */
+    inner class AppServer(private val authFile: Path) : Process() {
+        private val toServer = java.io.PipedInputStream(1 shl 20)
+        private val stdin = java.io.PipedOutputStream(toServer)
+        private val stdout = java.io.PipedInputStream(1 shl 20)
+        private val toClient = java.io.PipedOutputStream(stdout)
+        private val exit = java.util.concurrent.CompletableFuture<Int>()
+        /** Each request, as App Server received it. */
+        val requests = CopyOnWriteArrayList<JsonObject>()
+        /** Bytes of the reader's speech App Server received. */
+        val heard = AtomicInteger()
+
+        init {
+            kotlin.concurrent.thread(isDaemon = true, name = "app-server-stand-in") {
+                runCatching { toServer.bufferedReader().forEachLine(::receive) }
+                runCatching { toClient.close() }
+                exit.complete(0)
+            }
+        }
+
+        fun method(name: String) = requests.filter { it["method"]?.jsonPrimitive?.content == name }
+
+        private fun say(line: String) = synchronized(toClient) { toClient.write((line + "\n").encodeToByteArray()); toClient.flush() }
+
+        private fun notice(method: String, params: String) = say("""{"method":"thread/realtime/$method","params":{"threadId":"thread-voice",$params}}""")
+
+        private fun reply() {
+            notice("transcript/done", "\"role\":\"assistant\",\"text\":\"Jory keeps the key.\"")
+            val pcm = java.util.Base64.getEncoder().encodeToString(ByteArray(960) { 3 })
+            notice("outputAudio/delta", "\"audio\":{\"data\":\"$pcm\",\"sampleRate\":24000,\"numChannels\":1,\"samplesPerChannel\":480,\"itemId\":null}")
+        }
+
+        private fun receive(line: String) {
+            val packet = Json.parseToJsonElement(line).jsonObject
+            requests += packet
+            val id = packet["id"]?.jsonPrimitive?.content
+            val method = packet["method"]?.jsonPrimitive?.content
+            val found = runCatching { Files.readString(authFile) }.getOrNull()
+            val refresh = refreshOf(found)
+            val result = when (method) {
+                "account/read" -> {
+                    if (refreshNext && refresh != null) {
+                        refreshNext = false
+                        Files.writeString(authFile, auth("$refresh-refreshed"))
+                    }
+                    val key = found?.let { Json.parseToJsonElement(it).jsonObject["OPENAI_API_KEY"]?.jsonPrimitive?.content != "null" } == true
+                    """{"account":${when { refresh == null -> "null"; key -> """{"type":"apiKey"}"""; else -> """{"type":"chatgpt"}""" }}}"""
+                }
+                "thread/start" -> """{"thread":{"id":"thread-voice"}}"""
+                else -> "{}"
+            }
+            if (id != null) say("""{"id":$id,"result":$result}""")
+            when (method) {
+                "thread/realtime/start" -> if (refresh in revoked) {
+                    notice("error", "\"message\":\"unexpected status 401 Unauthorized: Your refresh token was revoked.\"")
+                    notice("closed", "\"reason\":\"error\"")
+                } else notice("started", "\"realtimeSessionId\":null,\"version\":\"v3\"")
+                "thread/realtime/appendAudio" -> {
+                    val size = java.util.Base64.getDecoder().decode(packet["params"]!!.jsonObject["audio"]!!.jsonObject["data"]!!.jsonPrimitive.content).size
+                    val before = heard.getAndAdd(size)
+                    // Every 1,920 bytes of speech ends a sentence, as OpenAI's turn detection would.
+                    if ((before + size) / SENTENCE > before / SENTENCE) {
+                        notice("transcript/done", "\"role\":\"user\",\"text\":\"Who keeps the key?\"")
+                        reply()
+                    }
+                }
+                "thread/realtime/appendText" -> reply()
+                "thread/realtime/stop" -> notice("closed", "\"reason\":null")
+            }
+        }
+
+        override fun getOutputStream(): java.io.OutputStream = stdin
+        override fun getInputStream(): java.io.InputStream = stdout
+        override fun getErrorStream(): java.io.InputStream = java.io.InputStream.nullInputStream()
+        override fun waitFor(): Int = exit.get()
+        override fun waitFor(timeout: Long, unit: TimeUnit): Boolean =
+            runCatching { exit.get(timeout, unit); true }.getOrDefault(false)
+        override fun exitValue(): Int = exit.getNow(null) ?: throw IllegalThreadStateException()
+        override fun destroy() { runCatching { stdin.close() }; runCatching { toClient.close() }; exit.complete(137) }
     }
 }
 

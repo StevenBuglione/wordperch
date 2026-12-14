@@ -36,6 +36,10 @@ interface VoiceTransport {
     val audioDestination: String
     /** Whether this device can hear the reader. Without it, the conversation is text only. */
     val canHear: Boolean
+    /** Whether Talk is offered to this reader now; a server's voice is offered only to those it allows. */
+    val ready: Boolean get() = true
+    /** Asks again whether Talk is offered, when the reader opens a book. */
+    suspend fun refresh() {}
     /** Opens a session for one passage. [events] may arrive late, after [VoiceLink.close]. */
     fun open(passage: VoicePassage, replies: VoiceReplies, events: (VoiceEvent) -> Unit): VoiceLink
 }

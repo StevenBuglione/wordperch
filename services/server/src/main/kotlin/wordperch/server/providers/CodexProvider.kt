@@ -24,6 +24,9 @@ import wordperch.intelligence.codex.CodexContainers
 import wordperch.intelligence.codex.CodexFailure
 import wordperch.intelligence.codex.CodexProblem
 import wordperch.intelligence.codex.CodexProcess
+import wordperch.intelligence.codex.CodexRealtime
+import wordperch.intelligence.codex.CodexRealtimeProcess
+import wordperch.intelligence.codex.RealtimeEvent
 import wordperch.intelligence.codex.CodexRelease
 import wordperch.intelligence.codex.CodexSignIn
 import wordperch.intelligence.codex.CodexStream
@@ -291,6 +294,53 @@ internal class CodexProvider(
     }
 
     /**
+     * Opens the operator's live voice for one passage (#170): App Server in a new volume holding [reader]'s sign-in, as
+     * one Codex step that lasts until [CodexVoiceSession.close]. While it is open, Explain and sign-in wait for it, so a
+     * refreshed sign-in is never lost. Closing writes any refresh back by #175's rules and removes the volume.
+     * [events] may arrive on App Server's reading thread until the session closes. A refused sign-in marks the slot.
+     */
+    suspend fun voice(reader: String, title: String, passage: String, events: (RealtimeEvent) -> Unit): CodexVoiceSession =
+        withContext(Dispatchers.IO) {
+            val stored = try { vault.use(reader, VaultSlot.CODEX) { it.reveal() } } catch (missing: ReaderFailure) {
+                throw ProviderFailure(ProviderProblem.SIGNED_OUT, missing.reason)
+            }
+            val containers = pinned()
+            val step = claim(reader)
+            var process: Process? = null
+            val closed = AtomicBoolean()
+            fun close() {
+                if (!closed.compareAndSet(false, true)) return
+                process?.let { started ->
+                    runCatching { started.outputStream.close() }
+                    if (!started.waitFor(10, TimeUnit.SECONDS)) started.destroy()
+                }
+                writeBack(containers, reader, stored)
+                runCatching { containers.removeVolume(reader) }
+                step.unlock()
+            }
+            val watched: (RealtimeEvent) -> Unit = { event ->
+                if (event is RealtimeEvent.Failed && event.problem == CodexProblem.SIGNED_OUT)
+                    runCatching { vault.needsRelink(reader, VaultSlot.CODEX) }
+                events(event)
+            }
+            try {
+                val volume = containers.volumeWith(reader, stored.encodeToByteArray())
+                val started = containers.start(volume, CodexRealtimeProcess.arguments).also { process = it }
+                thread(isDaemon = true, name = "codex-voice-stderr") { runCatching { started.errorStream.readAllBytes() } }
+                val realtime = CodexRealtime(started.inputStream, started.outputStream, watched)
+                realtime.open(title, passage)
+                CodexVoiceSession(realtime) { withContext(NonCancellable + Dispatchers.IO) { realtime.stop(); close() } }
+            } catch (problem: CodexFailure) {
+                if (problem.problem == CodexProblem.SIGNED_OUT) runCatching { vault.needsRelink(reader, VaultSlot.CODEX) }
+                close()
+                throw failure(problem)
+            } catch (other: Throwable) {
+                close()
+                throw other
+            }
+        }
+
+    /**
      * Hands back the sign-in a run may have refreshed, by #175's rules. The run's volume is a scratch copy that only
      * this server reads back; the vault copy is the one that counts. The new file must be a ChatGPT sign-in for the
      * same account, and it replaces the vault copy only if that is still exactly the one the run started from, in one
@@ -351,4 +401,11 @@ internal class CodexProvider(
             ),
         )
     }
+}
+
+/** One open voice session: the reader's speech and typed questions go in; [close] ends it and frees the reader's step. */
+internal class CodexVoiceSession(private val realtime: CodexRealtime, private val ending: suspend () -> Unit) {
+    fun audio(pcm: ByteArray) = realtime.audio(pcm)
+    fun text(question: String) = realtime.text(question)
+    suspend fun close() = ending()
 }

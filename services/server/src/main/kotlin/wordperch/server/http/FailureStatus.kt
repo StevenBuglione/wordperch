@@ -13,7 +13,7 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "reader_admission_closed", "invitation_invalid_or_expired", "owner_required",
     "checkpoint_reader_changed", "kavita_admin_required", "study_prompt_consent_required", "provider_grant_required",
     "study_schedule_grant_required", "remote_provider_consent_required", "curator_grant_required",
-    "spoiler_consent_required", "audio_ticket_denied" -> HttpStatusCode.Forbidden
+    "spoiler_consent_required", "audio_ticket_denied", "book_private", "passage_out_of_reach" -> HttpStatusCode.Forbidden
     "invitation_limit", "display_pairing_pending", "operation_reused", "card_review_changed",
     "intelligence_conflict", "enrichment_conflict", "schedule_changed", "metadata_job_not_retryable", "metadata_job_fenced",
     "screen_revision_changed", "clarification_expired", "reading_goals_changed", "finish_exists" -> HttpStatusCode.Conflict
@@ -30,7 +30,7 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "intelligence_comparison_limit" -> HttpStatusCode.TooManyRequests
     // Spend bounds outside the range, or bounds for a provider that reports no cost (#17).
     "intelligence_spend_invalid" -> HttpStatusCode.UnprocessableEntity
-    "credential_required" -> HttpStatusCode.Conflict
+    "credential_required", "book_not_prepared" -> HttpStatusCode.Conflict
     "download_denied", "oidc_reader_inactive" -> HttpStatusCode.Forbidden
     "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound",
     "upstream_identity_changed", "source_changed", "source_review_expired",

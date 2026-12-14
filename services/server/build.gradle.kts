@@ -39,6 +39,7 @@ dependencies {
     implementation(libs.ktor.errors)
     implementation(libs.ktor.rate.limit)
     implementation(libs.ktor.partial.content)
+    implementation(libs.ktor.server.websockets)
     implementation(libs.kotlinx.json)
     implementation(libs.sqlite)
     implementation(libs.flyway)
@@ -52,6 +53,8 @@ dependencies {
     testImplementation(testFixtures(project(":shared:intelligence")))
     // A real MCP client for the /mcp contract tests (#109); the server side is WordPerch's own.
     testImplementation(libs.mcp.client)
+    // The apps' own client, for the live voice's handshake and frames (#170).
+    testImplementation(project(":shared:client"))
 }
 
 dependencyLocking {

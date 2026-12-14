@@ -15,6 +15,7 @@ import io.ktor.client.plugins.cookies.AcceptAllCookiesStorage
 import io.ktor.client.plugins.cookies.CookiesStorage
 import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -69,6 +70,7 @@ class WordPerchClient(
     val http: HttpClient = (engine ?: HttpClient()).config {
         install(ContentNegotiation) { json(this@WordPerchClient.json) }
         install(HttpCookies) { storage = cookies }
+        install(io.ktor.client.plugins.websocket.WebSockets)
         install(HttpTimeout) {
             requestTimeoutMillis = 30_000
             connectTimeoutMillis = 10_000
@@ -247,6 +249,24 @@ class WordPerchClient(
     // AI providers the reader signs in to with their own account (#101). [surface] is "phone", "tablet", "desktop" or
     // "web": where the reader is. A TV reads the connections and may show a QR code, but never signs in.
     suspend fun aiConnections(): AiConnections = http.get("api/v2/me/ai").ok()
+
+    /** Whether this reader may talk with the operator's ChatGPT voice now (#170). */
+    suspend fun voiceAvailability(): VoiceAvailability = http.get("api/v2/me/voice").ok()
+
+    /**
+     * A live voice session about the passage at [href] and [offset] in [bookId], for as long as [session] runs. The
+     * server takes the passage from its own copy, within what the reader has read; nothing is heard before
+     * [VoiceSocket.listen].
+     */
+    suspend fun talk(bookId: String, href: String, offset: Int, spoken: Boolean, session: suspend VoiceSession.() -> Unit) {
+        val url = URLBuilder().takeFrom(baseUrl).apply {
+            protocol = if (protocol.name == "https") io.ktor.http.URLProtocol.WSS else io.ktor.http.URLProtocol.WS
+            pathSegments = pathSegments.filter { it.isNotEmpty() } + listOf("api", "v2", "me", "voice", "live")
+        }.buildString()
+        http.webSocket(url, request = { mutation() }) {
+            VoiceSocket(this).apply { open(bookId, href, offset, spoken) }.session()
+        }
+    }
     suspend fun beginAiSignIn(provider: String, surface: String): AiSignInStarted =
         http.post("api/v2/me/ai/$provider/sign-in") { mutation(); header("X-WordPerch-Surface", surface) }.ok()
     suspend fun aiSignInProgress(provider: String, flow: String): AiSignInProgress = http.get("api/v2/me/ai/$provider/sign-in/$flow").ok()
