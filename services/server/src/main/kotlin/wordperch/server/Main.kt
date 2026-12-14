@@ -270,14 +270,23 @@ private fun run(args: Array<String>) {
     val claude = agentHost.claude()
     // A reader's own AI accounts (#191): off unless the operator lists them, and only providers that qualified. Each
     // runs only the tasks the reader chose it for, with its sign-in in Settings (#101) and its keys in the vault.
-    val accounts = wordperch.server.providers.AccountRoutes.fromEnvironment(env,
-        wordperch.server.vault.CredentialVault(store, { setup.active?.vaultKey }), claude = claude,
-        codex = { vault -> agentHost.codex(vault) }, operator = { wordperch.server.admin.ServerSettings.codexOperator(store) })
-    setup.accounts = accounts
+    // Without OpenRouter in that list, the owner lets readers connect OpenCode in Admin → AI (#207), with no file to
+    // edit. Either way the owner's switches for Claude (#155) and Codex (#170) apply to every list.
+    val vault = wordperch.server.vault.CredentialVault(store, { setup.active?.vaultKey })
+    fun gated(routes: wordperch.server.providers.AccountRoutes) =
+        routes.also { r -> r.signIns.allowed = { wordperch.server.admin.ServerSettings.aiAllowed(store, it) } }
+    val listed = gated(wordperch.server.providers.AccountRoutes.fromEnvironment(env, vault, claude = claude,
+        codex = { v -> agentHost.codex(v) }, operator = { wordperch.server.admin.ServerSettings.codexOperator(store) }))
+    setup.envAccounts = listed
+    if (listed.signIns.offers("openrouter")) setup.accounts = listed
+    else {
+        setup.ownerAccounts = { gated(listed + wordperch.server.providers.AccountRoutes.fromSettings(store, vault)) }
+        setup.refreshAccounts()
+    }
     try {
         embeddedServer(Netty, host = env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1", port = port) {
             wordperch(store, config, setup, localProvider, registry, plugins, push,
-                demo = previewRoutes(env), oidc = oidc, agentImages = agentImages, agentEgress = agentEgress, agentRuns = agentRuns, aiSignIns = accounts.signIns,
+                demo = previewRoutes(env), oidc = oidc, agentImages = agentImages, agentEgress = agentEgress, agentRuns = agentRuns,
                 automationOptions = automationOptions,
                 backups = env["WORDPERCH_BACKUP_DIR"]?.let { Path(it).toAbsolutePath().normalize() } ?: state.resolve("backups"))
         }.start(wait = true)
@@ -583,8 +592,8 @@ internal class ServerContext(
     val agentRuntime: wordperch.server.admin.AgentRuntimeProbe = wordperch.server.admin.AgentRuntimeProbe.system(),
     /** The agent images' update schedule and its results (#154). */
     val agentImages: wordperch.server.providers.AgentImages = wordperch.server.providers.AgentImages.none(),
-    /** The AI providers readers sign in to with their own accounts (#101). None are on by default. */
-    val aiSignIns: wordperch.server.providers.AiSignIns = wordperch.server.providers.AiSignIns(),
+    /** For tests: AI providers fixed for this server. Otherwise the setup's current routes decide (#207). */
+    private val fixedSignIns: wordperch.server.providers.AiSignIns = wordperch.server.providers.AiSignIns(),
     /** Readers' automations (#108); null until a library is set up. */
     val automations: wordperch.server.automation.AutomationService? = null,
     /** The long-running work the owner watches in Admin → Jobs (#150). */
@@ -593,4 +602,8 @@ internal class ServerContext(
     val agentEgress: wordperch.server.providers.AgentEgress = wordperch.server.providers.AgentEgress.none(),
     /** The last runs of each agent program (#175). */
     val agentRuns: wordperch.server.providers.AgentRuns = wordperch.server.providers.AgentRuns(),
-)
+) {
+    /** The AI providers readers sign in to with their own accounts (#101): none until the owner or operator turns one on. */
+    val aiSignIns: wordperch.server.providers.AiSignIns
+        get() = fixedSignIns.takeIf { it.listsAny } ?: setup?.accounts?.signIns ?: fixedSignIns
+}

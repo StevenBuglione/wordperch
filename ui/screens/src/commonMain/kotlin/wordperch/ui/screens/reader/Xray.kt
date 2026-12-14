@@ -235,6 +235,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.XrayPersonView(
             selection.request != null -> WpText("Preparing a description…", 14f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             selection.notice != null -> WpText(selection.notice.orEmpty(), 14f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             p.offer != null -> WpText("Describe uses ${p.offer?.model} on your server and the passages you’ve read.", 14f, c.text2)
+            else -> wordperch.ui.screens.settings.ConnectAccountNote(model,
+                "Describing someone needs an AI account. Connect one and choose it for X-Ray.")
         }
         if (p.chapters.count { it > 0 } > 1) ChapterStrip(p.chapters)
         if (p.connections.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

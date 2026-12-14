@@ -193,13 +193,17 @@ internal fun ModelPicker(
                     if (!it.private) load.retry()
                 }
             }
-            val help = when (state.localState) {
-                "restricted" -> "Ask the server owner to give you model access."
-                "unconfigured" -> "No model is connected. You can still use your book."
-                "offline" -> "Your server’s model is offline. You can still use your book."
+            val account = state.models.firstOrNull { it.id.startsWith("account:") && it.status == "ready" }
+            val help = when {
+                state.localState == "unconfigured" && account != null ->
+                    "Your ${account.service.ifBlank { "AI account" }} key answers, and you pay for it. Private books are never sent."
+                state.localState == "restricted" -> "Ask the server owner to give you model access."
+                state.localState == "unconfigured" -> null
+                state.localState == "offline" -> "Your server’s model is offline. You can still use your book."
                 else -> "Selected passages stay on this server. No per-request fee."
             }
-            WpText(help, if (tv) 23f else 15f, c.text2)
+            if (help != null) WpText(help, if (tv) 23f else 15f, c.text2)
+            else ConnectAccountNote(model, "No AI account is connected. Connect one for written answers. You can still use your book.")
             if (resolved != "source" && eligible.none { it.id == resolved }) {
                 WpText("This model is unavailable. Restore access or choose another option. Your selection is still saved.",
                     if (tv) 23f else 15f, c.text2)
@@ -255,5 +259,22 @@ internal fun ModelPicker(
                 kind = ButtonKind.SECONDARY, icon = WpIcons.settings, enabled = !saving)
             problem?.let { WpText(it, if (tv) 22f else 14f, c.error, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         }
+    }
+}
+
+
+/**
+ * "No AI account is connected", with a direct way to connect one (#207), so a feature never just goes missing.
+ * A TV says where to do it instead, since accounts are added on a phone or the web.
+ */
+@androidx.compose.runtime.Composable
+internal fun ConnectAccountNote(model: AppModel, words: String, modifier: Modifier = Modifier) {
+    val c = wp.colors
+    val tv = wp.isTv
+    Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 8.dp)) {
+        WpText(if (tv) "$words Add one in Settings → Intelligence on your phone or the web." else words,
+            if (tv) 23f else 15f, c.text2, lineHeight = 1.45f)
+        if (!tv) WpButton("Connect an AI account", { model.connectAiAccount() }, kind = ButtonKind.SECONDARY, compact = true,
+            icon = WpIcons.sparkles)
     }
 }

@@ -191,7 +191,14 @@ internal fun Route.adminRoutes(ctx: ServerContext) {
         call.respond(setup.removeLibrary(call.parameters["id"].orEmpty()))
     }
 
-    fun settings() = ServerSettings.read(store).copy(claudeOffered = ctx.aiSignIns.offers("claude"), codexOffered = ctx.aiSignIns.offers("codex"))
+    // The environment's OpenRouter route, when it lists one: it then decides, and Admin only shows it (#207).
+    fun listed() = (ctx.setup?.envAccounts ?: ctx.setup?.takeIf { it.ownerAccounts == null }?.accounts)
+        ?.routes?.firstOrNull { it.id == "openrouter" }
+    fun settings(): ServerSettingsBody {
+        val saved = ServerSettings.read(store).copy(claudeOffered = ctx.aiSignIns.offers("claude"), codexOffered = ctx.aiSignIns.offers("codex"))
+        val fixed = listed() ?: return saved
+        return saved.copy(readerOpenCode = saved.readerOpenCode.copy(on = true, freeModel = fixed.model, fixed = true))
+    }
     get("/api/v2/admin/settings") {
         call.owner(ctx) ?: return@get
         call.privateResponse()
@@ -200,11 +207,14 @@ internal fun Route.adminRoutes(ctx: ServerContext) {
     put("/api/v2/admin/settings") {
         call.sourceOwner(store, ctx.config) ?: return@put
         val body = call.sourceRequest<ServerSettingsChange>("invalid_settings") ?: return@put
+        if (body.readerOpenCode != null && listed() != null) return@put call.error(HttpStatusCode.Conflict, "reader_keys_fixed")
         // Turning on ChatGPT through Codex records the reader the owner is signed in as here: the operator (#170).
         val reader = if (body.codexOperator == true) runCatching {
             ctx.setup?.active?.readerId(call.request.cookies[readerCookie])
         }.getOrNull() ?: return@put call.error(HttpStatusCode.Conflict, "codex_operator_reader_required") else null
         if (!withContext(Dispatchers.IO) { ServerSettings.write(store, body, reader) }) return@put call.error(HttpStatusCode.BadRequest, "invalid_settings")
+        // Readers' OpenCode turns on or off for the next request, with no restart.
+        if (body.readerOpenCode != null) ctx.setup?.refreshAccounts()
         call.privateResponse()
         call.respond(withContext(Dispatchers.IO) { settings() })
     }

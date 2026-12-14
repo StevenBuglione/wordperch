@@ -511,6 +511,8 @@ sealed class ViewNode {
     val count: Int = 0,
     val firstChapter: Int? = null,
     val moments: List<WordMoment> = emptyList(),
+    /** No dictionary and no AI account answers for this reader: offer to connect one (#207). */
+    val needsAccount: Boolean = false,
 )
 
 /** X-Ray (F-15): people and places met so far, counted on this page, in this chapter or in the book so far. */
@@ -681,6 +683,8 @@ sealed class ViewNode {
      * the person who runs the server (#170). The row shows it and offers nothing to tap.
      */
     val reason: String? = null,
+    /** The harness that runs it, such as `opencode`: Settings lists it under that harness (#207). */
+    val harness: String? = null,
 )
 /** The reader's AI connections. [signInHere] is false on a TV, which only shows them and a QR code. */
 @Serializable data class AiConnections(val connections: List<AiConnection> = emptyList(), val signInHere: Boolean = false)

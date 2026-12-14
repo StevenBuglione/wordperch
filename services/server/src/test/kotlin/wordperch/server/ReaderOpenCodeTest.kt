@@ -1,0 +1,194 @@
+package wordperch.server
+
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.patch
+import io.ktor.client.request.post
+import io.ktor.client.request.put
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
+import io.ktor.server.testing.testApplication
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import wordperch.server.http.cookieName
+import wordperch.server.http.readerCookie
+import wordperch.server.install.Claim
+import wordperch.server.library.LibrarySetup
+import wordperch.server.providers.AccountRoutes
+import wordperch.server.vault.CredentialVault
+import wordperch.server.admin.DEFAULT_FREE_MODEL
+import wordperch.server.admin.ReaderOpenCode
+import wordperch.server.admin.ServerSettings
+import wordperch.study.IntelligenceChange
+import wordperch.study.IntelligencePreferences
+import wordperch.study.IntelligenceState
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * A household from install to a reader's OpenRouter key through OpenCode (#207), over HTTP against a stand-in
+ * OpenRouter. The owner allows OpenCode in Admin, with no file to edit and no restart. The reader finds OpenRouter
+ * under OpenCode and adds a key, which OpenRouter checks; they allow it, and their key starts on Free models only.
+ * Nothing answers a task in-process: OpenCode in the agent runtime does (#157), so no `account:` choice is offered and
+ * the stand-in is never sent a completion. No real provider is reached.
+ */
+class ReaderOpenCodeTest {
+    @get:Rule val directory = TemporaryFolder()
+
+    private val origin = "http://127.0.0.1:12121"
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private inner class Household(val client: HttpClient, val f: IntelligenceFixture, val router: StandInRouter, val setup: LibrarySetup) {
+        val owner = "$cookieName=" + (f.store.claim(f.store.issue(recovery = false), "Owner") as Claim.Success).session
+        val reader = "$readerCookie=${f.reader}"
+
+        suspend fun send(method: String, path: String, cookie: String, body: String? = null): HttpResponse {
+            val build: io.ktor.client.request.HttpRequestBuilder.() -> Unit = {
+                header(HttpHeaders.Cookie, cookie)
+                header(HttpHeaders.Origin, origin)
+                if (body != null) { contentType(ContentType.Application.Json); setBody(body) }
+            }
+            return when (method) {
+                "GET" -> client.get(path, build)
+                "POST" -> client.post(path, build)
+                "PUT" -> client.put(path, build)
+                "PATCH" -> client.patch(path, build)
+                else -> error(method)
+            }
+        }
+
+        suspend fun obj(response: HttpResponse): JsonObject {
+            val text = response.bodyAsText()
+            assertTrue(response.status.isSuccess(), "${response.status}: $text")
+            return Json.parseToJsonElement(text).jsonObject
+        }
+
+        suspend fun turnOn(body: String = """{"readerOpenCode":{"on":true}}""") =
+            send("PUT", "/api/v2/admin/settings", owner, body)
+
+        /** The reader adds [key], which OpenRouter checks, and allows it with the default spend limits. */
+        suspend fun addKey(key: String = router.good) {
+            val flow = obj(send("POST", "/api/v2/me/ai/openrouter/sign-in", reader))["flow"]!!.jsonPrimitive.content
+            val added = obj(send("POST", "/api/v2/me/ai/openrouter/sign-in/$flow", reader, """{"code":"$key"}"""))
+            assertEquals("connected", added["state"]!!.jsonPrimitive.content)
+            obj(send("PUT", "/api/v2/me/ai/openrouter/consent", reader, """{"perTask":20000,"daily":200000}"""))
+        }
+
+        suspend fun intelligence() = json.decodeFromString<IntelligenceState>(send("GET", "/api/v2/me/intelligence", reader).bodyAsText())
+
+        suspend fun choose(change: (IntelligencePreferences) -> IntelligencePreferences): IntelligenceState {
+            val state = json.decodeFromString<IntelligenceState>(send("GET", "/api/v2/me/intelligence", reader).bodyAsText())
+            obj(send("PATCH", "/api/v2/me/intelligence", reader, Json.encodeToString(IntelligenceChange(state.revision, change(state.settings)))))
+            return state
+        }
+
+        suspend fun rows() = obj(send("GET", "/api/v2/me/ai", reader))["connections"]!!.jsonArray.map { it.jsonObject }
+        suspend fun offered(): List<String> = rows().map { it["provider"]!!.jsonPrimitive.content }
+    }
+
+    private fun household(check: suspend Household.() -> Unit) = testApplication {
+        val root = directory.newFolder().toPath()
+        IntelligenceFixture(root).use { f ->
+            StandInRouter().use { router ->
+                val setup = LibrarySetup(f.store, root.resolve("fixture.tink"), root.resolve("assets"), true, false, 100, null).also { it.load() }
+                // As Main does when the environment lists no providers: the owner's choice in Admin decides.
+                val vault = CredentialVault(f.store, { setup.active?.vaultKey })
+                setup.ownerAccounts = { AccountRoutes.fromSettings(f.store, vault, router.base) }
+                setup.refreshAccounts()
+                // No local model: a fresh household with nothing but readers' own accounts.
+                application { wordperch(f.store, WebConfig(setOf(origin), "", root), setup) }
+                Household(client, f, router, setup).check()
+            }
+        }
+    }
+
+    @Test fun theOwnerAllowsOpenCodeAndAReaderAddsTheirOpenRouterKey() = household {
+        // Fresh: off, on the default free model, and nothing offered to readers.
+        val fresh = obj(send("GET", "/api/v2/admin/settings", owner))["readerOpenCode"]!!.jsonObject
+        assertEquals(false, fresh["on"]!!.jsonPrimitive.boolean)
+        assertEquals(DEFAULT_FREE_MODEL, fresh["freeModel"]!!.jsonPrimitive.content)
+        assertEquals(emptyList(), offered())
+
+        // One switch, at once: OpenRouter is listed under OpenCode, saying what free models cost.
+        assertEquals(true, obj(turnOn())["readerOpenCode"]!!.jsonObject["on"]!!.jsonPrimitive.boolean)
+        val row = rows().single()
+        assertEquals("openrouter" to "opencode", row["provider"]!!.jsonPrimitive.content to row["harness"]!!.jsonPrimitive.content)
+        assertEquals("api_key" to "signed_out", row["method"]!!.jsonPrimitive.content to row["state"]!!.jsonPrimitive.content)
+        assertTrue("Free models may keep" in row["dataHandling"]!!.jsonPrimitive.content)
+
+        // The reader adds their key; OpenRouter checks it first. They allow it once, with spend limits.
+        addKey()
+        assertEquals("connected", rows().single()["state"]!!.jsonPrimitive.content)
+
+        // Free models only is on, on the server's free model; the reader may choose their own free model.
+        val openCode = ServerSettings.readerOpenCode(f.store)
+        var mine = intelligence().settings
+        assertTrue(mine.openRouterFreeOnly)
+        assertEquals(DEFAULT_FREE_MODEL, openCode.freeModelFor(mine))
+        choose { it.copy(openRouterFreeModel = "synthetic/reader-2:free") }
+        mine = intelligence().settings
+        assertEquals("synthetic/reader-2:free", openCode.freeModelFor(mine))
+        // A model that isn't free is never chosen for Free models only; turned off, none is chosen here.
+        assertEquals(DEFAULT_FREE_MODEL, openCode.freeModelFor(mine.copy(openRouterFreeModel = "synthetic/reader-2")))
+        assertNull(openCode.freeModelFor(mine.copy(openRouterFreeOnly = false)))
+
+        // Nothing runs on free models until the reader accepts their terms; withdrawing stops it again.
+        assertEquals(ReaderOpenCode.FREE_TERMS_REQUIRED, openCode.refusal(mine))
+        choose { it.copy(openRouterFreeAcceptedAt = 1_765_000_000) }
+        mine = intelligence().settings
+        assertEquals(1_765_000_000L, mine.openRouterFreeAcceptedAt)
+        assertNull(openCode.refusal(mine))
+        assertNull(openCode.refusal(mine.copy(openRouterFreeOnly = false, openRouterFreeAcceptedAt = null)))
+
+        // Nothing serves it in-process: no `account:` choice, and no completion was sent.
+        assertTrue(intelligence().models.none { it.id.startsWith("account:") })
+        assertTrue(router.sent.isEmpty())
+
+        // Turned off: readers no longer see it, and their key is kept for when it's back.
+        obj(send("PUT", "/api/v2/admin/settings", owner, """{"readerOpenCode":{"on":false}}"""))
+        assertEquals(emptyList(), offered())
+    }
+
+    @Test fun onlyAFreeModelIsKeptAndOnlyTheOwnerMayChangeIt() = household {
+        assertEquals(HttpStatusCode.BadRequest, turnOn("""{"readerOpenCode":{"on":true,"freeModel":"meta/muse-ember-1.1"}}""").status)
+        assertEquals(emptyList(), offered())
+        assertEquals(HttpStatusCode.Forbidden, send("PUT", "/api/v2/admin/settings", reader, """{"readerOpenCode":{"on":true}}""").status)
+        // Blank goes back to the default free model.
+        val back = obj(turnOn("""{"readerOpenCode":{"on":true,"freeModel":""}}"""))["readerOpenCode"]!!.jsonObject
+        assertEquals(DEFAULT_FREE_MODEL, back["freeModel"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun aRefusedKeyIsNotKept() = household {
+        obj(turnOn())
+        val flow = obj(send("POST", "/api/v2/me/ai/openrouter/sign-in", reader))["flow"]!!.jsonPrimitive.content
+        val refused = send("POST", "/api/v2/me/ai/openrouter/sign-in/$flow", reader, """{"code":"${router.refused}"}""")
+        assertEquals(HttpStatusCode.UnprocessableEntity, refused.status)
+        assertTrue("openrouter_sign_in_failed" in refused.bodyAsText())
+        assertEquals("signed_out", rows().single()["state"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun busyFreeModelsAndOtherAccountProblemsSayWhatHappened() {
+        assertEquals("Free models are busy right now. Try again shortly. Nothing was sent.",
+            wordperch.server.assistant.accountProblem("openrouter_free_busy"))
+        for (reason in listOf("openrouter_free_consent_required", "openrouter_signed_out", "openrouter_credit", "openrouter_account", "openrouter_unavailable",
+            "intelligence_account_required", "remote_provider_consent_required"))
+            assertTrue(wordperch.server.assistant.accountProblem(reason)!!.contains("Nothing was sent"), reason)
+        assertNull(wordperch.server.assistant.accountProblem("reading_place_required"))
+    }
+}

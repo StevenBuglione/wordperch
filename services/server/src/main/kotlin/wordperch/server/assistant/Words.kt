@@ -27,6 +27,8 @@ import java.nio.file.Path
     val translation: String? = null,
     val sentenceTranslation: String? = null,
     val translateReason: String? = null,
+    /** No dictionary and no AI account answers for this reader: the sheet offers to connect one (#207). */
+    val needsAccount: Boolean = false,
     /** The chapter the reader is up to; null before they start. */
     val upTo: Int? = null,
     /** How many times the word comes up in what they've read. */
@@ -183,7 +185,7 @@ internal suspend fun lookUpWord(
 
     val listed = dictionary?.lookUp(word)
     if (input.define) out = if (listed != null) out.copy(partOfSpeech = listed.first.ifBlank { null }, definition = listed.second, definedBy = "dictionary")
-    else if (model == null) out.copy(defineReason = "Your server has no dictionary or AI model set up, so it can't define words yet. The owner can add either in the server's settings.")
+    else if (model == null) out.copy(defineReason = "Defining words needs an AI account. Connect one and choose it for Word.", needsAccount = true)
     else if (sentence == null) out.copy(defineReason = missingContext)
     else try {
         val d = model(word, sentence, null)
@@ -196,7 +198,7 @@ internal suspend fun lookUpWord(
             else "Your server's AI isn't answering right now, so it can't define words.")
     }
 
-    if (language != null) out = if (model == null) out.copy(translateReason = "Translating needs an AI model on your server. The owner can set one up in the server's settings.")
+    if (language != null) out = if (model == null) out.copy(translateReason = "Translating needs an AI account. Connect one and choose it for Word.", needsAccount = true)
     else if (sentence == null) out.copy(translateReason = missingContext)
     else try {
         val t = model(word, sentence, language)

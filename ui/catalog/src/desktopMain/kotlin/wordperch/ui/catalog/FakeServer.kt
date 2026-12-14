@@ -128,6 +128,8 @@ class FakeServer(
     private val limitsFixture: Boolean = false,
     /** An "admin-containers-…" scene: the owner's AI page with a rootless engine ("ready"), a rootful one, Docker Desktop ("vm"), or none. */
     private val containersFixture: String? = null,
+    /** Admin → AI with readers' own OpenRouter keys turned on and their route named (#207). */
+    private val readerKeysFixture: Boolean = false,
     /**
      * A "usage-…" scene (#52): stand-in receipts and totals. "warning" is at 80 % of a daily limit, "stopped" at it,
      * "activity" lists provider receipts with an unconfirmed one, "about" opens an answer's receipt, "admin" is the
@@ -336,7 +338,8 @@ class FakeServer(
     // AI keys only in the "ai-…" scenes: OpenRouter's backs its row there, and an OpenAI key the server doesn't offer
     // shows as a leftover the reader can remove (#27). Elsewhere the device's own routes show instead.
     private val vault = mutableListOf(Triple("kavita", "linked", System.currentTimeMillis() / 1000 - 300)).apply {
-        if (aiFixture != null) {
+        if (router) { if (aiFixture in ROUTER_KEYED) add(Triple("openrouter", "linked", System.currentTimeMillis() / 1000 - 3600)) }
+        else if (aiFixture != null) {
             add(Triple("openrouter", "needs_relink", System.currentTimeMillis() / 1000 - 2 * 86_400))
             add(Triple("openai", "linked", System.currentTimeMillis() / 1000 - 3 * 86_400))
         }
@@ -349,7 +352,9 @@ class FakeServer(
      * The one-time consent before a reader's own key sends text off the server (#17): OpenRouter reports a cost per
      * request, so it has spend bounds; OpenAI doesn't, so its sheet points to OpenAI's own limits page instead.
      */
-    private val consents = java.util.concurrent.ConcurrentHashMap<String, wordperch.study.SpendConsent>()
+    private val consents = java.util.concurrent.ConcurrentHashMap<String, wordperch.study.SpendConsent>().apply {
+        if (aiFixture in ROUTER_KEYED) put("openrouter", wordperch.study.SpendConsent("openrouter", 20_000, 200_000, acceptedAt = 1765000000, revision = 1))
+    }
 
     /**
      * A synthetic reading history (#140): about seven weeks of evenings, a few books, two finishes of one of them,
@@ -438,7 +443,40 @@ class FakeServer(
     private val CODEX_NOT_FOR_YOU = "Not available for your account yet. Only the person who runs this server can use their ChatGPT plan here until OpenAI says how other people's accounts may run on a shared server."
     private val CHATGPT_SAYS = "\"cost\":\"Uses your ChatGPT plan's allowance.\",\"dataHandling\":\"Sends what you say to OpenAI while you talk.\""
     private val ROUTER_SAYS = "\"cost\":\"Paid from your own OpenRouter credits.\",\"dataHandling\":\"Sends the passage you choose and your question to OpenRouter and the model's provider.\""
+    private val FREE_ROUTER_SAYS = "\"cost\":\"With Free models only on, OpenCode uses free models and your key pays nothing. Turned off, a paid model may answer from your own OpenRouter credits, within the limits you set.\",\"dataHandling\":\"OpenCode on your server sends the passage you choose and your question to OpenRouter and the model's provider. Free models may keep and use what you send to improve their service.\""
     private val OPENAI_SAYS = "\"cost\":\"Billed to your own OpenAI API account.\",\"dataHandling\":\"Sends the passage you choose to the OpenAI API.\""
+
+    /**
+     * The "ai-router-…" scenes (#207): a household whose owner turned on readers' own OpenRouter keys, with no model
+     * of its own and no other account. "ai-router-on" starts with a key added and allowed; "ai-router-bad" has
+     * OpenRouter refuse the pasted key for having no credit limit.
+     */
+    private val router get() = aiFixture?.startsWith("ai-router") == true || aiFixture == "ai-opencode"
+    /** The router scenes that start with a key added and allowed. */
+    private val ROUTER_KEYED get() = setOf("ai-router-on", "ai-router-terms", "ai-router-terms-tv")
+    @Volatile private var routerConnected = aiFixture in ROUTER_KEYED
+    @Volatile private var readerKeysOn = readerKeysFixture
+
+    private fun routerAnswer(path: String, method: String, tv: Boolean): Pair<HttpStatusCode, String>? {
+        val now = System.currentTimeMillis() / 1000
+        val ok = HttpStatusCode.OK
+        return when {
+            path.endsWith("/me/ai") -> {
+                val state = if (routerConnected) "\"state\":\"connected\",\"lastUsedAt\":${now - 3600}" else "\"state\":\"signed_out\""
+                ok to """{"signInHere":${!tv},"connections":[
+                    {"provider":"openrouter","label":"OpenRouter","domain":"openrouter.ai",$state,"method":"api_key","credential":"intelligence/openrouter","tasks":["ask","explain","quiz","recap","word","xray"],$FREE_ROUTER_SAYS,"harness":"opencode"}]}"""
+            }
+            path.endsWith("/sign-in") && method == "POST" ->
+                ok to """{"flow":"flow-0123456789abcdef","authorizeUrl":"https://openrouter.ai/settings/keys","domain":"openrouter.ai","expiresAt":${now + 600}}"""
+            path.contains("/sign-in/") && method == "POST" ->
+                if (aiFixture == "ai-router-bad") HttpStatusCode.PaymentRequired to """{"error":"openrouter_credit"}"""
+                else { routerConnected = true; ok to """{"provider":"openrouter","state":"connected"}""" }
+            path.contains("/sign-in/") && method == "DELETE" -> HttpStatusCode.NoContent to ""
+            path.endsWith("/handoff") -> ok to """{"reference":"qr-${"7".repeat(40)}","expiresAt":${now + 300}}"""
+            method == "DELETE" -> { routerConnected = false; consents.remove("openrouter"); ok to """{"provider":"openrouter","removed":true}""" }
+            else -> null
+        }
+    }
 
     /** The "ai-…" scenes' answers; null outside them, where the reader has no AI accounts to sign in to. */
     /** The owner's libraries for an "admin-libraries…" scene. */
@@ -456,6 +494,7 @@ class FakeServer(
 
     private fun aiAnswer(path: String, method: String, tv: Boolean): Pair<HttpStatusCode, String>? {
         val scene = aiFixture ?: return null
+        if (router) return routerAnswer(path, method, tv)
         val now = System.currentTimeMillis() / 1000
         val ok = HttpStatusCode.OK
         // "ai-codex…" scenes (#170): the operator's ChatGPT plan through Codex, and another reader who can't use it.
@@ -765,6 +804,10 @@ class FakeServer(
             ModelReceipt("summary", "chapter_summary", "Gemma 3", "local", "unknown", System.currentTimeMillis() / 1000 - 3600),
         ))
     init {
+        // OpenCode serves OpenRouter in the agent runtime (#157); until it does, no `account:` choice is offered.
+        // "ai-router-on" accepted free models' terms an hour ago; "ai-router-terms…" hasn't yet.
+        if (router) intelligence = IntelligenceState(models = emptyList(), localState = "unconfigured", settings = IntelligencePreferences(
+            openRouterFreeAcceptedAt = if (aiFixture == "ai-router-on") System.currentTimeMillis() / 1000 - 3600 else null))
         if (activityFixture) intelligence = intelligence.copy(recent = intelligence.recent + listOf(
             ModelReceipt("practice", "explain", "Sample", "notes-sample", "completed", System.currentTimeMillis() / 1000 - 7200),
             ModelReceipt("plan", "explain", "Sample model", "openai", "unknown", System.currentTimeMillis() / 1000 - 86400),
@@ -1069,6 +1112,10 @@ class FakeServer(
             containersFixture == "codex" && path.endsWith("/admin/settings") ->
                 ok("""{"claudeReaders":false,"claudeOffered":true,"codexOperator":true,"codexOperatorName":"Sam","codexOffered":true}""")
             containersFixture != null && path.endsWith("/admin/local-provider/grants") -> ok("[]")
+            containersFixture != null && path.endsWith("/admin/settings") -> {
+                if (request.method.value == "PUT") Regex("\"on\"\\s*:\\s*(true|false)").find(request.body.toByteArray().decodeToString())?.let { readerKeysOn = it.groupValues[1] == "true" }
+                ok("""{"signInCovers":true,"name":"Home Library","offlineCacheGb":5,"offlineCacheUsed":0,"lending":true,"readerOpenCode":{"on":$readerKeysOn,"freeModel":"meta/muse-ember-1.1:free","fixed":false}}""")
+            }
             containersFixture != null && path.endsWith("/admin/metadata/jobs") -> ok("""{"jobs":[],"running":0,"queued":0,"failed":0}""")
             containersFixture != null && path.endsWith("/reader/local-provider") -> ok("""{"enabled":false,"ready":false}""")
             homeAdmin && path.contains("/admin/home") -> ok(homeAdminAnswer(path, request.method.value, request.body.toByteArray().decodeToString()))

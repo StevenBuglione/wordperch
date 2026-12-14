@@ -353,7 +353,7 @@ private val shots = listOf(
     Shot("ai-expired", clicks = listOf("Connect")) { it.tour = "settings:Intelligence" },
     Shot("ai-refused", clicks = listOf("Connect")) { it.tour = "settings:Intelligence" },
     Shot("ai-cancelled", clicks = listOf("Connect")) { it.tour = "settings:Intelligence" },
-    Shot("ai-key", clicks = listOf("Replace key")) { it.tour = "settings:Intelligence" },
+    Shot("ai-key", clicks = listOf("Replace key", "Replace key")) { it.tour = "settings:Intelligence" },
     Shot("ai-disconnect", clicks = listOf("Disconnect")) { it.tour = "settings:Intelligence" },
     Shot("ai-tv-qr", clicks = listOf("Show QR")) { it.tour = "settings:Intelligence" },
     // Each reader's own Claude plan (#155): its page signed out and signed in, the pasted code, Scan to sign in, and
@@ -377,6 +377,17 @@ private val shots = listOf(
     // bounds for OpenRouter, and without for OpenAI.
     Shot("ai-consent", clicks = listOf("May run Explain, Recaps and Quizzes · Needs sign-in again", "Sending your text")) { it.tour = "settings:Intelligence" },
     Shot("ai-consent-openai", clicks = listOf("May run Explain", "Sending your text")) { it.tour = "settings:Intelligence" },
+    // #207: a household whose owner allowed OpenCode, with OpenRouter its first service, and no model of its own.
+    // OpenCode's page (on a TV, a QR code for the phone), the OpenRouter key's page before a key, its sheet, the page
+    // once a key is checked and allowed, and the owner's switch.
+    Shot("ai-opencode", clicks = listOf("OpenCode")) { it.tour = "settings:Intelligence" },
+    Shot("ai-router-add", clicks = listOf("OpenCode", "Add your key")) { it.tour = "settings:Intelligence" },
+    Shot("ai-router-key", clicks = listOf("OpenCode", "Add your key", "Add your key")) { it.tour = "settings:Intelligence" },
+    Shot("ai-router-on", clicks = listOf("OpenCode", "Connected")) { it.tour = "settings:Intelligence" },
+    // Free models' terms, before they're accepted: the sheet opens by itself on the key's page; a TV hands it to the phone.
+    Shot("ai-router-terms", clicks = listOf("OpenCode", "Connected")) { it.tour = "settings:Intelligence" },
+    Shot("ai-router-terms-tv", clicks = listOf("OpenCode", "Accept on phone")) { it.tour = "settings:Intelligence" },
+    Shot("admin-opencode") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
     Shot("admin-libraries") { it.reset(wordperch.ui.screens.Route.Admin("libraries")) },
     Shot("admin-libraries-add", clicks = listOf("Add library")) { it.reset(wordperch.ui.screens.Route.Admin("libraries")) },
     Shot("admin-libraries-remove", clicks = listOf("Remove")) { it.reset(wordperch.ui.screens.Route.Admin("libraries")) },
@@ -574,6 +585,8 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "ai-codex-code", "ai-codex-qr", "ai-codex-setting" -> device == Device.TV
     "ai-code", "ai-qr", "ai-done", "ai-expired", "ai-refused", "ai-cancelled", "ai-key", "ai-disconnect",
     "ai-permissions", "ai-leftover", "ai-consent", "ai-consent-openai" -> device == Device.TV
+    "ai-router-add", "ai-router-key", "ai-router-on", "ai-router-terms", "admin-opencode" -> device == Device.TV
+    "ai-router-terms-tv" -> device != Device.TV
     // Agent tokens too (#109).
     "ai-agents", "ai-agents-made", "automations", "automations-setup" -> device == Device.TV
     // Registry plugins (#95): the owner's admin and the reader's Plugins page are not on a TV.
@@ -731,7 +744,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
     override val canExport get() = preview == "book-details"
     override fun openUrl(url: String) = Unit
     override val canBrowserSignIn get() = preview.startsWith("oidc-")
-    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite", "admin-offline-copies") || preview.startsWith("admin-containers-") || preview.startsWith("admin-libraries") || preview == "usage-admin" || preview == "plugins-registry" || preview == "admin-home" || preview == "admin-lending" || preview == "jobs-admin" || preview.startsWith("keys-admin") || preview.startsWith("setup-") || preview == "admin-setup"
+    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite", "admin-offline-copies") || preview.startsWith("admin-containers-") || preview == "admin-opencode" || preview.startsWith("admin-libraries") || preview == "usage-admin" || preview == "plugins-registry" || preview == "admin-home" || preview == "admin-lending" || preview == "jobs-admin" || preview.startsWith("keys-admin") || preview.startsWith("setup-") || preview == "admin-setup"
     override fun client(server: String, cookies: StoredCookies) = WordPerchClient(server, cookies, this.server.client())
 }
 
@@ -825,7 +838,9 @@ fun main(args: Array<String>) {
             else -> shot.key.takeIf { it.startsWith("setup-") }?.removePrefix("setup-")
         },
         limitsFixture = shot.key.startsWith("limits-"),
-        containersFixture = shot.key.takeIf { it.startsWith("admin-containers-") }?.removePrefix("admin-containers-"),
+        containersFixture = shot.key.takeIf { it.startsWith("admin-containers-") }?.removePrefix("admin-containers-")
+            ?: "ready".takeIf { shot.key == "admin-opencode" },
+        readerKeysFixture = shot.key == "admin-opencode",
         usageFixture = shot.key.takeIf { it.startsWith("usage-") }?.removePrefix("usage-"),
         aiFixture = shot.key.takeIf { it.startsWith("ai-") },
         pluginsFixture = shot.key.startsWith("plugins-"),

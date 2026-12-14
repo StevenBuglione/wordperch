@@ -213,7 +213,16 @@ class AgentRollbackRefused(val detail: String) : Exception(detail)
     val codexOperatorName: String? = null,
     /** Whether this server lists ChatGPT through Codex at all; read only. */
     val codexOffered: Boolean? = null,
+    /** Whether readers may connect OpenCode, with OpenRouter as its first service (#207). */
+    val readerOpenCode: ReaderOpenCode? = null,
 )
+
+/**
+ * Readers' own OpenCode (#207), off by default. [freeModel] is what a reader's OpenRouter key uses while Free models
+ * only is on, unless they chose another. [fixed] is read only: the server's environment decides, so Admin only shows
+ * it. In a change, a value left null stays as it is.
+ */
+@Serializable data class ReaderOpenCode(val on: Boolean? = null, val freeModel: String? = null, val fixed: Boolean? = null)
 
 /** One setting a plugin asks the owner for; [type] is TEXT, SECRET or BOOLEAN. */
 @Serializable data class PluginSettingSpec(val key: String, val label: String, val type: String = "TEXT", val required: Boolean = false, val help: String = "")

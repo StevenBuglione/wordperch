@@ -104,6 +104,7 @@ import wordperch.client.LocalProviderGrantUpdate
 import wordperch.client.PluginRefused
 import wordperch.client.ReaderInvitation
 import wordperch.client.ServerSettings
+import wordperch.client.ReaderOpenCode
 import wordperch.client.SourceReplacementPreview
 import wordperch.client.WordPerchClient
 import wordperch.client.activateReplacement
@@ -1380,6 +1381,9 @@ private fun AiPage(model: AppModel) {
     PageHeader("AI and X-Ray", summary) {
         WpButton("Refresh", { models.reload(); grants.reload(); jobs.reload(); runtime.reload() }, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw)
     }
+    // Readers' own keys come first: on a fresh server they're how readers get answers at all (#207).
+    OpenCodeReaders(client, model.platform::openUrl)
+    Spacer(Modifier.height(36.dp))
     // Agent programs run only in containers, so their engine comes first: one calm status block.
     AgentContainers(runtime, client)
     Spacer(Modifier.height(36.dp))
@@ -2564,6 +2568,95 @@ private fun ClaudeReaders(client: WordPerchClient) {
         Note(actions.message)
     }
 }
+
+/**
+ * AI → OpenCode for readers (#207): whether readers may connect OpenCode, which runs their requests with a service they
+ * connect, their own OpenRouter key first, and the free model those keys use while Free models only is on. Off on a
+ * fresh server.
+ */
+@Composable
+private fun OpenCodeReaders(client: WordPerchClient, open: (String) -> Unit) {
+    val c = wp.colors
+    val settings = rememberLive(client) { client.serverSettings() }
+    val actions = rememberActions()
+    val saved = settings.value?.readerOpenCode
+    var on by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(settings.value) { settings.value?.let { on = it.readerOpenCode?.on ?: false } }
+    val freeModel = rememberTextFieldState()
+    LaunchedEffect(saved) { saved?.let { freeModel.edit { replace(0, length, it.freeModel.orEmpty()) } } }
+    var problem by remember { mutableStateOf<String?>(null) }
+    // The switch changes only itself; Save keeps the free model.
+    fun change(next: Boolean?) {
+        val change = if (next != null) ReaderOpenCode(on = next) else ReaderOpenCode(freeModel = freeModel.text.toString().trim())
+        problem = null
+        val before = on
+        if (next != null) on = next
+        actions.run("opencode", if (next == null) "Saved." else null) {
+            try {
+                on = client.changeServerSettings(ServerSettings(readerOpenCode = change)).readerOpenCode?.on ?: next
+                settings.reload()
+            } catch (e: Throwable) {
+                on = before
+                if ((e as? ApiException)?.code == "invalid_settings") {
+                    problem = "Use a free model’s exact name from OpenRouter. It ends in :free."
+                    return@run
+                }
+                throw e
+            }
+        }
+    }
+    Column {
+        SectionLabel("OpenCode for readers")
+        val now = on
+        if (now == null || saved == null) { Pending(settings.problem, settings.reload); return@Column }
+        val fixed = saved.fixed == true
+        val i = rememberInteraction()
+        val rule = c.hairline
+        Row(
+            Modifier.fillMaxWidth().semantics { stateDescription = if (now) "On" else "Off" }
+                .wpTap(i, { change(!now) }, role = Role.Switch, enabled = actions.busy == null && !fixed)
+                .drawBehind { drawLine(rule, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }
+                .padding(horizontal = 4.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                WpText("Allow readers to connect OpenCode", 15f, c.text1, weight = FontWeight.Medium)
+                WpText("OpenCode runs each reader’s requests on your server with a service they connect in Settings → " +
+                    "Intelligence. OpenRouter, with their own key, is the first. Free models only is on for every key unless " +
+                    "its reader turns it off. Private books are never sent.", 13f, c.text3, lineHeight = 18f / 13f)
+            }
+            WpSwitch(now)
+        }
+        if (fixed) {
+            Spacer(Modifier.height(10.dp))
+            WpText("Set by your server’s environment" + (saved.freeModel?.let { ", on $it" } ?: "") + ". Change it there.", 13f, c.text3)
+        } else {
+            Spacer(Modifier.height(10.dp))
+            WpText(FREE_TRADE_OFF, 13f, c.text2, Modifier.fillMaxWidth(), lineHeight = 18f / 13f)
+            Spacer(Modifier.height(16.dp))
+            WpText("Free model on OpenRouter", 14f, c.text2, weight = FontWeight.Medium)
+            Spacer(Modifier.height(4.dp))
+            WpText("What readers’ keys use unless a reader chooses another free model.", 13f, c.text3, lineHeight = 18f / 13f)
+            Spacer(Modifier.height(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                WpField(freeModel, "A free model, ending in :free", Modifier.fillMaxWidth(), icon = null)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    WpButton(if (actions.busy == "opencode") "Saving…" else "Save", { change(null) },
+                        enabled = actions.busy == null && freeModel.text.isNotBlank())
+                    WpButton("Find free models", { open(FREE_MODELS_PAGE) }, kind = ButtonKind.SECONDARY, icon = WpIcons.externalLink)
+                }
+            }
+        }
+        problem?.let { Spacer(Modifier.height(8.dp)); WpText(it, 13f, c.error, Modifier.fillMaxWidth()) }
+        Note(actions.message)
+    }
+}
+
+/** What free models cost a reader instead of money (#207), said in Admin and on every reader's key. */
+internal const val FREE_TRADE_OFF = "Free models may keep and use what you send to improve their service. Answers can be " +
+    "slower or rate-limited."
+/** OpenRouter's catalog, showing only models that cost nothing. */
+internal const val FREE_MODELS_PAGE = "https://openrouter.ai/models?max_price=0"
 
 /** Settings → Lending (#100): whether readers may lend books to each other. Turning it off ends every loan. */
 @Composable

@@ -168,7 +168,7 @@ private val keepDays = listOf("7" to "7 days", "30" to "30 days", "90" to "90 da
 private class Category(val name: String, val icon: WpIcon, val summary: String?, val heading: String = name, val content: @Composable ColumnScope.() -> Unit)
 
 /** A page inside a section, such as the AI log, opened from one of its rows. */
-private class Page(val title: String, val content: @Composable ColumnScope.() -> Unit)
+private class Page(val title: String, val parent: Page? = null, val content: @Composable ColumnScope.() -> Unit)
 
 /** A choice among a few values, shown as a sheet. */
 private class Pick(
@@ -212,6 +212,9 @@ private class SettingsUi {
     var aiReload by mutableStateOf(0)
     /** The provider whose consent sheet is open (#17). */
     var consentFor by mutableStateOf<String?>(null)
+    /** OpenRouter's free-models disclosure is open (#207), and whether it was shown on its own this visit. */
+    var freeTerms by mutableStateOf(false)
+    var freeTermsAsked = false
 
     fun beforeLeaving(model: AppModel, departure: Departure, finish: () -> Unit) {
         if (review != null) return
@@ -727,7 +730,7 @@ fun SettingsScreen(model: AppModel) {
     DisposableEffect(ui, phone, fromExplanation) {
         model.backStep = {
             when {
-                ui.page != null -> { ui.page = null; true }
+                ui.page != null -> { ui.page = ui.page?.parent; true }
                 phone && chosen != null && !fromExplanation -> { choose(null); true }
                 else -> false
             }
@@ -1057,6 +1060,18 @@ private fun AiAccountsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiOv
         if (connection == null) ui.note = "That QR code is for an AI account your server no longer offers."
         else ui.ai = AiSheetRequest(connection, reference = reference, reader = reader?.name)
     }
+    // A TV's free-models QR code, scanned here: OpenCode → OpenRouter, with the disclosure open (#207).
+    LaunchedEffect(model.pendingFreeTerms, overview) {
+        if (!model.pendingFreeTerms || overview == null) return@LaunchedEffect
+        model.pendingFreeTerms = false
+        if (tv) return@LaunchedEffect
+        val router = overview.connections.connections.firstOrNull { it.provider == "openrouter" && it.harness == OPENCODE }
+        if (router == null) { ui.note = "Your server’s owner turned OpenCode off."; return@LaunchedEffect }
+        val parent = openCodePage(model, ui)
+        ui.page = Page(router.label, parent = parent) { KeyAccount(model, ui, router.provider) }
+        ui.freeTermsAsked = true
+        ui.freeTerms = true
+    }
     val routes = deviceRoutes(device, overview)
     val now = remember(overview) { kotlin.time.Clock.System.now().epochSeconds }
     val none = overview != null && overview.connections.connections.isEmpty() && overview.leftover().isEmpty() &&
@@ -1072,7 +1087,16 @@ private fun AiAccountsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiOv
             is Load.Failed -> Option("Accounts unavailable", if (tv) Trailing.None else Trailing.Action("Try again", run = load.retry), state.message)
             is Load.Ready -> {
                 val view = state.value
+                // Services OpenCode runs (#207) are one row: OpenCode, with each service on its page.
+                val openCode = view.connections.connections.filter { it.harness == OPENCODE }
+                if (openCode.isNotEmpty()) {
+                    val connected = openCode.filter { it.state == "connected" }
+                    Option("OpenCode", Trailing.Next(if (connected.isEmpty()) "Not connected" else connected.joinToString { it.label }) {
+                        ui.page = openCodePage(model, ui)
+                    }, if (tv) "Connect a service from your phone or the web." else "Runs your requests with a service you connect, such as your own OpenRouter key.")
+                }
                 for (connection in view.connections.connections) {
+                    if (connection.harness == OPENCODE) continue
                     val key = connection.method == "api_key"
                     // A plan the reader signs in to at the provider has its own page (#155), on a TV too.
                     if (connection.method == "paste_code") {
@@ -1085,6 +1109,13 @@ private fun AiAccountsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiOv
                         tv && connection.state == "connected" -> Trailing.None
                         // Listed so the reader knows it exists, with nothing to tap until it can serve them (#170).
                         connection.state == "not_for_you" -> Trailing.None
+                        // A key has one page: adding it, its check, spending limits, features and Remove (#207).
+                        !tv && key -> Trailing.Next(when (connection.state) {
+                            "connected" -> "Connected"
+                            "needs_sign_in" -> "Replace key"
+                            "unavailable" -> "Unavailable"
+                            else -> "Add your key"
+                        }) { ui.page = Page(connection.label) { KeyAccount(model, ui, connection.provider) } }
                         tv -> Trailing.Action("Show QR") { ui.ai = AiSheetRequest(connection, qrOnly = true) }
                         connection.state == "connected" -> Trailing.Action("Disconnect", ButtonKind.DIMMED) { confirmDisconnect(client, ui, connection) }
                         connection.state == "unavailable" -> Trailing.Action("Retry", run = load.retry)
@@ -1166,6 +1197,15 @@ private fun AiAccountPage(model: AppModel, ui: SettingsUi, provider: String) {
 }
 
 private fun confirmDisconnect(client: WordPerchClient, ui: SettingsUi, connection: AiConnection) {
+    if (connection.method == "api_key") {
+        ui.confirm = Confirm("Remove your ${connection.label} key?",
+            "Your server deletes it, on all your devices, and nothing uses ${connection.label} until you add a key again. " +
+                "To stop the key itself, delete it at ${connection.domain}.", "Remove") {
+            client.disconnectAi(connection.provider)
+            ui.aiReload++
+        }
+        return
+    }
     val plan = connection.method == "paste_code"
     ui.confirm = Confirm(if (plan) "Sign out of ${connection.label}?" else "Disconnect ${connection.label}?",
         "This removes your ${connection.label} sign-in from your server, on all your devices. " +
@@ -1208,7 +1248,9 @@ private fun PermissionsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiO
             val note = permissionNote(connection)
             if (tv) Option(connection.label, Trailing.None, note)
             else Option(connection.label, Trailing.Next {
-                ui.page = Page(connection.label) { AccountPermissions(model, ui, connection) }
+                ui.page = Page(connection.label) {
+                    if (connection.method == "api_key") KeyAccount(model, ui, connection.provider) else AccountPermissions(model, ui, connection)
+                }
             }, note)
         }
     }
@@ -1228,6 +1270,298 @@ internal fun permissionNote(connection: AiConnection): String {
         else -> " · Not connected"
     }
 }
+
+/** The harness that runs a reader's own services, such as OpenRouter (#207, #157). */
+private const val OPENCODE = "opencode"
+
+private fun openCodePage(model: AppModel, ui: SettingsUi): Page = Page("OpenCode") { OpenCodeAccounts(model, ui) }
+
+/**
+ * OpenCode (#207): it runs the reader's requests on their server with a service they connect. A service is a
+ * subscription OpenCode supports, signed in to, or a service's API key; OpenRouter, with the reader's own key, is the
+ * first. Each service has its own page; a TV shows a QR code for the phone instead.
+ */
+@Composable
+private fun OpenCodeAccounts(model: AppModel, ui: SettingsUi) {
+    val load = rememberAiOverview(model, ui) ?: return
+    val tv = model.isTv
+    val now = remember(load.state) { kotlin.time.Clock.System.now().epochSeconds }
+    val services = ((load.state as? Load.Ready)?.value)?.connections?.connections.orEmpty().filter { it.harness == OPENCODE }
+    // A TV shows whether free models' terms wait on the reader, and hands accepting them to the phone (#207).
+    val termsNeeded = if (!tv) null else model.client?.let { client ->
+        key(client, ui.aiReload, ui.freeTerms) {
+            (rememberLoad { client.intelligence(false, null, (model.session as? Session.Reader)?.profile?.id) }.state as? Load.Ready)
+                ?.value?.settings?.let { it.openRouterFreeOnly && it.openRouterFreeAcceptedAt == null }
+        }
+    }
+    Group("API keys", "OpenCode runs on your server. It sends a service only what a request needs, and never your private books.") {
+        when (load.state) {
+            is Load.Loading -> Option("Loading…", Trailing.None)
+            is Load.Failed -> Option("Couldn’t load your services", if (tv) Trailing.None else Trailing.Action("Try again", run = load.retry))
+            else -> if (services.isEmpty()) Option("None offered", Trailing.None, "Your server’s owner turned OpenCode off.")
+        }
+        for (connection in services.filter { it.method == "api_key" }) {
+            val trailing = when {
+                tv && connection.state == "connected" && connection.provider == "openrouter" && termsNeeded == true ->
+                    Trailing.Action("Accept on phone", ButtonKind.PRIMARY) { ui.freeTerms = true }
+                tv && connection.state == "connected" -> Trailing.None
+                tv -> Trailing.Action("Show QR") { ui.ai = AiSheetRequest(connection, qrOnly = true) }
+                else -> Trailing.Next(when (connection.state) {
+                    "connected" -> "Connected"
+                    "needs_sign_in" -> "Replace key"
+                    "unavailable" -> "Unavailable"
+                    else -> "Add your key"
+                }) { ui.page = Page(connection.label, parent = ui.page) { KeyAccount(model, ui, connection.provider) } }
+            }
+            Option(connection.label, trailing, aiRowNote(connection, now, tv))
+        }
+    }
+    Group("Subscriptions", "Subscriptions OpenCode supports appear here when your server offers them.") {
+        val plans = services.filter { it.method != "api_key" }
+        if (plans.isEmpty()) Option("Sign in to a subscription", Trailing.None, "None offered by your server yet.")
+        for (connection in plans) Option(connection.label,
+            if (tv) Trailing.Action("Show QR") { ui.ai = AiSheetRequest(connection, qrOnly = true) }
+            else Trailing.Action(if (connection.state == "connected") "Disconnect" else "Sign in", ButtonKind.SECONDARY) {
+                if (connection.state == "connected") confirmDisconnect(model.client ?: return@Action, ui, connection)
+                else ui.ai = AiSheetRequest(connection)
+            }, aiRowNote(connection, now, tv))
+    }
+}
+
+/** What a reader's OpenRouter key uses with Free models only off (#207). */
+internal const val ZERO_RETENTION = "With Free models only off, OpenCode uses zero-retention models, billed to your own OpenRouter key."
+
+/** The disclosure a reader accepts before OpenRouter's free models read anything (#207). */
+internal const val FREE_TERMS = "OpenRouter’s free models may keep and use the text you send, including book passages. " +
+    "Turn off Free models only to use zero-retention models, billed to your own key."
+
+/** Where the TV's QR code takes the phone: this disclosure, on the reader's own phone (#207). */
+internal fun freeTermsLink(server: String) = "${server.trimEnd('/')}/reader/?terms=openrouter"
+
+/**
+ * OpenRouter's free-models disclosure (#207). Accept records when; Not now leaves OpenRouter unusable, and says so. A TV
+ * never accepts here: it shows the words and a QR code that opens this sheet on the reader's phone, and closes once
+ * they accept there.
+ */
+@Composable
+private fun FreeTermsSheet(model: AppModel, client: WordPerchClient, ui: SettingsUi, modifier: Modifier) {
+    val c = wp.colors
+    val tv = wp.isTv
+    val scope = rememberCoroutineScope()
+    val readerId = (model.session as? Session.Reader)?.profile?.id
+    var saving by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    if (tv) LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(3000)
+            val now = runCatching { client.intelligence(false, null, readerId).settings }.getOrNull() ?: continue
+            if (now.openRouterFreeAcceptedAt != null || !now.openRouterFreeOnly) {
+                ui.freeTerms = false; ui.aiReload++; ui.note = "Accepted on your phone."
+                return@LaunchedEffect
+            }
+        }
+    }
+    WpSheet("Free models on OpenRouter", modifier) {
+        WpText(FREE_TERMS, if (tv) 24f else 16f, c.text1, Modifier.fillMaxWidth(), lineHeight = 1.45f)
+        if (tv) {
+            WpText("Scan with your phone to accept or turn off Free models only there. Nothing to type here.", 20f, c.text2,
+                Modifier.fillMaxWidth(), lineHeight = 1.4f)
+            Box(Modifier.size(300.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFFF5F5F7)).padding(24.dp).align(Alignment.CenterHorizontally),
+                contentAlignment = Alignment.Center) {
+                wordperch.ui.kit.WpQrCode(freeTermsLink(model.server.orEmpty()), "Code to scan with your phone's camera", Modifier.fillMaxSize())
+            }
+            WpButton("Not now", { ui.freeTerms = false }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
+            return@WpSheet
+        }
+        WpText("Until you accept, OpenRouter isn’t used. You can withdraw this in Settings at any time.", 14f, c.text2,
+            Modifier.fillMaxWidth(), lineHeight = 1.4f)
+        problem?.let { WpText(it, 14f, c.error, Modifier.fillMaxWidth()) }
+        WpButton(if (saving) "Saving…" else "Accept", {
+            if (saving) return@WpButton
+            saving = true
+            scope.launch {
+                try {
+                    val state = client.intelligence(false, null, readerId)
+                    client.changeIntelligence(IntelligenceChange(state.revision,
+                        state.settings.copy(openRouterFreeAcceptedAt = kotlin.time.Clock.System.now().epochSeconds)), readerId)
+                    ui.freeTerms = false; ui.aiReload++; ui.note = "Accepted. Free models can answer with your key."
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    problem = "Couldn’t save that. Check your connection and try again."
+                } finally { saving = false }
+            }
+        }, Modifier.fillMaxWidth(), enabled = !saving)
+        WpButton("Not now", {
+            ui.freeTerms = false
+            ui.note = "OpenRouter stays off until you accept, or turn off Free models only."
+        }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
+    }
+}
+
+/**
+ * One key's page (#207), for a provider the reader pays with their own key, such as OpenRouter: add it (the provider
+ * checks it first), what the check found, the spending limits WordPerch holds it to, which features use it, and Remove.
+ * Reloads with the accounts list, so it follows a key added or removed from here.
+ */
+@Composable
+private fun KeyAccount(model: AppModel, ui: SettingsUi, provider: String) {
+    val client = model.client ?: return
+    val load = rememberAiOverview(model, ui) ?: return
+    val connection = ((load.state as? Load.Ready)?.value)?.connections?.connections?.firstOrNull { it.provider == provider }
+    if (connection == null) {
+        Group(null) {
+            when (load.state) {
+                is Load.Loading -> Option("Loading…", Trailing.None)
+                is Load.Failed -> Option("Couldn’t load your key", Trailing.Action("Try again", run = load.retry), "Check your connection.")
+                else -> Option("Not offered", Trailing.None, "Your server’s owner turned this off. Any key you added stays on your server.")
+            }
+        }
+        return
+    }
+    val now = remember(load.state) { kotlin.time.Clock.System.now().epochSeconds }
+    Group("Your key", if (connection.state == "signed_out") keyHelp(connection, adding = false) else null) {
+        when (connection.state) {
+            "connected" -> {
+                Option("Key", Trailing.Action("Remove", ButtonKind.DIMMED) { confirmDisconnect(client, ui, connection) },
+                    "Checked by ${connection.label}: it works and has a credit limit." +
+                        (connection.lastUsedAt?.let { " Last used ${ago(it, now)}." } ?: " Not used yet."))
+                Option("Replace key", Trailing.Action("Replace") { ui.ai = AiSheetRequest(connection) }, "Paste a new key. The old one is deleted.")
+            }
+            "needs_sign_in" -> {
+                Option("Key", Trailing.Action("Replace key", ButtonKind.PRIMARY) { ui.ai = AiSheetRequest(connection) },
+                    "${connection.label} stopped accepting this key. Add a new one to keep using it.")
+                Option("Remove key", Trailing.Action("Remove", ButtonKind.DIMMED) { confirmDisconnect(client, ui, connection) })
+            }
+            "unavailable" -> Option("Key", Trailing.Action("Try again", run = load.retry), "Couldn’t check your key right now.")
+            else -> {
+                Option("Key", Trailing.Action("Add your key", ButtonKind.PRIMARY) { ui.ai = AiSheetRequest(connection) },
+                    "Not added yet.")
+                if (connection.provider == "openrouter")
+                    Option("Get a key", Trailing.Action("openrouter.ai") { model.platform.openUrl(OPENROUTER_KEYS) },
+                        "Make one with a credit limit.")
+            }
+        }
+    }
+    // The spending limits WordPerch holds the key to (#17), once there's a key to hold.
+    if (connection.provider in CONSENT_PROVIDERS && connection.state != "signed_out") ConsentRow(client, ui, connection.provider)
+    AccountFeatures(model, ui, connection)
+    Group(null) {
+        connection.cost?.let { Option("Who pays", Trailing.None, it) }
+        connection.dataHandling?.let { Option("What it receives", Trailing.None, it) }
+        Option("Private books", Trailing.None, "Never sent to ${connection.label}, or to any other AI account.")
+    }
+}
+
+/** Which features use this account (#191), one tap to use it for all of them, and By feature for the rest. */
+@Composable
+private fun AccountFeatures(model: AppModel, ui: SettingsUi, connection: AiConnection) {
+    val client = model.client ?: return
+    val readerId = (model.session as? Session.Reader)?.profile?.id
+    val scope = rememberCoroutineScope()
+    val load = key(client, model.session, ui.aiReload) { rememberLoad { client.intelligence(false, null, readerId) } }
+    var saved by remember(client, model.session, ui.aiReload) { mutableStateOf<IntelligenceState?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    val state = saved ?: (load.state as? Load.Ready)?.value ?: return
+    val choice = "account:${connection.provider}"
+    fun save(next: wordperch.study.IntelligencePreferences, done: String? = null) {
+        if (saving) return
+        saving = true
+        scope.launch {
+            try {
+                saved = client.changeIntelligence(IntelligenceChange(state.revision, next), readerId)
+                done?.let { ui.note = it }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                load.retry()
+                ui.note = "Couldn’t save your choice. Check your connection and try again."
+            } finally { saving = false }
+        }
+    }
+    // OpenRouter's free models (#207): on unless the reader turns it off, and the trade-off always in view. While it's
+    // on, nothing runs until the reader accepts the disclosure; it is shown once a key is added, and can be withdrawn.
+    if (connection.provider == "openrouter") {
+        val free = state.settings.openRouterFreeOnly
+        val accepted = state.settings.openRouterFreeAcceptedAt
+        LaunchedEffect(free, accepted, connection.state, ui.ai, ui.consentFor) {
+            if (free && accepted == null && connection.state == "connected" && ui.ai == null && ui.consentFor == null && !ui.freeTermsAsked) {
+                ui.freeTermsAsked = true
+                ui.freeTerms = true
+            }
+        }
+        Group("Free models", if (free) wordperch.ui.screens.setup.FREE_TRADE_OFF else ZERO_RETENTION) {
+            Option("Free models only", Trailing.Toggle(free) { on -> save(state.settings.copy(openRouterFreeOnly = on)) },
+                if (free) "Never a paid model, whatever credit your key has." else "Zero-retention models only, billed to your own key.")
+            if (free) {
+                Option("Free models’ terms", if (accepted != null)
+                    Trailing.Action(if (saving) "Saving…" else "Withdraw", ButtonKind.DIMMED) {
+                        save(state.settings.copy(openRouterFreeAcceptedAt = null), "Withdrawn. OpenRouter won’t be used until you accept again.")
+                    } else Trailing.Action("Review", ButtonKind.PRIMARY) { ui.freeTerms = true },
+                    if (accepted != null) "Accepted ${ago(accepted, kotlin.time.Clock.System.now().epochSeconds)}. Free models may keep what you send."
+                    else "Not accepted. OpenRouter can’t be used until you accept, or turn off Free models only.")
+                Option("Free model", Trailing.Next(state.settings.openRouterFreeModel ?: "Server’s choice") {
+                    val back = ui.page
+                    ui.page = Page("Free model", parent = back) { FreeModelPage(model, ui, state.settings.openRouterFreeModel) { chosen ->
+                        save(state.settings.copy(openRouterFreeModel = chosen), "Saved.")
+                        ui.page = back
+                    } }
+                })
+            }
+        }
+    }
+    // A service OpenCode runs has features once the server can answer with it (#157); until then, the key waits.
+    val option = state.models.firstOrNull { it.id == choice }
+    if (option == null) {
+        if (connection.harness == OPENCODE) Group("Features") {
+            Option("Not yet", Trailing.None, "Your server can’t answer with OpenCode yet. Your key is ready for when it can.")
+        }
+        return
+    }
+    val tasks = readingTasks.filter { it in option.tasks }
+    if (tasks.isEmpty()) return
+    val ready = option.status == "ready"
+    val using = tasks.filter { state.settings.tasks[it] == choice }
+    Group("Features", if (ready) "Each feature uses ${connection.label} only when you choose it here or under By feature."
+        else "Add your key, then choose the features that use it.") {
+        for (task in tasks) Option(taskName(task), Trailing.Value(when {
+            task in using -> connection.label
+            else -> state.settings.tasks[task]?.let(state::nameOf) ?: "Not set"
+        }))
+        if (ready && using.size < tasks.size) Option("Use ${connection.label} for every feature",
+            Trailing.Action(if (saving) "Saving…" else "Use for all", ButtonKind.PRIMARY) {
+                save(state.settings.copy(tasks = state.settings.tasks + tasks.associateWith { choice }))
+            }, "${tasks.size} features: ${tasks.joinToString(", ") { taskName(it) }}.")
+        Option("By feature", Trailing.Next { ui.page = Page("By feature", parent = ui.page) { IntelligenceSettings(model, ui, features = true) } },
+            "Choose a model for each feature.")
+    }
+}
+
+/**
+ * The reader's own free model (#207), or their server's choice. Only a `:free` model can be chosen here, so free models
+ * only stays free.
+ */
+@Composable
+private fun FreeModelPage(model: AppModel, ui: SettingsUi, current: String?, choose: (String?) -> Unit) {
+    val c = wp.colors
+    val text = rememberTextFieldState(current.orEmpty())
+    val typed = text.text.toString().trim()
+    val valid = FREE_MODEL.matches(typed)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        WpText("Your server chooses a free model that works with WordPerch. To use another, copy its name from OpenRouter’s " +
+            "list of free models. It ends in :free.", 15f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.45f)
+        WpField(text, "Such as provider/model-name:free", Modifier.fillMaxWidth(), icon = null)
+        if (typed.isNotEmpty() && !valid) WpText("A free model’s name ends in :free.", 14f, c.error, Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            WpButton("Use this model", { choose(typed) }, enabled = valid && typed != current)
+            WpButton("Find free models", { model.platform.openUrl(wordperch.ui.screens.setup.FREE_MODELS_PAGE) },
+                kind = ButtonKind.SECONDARY, icon = WpIcons.externalLink)
+        }
+        if (current != null) WpButton("Use your server’s choice", { choose(null) }, kind = ButtonKind.SECONDARY)
+    }
+}
+
+private val FREE_MODEL = Regex("[a-zA-Z0-9][a-zA-Z0-9_.-]*/[a-zA-Z0-9][a-zA-Z0-9_.-]*:free")
 
 @Composable
 private fun AccountPermissions(model: AppModel, ui: SettingsUi, connection: AiConnection) {
@@ -1415,12 +1749,13 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
         "unconfigured" -> "Your server owner can connect a model."
         else -> null
     }
-    if (fallback != null) Group(null, "Your books and questions stay on this server. AI accounts are separate.") {
+    // A server with no model of its own says nothing about one: readers' own accounts are how it answers (#207).
+    if (fallback != null && state.localState != "unconfigured") Group(null, "Your books and questions stay on this server. AI accounts are separate.") {
         Option("Server models", Trailing.Action("Check again") { saved = null; load.retry() }, fallback)
     }
     accounts?.let { AiAccountsSection(model, ui, it, state.pairingAvailable, state.planTrialAvailable) }
     // What each task may use: one model choice per feature, and what each account may run.
-    val byFeature = if (fallback == null || prefs.tasks.isNotEmpty()) ({
+    val byFeature = if (fallback == null || prefs.tasks.isNotEmpty() || state.models.any { it.id.startsWith("account:") }) ({
         ui.page = Page("By feature") { IntelligenceSettings(model, ui, features = true) }
     }) else null
     accounts?.let { PermissionsSection(model, ui, it, byFeature?.let { open -> (if (prefs.tasks.isEmpty()) "Use default" else prefs.tasks.size.toString()) to open }) }
@@ -2238,9 +2573,9 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
     }
     val review = ui.review
     if (ui.pick == null && ui.confirm == null && ui.feedback == null && ui.secretFor == null && ui.consentFor == null && !ui.planInfo &&
-        review == null && ui.ai == null && ui.libraryLink == null) return
+        review == null && ui.ai == null && ui.libraryLink == null && !ui.freeTerms) return
     val close = { ui.pick = null; ui.confirm = null; ui.feedback = null; ui.secretFor = null; ui.consentFor = null; ui.planInfo = false
-        ui.review = null; ui.ai = null; ui.libraryLink = null }
+        ui.review = null; ui.ai = null; ui.libraryLink = null; ui.freeTerms = false }
     val checking = review != null && !review.opened && review.items == null
     if (review != null && review.selected == null) {
         LaunchedEffect(review) {
@@ -2330,6 +2665,7 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
             }
         }
         ui.consentFor?.let { provider -> if (client != null) ConsentOverlay(model, client, ui, provider, sheet) }
+        if (ui.freeTerms && client != null) FreeTermsSheet(model, client, ui, sheet)
         ui.secretFor?.let { slot ->
             val text = rememberTextFieldState()
             var busy by remember(slot) { mutableStateOf(false) }
@@ -2467,7 +2803,7 @@ private fun PhoneSettings(categories: List<Category>, chosen: Int?, choose: (Int
         if (open != null) {
             val page = ui.page
             when {
-                page != null -> BackLink(open.name) { ui.page = null }
+                page != null -> BackLink(page.parent?.title ?: open.name) { ui.page = page.parent }
                 explanation != null -> BackLink("Back to explanation", explanation)
                 else -> BackLink("Settings") { choose(null) }
             }
@@ -2594,7 +2930,7 @@ private fun TabletSettings(categories: List<Category>, chosen: Int, choose: (Int
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             val open = categories[chosen.coerceIn(categories.indices)]
             val page = ui.page
-            if (page != null) BackLink(open.name) { ui.page = null }
+            if (page != null) BackLink(page.parent?.title ?: open.name) { ui.page = page.parent }
             else if (explanation != null) BackLink("Back to explanation", explanation)
             WpText(page?.title ?: open.heading, 30f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
             if (page != null) page.content(this) else open.content(this)
@@ -2639,7 +2975,7 @@ private fun TvSettings(categories: List<Category>, chosen: Int, choose: (Int) ->
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val page = ui.page
             if (page != null) {
-                BackLink(categories[chosen.coerceIn(categories.indices)].name) { ui.page = null }
+                BackLink(page.parent?.title ?: categories[chosen.coerceIn(categories.indices)].name) { ui.page = page.parent }
                 WpText(page.title, 34f, c.text1, Modifier.padding(start = 22.dp, bottom = 8.dp).semantics { heading() }, weight = FontWeight.SemiBold)
                 page.content(this)
             } else categories[chosen.coerceIn(categories.indices)].content(this)

@@ -47,6 +47,10 @@ internal class AiSignIns(entries: List<Entry> = emptyList()) {
         val id: String, val label: String, val domain: String, val connections: ReaderProviders,
         val method: String = "device_code", val slot: VaultSlot? = null,
         val notFor: (reader: String) -> String? = { null },
+        /** The harness that runs this account's requests, such as `opencode` (#207); null when the server runs them. */
+        val harness: String? = null,
+        /** Who pays and what the provider receives, when the harness changes what the provider itself declares. */
+        val cost: String? = null, val dataHandling: String? = null,
     ) {
         init {
             require(method in setOf("device_code", "paste_code", "api_key")) { "method" }
@@ -59,6 +63,9 @@ internal class AiSignIns(entries: List<Entry> = emptyList()) {
 
     /** Whether the operator lists [id] at all, allowed now or not: for the owner's switch. */
     fun offers(id: String): Boolean = id in byId
+
+    /** Whether the operator lists any provider at all. */
+    val listsAny: Boolean get() = byId.isNotEmpty()
 
     operator fun get(id: String): Entry = byId[id]?.takeIf { allowed(it.id) } ?: throw ReaderFailure("ai_provider_not_found")
 }
@@ -75,6 +82,8 @@ internal class AiSignIns(entries: List<Entry> = emptyList()) {
     val method: String = "device_code", val lastUsedAt: Long? = null, val credential: String? = null,
     val tasks: List<String> = emptyList(), val cost: String? = null, val dataHandling: String? = null,
     val reason: String? = null,
+    /** The harness that runs it, such as `opencode`: Settings lists it under that harness (#207). */
+    val harness: String? = null,
 )
 
 /**
@@ -165,7 +174,8 @@ internal fun Route.aiSignInRoutes(ctx: ServerContext) {
             val declared = entry.connections.declaration
             AiConnection(entry.id, entry.label, entry.domain, state, entry.method, kept?.lastUsedAt,
                 entry.slot?.takeIf { entry.method == "api_key" }?.let { "${it.kind}/${it.provider}" },
-                declared.tasks.map { it.task }, declared.disclosure.cost, declared.disclosure.dataHandling, notFor)
+                declared.tasks.map { it.task }, entry.cost ?: declared.disclosure.cost,
+                entry.dataHandling ?: declared.disclosure.dataHandling, notFor, entry.harness)
         }
         call.privateResponse()
         call.respond(AiConnections(connections, signInHere = token != null))

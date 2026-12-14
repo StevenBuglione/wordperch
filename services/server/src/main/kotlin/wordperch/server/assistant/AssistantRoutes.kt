@@ -271,11 +271,32 @@ internal suspend fun ApplicationCall.studyResponse(stream: StudyStream) {
                     write(Json.encodeToString(partial) + "\n")
                     flush()
                 }
-            } catch (_: ReaderFailure) {
-                StudyPage("error", message = "Your reading position changed. Reopen this review.")
+            } catch (failure: ReaderFailure) {
+                StudyPage("error", message = accountProblem(failure.reason) ?: "Your reading position changed. Reopen this review.")
             }
             write(Json.encodeToString(page) + "\n")
             flush()
         }
     }
+}
+
+/**
+ * What a reader is told when the AI account chosen for a task can't answer (#207), and what to do. The study stream
+ * carries words, not codes, so these match the reader app's own.
+ */
+internal fun accountProblem(reason: String): String? = when (reason) {
+    "openrouter_free_busy" -> "Free models are busy right now. Try again shortly. Nothing was sent."
+    "openrouter_free_consent_required" -> "Accept how OpenRouter's free models use your text in Settings, under Intelligence, " +
+        "OpenCode, or turn off Free models only. Nothing was sent."
+    "intelligence_account_required" -> "The AI account you chose for this isn’t offered by your server any more. " +
+        "Choose another in Settings, under Intelligence. Nothing was sent."
+    "remote_provider_consent_required" -> "Allow your AI key in Settings, under Intelligence, before WordPerch sends it any text. " +
+        "Nothing was sent."
+    "openrouter_signed_out" -> "OpenRouter stopped accepting your key. Add a new one in Settings, under Intelligence. Nothing was sent."
+    "openrouter_credit" -> "Your OpenRouter key’s credit limit is used up, or too low for this. Raise it at openrouter.ai. Nothing was sent."
+    "openrouter_account" -> "OpenRouter won’t run this model with your key. Check its privacy settings at openrouter.ai. Nothing was sent."
+    "openrouter_quota" -> "This could cost more than your limit for one request. You can raise it in Settings, under Intelligence. Nothing was sent."
+    "openrouter_unavailable" -> "OpenRouter isn’t answering right now. Try again in a moment. Nothing was sent."
+    "openrouter_failed", "openrouter_outcome_unknown" -> "OpenRouter couldn’t finish this answer. Check Usage in Settings before trying again."
+    else -> null
 }

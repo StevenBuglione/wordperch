@@ -114,7 +114,7 @@ internal fun aiRowNote(connection: AiConnection, now: Long, tv: Boolean): String
     }
 }
 
-private fun ago(at: Long, now: Long): String {
+internal fun ago(at: Long, now: Long): String {
     val days = ((now - at).coerceAtLeast(0) / 86_400).toInt()
     return when (days) {
         0 -> "today"
@@ -134,6 +134,16 @@ internal fun aiEnding(step: AiStep, domain: String): Pair<String, String> = when
 }
 
 private fun nowSeconds(): Long = kotlin.time.Clock.System.now().epochSeconds
+
+internal const val OPENROUTER_KEYS = "https://openrouter.ai/settings/keys"
+
+/** What a reader needs to know before pasting a key. */
+/** What to do with a key. As a key is [adding], OpenRouter's also says once what free models cost instead of money. */
+internal fun keyHelp(connection: AiConnection, adding: Boolean = true): String = if (connection.provider == "openrouter")
+    "Make a key at openrouter.ai with a credit limit, then paste it here. OpenRouter checks it before your server keeps it, " +
+        "sealed and never shown again. Only your requests use it." + (if (!adding) "" else " Free models only is on: " +
+        wordperch.ui.screens.setup.FREE_TRADE_OFF.replaceFirstChar { it.lowercase() })
+else "Your key is sealed on your server and never shown again. Only your requests use it."
 
 /**
  * The sheet itself, in the standard [WpSheet]. [scope] outlives the sheet, so closing it still cancels a sign-in under
@@ -308,22 +318,34 @@ internal fun AiConnectSheet(
             AiStep.KEY -> {
                 val key = rememberTextFieldState()
                 var sending by remember { mutableStateOf(false) }
-                WpText("Your key is sealed on your server and never shown again. Only your requests use it.", body, c.text2,
-                    Modifier.fillMaxWidth(), lineHeight = 1.45f)
+                WpText(keyHelp(connection), body, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.45f)
+                if (connection.provider == "openrouter") WpButton("Get a key at openrouter.ai", { open(OPENROUTER_KEYS) },
+                    Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = WpIcons.externalLink)
                 WpField(key, "Paste your API key", Modifier.fillMaxWidth(), icon = null, secret = true)
                 Disclosure(connection)
-                problem?.let { WpText(it, if (tv) 22f else 14f, c.error, Modifier.fillMaxWidth()) }
+                problem?.let {
+                    WpText(it, if (tv) 22f else 14f, c.error, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                        lineHeight = 1.4f)
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     WpButton("Cancel", close, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
-                    WpButton(if (sending) "Saving…" else "Save key", {
-                        val slot = connection.credential ?: return@WpButton
+                    WpButton(if (sending) "Checking…" else "Check and save", {
                         sending = true
+                        problem = null
                         scope.launch {
                             try {
-                                client.linkAiKey(slot, key.text.toString().trim())
+                                // The provider checks the key before the server keeps it: OpenRouter's own record of it,
+                                // who pays, and that it has a credit limit left (#207).
+                                val begun = client.beginAiSignIn(connection.provider, surface)
+                                started = begun
+                                client.completeAiSignIn(connection.provider, begun.flow, key.text.toString().trim(), surface)
+                                started = null
                                 step = AiStep.DONE
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
                             } catch (e: Throwable) {
-                                problem = (e as? ApiException)?.code?.let(::aiProblem) ?: "Couldn’t save the key. Check it and try again."
+                                started?.let { gone -> started = null; runCatching { client.cancelAiSignIn(connection.provider, gone.flow) } }
+                                problem = (e as? ApiException)?.code?.let(::aiProblem) ?: "Couldn’t check the key. Check your connection and try again."
                             } finally { sending = false }
                         }
                     }, Modifier.weight(1f), enabled = !sending && key.text.isNotBlank())
@@ -344,7 +366,8 @@ internal fun AiConnectSheet(
                 Box(Modifier.size(if (tv) 88.dp else 64.dp).clip(CircleShape).background(c.selected), contentAlignment = Alignment.Center) {
                     WpIconView(WpIcons.check, if (tv) 44f else 32f, c.text1)
                 }
-                WpText("${connection.label} is connected. Your sign-in stays on your server.", body, c.text2,
+                WpText(if (connection.method == "api_key") "${connection.label} checked your key: it works and has a credit limit. " +
+                    "It’s sealed on your server." else "${connection.label} is connected. Your sign-in stays on your server.", body, c.text2,
                     Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, align = TextAlign.Center, lineHeight = 1.45f)
             }
             AiStep.EXPIRED, AiStep.REFUSED, AiStep.CANCELLED, AiStep.FAILED -> {
@@ -365,6 +388,11 @@ internal fun AiConnectSheet(
 
 /** What the server's refusal means for the reader, or null to use the step's own words. */
 internal fun aiProblem(code: String): String? = when {
+    code == "openrouter_sign_in_failed" -> "OpenRouter didn’t accept this key. Check you copied all of it, or make a new one at openrouter.ai."
+    code == "openrouter_sign_in_code_format" -> "That doesn’t look like an OpenRouter key. Keys start with sk-or-."
+    code == "openrouter_credit" -> "This key has no credit limit, or its limit is used up. Set a limit on the key at openrouter.ai, then try again."
+    code == "openrouter_account" -> "That’s a management or organization key. Make a key of your own at openrouter.ai and paste that."
+    code == "openrouter_unavailable" -> "Couldn’t reach OpenRouter to check the key. Try again in a moment."
     code.endsWith("_sign_in_busy") -> "Too many sign-ins at once. Wait a minute, then try again."
     code.endsWith("_sign_in_code_format") -> "That doesn’t look like the code. Copy it again and paste it here."
     code.endsWith("_sign_in_invalid") -> "That sign-in ended. Start again to get a new one."

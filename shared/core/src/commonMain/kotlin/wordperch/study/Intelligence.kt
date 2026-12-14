@@ -17,6 +17,18 @@ data class IntelligencePreferences(
     val favorites: List<String> = emptyList(),
     val localOnly: Boolean = true,
     val rankFavorites: Boolean = false,
+    /**
+     * With a reader's own OpenRouter key, use free models only (#207): on unless the reader turns it off. Free models
+     * may keep what they're sent; a paid model is never chosen while this is on, whatever credit the key has.
+     */
+    val openRouterFreeOnly: Boolean = true,
+    /** The `:free` model the reader chose, or null for their server's choice. */
+    val openRouterFreeModel: String? = null,
+    /**
+     * When the reader accepted that OpenRouter's free models may keep and use what they send (#207), in epoch seconds;
+     * null until they do, or after they withdraw it. While Free models only is on, nothing runs on OpenRouter without it.
+     */
+    val openRouterFreeAcceptedAt: Long? = null,
 ) {
     fun rank(id: String) = favorites.indexOf(id).takeIf { it >= 0 } ?: Int.MAX_VALUE
     fun selection(task: String) = tasks[task] ?: defaultModel

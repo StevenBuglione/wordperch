@@ -105,8 +105,27 @@ internal fun limitMessage(code: String?): String? = when (code) {
     "intelligence_limit_monthly" -> "You’ve reached your monthly limit for AI requests. Nothing was sent. You can still use the original passages."
     "intelligence_limit_spend" -> "This request could take you past the spending limit you set for today. Nothing was sent. " +
         "You can raise the limit in Settings or try again tomorrow."
-    "remote_provider_consent_required" -> "Allow your AI key in Settings, under Connected accounts, before WordPerch sends it any text. " +
+    "remote_provider_consent_required" -> "Allow your AI key in Settings, under Intelligence, before WordPerch sends it any text. " +
         "Nothing was sent."
+    else -> accountMessage(code)
+}
+
+/**
+ * What a reader sees when the AI account they chose for a feature can't answer (#207), and what to do. Nothing was
+ * sent in any of these, except where OpenRouter itself reports it couldn't finish.
+ */
+internal fun accountMessage(code: String?): String? = when (code) {
+    "intelligence_account_required" -> "The AI account you chose for this isn’t offered by your server any more. " +
+        "Choose another in Settings, under Intelligence. Nothing was sent."
+    "openrouter_signed_out" -> "OpenRouter stopped accepting your key. Add a new one in Settings, under Intelligence. Nothing was sent."
+    "openrouter_credit" -> "Your OpenRouter key’s credit limit is used up, or too low for this. Raise it at openrouter.ai. Nothing was sent."
+    "openrouter_account" -> "OpenRouter won’t run this model with your key. Check its privacy settings at openrouter.ai. Nothing was sent."
+    "openrouter_quota" -> "This could cost more than your limit for one request. You can raise it in Settings, under Intelligence. Nothing was sent."
+    "openrouter_free_busy" -> "Free models are busy right now. Try again shortly. Nothing was sent."
+    "openrouter_free_consent_required" -> "Accept how OpenRouter’s free models use your text in Settings, under Intelligence, " +
+        "OpenCode, or turn off Free models only. Nothing was sent."
+    "openrouter_unavailable" -> "OpenRouter isn’t answering right now. Try again in a moment. Nothing was sent."
+    "openrouter_failed", "openrouter_outcome_unknown" -> "OpenRouter couldn’t finish this answer. Check Usage in Settings before trying again."
     else -> null
 }
 

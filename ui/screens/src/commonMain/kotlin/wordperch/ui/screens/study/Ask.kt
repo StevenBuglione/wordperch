@@ -401,7 +401,7 @@ private fun AskAnswerView(
     }
     for (block in layout) when (block) {
         AnswerBlock.Summary -> {
-            if (a.written || a.facts.isNotEmpty() || block == layout.first()) AnswerFacts(a)
+            if (a.written || a.facts.isNotEmpty() || block == layout.first()) AnswerFacts(a, model)
             a.note?.let { NoteBlock(it.chapter, it.body) }
         }
         AnswerBlock.Sources -> Moments(model, book, a)
@@ -418,7 +418,7 @@ private fun AskAnswerView(
 }
 
 @Composable
-internal fun AnswerFacts(a: AskAnswer) {
+internal fun AnswerFacts(a: AskAnswer, model: AppModel? = null) {
     val c = wp.colors
     val size = if (wp.isTv) 26f else 16f
     a.subtitle?.let { WpText(it, size, c.text1, weight = FontWeight.SemiBold) }
@@ -426,8 +426,11 @@ internal fun AnswerFacts(a: AskAnswer) {
     for (f in lines) WpText(f, size, c.text1, lineHeight = 1.45f)
     a.because?.let { WpText(it, if (wp.isTv) 26f else 17f, c.text2, Modifier.padding(top = 4.dp), book = true, italic = true, lineHeight = 1.45f) }
     // Without a model the answer is the book's own lines, chapter by chapter.
-    if (!a.written && a.facts.isEmpty()) WpText("From the book's own words. Set up a reading model on your server for written answers.",
-        if (wp.isTv) 20f else 13f, c.text3, lineHeight = 1.4f)
+    if (!a.written && a.facts.isEmpty()) {
+        val words = "From the book’s own words. Connect an AI account for written answers."
+        if (model != null) wordperch.ui.screens.settings.ConnectAccountNote(model, words, Modifier.padding(top = 4.dp))
+        else WpText(words, if (wp.isTv) 20f else 13f, c.text3, lineHeight = 1.4f)
+    }
 }
 
 @Composable

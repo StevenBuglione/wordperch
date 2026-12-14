@@ -797,6 +797,16 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         studyReturn = previous
     }
 
+    /**
+     * Opens Settings at Intelligence, where a reader adds an AI account (#207). Back returns to where they asked.
+     * A TV can't add one, so it doesn't go anywhere.
+     */
+    internal fun connectAiAccount() {
+        if (isTv) return
+        requestedSettingsSection = "Intelligence"
+        open(Route.Home("settings"))
+    }
+
     internal val fromExplanation: Boolean get() = route == Route.Home("settings") &&
         stack.getOrNull(stack.lastIndex - 1) == Route.Home("notebook") && studyReturn?.request?.noteId != null
 
@@ -995,6 +1005,9 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
 
     /** A scanned AI sign-in QR code (`?connect=<provider>&handoff=<reference>`), started in Settings → Intelligence (#101). */
     var pendingAiHandoff by mutableStateOf<Pair<String, String>?>(null)
+
+    /** A TV's free-models QR code (`?terms=openrouter`), opened in Settings → Intelligence → OpenCode (#207). */
+    var pendingFreeTerms by mutableStateOf(false)
 
     /** The result code the server sent the browser back with after an identity-provider sign-in (`?signin=`). */
     var signInResult by mutableStateOf<String?>(null)

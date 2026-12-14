@@ -142,7 +142,7 @@ internal fun StudySurface(
                     "intelligence_conflict" -> "Your reading or model settings changed. Start again to use the latest version."
                     "study_unchecked" -> "This answer didn’t pass WordPerch’s checks, so it isn’t shown. You can still use the original passages."
                     "intelligence_limit_daily", "intelligence_limit_monthly", "intelligence_limit_spend", "remote_provider_consent_required" -> wordperch.ui.screens.settings.limitMessage((e as wordperch.client.ApiException).code)
-                    else -> null
+                    else -> wordperch.ui.screens.settings.accountMessage((e as? wordperch.client.ApiException)?.code)
                 }
                 failed = true
             }

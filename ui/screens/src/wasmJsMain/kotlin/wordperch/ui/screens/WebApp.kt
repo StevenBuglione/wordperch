@@ -259,6 +259,7 @@ fun startWordPerchWeb(mount: (@Composable () -> Unit) -> Unit) {
     inviteFromUrl()?.takeIf { it.isNotBlank() }?.let { model.pendingInvite = it }
     aiHandoffFromUrl()?.split(' ')?.takeIf { it.size == 2 && Regex("[a-z][a-z0-9-]{0,31}").matches(it[0]) && it[1].length in 16..256 }
         ?.let { (provider, reference) -> model.pendingAiHandoff = provider to reference; model.tour = "settings:Intelligence" }
+    if (freeTermsFromUrl()) { model.pendingFreeTerms = true; model.tour = "settings:Intelligence" }
     signInResultFromUrl()?.takeIf { it.matches(Regex("[a-z_]{1,40}")) }?.let { model.signInResult = it }
     val router = WebRouter(model, web.server)
     router.start()
@@ -381,6 +382,13 @@ private fun aiHandoffFromUrl(): String? = js("""(() => {
     if (!provider || !reference) return null;
     history.replaceState(history.state, '', location.pathname + '#/settings/intelligence');
     return provider + ' ' + reference;
+})()""")
+
+/** A TV's free-models QR code, from `?terms=openrouter` (#207); taken out of the address once read. */
+private fun freeTermsFromUrl(): Boolean = js("""(() => {
+    if (new URLSearchParams(location.search).get('terms') !== 'openrouter') return false;
+    history.replaceState(history.state, '', location.pathname + '#/settings/intelligence');
+    return true;
 })()""")
 
 /** The result of an identity-provider sign-in, from `?signin=`; taken out of the address once read. */

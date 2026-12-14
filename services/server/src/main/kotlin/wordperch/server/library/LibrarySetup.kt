@@ -62,6 +62,20 @@ internal class LibrarySetup(
             active?.accounts = value
         }
 
+    /**
+     * How to build [accounts] from the operator's list and the owner's choice in Admin (#207), or null when only the
+     * environment decides.
+     */
+    @Volatile var ownerAccounts: (() -> AccountRoutes)? = null
+
+    /** The providers the server's environment lists. When it lists OpenRouter, Admin only shows that route. */
+    @Volatile var envAccounts: AccountRoutes? = null
+
+    /** Applies the owner's current choice. A reader's sign-in under way on the old routes simply ends. */
+    fun refreshAccounts() {
+        ownerAccounts?.let { accounts = it() }
+    }
+
     fun load() {
         val existing = store.dataSource.connection.use(::activeSource)
         val base = parse(existing?.origin ?: initialOrigin ?: return)

@@ -71,8 +71,15 @@ internal class AccountRoute(
  * Settings, by its `account:<id>` choice: "auto" stays on this server's own models, and nothing falls back from an
  * account to another provider or the other way round.
  */
-internal class AccountRoutes(private val listed: List<AccountRoute> = emptyList()) {
-    val signIns = AiSignIns(listed.map { it.entry })
+internal class AccountRoutes(
+    private val listed: List<AccountRoute> = emptyList(),
+    /**
+     * Accounts a reader may connect that no task runs on here, such as OpenRouter for OpenCode (#207): OpenCode in the
+     * agent runtime runs them (#157). They have a sign-in, a vault slot and consent, but no `account:` choice.
+     */
+    private val signInOnly: List<AiSignIns.Entry> = emptyList(),
+) {
+    val signIns = AiSignIns(listed.map { it.entry } + signInOnly)
 
     /** The routes readers may use now: the operator's list, less any the owner switched off, such as Claude (#155). */
     val routes: List<AccountRoute> get() = listed.filter { signIns.allowed(it.id) }
@@ -81,6 +88,8 @@ internal class AccountRoutes(private val listed: List<AccountRoute> = emptyList(
 
     /** The routes [reader] may pick: ChatGPT through Codex only for the operator (#170). */
     fun routesFor(reader: String): List<AccountRoute> = routes.filter { it.entry.notFor(reader) == null }
+    /** The operator's list with the owner's own choices from Admin (#207). */
+    operator fun plus(other: AccountRoutes) = AccountRoutes(listed + other.listed, signInOnly + other.signInOnly)
 
     companion object {
         val NONE = AccountRoutes()
@@ -123,6 +132,10 @@ internal class AccountRoutes(private val listed: List<AccountRoute> = emptyList(
             fun need(name: String) = requireNotNull(env[name]?.trim()?.takeIf(String::isNotEmpty)) { "Set $name for OpenRouter." }
             val route = RouterRoute(need("WORDPERCH_OPENROUTER_MODEL"), need("WORDPERCH_OPENROUTER_ENDPOINT"),
                 BigDecimal(need("WORDPERCH_OPENROUTER_CEILING_USD")))
+            return openRouter(route, vault, base)
+        }
+
+        fun openRouter(route: RouterRoute, vault: CredentialVault, base: URI? = null): AccountRoute {
             val provider = if (base == null) OpenRouterProvider(VaultKeys(vault), route) else OpenRouterProvider(VaultKeys(vault), route, base)
             return openRouter(provider, route.model)
         }
@@ -157,6 +170,30 @@ internal class AccountRoutes(private val listed: List<AccountRoute> = emptyList(
                 provider.routeModel, charge = "allowance", explainsOnly = true,
             )
         }
+
+        /**
+         * The owner's choice in Admin → AI (#207): readers may connect OpenCode, with their own OpenRouter key as its
+         * first service. Used when the environment doesn't list OpenRouter, so a household turns this on without
+         * editing any file. Nothing here answers a task: OpenCode in the agent runtime does (#157), so the key is
+         * checked by OpenRouter, kept in the reader's vault and allowed with spend limits, and no `account:` choice is
+         * offered until that route is registered.
+         */
+        fun fromSettings(store: wordperch.server.install.Store, vault: CredentialVault, base: URI? = null): AccountRoutes {
+            if (!wordperch.server.admin.ServerSettings.readerOpenCode(store).on) return NONE
+            // The key check needs only OpenRouter's /key; this route is never sent a task.
+            val signInOnly = RouterRoute(wordperch.server.admin.DEFAULT_FREE_MODEL, "free", BigDecimal("0.01"), Retention.FREE_SAMPLE)
+            val keys = VaultKeys(vault)
+            val provider = if (base == null) OpenRouterProvider(keys, signInOnly) else OpenRouterProvider(keys, signInOnly, base)
+            return AccountRoutes(signInOnly = listOf(AiSignIns.Entry("openrouter", "OpenRouter", "openrouter.ai",
+                ReaderProviders(provider, Provider.OPENROUTER), method = "api_key", slot = VaultSlot.OPENROUTER,
+                harness = "opencode", cost = OPENCODE_COST, dataHandling = OPENCODE_DATA)))
+        }
+
+        /** What a reader's OpenRouter key through OpenCode costs and sends, while Free models only is on by default. */
+        const val OPENCODE_COST = "With Free models only on, OpenCode uses free models and your key pays nothing. " +
+            "Turned off, a paid model may answer from your own OpenRouter credits, within the limits you set."
+        const val OPENCODE_DATA = "OpenCode on your server sends the passage you choose and your question to OpenRouter " +
+            "and the model's provider. Free models may keep and use what you send to improve their service."
 
         /** OpenRouter bills the reader's own credits: until it reports a cost, a request's charge is unknown. */
         fun openRouter(provider: OpenRouterProvider, model: String) = AccountRoute(

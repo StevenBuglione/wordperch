@@ -32,12 +32,68 @@ internal data class ServerSettingsBody(
     val codexOperatorName: String? = null,
     /** Whether this server lists ChatGPT through Codex at all (`WORDPERCH_AI_PROVIDERS`); read only. */
     val codexOffered: Boolean = false,
+    /** Whether readers may connect OpenCode, with OpenRouter as its first service, and its free model (#207). */
+    val readerOpenCode: ReaderOpenCode = ReaderOpenCode(),
 )
+
+/**
+ * Readers' own OpenCode (#207), off by default. OpenCode runs each reader's requests in the agent runtime with the
+ * service the reader connects; OpenRouter, with the reader's own key, is the first. [freeModel] is what a reader's key
+ * uses while "Free models only" is on, unless they chose another. [fixed] is set when the server's environment lists
+ * OpenRouter, which then decides; Admin only shows it.
+ */
+@Serializable
+internal data class ReaderOpenCode(
+    val on: Boolean = false,
+    val freeModel: String = DEFAULT_FREE_MODEL,
+    val fixed: Boolean = false,
+) {
+    /**
+     * The free model a reader's requests use while their Free models only is on: theirs when it is a `:free` model,
+     * else the server's. Null while it is off: no free model is then chosen for them here.
+     */
+    fun freeModelFor(settings: wordperch.study.IntelligencePreferences): String? = if (!settings.openRouterFreeOnly) null
+        else settings.openRouterFreeModel?.takeIf(::isFreeModel) ?: freeModel.takeIf(::isFreeModel)
+
+    /**
+     * Why a reader's OpenRouter key can't run a task through OpenCode now, or null when it can (#207): while Free models
+     * only is on, the reader must first accept that free models may keep what they send. The harness checks this
+     * before every run (#157).
+     */
+    fun refusal(settings: wordperch.study.IntelligencePreferences): String? = when {
+        !settings.openRouterFreeOnly -> null
+        settings.openRouterFreeAcceptedAt == null -> FREE_TERMS_REQUIRED
+        freeModelFor(settings) == null -> "openrouter_free_busy"
+        else -> null
+    }
+
+    companion object {
+        /** The reader hasn't accepted free models' terms, or withdrew it. */
+        const val FREE_TERMS_REQUIRED = "openrouter_free_consent_required"
+        private val FREE = Regex("[a-zA-Z0-9][a-zA-Z0-9_.-]*/[a-zA-Z0-9][a-zA-Z0-9_.-]*:free")
+        /** A model's exact OpenRouter name with the `:free` variant, such as `meta/muse-ember-1.1:free`. */
+        fun isFreeModel(id: String) = FREE.matches(id)
+    }
+}
+
+/** A change to [ReaderOpenCode]: each value left out stays as it is. */
+@Serializable
+internal data class ReaderOpenCodeChange(
+    val on: Boolean? = null, val freeModel: String? = null,
+    /** Read only; a client may send it back unchanged. */
+    val fixed: Boolean? = null,
+)
+
+/** The free model #17 verified live; the free recap quality run may name a better one. */
+internal const val DEFAULT_FREE_MODEL = "meta/muse-ember-1.1:free"
 
 /** A change to the owner's choices: each one left out stays as it is. */
 @Serializable
-internal data class ServerSettingsChange(val signInCovers: Boolean? = null, val name: String? = null, val offlineCacheGb: Int? = null, val lending: Boolean? = null,
-    val claudeReaders: Boolean? = null, val codexOperator: Boolean? = null)
+internal data class ServerSettingsChange(
+    val signInCovers: Boolean? = null, val name: String? = null, val offlineCacheGb: Int? = null, val lending: Boolean? = null,
+    val claudeReaders: Boolean? = null, val codexOperator: Boolean? = null,
+    val readerOpenCode: ReaderOpenCodeChange? = null,
+)
 
 internal const val DEFAULT_SERVER_NAME = "Home Library"
 internal const val DEFAULT_OFFLINE_CACHE_GB = 5
@@ -52,6 +108,7 @@ internal object ServerSettings {
     private const val LENDING = "lending"
     private const val CLAUDE_READERS = "ai.claude_readers"
     private const val CODEX_OPERATOR = "ai.codex_operator"
+    private const val READER_OPENCODE = "ai.reader_opencode"
 
     fun read(store: Store): ServerSettingsBody = ServerSettingsBody(
         signInCovers = value(store, SIGN_IN_COVERS)?.toBooleanStrictOrNull() ?: true,
@@ -62,6 +119,7 @@ internal object ServerSettings {
         claudeReaders = claudeReaders(store),
         codexOperator = codexOperator(store) != null,
         codexOperatorName = codexOperator(store)?.let { readerName(store, it) },
+        readerOpenCode = readerOpenCode(store),
     )
 
     /**
@@ -80,10 +138,21 @@ internal object ServerSettings {
             null -> {}
         }
         if (change.offlineCacheGb != null && change.offlineCacheGb !in OFFLINE_CACHE_CHOICES) return false
+        // The free model is checked before anything is kept: it must be a `:free` one (#207).
+        val openCode = change.readerOpenCode?.let { asked ->
+            val now = readerOpenCode(store)
+            val next = now.copy(on = asked.on ?: now.on, freeModel = asked.freeModel?.trim()?.ifEmpty { DEFAULT_FREE_MODEL } ?: now.freeModel)
+            if (!ReaderOpenCode.isFreeModel(next.freeModel)) return false
+            next
+        }
         change.offlineCacheGb?.let { put(store, OFFLINE_CACHE, it.toString()) }
         change.signInCovers?.let { put(store, SIGN_IN_COVERS, it.toString()) }
         name?.let { put(store, NAME, it) }
         change.claudeReaders?.let { put(store, CLAUDE_READERS, it.toString()) }
+        openCode?.let {
+            put(store, "$READER_OPENCODE.free_model", it.freeModel)
+            put(store, READER_OPENCODE, it.on.toString())
+        }
         change.lending?.let { on ->
             put(store, LENDING, on.toString())
             // Turning lending off ends every loan; the borrowers keep their own notes and places.
@@ -118,6 +187,12 @@ internal object ServerSettings {
             q.executeQuery().use { if (it.next()) it.getString(1) else null }
         }
     }
+
+    /** The owner's choice for readers' own OpenCode (#207). Off, on the default free model, on a fresh server. */
+    fun readerOpenCode(store: Store): ReaderOpenCode = ReaderOpenCode(
+        on = value(store, READER_OPENCODE)?.toBooleanStrictOrNull() ?: false,
+        freeModel = value(store, "$READER_OPENCODE.free_model") ?: DEFAULT_FREE_MODEL,
+    )
 
     /** A name of 1 to 60 characters with no control characters, its spaces tidied; null when there's nothing left. */
     fun cleanName(raw: String): String? = raw.replace(Regex("\\s+"), " ").trim()

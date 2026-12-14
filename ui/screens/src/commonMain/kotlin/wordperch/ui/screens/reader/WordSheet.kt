@@ -120,7 +120,8 @@ internal fun WordSheet(
                     WpText(f.definition.orEmpty(), 18f, c.text1, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, book = true, lineHeight = 1.45f)
                     WpText(if (f.definedBy == "dictionary") "Server dictionary" else "Defined by your server’s AI",
                         13f, c.text3, lineHeight = 1.4f)
-                } else WpText(f.defineReason ?: "No definition for this word.", 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.45f)
+                } else if (f.needsAccount) wordperch.ui.screens.settings.ConnectAccountNote(model, f.defineReason ?: "Defining words needs an AI account.")
+                else WpText(f.defineReason ?: "No definition for this word.", 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.45f)
                 tab == 1 -> {
                     val search = rememberTextFieldState()
                     val term = search.text.toString().trim()
@@ -146,6 +147,7 @@ internal fun WordSheet(
                                 }
                                 WpText("Translated by your server’s AI", 13f, c.text3, lineHeight = 1.4f)
                             }
+                            t.needsAccount -> wordperch.ui.screens.settings.ConnectAccountNote(model, t.translateReason ?: "Translating needs an AI account.")
                             else -> WpText(t.translateReason ?: "This word couldn't be translated.", 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.45f)
                         }
                     }
