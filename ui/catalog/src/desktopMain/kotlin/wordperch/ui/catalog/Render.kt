@@ -241,6 +241,8 @@ private val shots = listOf(
     Shot("reading-apps-made", clicks = listOf("Reading apps", "Make password")) { it.tour = "settings:Library and server" },
     Shot("ai-agents", clicks = listOf("AI agents")) { it.tour = "settings:Library and server" },
     Shot("ai-agents-made", clicks = listOf("AI agents", "Make token")) { it.tour = "settings:Library and server" },
+    Shot("plugins-registry", clicks = listOf("Browse")) { it.reset(wordperch.ui.screens.Route.Admin("plugins")) },
+    Shot("plugins-reader", clicks = listOf("Plugins")) { it.tour = "settings:Library and server" },
     Shot("account-empty", clicks = listOf("Delete my profile")) { it.tour = "settings:Account" },
     Shot("account-chatgpt", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
     Shot("account-expired", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
@@ -428,6 +430,8 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "ai-code", "ai-qr", "ai-done", "ai-expired", "ai-refused", "ai-cancelled", "ai-key", "ai-disconnect" -> device == Device.TV
     // Agent tokens too (#109).
     "ai-agents", "ai-agents-made" -> device == Device.TV
+    // Registry plugins (#95): the owner's admin and the reader's Plugins page are not on a TV.
+    "plugins-registry", "plugins-reader" -> device == Device.TV
     else -> false
 }
 
@@ -545,7 +549,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
     override val canExport get() = preview == "book-details"
     override fun openUrl(url: String) = Unit
     override val canBrowserSignIn get() = preview.startsWith("oidc-")
-    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite") || preview.startsWith("admin-containers-") || preview == "usage-admin"
+    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite") || preview.startsWith("admin-containers-") || preview == "usage-admin" || preview == "plugins-registry"
     override fun client(server: String, cookies: StoredCookies) = WordPerchClient(server, cookies, this.server.client())
 }
 
@@ -627,7 +631,8 @@ fun main(args: Array<String>) {
         limitsFixture = shot.key.startsWith("limits-"),
         containersFixture = shot.key.takeIf { it.startsWith("admin-containers-") }?.removePrefix("admin-containers-"),
         usageFixture = shot.key.takeIf { it.startsWith("usage-") }?.removePrefix("usage-"),
-        aiFixture = shot.key.takeIf { it.startsWith("ai-") })
+        aiFixture = shot.key.takeIf { it.startsWith("ai-") },
+        pluginsFixture = shot.key.startsWith("plugins-"))
     // The live review: only the shots asked for, in every frame including phone landscape and the web.
     if (System.getenv("WP_LIVE") != null) {
         // Explicit portrait captures exercise the narrow split view without expanding every parity run.
@@ -1418,6 +1423,18 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 shown("1,210 in")
                 shown("Cost unknown")
                 shown("Check again")
+            }
+            "plugins-registry" -> {
+                shown("Community plugins")
+                shown("Send requests to dictionary.example.test (new in this version)")
+                shown("Allow and update")
+                shown("Allow and install")
+                shown("Not signed by a key you trust for this registry.")
+            }
+            "plugins-reader" -> {
+                shown("Plugins your server allows")
+                shown("Reading streaks")
+                shown("Word lookup")
             }
             "usage-admin" -> {
                 shown("AI request limits")

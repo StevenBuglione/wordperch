@@ -15,7 +15,18 @@ internal fun canUseProvider(db: Connection, principal: String, profile: String, 
         it.setString(2, profile)
         it.setBoolean(3, scheduled)
         it.executeQuery().use { rows -> rows.next() }
+    } && registryPluginChosen(db, principal, profile)
+
+/** A provider from a registry plugin (#95) serves a reader only once they turned that plugin on. */
+private fun registryPluginChosen(db: Connection, principal: String, profile: String): Boolean {
+    if (!profile.startsWith("plugin:")) return true
+    val plugin = profile.split(':').getOrNull(1) ?: return true
+    return db.prepareStatement("""SELECT NOT EXISTS (SELECT 1 FROM plugin_registry_install WHERE plugin_id=?)
+        OR EXISTS (SELECT 1 FROM plugin_reader_choice WHERE principal_id=? AND plugin_id=?)""").use {
+        it.setString(1, plugin); it.setString(2, principal); it.setString(3, plugin)
+        it.executeQuery().use { rows -> rows.next() && rows.getInt(1) == 1 }
     }
+}
 
 internal fun providerGrants(db: Connection, source: String, profile: String): List<LocalProviderGrant> =
     db.prepareStatement("""

@@ -101,9 +101,30 @@ suspend fun WordPerchClient.configurePlugin(id: String, values: Map<String, Stri
     change(HttpMethod.Put, "api/v2/admin/plugins/$id/settings") { json(PluginSettingsChange(values)) }.plugin()
 }
 
-/** Removes a plugin and, unless [keepData], what it kept on the server. */
-suspend fun WordPerchClient.removePlugin(id: String, keepData: Boolean = false) {
-    change(HttpMethod.Delete, "api/v2/admin/plugins/$id" + if (keepData) "?keepData=true" else "").plugin()
+/** Removes a plugin. What it kept, and readers' choices to use it, stay for a reinstall unless [deleteData]. */
+suspend fun WordPerchClient.removePlugin(id: String, deleteData: Boolean = false) {
+    change(HttpMethod.Delete, "api/v2/admin/plugins/$id" + if (deleteData) "?deleteData=true" else "").plugin()
+}
+
+suspend fun WordPerchClient.pluginRegistries(): PluginRegistryList = http.get("api/v2/admin/plugin-registries").expect()
+
+/** Trusts a registry: the address of its index and the public keys whose signatures to accept. */
+suspend fun WordPerchClient.addPluginRegistry(label: String, url: String, publicKeys: List<String>): PluginRegistry =
+    change(HttpMethod.Post, "api/v2/admin/plugin-registries") { json(PluginRegistryInput(label.trim(), url.trim(), publicKeys)) }.pluginBody()
+
+suspend fun WordPerchClient.removePluginRegistry(id: String) {
+    change(HttpMethod.Delete, "api/v2/admin/plugin-registries/$id").plugin()
+}
+
+/** What [registry] lists now, each package checked against your keys and this server. */
+suspend fun WordPerchClient.pluginRegistryListing(registry: String): PluginRegistryListing =
+    http.get("api/v2/admin/plugin-registries/$registry/listing").pluginBody()
+
+/** Installs or updates [entry], approving exactly the permissions it shows. */
+suspend fun WordPerchClient.installFromRegistry(registry: String, entry: PluginRegistryEntry) {
+    change(HttpMethod.Post, "api/v2/admin/plugin-registries/$registry/install") {
+        json(PluginRegistryInstall(entry.id, entry.version, entry.permissions))
+    }.plugin()
 }
 
 /** Installs a plugin file (.jar); it waits for the owner's approval before it runs. */
@@ -169,8 +190,14 @@ internal suspend inline fun <reified T> HttpResponse.expect(): T {
     return if (T::class == Unit::class) Unit as T else body()
 }
 
+/** A plugin call's answer, or its failure in the server's own words. */
+private suspend inline fun <reified T> HttpResponse.pluginBody(): T {
+    plugin()
+    return body()
+}
+
 /** A plugin call's failure, with the server's own words when it gave them. */
-private suspend fun HttpResponse.plugin() {
+@PublishedApi internal suspend fun HttpResponse.plugin() {
     if (status.isSuccess()) return
     val problem = runCatching { body<PluginProblemBody>() }.getOrNull()
     if (problem != null && problem.detail.isNotBlank()) throw PluginRefused(problem.detail)

@@ -127,6 +127,8 @@ class FakeServer(
      * ChatGPT is connected, OpenRouter's key needs replacing. The key says how Claude's sign-in ends.
      */
     private val aiFixture: String? = null,
+    /** A "plugins-…" scene (#95): a stand-in registry the owner browses, and the reader's own Plugins page. All synthetic. */
+    private val pluginsFixture: Boolean = false,
 ) {
     /** Handle (the provider's name here), state and last use of each secret the fixture reader keeps. */
     private val vault = mutableListOf(
@@ -466,7 +468,7 @@ class FakeServer(
             path.endsWith("/setup/status") -> ok("""{"state":"owner_exists"}""")
             path.endsWith("/auth/methods") -> ok(if (oidcFixture) """{"kavita":true,"oidc":{"name":"Household ID"}}""" else """{"kavita":true}""")
             oidcFixture && path.endsWith("/me/sign-in") -> ok("""{"kavita":true,"oidc":{"name":"Household ID"},"linked":null}""")
-            (oidcFixture || containersFixture != null || usageFixture == "admin") && path.endsWith("/admin/overview") -> ok("""{"version":"dev","uptimeSeconds":86400,"kavitaOrigin":"http://kavita:5000","books":${fixture.books.size},"readers":2,"devices":1}""")
+            (oidcFixture || containersFixture != null || usageFixture == "admin" || pluginsFixture) && path.endsWith("/admin/overview") -> ok("""{"version":"dev","uptimeSeconds":86400,"kavitaOrigin":"http://kavita:5000","books":${fixture.books.size},"readers":2,"devices":1}""")
             (oidcFixture || usageFixture == "admin") && path.endsWith("/admin/readers") -> ok("""{"readers":[
                 {"id":"7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11","name":"${fixture.reader}","active":true,"signedIn":true,"devices":[{"id":"d1","name":"Living room TV","expiresAt":2000000000}],"oidcLinked":true},
                 {"id":"3b8e2a10-5c4d-4e6f-8a9b-0c1d2e3f4a5b","name":"Sam","active":true,"signedIn":false,"devices":[],"oidcLinked":false}]}""")
@@ -743,6 +745,31 @@ class FakeServer(
                 {"id":"r1","label":"Kitchen tablet","login":"wp-p4rt8wz3nc","createdAt":1765000000,"lastUsedAt":${System.currentTimeMillis() / 1000 - 7200},
                  "downloads":3,"recent":[{"bookId":"b1","title":"The River Gate","downloadedAt":1765500000}]},
                 {"id":"r2","label":"Old e-reader","login":"wp-h2c9vx7yqe","createdAt":1760000000,"lastUsedAt":1762000000,"revokedAt":1763000000,"downloads":1}]}"""))
+            // Plugins from a signed registry (#95): one installed, one update asking for more, one new, one unsigned.
+            pluginsFixture && path.endsWith("/api/v2/admin/plugins") -> ok(json.parseToJsonElement("""{"plugins":[
+                {"id":"example.streaks","name":"Reading streaks","version":"1.2.0","description":"Counts the days in a row you read.","author":"Fixture Press",
+                 "status":"ACTIVE","permissions":["storage"],"granted":["storage"]},
+                {"id":"example.lookup","name":"Word lookup","version":"1.4.0","description":"Defines a word you select.","author":"Fixture Press",
+                 "status":"ACTIVE","permissions":["text:read"],"granted":["text:read"]}]}"""))
+            pluginsFixture && path.endsWith("/api/v2/admin/plugin-registries") -> ok(json.parseToJsonElement("""{"registries":[
+                {"id":"reg1","label":"Community plugins","url":"https://plugins.example.test/index.json","keys":[{"id":"3f9a51c2d07e84b6","addedAt":1765000000}],"addedAt":1765000000}],
+                "defaultKeys":0}"""))
+            pluginsFixture && path.endsWith("/api/v2/admin/plugin-registries/reg1/listing") -> ok(json.parseToJsonElement("""{
+                "registry":{"id":"reg1","label":"Community plugins","url":"https://plugins.example.test/index.json","keys":[{"id":"3f9a51c2d07e84b6","addedAt":1765000000}],"addedAt":1765000000},
+                "name":"Community plugins","plugins":[
+                {"id":"example.lookup","name":"Word lookup","version":"2.0.0","description":"Defines a word you select, now with examples.","publisher":"Fixture Press",
+                 "permissions":["text:read","network:dictionary.example.test"],"newPermissions":["network:dictionary.example.test"],
+                 "signedBy":"3f9a51c2d07e84b6","compatible":true,"installed":"1.4.0","action":"update"},
+                {"id":"example.quiz","name":"Chapter quiz","version":"0.9.1","description":"Asks three questions when you finish a chapter.","publisher":"Margin Tools",
+                 "permissions":["library:read","storage"],"signedBy":"3f9a51c2d07e84b6","compatible":true,"action":"install"},
+                {"id":"example.streaks","name":"Reading streaks","version":"1.2.0","description":"Counts the days in a row you read.","publisher":"Fixture Press",
+                 "permissions":["storage"],"signedBy":"3f9a51c2d07e84b6","compatible":true,"installed":"1.2.0","action":"installed"},
+                {"id":"example.shelf","name":"Shelf sync","version":"3.0.0","description":"Mirrors your shelves elsewhere.","publisher":"Unknown Studio",
+                 "permissions":["library:read","network:shelf.example.test"],"compatible":true,"action":"unavailable",
+                 "problem":"Not signed by a key you trust for this registry."}]}"""))
+            pluginsFixture && path.endsWith("/api/v2/me/plugins") -> ok(json.parseToJsonElement("""{"plugins":[
+                {"id":"example.streaks","name":"Reading streaks","version":"1.2.0","description":"Counts the days in a row you read.","publisher":"Fixture Press","permissions":["storage"],"on":true},
+                {"id":"example.lookup","name":"Word lookup","version":"1.4.0","description":"Defines a word you select.","publisher":"Fixture Press","permissions":["text:read"],"on":false}]}"""))
             // Settings → AI agents (#109): one agent that may make changes, one read-only, one revoked. All synthetic.
             path.endsWith("/api/v2/me/agents") && request.method == io.ktor.http.HttpMethod.Post -> respond(
                 """{"token":{"id":"g4","label":"AI agent","hint":"Q2xk","allowChanges":false,"createdAt":1765600000},"secret":"wpa_Zq8rT1mXv4Kc0pLb7NwYe3HsJd6FgA9uCi2oRk5Q2xk"}""",

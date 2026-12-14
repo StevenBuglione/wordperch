@@ -127,6 +127,14 @@ import kotlinx.serialization.json.JsonElement
     override fun toString() = "ReadingAppCreated(${password.id}, secret=redacted)"
 }
 
+// Plugins from a registry the owner approved; each reader turns them on for themselves (#95).
+@Serializable data class ReaderPlugin(
+    val id: String, val name: String, val version: String = "", val description: String = "", val publisher: String = "",
+    val permissions: List<String> = emptyList(), val on: Boolean = false,
+)
+@Serializable data class ReaderPlugins(val plugins: List<ReaderPlugin>)
+@Serializable data class ReaderPluginChange(val on: Boolean)
+
 // The reader's own AI agents connect over MCP (#109), each with a token made for it; changes need its Allow changes switch.
 @Serializable data class AgentTokenInput(val label: String, val allowChanges: Boolean = false)
 @Serializable data class AgentTokenChange(val allowChanges: Boolean)

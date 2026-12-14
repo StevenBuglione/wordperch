@@ -76,6 +76,7 @@ import wordperch.client.DisplayDevice
 import wordperch.client.FeedbackInput
 import wordperch.client.PairingCandidate
 import wordperch.client.AgentToken
+import wordperch.client.ReaderPlugin
 import wordperch.client.AgentTokenCreated
 import wordperch.client.ReadingAppCreated
 import wordperch.client.ReadingAppPassword
@@ -584,6 +585,11 @@ fun SettingsScreen(model: AppModel) {
             if (reader != null && !wp.isTv) Group("Other reading apps", "Other apps don't sync your place with WordPerch.") {
                 Option("Reading apps", Trailing.Next { ui.page = Page("Reading apps") { ReadingApps(model, ui) } },
                     "Browse and download your books in another e-reader app with its own password.")
+            }
+            // Plugins the owner approved from a registry run for a reader only once they turn them on (#95). Not on a TV.
+            if (reader != null && !wp.isTv) Group("Your plugins") {
+                Option("Plugins", Trailing.Next { ui.page = Page("Plugins") { ReaderPlugins(model, ui) } },
+                    "Turn on, just for you, the plugins your server's owner allowed.")
             }
             // The reader's own AI agents reach the library over MCP (#109), each with a token. Never made on a TV.
             if (reader != null && !wp.isTv && model.permissions.intelligence) Group("Your AI agents", "Agents read only what you can, and quote only what you've read.") {
@@ -2296,6 +2302,52 @@ private fun ReadingApps(model: AppModel, ui: SettingsUi) {
             }
         }
     }
+}
+
+/**
+ * Settings → Plugins (#95): the registry plugins the owner approved, each with its publisher and what it may do. A
+ * plugin serves this reader only while they have it on.
+ */
+@Composable
+private fun ReaderPlugins(model: AppModel, ui: SettingsUi) {
+    val client = model.client ?: return
+    val scope = rememberCoroutineScope()
+    var plugins by remember(client) { mutableStateOf<List<ReaderPlugin>?>(null) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(client) {
+        try { plugins = client.readerPlugins().plugins } catch (e: Throwable) { problem = failure(e).message }
+    }
+    val list = plugins
+    Group("Plugins your server allows", "A plugin runs for you only while it's on. Turning one off stops it at once; what it stored stays on your server.") {
+        when {
+            list == null -> Option(problem ?: "Loading", Trailing.None)
+            list.isEmpty() -> Option("None yet", Trailing.None, "When your server's owner allows a plugin, it appears here for you to turn on.")
+            else -> for (plugin in list) {
+                val may = plugin.permissions.map(::pluginAccess)
+                val about = listOfNotNull(plugin.description.takeIf { it.isNotBlank() }, "From ${plugin.publisher}.",
+                    may.takeIf { it.isNotEmpty() }?.joinToString("; ", "It may: ", "."))
+                Option(plugin.name, Trailing.Toggle(plugin.on) { on ->
+                    scope.launch {
+                        try {
+                            val changed = client.choosePlugin(plugin.id, on)
+                            plugins = plugins?.map { if (it.id == changed.id) changed else it }
+                        } catch (e: Throwable) {
+                            ui.note = failure(e).message
+                        }
+                    }
+                }, about.joinToString(" "))
+            }
+        }
+    }
+}
+
+/** What a plugin's permission lets it do, in a reader's words. */
+private fun pluginAccess(permission: String): String = when {
+    permission == "library:read" -> "read book titles and details in the library"
+    permission == "storage" -> "keep its own data on your server"
+    permission == "text:read" -> "read passages, only as far as you've read"
+    permission.startsWith("network:") -> "send requests to ${permission.removePrefix("network:")}"
+    else -> permission
 }
 
 /**

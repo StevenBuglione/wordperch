@@ -89,7 +89,14 @@ import wordperch.client.adminJobAction
 import wordperch.client.adminJobs
 import wordperch.client.adminModels
 import wordperch.client.adminOverview
+import wordperch.client.PluginRegistry
+import wordperch.client.PluginRegistryEntry
+import wordperch.client.addPluginRegistry
 import wordperch.client.adminPlugins
+import wordperch.client.installFromRegistry
+import wordperch.client.pluginRegistries
+import wordperch.client.pluginRegistryListing
+import wordperch.client.removePluginRegistry
 import wordperch.client.adminReaders
 import wordperch.client.approvePlugin
 import wordperch.client.changeProviderGrant
@@ -1402,6 +1409,7 @@ private val pluginStatus = mapOf(
 private fun describe(permission: String): String = when {
     permission == "library:read" -> "Read book titles, authors and details in your library"
     permission == "storage" -> "Keep its own data on your server"
+    permission == "text:read" -> "Read passages of books, only as far as each reader has read"
     permission.startsWith("network:") -> "Send requests to ${permission.removePrefix("network:")}"
     else -> permission
 }
@@ -1418,7 +1426,8 @@ private fun PluginsPage(model: AppModel, overview: Live<AdminOverview>) {
         try { block() } finally { plugins.reload(); overview.reload() }
     }
     val pick = AdminHooks.pickFile
-    PageHeader("Plugins", "Plugins add features to every reader's app. Each asks for what it needs and runs once you allow it.") {
+    PageHeader("Plugins", "Plugins add features to your readers' apps. Each asks for what it needs and runs once you allow it. " +
+        "One from a registry reaches only the readers who turn it on.") {
         if (pick != null) WpButton(if (actions.busy == "install") "Installing…" else "Install a plugin", {
             act("install", "Installed. Review what it asks for, then allow it.") {
                 val jar = pick(".jar,application/java-archive") ?: return@act
@@ -1438,17 +1447,139 @@ private fun PluginsPage(model: AppModel, overview: Live<AdminOverview>) {
                 setOn = { on -> act(plugin.id) { client.setPluginEnabled(plugin.id, on) } },
                 save = { values -> act(plugin.id, "Settings saved.") { client.configurePlugin(plugin.id, values) } },
                 remove = { if (removing != plugin.id) removing = plugin.id else { removing = null; act(plugin.id, "${plugin.name} removed.") { client.removePlugin(plugin.id) } } },
+                removeAll = { removing = null; act(plugin.id, "${plugin.name} and its data removed.") { client.removePlugin(plugin.id, deleteData = true) } },
                 keep = { removing = null },
             )
         }
     }
-    WpText("Plugins start and stop while your server runs. Removing one also removes what it kept on your server.", 13f, c.text3, Modifier.padding(top = 16.dp))
+    WpText("Plugins start and stop while your server runs. Removing one keeps what it stored and who turned it on, unless you delete that too.",
+        13f, c.text3, Modifier.padding(top = 16.dp))
+    PluginRegistries(model) { plugins.reload(); overview.reload() }
+}
+
+/**
+ * Registries the owner trusts (#95): each is a static index at an https address, and the public keys whose signatures
+ * WordPerch accepts for its packages. Browsing one shows each package's publisher, signature, fit and permissions;
+ * installing approves exactly those permissions.
+ */
+@Composable
+private fun PluginRegistries(model: AppModel, changed: () -> Unit) {
+    val c = wp.colors
+    val client = model.client ?: return
+    val registries = rememberLive(client) { client.pluginRegistries() }
+    val actions = rememberActions()
+    var open by remember { mutableStateOf<String?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    val label = rememberTextFieldState()
+    val url = rememberTextFieldState()
+    val key = rememberTextFieldState()
+    SectionLabel("Registries", Modifier.padding(top = 32.dp))
+    WpText("Add a registry to browse plugins its publishers signed. WordPerch installs only packages signed by a key you add here, and checks each download against its signature.",
+        14f, c.text2, Modifier.padding(bottom = 12.dp), lineHeight = 20f / 14f)
+    val list = registries.value
+    if (list == null) { Pending(registries.problem, registries.reload); return }
+    Note(actions.message)
+    Column(Modifier.fillMaxWidth().padding(top = if (actions.message != null) 14.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (registry in list.registries) RegistryCard(model, registry, open == registry.id, actions.busy != null,
+            toggle = { open = if (open == registry.id) null else registry.id },
+            remove = { actions.run("remove-${registry.id}", "${registry.label} removed. Plugins installed from it keep running.") {
+                try { client.removePluginRegistry(registry.id) } finally { registries.reload() }
+            } },
+            installed = changed,
+        )
+        if (adding) Panel {
+            WpField(label, "Name, such as Community plugins", Modifier.fillMaxWidth(), icon = null)
+            WpField(url, "Index address, https://…/index.json", Modifier.fillMaxWidth(), icon = null)
+            WpField(key, "Publisher's public key (ed25519, base64)", Modifier.fillMaxWidth(), icon = null)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                WpButton("Cancel", { adding = false }, kind = ButtonKind.SECONDARY, compact = true)
+                WpButton(if (actions.busy == "add") "Adding…" else "Add registry", {
+                    actions.run("add", "Registry added. Browse it to see what it offers.") {
+                        client.addPluginRegistry(label.text.toString(), url.text.toString(), listOf(key.text.toString().trim()))
+                        adding = false
+                        for (field in listOf(label, url, key)) field.edit { replace(0, length, "") }
+                        registries.reload()
+                    }
+                }, compact = true, enabled = actions.busy == null)
+            }
+        } else WpButton("Add a registry", { adding = true }, kind = ButtonKind.SECONDARY, icon = WpIcons.plus, compact = true)
+    }
+}
+
+@Composable
+private fun RegistryCard(model: AppModel, registry: PluginRegistry, open: Boolean, busy: Boolean, toggle: () -> Unit, remove: () -> Unit, installed: () -> Unit) {
+    val c = wp.colors
+    val client = model.client ?: return
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.fill2).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                WpText(registry.label, 17f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                WpText(registry.url, 13f, c.text3, maxLines = 1)
+                WpText(registry.keys.joinToString(prefix = if (registry.keys.size == 1) "Trusted key " else "Trusted keys ") { it.id }, 13f, c.text3, maxLines = 1)
+            }
+            WpButton(if (open) "Close" else "Browse", toggle, kind = ButtonKind.SECONDARY, compact = true)
+            val i = rememberInteraction()
+            Box(Modifier.size(36.dp).clip(CircleShape).semantics { contentDescription = "Remove ${registry.label}" }.wpTap(i, remove, enabled = !busy)
+                .background(c.control), contentAlignment = Alignment.Center) { WpIconView(WpIcons.trash2, 16f, c.text1) }
+        }
+        if (open) {
+            val listing = rememberLive(client, registry.id) { client.pluginRegistryListing(registry.id) }
+            val actions = rememberActions()
+            val entries = listing.value
+            if (entries == null) Pending(listing.problem, listing.reload)
+            else {
+                Note(actions.message)
+                if (entries.plugins.isEmpty()) WpText("This registry lists no plugins yet.", 14f, c.text3)
+                entries.plugins.forEach { entry ->
+                    RegistryEntryRow(entry, actions.busy != null) {
+                        actions.run(entry.id, "${entry.name} ${entry.version} is installed and allowed. Readers can turn it on in Settings.") {
+                            try { client.installFromRegistry(registry.id, entry) } finally { listing.reload(); installed() }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RegistryEntryRow(entry: PluginRegistryEntry, busy: Boolean, install: () -> Unit) {
+    val c = wp.colors
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.control).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                WpText(entry.name, 16f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                WpText("Version ${entry.version}" + (entry.installed?.takeIf { it != entry.version }?.let { " (you have $it)" } ?: "") +
+                    ". From ${entry.publisher}" + (entry.signedBy?.let { ", signed with key $it" } ?: "") + ".", 13f, c.text3, maxLines = 4,
+                    lineHeight = 18f / 13f)
+            }
+            when (entry.action) {
+                "install" -> WpButton("Allow and install", install, compact = true, enabled = !busy)
+                "update" -> WpButton(if (entry.newPermissions.isEmpty()) "Update" else "Allow and update", install, compact = true, enabled = !busy)
+                "installed" -> WpText("Installed", 14f, c.text2)
+                else -> Unit
+            }
+        }
+        if (entry.description.isNotBlank()) WpText(entry.description, 14f, c.text2, lineHeight = 20f / 14f)
+        entry.problem?.let { WpText(it, 14f, c.error, lineHeight = 20f / 14f) }
+        if (entry.permissions.isEmpty()) WpText("It asks for no access to your library, network or storage.", 14f, c.text3)
+        else entry.permissions.forEach { p ->
+            val new = p in entry.newPermissions
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                WpIconView(if (new) WpIcons.circleAlert else WpIcons.check, 14f, if (new) c.text1 else c.text3)
+                WpText(describe(p) + if (new) " (new in this version)" else "", 14f, if (new) c.text1 else c.text2,
+                    weight = if (new) FontWeight.SemiBold else FontWeight.Normal)
+            }
+        }
+    }
 }
 
 @Composable
 private fun PluginCard(
     plugin: AdminPlugin, open: Boolean, removing: Boolean, busy: Boolean,
-    toggleOpen: () -> Unit, approve: () -> Unit, setOn: (Boolean) -> Unit, save: (Map<String, String>) -> Unit, remove: () -> Unit, keep: () -> Unit,
+    toggleOpen: () -> Unit, approve: () -> Unit, setOn: (Boolean) -> Unit, save: (Map<String, String>) -> Unit, remove: () -> Unit,
+    removeAll: () -> Unit, keep: () -> Unit,
 ) {
     val c = wp.colors
     val waiting = plugin.status == "AWAITING_APPROVAL"
@@ -1499,10 +1630,12 @@ private fun PluginCard(
         }
         if (removing) {
             Row(Modifier.fillMaxWidth().padding(start = 56.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                WpText(if (waiting) "Deny ${plugin.name}? It is removed from your server." else "Remove ${plugin.name} and everything it kept on your server?",
+                WpText(if (waiting) "Deny ${plugin.name}? It is removed from your server."
+                    else "Remove ${plugin.name}? What it stored, and readers' choice to use it, stay for a reinstall unless you delete them too.",
                     14f, c.text1, Modifier.weight(1f))
                 WpButton("Keep it", keep, kind = ButtonKind.SECONDARY, compact = true)
-                WpButton(if (waiting) "Deny and remove" else "Remove", remove, compact = true, enabled = !busy)
+                if (!waiting) WpButton("Remove and delete data", removeAll, kind = ButtonKind.SECONDARY, compact = true, enabled = !busy)
+                WpButton(if (waiting) "Deny and remove" else "Remove", if (waiting) removeAll else remove, compact = true, enabled = !busy)
             }
         }
     }

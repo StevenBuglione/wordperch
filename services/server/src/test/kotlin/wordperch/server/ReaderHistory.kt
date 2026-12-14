@@ -159,6 +159,12 @@ internal object ReaderHistory {
             "INSERT INTO library_connection(id, generation, base_url) VALUES('shelf', NULL, 'folder:/srv/books')",
             "INSERT INTO library_member VALUES('shelf', 'shelf', 'Shelf', 'folder', 1, 1, X'5E5E', 1700001600)",
         ),
+        63 to listOf(
+            "INSERT INTO plugin_registry VALUES('reg-1', 'Stand-in', 'https://registry.test/index.json', 1700001700)",
+            "INSERT INTO plugin_registry_key VALUES('reg-1', '0123456789abcdef', zeroblob(32), 1700001700)",
+            "INSERT INTO plugin_registry_install VALUES('plugin.example', 'reg-1', 'https://registry.test/index.json', '1.0.0', '${"0".repeat(64)}', '0123456789abcdef', 'Fixture Press', '[]', 1700001701)",
+            "INSERT INTO plugin_reader_choice VALUES('alice', 'plugin.example', 1700001702)",
+        ),
     )
 
     /** What a reader had written by the time each schema was current. Later updates are writes made after an upgrade. */
@@ -242,6 +248,10 @@ internal object ReaderHistory {
         Fact("reading app downloads", 58, "SELECT * FROM reading_app_download ORDER BY id"),
         Fact("AI agent tokens", 61, "SELECT id, principal_id, label, hint, hex(verifier), allow_changes, created_at, last_used_at, revoked_at FROM agent_token ORDER BY id"),
         Fact("AI agent activity", 61, "SELECT * FROM agent_activity ORDER BY id"),
+        Fact("plugin registries", 63, "SELECT * FROM plugin_registry ORDER BY id"),
+        Fact("plugin registry keys", 63, "SELECT registry_id, key_id, hex(public_key), added_at FROM plugin_registry_key ORDER BY 1, 2"),
+        Fact("plugins from registries", 63, "SELECT * FROM plugin_registry_install ORDER BY 1"),
+        Fact("readers' plugin choices", 63, "SELECT * FROM plugin_reader_choice ORDER BY 1, 2"),
     )
 
     /** Tables the walk leaves unchecked, and why: none of them holds something a reader or the owner made and keeps. */

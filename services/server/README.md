@@ -14,6 +14,7 @@
 | Other reading apps over OPDS, with per-reader app passwords | [opds](src/main/kotlin/wordperch/server/opds), [passwords](src/main/kotlin/wordperch/server/library/ReadingApps.kt), [decision record](../../docs/v2.0/platform/opds.md) |
 | Readers' own AI agents over MCP, with per-reader agent tokens | [mcp](src/main/kotlin/wordperch/server/mcp/Mcp.kt), [tokens](src/main/kotlin/wordperch/server/library/AgentTokens.kt), [decision record](../../docs/v2.0/platform/mcp.md), [connecting an app](../../docs/v2.0/platform/mcp-clients.md) |
 | Home's curated rows, from each reader's library and history | [rules](src/main/kotlin/wordperch/server/library/HomeShelves.kt), [decision record](../../docs/v2.0/platform/home-rows.md) |
+| Plugins from signed registries, approved by the owner and turned on by each reader | [registries](src/main/kotlin/wordperch/server/plugins/PluginRegistries.kt), [decision record](../../docs/v2.0/platform/plugin-registry.md), [publisher guide](../../docs/v2.0/platform/plugin-publishing.md), [signing tool](../../tools/plugins/SignPluginPackage.java) |
 | Readers' secrets: library accounts and AI keys | [vault](src/main/kotlin/wordperch/server/vault), [decision record](../../docs/v2.0/platform/credential-vault.md) |
 | Database backup and restore | [ops](src/main/kotlin/wordperch/server/ops) |
 

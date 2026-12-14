@@ -539,7 +539,7 @@ internal object ReaderAccountStore {
         // Reading apps (#129): their download log first, then the passwords it names.
         "reading_app_download", "reading_app_password",
         // AI agents over MCP (#109): their activity log first, then the tokens it names.
-        "agent_activity", "agent_token",
+        "agent_activity", "agent_token", "plugin_reader_choice",
     )
 
     /** Deletes the reader's WordPerch profile and signs them out everywhere. Their Kavita account and books stay. */

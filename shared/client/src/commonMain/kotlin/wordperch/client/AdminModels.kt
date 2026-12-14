@@ -125,6 +125,21 @@ import kotlinx.serialization.Serializable
 
 /** A plugin the server refused, with the reason in words. */
 class PluginRefused(val detail: String) : Exception(detail)
+
+// Signed plugin registries (#95): the owner trusts a registry's keys, browses its listing and installs from it.
+@Serializable data class PluginRegistryKey(val id: String, val addedAt: Long)
+@Serializable data class PluginRegistry(val id: String, val label: String, val url: String, val keys: List<PluginRegistryKey>, val addedAt: Long)
+@Serializable data class PluginRegistryList(val registries: List<PluginRegistry>, val defaultKeys: Int = 0)
+@Serializable data class PluginRegistryInput(val label: String, val url: String, val publicKeys: List<String>)
+/** One listed package. [action] is install, update, installed or unavailable, with [problem] saying why. */
+@Serializable data class PluginRegistryEntry(
+    val id: String, val name: String, val version: String, val description: String = "", val publisher: String,
+    val permissions: List<String> = emptyList(), val newPermissions: List<String> = emptyList(),
+    val signedBy: String? = null, val compatible: Boolean = false, val installed: String? = null,
+    val action: String, val problem: String? = null,
+)
+@Serializable data class PluginRegistryListing(val registry: PluginRegistry, val name: String? = null, val plugins: List<PluginRegistryEntry>)
+@Serializable data class PluginRegistryInstall(val plugin: String, val version: String, val permissions: List<String>)
 @Serializable internal data class PluginProblemBody(val code: String = "", val detail: String = "")
 
 /*

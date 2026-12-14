@@ -773,6 +773,16 @@ class WordPerchClient(
         http.delete("api/v2/me/reading-apps/$id") { mutation() }.ok<Unit>()
     }
 
+    /** Plugins the owner approved from a registry, with whether this reader turned each on. */
+    suspend fun readerPlugins(): ReaderPlugins = http.get("api/v2/me/plugins").ok()
+
+    /** Turns an approved plugin on or off for this reader, from their next request. */
+    suspend fun choosePlugin(id: String, on: Boolean): ReaderPlugin = http.put("api/v2/me/plugins/$id") {
+        mutation()
+        contentType(ContentType.Application.Json)
+        setBody(ReaderPluginChange(on))
+    }.ok()
+
     /** The address a reader's own AI agent connects to over MCP, with a token from [createAgentToken]. */
     val mcpEndpoint: String get() = "$baseUrl/mcp"
 

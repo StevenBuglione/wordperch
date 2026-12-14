@@ -57,6 +57,51 @@ import kotlin.time.Duration.Companion.seconds
  */
 internal fun Route.pluginRoutes(ctx: ServerContext) {
     val host = ctx.plugins ?: return
+    val registries = PluginRegistries(ctx.store, host)
+
+    // Signed plugin registries (#95): the owner adds a registry and its keys, browses its listing and installs from it.
+    route("/api/v2/admin/plugin-registries") {
+        get {
+            if (ownerOnly(ctx) == null) return@get
+            registry { registries.registries() }
+        }
+        post {
+            call.sourceOwner(ctx.store, ctx.config) ?: return@post
+            val input = call.sourceRequest<RegistryInput>("invalid_registry", 16_384) ?: return@post
+            registry(HttpStatusCode.Created) { registries.add(input) }
+        }
+        route("/{registry}") {
+            delete {
+                call.sourceOwner(ctx.store, ctx.config) ?: return@delete
+                val removed = withContext(Dispatchers.IO) { registries.remove(call.parameters["registry"].orEmpty()) }
+                call.privateResponse()
+                if (removed) call.respond(HttpStatusCode.NoContent) else call.error(HttpStatusCode.NotFound, "registry_not_found")
+            }
+            get("/listing") {
+                if (ownerOnly(ctx) == null) return@get
+                registry { registries.listing(call.parameters["registry"].orEmpty()) }
+            }
+            post("/install") {
+                call.sourceOwner(ctx.store, ctx.config) ?: return@post
+                val request = call.sourceRequest<InstallRequest>("invalid_plugin_request", 16_384) ?: return@post
+                registry(HttpStatusCode.Created) { registries.install(call.parameters["registry"].orEmpty(), request) }
+            }
+        }
+    }
+
+    // Each reader turns on, for themselves, the registry plugins the owner approved.
+    route("/api/v2/me/plugins") {
+        get {
+            val reader = call.signedInReader(ctx) ?: return@get
+            registry { registries.forReader(reader) }
+        }
+        put("/{id}") {
+            if (!call.trustedMutation(ctx.config)) return@put
+            val reader = call.signedInReader(ctx) ?: return@put
+            val change = call.sourceRequest<ReaderPluginChange>("invalid_plugin_request") ?: return@put
+            registry { registries.choose(reader, pluginId(), change.on) }
+        }
+    }
 
     route("/api/v2/admin/plugins") {
         get {
@@ -107,8 +152,11 @@ internal fun Route.pluginRoutes(ctx: ServerContext) {
             }
             delete {
                 call.sourceOwner(ctx.store, ctx.config) ?: return@delete
-                val keep = call.request.queryParameters["keepData"] == "true"
-                val removed = withContext(Dispatchers.IO) { host.uninstall(pluginId(), keep) }
+                // What a plugin kept, and readers' choices, stay unless the owner asks to delete them (#95).
+                val delete = call.request.queryParameters["deleteData"] == "true"
+                val removed = withContext(Dispatchers.IO) {
+                    host.uninstall(pluginId(), keepData = !delete).also { if (it) registries.uninstalled(pluginId(), delete) }
+                }
                 call.privateResponse()
                 if (removed) call.respond(HttpStatusCode.NoContent) else call.error(HttpStatusCode.NotFound, "plugin_not_found")
             }
@@ -117,7 +165,7 @@ internal fun Route.pluginRoutes(ctx: ServerContext) {
 
     route("/api/v2/plugins/{id}/api/{path...}") {
         for (method in listOf(HttpMethod.Get, HttpMethod.Post, HttpMethod.Put, HttpMethod.Delete)) {
-            method(method) { handle { endpoint(ctx, host) } }
+            method(method) { handle { endpoint(ctx, host, registries) } }
         }
     }
 
@@ -142,7 +190,8 @@ internal fun Route.pluginRoutes(ctx: ServerContext) {
                 else library.displayBookTitle(call.request.cookies[displayCookie], id)
             BookQuery(title = title)
         } else null
-        val views = host.extensions(ExtensionPoint.Views).mapNotNull { extension ->
+        val serves = withContext(Dispatchers.IO) { registries.gate(caller) }
+        val views = host.extensions(ExtensionPoint.Views).filter { serves(it.pluginId) }.mapNotNull { extension ->
             val shown = try {
                 withTimeoutOrNull(RENDER_TIMEOUT) {
                     extension.use { view ->
@@ -169,7 +218,8 @@ internal fun Route.pluginRoutes(ctx: ServerContext) {
         val library = ctx.setup?.active ?: throw ReaderFailure("reader_unavailable")
         val token = call.request.cookies[readerCookie]
         val title = library.detail(token, call.parameters["id"].orEmpty()).title
-        val suggestions = host.extensions(ExtensionPoint.MetadataSources).flatMap { extension ->
+        val serves = withContext(Dispatchers.IO) { registries.gate(Caller(Access.READER, library.profile(token).id)) }
+        val suggestions = host.extensions(ExtensionPoint.MetadataSources).filter { serves(it.pluginId) }.flatMap { extension ->
             try {
                 withTimeoutOrNull(LOOKUP_TIMEOUT) {
                     extension.use { source -> source.lookup(BookQuery(title)).take(5).map { Suggestion(extension.pluginId, source.label, it.toOut()) } }
@@ -184,7 +234,7 @@ internal fun Route.pluginRoutes(ctx: ServerContext) {
     }
 }
 
-private suspend fun io.ktor.server.routing.RoutingContext.endpoint(ctx: ServerContext, host: PluginHost) {
+private suspend fun io.ktor.server.routing.RoutingContext.endpoint(ctx: ServerContext, host: PluginHost, registries: PluginRegistries) {
     val call = call
     val id = call.parameters["id"].orEmpty()
     val method = when (call.request.httpMethod) {
@@ -196,7 +246,8 @@ private suspend fun io.ktor.server.routing.RoutingContext.endpoint(ctx: ServerCo
     if (method != PluginEndpoint.Method.GET && !call.trustedMutation(ctx.config)) return
     val caller = call.caller(ctx) ?: return
     val segments = call.parameters.getAll("path").orEmpty()
-    val match = host.extensions(ExtensionPoint.Endpoints).filter { it.pluginId == id }.firstNotNullOfOrNull { extension ->
+    val serves = withContext(Dispatchers.IO) { registries.gate(caller) }
+    val match = host.extensions(ExtensionPoint.Endpoints).filter { it.pluginId == id && serves(id) }.firstNotNullOfOrNull { extension ->
         val parameters = try {
             extension.use { endpoint -> if (endpoint.method == method) matchPath(endpoint.path, segments)?.let { it to endpoint.access } else null }
         } catch (_: PluginUnavailable) {
@@ -274,6 +325,32 @@ private suspend fun io.ktor.server.routing.RoutingContext.ownerOnly(ctx: ServerC
 }
 
 private fun io.ktor.server.routing.RoutingContext.pluginId() = call.parameters["id"].orEmpty()
+
+/** Answers a registry call, turning a [RegistryFailure] into its status and a reason the owner or reader can act on. */
+private suspend inline fun <reified T : Any> io.ktor.server.routing.RoutingContext.registry(
+    status: HttpStatusCode = HttpStatusCode.OK, crossinline action: () -> T,
+) {
+    val result = try {
+        withContext(Dispatchers.IO) { action() }
+    } catch (failure: RegistryFailure) {
+        call.privateResponse()
+        call.respond(HttpStatusCode.fromValue(failure.status), PluginProblem(failure.code, failure.message ?: ""))
+        return
+    }
+    call.privateResponse()
+    call.respond(status, result)
+}
+
+/** The signed-in reader's id from their own session; a TV or the owner can't change a reader's plugins. */
+private suspend fun ApplicationCall.signedInReader(ctx: ServerContext): String? {
+    val library = ctx.setup?.active
+    val token = request.cookies[readerCookie]
+    if (library == null || token == null) {
+        error(HttpStatusCode.Unauthorized, "sign_in_required")
+        return null
+    }
+    return library.profile(token).id
+}
 
 private suspend fun io.ktor.server.routing.RoutingContext.admin(action: () -> PluginInfo) {
     val result = try {

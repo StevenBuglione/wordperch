@@ -88,6 +88,9 @@ class PluginHost(
         Files.createDirectories(runtime)
     }
 
+    /** Whether tests may reach plugin upstreams and stand-in registries over loopback http. Never in production. */
+    val allowsLoopbackHttp: Boolean get() = options.allowLoopbackHttp
+
     /** Called after every change to the running set, for example to refresh provider lists. */
     fun onChange(listener: () -> Unit) {
         listeners += listener
