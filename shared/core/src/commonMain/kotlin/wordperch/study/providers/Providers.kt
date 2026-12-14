@@ -86,7 +86,9 @@ data class ReaderConnection(val provider: Provider, val owner: String, val opera
             Provider.CHATGPT -> if (operator) InferencePath.CODEX_PLAN to Permission.CHATGPT_OPERATOR else return false
             else -> return false
         }
-        return serves(requester) && path.permits(request, grant, Distribution.HOUSEHOLD, model, available)
+        // Its harness must carry this grant for this provider (#157): OpenCode never carries a subscription.
+        return serves(requester) && path.harness?.carries(provider, grant) != false &&
+            path.permits(request, grant, Distribution.HOUSEHOLD, model, available)
     }
 
     override fun toString() = "ReaderConnection($provider)"

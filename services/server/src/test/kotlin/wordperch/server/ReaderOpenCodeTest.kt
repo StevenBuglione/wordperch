@@ -105,7 +105,8 @@ class ReaderOpenCodeTest {
         suspend fun offered(): List<String> = rows().map { it["provider"]!!.jsonPrimitive.content }
     }
 
-    private fun household(openCode: Boolean = false, listed: Map<String, String>? = null, check: suspend Household.() -> Unit) = testApplication {
+    private fun household(openCode: Boolean = false, listed: Map<String, String>? = null, logins: Boolean = false,
+                          check: suspend Household.() -> Unit) = testApplication {
         val root = directory.newFolder().toPath()
         IntelligenceFixture(root).use { f ->
             StandInRouter().use { router -> OpenCodeStandIn(router).use { standIn ->
@@ -118,7 +119,14 @@ class ReaderOpenCodeTest {
                     wordperch.server.providers.OpenCodeProvider(keys, { standIn.containers }, seconds = 20, forReader = forReader) }
                 if (listed != null) {
                     // As Main does when the environment lists OpenRouter: that route decides, Admin only shows it.
-                    val routes = AccountRoutes.fromEnvironment(listed, vault, router.base, readers = AccountRoutes.Readers(f.store, harness!!))
+                    // With [logins], as Main builds the dedicated harnesses: Claude Code and Codex, each behind its Admin switch.
+                    val claude = if (!logins) null else wordperch.server.providers.AgentClaude.unavailable(
+                        wordperch.server.providers.AgentClaude.NO_ENGINE, wordperch.server.providers.AgentRuns())
+                    val codex = if (!logins) null else { v: CredentialVault ->
+                        wordperch.server.providers.CodexProvider({ error("no engine in this test") }, v) }
+                    val routes = AccountRoutes.fromEnvironment(listed, vault, router.base, claude = claude, codex = codex,
+                        operator = { ServerSettings.codexOperator(f.store) }, readers = harness?.let { AccountRoutes.Readers(f.store, it) })
+                    if (logins) routes.signIns.allowed = { ServerSettings.aiAllowed(f.store, it) }
                     setup.envAccounts = routes
                     setup.accounts = routes
                 } else {
@@ -324,6 +332,39 @@ class ReaderOpenCodeTest {
         explain()
         assertEquals(paid, router.sent.last()["model"]!!.jsonPrimitive.content)
     }
+
+    /**
+     * #157: OpenCode is additive. With the dedicated harnesses listed and their Admin switches on, a reader sees Claude
+     * (Claude Code) and ChatGPT (Codex) beside OpenRouter through OpenCode, exactly as they are without OpenRouter;
+     * only OpenRouter's row runs through OpenCode, and Admin still offers both switches.
+     */
+    @Test fun addingOpenCodeHidesNoneOfTheDedicatedSignIns() {
+        val dedicated = mapOf("WORDPERCH_AI_PROVIDERS" to "claude,codex")
+        val withOpenCode = mapOf("WORDPERCH_AI_PROVIDERS" to "claude,codex,openrouter", "WORDPERCH_OPENROUTER_MODEL" to DEFAULT_FREE_MODEL,
+            "WORDPERCH_OPENROUTER_ENDPOINT" to "meta", "WORDPERCH_OPENROUTER_CEILING_USD" to "0.01")
+        fun rows(listed: Map<String, String>, openCode: Boolean): List<JsonObject> {
+            var seen = emptyList<JsonObject>()
+            household(openCode = openCode, listed = listed, logins = true) {
+                val principal = setup.active!!.readerId(f.reader)
+                assertTrue(ServerSettings.write(f.store, wordperch.server.admin.ServerSettingsChange(claudeReaders = true, codexOperator = true), principal))
+                val admin = obj(send("GET", "/api/v2/admin/settings", owner))
+                assertEquals(true to true, admin["claudeOffered"]!!.jsonPrimitive.boolean to admin["codexOffered"]!!.jsonPrimitive.boolean)
+                seen = rows()
+            }
+            return seen
+        }
+        fun JsonObject.id() = this["provider"]!!.jsonPrimitive.content
+        fun JsonObject.harness() = (this["harness"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull()
+        val before = rows(dedicated, openCode = false)
+        val after = rows(withOpenCode, openCode = true)
+        assertEquals(listOf("claude", "codex"), before.map { it.id() })
+        assertEquals(listOf("claude", "codex", "openrouter"), after.map { it.id() })
+        // The dedicated sign-ins are unchanged, and only OpenRouter runs through OpenCode.
+        assertEquals(before, after.filter { it.id() != "openrouter" })
+        assertEquals(listOf(null, null, "opencode"), after.map { it.harness() })
+    }
+
+    private fun kotlinx.serialization.json.JsonPrimitive.contentOrNull() = if (this is kotlinx.serialization.json.JsonNull) null else content
 
     @Test fun anAcceptanceOfOlderWordingIsAskedAgain() = household {
         val principal = setup.active!!.readerId(f.reader)

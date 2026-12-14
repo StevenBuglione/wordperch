@@ -130,6 +130,46 @@ class ProviderCapabilitiesTest {
                     setOf(Capability.explain)), "$path $deployment")
     }
 
+    /**
+     * #157: OpenCode carries only a reader's own OpenRouter key, for the six text reading tasks on the household. No
+     * subscription runs through it (decision of December 14, 2026), and no other provider's key until one qualifies.
+     * The dedicated harnesses keep their own paths beside it.
+     */
+    @Test fun openCodeCarriesOnlyAReadersOpenRouterKeyForTextReadingTasks() {
+        assertEquals(listOf(InferencePath.ROUTER_KEY), InferencePath.entries.filter { it.harness == Harness.OPENCODE })
+        val path = InferencePath.ROUTER_KEY
+        val qualified = listOf(IntelligenceTask.EXPLAIN, IntelligenceTask.ASK, IntelligenceTask.QUIZ, IntelligenceTask.RECAP,
+            IntelligenceTask.XRAY, IntelligenceTask.WORD)
+        for (task in IntelligenceTask.entries) {
+            val request = Capability(task)
+            assertEquals(task in qualified, path.permits(request, Permission.READER_KEY, Distribution.HOUSEHOLD, all, setOf(request)), "$task")
+        }
+        for (request in listOf(Capability.explain.copy(input = IMAGE), Capability.explain.copy(output = VOICE),
+                Capability.explain.copy(input = VOICE), Capability.bookmark, Capability.explain.copy(action = ReadingAction.BOOKMARK)))
+            assertFalse(path.permits(request, Permission.READER_KEY, Distribution.HOUSEHOLD, all, setOf(request)), "$request")
+        for (deployment in Distribution.entries - Distribution.HOUSEHOLD)
+            assertFalse(path.permits(Capability.explain, Permission.READER_KEY, deployment, all, setOf(Capability.explain)), "$deployment")
+        for (grant in Permission.entries - Permission.READER_KEY)
+            assertFalse(path.permits(Capability.explain, grant, Distribution.HOUSEHOLD, all, setOf(Capability.explain)), "$grant")
+        for (provider in Provider.entries) for (grant in Permission.entries)
+            assertEquals(provider == Provider.OPENROUTER && grant == Permission.READER_KEY,
+                Harness.OPENCODE.carries(provider, grant), "OpenCode with $provider $grant")
+        // Subscriptions stay in their own harnesses, and Antigravity's carries nothing until it qualifies (#156).
+        assertEquals(Harness.CLAUDE_CODE, InferencePath.CLAUDE.harness)
+        assertEquals(Harness.CODEX, InferencePath.CODEX_PLAN.harness)
+        assertTrue(Harness.CLAUDE_CODE.carries(Provider.CLAUDE, Permission.CLAUDE_SIGN_IN))
+        assertTrue(Harness.CODEX.carries(Provider.CHATGPT, Permission.CHATGPT_OPERATOR))
+        for (provider in Provider.entries) for (grant in Permission.entries) {
+            assertFalse(Harness.ANTIGRAVITY.carries(provider, grant), "Antigravity with $provider $grant")
+            if (provider != Provider.CLAUDE) assertFalse(Harness.CLAUDE_CODE.carries(provider, grant), "Claude Code with $provider")
+            if (provider != Provider.CHATGPT) assertFalse(Harness.CODEX.carries(provider, grant), "Codex with $provider")
+        }
+        // A reader's OpenRouter key still serves only that reader.
+        val key = ReaderConnection(Provider.OPENROUTER, "reader-a")
+        assertTrue(key.permits("reader-a", Capability.explain, all, setOf(Capability.explain)))
+        assertFalse(key.permits("reader-b", Capability.explain, all, setOf(Capability.explain)))
+    }
+
     /** #69: reader A's request never runs on reader B's connection, from any device or role. */
     @Test fun aReadersClaudeConnectionServesOnlyThatReader() {
         val alice = ReaderConnection(Provider.CLAUDE, "reader-a")

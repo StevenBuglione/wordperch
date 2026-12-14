@@ -43,6 +43,26 @@ data class Capability(
 
 val textOnly = Modalities(setOf(Modality.TEXT), setOf(Modality.TEXT))
 
+/**
+ * The unmodified program a household path runs in for a reader (#157). A subscription runs only in its own dedicated,
+ * qualified harness. OpenCode is additive: it carries readers' API keys only, and today only OpenRouter's. Decision of
+ * December 14, 2026: a subscription with no dedicated harness, such as Copilot, is not eligible through OpenCode,
+ * which keeps every route within its provider's terms. It is reopened per provider only if that provider publishes an
+ * approved third-party route.
+ */
+enum class Harness {
+    CLAUDE_CODE, CODEX, ANTIGRAVITY, OPENCODE;
+
+    /** Whether this harness may carry a reader's [permission] for [provider]. Anything unreviewed carries nothing. */
+    fun carries(provider: Provider, permission: Permission): Boolean = when (this) {
+        CLAUDE_CODE -> provider == Provider.CLAUDE && permission == Permission.CLAUDE_SIGN_IN
+        CODEX -> provider == Provider.CHATGPT && (permission == Permission.CHATGPT_OPERATOR || permission == Permission.CODEX_SESSION)
+        // #156: until its route is qualified.
+        ANTIGRAVITY -> false
+        OPENCODE -> provider == Provider.OPENROUTER && permission == Permission.READER_KEY
+    }
+}
+
 /** The route is selected locally. An identity, label or model catalog cannot choose it.
  * These are ceilings. Applications must still authenticate, bind the exact model and
  * revision, check reader consent and re-evaluate before releasing any content. */
@@ -53,6 +73,8 @@ enum class InferencePath(
     val distribution: Distribution,
     private val maximum: Modalities,
     private val qualified: Set<Capability>,
+    /** The harness this path runs in for a reader's own account, or null for a path that runs none (#157). */
+    val harness: Harness? = null,
 ) {
     SERVER("local", "local", Permission.SERVER_GRANT, Distribution.HOUSEHOLD, textOnly,
         setOf(IntelligenceTask.EXPLAIN, IntelligenceTask.ASK, IntelligenceTask.RECAP, IntelligenceTask.QUIZ,
@@ -67,21 +89,22 @@ enum class InferencePath(
      * separate profile per reader, every tool off. One text Explain, only for the reader who signed in.
      * [ReaderConnection] binds the profile. Off unless the operator enables it. */
     CLAUDE("anthropic", "claude-plan", Permission.CLAUDE_SIGN_IN, Distribution.HOUSEHOLD,
-        textOnly, setOf(Capability.explain)),
+        textOnly, setOf(Capability.explain), Harness.CLAUDE_CODE),
     ROUTER("openrouter", "personal-credits", Permission.REVIEWED_KEY, Distribution.FIXTURE,
         Provider.OPENROUTER.maximum, setOf(Capability.explain)),
-    /** #172: the server runs tool-free text tasks on OpenRouter with the reader's own key from their vault (#91),
-     * on the one route the server names: no fallback, rerouting or retry, and a receipt checked against
-     * OpenRouter's own generation record. [ReaderConnection] binds the key to its reader. Personal credits reach the
-     * household only this way. Off until the server registers the provider (#155). */
+    /** #172, #157: tool-free text tasks on OpenRouter with the reader's own key from their vault (#91), run only through
+     * OpenCode in the agent runtime, on the one route the server names: no fallback, rerouting or retry, and a receipt
+     * checked against OpenRouter's own generation record. [ReaderConnection] binds the key to its reader. Personal
+     * credits reach the household only this way. Off until the server registers the provider (#155). */
     ROUTER_KEY("openrouter", "personal-credits", Permission.READER_KEY, Distribution.HOUSEHOLD, textOnly,
         setOf(IntelligenceTask.EXPLAIN, IntelligenceTask.ASK, IntelligenceTask.QUIZ, IntelligenceTask.RECAP,
-            IntelligenceTask.XRAY, IntelligenceTask.WORD).map { Capability(it) }.toSet()),
+            IntelligenceTask.XRAY, IntelligenceTask.WORD).map { Capability(it) }.toSet(), Harness.OPENCODE),
     /** #170: the operator's own ChatGPT plan through OpenAI's unmodified Codex CLI in the agent sandbox, one text
      * Explain at a time. Only the reader who operates the server, and only after the owner's switch: that is the
      * documented case of a user's own headless machine. Any other reader waits for OpenAI's answer. [ReaderConnection]
      * grants it only to the operator. Never Sign in with ChatGPT, App Server or voice. */
-    CODEX_PLAN("openai", "chatgpt-plan", Permission.CHATGPT_OPERATOR, Distribution.HOUSEHOLD, textOnly, setOf(Capability.explain)),
+    CODEX_PLAN("openai", "chatgpt-plan", Permission.CHATGPT_OPERATOR, Distribution.HOUSEHOLD, textOnly, setOf(Capability.explain),
+        Harness.CODEX),
     VOICE_SAMPLE("offline", "none", Permission.OFFLINE_SAMPLE, Distribution.VOICE_PREVIEW,
         Modalities(setOf(Modality.VOICE), setOf(Modality.VOICE), true), setOf(Capability.bookmark)),
     CODEX("codex", "chatgpt-plan", Permission.CODEX_SESSION, Distribution.VOICE_PREVIEW,
