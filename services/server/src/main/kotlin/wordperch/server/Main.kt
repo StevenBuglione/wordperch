@@ -1,5 +1,6 @@
 package wordperch.server
 
+import wordperch.server.auth.enforceReaderPermissions
 import wordperch.server.intelligence.*
 
 import wordperch.server.push.PushOptions
@@ -216,10 +217,14 @@ private fun run(args: Array<String>) {
             ?: externalOrigin.takeIf { it.startsWith("https://") } ?: "mailto:wordperch@localhost",
     )
     require(push.relay == null || push.relaySecret != null) { "Set WORDPERCH_PUSH_RELAY_SECRET, the secret the relay was started with." }
+    // Sign-in with the owner's identity provider, beside the Kavita sign-in. Its callback is on the public origin.
+    val oidc = wordperch.server.auth.OidcSettings.fromEnvironment(
+        env, externalOrigin.ifEmpty { "http://localhost:$localPort" }, config.base, env["WORDPERCH_ALLOW_PRIVATE_HTTP"] == "true",
+    )?.let { wordperch.server.auth.OpenIdConnect(it) }
     try {
         embeddedServer(Netty, host = env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1", port = port) {
             wordperch(store, config, setup, localProvider, registry, plugins, push,
-                demo = previewRoutes(env))
+                demo = previewRoutes(env), oidc = oidc)
         }.start(wait = true)
     } finally {
         setup.active?.close()
@@ -259,6 +264,7 @@ internal fun Application.wordperch(
     plugins: PluginHost? = null,
     push: PushOptions = PushOptions(null, false, "mailto:wordperch@localhost"),
     demo: RuntimeBroker? = null,
+    oidc: wordperch.server.auth.OpenIdConnect? = null,
 ) {
     val pushSender = PushSender(push.subject, push.relay, push.allowPrivate, push.relaySecret)
     // Sweep abandoned work even when its adapter was removed during a restart.
@@ -339,7 +345,7 @@ internal fun Application.wordperch(
             delay(1500)
         }
     }
-    val ctx = ServerContext(store, config, setup, provider, registry, plugins, push, pushSender, demo)
+    val ctx = ServerContext(store, config, setup, provider, registry, plugins, push, pushSender, demo, oidc)
     install(ContentNegotiation) { json() }
     install(RateLimit) {
         register(pairingLimit) {
@@ -349,6 +355,9 @@ internal fun Application.wordperch(
             // The initial install is single-instance and sits behind private ingress.
             // Share a bounded installation bucket and ignore caller-controlled proxy headers.
             rateLimiter(limit = 15, refillPeriod = 60.seconds)
+        }
+        register(oidcSignInLimit) {
+            rateLimiter(limit = 60, refillPeriod = 60.seconds)
         }
     }
     install(StatusPages) {
@@ -370,6 +379,8 @@ internal fun Application.wordperch(
             call.error(HttpStatusCode.ServiceUnavailable, "storage_unavailable")
         }
     }
+    // After StatusPages, so a refusal is written like any other error; before routing, so no route runs first.
+    enforceReaderPermissions(store, config.base)
     routing {
         get("/health/live") { call.respond(Health("ok")) }
         get("/health/ready") {
@@ -383,6 +394,7 @@ internal fun Application.wordperch(
             }
             setupRoutes(ctx)
             sessionRoutes(ctx)
+            wordperch.server.auth.signInRoutes(this, ctx)
             displayRoutes(ctx)
             assistantRoutes(ctx)
             connectorRoutes(ctx)
@@ -437,4 +449,6 @@ internal class ServerContext(
     val push: PushOptions = PushOptions(null, false, "mailto:wordperch@localhost"),
     val pushSender: PushSender = PushSender(push.subject, push.relay, push.allowPrivate, push.relaySecret),
     val demo: RuntimeBroker? = null,
+    /** The owner's identity provider, when one is configured. */
+    val oidc: wordperch.server.auth.OpenIdConnect? = null,
 )

@@ -62,6 +62,7 @@ fun failure(e: Throwable): Load.Failed = when (e) {
         "reader_unavailable" -> Load.Failed("Your server's library isn't connected yet. The owner can connect it in the web app.")
         "book_not_found" -> Load.Failed("This book is no longer in your library.")
         "download_denied" -> Load.Failed("Your library account can't open books for reading. Ask the owner to allow downloads.")
+        "permission_denied" -> Load.Failed("The server's owner hasn't allowed this for your account. Ask them if you need it.")
         "upstream_key_rejected" -> Load.Failed("Your library key changed. Sign in again with the new key.", signedOut = true)
         "upstream_unavailable", "upstream_contract", "upstream_version" -> Load.Failed("Your server can't reach the library right now. Try again in a moment.")
         // A bare status (http_503) means the server itself is down or restarting, not that something is wrong with the book.

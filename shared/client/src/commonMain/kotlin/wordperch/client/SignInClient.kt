@@ -1,0 +1,71 @@
+package wordperch.client
+
+import io.ktor.client.request.get
+import io.ktor.http.HttpMethod
+import io.ktor.http.encodeURLParameter
+import kotlinx.serialization.Serializable
+
+/*
+ * Sign-in with the owner's identity provider, beside the Kavita sign-in, and the permissions the owner sets for
+ * each reader. The provider's sign-in runs in the browser: the app navigates to [oidcStartUrl] and the server
+ * brings the browser back to the reader app with a short result code, never a token.
+ */
+
+@Serializable data class OidcMethod(val name: String)
+@Serializable data class SignInMethods(val kavita: Boolean = true, val oidc: OidcMethod? = null)
+@Serializable data class OidcLink(val linkedAt: Long, val signedInAt: Long? = null)
+@Serializable data class ReaderSignIn(val kavita: Boolean = true, val oidc: OidcMethod? = null, val linked: OidcLink? = null)
+
+/** What the owner lets one reader do. Everything is allowed until the owner narrows it; null libraries means all. */
+@Serializable data class ReaderPermissions(
+    val libraries: List<Int>? = null,
+    val download: Boolean = true,
+    val upload: Boolean = true,
+    val metadata: Boolean = true,
+    val intelligence: Boolean = true,
+)
+@Serializable data class KavitaLibraryChoice(val id: Int, val name: String)
+@Serializable data class ReaderPermissionsPage(
+    val reader: String,
+    val name: String,
+    val permissions: ReaderPermissions = ReaderPermissions(),
+    val libraries: List<KavitaLibraryChoice> = emptyList(),
+    val librariesAvailable: Boolean = true,
+    val oidcLinked: Boolean = false,
+)
+
+/** The sign-in methods this server offers, before anyone signs in. */
+suspend fun WordPerchClient.signInMethods(): SignInMethods = http.get("api/v2/auth/methods").expect()
+
+/** Where the browser goes to sign in with the identity provider, or to link it to the signed-in reader. */
+fun WordPerchClient.oidcStartUrl(link: Boolean = false): String =
+    "$baseUrl/api/v2/auth/oidc/start?intent=" + (if (link) "link" else "sign-in").encodeURLParameter()
+
+/** How the signed-in reader can sign in, and whether their provider account is linked. */
+suspend fun WordPerchClient.readerSignIn(): ReaderSignIn = http.get("api/v2/me/sign-in").expect()
+
+/** Stops the provider account signing this reader in. Sessions already open stay. */
+suspend fun WordPerchClient.unlinkOidc() {
+    change(HttpMethod.Delete, "api/v2/me/sign-in/oidc").expect<Unit>()
+}
+
+suspend fun WordPerchClient.readerPermissions(reader: String): ReaderPermissionsPage =
+    http.get("api/v2/admin/readers/$reader/permissions").expect()
+
+suspend fun WordPerchClient.changeReaderPermissions(reader: String, permissions: ReaderPermissions): ReaderPermissionsPage =
+    change(HttpMethod.Put, "api/v2/admin/readers/$reader/permissions") { json(permissions) }.expect()
+
+/** What a `?signin=` result code the server sent the browser back with means, for the reader. Null for success. */
+fun signInResultMessage(code: String, provider: String): String? = when (code) {
+    "signed_in", "owner_signed_in" -> null
+    "oidc_linked" -> "Your $provider account is linked. You can use it to sign in from now on."
+    "oidc_not_linked" -> "That $provider account isn't linked to a reader here yet. Sign in with Kavita once, then link it in Settings."
+    "oidc_identity_in_use" -> "That $provider account is already linked to another reader."
+    "oidc_role_denied" -> "Your $provider account isn't allowed to use this server. Ask the owner."
+    "oidc_cancelled" -> "Sign-in with $provider was cancelled."
+    "oidc_state_invalid" -> "That sign-in expired or was started elsewhere. Try again."
+    "oidc_reader_inactive" -> "Your reader account is paused. Sign in with Kavita to restore it."
+    "oidc_unavailable", "oidc_issuer_mismatch", "oidc_pkce_unsupported", "oidc_misconfigured" -> "$provider isn't answering as expected. Try again, or tell the owner."
+    "sign_in_required" -> "Sign in first, then link your $provider account."
+    else -> "Sign-in with $provider didn't finish. Try again."
+}

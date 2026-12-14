@@ -8,6 +8,8 @@ import wordperch.server.intelligence.StudyOperations
 import wordperch.server.intelligence.StudyPlan
 import wordperch.server.intelligence.staleStudy
 import wordperch.server.assistant.*
+import wordperch.server.auth.ReaderPermissionStore
+import wordperch.server.auth.ReaderPermissions
 import wordperch.server.content.*
 import wordperch.server.display.*
 import wordperch.server.http.*
@@ -214,7 +216,45 @@ internal class Library(
 
     suspend fun profile(token: String?): ReaderProfile {
         val grant = grant(token)
-        return ReaderProfile(grant.id, grant.name, "reader")
+        val permissions = withContext(Dispatchers.IO) { store.dataSource.connection.use { ReaderPermissionStore.read(it, grant.id) } }
+        return ReaderProfile(grant.id, grant.name, "reader", permissions)
+    }
+
+    /** A new session for a reader whose identity-provider account is linked to them. */
+    suspend fun signInLinked(principal: String): String = withContext(Dispatchers.IO) {
+        store.transaction { db ->
+            requireActiveSource(db)
+            val active = db.prepareStatement("SELECT 1 FROM library_reader WHERE id=? AND connection_id=? AND active=1").use {
+                it.setString(1, principal)
+                it.setString(2, connection)
+                it.executeQuery().use { rows -> rows.next() }
+            }
+            if (!active) throw ReaderFailure("oidc_reader_inactive")
+            val now = clock.instant().epochSecond
+            db.prepareStatement("DELETE FROM reader_session WHERE expiry<=?").use {
+                it.setLong(1, now)
+                it.executeUpdate()
+            }
+            val token = secretToken()
+            db.prepareStatement("INSERT INTO reader_session VALUES(?,?,?)").use {
+                it.setBytes(1, verifier(token))
+                it.setString(2, principal)
+                it.setLong(3, now + Store.READER_SESSION_SECONDS)
+                it.executeUpdate()
+            }
+            token
+        }
+    }
+
+    /** The reader a session belongs to, for linking an identity-provider account; null when signed out. */
+    suspend fun principalOf(token: String?): String? = try { grant(token).id } catch (_: ReaderFailure) { null }
+
+    /** For the owner's permission page: every library the reader's Kavita account lists, before WordPerch narrows it. */
+    suspend fun kavitaLibrariesOf(principal: String): List<KavitaLibrary> {
+        val grant = grantForSchedule(principal)
+        val key = cipher.decrypt(grant.encryptedKey, scope(grant.id, grant.upstreamId)).decodeToString()
+        if (kavita.account(key).id != grant.upstreamId) throw ReaderFailure("upstream_identity_changed")
+        return kavita.libraries(key).sortedBy { it.name.lowercase() }
     }
 
     suspend fun readerCapabilities(token: String?): ReaderCapabilities {
@@ -3462,10 +3502,13 @@ internal class Library(
                     }
                 }
             }
-            val libraries = kavita.libraries(key).associate { it.id to it.name }
+            // The owner can narrow what the Kavita account allows: fewer libraries, or no downloads.
+            val permissions = withContext(Dispatchers.IO) { store.dataSource.connection.use { ReaderPermissionStore.read(it, grant.id) } }
+            val libraries = permissions.narrow(kavita.libraries(key).associate { it.id to it.name })
+            val allowed = if (permissions.download) account else account.copy(downloadAllowed = false)
             // Every signed-in request keeps the reader's catalog fresh; the sync itself runs in the background.
             if (libraries.isNotEmpty()) catalog.refresh(grant.id, key, libraries.keys, (account.ageRestriction?.ageRating ?: 0) > 0)
-            return action(key, libraries, account)
+            return action(key, libraries, allowed)
         } catch (reason: KavitaFailure) {
             if (reason.reason == "upstream_key_rejected") withContext(Dispatchers.IO) {
                 store.transaction { db ->
@@ -3602,7 +3645,11 @@ internal class Library(
     }
 }
 
-@Serializable internal data class ReaderProfile(val id: String, val name: String, val role: String)
+@Serializable internal data class ReaderProfile(
+    val id: String, val name: String, val role: String,
+    /** What the owner lets this reader do, so the client can leave out what would be refused. */
+    val permissions: ReaderPermissions = ReaderPermissions.ALL,
+)
 @Serializable internal data class ReaderCapabilities(val canBrowse: Boolean, val canRead: Boolean, val reason: String?)
 @Serializable internal data class ShelfBook(
     val id: String, val title: String, val library: String, val author: String? = null, val progressPercent: Int = 0,

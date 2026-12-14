@@ -68,6 +68,8 @@ internal const val displayCookie = "wordperch-display"
 internal val pairingLimit = RateLimitName("display-pairing")
 internal val displayCodeFormat = Regex("[23456789BCDFGHJKMNPQRSTVWXYZ]{8}")
 internal val readerSignInLimit = RateLimitName("reader-sign-in")
+/** Identity-provider sign-in: each sign-in is two requests, and its state is a 256-bit random value. */
+internal val oidcSignInLimit = RateLimitName("oidc-sign-in")
 
 internal fun ApplicationCall.privateResponse() {
     response.header(HttpHeaders.CacheControl, "no-store")

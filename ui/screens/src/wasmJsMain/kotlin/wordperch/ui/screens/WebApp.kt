@@ -252,6 +252,7 @@ fun startWordPerchWeb(mount: (@Composable () -> Unit) -> Unit) {
     installAdminHooks()
     val model = AppModel(platform, MainScope())
     inviteFromUrl()?.takeIf { it.isNotBlank() }?.let { model.pendingInvite = it }
+    signInResultFromUrl()?.takeIf { it.matches(Regex("[a-z_]{1,40}")) }?.let { model.signInResult = it }
     val router = WebRouter(model, web.server)
     router.start()
     installKeyScrolling({ model.route is Route.Reader }) { button ->
@@ -361,6 +362,13 @@ private fun inviteFromUrl(): String? = js("""(() => {
     const code = new URLSearchParams(location.search).get('invite') || new URLSearchParams(location.hash.split('?')[1] || '').get('invite');
     if (code) history.replaceState(history.state, '', location.pathname + '#/');
     return code;
+})()""")
+
+/** The result of an identity-provider sign-in, from `?signin=`; taken out of the address once read. */
+private fun signInResultFromUrl(): String? = js("""(() => {
+    const result = new URLSearchParams(location.search).get('signin');
+    if (result) history.replaceState(history.state, '', location.pathname + location.hash);
+    return result;
 })()""")
 
 private fun onFindKey(find: () -> Boolean): Unit = js(

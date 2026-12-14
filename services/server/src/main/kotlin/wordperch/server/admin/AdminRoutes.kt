@@ -40,7 +40,11 @@ import java.time.Instant
 )
 
 @Serializable internal data class AdminDevice(val id: String, val name: String, val expiresAt: Long)
-@Serializable internal data class AdminReader(val id: String, val name: String, val active: Boolean, val signedIn: Boolean, val devices: List<AdminDevice>)
+@Serializable internal data class AdminReader(
+    val id: String, val name: String, val active: Boolean, val signedIn: Boolean, val devices: List<AdminDevice>,
+    /** The reader linked an identity-provider account and can sign in with it. */
+    val oidcLinked: Boolean = false,
+)
 @Serializable internal data class AdminReaders(val readers: List<AdminReader>)
 
 internal val serverVersion: String =
@@ -117,7 +121,8 @@ internal fun Route.adminRoutes(ctx: ServerContext) {
                 }.groupBy({ it.first }, { it.second })
                 db.prepareStatement("""
                     SELECT r.id,r.name,r.active,
-                      EXISTS(SELECT 1 FROM reader_session s WHERE s.reader_id=r.id AND s.expiry>?)
+                      EXISTS(SELECT 1 FROM reader_session s WHERE s.reader_id=r.id AND s.expiry>?),
+                      EXISTS(SELECT 1 FROM reader_oidc_identity o WHERE o.principal_id=r.id)
                     FROM library_reader r WHERE r.connection_id=? ORDER BY r.active DESC, lower(r.name)
                 """).use { q ->
                     q.setLong(1, now)
@@ -126,7 +131,7 @@ internal fun Route.adminRoutes(ctx: ServerContext) {
                         buildList {
                             while (rows.next()) {
                                 val id = rows.getString(1)
-                                add(AdminReader(id, rows.getString(2), rows.getInt(3) == 1, rows.getInt(4) == 1, devices[id].orEmpty()))
+                                add(AdminReader(id, rows.getString(2), rows.getInt(3) == 1, rows.getInt(4) == 1, devices[id].orEmpty(), rows.getInt(5) == 1))
                             }
                         }
                     }

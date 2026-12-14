@@ -37,7 +37,11 @@ import kotlinx.serialization.Serializable
 )
 
 @Serializable data class AdminDevice(val id: String, val name: String, val expiresAt: Long)
-@Serializable data class AdminReader(val id: String, val name: String, val active: Boolean, val signedIn: Boolean, val devices: List<AdminDevice> = emptyList())
+@Serializable data class AdminReader(
+    val id: String, val name: String, val active: Boolean, val signedIn: Boolean, val devices: List<AdminDevice> = emptyList(),
+    /** The reader can sign in with the owner's identity provider. */
+    val oidcLinked: Boolean = false,
+)
 @Serializable data class AdminReaders(val readers: List<AdminReader>)
 
 @Serializable data class LibraryConfiguration(val origin: String, val authKey: String)

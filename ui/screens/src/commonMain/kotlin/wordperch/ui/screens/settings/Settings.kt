@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -72,6 +73,11 @@ import wordperch.client.ApiException
 import wordperch.client.DisplayDevice
 import wordperch.client.FeedbackInput
 import wordperch.client.PairingCandidate
+import wordperch.client.ReaderSignIn
+import wordperch.client.oidcStartUrl
+import wordperch.client.readerSignIn
+import wordperch.client.signInResultMessage
+import wordperch.client.unlinkOidc
 import wordperch.client.ReaderData
 import wordperch.client.ShelfBook
 import wordperch.client.WordPerchClient
@@ -577,6 +583,7 @@ fun SettingsScreen(model: AppModel) {
                     ui.beforeLeaving(model, Departure.SIGN_OUT) { model.signOut() }
                 }, "Signed in with your Kavita account.")
             }
+            if (model.platform.canBrowserSignIn) ProviderSignIn(model, client)
             Group("Remove profile", "Deletion removes your WordPerch notes and reading history across devices. Your Kavita account and books stay.") {
                 Option("Delete my profile", Trailing.Next { deleteProfile(model, client, ui) }, "Review what will be deleted.", danger = true)
             }
@@ -1309,6 +1316,37 @@ internal fun importSummary(r: wordperch.client.ImportReport): String {
     if (r.unplaced.isNotEmpty()) lines += n(r.unplaced.size, "note's passage isn't", "notes' passages aren't") + " in the book as it is now."
     if (r.missingBooks.isNotEmpty()) lines += n(r.missingBooks.size, "book isn't", "books aren't") + " in your library here: " + r.missingBooks.take(3).joinToString(", ") + "."
     return lines.joinToString(" ")
+}
+
+/**
+ * Linking the owner's identity provider to this reader, so it signs them in beside Kavita. Shown only when the
+ * server offers one. Linking runs in the browser and comes back here; unlinking leaves open sessions alone.
+ */
+@Composable
+private fun ProviderSignIn(model: AppModel, client: WordPerchClient?) {
+    var refresh by remember { mutableStateOf(0) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val state by produceState<ReaderSignIn?>(null, client, refresh) { value = runCatching { client?.readerSignIn() }.getOrNull() }
+    val current = state ?: return
+    val provider = current.oidc?.name ?: return
+    // Back from linking: the result shows here, once.
+    LaunchedEffect(model.signInResult) {
+        val result = model.signInResult ?: return@LaunchedEffect
+        problem = signInResultMessage(result, provider)
+        model.signInResult = null
+        refresh++
+    }
+    Group("Sign-in", problem ?: "Use your $provider account to sign in to WordPerch on this server. Kavita sign-in keeps working.") {
+        if (current.linked == null) Option("Sign in with $provider", Trailing.Action("Link") {
+            client?.let { model.platform.navigate(it.oidcStartUrl(link = true)) }
+        }, "Not linked yet. You'll confirm it on $provider's own page.")
+        else Option("Sign in with $provider", Trailing.Action("Unlink") {
+            scope.launch {
+                problem = try { client?.unlinkOidc(); refresh++; null } catch (e: Throwable) { failure(e).message }
+            }
+        }, "Linked. Unlinking keeps you signed in here.")
+    }
 }
 
 private fun deleteProfile(model: AppModel, client: WordPerchClient?, ui: SettingsUi) {

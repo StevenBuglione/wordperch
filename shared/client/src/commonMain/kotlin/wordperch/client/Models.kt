@@ -5,7 +5,11 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
 @Serializable data class SetupStatus(val state: String)
-@Serializable data class ReaderProfile(val id: String, val name: String, val role: String)
+@Serializable data class ReaderProfile(
+    val id: String, val name: String, val role: String,
+    /** What the owner lets this reader do; the app leaves out what the server would refuse. */
+    val permissions: ReaderPermissions = ReaderPermissions(),
+)
 @Serializable data class ShelfBook(
     val id: String, val title: String, val library: String, val author: String? = null, val progressPercent: Int = 0,
     /** The Kavita series the book is part of, when it holds several books, and the book's number in it. */

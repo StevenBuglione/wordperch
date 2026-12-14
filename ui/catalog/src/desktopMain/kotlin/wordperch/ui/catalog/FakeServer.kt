@@ -99,6 +99,8 @@ class FakeServer(
     proposalFixture: String? = null,
     /** "hold" never answers the Inbox, "empty" has no news, "down" fails it until [inboxDown] is cleared. */
     private val inboxFixture: String? = null,
+    /** An "oidc-…" scene: the server offers sign-in with a household identity provider, and the owner's reader permissions. */
+    private val oidcFixture: Boolean = false,
 ) {
     /** While true, the "down" Inbox fixture answers like a server that cannot be reached. */
     @Volatile var inboxDown = inboxFixture == "down"
@@ -315,6 +317,15 @@ class FakeServer(
                 }
             }
             path.endsWith("/setup/status") -> ok("""{"state":"owner_exists"}""")
+            path.endsWith("/auth/methods") -> ok(if (oidcFixture) """{"kavita":true,"oidc":{"name":"Household ID"}}""" else """{"kavita":true}""")
+            oidcFixture && path.endsWith("/me/sign-in") -> ok("""{"kavita":true,"oidc":{"name":"Household ID"},"linked":null}""")
+            oidcFixture && path.endsWith("/admin/overview") -> ok("""{"version":"dev","uptimeSeconds":86400,"kavitaOrigin":"http://kavita:5000","books":${fixture.books.size},"readers":2,"devices":1}""")
+            oidcFixture && path.endsWith("/admin/readers") -> ok("""{"readers":[
+                {"id":"7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11","name":"${fixture.reader}","active":true,"signedIn":true,"devices":[{"id":"d1","name":"Living room TV","expiresAt":2000000000}],"oidcLinked":true},
+                {"id":"3b8e2a10-5c4d-4e6f-8a9b-0c1d2e3f4a5b","name":"Sam","active":true,"signedIn":false,"devices":[],"oidcLinked":false}]}""")
+            oidcFixture && path.endsWith("/permissions") -> ok("""{"reader":"7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11","name":"${fixture.reader}",
+                "permissions":{"libraries":[1],"download":true,"upload":false,"metadata":true,"intelligence":false},
+                "libraries":[{"id":2,"name":"Family shelf"},{"id":1,"name":"Fiction"}],"librariesAvailable":true,"oidcLinked":true}""")
             !signedIn && (path.endsWith("/me") || path.endsWith("/api/v2/display")) ->
                 respond("""{"code":"sign_in_required"}""", HttpStatusCode.Unauthorized, type)
             path.endsWith("/me") -> ok("""{"id":"7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11","name":"${fixture.reader}","role":"reader"}""")

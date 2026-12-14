@@ -69,6 +69,13 @@ interface Platform {
     val noteProposer: wordperch.ui.screens.notebook.NoteProposer? get() = null
     val canExport: Boolean get() = true
     fun openUrl(url: String)
+    /**
+     * Whether this app can sign in with the owner's identity provider: the sign-in has to run in the same browser
+     * that keeps the session, so only the web reader offers it for now.
+     */
+    val canBrowserSignIn: Boolean get() = false
+    /** Leaves the app for [url] in this same window, for a sign-in that comes back to the reader app. */
+    fun navigate(url: String) = openUrl(url)
     /** Hands words to the system's share sheet: SHARED, COPIED where only the clipboard is there, or NONE (a TV). */
     fun share(text: String): Shared = Shared.NONE
     /** Whether [shareImage] can hand a picture to the system's share sheet here. */
@@ -799,6 +806,9 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
 
     /** An invitation code the owner's link carried (`?invite=`), filled into sign-in. */
     var pendingInvite by mutableStateOf<String?>(null)
+
+    /** The result code the server sent the browser back with after an identity-provider sign-in (`?signin=`). */
+    var signInResult by mutableStateOf<String?>(null)
 
     /** What Ctrl+F (Cmd+F) does on the screen showing: in a book, search in it. Null where it does nothing. */
     var onFind: (() -> Unit)? = null

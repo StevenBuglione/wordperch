@@ -40,6 +40,25 @@ docker compose -f compose.yaml -f deploy/compose.kavita-ca.yaml up -d --build
 
 The mounted trust bundle applies to WordPerch's Kavita client and replaces that client's default roots. The browser's inbound WordPerch HTTPS trust is separate. A native JVM installation can set `WORDPERCH_KAVITA_CA_FILE` directly. After replacing a CA bundle, recreate the service so it reloads the trust configuration. [Ktor TLS configuration](https://ktor.io/docs/client-ssl.html)
 
+## Sign-in with your identity provider
+
+Readers can also sign in with a household identity provider that speaks OpenID Connect, such as Authentik, Keycloak or Authelia. Kavita sign-in stays available. Register WordPerch as a client at the provider with the redirect URI `<WORDPERCH_PUBLIC_ORIGIN><WORDPERCH_BASE_PATH>/api/v2/auth/oidc/callback`, then set:
+
+| Variable | Meaning |
+| --- | --- |
+| `WORDPERCH_OIDC_ISSUER` | The provider's issuer URL, exactly as its discovery document names it. HTTPS, or HTTP on a private network with `WORDPERCH_ALLOW_PRIVATE_HTTP=true`. |
+| `WORDPERCH_OIDC_CLIENT_ID` | The client ID from the provider. |
+| `WORDPERCH_OIDC_CLIENT_SECRET_FILE` | Optional. A file holding the client secret, for a confidential client. Leave it out for a public client: PKCE protects the code either way. |
+| `WORDPERCH_OIDC_NAME` | What the sign-in button calls the provider, such as `Authentik`. |
+| `WORDPERCH_OIDC_SCOPES` | Optional extra scopes, comma-separated, such as `profile,groups`. `openid` is always asked for. |
+| `WORDPERCH_OIDC_ROLE_CLAIM` | The claim holding group or role names. Defaults to `groups`. A dotted path such as `realm_access.roles` reaches a nested claim. |
+| `WORDPERCH_OIDC_READER_ROLES` | Optional, comma-separated. Only accounts with one of these values may sign in as a reader. Empty allows any linked account. |
+| `WORDPERCH_OIDC_ADMIN_ROLES` | Optional, comma-separated. Accounts with one of these values also get an owner session. Empty gives the provider no admin rights. |
+
+A reader first signs in with Kavita, then links their provider account in **Settings → Account**. From then on either sign-in works. A provider account links to one reader only, and an unlinked account signs no reader in. The owner's claim code is still needed to establish the first owner. Recreate WordPerch after changing these values.
+
+The owner can narrow what each reader may do in **Admin → Readers**: which of their Kavita libraries they see, and whether they can download books, upload archives and metadata, edit metadata and use Intelligence. Everything is allowed until the owner changes it. These limits add to the Kavita account's own permissions and are enforced by the server for the reader's devices and paired TVs.
+
 ## Private proxy and Tailscale
 
 A reverse proxy needs to preserve the configured base path and provide trusted HTTPS. Set `WORDPERCH_PUBLIC_ORIGIN` to the browser's exact HTTPS origin without a path. Optionally set `WORDPERCH_BASE_PATH=/wordperch` and forward that path to WordPerch unchanged. Recreate WordPerch after changing either value.

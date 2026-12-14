@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +58,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import wordperch.client.AdminOverview
 import wordperch.client.AdminPlugin
+import wordperch.client.AdminReader
+import wordperch.client.ReaderPermissions
+import wordperch.client.changeReaderPermissions
+import wordperch.client.readerPermissions
 import wordperch.client.ApiException
 import wordperch.client.FeedbackItem
 import wordperch.client.LocalProviderGrant
@@ -190,6 +195,8 @@ fun AdminScreen(model: AppModel, route: Route.Admin) {
 /** What the open page shares with the side bar: the overview and the invite panel. */
 private class AdminUi {
     var inviting by mutableStateOf(false)
+    /** The reader whose permissions are open in the side panel. */
+    var permissionsFor by mutableStateOf<AdminReader?>(null)
 }
 
 @Composable
@@ -200,7 +207,11 @@ private fun AdminShell(model: AppModel, page: String, state: ServerState) {
     val ui = remember { AdminUi() }
     val narrow = wp.isPhone
     DisposableEffect(ui) {
-        model.backStep = { if (ui.inviting) { ui.inviting = false; true } else false }
+        model.backStep = {
+            if (ui.inviting) { ui.inviting = false; true }
+            else if (ui.permissionsFor != null) { ui.permissionsFor = null; true }
+            else false
+        }
         onDispose { model.backStep = null }
     }
     val name = state.ownerName ?: (model.session as? Session.Reader)?.profile?.name ?: "Owner"
@@ -220,6 +231,7 @@ private fun AdminShell(model: AppModel, page: String, state: ServerState) {
             }
         }
         if (ui.inviting) InvitePanel(model, ui) { ui.inviting = false }
+        ui.permissionsFor?.let { reader -> key(reader.id) { PermissionsPanel(model, reader) { ui.permissionsFor = null } } }
     }
 }
 
@@ -713,14 +725,15 @@ private fun ReadersPage(model: AppModel, ui: AdminUi) {
     }
     if (list == null) { Pending(readers.problem, readers.reload); return }
     SectionLabel("Readers")
-    if (!wp.isPhone && list.isNotEmpty()) TableHead("Reader" to 2f, "Status" to 1.4f, "TVs" to 1f)
+    if (!wp.isPhone && list.isNotEmpty()) TableHead("Reader" to 2f, "Status" to 1.4f, "Sign-in" to 1.2f, "TVs" to .6f, "" to 1.1f)
     if (list.isEmpty()) TableRow { WpText("No readers yet. Invite someone, or sign in to read yourself.", 15f, c.text3) }
     list.forEach { reader ->
         if (wp.isPhone) TableRow {
             Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 WpText(reader.name, 17f, c.text1, weight = FontWeight.SemiBold)
                 val status = if (!reader.active) "Removed" else if (reader.signedIn) "Signed in" else "Signed out"
-                WpText("$status  ·  ${plural(reader.devices.size, "paired TV", "paired TVs")}", 14f, c.text2)
+                WpText("$status  ·  ${signInWith(reader)}  ·  ${plural(reader.devices.size, "paired TV", "paired TVs")}", 14f, c.text2)
+                WpButton("Permissions", { ui.permissionsFor = reader }, Modifier.padding(top = 6.dp), kind = ButtonKind.SECONDARY, compact = true)
             }
         } else TableRow {
             WpText(reader.name, 15f, c.text1, Modifier.weight(2f), weight = FontWeight.SemiBold, maxLines = 1)
@@ -728,7 +741,11 @@ private fun ReadersPage(model: AppModel, ui: AdminUi) {
                 Dot(if (!reader.active) c.text4 else if (reader.signedIn) c.text1 else c.text4)
                 WpText(if (!reader.active) "Removed" else if (reader.signedIn) "Signed in" else "Signed out", 15f, c.text2)
             }
-            WpText("${reader.devices.size}", 15f, c.text2, Modifier.weight(1f))
+            WpText(signInWith(reader), 15f, c.text2, Modifier.weight(1.2f), maxLines = 1)
+            WpText("${reader.devices.size}", 15f, c.text2, Modifier.weight(.6f))
+            Box(Modifier.weight(1.1f), contentAlignment = Alignment.CenterEnd) {
+                WpButton("Permissions", { ui.permissionsFor = reader }, kind = ButtonKind.SECONDARY, compact = true)
+            }
         }
     }
     SectionLabel("Paired TVs", Modifier.padding(top = 44.dp))
@@ -750,6 +767,105 @@ private fun ReadersPage(model: AppModel, ui: AdminUi) {
         }
     }
     WpText("Each reader can unpair their own TVs from Settings, under Devices.", 13f, c.text3, Modifier.padding(top = 14.dp))
+}
+
+private fun signInWith(reader: AdminReader) = if (reader.oidcLinked) "Kavita or ID" else "Kavita"
+
+/**
+ * One reader's permissions, in the side panel: which of their Kavita libraries they see and what they may do.
+ * Everything starts allowed; these only narrow what the Kavita account already allows. The server applies a
+ * change from the reader's next request, on every device and paired TV.
+ */
+@Composable
+private fun BoxScope.PermissionsPanel(model: AppModel, reader: AdminReader, close: () -> Unit) {
+    val c = wp.colors
+    val client = model.client ?: return
+    val phone = wp.isPhone
+    val page = rememberLive(client) { client.readerPermissions(reader.id) }
+    var draft by remember { mutableStateOf<ReaderPermissions?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val loaded = page.value
+    LaunchedEffect(loaded) { if (loaded != null && draft == null) draft = loaded.permissions }
+    Box(Modifier.fillMaxSize().background(c.scrim).wpTap(rememberInteraction(), close))
+    Column(
+        Modifier.align(if (phone) Alignment.BottomCenter else Alignment.CenterEnd).then(if (phone) Modifier.fillMaxWidth().fillMaxHeight(.9f) else Modifier.width(512.dp).fillMaxHeight())
+            .padding(if (phone) 0.dp else 16.dp).clip(RoundedCornerShape(24.dp)).background(c.raised).padding(28.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                WpText("Permissions", 22f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+                WpText(reader.name, 15f, c.text2, maxLines = 1)
+            }
+            val i = rememberInteraction()
+            Box(Modifier.size(32.dp).clip(CircleShape).semantics { contentDescription = "Close" }.wpTap(i, close).background(c.control),
+                contentAlignment = Alignment.Center) { WpIconView(WpIcons.x, 16f, c.text1) }
+        }
+        val current = draft
+        if (loaded == null || current == null) {
+            Pending(page.problem, page.reload)
+            return@Column
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SectionLabel("Libraries")
+            PermissionRow("All their libraries", "Every library their Kavita account can see, including new ones.", current.libraries == null) { all ->
+                draft = current.copy(libraries = if (all) null else loaded.libraries.map { it.id })
+            }
+            val chosen = current.libraries
+            if (chosen != null) loaded.libraries.forEach { library ->
+                PermissionRow(library.name, null, library.id in chosen) { on ->
+                    draft = current.copy(libraries = if (on) chosen + library.id else chosen - library.id)
+                }
+            }
+            if (!loaded.librariesAvailable) WpText("Kavita didn't list ${reader.name}'s libraries just now. The saved choice still applies.",
+                13f, c.text3, Modifier.padding(top = 4.dp), lineHeight = 18f / 13f)
+            SectionLabel("Allowed", Modifier.padding(top = 22.dp))
+            PermissionRow("Download books", "Open books to read, keep them offline and export them.", current.download) { draft = current.copy(download = it) }
+            PermissionRow("Upload files", "Import reading archives and metadata files.", current.upload) { draft = current.copy(upload = it) }
+            PermissionRow("Edit metadata", "Change book details and run metadata jobs.", current.metadata) { draft = current.copy(metadata = it) }
+            PermissionRow("Intelligence", "Ask, study, recaps and the other AI features.", current.intelligence) { draft = current.copy(intelligence = it) }
+            WpText("These add to what ${reader.name}'s Kavita account allows. Reading data stays their own either way.",
+                13f, c.text3, Modifier.padding(top = 14.dp), lineHeight = 18f / 13f)
+        }
+        ProblemLine(problem)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+            WpButton("Cancel", close, kind = ButtonKind.SECONDARY)
+            WpButton(if (busy) "Saving…" else "Save", {
+                if (!busy) scope.launch {
+                    busy = true
+                    problem = try {
+                        client.changeReaderPermissions(reader.id, current)
+                        close()
+                        null
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        if (e is ApiException && e.status == 403) "Sign in as the owner again to change permissions." else failure(e).message
+                    }
+                    busy = false
+                }
+            }, enabled = !busy && current != loaded.permissions)
+        }
+    }
+}
+
+@Composable
+private fun PermissionRow(label: String, description: String?, on: Boolean, set: (Boolean) -> Unit) {
+    val c = wp.colors
+    val i = rememberInteraction()
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).wpTap(i, { set(!on) }, role = Role.Switch)
+            .semantics { stateDescription = if (on) "On" else "Off" }.padding(horizontal = 4.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            WpText(label, 16f, c.text1, weight = FontWeight.Medium, maxLines = 1)
+            description?.let { WpText(it, 13f, c.text3, lineHeight = 18f / 13f) }
+        }
+        WpSwitch(on)
+    }
 }
 
 /** The invite panel, at the right over the page as the prototype draws it. */

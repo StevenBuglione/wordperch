@@ -60,6 +60,10 @@ import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import wordperch.client.ApiException
 import wordperch.client.PairingCode
+import wordperch.client.SignInMethods
+import wordperch.client.oidcStartUrl
+import wordperch.client.signInMethods
+import wordperch.client.signInResultMessage
 import wordperch.ui.kit.ButtonKind
 import wordperch.ui.kit.WpButton
 import wordperch.ui.kit.WpField
@@ -194,9 +198,20 @@ fun SignInScreen(model: AppModel) {
     val invitation = rememberTextFieldState(model.pendingInvite.orEmpty())
     var withInvite by remember { mutableStateOf(model.pendingInvite != null) }
     var withKey by remember { mutableStateOf(false) }
-    var problem by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    // The owner's identity provider, when the server offers one and this app can run its sign-in.
+    val methods by produceState<SignInMethods?>(null, model.client) {
+        value = if (model.platform.canBrowserSignIn) runCatching { model.client?.signInMethods() }.getOrNull() else null
+    }
+    val provider = methods?.oidc?.name
+    // Back from the provider: say what happened, once.
+    var problem by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(model.signInResult, provider) {
+        val result = model.signInResult ?: return@LaunchedEffect
+        problem = signInResultMessage(result, provider ?: "your identity provider")
+        if (provider != null || !model.platform.canBrowserSignIn) model.signInResult = null
+    }
     val ready = if (withKey) key.text.isNotBlank() else username.text.isNotBlank() && password.text.isNotEmpty()
     val go = {
         val client = model.client
@@ -304,6 +319,11 @@ fun SignInScreen(model: AppModel) {
                         WpText(it, 14f, c.error, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 20f / 14f)
                     }
                     WpButton(if (busy) "Signing in…" else "Sign in", { go() }, Modifier.fillMaxWidth(), enabled = !busy && ready, lifted = true)
+                    if (provider != null) {
+                        OrDivider()
+                        WpButton("Continue with $provider", { model.client?.let { model.platform.navigate(it.oidcStartUrl()) } },
+                            Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = WpIcons.shieldCheck, enabled = !busy)
+                    }
                     val other = if (withKey) "Use your username and password" else "Use an API key instead"
                     val switch = { withKey = !withKey; problem = null }
                     if (phone) WpButton(other, switch, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = if (withKey) WpIcons.user else WpIcons.lock)
@@ -312,6 +332,17 @@ fun SignInScreen(model: AppModel) {
                 }
             }
         }
+    }
+}
+
+/** A quiet rule with "or" in it, between the Kavita form and the identity provider's button. */
+@Composable
+private fun OrDivider() {
+    val c = wp.colors
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).height(1.dp).background(c.hairline))
+        WpText("or", 13f, c.text3)
+        Box(Modifier.weight(1f).height(1.dp).background(c.hairline))
     }
 }
 

@@ -1,0 +1,294 @@
+package wordperch.server.auth
+
+import io.ktor.http.Cookie
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.call
+import io.ktor.server.plugins.ratelimit.rateLimit
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondRedirect
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.delete
+import io.ktor.server.routing.get
+import io.ktor.server.routing.put
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import wordperch.server.ServerContext
+import wordperch.server.admin.owner
+import wordperch.server.http.claimFormat
+import wordperch.server.http.cookieName
+import wordperch.server.http.error
+import wordperch.server.http.privateResponse
+import wordperch.server.http.readerCookie
+import wordperch.server.http.oidcSignInLimit
+import wordperch.server.http.sourceOwner
+import wordperch.server.http.sourceRequest
+import wordperch.server.http.trustedMutation
+import wordperch.server.http.uuidFormat
+import wordperch.server.install.Store
+import wordperch.server.install.verifier
+import wordperch.server.library.KavitaFailure
+import wordperch.server.library.KavitaLibrary
+import wordperch.server.library.ReaderFailure
+import wordperch.server.library.activeSource
+import java.security.MessageDigest
+import java.time.Instant
+
+/** The sign-in methods the sign-in screen offers. */
+@Serializable internal data class SignInMethods(val kavita: Boolean = true, val oidc: OidcMethod? = null)
+@Serializable internal data class OidcMethod(val name: String)
+
+/** How the signed-in reader can sign in: Kavita always, and the identity provider once linked. */
+@Serializable internal data class ReaderSignIn(val kavita: Boolean = true, val oidc: OidcMethod? = null, val linked: OidcLink? = null)
+@Serializable internal data class OidcLink(val linkedAt: Long, val signedInAt: Long? = null)
+
+/** The owner's view of one reader's permissions, with the libraries their Kavita account lists to choose from. */
+@Serializable internal data class ReaderPermissionsPage(
+    val reader: String,
+    val name: String,
+    val permissions: ReaderPermissions,
+    val libraries: List<KavitaLibrary>,
+    /** False when Kavita could not list the reader's libraries just now; the saved choice still applies. */
+    val librariesAvailable: Boolean = true,
+    val oidcLinked: Boolean = false,
+)
+
+private const val PENDING_SECONDS = 10 * 60L
+private const val bindingCookie = "wordperch-oidc"
+
+/**
+ * OpenID Connect sign-in beside the Kavita sign-in. A signed-in reader links their identity-provider account once;
+ * from then on it signs them in. The browser goes to [start] by navigation and comes back to the callback, which ends
+ * on the reader app with a result code and never a token in the address.
+ */
+internal fun signInRoutes(route: Route, ctx: ServerContext) = with(route) {
+    val store = ctx.store
+    val config = ctx.config
+    val base = config.base
+
+    get("/api/v2/auth/methods") {
+        call.privateResponse()
+        call.respond(SignInMethods(oidc = ctx.oidc?.let { OidcMethod(it.settings.name) }))
+    }
+
+    rateLimit(oidcSignInLimit) {
+        get("/api/v2/auth/oidc/start") {
+            val oidc = ctx.oidc ?: return@get call.error(HttpStatusCode.NotFound, "oidc_not_configured")
+            val intent = call.request.queryParameters["intent"] ?: "sign-in"
+            if (intent !in setOf("sign-in", "link")) return@get call.error(HttpStatusCode.BadRequest, "invalid_oidc_intent")
+            if (!withContext(Dispatchers.IO) { store.claimed() }) return@get call.finish(base, "reader_unavailable")
+            // Linking needs a reader signed in here; the reader cookie is SameSite=Strict, so another site can't start it.
+            val principal = if (intent == "link") {
+                ctx.setup?.active?.principalOf(call.request.cookies[readerCookie]) ?: return@get call.finish(base, "sign_in_required")
+            } else null
+            val authorization = try { oidc.authorization() } catch (failure: OidcFailure) { return@get call.finish(base, failure.reason) }
+            val binding = randomToken()
+            withContext(Dispatchers.IO) {
+                store.transaction { db ->
+                    val now = Instant.now().epochSecond
+                    db.prepareStatement("DELETE FROM oidc_pending WHERE expires_at<=?").use { it.setLong(1, now); it.executeUpdate() }
+                    db.prepareStatement("INSERT INTO oidc_pending VALUES(?,?,?,?,?,?)").use {
+                        it.setBytes(1, verifier(authorization.state))
+                        it.setBytes(2, verifier(binding))
+                        it.setString(3, authorization.codeVerifier)
+                        it.setString(4, authorization.nonce)
+                        it.setString(5, principal)
+                        it.setLong(6, now + PENDING_SECONDS)
+                        it.executeUpdate()
+                    }
+                }
+            }
+            // Binds the flow to this browser, so a callback started elsewhere can't sign this browser in (login CSRF).
+            // Lax, because the provider sends the browser back with a cross-site navigation.
+            call.response.cookies.append(Cookie(bindingCookie, binding, httpOnly = true, secure = oidc.settings.redirectUri.startsWith("https:"),
+                maxAge = PENDING_SECONDS.toInt(), path = "$base/api/v2/auth/oidc", extensions = mapOf("SameSite" to "Lax")))
+            call.privateResponse()
+            call.respondRedirect(authorization.url)
+        }
+
+        get("/api/v2/auth/oidc/callback") {
+            val oidc = ctx.oidc ?: return@get call.error(HttpStatusCode.NotFound, "oidc_not_configured")
+            val secure = oidc.settings.redirectUri.startsWith("https:")
+            val binding = call.request.cookies[bindingCookie]
+            call.response.cookies.append(Cookie(bindingCookie, "", httpOnly = true, secure = secure, maxAge = 0,
+                expires = io.ktor.util.date.GMTDate(0), path = "$base/api/v2/auth/oidc", extensions = mapOf("SameSite" to "Lax")))
+            val parameters = call.request.queryParameters
+            val state = parameters["state"]?.takeIf(claimFormat::matches) ?: return@get call.finish(base, "oidc_state_invalid")
+            val pending = withContext(Dispatchers.IO) {
+                store.transaction { db ->
+                    db.prepareStatement("DELETE FROM oidc_pending WHERE state_verifier=? RETURNING binding_verifier,code_verifier,nonce,principal_id,expires_at").use {
+                        it.setBytes(1, verifier(state))
+                        it.executeQuery().use { rows ->
+                            if (rows.next()) Pending(rows.getBytes(1), rows.getString(2), rows.getString(3), rows.getString(4), rows.getLong(5)) else null
+                        }
+                    }
+                }
+            }
+            if (pending == null || pending.expiresAt <= Instant.now().epochSecond || binding == null || !claimFormat.matches(binding) ||
+                !MessageDigest.isEqual(pending.binding, verifier(binding))) return@get call.finish(base, "oidc_state_invalid")
+            parameters["error"]?.let { return@get call.finish(base, if (it == "access_denied") "oidc_cancelled" else "oidc_failed") }
+            val code = parameters["code"]?.takeIf { it.isNotEmpty() && it.length <= 2048 } ?: return@get call.finish(base, "oidc_failed")
+            val identity = try {
+                oidc.complete(code, pending.codeVerifier, pending.nonce)
+            } catch (failure: OidcFailure) {
+                return@get call.finish(base, failure.reason)
+            }
+            val role = identity.role ?: return@get call.finish(base, "oidc_role_denied")
+            val now = Instant.now().epochSecond
+
+            if (pending.principal != null) {
+                val linked = withContext(Dispatchers.IO) {
+                    store.transaction { db ->
+                        val holder = linkedReader(db, identity)
+                        if (holder != null && holder != pending.principal) return@transaction false
+                        // One account per provider for each reader: linking another replaces the first.
+                        db.prepareStatement("DELETE FROM reader_oidc_identity WHERE principal_id=? AND issuer=?").use {
+                            it.setString(1, pending.principal)
+                            it.setString(2, identity.issuer)
+                            it.executeUpdate()
+                        }
+                        db.prepareStatement("INSERT INTO reader_oidc_identity(issuer,subject,principal_id,role,linked_at) VALUES(?,?,?,?,?)").use {
+                            it.setString(1, identity.issuer)
+                            it.setString(2, identity.subject)
+                            it.setString(3, pending.principal)
+                            it.setString(4, role)
+                            it.setLong(5, now)
+                            it.executeUpdate()
+                        }
+                        true
+                    }
+                }
+                return@get call.finish(base, if (linked) "oidc_linked" else "oidc_identity_in_use")
+            }
+
+            val principal = withContext(Dispatchers.IO) {
+                store.transaction { db ->
+                    linkedReader(db, identity)?.also { reader ->
+                        db.prepareStatement("UPDATE reader_oidc_identity SET role=?,signed_in_at=? WHERE issuer=? AND subject=?").use {
+                            it.setString(1, role)
+                            it.setLong(2, now)
+                            it.setString(3, identity.issuer)
+                            it.setString(4, identity.subject)
+                            it.executeUpdate()
+                        }
+                    }
+                }
+            }
+            val readerToken = principal?.let { reader ->
+                val library = ctx.setup?.active ?: return@get call.finish(base, "reader_unavailable")
+                try { library.signInLinked(reader) } catch (failure: ReaderFailure) { return@get call.finish(base, failure.reason) }
+            }
+            val ownerToken = if (role == "administrator") withContext(Dispatchers.IO) { store.issueOwnerSession() } else null
+            if (readerToken == null && ownerToken == null) return@get call.finish(base, "oidc_not_linked")
+            readerToken?.let {
+                call.response.cookies.append(Cookie(readerCookie, it, httpOnly = true, secure = secure, maxAge = Store.READER_COOKIE_SECONDS,
+                    path = base.ifEmpty { "/" }, extensions = mapOf("SameSite" to "Strict")))
+            }
+            ownerToken?.let {
+                call.response.cookies.append(Cookie(cookieName, it, httpOnly = true, secure = secure, maxAge = Store.SESSION_SECONDS,
+                    path = base.ifEmpty { "/" }, extensions = mapOf("SameSite" to "Strict")))
+            }
+            call.finish(base, if (readerToken != null) "signed_in" else "owner_signed_in")
+        }
+    }
+
+    get("/api/v2/me/sign-in") {
+        val library = ctx.setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val principal = library.principalOf(call.request.cookies[readerCookie]) ?: throw ReaderFailure("sign_in_required")
+        val oidc = ctx.oidc
+        val link = if (oidc == null) null else withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                db.prepareStatement("SELECT linked_at,signed_in_at FROM reader_oidc_identity WHERE principal_id=? AND issuer=?").use {
+                    it.setString(1, principal)
+                    it.setString(2, oidc.settings.issuer)
+                    it.executeQuery().use { rows -> if (rows.next()) OidcLink(rows.getLong(1), rows.getLong(2).takeIf { rows.getObject(2) != null }) else null }
+                }
+            }
+        }
+        call.privateResponse()
+        call.respond(ReaderSignIn(oidc = oidc?.let { OidcMethod(it.settings.name) }, linked = link))
+    }
+    delete("/api/v2/me/sign-in/oidc") {
+        if (!call.trustedMutation(config)) return@delete
+        val library = ctx.setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val principal = library.principalOf(call.request.cookies[readerCookie]) ?: throw ReaderFailure("sign_in_required")
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                db.prepareStatement("DELETE FROM reader_oidc_identity WHERE principal_id=?").use { it.setString(1, principal); it.executeUpdate() }
+            }
+        }
+        call.privateResponse()
+        call.respond(HttpStatusCode.NoContent)
+    }
+
+    get("/api/v2/admin/readers/{id}/permissions") {
+        call.owner(ctx) ?: return@get
+        val id = call.parameters["id"]?.takeIf(uuidFormat::matches) ?: throw ReaderFailure("provider_reader_not_found")
+        call.privateResponse()
+        call.respond(permissionsPage(ctx, id))
+    }
+    put("/api/v2/admin/readers/{id}/permissions") {
+        call.sourceOwner(store, config) ?: return@put
+        val id = call.parameters["id"]?.takeIf(uuidFormat::matches) ?: throw ReaderFailure("provider_reader_not_found")
+        val input = call.sourceRequest<ReaderPermissions>("invalid_permissions", 16_384) ?: return@put
+        if (input.libraries != null && (input.libraries.size > 1000 || input.libraries.any { it <= 0 }))
+            return@put call.error(HttpStatusCode.UnprocessableEntity, "invalid_permissions")
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                readerName(db, id) ?: throw ReaderFailure("provider_reader_not_found")
+                ReaderPermissionStore.write(db, id, input, Instant.now().epochSecond)
+            }
+        }
+        call.privateResponse()
+        call.respond(permissionsPage(ctx, id))
+    }
+}
+
+private data class Pending(val binding: ByteArray, val codeVerifier: String, val nonce: String, val principal: String?, val expiresAt: Long)
+
+private fun linkedReader(db: java.sql.Connection, identity: OidcIdentity): String? =
+    db.prepareStatement("SELECT principal_id FROM reader_oidc_identity WHERE issuer=? AND subject=?").use {
+        it.setString(1, identity.issuer)
+        it.setString(2, identity.subject)
+        it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+    }
+
+/** A reader of the active library, by ID. */
+private fun readerName(db: java.sql.Connection, id: String): String? {
+    val source = activeSource(db) ?: return null
+    return db.prepareStatement("SELECT name FROM library_reader WHERE id=? AND connection_id=?").use {
+        it.setString(1, id)
+        it.setString(2, source.id)
+        it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+    }
+}
+
+private suspend fun permissionsPage(ctx: ServerContext, id: String): ReaderPermissionsPage {
+    val (name, permissions, linked) = withContext(Dispatchers.IO) {
+        ctx.store.dataSource.connection.use { db ->
+            val name = readerName(db, id) ?: throw ReaderFailure("provider_reader_not_found")
+            val linked = db.prepareStatement("SELECT 1 FROM reader_oidc_identity WHERE principal_id=?").use {
+                it.setString(1, id)
+                it.executeQuery().use { rows -> rows.next() }
+            }
+            Triple(name, ReaderPermissionStore.read(db, id), linked)
+        }
+    }
+    val libraries = try {
+        ctx.setup?.active?.kavitaLibrariesOf(id)
+    } catch (_: KavitaFailure) {
+        null
+    } catch (_: ReaderFailure) {
+        null
+    } catch (_: java.security.GeneralSecurityException) {
+        null
+    }
+    return ReaderPermissionsPage(id, name, permissions, libraries.orEmpty(), libraries != null, linked)
+}
+
+/** Ends a browser sign-in on the reader app. Only a short result code goes in the address. */
+private suspend fun ApplicationCall.finish(base: String, result: String) {
+    privateResponse()
+    respondRedirect("$base/reader/?signin=$result")
+}

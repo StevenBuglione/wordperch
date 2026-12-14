@@ -388,8 +388,10 @@ internal class Kavita(private val base: URI, trust: SSLContext? = null) : AutoCl
 @Serializable internal data class KavitaAccount(
     val id: Int, val username: String, val kavitaVersion: String, val createdUtc: String, val roles: List<String> = emptyList(),
     val ageRestriction: KavitaAgeRestriction? = null,
+    /** False when the owner has turned downloads off for this reader in WordPerch. */
+    @kotlinx.serialization.Transient val downloadAllowed: Boolean = true,
 ) {
-    fun canDownload(): Boolean = roles.any { it == "Download" || it == "Admin" }
+    fun canDownload(): Boolean = downloadAllowed && roles.any { it == "Download" || it == "Admin" }
 
     fun creation(): String {
         val instant = try {

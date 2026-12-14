@@ -92,6 +92,11 @@ class WebPlatform : Platform {
         if (url.startsWith("https://") || url.startsWith("http://")) openWindow(url)
     }
 
+    override val canBrowserSignIn: Boolean get() = true
+    override fun navigate(url: String) {
+        if (url.startsWith("https://") || url.startsWith("http://")) assignLocation(url)
+    }
+
     override val canListen: Boolean get() = hasRecognition()
 
     override suspend fun listen(): String? = suspendCancellableCoroutine { done ->
@@ -418,3 +423,5 @@ private fun startRecognition(done: (String?) -> Unit): JsAny = js(
 )
 
 private fun abortRecognition(recognition: JsAny): Unit = js("{ try { recognition.abort(); } catch (e) {} }")
+
+private fun assignLocation(url: String): Unit = js("location.assign(url)")

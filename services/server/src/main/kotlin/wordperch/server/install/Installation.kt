@@ -143,6 +143,22 @@ internal class Store(state: Path, assets: Path, private val clock: Clock = Clock
         Claim.Success(session)
     }
 
+    /**
+     * An owner session for someone the identity provider's claims name an administrator. Only for a claimed
+     * installation: the first owner is always established with the claim code.
+     */
+    fun issueOwnerSession(): String? = transaction { db ->
+        if (owner(db) == null) return@transaction null
+        val session = secretToken()
+        db.prepareStatement("INSERT INTO admin_session VALUES(?, ?)").use {
+            it.setBytes(1, verifier(session))
+            it.setLong(2, clock.instant().epochSecond + SESSION_SECONDS)
+            it.executeUpdate()
+        }
+        audit(db, "owner-oidc-sign-in")
+        session
+    }
+
     fun ownerForSession(token: String?): String? {
         return dataSource.connection.use { db -> ownerForSession(db, token) }
     }

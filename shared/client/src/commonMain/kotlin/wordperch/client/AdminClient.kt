@@ -137,14 +137,14 @@ suspend fun WordPerchClient.deleteMetadataSchedule(id: String) {
     change(HttpMethod.Delete, "api/v2/metadata/schedules/$id").expect<Unit>()
 }
 
-private fun WordPerchClient.ownOrigin(): String {
+internal fun WordPerchClient.ownOrigin(): String {
     val url = URLBuilder().takeFrom(baseUrl)
     val default = if (url.protocol.name == "https") 443 else 80
     val port = if (url.port == default || url.port == 0) "" else ":${url.port}"
     return "${url.protocol.name}://${url.host}$port"
 }
 
-private suspend fun WordPerchClient.change(method: HttpMethod, path: String, block: HttpRequestBuilder.() -> Unit = {}): HttpResponse {
+internal suspend fun WordPerchClient.change(method: HttpMethod, path: String, block: HttpRequestBuilder.() -> Unit = {}): HttpResponse {
     val origin = ownOrigin()
     return http.request(path) {
         this.method = method
@@ -153,12 +153,12 @@ private suspend fun WordPerchClient.change(method: HttpMethod, path: String, blo
     }
 }
 
-private inline fun <reified T> HttpRequestBuilder.json(value: T) {
+internal inline fun <reified T> HttpRequestBuilder.json(value: T) {
     contentType(ContentType.Application.Json)
     setBody(value)
 }
 
-private suspend inline fun <reified T> HttpResponse.expect(): T {
+internal suspend inline fun <reified T> HttpResponse.expect(): T {
     if (!status.isSuccess()) {
         val code = runCatching { body<Failure>().code }.getOrDefault("http_${status.value}")
         throw ApiException(status.value, code)

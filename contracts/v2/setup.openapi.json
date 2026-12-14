@@ -357,6 +357,46 @@
         }
       }
     },
+    "/api/v2/auth/methods": {
+      "get": {
+        "operationId": "signInMethods",
+        "responses": {
+          "200": {
+            "description": "The sign-in methods this server offers: Kavita always, and the owner's identity provider when configured",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SignInMethods"}}}
+          }
+        }
+      }
+    },
+    "/api/v2/auth/oidc/start": {
+      "get": {
+        "operationId": "startOidcSignIn",
+        "description": "Browser navigation only. Starts an authorization-code flow with PKCE at the identity provider and binds it to this browser with a short-lived cookie. intent=link links the provider account to the signed-in reader.",
+        "parameters": [{"name": "intent", "in": "query", "schema": {"type": "string", "enum": ["sign-in", "link"]}}],
+        "responses": {
+          "302": {"description": "To the identity provider, or back to the reader app with ?signin=<result> when the flow cannot start"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/auth/oidc/callback": {
+      "get": {
+        "operationId": "finishOidcSignIn",
+        "description": "Where the identity provider returns the browser. Checks the state, browser binding, PKCE code exchange and ID token, then ends on the reader app with ?signin=signed_in, owner_signed_in, oidc_linked or a failure code. No token is put in the address.",
+        "parameters": [
+          {"name": "state", "in": "query", "schema": {"type": "string"}},
+          {"name": "code", "in": "query", "schema": {"type": "string"}},
+          {"name": "error", "in": "query", "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "302": {"description": "Back to the reader app, with a session cookie when signed in"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/pairings": {
       "post": {
         "operationId": "requestDisplayPairing",
@@ -1920,6 +1960,57 @@
           },
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/sign-in": {
+      "get": {
+        "operationId": "readerSignInMethods",
+        "responses": {
+          "200": {
+            "description": "How the signed-in reader can sign in, and whether their identity-provider account is linked",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderSignIn"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/sign-in/oidc": {
+      "delete": {
+        "operationId": "unlinkOidc",
+        "responses": {
+          "204": {"description": "The identity-provider account no longer signs this reader in. Existing sessions stay."},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/readers/{id}/permissions": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+      "get": {
+        "operationId": "adminReaderPermissions",
+        "responses": {
+          "200": {
+            "description": "What the owner lets this reader do, with the libraries their Kavita account lists",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderPermissionsPage"}}}
+          },
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "put": {
+        "operationId": "changeAdminReaderPermissions",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderPermissions"}}}},
+        "responses": {
+          "200": {
+            "description": "The saved permissions, applied from the reader's next request",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderPermissionsPage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
         }
       }
     },
@@ -6668,7 +6759,61 @@
         "properties": {
           "id": {"type": "string", "format": "uuid"},
           "name": {"type": "string"},
-          "role": {"type": "string", "const": "reader"}
+          "role": {"type": "string", "const": "reader"},
+          "permissions": {"$ref": "#/components/schemas/ReaderPermissions"}
+        }
+      },
+      "ReaderPermissions": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "What the owner lets a reader do on top of their Kavita account. Omitted fields allow everything; libraries null means every library the Kavita account lists.",
+        "properties": {
+          "libraries": {"type": ["array", "null"], "maxItems": 1000, "items": {"type": "integer", "minimum": 1}},
+          "download": {"type": "boolean", "default": true},
+          "upload": {"type": "boolean", "default": true},
+          "metadata": {"type": "boolean", "default": true},
+          "intelligence": {"type": "boolean", "default": true}
+        }
+      },
+      "ReaderPermissionsPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["reader", "name", "permissions", "libraries"],
+        "properties": {
+          "reader": {"type": "string", "format": "uuid"},
+          "name": {"type": "string"},
+          "permissions": {"$ref": "#/components/schemas/ReaderPermissions"},
+          "libraries": {
+            "type": "array",
+            "items": {"type": "object", "required": ["id", "name"], "properties": {"id": {"type": "integer"}, "name": {"type": "string"}}}
+          },
+          "librariesAvailable": {"type": "boolean"},
+          "oidcLinked": {"type": "boolean"}
+        }
+      },
+      "OidcMethod": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {"name": {"type": "string", "description": "What the owner calls their identity provider"}}
+      },
+      "SignInMethods": {
+        "type": "object",
+        "properties": {
+          "kavita": {"type": "boolean"},
+          "oidc": {"oneOf": [{"$ref": "#/components/schemas/OidcMethod"}, {"type": "null"}]}
+        }
+      },
+      "ReaderSignIn": {
+        "type": "object",
+        "properties": {
+          "kavita": {"type": "boolean"},
+          "oidc": {"oneOf": [{"$ref": "#/components/schemas/OidcMethod"}, {"type": "null"}]},
+          "linked": {
+            "oneOf": [
+              {"type": "object", "required": ["linkedAt"], "properties": {"linkedAt": {"type": "integer"}, "signedInAt": {"type": ["integer", "null"]}}},
+              {"type": "null"}
+            ]
+          }
         }
       },
       "SignInRequest": {
@@ -7792,7 +7937,8 @@
           "devices": {
             "type": "array",
             "items": {"$ref": "#/components/schemas/AdminDevice"}
-          }
+          },
+          "oidcLinked": {"type": "boolean"}
         }
       },
       "AdminReaders": {

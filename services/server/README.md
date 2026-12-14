@@ -5,6 +5,7 @@
 | Concern | Source |
 | --- | --- |
 | Installation, owner and HTTP behavior | [install](src/main/kotlin/wordperch/server/install), [admin](src/main/kotlin/wordperch/server/admin), [http](src/main/kotlin/wordperch/server/http) |
+| OpenID Connect sign-in and per-reader permissions | [auth](src/main/kotlin/wordperch/server/auth) |
 | Reader sessions, Kavita permissions, catalog and EPUB import | [library](src/main/kotlin/wordperch/server/library), [content](src/main/kotlin/wordperch/server/content), [metadata](src/main/kotlin/wordperch/server/metadata) |
 | Positions, notes, study and paired TV sessions | [reading](src/main/kotlin/wordperch/server/reading), [study](src/main/kotlin/wordperch/server/study), [display](src/main/kotlin/wordperch/server/display) |
 | Ask, Intelligence and provider calls | [assistant](src/main/kotlin/wordperch/server/assistant), [intelligence](src/main/kotlin/wordperch/server/intelligence), [providers](src/main/kotlin/wordperch/server/providers) |
