@@ -47,7 +47,12 @@ data class HomeRow(val id: String, val shown: Boolean = true) {
     val label: String get() = labels[id] ?: id
     companion object {
         const val KEY = "home.rows"
-        val labels = linkedMapOf("catchup" to "Catch up", "also" to "Also reading", "upnext" to "Up next", "recent" to "Recently added")
+        val labels = linkedMapOf(
+            "catchup" to "Catch up", "also" to "Also reading", "upnext" to "Up next", "recent" to "Recently added",
+            // Curated from the reader's own library (#99); each shows only when the server has three books for it.
+            "series" to "Next in your series", "authors" to "Unread from authors you finish", "short" to "Short reads for tonight",
+            "shelf" to "Back on your shelf", "season" to "Seasonal",
+        )
         /** "upnext,-also,catchup": the saved order, hidden rows marked; rows added in later versions join at the end. */
         fun read(saved: String?): List<HomeRow> {
             val kept = saved.orEmpty().split(',').map { it.trim() }.filter { it.removePrefix("-") in labels }

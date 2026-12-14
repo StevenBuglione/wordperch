@@ -317,7 +317,7 @@ internal fun Route.catalogRoutes(ctx: ServerContext) {
             return@get
         }
         call.privateResponse()
-        call.respond(library.readerHome(call.request.cookies[readerCookie], query))
+        call.respond(library.readerHome(call.request.cookies[readerCookie], query, call.request.queryParameters["wpm"]?.toIntOrNull()))
     }
     get("/api/v2/books/{id}/detail") {
         val library = setup?.active

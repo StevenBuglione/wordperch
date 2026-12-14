@@ -165,7 +165,7 @@ internal fun Route.displayRoutes(ctx: ServerContext) {
             ?: throw ReaderFailure("sign_in_required")
         val query = call.request.queryParameters["query"].orEmpty()
         call.privateResponse()
-        call.respond(library.displayHome(token, query))
+        call.respond(library.displayHome(token, query, call.request.queryParameters["wpm"]?.toIntOrNull()))
     }
     get("/api/v2/display/books") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")

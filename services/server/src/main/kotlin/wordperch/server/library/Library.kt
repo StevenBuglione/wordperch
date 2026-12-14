@@ -1286,15 +1286,16 @@ internal class Library(
         }
     }
 
-    suspend fun displayHome(token: String?, query: String): DisplayCinemaHome {
+    /** [wpm] is the reader's Reading speed on the asking device, for Home's short reads (#99). */
+    suspend fun displayHome(token: String?, query: String, wpm: Int? = null): DisplayCinemaHome {
         val (device, grant) = displayGrant(token)
-        return home(grant, query, device)
+        return home(grant, query, device, wpm)
     }
 
     /** The same home a paired TV shows, for a signed-in reader on a phone, tablet or the web. */
-    suspend fun readerHome(token: String?, query: String): DisplayCinemaHome = home(grant(token), query, null)
+    suspend fun readerHome(token: String?, query: String, wpm: Int? = null): DisplayCinemaHome = home(grant(token), query, null, wpm)
 
-    private suspend fun home(grant: Grant, query: String, device: DisplayDevice?): DisplayCinemaHome {
+    private suspend fun home(grant: Grant, query: String, device: DisplayDevice?, wpm: Int? = null): DisplayCinemaHome {
         val trimmed = query.trim()
         // Books the reader has a place in, wherever they fall in the library's own order.
         val inProgress = if (trimmed.isNotEmpty()) emptyList() else withContext(Dispatchers.IO) {
@@ -1383,8 +1384,24 @@ internal class Library(
                 // Positions saved before times were kept sort after dated ones, in their saved order.
                 // Books the reader finished or hid from Home stay off it.
                 val leaveOff = ReaderAccountStore.marked(db, grant.id, "finished").toSet() + ReaderAccountStore.marked(db, grant.id, "hidden")
+                // Home's curated rows (#99): plain rules over the reader's own library and history.
+                val curated = if (trimmed.isNotEmpty() || !ready) emptyList() else {
+                    val all = catalog.books(upstream.first.keys, ageOf, BookQuery(sort = "series", limit = 5000)).first
+                    val finished = ReaderAccountStore.marked(db, grant.id, "finished").toSet() +
+                        kavitaRead.filter { (_, p) -> p.pages > 0 && p.pagesRead >= p.pages }.keys
+                    val touched = (started + kavitaOnly).associate { it.first.id to it.second }
+                    HomeShelves.curate(
+                        grant.id, java.time.LocalDate.ofInstant(clock.instant(), java.time.ZoneId.systemDefault()), clock.instant().epochSecond,
+                        wpm ?: HomeShelves.DEFAULT_WPM,
+                        all.map { HomeShelves.Book(it.id, it.upstreamSeries, it.seriesBooks, it.position, it.wordCount, it.writers.map { w -> w.id }, it.genres) },
+                        HomeShelves.History(finished, touched.keys, touched,
+                            ReaderAccountStore.marked(db, grant.id, "hidden").toSet() + ReaderAccountStore.marked(db, grant.id, "next")),
+                    ).map { row -> row to row.books.mapNotNull { id -> all.firstOrNull { it.id == id } } }
+                }
+                // Books back on the shelf leave Continue reading for their own row.
+                val shelved = curated.firstOrNull { it.first.id == "shelf" }?.first?.books.orEmpty().toSet()
                 val reading = (started + kavitaOnly).sortedWith(compareByDescending<Pair<DisplayCinemaBook, Long>> { it.second }
-                    .thenByDescending { summaries[it.first.id]?.recency ?: 0L }).map { it.first }.filter { it.id !in leaveOff }
+                    .thenByDescending { summaries[it.first.id]?.recency ?: 0L }).map { it.first }.filter { it.id !in leaveOff && it.id !in shelved }
                 // Up next: the books the reader queued, newest first, that they haven't started.
                 val upNext = ReaderAccountStore.marked(db, grant.id, "next").filter { id -> reading.none { it.id == id } }.take(12).mapNotNull { id ->
                     books.firstOrNull { it.id == id } ?: catalog.book(id)?.let { b ->
@@ -1396,6 +1413,13 @@ internal class Library(
                 // never repeat it.
                 val featured = reading.firstOrNull() ?: upNext.firstOrNull() ?: books.firstOrNull { it.id !in hidden && it.id !in leaveOff }
                 val catchUp = featured?.takeIf { it.editionId != null }?.let { catchUpFor(loadBookDetail(db, grant.id, it, upstream.third)) }.orEmpty()
+                val shelfSummaries = loadEditionSummaries(db, grant.id, curated.flatMap { it.first.books }.filter { it !in summaries })
+                val shelves = curated.map { (row, picked) ->
+                    DisplayCinemaShelf(row.id, row.title, picked.map { b ->
+                        (started + kavitaOnly).firstOrNull { it.first.id == b.id }?.first
+                            ?: cinemaBook(b.id, b.title, upstream.first[b.libraryId].orEmpty(), summaries[b.id] ?: shelfSummaries[b.id], coverPath(b.id, device)).copy(author = b.author)
+                    })
+                }
                 val presentation = device?.let { d ->
                     readDisplayPresentation(db, grant.id, d.id)?.let { acknowledgeDisplayPresentation(db, d.id, grant.id, it.revision) }
                 }
@@ -1409,6 +1433,7 @@ internal class Library(
                     presentation = presentation,
                     reading = reading.filter { it.id != featured?.id },
                     upNext = upNext.filter { it.id != featured?.id },
+                    shelves = shelves,
                     catchUp = catchUp + listOfNotNull(CardReviews.dueCount(db, grant.id, clock.instant().epochSecond)
                         .takeIf { it > 0 }?.let { DisplayCatchUp("cards", if (it == 1) "1 card due" else "$it cards due", "Review flashcards") }),
                     passage = featured?.let { summaries[it.id] }?.takeIf { it.hasCheckpoint && it.sectionHref == featured.sectionHref }?.let { s ->

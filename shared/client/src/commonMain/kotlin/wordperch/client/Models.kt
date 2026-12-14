@@ -254,7 +254,11 @@ fun noteTags(body: String): List<String> {
     val reading: List<DisplayBook> = emptyList(), val upNext: List<DisplayBook> = emptyList(), val catchUp: List<CatchUp> = emptyList(),
     /** The sentence where the reader stopped in [featured]. */
     val passage: Passage? = null,
+    /** Curated rows from the reader's own library and history (#99); older servers send none. */
+    val shelves: List<HomeShelf> = emptyList(),
 )
+/** A curated Home row: [id] is "series", "authors", "short", "shelf" or "season"; [title] is the row's heading. */
+@Serializable data class HomeShelf(val id: String, val title: String, val books: List<DisplayBook> = emptyList())
 @Serializable data class Passage(val text: String, val chapter: Int? = null)
 @Serializable data class SectionInfo(
     val href: String, val index: Int, val length: Int, val chapter: Int? = null, val minutes: Int = 0, val notes: Int = 0,

@@ -105,6 +105,11 @@ class FakeServer(
     proposalFixture: String? = null,
     /** "hold" never answers the Inbox, "empty" has no news, "down" fails it until [inboxDown] is cleared. */
     private val inboxFixture: String? = null,
+    /**
+     * Home's curated rows (#99), as a server builds them from this synthetic library: the next books in series,
+     * a winter row from the library's genres, and books started long ago, which leave Also reading for their row.
+     */
+    private val curatedHome: Boolean = false,
     /** An "oidc-…" scene: the server offers sign-in with a household identity provider, and the owner's reader permissions. */
     private val oidcFixture: Boolean = false,
     /** A "limits-…" scene: the owner has turned off Intelligence, downloads and uploads for this reader and their TV. */
@@ -251,7 +256,18 @@ class FakeServer(
             put("featured", book(current, tv))
             put("books", JsonArray(matches.map { book(it, tv) }))
             put("notes", notes())
-            put("reading", JsonArray(fixture.books.filter { it.id != current.id && it.progress in 1..99 }.map { book(it, tv) }))
+            val shelved = if (curatedHome && q.isEmpty()) setOf("2084", "3062", "3174") else emptySet()
+            put("reading", JsonArray(fixture.books.filter { it.id != current.id && it.progress in 1..99 && it.id !in shelved }.map { book(it, tv) }))
+            if (curatedHome && q.isEmpty()) put("shelves", buildJsonArray {
+                for ((id, title, books) in listOf(
+                    Triple("series", "Next in your series", listOf("2433", "6083", "1922")),
+                    Triple("season", "For winter evenings", listOf("3839", "2011", "106")),
+                    Triple("shelf", "Back on your shelf", listOf("2084", "3062", "3174")),
+                )) add(buildJsonObject {
+                    put("id", id); put("title", title)
+                    put("books", JsonArray(books.map { book(fixture.book(it), tv) }))
+                })
+            })
             fixture.passage?.let { p -> put("passage", buildJsonObject { put("text", p.text); p.chapter?.let { put("chapter", it) } }) }
             put("catchUp", buildJsonArray {
                 if (sampleCards) add(buildJsonObject {

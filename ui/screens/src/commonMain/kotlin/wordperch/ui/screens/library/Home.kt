@@ -191,7 +191,7 @@ private fun RowLabel(text: String, modifier: Modifier = Modifier) {
 fun ReaderHomeScreen(model: AppModel) {
     val client = model.client ?: return
     // Loaded again when the server comes back, so Home doesn't keep what failed while it was away.
-    val home = rememberLoad(client, model.offline) { client.home().also { model.readerName = it.readerName } }
+    val home = rememberLoad(client, model.offline) { client.home(wpm = model.readingSpeed).also { model.readerName = it.readerName } }
     val name = (model.session as? Session.Reader)?.profile?.name.orEmpty()
     when (val st = home.state) {
         Load.Loading -> HomeSkeleton()
@@ -367,6 +367,8 @@ private fun HomeRows(model: AppModel, home: DisplayHome, book: DisplayBook, firs
             "also" -> AlsoReadingRow(model, home, m)
             "upnext" -> BookRail(model, "Up next", home.upNext, m, action = "Edit" to { model.open(Route.Shelf("upnext", "", "Up next")) })
             "recent" -> LibraryRow(model, home, m)
+            // A curated row the server sent today (#99), under its own title.
+            else -> home.shelves.firstOrNull { it.id == row.id }?.let { BookRail(model, it.title, it.books, m) }
         }
     }
 }
@@ -574,7 +576,7 @@ fun TvHomeScreen(model: AppModel, search: Boolean = false) {
     val query = rememberTextFieldState()
     var filter by remember { mutableStateOf("") }
     if (search) LaunchedEffect(query) { snapshotFlow { query.text.toString() }.debounce(400).collect { filter = it.trim() } }
-    val home = rememberLoad(client, filter) { client.displayHome(filter).also { model.readerName = it.readerName } }
+    val home = rememberLoad(client, filter) { client.displayHome(filter, model.readingSpeed).also { model.readerName = it.readerName } }
     val s = wp.sizes
     val density = LocalDensity.current
     val spec = remember(density) { with(density) { TvScrollSpec(170.dp.toPx(), 60.dp.toPx()) } }
@@ -673,6 +675,15 @@ private fun TvRows(model: AppModel, home: DisplayHome, featured: DisplayBook?, s
                 }
             }
             if (rest.isNotEmpty()) above = true
+        }
+        // A curated row the server sent today (#99): a rail of covers, like Up next.
+        else -> home.shelves.firstOrNull { it.id == row.id && !search }?.let { shelf ->
+            TvRail(if (above) 50.dp else 0.dp, shelf.title) {
+                items(shelf.books, key = { it.id }) { book ->
+                    WpCover(book.title, dimensions = DpSize(220.dp, 330.dp), radius = 10.dp, onClick = { model.open(Route.Book(book.id, book.title)) }) { CoverArt(model, book.id) }
+                }
+            }
+            above = true
         }
     }
     if (!search) PluginSlot(model, "home", modifier = Modifier.padding(horizontal = s.spaceMarginX.dp, vertical = 40.dp).width(880.dp))

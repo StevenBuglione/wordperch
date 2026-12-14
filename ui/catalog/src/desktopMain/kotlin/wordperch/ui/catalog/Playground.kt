@@ -274,7 +274,7 @@ fun main() = application {
 private fun Screen(fixture: Fixture, covers: File?, frame: Frame, place: Place, library: Map<String, String>?, memory: MemoryStore) {
     val scope = rememberCoroutineScope()
     val model = remember {
-        val platform = if (library == null) FakePlatform(frame.device, FakeServer(fixture, covers))
+        val platform = if (library == null) FakePlatform(frame.device, FakeServer(fixture, covers, curatedHome = true))
         else LibraryPlatform(frame.device, library.getValue(if (frame.device == Device.TV) "tv" else "reader"), memory)
         AppModel(platform, scope).also { app ->
             place.go(app)

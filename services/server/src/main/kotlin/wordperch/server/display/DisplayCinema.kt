@@ -91,7 +91,13 @@ internal data class DisplayCinemaHome(
     val catchUp: List<DisplayCatchUp> = emptyList(),
     /** The sentence where the reader stopped in [featured], to pick the thread back up. */
     val passage: DisplayPassage? = null,
+    /** Home's curated rows (#99), each with at least three books, in the order Home shows them. */
+    val shelves: List<DisplayCinemaShelf> = emptyList(),
 )
+
+/** A curated Home row: [id] is "series", "authors", "short", "shelf" or "season". */
+@Serializable
+internal data class DisplayCinemaShelf(val id: String, val title: String, val books: List<DisplayCinemaBook>)
 
 @Serializable
 internal data class DisplayPassage(val text: String, val chapter: Int? = null)

@@ -1808,7 +1808,7 @@
     "/api/v2/home": {
       "get": {
         "operationId": "readerHome",
-        "parameters": [{"name": "query", "in": "query", "required": false, "schema": {"type": "string", "maxLength": 100}}],
+        "parameters": [{"name": "query", "in": "query", "required": false, "schema": {"type": "string", "maxLength": 100}}, {"name": "wpm", "in": "query", "required": false, "description": "The reader's Reading speed on this device, for Home's short reads; out-of-range values use 250", "schema": {"type": "integer"}}],
         "responses": {
           "200": {
             "description": "The signed-in reader's home: the book in progress, ways back in, and the shelf",
@@ -1840,7 +1840,7 @@
     "/api/v2/display/home": {
       "get": {
         "operationId": "displayHome",
-        "parameters": [{"name": "query", "in": "query", "required": false, "schema": {"type": "string", "maxLength": 100}}],
+        "parameters": [{"name": "query", "in": "query", "required": false, "schema": {"type": "string", "maxLength": 100}}, {"name": "wpm", "in": "query", "required": false, "description": "The reader's Reading speed on this device, for Home's short reads; out-of-range values use 250", "schema": {"type": "integer"}}],
         "responses": {
           "200": {
             "description": "The home a paired display shows for its reader",
@@ -8129,10 +8129,11 @@
           "href": {"type": ["string", "null"], "description": "Where in the book: a section's href, then # and the offset of the passage"}
         }
       },
+      "HomeShelf": {"type": "object", "required": ["id", "title", "books"], "properties": {"id": {"type": "string", "enum": ["series", "authors", "short", "shelf", "season"]}, "title": {"type": "string"}, "books": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}}}},
       "Home": {
         "type": "object",
         "required": ["readerName", "canRead", "books", "notes"],
-        "properties": {
+        "properties": {"shelves": {"type": "array", "description": "Home's curated rows, each with at least three books; at most five.", "items": {"$ref": "#/components/schemas/HomeShelf"}},
           "deviceName": {"type": "string", "description": "The paired display's name; absent for a signed-in reader."},
           "readerName": {"type": "string"},
           "canRead": {"type": "boolean"},

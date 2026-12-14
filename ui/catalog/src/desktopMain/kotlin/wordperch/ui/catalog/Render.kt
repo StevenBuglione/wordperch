@@ -261,6 +261,10 @@ private val shots = listOf(
     Shot("companion-result", clicks = listOf("Request sample")) { it.tour = "settings:Intelligence" },
     Shot("intelligence") { it.tour = "settings:Intelligence" },
     Shot("settings") { it.tab("settings") },
+    // Home's curated rows (#99), and one of them turned off in Settings.
+    Shot("home-curated"),
+    Shot("home-curated-off") { it.arrangeHome(it.homeRows.map { r -> if (r.id == "season") r.copy(shown = false) else r }) },
+    Shot("home-curated-settings") { it.tour = "settings:Reading" },
     // Reading speed, behind every time estimate (#181).
     Shot("settings-reading") { it.tour = "settings:Reading" },
     Shot("sign-in", signedIn = false),
@@ -609,6 +613,7 @@ fun main(args: Array<String>) {
         proposalFixture = shot.key.takeIf { it.startsWith("note-proposal") },
         inboxFixture = when (shot.key) { "inbox-loading" -> "hold"; "inbox-failed" -> "down"; "inbox-empty" -> "empty"; else -> null },
         oidcFixture = shot.key.startsWith("oidc-"),
+        curatedHome = shot.key.startsWith("home-curated"),
         limitsFixture = shot.key.startsWith("limits-"),
         containersFixture = shot.key.takeIf { it.startsWith("admin-containers-") }?.removePrefix("admin-containers-"),
         usageFixture = shot.key.takeIf { it.startsWith("usage-") }?.removePrefix("usage-"),
@@ -1808,6 +1813,46 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                     onAllNodes(androidx.compose.ui.test.hasText("Discard")).onFirst().performClick()
                     settle()
                     check(!shown("Download books")) { "$name: Discard should close the permissions" }
+                }
+            }
+        }
+        // #99: Home's curated rows, shown under their own titles, as shelves or focusable rails, and turned off in Settings.
+        if (shot.key.startsWith("home-curated")) {
+            fun present(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label) or androidx.compose.ui.test.hasContentDescription(label))
+                .fetchSemanticsNodes().isNotEmpty()
+            fun settle() { repeat(4) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(250); waitForIdle() } }
+            fun reach(label: String) {
+                check(present(label)) { "$name: Home should show $label" }
+                runCatching { onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().performScrollTo() }
+                settle()
+            }
+            when (shot.key) {
+                "home-curated" -> {
+                    reach("Next in your series")
+                    check(present("Leviathan Wakes") && present("Children of Ruin")) { "$name: the series row should hold its books" }
+                    reach("For winter evenings")
+                    reach("Back on your shelf")
+                    check(!present("Also reading")) { "$name: books back on the shelf leave Also reading" }
+                    ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name-rows.png"))
+                    // On TV the row is a rail: the remote moves along it.
+                    if (model.isTv) {
+                        // Recently added holds the book too; the curated rail comes after it.
+                        onAllNodes(androidx.compose.ui.test.hasContentDescription("Leviathan Wakes")).let { it[it.fetchSemanticsNodes().size - 1] }
+                            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+                        settle()
+                        fun onCover(title: String) = onNode(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasContentDescription(title))
+                            .assertExists("$name: the remote's focus should be on $title")
+                        onCover("Leviathan Wakes")
+                        remote(Key.DirectionRight)
+                        onCover("Children of Ruin")
+                    }
+                }
+                "home-curated-off" -> {
+                    reach("Next in your series")
+                    check(!present("For winter evenings")) { "$name: a row turned off in Settings stays off Home" }
+                }
+                "home-curated-settings" -> for (label in listOf("Next in your series", "Unread from authors you finish", "Short reads for tonight", "Back on your shelf", "Seasonal")) {
+                    check(present(label)) { "$name: Settings should list the $label row" }
                 }
             }
         }
