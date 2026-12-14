@@ -1,5 +1,6 @@
 package wordperch.server
 
+import wordperch.server.release.releaseRoutes
 import wordperch.server.vault.vaultRoutes
 import wordperch.server.auth.enforceReaderPermissions
 import wordperch.server.intelligence.*
@@ -462,6 +463,7 @@ internal fun Application.wordperch(
             opdsRoutes(ctx)
             agentTokenRoutes(ctx)
             mcpRoutes(ctx)
+            releaseRoutes()
             get("/reader") {
                 call.respondRedirect("${config.base}/reader/")
             }

@@ -2019,6 +2019,18 @@
         }
       }
     },
+    "/api/v2/release": {
+      "get": {
+        "operationId": "release",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The version and household build this server runs; build 0 is a development build. Its release notes are at /release-notes.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerRelease"}}}
+          }
+        }
+      }
+    },
     "/api/v2/admin/overview": {
       "get": {
         "operationId": "adminOverview",
@@ -8328,6 +8340,15 @@
             "type": "array",
             "items": {"$ref": "#/components/schemas/SeriesGroup"}
           }
+        }
+      },
+      "ServerRelease": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "build"],
+        "properties": {
+          "version": {"type": "string", "minLength": 1, "description": "The release version, such as 0.1.0, or dev"},
+          "build": {"type": "integer", "minimum": 0, "description": "The household build number; one build covers the server and every app built with it"}
         }
       },
       "Showcase": {

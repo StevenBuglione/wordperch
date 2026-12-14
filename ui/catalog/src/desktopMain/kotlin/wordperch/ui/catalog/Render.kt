@@ -125,6 +125,8 @@ private class Shot(
     val clicks: List<String> = emptyList(),
     /** Text typed into the screen's first text field once it has loaded, per device ("tv", "phone", "tablet"). */
     val type: Map<String, String> = emptyMap(),
+    /** After the clicks, a row scrolled into view by its text. */
+    val scrollTo: String? = null,
     val steps: (AppModel) -> Unit = {},
 )
 
@@ -161,6 +163,7 @@ private val shots = listOf(
     Shot("cards-done", clicks = listOf("Review due flashcards", "Reveal answer", "Got it  ·  3 days")) { it.tab("notebook") },
     Shot("note-options", clicks = listOf("Note options")) { it.tab("notebook") },
     Shot("personalize") { it.tour = "settings:Personalize" },
+    Shot("settings-about", scrollTo = "Connected to") { it.tour = "settings:About" },
     Shot("book") { it.open(Route.Book("75", "Dune")) },
     Shot("book-confirm", clicks = listOf("Start over")) { it.tour = "book:75:menu" },
     Shot("book-report", clicks = listOf("Report a problem with this book")) { it.tour = "book:75:menu" },
@@ -859,6 +862,11 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                     waitForIdle()
                 }
             }
+        }
+        // A row further down a list, scrolled into view without tapping it.
+        shot.scrollTo?.let { label ->
+            onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().performScrollTo()
+            mainClock.advanceTimeBy(500)
         }
         fun visible(label: String) = onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or
             androidx.compose.ui.test.hasText(label)).onFirst().assertIsDisplayed()

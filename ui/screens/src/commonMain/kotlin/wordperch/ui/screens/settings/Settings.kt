@@ -106,6 +106,7 @@ import wordperch.ui.kit.WpText
 import wordperch.ui.kit.rememberInteraction
 import wordperch.ui.kit.wp
 import wordperch.ui.kit.wpTap
+import wordperch.ui.screens.AppBuild
 import wordperch.ui.screens.AppVersion
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Failed
@@ -649,7 +650,13 @@ fun SettingsScreen(model: AppModel) {
                     "Wrong cover, missing pages, a bad match.")
             }
             Group("WordPerch") {
-                Option("Version", Trailing.Value(AppVersion))
+                val release = key(client) { rememberLoad { client?.release() } }
+                val line = versionLine(AppBuild, AppVersion, (release.state as? Load.Ready)?.value, wp.device)
+                Option("Version", Trailing.Value(line.value), line.detail)
+                // A TV has no browser to open the page in.
+                if (!wp.isTv && client != null) Option("Release notes", Trailing.Next {
+                    model.platform.openUrl(client.releaseNotesUrl())
+                }, "What changed in each release.")
                 Option("Connected to", Trailing.Value(host))
             }
         })

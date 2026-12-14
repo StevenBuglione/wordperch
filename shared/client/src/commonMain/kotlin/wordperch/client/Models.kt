@@ -51,6 +51,9 @@ import kotlinx.serialization.json.JsonElement
 @Serializable data class Authors(val authors: List<Author>)
 /** The sign-in wall: covers by position, with nothing that names a book. Empty when the owner turned it off. */
 @Serializable data class Showcase(val covers: List<String> = emptyList(), val name: String? = null)
+
+/** What the server runs (#45). One household release builds the server and every app with one [build] number; 0 is a development build. */
+@Serializable data class ServerRelease(val version: String, val build: Int = 0)
 /** A Kavita series with more than one book; [cover] is the ID of the book whose cover stands for it. */
 @Serializable data class SeriesGroup(
     val id: ProviderId, val name: String, val books: Int? = null, val author: String? = null, val cover: String? = null,

@@ -612,6 +612,12 @@ class WordPerchClient(
     /** Covers for the sign-in wall. Needs no sign-in, and names no book. */
     suspend fun showcase(): Showcase = http.get("api/v2/showcase").ok()
 
+    /** The server's version and build, for Settings → About. Needs no sign-in. */
+    suspend fun release(): ServerRelease = http.get("api/v2/release").ok()
+
+    /** The server's release-notes page, to open in a browser. */
+    fun releaseNotesUrl(): String = "$baseUrl/release-notes"
+
     suspend fun showcaseCover(path: String): ByteArray? =
         if (path.matches(Regex("showcase/[0-9]{1,2}"))) http.get("api/v2/$path").bytesOrNull() else null
 

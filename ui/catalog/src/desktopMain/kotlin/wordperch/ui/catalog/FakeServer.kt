@@ -430,6 +430,8 @@ class FakeServer(
                     7, 10, 15, revision = 2)
                 ok(json.encodeToString(wordperch.client.ReaderNotes(listOf(note))))
             }
+            // The server's own build for About (#45): a development build unless WP_SERVER_BUILD names one.
+            path.endsWith("api/v2/release") -> ok("""{"version":"0.1.0","build":${System.getenv("WP_SERVER_BUILD")?.toIntOrNull() ?: 0}}""")
             inboxFixture != null && path.endsWith("/inbox/seen") -> respond("", HttpStatusCode.NoContent)
             inboxFixture != null && path.endsWith("/inbox") -> when {
                 inboxFixture == "empty" -> ok("""{"items":[],"unread":0}""")

@@ -81,6 +81,30 @@ tasks.jar {
     manifest { attributes("Implementation-Version" to project.version) }
 }
 
+// What this server says about itself (#45): its version, the build number a household release gives it
+// (`-PwordperchBuild`, 0 for a development build), and Release Please's changelog for the release-notes page.
+val wordperchBuild = providers.gradleProperty("wordperchBuild").orElse("0")
+val changelog = rootProject.layout.projectDirectory.file("CHANGELOG.md")
+val generateReleaseInfo by tasks.registering {
+    val output = layout.buildDirectory.dir("generated/releaseInfo")
+    val number = project.version.toString()
+    inputs.property("version", number)
+    inputs.property("build", wordperchBuild)
+    inputs.files(changelog).optional().withPropertyName("changelog")
+    outputs.dir(output)
+    doLast {
+        val build = wordperchBuild.get()
+        require(build.matches(Regex("[0-9]{1,9}"))) { "wordperchBuild must be a build number" }
+        val folder = output.get().dir("wordperch").asFile
+        folder.deleteRecursively()
+        folder.mkdirs()
+        folder.resolve("release.properties").writeText("version=$number\nbuild=$build\n")
+        val notes = changelog.asFile
+        if (notes.isFile) notes.copyTo(folder.resolve("CHANGELOG.md"))
+    }
+}
+sourceSets.main { resources.srcDir(generateReleaseInfo) }
+
 // Keep a running development stack's classpath intact when refreshing the private UI preview.
 tasks.register<Sync>("installPlayground") {
     group = "distribution"
