@@ -93,7 +93,7 @@ tools/dev/remote run builder --back ui/catalog/build/catalog -- tools/dev/gradle
    ```
 
    It installs Temurin JDK 17 and the Android SDK packages `tools/android/sdk.nix` pins, checking each download against its published checksum. It then writes `env.sh`, which `remote` sources before every command. On a machine without Nix, `tools/dev/gradlew` runs the plain wrapper with that JDK and SDK.
-3. Run a small build there, for example `tools/dev/remote run builder --role "" -- tools/dev/gradlew :shared:core:jvmTest`, then add the `build` role.
+3. Run a small build there, for example `tools/dev/remote run builder --role "" -- tools/dev/gradlew :shared:core:desktopTest`, then add the `build` role.
 
 **Machines without internet.** Mark a machine `relay = true` when its network can't reach the internet. For the length of each job, its HTTPS downloads then go through your computer:
 - A relay on your computer accepts only HTTPS tunnels.
