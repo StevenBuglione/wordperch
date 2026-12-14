@@ -51,6 +51,14 @@ class AgentRuntime(private val status: EngineStatus, volumeKey: ByteArray) {
         return if (id.startsWith("sha256:")) id else "sha256:$id"
     }
 
+    /** The labels of a local image, for checking what it was built from. */
+    fun labels(image: String): Map<String, String> {
+        if (!IMAGE_REFERENCE.matches(image) || ".." in image) throw SandboxRefused("sandbox: not an image reference")
+        val config = api.json("GET", "/images/$image/json").jsonObject["Config"] as? JsonObject ?: return emptyMap()
+        val labels = config["Labels"] as? JsonObject ?: return emptyMap()
+        return labels.mapValues { it.value.jsonPrimitive.contentOrNull.orEmpty() }
+    }
+
     /** The name of [reader]'s volume for [provider]. Stable for one server key, and reveals nothing about the reader. */
     fun volumeName(provider: String, reader: String): String {
         checkProvider(provider)
@@ -78,6 +86,70 @@ class AgentRuntime(private val status: EngineStatus, volumeKey: ByteArray) {
             throw failure
         }
         return name
+    }
+
+    /** Whether [reader] has a volume for [provider]. */
+    fun hasVolume(provider: String, reader: String): Boolean =
+        api.call("GET", "/volumes/${volumeName(provider, reader)}", ok = setOf(200, 404)).status == 200
+
+    /**
+     * Creates [reader]'s volume for [provider] holding [archive], for moving an existing sign-in into WordPerch's
+     * keeping. The archive is unpacked inside the sandbox by the agent's own user, so every file belongs to that
+     * user and nothing can land outside the volume. [image] is a local image id with `/bin/tar`. An existing volume is
+     * never overwritten.
+     */
+    fun importVolume(provider: String, reader: String, image: String, archive: ByteArray): String {
+        if (hasVolume(provider, reader)) throw SandboxRefused("sandbox: the reader already has a volume")
+        val name = volume(provider, reader, image)
+        try {
+            val process = start(SandboxRun(SandboxRole.AGENT, image, listOf("-x", "-f", "-", "-C", Sandbox.PROFILE),
+                entrypoint = listOf("/bin/tar"), volume = name, provider = provider, memoryMiB = 128, processes = 16))
+            process.outputStream.use { it.write(archive) }
+            val failure = process.errorStream.readAllBytes().decodeToString().take(300)
+            if (!process.waitFor(120, java.util.concurrent.TimeUnit.SECONDS) || process.exitValue() != 0) {
+                process.destroy()
+                throw SandboxRefused("sandbox: the volume could not be filled: $failure")
+            }
+        } catch (failure: Exception) {
+            runCatching { removeVolume(provider, reader) }
+            throw failure
+        }
+        return name
+    }
+
+    /**
+     * Builds a local image from [files] alone (`FROM scratch`), so nothing is downloaded. Files keep their modes and
+     * belong to root; the image runs as [user]. Returns the image id.
+     */
+    fun buildImage(tag: String, files: List<TarEntry>, user: String, entrypoint: List<String>, labels: Map<String, String> = emptyMap()): String {
+        if (!IMAGE_REFERENCE.matches(tag) || ".." in tag || ':' !in tag.substringAfterLast('/')) throw SandboxRefused("sandbox: not an image tag")
+        fun quote(text: String) = kotlinx.serialization.json.JsonPrimitive(text).toString()
+        val containerfile = buildString {
+            append("FROM scratch\nCOPY rootfs/ /\nUSER $user\n")
+            (labels + (Sandbox.LABEL to "image")).toSortedMap().forEach { (k, v) -> append("LABEL ${quote(k)}=${quote(v)}\n") }
+            append("ENTRYPOINT [${entrypoint.joinToString(",") { quote(it) }}]\n")
+        }
+        val context = Tar.write(listOf(TarEntry("Containerfile", containerfile.encodeToByteArray(), 0x1a4), TarEntry("rootfs", null, 0x1ed)) +
+            files.map { TarEntry("rootfs/" + it.path, it.bytes, it.mode) })
+        val query = "t=${URLEncoder.encode(tag, Charsets.UTF_8)}&dockerfile=Containerfile&rm=1&forcerm=1&pull=0"
+        val reply = api.tar("POST", "/build?$query", context)
+        for (line in reply.text().lineSequence().map { it.trim() }.filter { it.startsWith("{") }) {
+            val event = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(line).jsonObject }.getOrNull() ?: continue
+            event["error"]?.let { throw EngineFailure("The image build failed: ${it.toString().take(300)}") }
+        }
+        return image(tag)
+    }
+
+    /** Joins a running container to [network]. */
+    fun connect(network: String, container: String) {
+        api.call("POST", "/networks/$network/connect", buildJsonObject { put("Container", container) }, ok = setOf(200, 201, 204))
+    }
+
+    /** The container's address on [network], and every network it is attached to. */
+    fun addresses(container: String): Map<String, String> {
+        val networks = api.json("GET", "/containers/$container/json").jsonObject["NetworkSettings"]?.jsonObject?.get("Networks") as? JsonObject
+            ?: return emptyMap()
+        return networks.mapValues { (it.value as? JsonObject)?.get("IPAddress")?.jsonPrimitive?.contentOrNull.orEmpty() }
     }
 
     /** Removes [reader]'s volume for [provider], with any sign-in it holds. */
@@ -165,6 +237,17 @@ class AgentRuntime(private val status: EngineStatus, volumeKey: ByteArray) {
 
     private fun discard(id: String) {
         runCatching { api.call("DELETE", "/containers/$id?force=1&v=1", ok = setOf(200, 204, 404, 409)) }
+    }
+
+    /** How many [role] containers of [provider] the engine holds, running or not. */
+    fun count(provider: String, role: SandboxRole): Int {
+        checkProvider(provider)
+        val filter = URLEncoder.encode("""{"label":["${Sandbox.LABEL}=${role.name.lowercase()}","${Sandbox.LABEL}.provider=$provider"]}""", Charsets.UTF_8)
+        return api.json("GET", "/containers/json?all=1&filters=$filter").jsonArray.count { container ->
+            val labels = container.jsonObject["Labels"] as? JsonObject
+            labels?.get(Sandbox.LABEL)?.jsonPrimitive?.contentOrNull == role.name.lowercase() &&
+                labels["${Sandbox.LABEL}.provider"]?.jsonPrimitive?.contentOrNull == provider
+        }
     }
 
     /** Removes containers WordPerch left behind, for example after the server stopped mid-run. Call at startup only. */

@@ -1,10 +1,5 @@
 package wordperch.server.providers
 
-import java.nio.file.Files
-import java.nio.file.LinkOption
-import java.nio.file.Path
-import java.nio.file.attribute.PosixFilePermissions
-import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -37,14 +32,14 @@ import wordperch.study.providers.*
 
 /**
  * Each reader's own Claude plan, hosted on the household server (#69), as a built-in [IntelligenceProvider] (#96).
- * The server runs Anthropic's unmodified Claude binary with a separate `0700` profile per reader. Every method acts
- * only on the named reader's profile; [ReaderProviders] makes sure that reader is the one asking. There is no
+ * The server runs Anthropic's unmodified Claude binary with a separate volume per reader. Every method acts
+ * only on the named reader's volume; [ReaderProviders] makes sure that reader is the one asking. There is no
  * pooling, borrowing or fallback.
  *
  * Sign-in is Claude's own `claude auth login`: the reader opens Claude's page on their own device, and the one-time
  * code it shows is passed once to that reader's login process. Nothing here stores, logs or returns a credential or
- * code. Where each reader's profile lives and how Claude starts is [ClaudeHosting]: profile directories on this
- * machine today ([LocalClaudeProfiles], each run in a [ClaudeSandbox] container), one volume per reader under #154.
+ * code. Where each reader's sign-in lives and how Claude starts is [ClaudeHosting]: one volume per reader in the
+ * agent runtime ([ClaudeVolumes], each run a new [ClaudeContainers] container, #154).
  */
 internal class ClaudeProvider(
     private val hosting: ClaudeHosting,
@@ -57,9 +52,13 @@ internal class ClaudeProvider(
     /** This reader's session, or null when the reader has no profile and [create] is false. */
     private fun session(reader: String, create: Boolean): ClaudeSession? {
         ReaderConnection(Provider.CLAUDE, reader)
-        if (!create && !hosting.has(reader)) return null
-        return try { ClaudeSession(hosting.runtime(reader)) } catch (refused: ClaudeBinaryRefused) {
+        return try {
+            if (!create && !hosting.has(reader)) return null
+            ClaudeSession(hosting.runtime(reader))
+        } catch (refused: ClaudeBinaryRefused) {
             throw ProviderFailure(ProviderProblem.UNAVAILABLE, refused.refusal.reason, refused)
+        } catch (problem: ClaudeFailure) {
+            throw failure(problem, ProviderProblem.UNAVAILABLE)
         }
     }
 
@@ -121,7 +120,7 @@ internal class ClaudeProvider(
         val session = session(reader, create = false) ?: return@withContext Disconnection.REMOVED
         val after = runCatching { session.signOut() }.getOrNull()
         if (after != ClaudeAccount.SIGNED_OUT) return@withContext Disconnection.UNCONFIRMED
-        hosting.remove(reader)
+        try { hosting.remove(reader) } catch (problem: ClaudeFailure) { throw failure(problem, ProviderProblem.UNAVAILABLE) }
         Disconnection.REMOVED
     }
 
@@ -162,7 +161,7 @@ internal class ClaudeProvider(
             account = AccountModel.READER_SIGN_IN,
             tasks = ClaudeRoute.tasks.map { TaskCapability(it) },
             disclosure = Disclosure(ClaudeRoute.cost, ClaudeRoute.dataHandling, ClaudeRoute.licensing, ClaudeRoute.signIn),
-            // The interim runtime image is built from scratch around the verified binary. #154 builds it from this.
+            // ClaudeImage builds the interim image from scratch around the verified binary. #177 builds it from this.
             recipe = AnthropicBuilds.linuxX64.entries.last().let { (version, sha256) ->
                 HarnessRecipe(
                     program = "claude",
@@ -171,7 +170,7 @@ internal class ClaudeProvider(
                     source = "https://downloads.claude.ai/claude-code-releases/$version/",
                     sha256 = sha256,
                     launch = LaunchMode.STREAM_JSON,
-                    egress = listOf("anthropic.com", "*.anthropic.com", "claude.ai", "*.claude.ai", "claude.com", "*.claude.com"),
+                    egress = ClaudeContainers.EGRESS.hosts,
                     signIn = SignInMethod.PASTE_CODE,
                 )
             },
@@ -218,50 +217,40 @@ internal class ClaudeReaders(
 }
 
 /**
- * Where each reader's Claude profile lives and how Claude starts in it. Every runtime is made for exactly one reader
- * and can reach only that reader's profile. A managed container (#154) implements this with one volume per reader.
+ * Where each reader's Claude sign-in lives and how Claude starts with it. Every runtime is made for exactly one reader
+ * and can reach only that reader's volume.
  */
 internal interface ClaudeHosting {
-    /** Whether this reader has a profile. */
+    /** Whether this reader has a volume. */
     fun has(reader: String): Boolean
-    /** This reader's runtime, creating the profile if needed. Throws [ClaudeBinaryRefused] when the program is not qualified. */
+    /** This reader's runtime, creating the volume if needed. Throws [ClaudeBinaryRefused] when the program is not qualified. */
     fun runtime(reader: String): ClaudeRuntime
-    /** Deletes this reader's profile. Called only after Claude reports signed out. */
+    /** Deletes this reader's volume. Called only after Claude reports signed out. */
     fun remove(reader: String)
 }
 
 /**
- * Profile directories on this machine, `0700` under [root]. Claude runs only inside [sandbox], with only that
- * reader's profile mounted. There is no way to run it as a host process.
+ * One volume per reader in the agent runtime (#154), named by a keyed digest so no reader identifier reaches the
+ * engine. Claude runs only in [containers], with only that reader's volume mounted. There is no way to run it as a
+ * host process.
  */
-internal class LocalClaudeProfiles(
-    root: Path,
+internal class ClaudeVolumes(
     private val binaries: ClaudeBinaries,
-    private val sandbox: ClaudeSandbox,
+    private val containers: ClaudeContainers,
 ) : ClaudeHosting {
-    private val root: Path = root.toAbsolutePath().normalize()
-
-    init {
-        Files.createDirectories(this.root, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
-        require(!Files.isSymbolicLink(this.root))
-        Files.setPosixFilePermissions(this.root, PosixFilePermissions.fromString("rwx------"))
-    }
-
-    /** One profile per reader, named by a digest so no reader identifier becomes a path. */
-    private fun directory(reader: String): Path {
+    override fun has(reader: String): Boolean {
         ReaderConnection(Provider.CLAUDE, reader)
-        val digest = MessageDigest.getInstance("SHA-256").digest("wordperch-claude-profile\u0000$reader".encodeToByteArray())
-        return root.resolve(digest.joinToString("") { "%02x".format(it) }.take(32))
+        return containers.hasVolume(reader)
     }
-
-    override fun has(reader: String) = Files.exists(directory(reader), LinkOption.NOFOLLOW_LINKS)
 
     override fun runtime(reader: String): ClaudeRuntime {
-        val path = directory(reader)
-        if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS))
-            Files.createDirectory(path, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
-        return ContainerClaude(binaries.resolve(), ClaudeProfile(path), sandbox)
+        ReaderConnection(Provider.CLAUDE, reader)
+        val install = binaries.resolve()
+        return ContainerClaude(install, containers.volume(reader), containers)
     }
 
-    override fun remove(reader: String) { directory(reader).toFile().deleteRecursively() }
+    override fun remove(reader: String) {
+        ReaderConnection(Provider.CLAUDE, reader)
+        containers.removeVolume(reader)
+    }
 }

@@ -37,7 +37,7 @@ class SandboxGateTest {
             Sandbox.check(Sandbox.spec(agent(), kind), SandboxRole.AGENT)
             Sandbox.check(Sandbox.spec(agent(internal), kind), SandboxRole.AGENT)
             Sandbox.check(Sandbox.spec(SandboxRun(SandboxRole.PREPARE, IMAGE, listOf("ignored"), volume = "wp-agent-test-0123", provider = "test"), kind), SandboxRole.PREPARE)
-            val proxy = SandboxRun(SandboxRole.PROXY, IMAGE, listOf("proxy"), network = SandboxNetwork.Internal("wp-agent-test-out", "http://x"), provider = "test")
+            val proxy = SandboxRun(SandboxRole.PROXY, IMAGE, listOf("proxy"), network = SandboxNetwork.Outbound("wp-agent-test-out"), provider = "test")
             Sandbox.check(Sandbox.spec(proxy, kind), SandboxRole.PROXY)
         }
     }
@@ -116,7 +116,7 @@ class SandboxGateTest {
         refused(SandboxRole.PREPARE) { it }
         refused(SandboxRole.AGENT, prepare) { it }
         val proxy = Sandbox.spec(SandboxRun(SandboxRole.PROXY, IMAGE, listOf("proxy"), volume = "wp-agent-test-0123",
-            network = SandboxNetwork.Internal("wp-agent-test-out", "http://x"), provider = "test"), EngineKind.DOCKER)
+            network = SandboxNetwork.Outbound("wp-agent-test-out"), provider = "test"), EngineKind.DOCKER)
         refused(SandboxRole.PROXY, proxy) { it }
     }
 
@@ -364,5 +364,138 @@ class AgentRuntimeTest {
         val abandoned = Pipe(capacity = 8)
         abandoned.input.close()
         abandoned.write(ByteArray(64)) // returns at once once nobody reads
+    }
+}
+
+class EgressAndImagesTest {
+    private val key = ByteArray(32) { it.toByte() }
+
+    /** Keeps the fake proxy's output open, as a running proxy's is, until the test closes it. */
+    private fun running(engine: FakeEngine): PipedOutputStream {
+        val held = PipedOutputStream()
+        val source = PipedInputStream(held, 1 shl 16)
+        engine.outputSource = { source }
+        return held
+    }
+    private fun runtime(engine: FakeEngine) =
+        AgentRuntime(EngineStatus.Ready(EngineFacts(engine.kind, "5.4.0", "1.41", true), EngineApi(engine), null), key)
+
+    @Test
+    fun theProxyStartsOnTheEgressNetworkJoinsTheInternalOneAndLogsEveryRequest() {
+        val engine = FakeEngine()
+        val held = running(engine)
+        held.write(frame(1, """{"event":"start","host":"example.com"}""" + "\n") +
+            frame(1, """{"event":"open","id":1,"method":"CONNECT","host":"example.com","port":"443","decision":"allow"}""" + "\n") +
+            frame(1, """{"event":"refused","id":2,"host":"github.com","port":"443","decision":"deny","reason":"not-allowed"}""" + "\n"))
+        val seen = java.util.concurrent.CopyOnWriteArrayList<EgressEvent>()
+        val proxy = runtime(engine).startEgress("test", IMAGE, EgressPolicy.Hosts(listOf("example.com", "*.example.org"))) { seen += it }
+        val spec = engine.created.single()
+        assertEquals("65534:65534", spec["User"]!!.jsonPrimitive.content)
+        assertEquals("wp-agent-test-out", spec["HostConfig"]!!.jsonObject["NetworkMode"]!!.jsonPrimitive.content)
+        assertEquals(listOf("-listen", ":3128", "-allow", "example.com,*.example.org"), spec["Cmd"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertTrue(spec["Env"]!!.jsonArray.none { "PROXY" in it.jsonPrimitive.content })
+        assertEquals(mapOf("wp-agent-test-int" to true, "wp-agent-test-out" to false), engine.networks)
+        assertEquals(setOf("wp-agent-test-int"), engine.connected.values.single())
+        assertEquals("http://10.89.0.2:3128", proxy.url)
+        assertTrue(proxy.running)
+        held.close()
+        proxy.close()
+        assertEquals(listOf("allow example.com", "deny github.com"), proxy.events.filter { it.decision != null }.map { "${it.decision} ${it.host}" })
+        assertEquals(3, seen.size)
+        assertTrue(engine.containers.isEmpty())
+    }
+
+    @Test
+    fun openWebIsOnlyEverAnExplicitPolicy() {
+        val engine = FakeEngine()
+        running(engine)
+        runtime(engine).startEgress("test", IMAGE, EgressPolicy.OpenWeb).close()
+        assertEquals(listOf("-listen", ":3128", "-open"), engine.created.single()["Cmd"]!!.jsonArray.map { it.jsonPrimitive.content })
+        for (bad in listOf(emptyList(), listOf("*"), listOf("10.0.0.1"), listOf("Example.com"), listOf("**.example.com"), listOf("example.com:443")))
+            assertFailsWith<IllegalArgumentException> { EgressPolicy.Hosts(bad) }
+    }
+
+    @Test
+    fun aProxyOnTheWrongNetworksIsStoppedAndRefused() {
+        val engine = FakeEngine()
+        running(engine)
+        // An engine that also leaves the proxy on a default network after it joins the internal one.
+        engine.tamper = { inspect ->
+            val settings = inspect["NetworkSettings"]!!.jsonObject
+            val networks = settings["Networks"]!!.jsonObject
+            if (networks.size < 2) inspect
+            else inspect.with("NetworkSettings", JsonObject(settings + ("Networks" to JsonObject(networks + ("bridge" to JsonObject(emptyMap()))))))
+        }
+        val refused = assertFailsWith<SandboxRefused> { runtime(engine).startEgress("test", IMAGE, EgressPolicy.Hosts(listOf("example.com"))) }
+        assertTrue("bridge" in refused.message!!)
+        assertTrue(engine.containers.isEmpty())
+    }
+
+    @Test
+    fun imagesAreBuiltFromScratchWithoutPulling() {
+        val engine = FakeEngine()
+        val captured = mutableListOf<ByteArray>()
+        val transport = object : EngineTransport by engine {
+            override fun exchange(method: String, path: String, body: ByteArray?, timeoutSeconds: Long, contentType: String): EngineReply {
+                if (path.contains("/build?")) {
+                    captured += body!!
+                    assertEquals(EngineTransport.TAR, contentType)
+                    assertTrue("pull=0" in path && "t=localhost%2Fthing%3A1" in path)
+                    engine.images["localhost/thing:1"] = "sha256:" + "e".repeat(64)
+                    return EngineReply(200, """{"stream":"Step 1/5 : FROM scratch"}""".encodeToByteArray())
+                }
+                return engine.exchange(method, path, body, timeoutSeconds, contentType)
+            }
+        }
+        val runtime = AgentRuntime(EngineStatus.Ready(EngineFacts(EngineKind.PODMAN, "5", "1.41", true), EngineApi(transport), null), key)
+        val id = runtime.buildImage("localhost/thing:1", listOf(TarEntry("bin", null, 0x1ed), TarEntry("bin/tool", "x".encodeToByteArray(), 0x1ed)),
+            "1000:1000", listOf("/bin/tool"), mapOf("dev.example.digest" to "abc"))
+        assertEquals("sha256:" + "e".repeat(64), id)
+        val text = captured.single().decodeToString()
+        assertTrue("FROM scratch\nCOPY rootfs/ /\nUSER 1000:1000\n" in text)
+        assertTrue("LABEL \"dev.example.digest\"=\"abc\"" in text && "ENTRYPOINT [\"/bin/tool\"]" in text)
+        assertTrue("rootfs/bin/tool" in text)
+        assertFailsWith<SandboxRefused> { runtime.buildImage("thing", emptyList(), "1000:1000", listOf("/x")) }
+        assertFailsWith<SandboxRefused> { runtime.buildImage("localhost/../x:1", emptyList(), "1000:1000", listOf("/x")) }
+    }
+
+    @Test
+    fun aFailedBuildIsReported() {
+        val engine = FakeEngine()
+        val transport = object : EngineTransport by engine {
+            override fun exchange(method: String, path: String, body: ByteArray?, timeoutSeconds: Long, contentType: String) =
+                if (path.contains("/build?")) EngineReply(200, "{\"stream\":\"x\"}\n{\"error\":\"no space\"}".encodeToByteArray())
+                else engine.exchange(method, path, body, timeoutSeconds, contentType)
+        }
+        val runtime = AgentRuntime(EngineStatus.Ready(EngineFacts(EngineKind.DOCKER, "5", "1.41", true), EngineApi(transport), null), key)
+        assertFailsWith<EngineFailure> { runtime.buildImage("localhost/thing:1", emptyList(), "1000:1000", listOf("/x")) }
+    }
+
+    @Test
+    fun importedFilesAreUnpackedInsideTheSandboxByTheAgentsUser() {
+        val engine = FakeEngine()
+        val runtime = runtime(engine)
+        val archive = Tar.write(listOf(TarEntry("note", "synthetic".encodeToByteArray(), 0x180)))
+        val name = runtime.importVolume("test", "reader-1", IMAGE, archive)
+        assertEquals(name, runtime.volumeName("test", "reader-1"))
+        val unpack = engine.created.last()
+        assertEquals("1000:1000", unpack["User"]!!.jsonPrimitive.content)
+        assertEquals("none", unpack["HostConfig"]!!.jsonObject["NetworkMode"]!!.jsonPrimitive.content)
+        assertEquals(listOf("/bin/tar"), unpack["Entrypoint"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(archive.toList(), engine.stdin.toByteArray().toList())
+        assertFailsWith<SandboxRefused> { runtime.importVolume("test", "reader-1", IMAGE, archive) }
+        engine.exitCode = 2
+        assertFailsWith<SandboxRefused> { runtime.importVolume("test", "reader-2", IMAGE, archive) }
+        assertFalse(runtime.hasVolume("test", "reader-2"))
+    }
+
+    @Test
+    fun tarEntriesAreFilesAndFoldersOnlyInsideTheArchive() {
+        val bytes = Tar.write(listOf(TarEntry("a", null, 0x1ed), TarEntry("a/b", "hi".encodeToByteArray(), 0x1a4, 1000, 1000)))
+        assertEquals(0, bytes.size % 512)
+        assertEquals("a/", bytes.copyOfRange(0, 2).decodeToString())
+        assertEquals('5'.code.toByte(), bytes[156])
+        assertEquals("0001750", bytes.copyOfRange(512 + 108, 512 + 115).decodeToString())
+        for (bad in listOf("/etc/passwd", "../x", "a/../../x", "")) assertFailsWith<IllegalArgumentException> { TarEntry(bad, null, 0) }
     }
 }

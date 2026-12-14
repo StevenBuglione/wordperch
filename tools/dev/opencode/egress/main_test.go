@@ -6,7 +6,7 @@ import (
 )
 
 func TestDecide(t *testing.T) {
-	allow := parseAllow("openrouter.ai, Models.dev ,*.evil.com,10.0.0.1,localhost")
+	allow := parseAllow("openrouter.ai, Models.dev ,*.10.0.0.1,**.evil.com,*evil.com,10.0.0.1,localhost")
 	if len(allow) != 2 || !allow["openrouter.ai"] || !allow["models.dev"] {
 		t.Fatalf("allowlist parsed as %v", allow)
 	}
@@ -27,6 +27,28 @@ func TestDecide(t *testing.T) {
 	for _, c := range cases {
 		if _, _, reason := allow.Decide(c.method, c.target); reason != c.reason {
 			t.Errorf("%s %s: got %q, want %q", c.method, c.target, reason, c.reason)
+		}
+	}
+}
+
+func TestSubdomainEntries(t *testing.T) {
+	allow := parseAllow("*.anthropic.com,claude.ai")
+	if len(allow) != 2 || !allow["*.anthropic.com"] {
+		t.Fatalf("allowlist parsed as %v", allow)
+	}
+	cases := []struct{ target, reason string }{
+		{"api.anthropic.com:443", ""},
+		{"a.b.anthropic.com:443", ""},
+		{"anthropic.com:443", "not-allowed"},
+		{"evilanthropic.com:443", "not-allowed"},
+		{"anthropic.com.evil.com:443", "not-allowed"},
+		{"claude.ai:443", ""},
+		{"api.claude.ai:443", "not-allowed"},
+		{"api.anthropic.com:80", "port"},
+	}
+	for _, c := range cases {
+		if _, _, reason := allow.Decide("CONNECT", c.target); reason != c.reason {
+			t.Errorf("%s: got %q, want %q", c.target, reason, c.reason)
 		}
 	}
 }

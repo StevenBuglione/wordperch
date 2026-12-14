@@ -8,6 +8,10 @@ import kotlin.test.*
 import kotlinx.serialization.json.*
 import wordperch.intelligence.Qualification
 import wordperch.intelligence.claude.*
+import wordperch.intelligence.sandbox.AgentRuntime
+import wordperch.intelligence.sandbox.EngineDiscovery
+import wordperch.intelligence.sandbox.EngineKind
+import wordperch.intelligence.sandbox.EngineStatus
 
 /** The fixed Claude process boundary (#69) with a stand-in binary and engine. No network, account, container or real Claude build. */
 class ClaudeProcessTest {
@@ -15,13 +19,17 @@ class ClaudeProcessTest {
     private val binary = executable("claude", "#!/bin/sh\nexit 0\n")
     private val published = mapOf("9.9.9" to digest(binary))
     private val install = ClaudeInstall.verify(binary, published)
-    private val profile = ClaudeProfile(Files.createDirectory(root.resolve("profile"),
-        PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"))))
     private val passage = Qualification.fixtureText
     private val launches = mutableListOf<Triple<List<String>, Map<String, String>, Path>>()
     private var current: FakeClaude = { _, _, _ -> error("no fake set") }
     private val engine = ClaudeFakeEngine(root) { current }
-    private fun session(launch: FakeClaude): ClaudeSession { current = launch; return ClaudeSession(install, profile, engine.sandbox()) }
+    private val containers = engine.containers(digest(binary))
+    private val volume = containers.volume("reader-a")
+    private val profile get() = engine.volume(volume)
+    private fun session(launch: FakeClaude, with: ClaudeContainers = containers): ClaudeSession {
+        current = launch
+        return ClaudeSession(install, volume, with)
+    }
 
     @AfterTest fun clean() { root.toFile().deleteRecursively() }
 
@@ -72,7 +80,7 @@ class ClaudeProcessTest {
         val answer = explain(fake()).run(passage)
         assertEquals("left the old iron key with Jory", answer.evidence)
         val (command, env, work) = launches.last()
-        assertEquals(install.binary.toString(), command.first())
+        assertEquals(ClaudeImage.BINARY, command.first())
         for (flag in listOf("--print", "--strict-mcp-config", "--safe-mode", "--disable-slash-commands",
             "--no-session-persistence", "--no-chrome")) assertTrue(flag in command, flag)
         fun after(flag: String) = command[command.indexOf(flag) + 1]
@@ -86,78 +94,69 @@ class ClaudeProcessTest {
         // The passage travels on standard input only, never on the command line.
         assertTrue(command.none { passage in it || "Mara" in it })
         assertFalse("--bare" in command || "--dangerously-skip-permissions" in command || "--add-dir" in command)
-        // A clean environment: this reader's profile, a tmpfs home, no key, token, endpoint or browser.
-        assertEquals(profile.directory.toString(), env["CLAUDE_CONFIG_DIR"])
-        assertEquals(ClaudeProcess.environment.keys + "CLAUDE_CONFIG_DIR", env.keys)
+        // A clean environment: this reader's volume, a tmpfs home, the egress proxy, no key, token, endpoint or browser.
+        assertEquals(profile.toString(), env["CLAUDE_CONFIG_DIR"])
+        assertEquals(ClaudeProcess.environment.keys + setOf("HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy", "NO_PROXY"), env.keys)
         assertTrue(env.keys.none { it.startsWith("ANTHROPIC_") || it == "CLAUDE_CODE_OAUTH_TOKEN" || it == "BROWSER" || it == "DISPLAY" })
-        assertEquals("http://127.0.0.1:${ClaudeSandbox.PROXY_PORT}", env["HTTPS_PROXY"])
+        assertEquals(ClaudeFakeEngine.PROXY, env["HTTPS_PROXY"])
         assertTrue(Files.isDirectory(work))
-        // Every run is a rootless, read-only container with no network of its own and only four host paths.
+        // Every run is a new container from the agent runtime: non-root, read-only, no capabilities, only the reader's
+        // volume, and Claude's internal network whose only way out is the egress proxy.
         val run = engine.runs.last()
-        for (flag in listOf("--rm", "--pull=never", "--read-only", "--network=none", "--cap-drop=all",
-            "--security-opt=no-new-privileges", "--userns=keep-id", "--pids-limit=256")) assertTrue(flag in run, flag)
-        assertFalse(run.any { it == "--privileged" || it.startsWith("--network=host") || it.startsWith("--cap-add") })
-        val mounts = run.zipWithNext().filter { it.first == "-v" }.map { it.second }
-        assertEquals(listOf("${profile.directory}:/profile:rw", "${install.binary}:/opt/claude/claude:ro",
-            "${engine.sandbox().relay}:/bin/relay:ro", "${engine.sandbox().network}:/net:ro"), mounts)
-        assertEquals(listOf("/tmp", "/work", "/home/claude"),
-            run.zipWithNext().filter { it.first == "--mount" }.map { it.second.substringAfter("destination=").substringBefore(',') })
-        assertTrue(run.none { passage in it || "Mara" in it })
-        val name = run[run.indexOf("--name") + 1]
-        assertTrue(name in engine.removed, "The container is removed after the run")
+        val host = run["HostConfig"]!!.jsonObject
+        assertEquals(engine.image, run["Image"]!!.jsonPrimitive.content)
+        assertEquals("1000:1000", run["User"]!!.jsonPrimitive.content)
+        assertEquals(listOf(ClaudeImage.BINARY), run["Entrypoint"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertTrue(host["ReadonlyRootfs"]!!.jsonPrimitive.boolean)
+        assertEquals(listOf("ALL"), host["CapDrop"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertTrue(host["CapAdd"]!!.jsonArray.isEmpty())
+        assertEquals(listOf("no-new-privileges"), host["SecurityOpt"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(256, host["PidsLimit"]!!.jsonPrimitive.int)
+        assertEquals("wp-agent-claude-int", host["NetworkMode"]!!.jsonPrimitive.content)
+        assertEquals(listOf("volume:$volume:/profile"), host["Mounts"]!!.jsonArray.map {
+            val m = it.jsonObject; "${m["Type"]!!.jsonPrimitive.content}:${m["Source"]!!.jsonPrimitive.content}:${m["Target"]!!.jsonPrimitive.content}" })
+        assertEquals(setOf("/work", "/tmp"), host["Tmpfs"]!!.jsonObject.keys)
+        assertFalse(passage in run.toString() || "Mara" in run.toString())
+        assertTrue(engine.engine.containers.isEmpty(), "The container is removed after the run")
     }
 
-    @Test fun claudeNeverStartsOutsideARootlessSandbox() {
-        val relay = engine.sandbox().relay
-        val network = engine.sandbox().network
-        val image = "sha256:" + "a".repeat(64)
-        // The binary itself, a non-container program, an image name instead of a local ID or a missing relay.
-        for (attempt in listOf<() -> ClaudeSandbox>(
-            { ClaudeSandbox(install.binary, image, relay, network) },
-            { ClaudeSandbox(executable("bwrap", "#!/bin/sh\nexit 9\n"), image, relay, network) },
-            { ClaudeSandbox(engine.sandbox().engine, "docker.io/library/claude:latest", relay, network) },
-            { ClaudeSandbox(engine.sandbox().engine, image, root.resolve("none"), network) },
-        )) assertEquals(ClaudeProblem.SANDBOX, assertFailsWith<ClaudeFailure> { attempt() }.problem)
-        // A rootful engine runs nothing at all, not even a status check.
-        engine.rootless = false
-        assertEquals(ClaudeProblem.SANDBOX, assertFailsWith<ClaudeFailure> { explain(fake()).run(passage) }.problem)
-        assertEquals(ClaudeProblem.SANDBOX, assertFailsWith<ClaudeFailure> { session(fake()).beginSignIn(1) }.problem)
+    @Test fun claudeNeverStartsOutsideTheSandbox() {
+        // An image name instead of a local image id is refused before anything runs.
+        val runtime = AgentRuntime(engine.ready(null), ByteArray(32))
+        for (image in listOf("docker.io/library/claude:latest", "claude", "")) {
+            assertEquals(ClaudeProblem.SANDBOX, assertFailsWith<ClaudeFailure> { ClaudeContainers(runtime, image, engine.prepare) { "http://x:1" } }.problem)
+        }
+        // No engine: nothing runs at all, not even a status check or a sign-in.
+        val missing = engine.containers(digest(binary), EngineStatus.Unavailable("Needs Docker or Podman on your server"))
+        assertEquals(ClaudeProblem.SANDBOX, assertFailsWith<ClaudeFailure> { session(fake(), missing).explain().run(passage) }.problem)
+        assertEquals(ClaudeProblem.SANDBOX, assertFailsWith<ClaudeFailure> { session(fake(), missing).beginSignIn(1) }.problem)
+        assertEquals(ClaudeProblem.SANDBOX, assertFailsWith<ClaudeFailure> { missing.volume("reader-b") }.problem)
+        assertTrue(engine.runs.isEmpty() && launches.isEmpty())
+        // An image that does not hold the verified program runs nothing either.
+        val other = engine.containers("0".repeat(64))
+        assertEquals(ClaudeProblem.SANDBOX, assertFailsWith<ClaudeFailure> { session(fake(), other).account() }.problem)
         assertTrue(engine.runs.isEmpty() && launches.isEmpty())
     }
 
-    @Test fun rootlessDockerRunsAsItsOwnRootWhichIsTheUnprivilegedHostUser() {
-        val docker = ClaudeFakeEngine(root, "docker") { fake() }
-        val sandbox = docker.sandbox()
-        assertEquals(ClaudeSandbox.Engine.DOCKER, sandbox.kind)
-        assertNull(sandbox.warning)
-        assertEquals("left the old iron key with Jory", ClaudeSession(install, profile, sandbox).explain().run(passage).evidence)
+    @Test fun rootlessDockerRunsTheSameSandbox() {
+        val docker = ClaudeFakeEngine(root, EngineKind.DOCKER) { fake() }
+        val containers = docker.containers(digest(binary))
+        assertNull(containers.warning)
+        val volume = containers.volume("reader-a")
+        assertEquals("left the old iron key with Jory", ClaudeSession(install, volume, containers).explain().run(passage).evidence)
         val run = docker.runs.last()
-        for (flag in listOf("--rm", "--pull=never", "--read-only", "--network=none", "--cap-drop=all",
-            "--security-opt=no-new-privileges", "--pids-limit=256")) assertTrue(flag in run, flag)
-        assertEquals("0:0", run[run.indexOf("--user") + 1])
-        assertFalse(run.any { it.startsWith("--userns") || it.startsWith("--read-only-tmpfs") || it == "--no-hosts" })
-        assertEquals(4, run.count { it == "-v" })
-        assertEquals(docker.runs.map { it[it.indexOf("--name") + 1] }, docker.removed)
+        assertEquals("1000:1000", run["User"]!!.jsonPrimitive.content)
+        assertTrue("uid=1000" in run["HostConfig"]!!.jsonObject["Tmpfs"]!!.jsonObject["/work"]!!.jsonPrimitive.content)
+        assertTrue(docker.engine.containers.isEmpty())
     }
 
-    @Test fun aRootfulEngineRunsOnlyWhenAllowedAndThenWarnsAndKeepsTheHostUser() {
-        for (name in listOf("podman", "docker")) {
-            val rootful = ClaudeFakeEngine(root, name) { fake() }.apply { rootless = false }
-            assertEquals(ClaudeProblem.SANDBOX, assertFailsWith<ClaudeFailure> {
-                ClaudeSession(install, profile, rootful.sandbox()).account() }.problem, name)
-            assertTrue(rootful.runs.isEmpty(), name)
-            val allowed = rootful.sandbox(allowRootful = true)
-            assertEquals(ClaudeSandbox.ROOTFUL_WARNING, allowed.warning)
-            assertEquals(ClaudeAccount.PLAN, ClaudeSession(install, profile, allowed).account())
-            val run = rootful.runs.last()
-            val uid = Files.getAttribute(profile.directory, "unix:uid")
-            assertTrue(run[run.indexOf("--user") + 1].startsWith("$uid:"), name)
-            assertFalse(run.any { it.startsWith("--userns") }, name)
-        }
-        // An engine that cannot answer is never treated as rootless.
-        val broken = ClaudeSandbox(engine.sandbox().engine, "sha256:" + "a".repeat(64), engine.sandbox().relay,
-            engine.sandbox().network, true) { ProcessBuilder("false").start() }
-        assertEquals(ClaudeProblem.SANDBOX, assertFailsWith<ClaudeFailure> { ClaudeSession(install, profile, broken).account() }.problem)
+    @Test fun aRootfulEngineCarriesItsWarning() {
+        // Discovery refuses a rootful engine unless the owner allows it (EngineDiscoveryTest). When allowed, Claude runs
+        // in the same sandbox and the warning stays visible.
+        val allowed = engine.containers(digest(binary), engine.ready(EngineDiscovery.ROOTFUL_WARNING))
+        assertEquals(EngineDiscovery.ROOTFUL_WARNING, allowed.warning)
+        assertEquals(ClaudeAccount.PLAN, session(fake(), allowed).account())
+        assertEquals("1000:1000", engine.runs.last()["User"]!!.jsonPrimitive.content)
     }
 
     @Test fun signedOutApiKeyConsoleAndCloudAccountsNeverExplain() {
@@ -240,8 +239,8 @@ class ClaudeProcessTest {
         val session = session(login)
         val flow = session.beginSignIn(5)
         assertEquals("https://claude.ai/oauth/authorize?code=true&state=abc", flow.authorizeUrl)
-        assertEquals(listOf(install.binary.toString(), "auth", "login", "--claudeai"), launches.first().first)
-        assertEquals(profile.directory.toString(), launches.first().second["CLAUDE_CONFIG_DIR"])
+        assertEquals(listOf(ClaudeImage.BINARY, "auth", "login", "--claudeai"), launches.first().first)
+        assertEquals(profile.toString(), launches.first().second["CLAUDE_CONFIG_DIR"])
         assertFalse("DISPLAY" in launches.first().second || "BROWSER" in launches.first().second)
         signedIn = true
         assertEquals(ClaudeAccount.PLAN, flow.submit("abcDEF123_-#state.~x"))
@@ -327,14 +326,19 @@ class ClaudeProcessTest {
         assertEquals(64, AnthropicBuilds.linuxX64.getValue("2.1.337").length)
     }
 
-    @Test fun profilesArePrivateWordPerchDirectoriesOnly() {
-        val open = Files.createDirectory(root.resolve("open"))
-        Files.setPosixFilePermissions(open, PosixFilePermissions.fromString("rwxr-x---"))
-        assertEquals(ClaudeProblem.PROFILE, assertFailsWith<ClaudeFailure> { ClaudeProfile(open) }.problem)
-        assertFailsWith<ClaudeFailure> { ClaudeProfile(Files.createSymbolicLink(root.resolve("alias"), profile.directory)) }
-        assertFailsWith<ClaudeFailure> { ClaudeProfile(Path.of("relative")) }
-        assertFailsWith<ClaudeFailure> { ClaudeProfile(Path.of(System.getProperty("user.home"), ".claude")) }
-        assertEquals("ClaudeProfile(redacted)", profile.toString())
+    @Test fun eachReaderHasTheirOwnVolumeNamedWithoutTheReader() {
+        val other = containers.volume("reader-b")
+        assertNotEquals(volume, other)
+        assertTrue(volume.startsWith("wp-agent-claude-") && "reader" !in volume)
+        assertTrue(containers.hasVolume("reader-a") && containers.hasVolume("reader-b"))
+        // Each volume was given to the agent's user by the fixed root step with only CHOWN and no network.
+        val prepares = engine.engine.created.filter { it["User"]!!.jsonPrimitive.content == "0:0" }
+        assertEquals(2, prepares.size)
+        assertTrue(prepares.all { it["HostConfig"]!!.jsonObject["CapAdd"]!!.jsonArray.map { c -> c.jsonPrimitive.content } == listOf("CHOWN") })
+        assertTrue(prepares.all { it["HostConfig"]!!.jsonObject["NetworkMode"]!!.jsonPrimitive.content == "none" })
+        containers.removeVolume("reader-b")
+        assertFalse(containers.hasVolume("reader-b"))
+        assertEquals("ClaudeContainers", containers.toString())
     }
 
     @Test fun readerCopyNamesClaudeAndNeverTheDeveloperTool() {

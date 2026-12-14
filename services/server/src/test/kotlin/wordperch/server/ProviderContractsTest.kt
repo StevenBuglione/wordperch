@@ -25,7 +25,7 @@ import wordperch.plugin.api.testing.FakeProvider
 import wordperch.plugin.api.testing.ProviderContract
 import wordperch.server.library.ReaderFailure
 import wordperch.server.providers.ClaudeProvider
-import wordperch.server.providers.LocalClaudeProfiles
+import wordperch.server.providers.ClaudeVolumes
 import wordperch.server.providers.ReaderProviders
 import wordperch.study.providers.Provider
 import wordperch.study.providers.SignInSurface
@@ -72,8 +72,8 @@ class ClaudeProviderContractTest : ProviderContract() {
         }
 
         private val engine = ClaudeFakeEngine(root) { launcher }
-        override val provider = ClaudeProvider(LocalClaudeProfiles(root.resolve("state/claude"),
-            ClaudeBinaries(binary, published = mapOf("9.9.9" to digest)), engine.sandbox()))
+        override val provider = ClaudeProvider(ClaudeVolumes(ClaudeBinaries(binary, published = mapOf("9.9.9" to digest)),
+            engine.containers(digest)))
         override val passage = Qualification.fixtureText
         override val goodCode = "good-code-123"
         override val refusedCode = "wrong-code-456"

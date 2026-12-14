@@ -7,9 +7,10 @@ import java.security.MessageDigest
 import kotlin.test.*
 import wordperch.intelligence.Qualification
 import wordperch.intelligence.claude.*
+import wordperch.intelligence.sandbox.EngineStatus
 import wordperch.server.library.ReaderFailure
 import wordperch.server.providers.ClaudeReaders
-import wordperch.server.providers.LocalClaudeProfiles
+import wordperch.server.providers.ClaudeVolumes
 import wordperch.study.providers.SignInSurface
 
 /** Server-held Claude connections, one per reader (#69). A stand-in binary keeps its state in each profile. */
@@ -51,8 +52,8 @@ class ClaudeReadersTest {
     }
 
     private val engine = ClaudeFakeEngine(root) { launcher }
-    private val readers = ClaudeReaders(LocalClaudeProfiles(root.resolve("state/claude"),
-        ClaudeBinaries(binary, published = mapOf("9.9.9" to digest)), engine.sandbox()), { clock })
+    private val readers = ClaudeReaders(ClaudeVolumes(ClaudeBinaries(binary, published = mapOf("9.9.9" to digest)),
+        engine.containers(digest)), { clock })
 
     @AfterTest fun clean() { root.toFile().deleteRecursively() }
 
@@ -82,12 +83,13 @@ class ClaudeReadersTest {
         val bob = profiles("explain").single()
         assertNotEquals(alice, bob)
         assertTrue(launches.all { it.second == bob })
-        // Profiles are private, separate and named without the reader identifier.
+        // Volumes are private, separate and named without the reader identifier.
         for (path in listOf(alice, bob)) {
             assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(Path.of(path))))
             assertFalse("reader" in Path.of(path).fileName.toString())
         }
-        assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(root.resolve("state/claude"))))
+        assertEquals(2, engine.engine.volumes.size)
+        assertTrue(engine.engine.volumes.all { it.startsWith("wp-agent-claude-") && "reader" !in it })
     }
 
     @Test fun anotherReaderCannotFinishOrCancelYourSignIn() {
@@ -140,7 +142,7 @@ class ClaudeReadersTest {
         launches.clear()
         assertTrue(readers.disconnect("reader-a"))
         assertEquals(setOf(alice), profiles("logout"))
-        assertFalse(Files.exists(Path.of(alice)))
+        assertFalse(Path.of(alice).fileName.toString() in engine.engine.volumes)
         assertEquals("claude_signed_out", failure { readers.explain("reader-a", Qualification.fixtureText) })
         assertEquals(ClaudeAccount.PLAN, readers.status("reader-b"))
         // An unconfirmed sign-out keeps the profile so the reader can finish at claude.ai.
@@ -151,27 +153,26 @@ class ClaudeReadersTest {
     }
 
     @Test fun aModifiedOrMissingBinaryRunsNothing() {
-        val wrapped = ClaudeReaders(LocalClaudeProfiles(root.resolve("other"),
-            ClaudeBinaries(binary, published = mapOf("9.9.9" to "0".repeat(64))), engine.sandbox()), { clock })
+        val wrapped = ClaudeReaders(ClaudeVolumes(ClaudeBinaries(binary, published = mapOf("9.9.9" to "0".repeat(64))),
+            engine.containers(digest)), { clock })
         assertEquals("claude_unavailable", failure { wrapped.begin("reader-a", SignInSurface.PHONE) })
-        assertEquals("claude_unavailable", failure { ClaudeReaders(LocalClaudeProfiles(root.resolve("none"), ClaudeBinaries(null), engine.sandbox())).begin("reader-a", SignInSurface.WEB) })
+        assertEquals("claude_unavailable", failure { ClaudeReaders(ClaudeVolumes(ClaudeBinaries(null), engine.containers(digest))).begin("reader-a", SignInSurface.WEB) })
         assertTrue(launches.isEmpty())
         assertFails { readers.status("../reader-b") }
     }
 
-    /** Without a rootless sandbox nothing runs for any reader, and the reader sees only that Claude is unavailable. */
+    /** Without a usable engine nothing runs for any reader, and the reader sees only that Claude is unavailable. */
     @Test fun aReaderNeverRunsClaudeOutsideTheSandbox() {
         signIn("reader-a")
-        launches.clear(); engine.runs.clear()
-        engine.rootless = false
-        val rootful = ClaudeReaders(LocalClaudeProfiles(root.resolve("state/claude"),
-            ClaudeBinaries(binary, published = mapOf("9.9.9" to digest)), engine.sandbox()), { clock })
-        assertEquals("claude_unavailable", failure { rootful.status("reader-a") })
-        assertEquals("claude_unavailable", failure { rootful.explain("reader-a", Qualification.fixtureText) })
-        assertEquals("claude_unavailable", failure { rootful.begin("reader-b", SignInSurface.PHONE) })
-        assertTrue(launches.isEmpty() && engine.runs.isEmpty())
+        launches.clear()
+        val before = engine.runs.size
+        val missing = ClaudeReaders(ClaudeVolumes(ClaudeBinaries(binary, published = mapOf("9.9.9" to digest)),
+            engine.containers(digest, EngineStatus.Unavailable("Needs Docker or Podman on your server"))), { clock })
+        assertEquals("claude_unavailable", failure { missing.status("reader-a") })
+        assertEquals("claude_unavailable", failure { missing.explain("reader-a", Qualification.fixtureText) })
+        assertEquals("claude_unavailable", failure { missing.begin("reader-b", SignInSurface.PHONE) })
+        assertTrue(launches.isEmpty() && engine.runs.size == before)
         // A session that reports a different working folder from the sandbox's is refused.
-        engine.rootless = true
         reportedCwd = "/elsewhere"
         assertEquals("claude_failed", failure { readers.explain("reader-a", Qualification.fixtureText) })
     }

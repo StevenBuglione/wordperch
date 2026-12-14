@@ -4,8 +4,8 @@
 //	egress -listen :3128 -open
 //
 // The proxy sits on two container networks: the internal one, which has no route out, and an
-// egress one. It accepts only HTTP CONNECT to port 443 of a host named exactly in -allow, and only
-// when every address that host resolves to is public. With -open (agent web access, #157) any
+// egress one. It accepts only HTTP CONNECT to port 443 of a host named exactly in -allow, or below
+// a "*.name" entry (subdomains only), and only when every address that host resolves to is public. With -open (agent web access, #157) any
 // valid host name passes the name check; the port, name and public-address rules still apply.
 // Anything else gets 403. It writes one JSON
 // line per event to stdout: the destination name, the decision, byte counts and times. It never
@@ -54,7 +54,8 @@ func record(e event) {
 	out.Encode(e)
 }
 
-// Allowlist holds exact host names. No wildcards, no suffix matching and no IP literals.
+// Allowlist holds exact host names, and "*.example.com" entries that admit any name below
+// example.com (never example.com itself). No other wildcard, no bare suffix and no IP literal.
 type Allowlist map[string]bool
 
 // anyHost marks open web access. parseAllow never produces it, because validName refuses "*".
@@ -64,7 +65,7 @@ func parseAllow(list string) Allowlist {
 	allow := Allowlist{}
 	for _, name := range strings.Split(list, ",") {
 		name = strings.ToLower(strings.TrimSpace(name))
-		if validName(name) {
+		if validName(name) || (strings.HasPrefix(name, "*.") && validName(name[2:])) {
 			allow[name] = true
 		}
 	}
@@ -104,10 +105,21 @@ func (a Allowlist) Decide(method, target string) (host, port, reason string) {
 	if !validName(host) {
 		return host, port, "not-a-name"
 	}
-	if !a[host] && !a[anyHost] {
+	if !a[host] && !a[anyHost] && !a.below(host) {
 		return host, port, "not-allowed"
 	}
 	return host, port, ""
+}
+
+// below reports whether a "*.parent" entry covers host.
+func (a Allowlist) below(host string) bool {
+	for i := strings.IndexByte(host, '.'); i >= 0; i = strings.IndexByte(host, '.') {
+		host = host[i+1:]
+		if a["*."+host] {
+			return true
+		}
+	}
+	return false
 }
 
 // Public refuses loopback, private, link-local, multicast and unspecified addresses, so a name on

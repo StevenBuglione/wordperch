@@ -1,4 +1,4 @@
-"""No Claude binary, account, network, container or build. Profile refusals, sign-out order, the proxy allowlist."""
+"""No Claude binary, account, network, container or build. Profile refusals, sign-out order, the engine socket."""
 import pathlib
 import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
@@ -50,14 +50,11 @@ class KeptProfile(unittest.TestCase):
                 lab["kept_profile"]()
 
     def box(self):
-        """Stands in for the sandbox: no engine, image or proxy."""
-        test = self
-
+        """Stands in for the sandbox: no engine, Go build or Nix store."""
         class Box:
-            proxy = type("P", (), {"report": lambda self: None})()
             def __enter__(self): return self
             def __exit__(self, *_): pass
-            def arguments(self): return ["podman", "sha256:" + "a" * 64, "relay", "net"]
+            def arguments(self): return ["podman.sock", "egress", "probe", "glibc", "trust"]
         return Box
 
     def test_sign_out_keeps_the_profile_unless_logout_and_lost_access_are_both_confirmed(self):
@@ -66,7 +63,7 @@ class KeptProfile(unittest.TestCase):
             self.profile.mkdir(mode=0o700, exist_ok=True)
             calls = []
 
-            def fake(mode, profile, *extra, **options):
+            def fake(mode, box, *extra, **options):
                 calls.append(mode)
                 return outcomes[len(calls) - 1]
 
@@ -99,18 +96,25 @@ class KeptProfile(unittest.TestCase):
         with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "x", "CLAUDE_CONFIG_DIR": "/elsewhere", "CLAUDE_CODE_OAUTH_TOKEN": "y"}), \
                 patch.dict(lab["lab"].__globals__, {"classpath": lambda: "cp", "java": lambda: "java", "binary": lambda: Path("/bin/true")}), \
                 patch.object(lab["subprocess"], "run", run):
-            lab["lab"]("status", self.profile, self.box()())
+            lab["lab"]("status", self.box()())
         self.assertFalse([k for k in seen if k.startswith(("ANTHROPIC_", "CLAUDE_"))])
-        # Every lab run names the sandbox: engine, image, relay and network folder.
-        self.assertEqual(["podman", "sha256:" + "a" * 64, "relay", "net"], commands[0][-4:])
+        # Every lab run names the sandbox: the engine socket, the locally built proxy and probe, glibc and trust store.
+        self.assertEqual(["podman.sock", "egress", "probe", "glibc", "trust"], commands[0][-5:])
 
-    def test_the_proxy_admits_only_anthropic_hosts_on_443(self):
-        for host in ("api.anthropic.com", "claude.ai", "platform.claude.com", "anthropic.com"):
-            self.assertTrue(lab["allowed"](host, "443"), host)
-        for host, port in (("api.anthropic.com", "80"), ("example.com", "443"), ("anthropic.com.evil.test", "443"),
-                           ("evilanthropic.com", "443"), ("claude.ai.example", "443"), ("127.0.0.1", "443"),
-                           ("localhost", "443"), ("", "443")):
-            self.assertFalse(lab["allowed"](host, port), host)
+    def test_only_the_engines_own_sockets_are_used(self):
+        with TemporaryDirectory() as runtime:
+            with patch.dict(os.environ, {"XDG_RUNTIME_DIR": runtime, "WORDPERCH_CLAUDE_ENGINE": "docker"}):
+                with self.assertRaisesRegex(SystemExit, "docker is required"):
+                    lab["engine_socket"]()
+            with patch.dict(os.environ, {"XDG_RUNTIME_DIR": runtime, "WORDPERCH_CLAUDE_ENGINE": "lxc"}):
+                with self.assertRaisesRegex(SystemExit, "podman or docker"):
+                    lab["engine_socket"]()
+            # A plain file where the socket belongs is not an engine.
+            (Path(runtime) / "podman").mkdir()
+            (Path(runtime) / "podman/podman.sock").write_text("")
+            with patch.dict(os.environ, {"XDG_RUNTIME_DIR": runtime}):
+                with self.assertRaisesRegex(SystemExit, "podman is required"):
+                    lab["engine_socket"]()
 
 
 if __name__ == "__main__":

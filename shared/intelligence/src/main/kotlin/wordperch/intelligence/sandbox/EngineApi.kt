@@ -29,8 +29,13 @@ class EngineStream(val input: InputStream, val output: OutputStream, private val
 
 /** How WordPerch reaches a container engine. Tests answer for the engine with their own transport. */
 interface EngineTransport {
-    fun exchange(method: String, path: String, body: ByteArray? = null, timeoutSeconds: Long = 60): EngineReply
+    fun exchange(method: String, path: String, body: ByteArray? = null, timeoutSeconds: Long = 60, contentType: String = JSON): EngineReply
     fun upgrade(path: String): EngineStream
+
+    companion object {
+        const val JSON = "application/json"
+        const val TAR = "application/x-tar"
+    }
 }
 
 /**
@@ -44,20 +49,20 @@ class UnixSocketTransport(val socket: Path) : EngineTransport {
         connect(UnixDomainSocketAddress.of(socket))
     }
 
-    private fun request(method: String, path: String, body: ByteArray?, upgrade: Boolean): ByteArray = buildString {
+    private fun request(method: String, path: String, body: ByteArray?, upgrade: Boolean, contentType: String = EngineTransport.JSON): ByteArray = buildString {
         append("$method $path HTTP/1.1\r\nHost: engine\r\n")
         if (upgrade) append("Connection: Upgrade\r\nUpgrade: tcp\r\n") else append("Connection: close\r\n")
-        if (body != null) append("Content-Type: application/json\r\n")
+        if (body != null) append("Content-Type: $contentType\r\n")
         append("Content-Length: ${body?.size ?: 0}\r\n\r\n")
     }.encodeToByteArray() + (body ?: ByteArray(0))
 
-    override fun exchange(method: String, path: String, body: ByteArray?, timeoutSeconds: Long): EngineReply {
+    override fun exchange(method: String, path: String, body: ByteArray?, timeoutSeconds: Long, contentType: String): EngineReply {
         val channel = open()
         // A blocking Unix channel has no read timeout of its own, so a watchdog closes it at the deadline.
         val watchdog = timer.schedule({ runCatching { channel.close() } }, timeoutSeconds, TimeUnit.SECONDS)
         try {
             val output = Channels.newOutputStream(channel)
-            output.write(request(method, path, body, upgrade = false))
+            output.write(request(method, path, body, upgrade = false, contentType = contentType))
             output.flush()
             val input = Channels.newInputStream(channel).buffered()
             val (status, headers) = readHead(input)
@@ -163,8 +168,15 @@ class EngineApi(private val transport: EngineTransport, private val version: Str
         return if (text.isEmpty()) JsonNull else Json.parseToJsonElement(text)
     }
 
-    /** Podman's own API, for the one fact its compatible API may leave out. */
+    /** Podman's own API, for the facts its compatible API leaves out. */
     fun raw(method: String, path: String): EngineReply = transport.exchange(method, path, null, 30)
+
+    /** A request whose body is a tar archive: an image build context or files for a volume. */
+    fun tar(method: String, path: String, archive: ByteArray, ok: Set<Int> = OK, timeoutSeconds: Long = 600): EngineReply {
+        val reply = transport.exchange(method, version + path, archive, timeoutSeconds, EngineTransport.TAR)
+        if (reply.status !in ok) throw EngineFailure("$method ${path.substringBefore('?')} returned ${reply.status}: ${reply.text().take(300)}")
+        return reply
+    }
 
     fun attach(container: String): EngineStream =
         transport.upgrade("$version/containers/$container/attach?stream=1&stdin=1&stdout=1&stderr=1")

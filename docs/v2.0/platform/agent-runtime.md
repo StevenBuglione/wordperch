@@ -1,6 +1,6 @@
 # Agent runtime
 
-**Implementation record · December 14, 2026 · [#154](https://github.com/StevenBuglione/wordperch/issues/154).** The [core boundary](core-boundary.md) puts sandbox enforcement in core. Agent programs such as Claude Code, Codex, Antigravity and OpenCode run only in containers that core starts. This record covers the first slice: the server-side runtime that finds the engine, shapes every container, refuses anything weaker and checks the engine kept the shape. The code is in `shared/intelligence/src/main/kotlin/wordperch/intelligence/sandbox`.
+**Implementation record · December 14, 2026 · [#154](https://github.com/StevenBuglione/wordperch/issues/154).** The [core boundary](core-boundary.md) puts sandbox enforcement in core. Agent programs such as Claude Code, Codex, Antigravity and OpenCode run only in containers that core starts. This record covers the server-side runtime that finds the engine, shapes every container, refuses anything weaker and checks the engine kept the shape. It also covers the egress proxy container and Claude, the first program to run on the runtime ([#175](https://github.com/StevenBuglione/wordperch/issues/175)). The code is in `shared/intelligence/src/main/kotlin/wordperch/intelligence/sandbox`.
 
 ## What it does
 
@@ -11,6 +11,9 @@
 | Sandbox shape and gate (`Sandbox.kt`) | Builds the create request for three roles: agent, volume preparation and egress proxy. The gate refuses any request that is missing or weakens a setting before the container exists. |
 | Read-back | After the engine creates the container, its inspection must show every setting. A failed check removes the container unstarted. Podman's compatible API lists dropped capabilities by name rather than `ALL`, so for Podman the runtime reads the bounding and effective capability sets from Podman's own API. |
 | Runtime manager (`AgentRuntime.kt`) | Resolves local images, makes per-reader volumes, creates the internal and egress networks, and starts attached containers. It also sweeps leftover containers at startup. Nothing starts without an engine, and there is no host-process fallback. |
+| Local images (`AgentRuntime.buildImage`, `Tar.kt`) | Builds an image `FROM scratch` through the engine's `/build`, from files WordPerch hands it in a tar archive, with `pull=0`. Nothing is pulled. The tag must be under `localhost/`. |
+| Volume import (`AgentRuntime.importVolume`) | Fills a new reader volume from a tar archive. Unpacking runs inside an agent container, as the agent's user, with no network. A failed import removes the volume. |
+| Egress proxy (`Egress.kt`) | Starts the proxy as its own container and logs every request (see [Egress proxy](#egress-proxy)). |
 | Process adapter (`ContainerProcess.kt`) | Presents a started container as a `java.lang.Process`: standard input in, the engine's multiplexed output split back into standard output and standard error, and the exit code. The container is removed when it stops. `destroy` kills and removes it. Output is held in bounded pipes, so a stalled reader holds the container back instead of filling the server's memory. |
 
 ## The sandbox
@@ -43,6 +46,28 @@ A reader's volume is named `wp-agent-<provider>-<digest>`. The digest is an HMAC
 
 An existing network with the wrong isolation is refused rather than reused.
 
+### Egress proxy
+
+`startEgress` runs the proxy from `tools/dev/opencode/egress` in a proxy-role container as `65534:65534`. The proxy starts on the provider's egress network and then joins its internal network. Before an agent starts, the runtime checks that the proxy is attached to exactly those two networks and reads its internal IPv4 address. Agents on the internal network get `HTTPS_PROXY=http://<address>:3128`.
+
+The policy is either a list of hosts or the open web:
+
+- **Hosts.** A host is named exactly, or as `*.example.com`, which covers subdomains only.
+- **Open web.** This happens only when the owner chooses it explicitly.
+
+In both cases the proxy accepts only `CONNECT` to port 443 of a host whose every address is public. Anything else gets 403. Each request is a JSON line on the proxy's output: the host, the port, the decision and the reason. The runtime collects these as `EgressEvent`s. The proxy never sees request content and never terminates TLS.
+
+## Claude on the runtime
+
+Claude runs only through `ClaudeContainers` ([#175](https://github.com/StevenBuglione/wordperch/issues/175)). The old command-line sandbox, its bind mounts and its host-side relay are gone.
+
+- **Image.** `ClaudeImage.build` makes `localhost/wordperch-claude:<version>-<digest>` from scratch. It holds the verified binary at `/opt/claude/claude`, the glibc loader and libraries, the trust store and a `claude` user (`1000`, home `/tmp`). The image carries the binary's SHA-256 as a label. Before every run, `ClaudeContainers` checks that label against the verified install. An image name instead of a local image ID is refused.
+- **Sign-in.** Each reader's sign-in lives in their own volume at `/profile` (`CLAUDE_CONFIG_DIR`). A disconnect removes the volume only after Claude reports that it is signed out.
+- **Network.** Claude joins only `wp-agent-claude-int`. The way out is the proxy, which admits `anthropic.com`, `claude.ai` and `claude.com` and their subdomains.
+- **Limits.** Each run is a new agent container, with 2 GiB of memory and 256 processes.
+
+The developer [Claude lab](../../../tools/dev/claude_reader_lab.py) runs the same code. It builds the Claude image, the proxy image and a probe image from local files, and compiles the proxy and probe with the local Go. Its first run moves a copy of the kept lab sign-in from the old host folder into the lab reader's volume. It leaves the folder as it was.
+
 ## Verified on this workstation
 
 On December 14, 2026 the live checks ran on rootless Podman and rootless Docker, using the local `alpine:3.22` image and synthetic text. No image was downloaded. Inside the agent container, on both engines:
@@ -58,6 +83,18 @@ On December 14, 2026 the live checks ran on rootless Podman and rootless Docker,
 
 Two synthetic readers each saw only their own `/profile`, owned by `1000` with mode `700`. A note written by one survived to that reader's next run and was absent from the other's. `destroy` stopped a running container and it was gone from the engine. After the run, neither engine had any `wp-agent` container, volume or network left.
 
+The live checks also cover the proxy, volume import and image builds. The proxy check used the local `localhost/wordperch-egress:r3` image. Through it, `example.com:443` was let through, while `github.com:443` and `example.com:80` got 403. A direct connection from the internal network was refused. The log held exactly those three decisions. An imported volume belonged to `1000` with its modes kept, and an image built from scratch carried its labels.
+
+On the same day, the Claude lab's `--check` passed on both engines without an account. Its probe ran in Claude's exact container as `1000`, with these results:
+
+- No host path was visible, out of 23.
+- The root filesystem was read-only and `/work` was empty.
+- The probe was the only process.
+- Direct connections were refused.
+- Through the proxy, `api.anthropic.com:443` and `claude.ai:443` connected, while `example.com:443`, `github.com:443` and `api.anthropic.com:80` got 403.
+
+Claude then reported `SIGNED_OUT` in a new empty volume. One `--status` on rootless Podman moved the kept lab sign-in into its volume and reported `PLAN` with no new sign-in. No plan request was made.
+
 ## Verification
 
 ```sh
@@ -66,12 +103,17 @@ tools/dev/gradlew :shared:intelligence:test --tests 'wordperch.intelligence.sand
   -Pwordperch.test.engines=/run/user/$(id -u)/podman/podman.sock,/run/user/$(id -u)/docker.sock
 ```
 
-The live checks need `alpine:3.22` already present on each engine.
+The live checks need `alpine:3.22` already present on each engine. The proxy check is skipped where `localhost/wordperch-egress:r3` is missing.
+
+```sh
+tools/dev/claude_reader_lab.py --check                              # Podman, no account
+WORDPERCH_CLAUDE_ENGINE=docker tools/dev/claude_reader_lab.py --check
+```
 
 ## Next slices
 
-1. Move `ClaudeSandbox` and `ContainerClaude` onto this runtime, so Claude runs through the same gate and read-back. Claude's own image, its sign-in on the reader's volume and the Anthropic allowlist then replace the bind mounts and the host-side relay.
-2. Run the egress proxy as a container on both networks. It must log every request and honour the owner's open-web decision. It should also replace the lab's Go proxy (`tools/dev/opencode/egress`).
+1. Done: Claude on the runtime ([#175](https://github.com/StevenBuglione/wordperch/issues/175)).
+2. The egress proxy container ([#176](https://github.com/StevenBuglione/wordperch/issues/176)). The runtime side above is done. Still to do: a managed proxy image for servers, and receipts built from the proxy log.
 3. Build recipe images from a `HarnessRecipe`, with verification, update and rollback.
 4. Add the Settings status for the engine and each harness, with the rootful warning.
 5. Check engines on macOS and Windows.

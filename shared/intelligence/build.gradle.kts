@@ -1,9 +1,14 @@
 plugins {
     id("wordperch.jvm")
+    `java-test-fixtures`
     alias(libs.plugins.kotlin.serialization)
 }
 
-dependencies { implementation(libs.kotlinx.json) }
+dependencies {
+    implementation(libs.kotlinx.json)
+    // The in-memory container engine, shared with the server's Claude tests (#175).
+    testFixturesImplementation(libs.kotlinx.json)
+}
 
 dependencyLocking { lockAllConfigurations() }
 

@@ -36,6 +36,7 @@ dependencies {
     testImplementation(kotlin("test"))
     testImplementation(libs.ktor.test)
     testImplementation(testFixtures(project(":plugins:api")))
+    testImplementation(testFixtures(project(":shared:intelligence")))
 }
 
 dependencyLocking {

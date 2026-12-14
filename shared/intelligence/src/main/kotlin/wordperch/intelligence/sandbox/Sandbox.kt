@@ -25,10 +25,14 @@ enum class SandboxRole {
     PROXY,
 }
 
-/** No network, or an internal network whose only way out is WordPerch's egress proxy at [proxy]. */
+/**
+ * No network; an internal network whose only way out is WordPerch's egress proxy at [Internal.proxy]; or, for the
+ * proxy alone, the egress network with a route out.
+ */
 sealed interface SandboxNetwork {
     data object None : SandboxNetwork
     data class Internal(val name: String, val proxy: String) : SandboxNetwork
+    data class Outbound(val name: String) : SandboxNetwork
 }
 
 /**
@@ -97,9 +101,10 @@ object Sandbox {
         val networkMode = when (val network = run.network) {
             SandboxNetwork.None -> "none"
             is SandboxNetwork.Internal -> network.name
+            is SandboxNetwork.Outbound -> network.name
         }
         val environment = run.environment + when (val network = run.network) {
-            SandboxNetwork.None -> emptyMap()
+            SandboxNetwork.None, is SandboxNetwork.Outbound -> emptyMap()
             is SandboxNetwork.Internal -> mapOf("HTTPS_PROXY" to network.proxy, "HTTP_PROXY" to network.proxy,
                 "https_proxy" to network.proxy, "http_proxy" to network.proxy, "NO_PROXY" to "localhost,127.0.0.1,::1")
         }

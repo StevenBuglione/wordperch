@@ -125,6 +125,69 @@ class LiveEngineTest {
         }
     }
 
+    @Test
+    fun theEgressProxyIsTheOnlyWayOutAndLogsEveryRequest() {
+        for ((kind, runtime) in runtimes()) {
+            // The lab-built proxy image already on both engines (#157). Nothing is downloaded.
+            val image = runCatching { runtime.image("localhost/wordperch-egress:r3") }.getOrNull()
+            assumeTrue("localhost/wordperch-egress:r3 is not on $kind", image != null)
+            val proxy = runtime.startEgress(PROVIDER, image!!, EgressPolicy.Hosts(listOf("example.com")))
+            try {
+                val target = proxy.url.removePrefix("http://").replace(':', ' ')
+                fun connect(host: String) =
+                    "printf 'CONNECT $host HTTP/1.1\\r\\nHost: $host\\r\\n\\r\\n' | nc -w 10 $target | head -1 | tr -d '\\r'"
+                val script = listOf(
+                    "echo \"allowed:$(${connect("example.com:443")})\"",
+                    "echo \"other:$(${connect("github.com:443")})\"",
+                    "echo \"port:$(${connect("example.com:80")})\"",
+                    "nc -w 3 93.184.215.14 443 </dev/null && echo direct:open || echo direct:refused",
+                ).joinToString("\n")
+                val lines = run(runtime, script, network = SandboxNetwork.Internal(runtime.internalNetwork(PROVIDER), proxy.url)).lines()
+                assertTrue(lines.any { it.startsWith("allowed:HTTP/1.1 200") }, "$kind: $lines")
+                assertTrue("other:HTTP/1.1 403 Forbidden" in lines, "$kind: $lines")
+                assertTrue("port:HTTP/1.1 403 Forbidden" in lines, "$kind: $lines")
+                assertTrue("direct:refused" in lines, "$kind: $lines")
+            } finally {
+                proxy.close()
+            }
+            val decisions = proxy.events.filter { it.decision != null }.map { "${it.decision} ${it.host}:${it.port}" }
+            assertEquals(listOf("allow example.com:443", "deny github.com:443", "deny example.com:80"), decisions, "$kind")
+            assertEquals(0, runtime.count(PROVIDER, SandboxRole.PROXY), "$kind: the proxy is removed")
+            for (network in listOf(runtime.internalNetwork(PROVIDER), runtime.egressNetwork(PROVIDER)))
+                runtime.ready().api.call("DELETE", "/networks/$network", ok = setOf(204, 404, 409))
+        }
+    }
+
+    @Test
+    fun anImportedVolumeBelongsToTheAgentsUser() {
+        for ((kind, runtime) in runtimes()) {
+            val image = runtime.image("alpine:3.22")
+            val archive = Tar.write(listOf(TarEntry("folder", null, 0x1c0), TarEntry("folder/note", "synthetic-note".encodeToByteArray(), 0x180)))
+            val volume = runtime.importVolume(PROVIDER, "synthetic-reader-import", image, archive)
+            try {
+                val lines = run(runtime, "stat -c '%n:%a:%u' /profile/folder /profile/folder/note; cat /profile/folder/note; echo", volume = volume).lines()
+                assertEquals(listOf("/profile/folder:700:1000", "/profile/folder/note:600:1000", "synthetic-note"), lines.filter { it.isNotBlank() }, "$kind")
+            } finally {
+                runtime.removeVolume(PROVIDER, "synthetic-reader-import")
+            }
+        }
+    }
+
+    @Test
+    fun anImageBuiltFromScratchCarriesItsLabels() {
+        for ((kind, runtime) in runtimes()) {
+            val id = runtime.buildImage("localhost/wordperch-livetest:1", listOf(TarEntry("etc", null, 0x1ed), TarEntry("etc/marker", "x".encodeToByteArray(), 0x1a4)),
+                "1000:1000", listOf("/nothing"), mapOf("dev.wordperch.livetest" to "yes"))
+            try {
+                assertTrue(id.startsWith("sha256:"), "$kind")
+                assertEquals("yes", runtime.labels(id)["dev.wordperch.livetest"], "$kind")
+                assertEquals("image", runtime.labels(id)[Sandbox.LABEL], "$kind")
+            } finally {
+                runtime.ready().api.call("DELETE", "/images/localhost/wordperch-livetest:1?force=1", ok = setOf(200, 404, 409))
+            }
+        }
+    }
+
     private companion object {
         const val PROVIDER = "livetest"
     }
