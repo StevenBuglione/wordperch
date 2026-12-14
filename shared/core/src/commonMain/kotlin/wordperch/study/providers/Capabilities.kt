@@ -107,8 +107,12 @@ fun ModelOption.supportsServer(task: String): Boolean {
 /** The default and Automatic stay on this server's models: an account runs only where the reader chose it. */
 fun ModelOption.supportsDefault() = readingTasks.all { supportsServer(it) }
 
-/** The household paths a reader's own server-held account may take (#191). Each is the reader's own, never shared. */
-private val accountPaths = listOf(InferencePath.ROUTER_KEY to Permission.READER_KEY)
+/**
+ * The household paths a reader's own server-held account may take (#191). Each is the reader's own, never shared.
+ * A getter, not a stored list: [InferencePath]'s entries read this file's [textOnly], so when the enum loads first this
+ * file initializes in the middle of it, and a stored list would hold null entries.
+ */
+private val accountPaths get() = listOf(InferencePath.ROUTER_KEY to Permission.READER_KEY)
 
 /**
  * A reader's own provider account, offered as `account:<provider>` (#191). It may serve a feature it declares, only
