@@ -160,13 +160,15 @@ class AgentRuntimeStatusTest {
     @Test fun aProxyAdmitsItsProvidersDeclaredHostsAndOnlyItsOwnHooksHosts() {
         val hooks = mapOf("claude" to listOf("hooks.example.org", "Not A Host", "10.0.0.1", "*.notes.example.net"))
         val plans = EgressPlans({ EgressPlans.builtIn }, hookHosts = { hooks[it].orEmpty() })
-        assertEquals(listOf("claude", "codex"), plans.providers)
+        assertEquals(listOf("claude", "codex", "openrouter"), plans.providers)
         val claude = plans.policy("claude")!!
         assertEquals(ClaudeProvider.DECLARATION.recipe!!.egress + listOf("hooks.example.org", "*.notes.example.net"), claude.hosts)
         assertFalse(claude.openWeb)
         // Claude's hook hosts never reach Codex's proxy.
         assertFalse("hooks.example.org" in plans.policy("codex")!!.hosts)
-        assertEquals(null, plans.policy("openrouter"), "a provider without an agent program gets no proxy")
+        // Readers' OpenRouter keys run in OpenCode (#157): its proxy admits only OpenRouter, and no hook host.
+        assertEquals(EgressPolicy(listOf("openrouter.ai")), plans.policy("openrouter"))
+        assertEquals(null, plans.policy("openai"), "a provider without an agent program gets no proxy")
         assertTrue(EgressPlans({ EgressPlans.builtIn }, openWeb = { true }).policy("codex")!!.openWeb)
         assertEquals(EgressPolicy(ClaudeProvider.DECLARATION.recipe!!.egress), EgressPlans({ EgressPlans.builtIn }).policy("claude"))
         assertEquals(false, EgressPlans.openWeb(emptyMap()))
