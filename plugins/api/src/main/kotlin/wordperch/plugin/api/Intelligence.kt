@@ -230,7 +230,11 @@ enum class Disconnection {
     UNCONFIRMED,
 }
 
-/** One task for one reader. [passages] are already fenced and approved by core. */
+/**
+ * One task for one reader. [passages] are already fenced and approved by core. A provider refuses a request that lacks
+ * what its task needs ([question] for Ask, [question] and [subject] for X-Ray, [word] for Word, [study] for a study set)
+ * with [ProviderProblem.UNSUPPORTED].
+ */
 class TaskRequest(
     val reader: String,
     val task: String,
@@ -240,17 +244,145 @@ class TaskRequest(
     val model: String? = null,
     /** Core's reference for where the passages come from, such as a chapter's href. Never a title or more text. */
     val locator: String? = null,
+    /** Ask: the reader's question. X-Ray: the question core asks about [subject], such as "Who is Mara?". */
+    val question: String? = null,
+    /** Ask: the reader's earlier question, when this one follows it. */
+    val previous: String? = null,
+    /** X-Ray: the name of the person or place, exactly as the book writes it. */
+    val subject: String? = null,
+    /** Word: the word the reader picked. The only passage is the sentence it sits in. */
+    val word: String? = null,
+    /** Word: the language to translate into, by name (such as "Spanish"), or null to define the word. */
+    val translateTo: String? = null,
+    /**
+     * Recap, quiz, and Explain with a lens: what kind of study set to make. Explain without it is one [Draft.Explanation].
+     * Study sets are optional: a provider that declares these tasks but makes no study sets refuses a request with this
+     * set as [ProviderProblem.UNSUPPORTED].
+     */
+    val study: StudySpec? = null,
+    /**
+     * Optional. A provider that drafts in steps may pass each complete partial [Draft.StudySet] here. Core checks a
+     * partial set exactly like the final draft before showing any of it.
+     */
+    val progress: (suspend (Draft) -> Unit)? = null,
 ) {
     init { require(passages.isNotEmpty()) }
     override fun toString() = "TaskRequest($task)"
 }
 
-/** A draft core still validates. Evidence must be an exact substring of an approved passage. */
+/** A study set: which [mode], how much and, for Explain, through which lens. */
+class StudySpec(
+    /** `recap`, `quiz` or `explain`. */
+    val mode: String,
+    /** Quiz: how many questions the reader asked for. */
+    val count: Int = 5,
+    /** Explain: `meaning`, `simple`, `context`, `people`, `reason`, `terms` or `analogy`. */
+    val lens: String? = null,
+    /** Recap: `quick`, `standard` or `deep`. */
+    val depth: String? = null,
+    /** Quiz: skills the reader found hard, such as `Motivation`, to revisit. */
+    val focus: List<String> = emptyList(),
+) {
+    init { require(mode in setOf("recap", "quiz", "explain") && count in 1..12) }
+}
+
+/**
+ * A draft core still validates before anything reaches a reader. Core applies one grounding check to every kind:
+ * a quote or evidence must be an exact substring of an approved passage, and a citation must name one.
+ */
 sealed interface Draft {
     class Explanation(val meaning: String, val evidence: String) : Draft
     class Question(val question: String, val quote: String) : Draft
     class Summary(val summary: String, val quote: String) : Draft
+
+    /** Ask: a short answer cited to the passages it comes from. */
+    class Answer(
+        /** The name or thing asked about, as the passages write it. */
+        val title: String,
+        /** Who or what it is, in a few words. */
+        val subtitle: String = "",
+        /** Up to three short plain facts from the passages. */
+        val facts: List<String> = emptyList(),
+        /** The direct answer, in one or two sentences. */
+        val because: String = "",
+        val citations: List<Citation> = emptyList(),
+        /** Up to three questions the reader might ask next. */
+        val followUps: List<String> = emptyList(),
+        /** How the answer is best laid out, or null for core's default. */
+        val form: AnswerForm? = null,
+    ) : Draft
+
+    /** X-Ray: one person or place, described only from the passages and cited to them. */
+    class Entity(
+        val name: String,
+        /** Who or what it is, in a few words. */
+        val role: String = "",
+        /** One or two sentences about it. */
+        val description: String = "",
+        val facts: List<String> = emptyList(),
+        val citations: List<Citation> = emptyList(),
+    ) : Draft
+
+    /** Word: what the word means as it is used in its sentence, or its translation. */
+    class Definition(
+        /** The word's grammatical role in the sentence, such as `noun`. */
+        val partOfSpeech: String = "",
+        val definition: String = "",
+        /** The word translated, when [TaskRequest.translateTo] was set. */
+        val translation: String = "",
+        /** The whole sentence translated, when [TaskRequest.translateTo] was set. */
+        val sentence: String = "",
+    ) : Draft
+
+    /** Recap, quiz and Explain with a lens: items, each from one passage. */
+    class StudySet(val items: List<StudyItem>) : Draft
 }
+
+/**
+ * The grounding check core applies to every draft, and the contract suite applies to every provider: one rule set for
+ * all kinds. A quote or evidence must be an exact substring of an approved passage, or the draft is refused. Citations
+ * and study items must name a passage that exists, or they are dropped. A study item's quote is kept only when its
+ * passage contains it (ignoring case and outer spaces), the same test the study page applies.
+ */
+object Grounding {
+    /** [draft] with what cannot be grounded removed. Throws [ProviderFailure] with [ProviderProblem.FAILED] otherwise. */
+    fun check(request: TaskRequest, draft: Draft): Draft {
+        val passages = request.passages
+        fun quoted(text: String) = text.isNotBlank() && passages.any { text in it }
+        fun cited(list: List<Citation>) = list.filter { it.passage in passages.indices && it.label.isNotBlank() }
+        fun refuse(): Nothing = throw ProviderFailure(ProviderProblem.FAILED, "ungrounded")
+        return when (draft) {
+            is Draft.Explanation -> if (quoted(draft.evidence) && draft.meaning.isNotBlank()) draft else refuse()
+            is Draft.Question -> if (quoted(draft.quote) && draft.question.isNotBlank()) draft else refuse()
+            is Draft.Summary -> if (quoted(draft.quote) && draft.summary.isNotBlank()) draft else refuse()
+            is Draft.Answer -> if (draft.title.isBlank()) refuse() else Draft.Answer(draft.title, draft.subtitle, draft.facts,
+                draft.because, cited(draft.citations), draft.followUps, draft.form)
+            is Draft.Entity -> if (draft.name.isBlank()) refuse() else Draft.Entity(draft.name, draft.role, draft.description,
+                draft.facts, cited(draft.citations))
+            is Draft.Definition -> draft
+            is Draft.StudySet -> Draft.StudySet(draft.items.filter { it.passage in passages.indices }.map { item ->
+                val kept = item.quote.trim().takeIf { it.isNotEmpty() && passages[item.passage].contains(it, ignoreCase = true) }
+                if (kept != null || item.quote.isEmpty()) item else StudyItem(item.passage, item.kind, item.point, item.prompt)
+            })
+        }
+    }
+}
+
+/** A pointer to one passage, by its index in [TaskRequest.passages], with a short label for what happens there. */
+class Citation(val passage: Int, val label: String)
+
+/** One study item from [passage]: a [point], an optional [prompt], and a [quote] copied exactly from that passage. */
+class StudyItem(
+    val passage: Int,
+    /** `Meaning`, `Definition`, `Motivation`, `Context`, `Analogy`, `Reasoning`, `Recap` or `TurningPoint`. */
+    val kind: String,
+    val point: String,
+    val prompt: String = "",
+    val quote: String = "",
+)
+
+/** The layouts an [Draft.Answer] can ask for. Core draws them; a provider only chooses. */
+enum class AnswerForm { SUMMARY_SOURCES, TRAIL_SUMMARY, RECALL, COMPARE, TRAIL_PRACTICE, SOURCES_PRACTICE }
 
 class TaskResult(val draft: Draft, val usage: Usage = Usage()) {
     override fun toString() = "TaskResult(${draft::class.simpleName})"

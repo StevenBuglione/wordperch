@@ -114,7 +114,7 @@ internal class OpenAiKeyProvider(
     }
 
     override suspend fun run(request: TaskRequest): TaskResult {
-        if (request.task != "explain" || request.passages.size != 1 || (request.model != null && request.model != model))
+        if (request.task != "explain" || request.study != null || request.passages.size != 1 || (request.model != null && request.model != model))
             throw ProviderFailure(ProviderProblem.UNSUPPORTED)
         val passage = request.passages.single()
         val key = withContext(Dispatchers.IO) {

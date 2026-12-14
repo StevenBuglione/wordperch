@@ -86,9 +86,16 @@ internal class StandInOllama : AutoCloseable {
         val passage = request["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonPrimitive.content
         val required = request["format"]!!.jsonObject["required"]!!.jsonArray.map { it.jsonPrimitive.content }
         val first = passage.substringBefore(". ") + "."
+        val quote = evidence ?: "the old iron key"
         return when {
-            "meaning" in required -> Json.encodeToString(mapOf("meaning" to "Mara gives Jory the iron key.",
-                "evidence" to (evidence ?: "the old iron key")))
+            "moments" in required -> """{"title":"Mara","subtitle":"Leaves the key","facts":["Mara left the key with Jory."],""" +
+                """"because":"Mara leaves the old iron key with Jory.","moments":[{"excerpt":0,"label":"Mara hands over the key"}],""" +
+                """"followUps":["Why the lantern?"],"openUi":"root = Stack([Summary(), Sources()])"}"""
+            "partOfSpeech" in required -> """{"partOfSpeech":"noun","definition":"A metal tool that opens a lock."}"""
+            "translation" in required -> """{"translation":"llave","sentence":"Mara dejó la vieja llave de hierro con Jory."}"""
+            "items" in required -> """{"items":[{"source":0,"component":"Recap","point":"Mara leaves the key with Jory.",""" +
+                """"prompt":"Who keeps the key?","answer":"$quote"}]}"""
+            "meaning" in required -> Json.encodeToString(mapOf("meaning" to "Mara gives Jory the iron key.", "evidence" to quote))
             "question" in required -> Json.encodeToString(mapOf("question" to "Who has the iron key?", "quote" to first))
             else -> Json.encodeToString(mapOf("summary" to "Mara leaves the key with Jory by the river.", "quote" to first))
         }
@@ -147,7 +154,7 @@ class OllamaProviderTest {
 
     @Test fun usageIsLocalAndCostsNothing(): Unit = StandInOllama().use { ollama ->
         val provider = OllamaProvider(ollama.origin, StandInOllama.MODEL, ollama.digest)
-        for (task in OllamaProvider.TASKS) {
+        for (task in listOf("explain", "study_prompt", "chapter_summary")) {
             val result: TaskResult = runBlocking { provider.run(request(task)) }
             val usage = result.usage
             assertEquals(0L, usage.cost, task)

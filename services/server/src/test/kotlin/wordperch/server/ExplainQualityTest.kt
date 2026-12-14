@@ -188,7 +188,8 @@ class ExplainQualityTest {
                 val sources = listOf(case.source())
                 val start = System.nanoTime()
                 val draft = if (case.request().sourceOnlyQuestion(sources) == null)
-                    model.study(case.request(), sources, emptyList()) else null
+                    wordperch.server.providers.ContractTasks.study("benchmark", case.request(), sources, emptyList(),
+                        "local_provider_unavailable", { model.ollama.run(it) }) else null
                 val page = buildStudyPage(case.request(), 1, sources, draft, StudyRecord())
                 val millis = (System.nanoTime() - start) / 1_000_000
                 assertTrue(page.valid())

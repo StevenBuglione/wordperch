@@ -2087,12 +2087,14 @@ internal class Library(
             throw ReaderFailure("invalid_question")
     }
 
-    private fun writer(grant: Grant, book: String, task: String, choice: LocalChoice?, scope: AskScope, note: String? = null, operation: String? = null):
+    private fun writer(grant: Grant, book: String, task: String, choice: LocalChoice?, scope: AskScope, note: String? = null,
+                       operation: String? = null, subject: String? = null):
         (suspend (AskBrief) -> AskDraft?)? = choice?.let {
         { brief ->
             runLocal(grant, book, task, it, { db -> checkScope(db, grant, book, scope, note) }, operation) { p, authorize ->
                 val excerpts = if (note == null) brief.excerpts else brief.excerpts.take(1)
-                p.answer(AskBrief(brief.question, brief.previous, excerpts), authorize)
+                ContractTasks.answer(grant.id, AskBrief(brief.question, brief.previous, excerpts), subject,
+                    "local_provider_unavailable") { request -> p.ollama.run(request, authorize) }
             }
         }
     }
@@ -2508,7 +2510,8 @@ internal class Library(
             val draft = cached ?: try {
                 choice?.let {
                     runLocal(grant, id, input.mode, it, { db -> validate(db, ticket) }, input.operationId, ticket) { local, authorize ->
-                        local.study(input, sources, history.record.weak, authorize = authorize) { partial ->
+                        ContractTasks.study(grant.id, input, sources, history.record.weak, "local_provider_unavailable",
+                            { request -> local.ollama.run(request, authorize) }) { partial ->
                             val frame = buildStudyPage(input, reading.upTo, sources, partial, history.summary(), history.record.complete)
                             val count = frame.blocks.count { it.ai }
                             if (count > shown) {
@@ -2645,7 +2648,7 @@ internal class Library(
         if (request == null) return person.copy(offer = offer)
         if (request.offer != offer) staleStudy()
         val about = wordperch.server.assistant.answerQuestion(scope, if (person.kind == "place") "What is $clean?" else "Who is $clean?", null,
-            writer(grant, id, "xray", choice, scope, operation = request.operationId))
+            writer(grant, id, "xray", choice, scope, operation = request.operationId, subject = clean))
         withBook(grant, id) { _, _, _, _ -> Unit }
         withContext(Dispatchers.IO) { store.dataSource.connection.use { db ->
             requireChoice(db, grant, id, choice)
@@ -2682,7 +2685,7 @@ internal class Library(
                     else java.util.UUID.nameUUIDFromBytes("translate:$key".encodeToByteArray()).toString()
                 }
                 runLocal(grant, id, "word", model, { db -> checkScope(db, grant, id, scope) }, operation) { p, authorize ->
-                    p.word(w, s, l, authorize)
+                    ContractTasks.word(grant.id, w, s, l, "local_provider_unavailable") { request -> p.ollama.run(request, authorize) }
                 }
             } })
         if (choice != null) withBook(grant, id) { _, _, _, _ -> Unit }

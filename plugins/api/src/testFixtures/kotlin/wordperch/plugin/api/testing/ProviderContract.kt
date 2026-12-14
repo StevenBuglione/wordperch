@@ -17,10 +17,12 @@ import wordperch.plugin.api.AccountStatus
 import wordperch.plugin.api.Disconnection
 import wordperch.plugin.api.Draft
 import wordperch.plugin.api.Execution
+import wordperch.plugin.api.Grounding
 import wordperch.plugin.api.IntelligenceProvider
 import wordperch.plugin.api.ProviderFailure
 import wordperch.plugin.api.ProviderProblem
 import wordperch.plugin.api.SignInMethod
+import wordperch.plugin.api.StudySpec
 import wordperch.plugin.api.TaskCapability
 import wordperch.plugin.api.TaskRequest
 
@@ -157,6 +159,71 @@ abstract class ProviderContract {
         assertTrue(draft is Draft.Explanation)
         assertTrue(draft.evidence.isNotBlank() && draft.evidence in passage, "evidence is an exact substring of the passage")
         assertTrue(draft.meaning.isNotBlank())
+    }
+
+    /**
+     * The request a declared task needs, about [passage]: a question for Ask, a subject for X-Ray, a word for Word and
+     * a study set for recap, quiz and Explain with a lens. Null for a task with no structured draft to check here.
+     */
+    private fun Subject.formatRequest(reader: String, task: String): TaskRequest? {
+        val subject = Regex("[A-Z][a-z]+").find(passage)?.value ?: "it"
+        val word = Regex("[a-z]{4,}").find(passage)?.value ?: passage.trim().substringBefore(' ')
+        return when (task) {
+            "ask" -> TaskRequest(reader, task, listOf(passage), question = "What happens here?")
+            "xray" -> TaskRequest(reader, task, listOf(passage), question = "Who is $subject?", subject = subject)
+            "word" -> TaskRequest(reader, task, listOf(passage), word = word)
+            "recap" -> TaskRequest(reader, task, listOf(passage), study = StudySpec("recap", 5, depth = "quick"))
+            "quiz" -> TaskRequest(reader, task, listOf(passage), study = StudySpec("quiz", 2))
+            else -> null
+        }
+    }
+
+    /**
+     * Every format the provider declares comes back as its own draft, cited only to the passage it was given, and
+     * passes core's [Grounding] check with nothing removed. A study set comes back as one, or is refused as unsupported.
+     */
+    @Test fun eachDeclaredFormatIsGroundedInThePassage() = open().run {
+        connect("reader-a")
+        val requests = declaration.tasks.mapNotNull { formatRequest("reader-a", it.task) } +
+            listOfNotNull(TaskRequest("reader-a", "explain", listOf(passage), study = StudySpec("explain", 2, lens = "meaning"))
+                .takeIf { declaration.tasks.any { it.task == "explain" } })
+        for (request in requests) {
+            // Study sets are optional; a provider without them refuses before anything runs.
+            val draft = if (request.study == null) runBlocking { provider.run(request) }.draft else {
+                val result = runCatching { runBlocking { provider.run(request) } }
+                val refused = result.exceptionOrNull()
+                if (refused is ProviderFailure && refused.problem == ProviderProblem.UNSUPPORTED) continue
+                result.getOrThrow().draft
+            }
+            val label = request.task + if (request.study != null) " set" else ""
+            val grounded = Grounding.check(request, draft)
+            when (draft) {
+                is Draft.Answer -> {
+                    assertEquals("ask", request.task, label)
+                    assertTrue(draft.title.isNotBlank() && draft.because.isNotBlank(), label)
+                    assertTrue(draft.citations.isNotEmpty(), "$label cites a passage")
+                    assertEquals(draft.citations.size, (grounded as Draft.Answer).citations.size, "$label cites only real passages")
+                }
+                is Draft.Entity -> {
+                    assertEquals("xray", request.task, label)
+                    assertTrue(draft.name.isNotBlank() && draft.description.isNotBlank(), label)
+                    assertTrue(draft.citations.isNotEmpty(), "$label cites a passage")
+                    assertEquals(draft.citations.size, (grounded as Draft.Entity).citations.size, "$label cites only real passages")
+                }
+                is Draft.Definition -> {
+                    assertEquals("word", request.task, label)
+                    assertTrue(draft.definition.isNotBlank(), label)
+                }
+                is Draft.StudySet -> {
+                    assertTrue(request.study != null, label)
+                    assertTrue(draft.items.isNotEmpty() && draft.items.all { it.point.isNotBlank() }, label)
+                    val kept = (grounded as Draft.StudySet).items
+                    assertEquals(draft.items.size, kept.size, "$label items name real passages")
+                    assertEquals(draft.items.map { it.quote.trim() }, kept.map { it.quote }, "$label quotes come from the passage")
+                }
+                else -> throw AssertionError("$label returned ${draft::class.simpleName}")
+            }
+        }
     }
 
     @Test fun cancellingStopsTheTaskAndLeavesTheProviderUsable() = open().run {

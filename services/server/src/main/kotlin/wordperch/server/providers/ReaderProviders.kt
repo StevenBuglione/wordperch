@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import wordperch.plugin.api.Grounding
 import wordperch.plugin.api.AccountStatus
 import wordperch.plugin.api.Disconnection
 import wordperch.plugin.api.IntelligenceProvider
@@ -183,7 +184,10 @@ internal class ReaderProviders(
         val requested = Capability(task)
         if (!connection.permits(reader, requested, modalities, declared)) throw ReaderFailure("intelligence_conflict")
         return coroutineScope {
-            val work = async(start = CoroutineStart.LAZY) { guarded { provider.run(request) } }
+            // Every draft passes core's one grounding check before the caller's own checks (#183).
+            val work = async(start = CoroutineStart.LAZY) {
+                guarded { provider.run(request).let { TaskResult(Grounding.check(request, it.draft), it.usage) } }
+            }
             if (running.putIfAbsent(reader, work) != null) {
                 work.cancel()
                 throw ReaderFailure("${id}_busy")

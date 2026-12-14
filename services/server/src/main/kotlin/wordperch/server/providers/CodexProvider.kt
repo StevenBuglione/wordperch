@@ -189,7 +189,7 @@ internal class CodexProvider(
     }
 
     override suspend fun run(request: TaskRequest): TaskResult {
-        if (request.task != "explain" || request.passages.size != 1 || (request.model != null && request.model != model))
+        if (request.task != "explain" || request.study != null || request.passages.size != 1 || (request.model != null && request.model != model))
             throw ProviderFailure(ProviderProblem.UNSUPPORTED)
         val reader = request.reader
         val passage = request.passages.single()

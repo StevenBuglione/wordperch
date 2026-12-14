@@ -126,7 +126,7 @@ internal class ClaudeProvider(
 
     /** One approved passage for this reader, in this reader's profile only. Cancelling stops the whole process tree. */
     override suspend fun run(request: TaskRequest): TaskResult {
-        if (request.task != "explain" || request.passages.size != 1 || request.model != null)
+        if (request.task != "explain" || request.study != null || request.passages.size != 1 || request.model != null)
             throw ProviderFailure(ProviderProblem.UNSUPPORTED)
         val explain = withContext(Dispatchers.IO) {
             val session = session(request.reader, create = false) ?: throw ProviderFailure(ProviderProblem.SIGNED_OUT)

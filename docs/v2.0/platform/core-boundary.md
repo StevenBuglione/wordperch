@@ -137,7 +137,7 @@ Each step leaves the server working and is reviewable on its own. Steps 2 to 5 c
 
 The smallest change that proves the boundary moves real code without changing behaviour.
 
-**Status, December 14, 2026.** #96 replaced `ReadingAdapter` with `IntelligenceProvider`, and #169 put Ollama behind it as a built-in provider in `services/server` (`OllamaProvider`), not a `plugins/ollama` module: its prompts still use server types. Explain, study prompts and summaries run through the contract; Ask, Word, X-Ray and the study sets wait for their drafts. The dependency check is in the root build. See [Ollama on the contract](../intelligence/provider-plugins.md#ollama-on-the-contract).
+**Status, December 14, 2026.** #96 replaced `ReadingAdapter` with `IntelligenceProvider`, and #169 put Ollama behind it as a built-in provider in `services/server` (`OllamaProvider`), not a `plugins/ollama` module: its prompts still use server types. Since #183 every task runs through the contract, with drafts for Ask, Word, X-Ray and the study sets (plugin API 1.3). The dependency check is in the root build. See [Ollama on the contract](../intelligence/provider-plugins.md#ollama-on-the-contract).
 
 **Acceptance criteria**
 

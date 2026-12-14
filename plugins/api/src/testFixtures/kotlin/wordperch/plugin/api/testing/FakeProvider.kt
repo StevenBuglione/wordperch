@@ -5,6 +5,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.awaitCancellation
 import wordperch.plugin.api.AccountModel
 import wordperch.plugin.api.AccountStatus
+import wordperch.plugin.api.Citation
+import wordperch.plugin.api.StudyItem
 import wordperch.plugin.api.Destination
 import wordperch.plugin.api.Disclosure
 import wordperch.plugin.api.Disconnection
@@ -22,9 +24,9 @@ import wordperch.plugin.api.TaskResult
 import wordperch.plugin.api.Usage
 
 /**
- * A complete stand-in provider: the starting point for adding a real one (#71). It answers Explain with the first
- * sentence of the passage, keeps each reader's sign-in in memory and accepts one code. Copy its shape, replace the
- * in-memory parts with the provider's own client, and run [ProviderContract] against it.
+ * A complete stand-in provider: the starting point for adding a real one (#71). It answers Explain, Ask, X-Ray, Word
+ * and study sets from the first sentence of the passage, keeps each reader's sign-in in memory and accepts one code.
+ * Copy its shape, replace the in-memory parts with the provider's own client, and run [ProviderContract] against it.
  */
 class FakeProvider(
     override val declaration: ProviderDeclaration = DECLARATION,
@@ -75,8 +77,19 @@ class FakeProvider(
         ran += request.reader
         val passage = request.passages.first()
         val evidence = passage.substringBefore('.').take(80).trim()
-        return when (request.task) {
-            "explain" -> TaskResult(Draft.Explanation("In plain words: $evidence.", evidence), Usage(model = "fake-1"))
+        val usage = Usage(model = "fake-1")
+        val cited = listOf(Citation(0, "Where it happens"))
+        val study = request.study
+        return when {
+            study != null -> TaskResult(Draft.StudySet(listOf(StudyItem(0, "Recap", "In plain words: $evidence.",
+                if (study.mode == "quiz") "What happens first?" else "", evidence))), usage)
+            request.task == "explain" -> TaskResult(Draft.Explanation("In plain words: $evidence.", evidence), usage)
+            request.task == "ask" && request.question != null ->
+                TaskResult(Draft.Answer(evidence, because = "In plain words: $evidence.", citations = cited), usage)
+            request.task == "xray" && request.subject != null ->
+                TaskResult(Draft.Entity(request.subject!!, description = "Named in: $evidence.", citations = cited), usage)
+            request.task == "word" && request.word != null ->
+                TaskResult(Draft.Definition("word", "The word ${request.word} as the sentence uses it."), usage)
             else -> throw ProviderFailure(ProviderProblem.UNSUPPORTED)
         }
     }
@@ -94,7 +107,7 @@ class FakeProvider(
             recipient = "example",
             payer = "none",
             account = AccountModel.READER_SIGN_IN,
-            tasks = listOf(TaskCapability("explain")),
+            tasks = listOf("explain", "ask", "xray", "word", "recap", "quiz").map(::TaskCapability),
             disclosure = Disclosure(
                 cost = "Free. A stand-in for tests.",
                 dataHandling = "Keeps nothing. A stand-in for tests.",

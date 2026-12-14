@@ -11,8 +11,10 @@ object PluginApi {
     /**
      * 1: the AI provider and library provider ([wordperch.plugin.api.library.LibraryProvider]) contracts.
      * 2: [TaskRequest.locator], so a provider can name where its passages come from.
+     * 3: drafts for Ask, X-Ray, Word and study sets ([Draft.Answer], [Draft.Entity], [Draft.Definition],
+     *    [Draft.StudySet]) and the request fields they need.
      */
-    const val MINOR: Int = 2
+    const val MINOR: Int = 3
 }
 
 /**

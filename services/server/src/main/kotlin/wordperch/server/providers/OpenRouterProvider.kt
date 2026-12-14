@@ -205,7 +205,8 @@ internal class OpenRouterProvider(
 
     /** One tool-free task for one reader, with that reader's key, on the named route. */
     override suspend fun run(request: TaskRequest): TaskResult {
-        val task = TASKS[request.task] ?: throw ProviderFailure(ProviderProblem.UNSUPPORTED)
+        // One draft per task: no study sets (plugin API 1.3), so a request for one is refused.
+        val task = TASKS[request.task]?.takeIf { request.study == null } ?: throw ProviderFailure(ProviderProblem.UNSUPPORTED)
         if (request.model != null && request.model != route.model) throw ProviderFailure(ProviderProblem.UNSUPPORTED, "another model")
         if (!LANGUAGE.matches(request.language)) throw ProviderFailure(ProviderProblem.UNSUPPORTED, "language")
         if (request.passages.size > MAX_PASSAGES || request.passages.sumOf { it.encodeToByteArray().size } > MAX_PASSAGE_BYTES ||

@@ -1,7 +1,19 @@
 package wordperch.server.providers
 
 import kotlinx.serialization.Serializable
+import wordperch.plugin.api.Citation
 import wordperch.plugin.api.Draft
+import wordperch.plugin.api.Grounding
+import wordperch.plugin.api.StudySpec
+import wordperch.server.assistant.AskBrief
+import wordperch.server.assistant.AskDraft
+import wordperch.server.assistant.AskDraftMoment
+import wordperch.server.assistant.StudyDraft
+import wordperch.server.assistant.StudyLine
+import wordperch.server.assistant.WordDraft
+import wordperch.server.assistant.answerLayouts
+import wordperch.study.StudyRequest
+import wordperch.study.StudySource
 import wordperch.plugin.api.ProviderFailure
 import wordperch.plugin.api.ProviderProblem
 import wordperch.plugin.api.TaskRequest
@@ -106,22 +118,65 @@ internal object ContractTasks {
     const val BUSY = "busy"
 
     suspend fun studyPrompt(href: String, source: String, unavailable: String, run: suspend (TaskRequest) -> TaskResult): StudyPrompt {
-        val draft = draft("ungrounded_study_prompt", unavailable) { run(TaskRequest(HOUSEHOLD, "study_prompt", listOf(source), locator = href)) }
+        val draft = draft("ungrounded_study_prompt", unavailable, TaskRequest(HOUSEHOLD, "study_prompt", listOf(source), locator = href), run)
         val question = draft as? Draft.Question ?: throw ReaderFailure("ungrounded_study_prompt")
         return validateQuestion(href, source, ProviderQuestion(question.question, question.quote))
     }
 
     suspend fun chapterSummary(href: String, source: String, language: String, unavailable: String,
                                run: suspend (TaskRequest) -> TaskResult): ChapterSummaryOutput {
-        val draft = draft("ungrounded_enrichment", unavailable) {
-            run(TaskRequest(HOUSEHOLD, "chapter_summary", listOf(source), language, locator = href))
-        }
+        val draft = draft("ungrounded_enrichment", unavailable,
+            TaskRequest(HOUSEHOLD, "chapter_summary", listOf(source), language, locator = href), run)
         val summary = draft as? Draft.Summary ?: throw ReaderFailure("ungrounded_enrichment")
         return validateSummary(href, source, ProviderSummaryPayload(summary.summary, summary.quote))
     }
 
-    private suspend fun draft(ungrounded: String, unavailable: String, run: suspend () -> TaskResult): Draft = try {
-        run().draft
+    /**
+     * Ask, or X-Ray when [subject] is set: the question over [brief]'s excerpts, cited to them, as the Ask module's
+     * draft. Its own checks of every line against the excerpts still follow.
+     */
+    suspend fun answer(reader: String, brief: AskBrief, subject: String?, unavailable: String,
+                       run: suspend (TaskRequest) -> TaskResult): AskDraft {
+        val request = TaskRequest(reader, if (subject == null) "ask" else "xray", brief.excerpts,
+            question = brief.question, previous = brief.previous, subject = subject)
+        return when (val draft = draft(unavailable, unavailable, request, run)) {
+            is Draft.Answer -> AskDraft(draft.title, draft.subtitle, draft.facts, draft.because, draft.citations.map(::moment),
+                draft.followUps, draft.form?.let { answerLayouts[it.ordinal] })
+            is Draft.Entity -> AskDraft(draft.name, draft.role, draft.facts, draft.description, draft.citations.map(::moment))
+            else -> throw ReaderFailure(unavailable)
+        }
+    }
+
+    private fun moment(citation: Citation) = AskDraftMoment(citation.passage, citation.label)
+
+    /** Word: [word] as it is used in [sentence], or its translation into [language]. */
+    suspend fun word(reader: String, word: String, sentence: String, language: String?, unavailable: String,
+                     run: suspend (TaskRequest) -> TaskResult): WordDraft {
+        val draft = draft(unavailable, unavailable, TaskRequest(reader, "word", listOf(sentence), word = word, translateTo = language), run)
+            as? Draft.Definition ?: throw ReaderFailure(unavailable)
+        return WordDraft(draft.partOfSpeech, draft.definition, draft.translation, draft.sentence)
+    }
+
+    /**
+     * A recap, quiz or Explain with a lens over [sources]. Partial sets a provider reports pass the same grounding
+     * check before [onItems] sees them; the study page applies its own checks to every item after that.
+     */
+    suspend fun study(reader: String, request: StudyRequest, sources: List<StudySource>, weak: List<String>, unavailable: String,
+                      run: suspend (TaskRequest) -> TaskResult, onItems: suspend (StudyDraft) -> Unit = {}): StudyDraft {
+        lateinit var task: TaskRequest
+        task = TaskRequest(reader, request.mode, sources.map { it.quote },
+            study = StudySpec(request.mode, request.count.coerceIn(1, 12), request.lens, request.depth, weak),
+            progress = { partial -> (Grounding.check(task, partial) as? Draft.StudySet)?.let { onItems(studyDraft(it)) } })
+        val draft = draft(unavailable, unavailable, task, run) as? Draft.StudySet ?: throw ReaderFailure(unavailable)
+        return studyDraft(draft)
+    }
+
+    private fun studyDraft(set: Draft.StudySet) = StudyDraft(set.items.map { StudyLine(it.passage, it.kind, it.point, it.prompt, it.quote) })
+
+    /** Runs [request] and grounds its draft. Every task's draft goes through [Grounding.check] here. */
+    private suspend fun draft(ungrounded: String, unavailable: String, request: TaskRequest,
+                              run: suspend (TaskRequest) -> TaskResult): Draft = try {
+        Grounding.check(request, run(request).draft)
     } catch (failure: ProviderFailure) {
         throw ReaderFailure(when {
             failure.problem == ProviderProblem.FAILED -> ungrounded
