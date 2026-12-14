@@ -7,7 +7,8 @@ development worktree. This script keeps a separate clone (default
 release starts, then runs the batch as a transient systemd user unit:
 
     household update --wait            # server, browser files and the paired iPhone
-    household push-tv                  # with --tv: the paired TV, from the build just verified
+    household push-tv                  # with --tv: the paired TV, from the build the server serves,
+                                       # even when the iPhone step failed
 
 It returns once the unit has started and prints how to follow it. Starting a release still needs
 the owner's authorization. See deploy/household/README.md and docs/contributing/parallel-work.md.
@@ -61,10 +62,11 @@ def main():
         update.append("--server-only")
     if arg.dry_run:
         update.append("--dry-run")
-    steps = [" ".join(update)]
+    script = " ".join(update)
     if arg.tv and not arg.dry_run:
-        steps.append("tools/release/household push-tv")
-    script = " && ".join(steps)
+        # The TV follows the server, not the phone: push-tv installs the build the server now serves and
+        # does nothing when the TV already has it. An unreachable iPhone must not hold the TV back.
+        script = f"{script}; u=$?; tools/release/household push-tv; t=$?; [ $u -eq 0 ] && [ $t -eq 0 ]"
 
     unit = f"wordperch-release-{time.strftime('%Y%m%d-%H%M%S')}"
     keep = {k: os.environ[k] for k in ("PATH", "JAVA_HOME", "ANDROID_HOME", "LANG") if k in os.environ}
