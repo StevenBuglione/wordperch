@@ -23,6 +23,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import wordperch.ui.screens.i18n.stringResource
 import wordperch.client.DisplayNote
 import wordperch.client.noteTags
 import wordperch.study.StudyRequest
@@ -33,6 +35,25 @@ import wordperch.ui.screens.LocalShortPhone
 import wordperch.ui.screens.Route
 import wordperch.ui.screens.Session
 import wordperch.ui.screens.ToolbarButton
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.notes_ask
+import wordperch.ui.screens.resources.notes_ask_question
+import wordperch.ui.screens.resources.notes_back_to_list
+import wordperch.ui.screens.resources.notes_changed_elsewhere
+import wordperch.ui.screens.resources.notes_edit_note
+import wordperch.ui.screens.resources.notes_history
+import wordperch.ui.screens.resources.notes_on_passage
+import wordperch.ui.screens.resources.notes_open_book
+import wordperch.ui.screens.resources.notes_pin
+import wordperch.ui.screens.resources.notes_pinned
+import wordperch.ui.screens.resources.notes_pinned_from_ask
+import wordperch.ui.screens.resources.notes_read_passage
+import wordperch.ui.screens.resources.notes_related
+import wordperch.ui.screens.resources.notes_tab_explain
+import wordperch.ui.screens.resources.notes_tab_note
+import wordperch.ui.screens.resources.notes_tab_practice
+import wordperch.ui.screens.resources.notes_unpin
+import wordperch.ui.screens.resources.notes_waiting_to_sync
 import wordperch.ui.screens.rememberCover
 import wordperch.ui.screens.rememberLoad
 import wordperch.ui.screens.study.AskBook
@@ -75,6 +96,7 @@ internal fun NoteRow(model: AppModel, n: DisplayNote, active: Boolean, pinned: B
                 if (checked) WpIconView(WpIcons.check, if (tv) 20f else 15f, if (focused) c.primary else c.textOnPrimary)
             }
         }
+        val pinnedLabel = stringResource(Res.string.notes_pinned)
         if (!compact && n.bookId != null) {
             val w = if (tv) 64.dp else 45.dp
             if (sameBook) Box(Modifier.width(w), contentAlignment = Alignment.Center) {
@@ -86,7 +108,7 @@ internal fun NoteRow(model: AppModel, n: DisplayNote, active: Boolean, pinned: B
                 if (!sameBook || compact || n.bookId == null) WpIconView(n.category.icon, if (tv) 24f else 15f, soft, Modifier.semantics { contentDescription = n.category.one })
                 WpText(listOfNotNull(n.bookTitle, n.location).joinToString("  ·  "), if (tv) 22f else 13f, soft,
                     Modifier.weight(1f), weight = FontWeight.Medium, maxLines = 1)
-                if (pinned) WpIconView(WpIcons.bookmark, if (tv) 25f else 15f, ink, Modifier.semantics { contentDescription = "Pinned" })
+                if (pinned) WpIconView(WpIcons.bookmark, if (tv) 25f else 15f, ink, Modifier.semantics { contentDescription = pinnedLabel })
             }
             WpText(n.headline, if (tv) 29f else if (compact) 16f else 18f, ink, book = !compact, lineHeight = 1.28f,
                 italic = n.category == NoteKind.HIGHLIGHT, maxLines = if (compact) 1 else 2)
@@ -125,12 +147,12 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
     val book = n.bookId
     // Explain is Intelligence: no tab for it when the owner turned it off for this reader.
     val tabs = if (book != null && open != null && n.kind in setOf("note", "highlight") && model.canAsk)
-        listOf("Note", "Explain", "Practice") else listOf("Note", "Practice")
+        listOf("note", "explain", "practice") else listOf("note", "practice")
     var restored by remember(n.id) { mutableStateOf(model.studyReturn?.takeIf {
-        it.book == book && it.origin.noteId == n.id && it.revision == n.revision && "Explain" in tabs
+        it.book == book && it.origin.noteId == n.id && it.revision == n.revision && "explain" in tabs
     }) }
     SideEffect { if (restored != null && model.studyReturn === restored) model.studyReturn = null }
-    var tab by remember(n.id) { mutableStateOf(if (restored != null) "Explain" else "Note") }
+    var tab by remember(n.id) { mutableStateOf(if (restored != null) "explain" else "note") }
     Column(Modifier.fillMaxSize().pullToDismiss(onBack.takeUnless { split }).clip(shape)
         .background(if (split) c.raised else c.canvas)
         .background(Brush.verticalGradient(listOf(tint?.copy(alpha = 0.24f) ?: c.fill1, Color.Transparent)))
@@ -140,7 +162,7 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
         Row(Modifier.fillMaxWidth().padding(top = if (tv && split) 30.dp else if (split) pad else if (compact) 4.dp else 12.dp,
             bottom = if (compact) 6.dp else 18.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 10.dp)) {
-            if (!split) ToolbarButton(WpIcons.chevronLeft, "Back to notes", action = onBack)
+            if (!split) ToolbarButton(WpIcons.chevronLeft, stringResource(Res.string.notes_back_to_list), action = onBack)
             if (book != null && split) {
                 val w = if (tv) 48.dp else 42.dp
                 WpCover(n.bookTitle, dimensions = DpSize(w, w * 1.5f), radius = 6.dp, lifted = true) { CoverArt(model, book) }
@@ -155,20 +177,21 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
                 }
                 // A change kept on this device until the server has it, or held because the note changed elsewhere.
                 val pending = if (tv) null else model.waitingNotes.waiting.lastOrNull { it.id == n.id }
-                if (pending != null) WpText(if (pending.conflict) "Changed elsewhere. Edit to compare" else "Waiting to sync",
+                if (pending != null) WpText(stringResource(if (pending.conflict) Res.string.notes_changed_elsewhere else Res.string.notes_waiting_to_sync),
                     metaSize, c.text2, maxLines = 1)
             }
-            ToolbarButton(if (pinned) WpIcons.bookmark else WpIcons.bookmarkPlus, if (pinned) "Unpin note" else "Pin note", pinned) {
+            ToolbarButton(if (pinned) WpIcons.bookmark else WpIcons.bookmarkPlus, stringResource(if (pinned) Res.string.notes_unpin else Res.string.notes_pin), pinned) {
                 pins.toggle(n.id)
             }
             if (canWrite) historyOf(model, n)?.let { history ->
-                ToolbarButton(WpIcons.history, "Note history", action = history)
+                ToolbarButton(WpIcons.history, stringResource(Res.string.notes_history), action = history)
             }
-            if (canWrite && n.revision != null) ToolbarButton(WpIcons.penLine, "Edit note", action = onEdit)
+            if (canWrite && n.revision != null) ToolbarButton(WpIcons.penLine, stringResource(Res.string.notes_edit_note), action = onEdit)
         }
-        WpSegmented(tabs, tabs.indexOf(tab).coerceAtLeast(0), {
+        val tabLabels = tabs.map { stringResource(tabLabel(it)) }
+        WpSegmented(tabLabels, tabs.indexOf(tab).coerceAtLeast(0), {
             if (tabs[it] != tab) restored = null
-            if (tabs[it] != "Note") onStudy()
+            if (tabs[it] != "note") onStudy()
             tab = tabs[it]
         }, Modifier.fillMaxWidth())
         val motion = remember(n.id, tab) { Animatable(if (still) 1f else 0f) }
@@ -176,19 +199,19 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
         key(n.id, tab) {
             // Back from a passage puts TV focus on the note row. Present its text from
             // the beginning rather than restoring the old scroll to the action buttons.
-            val scroll = if (tv && tab == "Note") remember { ScrollState(0) } else rememberScrollState()
+            val scroll = if (tv && tab == "note") remember { ScrollState(0) } else rememberScrollState()
             val scope = rememberCoroutineScope()
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).graphicsLayer {
                 alpha = motion.value
                 translationY = 7.dp.toPx() * (1f - motion.value)
             }.padding(top = if (compact) 10.dp else 24.dp, bottom = pad + if (split) 0.dp else 42.dp),
-                verticalArrangement = Arrangement.spacedBy(if (tv && tab != "Explain") 26.dp else 18.dp,
-                    if (tab == "Practice") Alignment.CenterVertically else Alignment.Top)) {
-                if (tab == "Practice") {
+                verticalArrangement = Arrangement.spacedBy(if (tv && tab != "explain") 26.dp else 18.dp,
+                    if (tab == "practice") Alignment.CenterVertically else Alignment.Top)) {
+                if (tab == "practice") {
                     NotePractice(n)
                     return@Column
                 }
-                if (tab == "Explain" && book != null) {
+                if (tab == "explain" && book != null) {
                     StudySurface(model, AskBook(book, n.bookTitle), StudyRequest("explain", noteId = n.id),
                         restored = restored, revision = n.revision, refresh = refresh, resetScroll = { scope.launch { scroll.scrollTo(0) } }) {
                         val answer = rememberLoad(model.client, n.id, n.revision) {
@@ -215,18 +238,18 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
                     labels.forEach { tag -> WpChip("#$tag", false, { onTag(tag) }) }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (open != null) WpButton("Read passage", open, icon = WpIcons.bookOpen, compact = true)
-                    else if (book != null) WpButton("Open book", { model.open(Route.Book(book, n.bookTitle)) }, icon = WpIcons.bookOpen, compact = true)
+                    if (open != null) WpButton(stringResource(Res.string.notes_read_passage), open, icon = WpIcons.bookOpen, compact = true)
+                    else if (book != null) WpButton(stringResource(Res.string.notes_open_book), { model.open(Route.Book(book, n.bookTitle)) }, icon = WpIcons.bookOpen, compact = true)
                     if (book != null && model.canAsk) {
                         val question = title.takeIf { it.endsWith("?") && it.length in 2..300 && saved.mode != StudyForm.Card }
-                        WpButton(if (question != null) "Ask this question" else "Ask",
+                        WpButton(stringResource(if (question != null) Res.string.notes_ask_question else Res.string.notes_ask),
                             { model.ask(question, book, n.bookTitle) },
                             kind = ButtonKind.SECONDARY, icon = WpIcons.sparkles, compact = true)
                     }
                 }
                 if (exact.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        WpText("On this passage", 16f * k, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+                        WpText(stringResource(Res.string.notes_on_passage), 16f * k, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
                         exact.forEach { other ->
                             key(other.id) { PassageLink(other, k) { related(other) } }
                         }
@@ -235,12 +258,12 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
                 if (book != null && !tv) {
                     val views = remember(book) { PinnedParts(model.platform.store, model.noteOwner() + "." + book) }
                     if (views.parts.isNotEmpty()) {
-                        WpText("Pinned from Ask on this device", 16f * k, c.text1, weight = FontWeight.SemiBold)
+                        WpText(stringResource(Res.string.notes_pinned_from_ask), 16f * k, c.text1, weight = FontWeight.SemiBold)
                         PinnedWorkspace(views)
                     }
                 }
                 if (links.isNotEmpty()) {
-                    WpText("Related notes", 16f * k, c.text1, Modifier.padding(top = 4.dp), weight = FontWeight.SemiBold)
+                    WpText(stringResource(Res.string.notes_related), 16f * k, c.text1, Modifier.padding(top = 4.dp), weight = FontWeight.SemiBold)
                     links.forEach { (other, match) ->
                         val i = rememberInteraction()
                         val ink = if (i.focused) c.textOnPrimary else c.text1
@@ -260,6 +283,13 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
             }
         }
     }
+}
+
+/** A tab of a note, by its id: note, explain or practice. */
+private fun tabLabel(id: String): StringResource = when (id) {
+    "explain" -> Res.string.notes_tab_explain
+    "practice" -> Res.string.notes_tab_practice
+    else -> Res.string.notes_tab_note
 }
 
 @Composable

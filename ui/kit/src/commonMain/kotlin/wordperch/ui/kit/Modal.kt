@@ -1,5 +1,8 @@
 package wordperch.ui.kit
 
+import org.jetbrains.compose.resources.stringResource
+import wordperch.ui.kit.resources.Res
+import wordperch.ui.kit.resources.kit_discard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -213,7 +216,7 @@ fun DraftPrompt(guard: DraftGuard, question: String, keep: String, onDiscard: ()
         WpText(question, if (wp.isTv) 26f else 17f, wp.colors.text1, weight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             WpButton(keep, { guard.asking = false }, Modifier.focusRequester(focus), compact = true)
-            WpButton("Discard", onDiscard, kind = ButtonKind.SECONDARY, compact = true)
+            WpButton(stringResource(Res.string.kit_discard), onDiscard, kind = ButtonKind.SECONDARY, compact = true)
         }
     }
 }

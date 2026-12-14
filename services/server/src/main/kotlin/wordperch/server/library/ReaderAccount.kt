@@ -114,6 +114,8 @@ internal object ReaderAccountStore {
     val ROUTES = setOf("every", "phone", "inbox", "off")
     val QUIET = setOf("off", "21-7", "22-7", "23-8")
     val REMINDER = setOf("off", "19:00", "20:00", "21:00", "22:00")
+    /** The interface languages, plus the pseudo-locale development builds offer. */
+    val LANGUAGES = setOf("device", "en", "es", "en-XA")
 
     /** Every setting the server keeps for a reader, its default and the values it accepts. */
     val defaults: Map<String, Pair<String, (String) -> Boolean>> = linkedMapOf(
@@ -128,6 +130,8 @@ internal object ReaderAccountStore {
         // A daily nudge to read, in each phone's and tablet's own time; the device schedules it itself.
         "notify.reminder" to ("off" to { v: String -> v in REMINDER }),
         "ask.keepDays" to ("90" to { v: String -> v in setOf("7", "30", "90", "365", "0") }),
+        // The interface's language on every device of the reader's, or each device's own (#139).
+        "ui.language" to ("device" to { v: String -> v in LANGUAGES }),
         // Whether series show the volumes the reader's library lacks (#136): placeholders, "7 of 9", and what reading on skips.
         "library.missingVolumes" to ("show" to { v: String -> v in setOf("show", "hide") }),
     )

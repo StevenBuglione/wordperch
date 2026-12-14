@@ -27,11 +27,37 @@ import wordperch.ui.screens.Session
 import wordperch.ui.screens.reader.ReadMode
 import wordperch.ui.screens.reader.ReaderLook
 import wordperch.ui.tokens.Mode
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.setup_open_books_in
+import wordperch.ui.screens.resources.setup_open_books_in_note
+import wordperch.ui.screens.resources.setup_size_large
+import wordperch.ui.screens.resources.setup_size_larger
+import wordperch.ui.screens.resources.setup_size_medium
+import wordperch.ui.screens.resources.setup_size_small
+import wordperch.ui.screens.resources.setup_start_reading
+import wordperch.ui.screens.resources.setup_text_sample
+import wordperch.ui.screens.resources.setup_text_size
+import wordperch.ui.screens.resources.setup_text_size_note
+import wordperch.ui.screens.resources.setup_theme
+import wordperch.ui.screens.resources.setup_theme_contrast
+import wordperch.ui.screens.resources.setup_theme_dark
+import wordperch.ui.screens.resources.setup_theme_note
+import wordperch.ui.screens.resources.setup_theme_paper
+import wordperch.ui.screens.resources.setup_way_focus
+import wordperch.ui.screens.resources.setup_way_listen
+import wordperch.ui.screens.resources.setup_way_page
+import wordperch.ui.screens.resources.setup_welcome
+import wordperch.ui.screens.resources.setup_welcome_body
+import wordperch.ui.screens.resources.setup_welcome_name
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.tr
 
 /** How the reader likes to read: the Home button opens a book this way. Kept on the device. */
 internal object ReadingWay {
     const val KEY = "reader.way"
-    val ways = listOf("focus" to "Focus", "listen" to "Listen", "read" to "Page")
+    /** Each way by its id and its name, in the interface's language. */
+    val ways: List<Pair<String, String>> get() = listOf("focus" to tr(Res.string.setup_way_focus),
+        "listen" to tr(Res.string.setup_way_listen), "read" to tr(Res.string.setup_way_page))
     fun resolve(preference: String?, book: String? = null): String {
         fun valid(key: String?) = key?.takeIf { value -> ways.any { it.first == value } }
         return valid(book) ?: valid(preference) ?: "read"
@@ -62,8 +88,10 @@ internal object ReadingWay {
 /** Whether this device still owes the reader its welcome: once, after the first sign-in on a phone, tablet or browser. */
 internal fun AppModel.needsWelcome() = !isTv && session is Session.Reader && !welcomed && !tourHidesWelcome
 
-private val welcomeModes = listOf(Mode.DARK to "Dark", Mode.PAPER to "Paper", Mode.CONTRAST to "High contrast")
-private val welcomeSizes = listOf("Small" to 0.92f, "Medium" to 1f, "Large" to 1.2f, "Larger" to 1.35f)
+private val welcomeModes = listOf(Mode.DARK to Res.string.setup_theme_dark, Mode.PAPER to Res.string.setup_theme_paper,
+    Mode.CONTRAST to Res.string.setup_theme_contrast)
+private val welcomeSizes = listOf(Res.string.setup_size_small to 0.92f, Res.string.setup_size_medium to 1f,
+    Res.string.setup_size_large to 1.2f, Res.string.setup_size_larger to 1.35f)
 
 /** First launch: the theme, the size of book text, and how the reader likes to read. Everything here is in Settings later. */
 @Composable
@@ -81,26 +109,26 @@ fun WelcomeScreen(model: AppModel, done: () -> Unit) {
             Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(if (short) 16.dp else 24.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpText(if (name.isNotBlank()) "Welcome, $name" else "Welcome", if (short) 28f else 40f, c.text1, Modifier.semantics { heading() },
+                    WpText(if (name.isNotBlank()) stringResource(Res.string.setup_welcome_name, name) else stringResource(Res.string.setup_welcome), if (short) 28f else 40f, c.text1, Modifier.semantics { heading() },
                         weight = FontWeight.Medium, book = true, lineHeight = 1.1f)
-                    if (!short) WpText("Three choices to make WordPerch yours on this device. You can change any of them in Settings.", 17f, c.text2, lineHeight = 1.45f)
+                    if (!short) WpText(stringResource(Res.string.setup_welcome_body), 17f, c.text2, lineHeight = 1.45f)
                 }
-                Choice("Open books in", "Focus and Listen wait for you to press Play.") {
+                Choice(stringResource(Res.string.setup_open_books_in), stringResource(Res.string.setup_open_books_in_note)) {
                     WpSegmented(ReadingWay.ways.map { it.second }, ReadingWay.ways.indexOfFirst { it.first == way.value }, {
                         way.value = ReadingWay.ways[it].first
                         store.put(ReadingWay.KEY, way.value)
                     })
                 }
-                Choice("Theme", "How the app looks.") {
-                    WpSegmented(welcomeModes.map { it.second }, welcomeModes.indexOfFirst { it.first == model.mode }.coerceAtLeast(0), { model.setTheme(welcomeModes[it].first) })
+                Choice(stringResource(Res.string.setup_theme), stringResource(Res.string.setup_theme_note)) {
+                    WpSegmented(welcomeModes.map { stringResource(it.second) }, welcomeModes.indexOfFirst { it.first == model.mode }.coerceAtLeast(0), { model.setTheme(welcomeModes[it].first) })
                 }
-                Choice("Text size", "How large book text is in the reader.") {
+                Choice(stringResource(Res.string.setup_text_size), stringResource(Res.string.setup_text_size_note)) {
                     val at = welcomeSizes.indexOfFirst { kotlin.math.abs(it.second - look.scale) < 0.01f }.takeIf { it >= 0 } ?: 1
-                    WpSegmented(welcomeSizes.map { it.first }, at, { look.scale(welcomeSizes[it].second) })
-                    WpText("The quiet hour before anyone else was awake was the best time to read.", 17f * look.scale, c.text1, book = true, lineHeight = 1.5f)
+                    WpSegmented(welcomeSizes.map { stringResource(it.first) }, at, { look.scale(welcomeSizes[it].second) })
+                    WpText(stringResource(Res.string.setup_text_sample), 17f * look.scale, c.text1, book = true, lineHeight = 1.5f)
                 }
             }
-            WpButton("Start reading", { model.welcomed(true); done() }, Modifier.fillMaxWidth(), lifted = true)
+            WpButton(stringResource(Res.string.setup_start_reading), { model.welcomed(true); done() }, Modifier.fillMaxWidth(), lifted = true)
         }
     }
 }

@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import wordperch.ui.screens.i18n.stringResource
 import wordperch.client.NoteDraft
 import wordperch.client.ReaderNoteInput
 import wordperch.ui.kit.ButtonKind
@@ -48,6 +49,24 @@ import wordperch.ui.screens.Route
 import wordperch.ui.screens.Session
 import wordperch.ui.screens.Skeletons
 import wordperch.ui.screens.failure
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.notes_chapter
+import wordperch.ui.screens.resources.notes_finish_gone
+import wordperch.ui.screens.resources.notes_finish_let_go
+import wordperch.ui.screens.resources.notes_finish_let_go_done
+import wordperch.ui.screens.resources.notes_finish_let_go_failed
+import wordperch.ui.screens.resources.notes_finish_passage
+import wordperch.ui.screens.resources.notes_finish_read_there
+import wordperch.ui.screens.resources.notes_finish_save_failed
+import wordperch.ui.screens.resources.notes_finish_saved
+import wordperch.ui.screens.resources.notes_finish_started_elsewhere
+import wordperch.ui.screens.resources.notes_finish_started_on
+import wordperch.ui.screens.resources.notes_finish_title
+import wordperch.ui.screens.resources.notes_finish_write
+import wordperch.ui.screens.resources.notes_finish_yours
+import wordperch.ui.screens.resources.notes_save_note
+import wordperch.ui.screens.resources.notes_saved_offline
 import wordperch.ui.screens.shortTyping
 
 /**
@@ -95,29 +114,31 @@ fun FinishNoteScreen(model: AppModel, draftId: String) {
             WpText(model.backLabel, 17f, c.text1)
         }
         Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            if (!typing) WpText("Finish your note", if (phone) 30f else 28f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Bold)
+            if (!typing) WpText(stringResource(Res.string.notes_finish_title), if (phone) 30f else 28f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Bold)
             val d = draft
             when {
                 failed != null -> Failed(model, failed!!, { tries++ })
-                gone -> WpText("This note was finished or let go already. Notes you save are in your notebook.", 17f, c.text2)
+                gone -> WpText(stringResource(Res.string.notes_finish_gone), 17f, c.text2)
                 d == null -> Skeletons(3)
                 else -> {
-                    if (!typing) WpText(listOfNotNull("Started on ${d.fromDevice ?: "another device"}", title, d.chapter?.let { "Chapter $it" }).joinToString(", "),
-                        15f, c.text3)
+                    val started = d.fromDevice?.let { stringResource(Res.string.notes_finish_started_on, it) }
+                        ?: stringResource(Res.string.notes_finish_started_elsewhere)
+                    val chapter = d.chapter?.let { stringResource(Res.string.notes_chapter, it) }
+                    if (!typing) WpText(listOfNotNull(started, title, chapter).joinToString(", "), 15f, c.text3)
                     // The passage, in the book's own type.
                     if (!typing) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(wp.sizes.radiusCard.dp)).background(c.fill1).padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        WpText("The passage", 13f, c.text3, weight = FontWeight.Medium)
+                        WpText(stringResource(Res.string.notes_finish_passage), 13f, c.text3, weight = FontWeight.Medium)
                         WpText(d.quote, 18f, c.text1, book = true, maxLines = 8, lineHeight = 1.5f)
                     }
-                    WpField(words, if (d.body.isBlank()) "Write your note" else "Your note", Modifier.fillMaxWidth(), icon = null, lines = 5, autoFocus = d.body.isBlank())
+                    WpField(words, stringResource(if (d.body.isBlank()) Res.string.notes_finish_write else Res.string.notes_finish_yours), Modifier.fillMaxWidth(), icon = null, lines = 5, autoFocus = d.body.isBlank())
                     problem?.let { WpText(it, 15f, c.text2) }
-                    WpButton("Let it go", {
+                    WpButton(stringResource(Res.string.notes_finish_let_go), {
                         saving = true
                         scope.launch {
                             runCatching { client.discardNoteDraft(d.id) }
-                                .onSuccess { model.notice = "Let go. Nothing was saved."; model.back() }
-                                .onFailure { saving = false; problem = "Couldn't let it go. ${failure(it).message}" }
+                                .onSuccess { model.notice = tr(Res.string.notes_finish_let_go_done); model.back() }
+                                .onFailure { saving = false; problem = tr(Res.string.notes_finish_let_go_failed, failure(it).message) }
                         }
                     }, kind = ButtonKind.DIMMED, enabled = !saving, compact = true)
                 }
@@ -126,14 +147,14 @@ fun FinishNoteScreen(model: AppModel, draftId: String) {
         val d = draft
         if (d != null && !gone && failed == null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                WpButton("Save note", {
+                WpButton(stringResource(Res.string.notes_save_note), {
                     saving = true; problem = null
                     val localNotes = model.waitingNotes
                     val reader = (model.session as? Session.Reader)?.profile?.id
                     val note = ReaderNoteInput(d.href, d.start, d.end, d.quote, words.text.toString().trim(), d.chapter, d.id)
                     scope.launch {
                         runCatching { client.addNote(d.bookId, note, expectedReader = reader) }
-                            .onSuccess { model.notice = "Saved to your notebook."; model.back() }
+                            .onSuccess { model.notice = tr(Res.string.notes_finish_saved); model.back() }
                             .onFailure { e ->
                                 if (worthRetrying(e)) {
                                     // Kept on this device and sent once the server is back; still the same one note.
@@ -142,12 +163,12 @@ fun FinishNoteScreen(model: AppModel, draftId: String) {
                                         problem = noteNotSaved
                                         return@onFailure
                                     }
-                                    model.notice = "Saved on this device. It goes to your server once it's back."; model.back()
-                                } else { saving = false; problem = "Couldn't save your note. ${failure(e).message}" }
+                                    model.notice = tr(Res.string.notes_saved_offline); model.back()
+                                } else { saving = false; problem = tr(Res.string.notes_finish_save_failed, failure(e).message) }
                             }
                     }
                 }, Modifier.weight(1f), enabled = !saving, icon = WpIcons.check)
-                WpButton("Read there", { model.open(Route.Reader(d.bookId, title ?: "", "${d.href}#${d.start}")) },
+                WpButton(stringResource(Res.string.notes_finish_read_there), { model.open(Route.Reader(d.bookId, title ?: "", "${d.href}#${d.start}")) },
                     modifier = Modifier.weight(1f), kind = ButtonKind.SECONDARY, enabled = !saving)
             }
         }

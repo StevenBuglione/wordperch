@@ -1,13 +1,20 @@
 package wordperch.ui.screens.settings
 
+import kotlinx.coroutines.test.runTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import wordperch.client.ServerRelease
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
 import wordperch.ui.tokens.Device
 
 /** #45: the quiet About line on each kind of device. */
 class VersionLineTest {
     private val label = "0.1.0 Beta"
+
+    /** These words are read outside composition, from the strings loaded for the language shown (#139). */
+    @BeforeTest fun english() = runTest { Words.load(UiLocale("en")) }
 
     @Test fun theSameBuildAsTheServerIsUpToDate() {
         assertEquals(VersionLine("218 · Up to date", label), versionLine(218, label, ServerRelease("0.1.0", 218), Device.PHONE))

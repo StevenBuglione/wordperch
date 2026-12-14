@@ -56,6 +56,32 @@ import wordperch.ui.kit.WpSegmented
 import wordperch.ui.kit.WpText
 import wordperch.ui.kit.wp
 import wordperch.ui.screens.AppModel
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.study_continue
+import wordperch.ui.screens.resources.study_stop
+import wordperch.ui.screens.resources.study_voice_account
+import wordperch.ui.screens.resources.study_voice_audio
+import wordperch.ui.screens.resources.study_voice_audio_off
+import wordperch.ui.screens.resources.study_voice_book_only
+import wordperch.ui.screens.resources.study_voice_detail
+import wordperch.ui.screens.resources.study_voice_end
+import wordperch.ui.screens.resources.study_voice_line_answer
+import wordperch.ui.screens.resources.study_voice_line_answer_stopped
+import wordperch.ui.screens.resources.study_voice_line_you
+import wordperch.ui.screens.resources.study_voice_line_you_stopped
+import wordperch.ui.screens.resources.study_voice_privacy
+import wordperch.ui.screens.resources.study_voice_privacy_tv
+import wordperch.ui.screens.resources.study_voice_reconnect
+import wordperch.ui.screens.resources.study_voice_scope
+import wordperch.ui.screens.resources.study_voice_send
+import wordperch.ui.screens.resources.study_voice_speak
+import wordperch.ui.screens.resources.study_voice_spoken
+import wordperch.ui.screens.resources.study_voice_stop_listening
+import wordperch.ui.screens.resources.study_voice_text_only
+import wordperch.ui.screens.resources.study_voice_this_book
+import wordperch.ui.screens.resources.study_voice_type_follow_up
+import wordperch.ui.screens.resources.study_voice_type_question
+import wordperch.ui.screens.i18n.stringResource
 
 /**
  * One conversation for the reader, scoped to a book. Leaving the book or switching readers ends it and
@@ -98,7 +124,7 @@ internal fun VoicePanel(conversation: VoiceConversation, modifier: Modifier = Mo
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(if (tv) 20.dp else 14.dp)) {
         // What the conversation is about.
-        WpText(listOfNotNull(at.bookTitle.ifBlank { null }, at.chapter).joinToString(" · ").ifBlank { "This book" },
+        WpText(listOfNotNull(at.bookTitle.ifBlank { null }, at.chapter).joinToString(" · ").ifBlank { stringResource(Res.string.study_voice_this_book) },
             small, c.text3, maxLines = 1)
         val moving = phase == VoicePhase.LISTENING || phase == VoicePhase.ANSWERING || conversation.playing
         // A phone on its side has no room to spare: the controls come first there.
@@ -168,12 +194,12 @@ internal fun VoicePanel(conversation: VoiceConversation, modifier: Modifier = Mo
         }
         if (typing) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val field = if (!conversation.canHear) Modifier.weight(1f).focusRequester(first) else Modifier.weight(1f)
-            WpField(typed, if (conversation.lines.isEmpty()) "Or type a question" else "Or type a follow-up", field, icon = WpIcons.messageCircle)
-            WpButton("Send", { conversation.type(typed.text.toString()); typed.clearText() }, kind = ButtonKind.SECONDARY,
+            WpField(typed, if (conversation.lines.isEmpty()) stringResource(Res.string.study_voice_type_question) else stringResource(Res.string.study_voice_type_follow_up), field, icon = WpIcons.messageCircle)
+            WpButton(stringResource(Res.string.study_voice_send), { conversation.type(typed.text.toString()); typed.clearText() }, kind = ButtonKind.SECONDARY,
                 enabled = typed.text.isNotBlank(), compact = true)
         }
-        WpText(if (tv) "Nothing listens until you choose Speak. Back ends and forgets the conversation."
-            else "Nothing listens until you choose Speak. Ending forgets this conversation.", small, c.text4, lineHeight = 1.35f)
+        WpText(if (tv) stringResource(Res.string.study_voice_privacy_tv)
+            else stringResource(Res.string.study_voice_privacy), small, c.text4, lineHeight = 1.35f)
     }
 }
 
@@ -246,7 +272,8 @@ internal fun TalkWave(moving: Boolean, height: androidx.compose.ui.unit.Dp, modi
 @Composable
 private fun Detail(label: String, value: String, size: Float) {
     val c = wp.colors
-    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "$label: $value" },
+    val described = stringResource(Res.string.study_voice_detail, label, value)
+    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = described },
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         WpText(label, size, c.text3, maxLines = 1)
         WpText(value, size, c.text1, weight = FontWeight.Medium, maxLines = 1)

@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import org.jetbrains.compose.resources.StringResource
 import wordperch.client.ApiException
 import wordperch.client.DisplayNote
 import wordperch.client.KeyValueStore
@@ -15,6 +16,20 @@ import wordperch.ui.kit.WpIcon
 import wordperch.ui.kit.WpIcons
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Session
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.notes_kind_highlight
+import wordperch.ui.screens.resources.notes_kind_highlights
+import wordperch.ui.screens.resources.notes_kind_note
+import wordperch.ui.screens.resources.notes_kind_notes
+import wordperch.ui.screens.resources.notes_kind_question
+import wordperch.ui.screens.resources.notes_kind_questions
+import wordperch.ui.screens.resources.notes_kind_quote
+import wordperch.ui.screens.resources.notes_kind_quotes
+import wordperch.ui.screens.resources.notes_saved_explanation_shortcut
+import wordperch.ui.screens.resources.notes_saved_explanation_title
+import wordperch.ui.screens.resources.notes_saved_recap_shortcut
+import wordperch.ui.screens.resources.notes_saved_recap_title
 import wordperch.ui.screens.library.loadHome
 import wordperch.ui.screens.settings.NoteOrder
 import wordperch.ui.screens.study.StudyField
@@ -24,9 +39,12 @@ import wordperch.ui.screens.study.studyDraft
 import wordperch.ui.screens.study.studyForms
 import wordperch.ui.screens.study.studyMarkers
 
-internal enum class SavedStudy(val title: String, val shortcut: String) {
-    Explanation("Explanation", "Saved explanation"),
-    Recap("Recap", "Saved recap"),
+internal enum class SavedStudy(private val named: StringResource, private val saved: StringResource) {
+    Explanation(Res.string.notes_saved_explanation_title, Res.string.notes_saved_explanation_shortcut),
+    Recap(Res.string.notes_saved_recap_title, Res.string.notes_saved_recap_shortcut);
+
+    val title: String get() = tr(named)
+    val shortcut: String get() = tr(saved)
 }
 
 // The tag is a reading aid, never authorization to run a task or open unverified content.
@@ -66,11 +84,15 @@ private fun DisplayNote.savedTarget(book: String): NotebookShortcut.Saved? {
 internal fun recentStudy(notes: List<DisplayNote>, book: String): List<NotebookShortcut.Saved> =
     notes.mapNotNull { it.savedTarget(book) }.distinctBy { it.study }
 
-internal enum class NoteKind(val one: String, val many: String, val icon: WpIcon) {
-    NOTE("Note", "Notes", WpIcons.penLine),
-    HIGHLIGHT("Highlight", "Highlights", WpIcons.highlighter),
-    QUESTION("Question", "Questions", WpIcons.circleQuestionMark),
-    QUOTE("Quote", "Quotes", WpIcons.textQuote),
+internal enum class NoteKind(private val single: StringResource, private val several: StringResource, val icon: WpIcon) {
+    NOTE(Res.string.notes_kind_note, Res.string.notes_kind_notes, WpIcons.penLine),
+    HIGHLIGHT(Res.string.notes_kind_highlight, Res.string.notes_kind_highlights, WpIcons.highlighter),
+    QUESTION(Res.string.notes_kind_question, Res.string.notes_kind_questions, WpIcons.circleQuestionMark),
+    QUOTE(Res.string.notes_kind_quote, Res.string.notes_kind_quotes, WpIcons.textQuote);
+
+    /** The kind's name for one entry, such as "Note", and for many, such as "Notes", in the interface's language. */
+    val one: String get() = tr(single)
+    val many: String get() = tr(several)
 }
 
 // Keep tags in the stored body and search index. Only detach trailing tags from the reading copy.

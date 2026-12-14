@@ -33,6 +33,21 @@ import wordperch.ui.kit.*
 import wordperch.ui.screens.AppModel
 import wordperch.ui.tokens.Motion
 import kotlin.math.roundToInt
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
+import wordperch.ui.screens.i18n.number
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.reader_gestures_canceled
+import wordperch.ui.screens.resources.reader_gestures_original_position
+import wordperch.ui.screens.resources.reader_gestures_playback_speed
+import wordperch.ui.screens.resources.reader_gestures_reading_position
+import wordperch.ui.screens.resources.reader_gestures_release_to_jump
+import wordperch.ui.screens.resources.reader_gestures_release_to_keep
+import wordperch.ui.screens.resources.reader_gestures_remote_hint
+import wordperch.ui.screens.resources.reader_gestures_slide_to_cancel
+import wordperch.ui.screens.resources.reader_percent
 
 /** The timeline describes its own unit. Page seeks by chapter, Focus by text, Listen by time. */
 internal class SeekTarget(
@@ -67,7 +82,7 @@ internal class ReadingAxis(lengths: List<Int>) {
     }
 }
 
-internal fun percent(value: Float) = "${(value.coerceIn(0f, 1f) * 100).roundToInt()}%"
+internal fun percent(value: Float) = tr(Res.string.reader_percent, (Words.locale ?: UiLocale("en")).number((value.coerceIn(0f, 1f) * 100).roundToInt()))
 
 internal class PaceSteps(val labels: List<String>, val index: Int, val select: (Int) -> Unit)
 
@@ -85,7 +100,7 @@ internal fun PaceChip(steps: PaceSteps) {
         .graphicsLayer { scaleX = 1f + 0.09f * lift; scaleY = scaleX; translationY = -4.dp.toPx() * lift }
         .background(if (large || i.focused) c.primary else if (i.hovered) c.selected else Color.Transparent, CircleShape)
         .semantics {
-            contentDescription = "Playback speed"
+            contentDescription = tr(Res.string.reader_gestures_playback_speed)
             stateDescription = steps.labels[selected]
             progressBarRangeInfo = ProgressBarRangeInfo(selected.toFloat(), 0f..steps.labels.lastIndex.toFloat(), (steps.labels.size - 2).coerceAtLeast(0))
             setProgress { steps.select(it.roundToInt().coerceIn(steps.labels.indices)); true }
@@ -175,7 +190,7 @@ internal fun TouchTimeline(
         }
     }
     BoxWithConstraints(Modifier.fillMaxWidth().height(46.dp).zIndex(2f).semantics {
-        contentDescription = "Reading position"
+        contentDescription = tr(Res.string.reader_gestures_reading_position)
         progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f)
         if (target != null) {
             stateDescription = target.label(shown)
@@ -227,7 +242,7 @@ internal fun TouchTimeline(
         }
         if (target != null) {
             if (busy) {
-                val label = if (cancelled) "Canceled" else target.label(shown)
+                val label = if (cancelled) stringResource(Res.string.reader_gestures_canceled) else target.label(shown)
                 val bubble = minOf(width, if (label.length > 10) 152.dp else 108.dp)
                 Box(Modifier.align(Alignment.CenterStart)
                     .offset(x = (width * shown - bubble / 2).coerceIn(0.dp, width - bubble), y = (-42).dp)
@@ -239,8 +254,8 @@ internal fun TouchTimeline(
     }
     when {
         !busy -> ProgressLabel(label)
-        cancelled -> PositionLabels("Original position", "Release to keep")
-        else -> PositionLabels("Slide up to cancel", "Release to jump")
+        cancelled -> PositionLabels(stringResource(Res.string.reader_gestures_original_position), stringResource(Res.string.reader_gestures_release_to_keep))
+        else -> PositionLabels(stringResource(Res.string.reader_gestures_slide_to_cancel), stringResource(Res.string.reader_gestures_release_to_jump))
     }
 }
 
@@ -299,7 +314,7 @@ internal fun RemoteTimeline(
         }.focusable(!locked)
     val height by animateDpAsState(if (focused && target != null) 16.dp else 9.dp, if (wp.reduceMotion) snap() else spring(Motion.SETTLE, Motion.SELECTION))
     Column(Modifier.fillMaxWidth().semantics {
-        contentDescription = "Reading position"
+        contentDescription = tr(Res.string.reader_gestures_reading_position)
         progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f)
         if (target != null) {
             stateDescription = target.label(shown)
@@ -316,7 +331,7 @@ internal fun RemoteTimeline(
                 .clip(CircleShape).background(c.primary).border(3.dp, c.canvas, CircleShape))
         }
         Spacer(Modifier.height(8.dp))
-        if (focused && target != null) PositionLabels(target.label(shown), "Select to jump   ·   Back to cancel", tv = true)
+        if (focused && target != null) PositionLabels(target.label(shown), stringResource(Res.string.reader_gestures_remote_hint), tv = true)
         else ProgressLabel(label, tv = true)
     }
 }

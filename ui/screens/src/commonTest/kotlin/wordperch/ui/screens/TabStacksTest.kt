@@ -6,6 +6,8 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.*
 import wordperch.ui.screens.notebook.NotebookShortcut
 import wordperch.ui.tokens.Device
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
 
 /** Each tab keeps its place; tapping the tab already showing returns to its root, then its top (#103). */
 class TabStacksTest {
@@ -27,6 +29,7 @@ class TabStacksTest {
     }
 
     @Test fun tappingTheActiveTabReturnsToItsRootThenItsTop() = runTest {
+        Words.load(UiLocale("en"))
         val model = AppModel(TestPlatform(), backgroundScope)
         val tops = mutableListOf<String>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.tabTops.collect { tops += it } }

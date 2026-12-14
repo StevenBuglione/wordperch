@@ -130,6 +130,146 @@ import wordperch.ui.kit.LocalSafeInsets
 import wordperch.ui.screens.LocalShortPhone
 import wordperch.ui.screens.Platform
 import wordperch.ui.screens.Route
+import org.jetbrains.compose.resources.StringResource
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.LocalUiLocale
+import wordperch.ui.screens.i18n.number
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_back
+import wordperch.ui.screens.resources.common_cancel
+import wordperch.ui.screens.resources.common_close
+import wordperch.ui.screens.resources.common_discard
+import wordperch.ui.screens.resources.common_discard_changes
+import wordperch.ui.screens.resources.common_keep_editing
+import wordperch.ui.screens.resources.common_off
+import wordperch.ui.screens.resources.common_on
+import wordperch.ui.screens.resources.common_remove
+import wordperch.ui.screens.resources.reader_about_book
+import wordperch.ui.screens.resources.reader_about_title
+import wordperch.ui.screens.resources.reader_align_left
+import wordperch.ui.screens.resources.reader_alignment
+import wordperch.ui.screens.resources.reader_applies_this_book
+import wordperch.ui.screens.resources.reader_ask
+import wordperch.ui.screens.resources.reader_auto_rotate
+import wordperch.ui.screens.resources.reader_back_to_chapter
+import wordperch.ui.screens.resources.reader_back_to_place
+import wordperch.ui.screens.resources.reader_bookmark
+import wordperch.ui.screens.resources.reader_bookmark_add_failed
+import wordperch.ui.screens.resources.reader_bookmark_added
+import wordperch.ui.screens.resources.reader_bookmark_page
+import wordperch.ui.screens.resources.reader_bookmark_remove_failed
+import wordperch.ui.screens.resources.reader_bookmark_remove_failed_reason
+import wordperch.ui.screens.resources.reader_bookmark_removed
+import wordperch.ui.screens.resources.reader_bookmark_removed_notice
+import wordperch.ui.screens.resources.reader_bookmark_restore_failed
+import wordperch.ui.screens.resources.reader_bookmarks
+import wordperch.ui.screens.resources.reader_bookmarks_count
+import wordperch.ui.screens.resources.reader_brighter
+import wordperch.ui.screens.resources.reader_brightness
+import wordperch.ui.screens.resources.reader_brightness_device
+import wordperch.ui.screens.resources.reader_chapters
+import wordperch.ui.screens.resources.reader_chosen
+import wordperch.ui.screens.resources.reader_compare_note_edits
+import wordperch.ui.screens.resources.reader_complete_failed
+import wordperch.ui.screens.resources.reader_complete_not_read
+import wordperch.ui.screens.resources.reader_completed
+import wordperch.ui.screens.resources.reader_contents
+import wordperch.ui.screens.resources.reader_custom
+import wordperch.ui.screens.resources.reader_custom_control
+import wordperch.ui.screens.resources.reader_device_settings_device
+import wordperch.ui.screens.resources.reader_device_settings_phone
+import wordperch.ui.screens.resources.reader_dimmer
+import wordperch.ui.screens.resources.reader_display
+import wordperch.ui.screens.resources.reader_find_in_book
+import wordperch.ui.screens.resources.reader_first_letter
+import wordperch.ui.screens.resources.reader_first_letter_large
+import wordperch.ui.screens.resources.reader_first_letter_plain
+import wordperch.ui.screens.resources.reader_focus
+import wordperch.ui.screens.resources.reader_highlight
+import wordperch.ui.screens.resources.reader_highlighted
+import wordperch.ui.screens.resources.reader_highlighted_words
+import wordperch.ui.screens.resources.reader_hold_to_place
+import wordperch.ui.screens.resources.reader_hyphenation
+import wordperch.ui.screens.resources.reader_jump_not_read
+import wordperch.ui.screens.resources.reader_justified
+import wordperch.ui.screens.resources.reader_larger
+import wordperch.ui.screens.resources.reader_less
+import wordperch.ui.screens.resources.reader_load_chapter_failed
+import wordperch.ui.screens.resources.reader_load_passage_failed
+import wordperch.ui.screens.resources.reader_match_device
+import wordperch.ui.screens.resources.reader_minutes
+import wordperch.ui.screens.resources.reader_more
+import wordperch.ui.screens.resources.reader_more_display
+import wordperch.ui.screens.resources.reader_no_bookmarks
+import wordperch.ui.screens.resources.reader_no_bookmarks_hint
+import wordperch.ui.screens.resources.reader_no_chapter_list
+import wordperch.ui.screens.resources.reader_note
+import wordperch.ui.screens.resources.reader_note_move_failed
+import wordperch.ui.screens.resources.reader_note_not_saved_reason
+import wordperch.ui.screens.resources.reader_note_placed
+import wordperch.ui.screens.resources.reader_note_remove_failed
+import wordperch.ui.screens.resources.reader_note_removed_on_device
+import wordperch.ui.screens.resources.reader_note_saved_on_device
+import wordperch.ui.screens.resources.reader_notebook
+import wordperch.ui.screens.resources.reader_numbered_chapter
+import wordperch.ui.screens.resources.reader_one
+import wordperch.ui.screens.resources.reader_open_note
+import wordperch.ui.screens.resources.reader_orientation
+import wordperch.ui.screens.resources.reader_page_layout
+import wordperch.ui.screens.resources.reader_pages
+import wordperch.ui.screens.resources.reader_pages_or_scroll
+import wordperch.ui.screens.resources.reader_pause_punctuation
+import wordperch.ui.screens.resources.reader_pdf_pages_note
+import wordperch.ui.screens.resources.reader_pdf_scanned_note
+import wordperch.ui.screens.resources.reader_percent
+import wordperch.ui.screens.resources.reader_portrait
+import wordperch.ui.screens.resources.reader_read_aloud
+import wordperch.ui.screens.resources.reader_reattach_notes
+import wordperch.ui.screens.resources.reader_remove_bookmark
+import wordperch.ui.screens.resources.reader_remove_failed_reason
+import wordperch.ui.screens.resources.reader_resolve_failed
+import wordperch.ui.screens.resources.reader_save_flashcard
+import wordperch.ui.screens.resources.reader_save_note
+import wordperch.ui.screens.resources.reader_save_reflection
+import wordperch.ui.screens.resources.reader_saved_person
+import wordperch.ui.screens.resources.reader_saved_word
+import wordperch.ui.screens.resources.reader_scroll
+import wordperch.ui.screens.resources.reader_share
+import wordperch.ui.screens.resources.reader_share_after_reading
+import wordperch.ui.screens.resources.reader_share_of_place
+import wordperch.ui.screens.resources.reader_show
+import wordperch.ui.screens.resources.reader_show_original
+import wordperch.ui.screens.resources.reader_show_text
+import wordperch.ui.screens.resources.reader_smaller
+import wordperch.ui.screens.resources.reader_speed
+import wordperch.ui.screens.resources.reader_talk
+import wordperch.ui.screens.resources.reader_talk_passage
+import wordperch.ui.screens.resources.reader_text_size
+import wordperch.ui.screens.resources.reader_theme
+import wordperch.ui.screens.resources.reader_theme_graphite
+import wordperch.ui.screens.resources.reader_theme_named
+import wordperch.ui.screens.resources.reader_theme_night
+import wordperch.ui.screens.resources.reader_theme_paper
+import wordperch.ui.screens.resources.reader_theme_sepia
+import wordperch.ui.screens.resources.reader_this_passage
+import wordperch.ui.screens.resources.reader_this_section
+import wordperch.ui.screens.resources.reader_three
+import wordperch.ui.screens.resources.reader_two
+import wordperch.ui.screens.resources.reader_two_side_by_side
+import wordperch.ui.screens.resources.reader_typeface
+import wordperch.ui.screens.resources.reader_typeface_named
+import wordperch.ui.screens.resources.reader_undo
+import wordperch.ui.screens.resources.reader_use_default
+import wordperch.ui.screens.resources.reader_use_for_every_book
+import wordperch.ui.screens.resources.reader_words_a_minute
+import wordperch.ui.screens.resources.reader_words_at_once
+import wordperch.ui.screens.resources.reader_wpm
+import wordperch.ui.screens.resources.reader_you_are_here
+import wordperch.ui.screens.resources.reader_your_highlight
+import wordperch.ui.screens.resources.reader_your_note
+import wordperch.ui.screens.resources.reader_explain
 import wordperch.ui.screens.Session
 import wordperch.ui.screens.voice.VoicePanel
 import wordperch.ui.screens.voice.VoicePassage
@@ -208,13 +348,16 @@ private val scales = listOf(0.85f, 0.92f, 1f, 1.1f, 1.2f, 1.35f, 1.5f)
 /** A page colour the reader can choose: the page, its ink, and whether controls over it are dark. */
 internal val focusSpeeds = listOf(250, 300, 350, 400, 500, 600)
 
-internal class PageTheme(val id: String, val label: String, val page: Color?, val ink: Color?, val dark: Boolean)
+internal class PageTheme(val id: String, private val name: StringResource, val page: Color?, val ink: Color?, val dark: Boolean) {
+    /** The theme's name in the interface's language. */
+    val label: String get() = tr(name)
+}
 
 internal val pageThemes = listOf(
-    PageTheme("night", "Night", null, null, true),
-    PageTheme("graphite", "Graphite", Color(0xFF1F1F21), Color(0xFFD9D6D0), true),
-    PageTheme("sepia", "Sepia", Color(0xFFF2E8D5), Color(0xFF4B3A2A), false),
-    PageTheme("paper", "Paper", Color(0xFFFAF8F4), Color(0xFF1E1D1B), false),
+    PageTheme("night", Res.string.reader_theme_night, null, null, true),
+    PageTheme("graphite", Res.string.reader_theme_graphite, Color(0xFF1F1F21), Color(0xFFD9D6D0), true),
+    PageTheme("sepia", Res.string.reader_theme_sepia, Color(0xFFF2E8D5), Color(0xFF4B3A2A), false),
+    PageTheme("paper", Res.string.reader_theme_paper, Color(0xFFFAF8F4), Color(0xFF1E1D1B), false),
 )
 
 /** The page's display settings, which a book can keep its own of. Focus pace and words stay one per device. */
@@ -441,15 +584,15 @@ internal fun ReaderTopBar(model: AppModel, title: String, chapter: String?, pane
         horizontalArrangement = Arrangement.spacedBy(if (tablet) 14.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Tool(WpIcons.chevronLeft, "Back", { model.back() })
+        Tool(WpIcons.chevronLeft, stringResource(Res.string.common_back), { model.back() })
         // The title opens the book's page.
         val about = rememberInteraction()
-        Column(Modifier.weight(1f).then(if (onTitle != null) Modifier.semantics { contentDescription = "About $title" }.wpTap(about, onTitle) else Modifier)) {
+        Column(Modifier.weight(1f).then(if (onTitle != null) run { val described = stringResource(Res.string.reader_about_title, title); Modifier.semantics { contentDescription = described } }.wpTap(about, onTitle) else Modifier)) {
             WpText(title, 15f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
             chapter?.let { WpText(it, if (tablet) 13f else 12f, c.text3, maxLines = 1) }
         }
         extra()
-        onType?.let { Tool(WpIcons.type, "Display", it) }
+        onType?.let { Tool(WpIcons.type, stringResource(Res.string.reader_display), it) }
     }
 }
 
@@ -594,14 +737,14 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             runCatching { client.addNote(bookId, note, expectedReader = reader) }
                 .onSuccess { put(it); done(); saved?.let { m -> model.notice = m } }
                 .onFailure { e ->
-                    if (!worthRetrying(e)) { model.notice = "Couldn't save your note. ${failure(e).message}"; return@onFailure }
+                    if (!worthRetrying(e)) { model.notice = tr(Res.string.reader_note_not_saved_reason, failure(e).message.orEmpty()); return@onFailure }
                     if (!localNotes.add(bookId, note, attempted = true)) {
                         model.notice = noteNotSaved
                         return@onFailure
                     }
                     localNotes.over(bookId, emptyList()).firstOrNull { it.id == note.id }?.let(::put)
                     done()
-                    model.notice = "Saved on this device. It goes to your server once it's back."
+                    model.notice = tr(Res.string.reader_note_saved_on_device)
                 }
         }
     }
@@ -627,9 +770,9 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                     }
                     put(old.copy(body = body))
                     done()
-                    if (result != null) model.notice = "Saved on this device. It goes to your server once it's back."
+                    if (result != null) model.notice = tr(Res.string.reader_note_saved_on_device)
                 }
-                else -> model.notice = "Couldn't save your note. ${failure(result.exceptionOrNull()!!).message}"
+                else -> model.notice = tr(Res.string.reader_note_not_saved_reason, failure(result.exceptionOrNull()!!).message.orEmpty())
             }
         }
     }
@@ -641,14 +784,14 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                 result?.isSuccess == true -> { notes.removeAll { it.id == old.id }; done() }
                 result == null || worthRetrying(result.exceptionOrNull()!!) -> {
                     if (!localNotes.delete(bookId, old.id, old.body)) {
-                        model.notice = "Couldn’t remove this note. Reopen it to check for changes."
+                        model.notice = tr(Res.string.reader_note_remove_failed)
                         return@launch
                     }
                     notes.removeAll { it.id == old.id }
                     done()
-                    if (result != null) model.notice = "Removed on this device. Your server catches up once it's back."
+                    if (result != null) model.notice = tr(Res.string.reader_note_removed_on_device)
                 }
-                else -> model.notice = "Couldn't remove it. ${failure(result.exceptionOrNull()!!).message}"
+                else -> model.notice = tr(Res.string.reader_remove_failed_reason, failure(result.exceptionOrNull()!!).message.orEmpty())
             }
         }
     }
@@ -734,7 +877,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         if (controls && readerBook != null && !model.offline) value = runCatching { client.pluginViews("reader", readerBook, readerHref) }.getOrDefault(value)
     }
     val place = map.place(blocks.getOrNull(current), current, blocks.size)
-    val chapterLabel = place.section?.chapter?.let { "Chapter $it" }
+    val chapterLabel = place.section?.chapter?.let { stringResource(Res.string.reader_numbered_chapter, it) }
     // How far into the chapter on screen the top of the page is: the bars and the progress line cover only the chapter.
     val chapterShare by remember(book, paged) { derivedStateOf { chapterFraction(blocks, chapterRange(blocks, at()), offsetAt()) } }
 
@@ -936,7 +1079,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                         .onSuccess { r -> completed = r.chapters.map { it.href }.toSet() }
                         .onFailure { e ->
                             model.notice = if ((e as? wordperch.client.ApiException)?.code == "chapter_not_read")
-                                "Not marked complete: part of this chapter hasn't been read." else "Couldn't mark this chapter complete. ${failure(e).message}"
+                                tr(Res.string.reader_complete_not_read) else tr(Res.string.reader_complete_failed, failure(e).message.orEmpty())
                         }
                 }
                 val next = range.last + 1
@@ -959,7 +1102,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         }
     }
     /** The book's share and time left, for the right of a player's progress line. */
-    fun bookAt(index: Int, @Suppress("UNUSED_PARAMETER") offset: Int): String =
+    fun bookAt(index: Int, @Suppress("UNUSED_PARAMETER") offset: Int): String = // i18n-ignore: annotation
         map.place(blocks.getOrNull(index), index, blocks.size).let { bookLine(it.fraction, it.bookMinutesLeft) }
     /** The end-of-chapter step for the chapter of [range]: in the list after its last block, or on its last page. */
     val chapterEnd: @Composable (IntRange) -> Unit = { range ->
@@ -1030,8 +1173,8 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         if (id != null) {
             saving.launch {
                 runCatching { client.placeNote(id, wordperch.client.NotePlace(passage.href, passage.start, passage.end)) }
-                    .onSuccess { put(it); placing = null; model.notice = "Your note is on this passage now."; model.back() }
-                    .onFailure { model.notice = "Couldn't move the note. ${failure(it).message}" }
+                    .onSuccess { put(it); placing = null; model.notice = tr(Res.string.reader_note_placed); model.back() }
+                    .onFailure { model.notice = tr(Res.string.reader_note_move_failed, failure(it).message.orEmpty()) }
             }
             return
         }
@@ -1075,8 +1218,8 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         ProgressSummary(chapterLine(chapterShare, place.minutesLeft), bookLine(place.fraction, place.bookMinutesLeft))
         removed?.let { b ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                WpText("Bookmark removed", 15f, wp.colors.text2, Modifier.weight(1f))
-                WpButton("Undo", {
+                WpText(stringResource(Res.string.reader_bookmark_removed), 15f, wp.colors.text2, Modifier.weight(1f))
+                WpButton(stringResource(Res.string.reader_undo), {
                     removing = true
                     scope.launch {
                         try {
@@ -1085,7 +1228,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                             marks.add(saved)
                             removed = null
                         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                        catch (e: Throwable) { model.notice = "Couldn’t restore the bookmark." }
+                        catch (e: Throwable) { model.notice = tr(Res.string.reader_bookmark_restore_failed) }
                         finally { removing = false }
                     }
                 }, enabled = !removing, compact = true)
@@ -1106,7 +1249,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                             marks.removeAll { it.id == b.id }
                             removed = b
                         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                        catch (e: Throwable) { model.notice = "Couldn’t remove the bookmark." }
+                        catch (e: Throwable) { model.notice = tr(Res.string.reader_bookmark_remove_failed) }
                         finally { removing = false }
                     }
                 }
@@ -1188,15 +1331,15 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             if (top == null) return
             scope.launch {
                 if (here != null) runCatching { client.deleteBookmark(here.id) }
-                    .onSuccess { marks.removeAll { it.id == here.id }; model.notice = "Bookmark removed." }
-                    .onFailure { model.notice = "Couldn't remove the bookmark. ${failure(it).message}" }
+                    .onSuccess { marks.removeAll { it.id == here.id }; model.notice = tr(Res.string.reader_bookmark_removed_notice) }
+                    .onFailure { model.notice = tr(Res.string.reader_bookmark_remove_failed_reason, failure(it).message.orEmpty()) }
                 else {
                     val offset = shown.first.coerceIn(top.start, maxOf(top.start, top.end - 1))
                     val words = texts[top.id]?.let { it.substring((offset - top.start).coerceIn(0, it.length)) }
                         ?.replace(Regex("\\s+"), " ")?.trim()?.take(140)?.ifBlank { null } ?: chapterLabel ?: title
                     runCatching { client.addBookmark(bookId, ReaderBookmarkInput(top.href, offset, words)) }
-                        .onSuccess { saved -> marks.removeAll { it.id == saved.id }; marks.add(saved); model.notice = "Bookmarked. It's in Contents, under Bookmarks." }
-                        .onFailure { model.notice = "Couldn't add the bookmark. ${failure(it).message}" }
+                        .onSuccess { saved -> marks.removeAll { it.id == saved.id }; marks.add(saved); model.notice = tr(Res.string.reader_bookmark_added) }
+                        .onFailure { model.notice = tr(Res.string.reader_bookmark_add_failed, failure(it).message.orEmpty()) }
                 }
             }
         }
@@ -1215,9 +1358,9 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         if (!controls && !drawer) Box(Modifier.align(Alignment.TopCenter)) {
             ReaderTopBar(model, title, chapterLabel, panel = controls, onType = { sheet = if (sheet == "type") null else "type" },
                 onTitle = { model.open(Route.Book(bookId, title)) }) {
-                if (!phone || controls) Tool(WpIcons.search, "Search in book", { findWords = ""; sheet = if (sheet == "find") null else "find" }, on = sheet == "find")
-                if (!phone || controls) Tool(WpIcons.list, "Contents", { sheet = if (sheet == "contents") null else "contents" }, on = sheet == "contents")
-                if (top != null && (!phone || controls)) Tool(WpIcons.bookmark, if (here != null) "Remove bookmark" else "Bookmark this page", ::toggleMark, on = here != null)
+                if (!phone || controls) Tool(WpIcons.search, stringResource(Res.string.reader_find_in_book), { findWords = ""; sheet = if (sheet == "find") null else "find" }, on = sheet == "find")
+                if (!phone || controls) Tool(WpIcons.list, stringResource(Res.string.reader_contents), { sheet = if (sheet == "contents") null else "contents" }, on = sheet == "contents")
+                if (top != null && (!phone || controls)) Tool(WpIcons.bookmark, if (here != null) stringResource(Res.string.reader_remove_bookmark) else stringResource(Res.string.reader_bookmark_page), ::toggleMark, on = here != null)
             }
         }
 
@@ -1234,24 +1377,24 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                 brief = chapterBrief(chapterShare, place.minutesLeft),
                 // The scrubber covers this chapter only; another chapter opens from Contents or the end-of-chapter step.
                 target = SeekTarget(
-                    label = { f -> percent(f) + " of " + (chapterLabel ?: "this section") },
+                    label = { f -> tr(Res.string.reader_share_of_place, percent(f), chapterLabel ?: tr(Res.string.reader_this_section)) },
                     move = { f -> seekInChapter(blocks, chapterRange(blocks, current), f)?.let { (i, o) -> go(i, remember = true, offset = o) } },
                 ),
                 display = emptyList(), onDisplay = { sheet = "type" },
                 pendingAction = if (deferred != null && pendingClash == deferred && !model.offline)
-                    PageAction(WpIcons.notebookPen, "Compare note edits") { deferred = null } else null,
+                    PageAction(WpIcons.notebookPen, stringResource(Res.string.reader_compare_note_edits)) { deferred = null } else null,
                 actions = listOfNotNull(
-                    PageAction(WpIcons.list, "Contents") { sheet = "contents" },
-                    if (model.canAsk) PageAction(WpIcons.mic, "Ask") { model.ask(bookId = model.currentBookId(blocks), title = title) } else null,
-                ) + listOfNotNull(talk?.takeIf { model.canAsk }?.let { PageAction(WpIcons.audioLines, "Talk", talkFocus, ::talkHere) }),
+                    PageAction(WpIcons.list, stringResource(Res.string.reader_contents)) { sheet = "contents" },
+                    if (model.canAsk) PageAction(WpIcons.mic, stringResource(Res.string.reader_ask)) { model.ask(bookId = model.currentBookId(blocks), title = title) } else null,
+                ) + listOfNotNull(talk?.takeIf { model.canAsk }?.let { PageAction(WpIcons.audioLines, stringResource(Res.string.reader_talk), talkFocus, ::talkHere) }),
                 more = listOfNotNull(
-                    if (toPlace > 0) MenuRow(if (toPlace == 1) "Reattach a note" else "Reattach $toPlace notes",
+                    if (toPlace > 0) MenuRow(pluralStringResource(Res.plurals.reader_reattach_notes, toPlace, number(toPlace)),
                         icon = WpIcons.notebookPen) { model.open(Route.PlaceNotes(bookId, title)) } else null,
-                    MenuRow("Search in book", icon = WpIcons.search) { findWords = ""; sheet = "find"; controls = false },
-                    top?.let { MenuRow(if (here != null) "Remove bookmark" else "Bookmark this page", icon = WpIcons.bookmark, onClick = ::toggleMark) },
-                    if (model.canAsk) MenuRow("X-Ray", icon = WpIcons.sparkles) { sheet = "xray" } else null,
-                    MenuRow("Notebook", icon = WpIcons.notebookPen) { model.tab("notebook") },
-                    model.currentBookId(blocks)?.let { id -> MenuRow("About the book", icon = WpIcons.book) { model.open(Route.Book(id, title)) } },
+                    MenuRow(stringResource(Res.string.reader_find_in_book), icon = WpIcons.search) { findWords = ""; sheet = "find"; controls = false },
+                    top?.let { MenuRow(if (here != null) stringResource(Res.string.reader_remove_bookmark) else stringResource(Res.string.reader_bookmark_page), icon = WpIcons.bookmark, onClick = ::toggleMark) },
+                    if (model.canAsk) MenuRow("X-Ray", icon = WpIcons.sparkles) { sheet = "xray" } else null, // i18n-ignore: product name
+                    MenuRow(stringResource(Res.string.reader_notebook), icon = WpIcons.notebookPen) { model.tab("notebook") },
+                    model.currentBookId(blocks)?.let { id -> MenuRow(stringResource(Res.string.reader_about_book), icon = WpIcons.book) { model.open(Route.Book(id, title)) } },
                 ) + readerViews.map { view ->
                     // What a plugin adds to the reader (#107) opens in a sheet, drawn from its data with the kit.
                     MenuRow((view.node as? wordperch.client.ViewNode.Section)?.title ?: view.pluginName, icon = WpIcons.puzzle) {
@@ -1264,13 +1407,13 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         }
 
         if (!controls && sheet == null) returnTo?.let { (back, offset) ->
-            val where = map.place(blocks.getOrNull(back), back, blocks.size).section?.chapter?.let { "Back to Chapter $it" } ?: "Back to where you were"
+            val where = map.place(blocks.getOrNull(back), back, blocks.size).section?.chapter?.let { stringResource(Res.string.reader_back_to_chapter, it) } ?: stringResource(Res.string.reader_back_to_place)
             // A jump to another chapter (Contents, search, a bookmark) says it isn't reading, and offers the way back.
             val elsewhere = blocks.getOrNull(back)?.href != blocks.getOrNull(current)?.href
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp).pullToDismiss { returnTo = null }
                 .clip(RoundedCornerShape(24.dp)).background(c.raised).padding(top = if (elsewhere) 10.dp else 0.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                if (elsewhere) WpText("Jumping doesn't count as read", 13f, c.text3, Modifier.padding(horizontal = 16.dp), maxLines = 1)
+                if (elsewhere) WpText(stringResource(Res.string.reader_jump_not_read), 13f, c.text3, Modifier.padding(horizontal = 16.dp), maxLines = 1)
                 WpButton(where, { returnTo = null; go(back, remember = false, offset = offset) }, kind = ButtonKind.SECONDARY, icon = WpIcons.rotateCcw, compact = true)
             }
         }
@@ -1328,7 +1471,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                 }
             }
             "type" -> if (!phone) Box(Modifier.align(Alignment.TopEnd).padding(top = 56.dp, end = 24.dp)) {
-                WpSheet("Display", Modifier.width(400.dp).heightIn(max = 680.dp)) { DisplayOptions(look, model.platform, pdf = book.layout == "pdf") }
+                WpSheet(stringResource(Res.string.reader_display), Modifier.width(400.dp).heightIn(max = 680.dp)) { DisplayOptions(look, model.platform, pdf = book.layout == "pdf") }
             }
             "note" -> picked?.let { passage ->
                 Box(Modifier.align(if (phone) Alignment.BottomCenter else Alignment.Center)) {
@@ -1356,7 +1499,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                             scope.launch {
                                 val read = runCatching { client.reach(book.edition) }.getOrNull()
                                 if (!reachedTo(blocks, read, current, passage.href, passage.end)) {
-                                    model.notice = "You can share this once you've read up to it."
+                                    model.notice = tr(Res.string.reader_share_after_reading)
                                     return@launch
                                 }
                                 sharing = SharedQuote(words, title, book.detail?.book?.author, map.section(passage.href)?.chapter)
@@ -1369,12 +1512,12 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                 Box(Modifier.align(if (phone) Alignment.BottomCenter else Alignment.Center)) {
                     val existing = picked?.let { p -> notes.firstOrNull { it.href == p.href && it.start < p.end && it.end > p.start } }
                     WordSheet(model, client, bookId, book.edition, w,
-                        highlightLabel = when { existing == null -> "Highlight"; existing.body.isBlank() -> "Your highlight"; else -> "Your note" },
+                        highlightLabel = when { existing == null -> stringResource(Res.string.reader_highlight); existing.body.isBlank() -> stringResource(Res.string.reader_your_highlight); else -> stringResource(Res.string.reader_your_note) },
                         onHighlight = { sheet = "note" },
                         onSave = { found ->
                             val chapter = map.section(w.href)?.chapter
                             val body = listOfNotNull(found?.definition?.let { d -> found.partOfSpeech?.let { "($it) $d" } ?: d }, "#word").joinToString(" ")
-                            addNote(ReaderNoteInput(w.href, w.start, w.end, w.word, body, chapter), "Saved \u201C${w.word}\u201D to your notebook.") {
+                            addNote(ReaderNoteInput(w.href, w.start, w.end, w.word, body, chapter), tr(Res.string.reader_saved_word, w.word)) {
                                 word = null; picked = null; sheet = null
                             }
                         },
@@ -1399,12 +1542,12 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                         val m = person.moments.firstOrNull() ?: return@XraySheet
                         val about = person.about?.because ?: person.about?.subtitle
                         val body = listOfNotNull(person.name + (about?.let { ": $it" } ?: ""), "#xray").joinToString(" ")
-                        addNote(ReaderNoteInput(m.href, m.start, m.end, m.quote.removeSuffix("\u2026"), body, m.chapter), "Saved ${person.name} to your notebook.") {}
+                        addNote(ReaderNoteInput(m.href, m.start, m.end, m.quote.removeSuffix("\u2026"), body, m.chapter), tr(Res.string.reader_saved_person, person.name)) {}
                     })
             }
             "talk" -> talk?.let { voice ->
                 Box(Modifier.align(if (phone) Alignment.BottomCenter else Alignment.TopEnd).padding(top = if (phone) 0.dp else 56.dp, end = if (phone) 0.dp else 24.dp)) {
-                    WpSheet("Talk about this passage", if (phone) Modifier.fillMaxWidth() else Modifier.width(440.dp).heightIn(max = 720.dp)) {
+                    WpSheet(stringResource(Res.string.reader_talk_passage), if (phone) Modifier.fillMaxWidth() else Modifier.width(440.dp).heightIn(max = 720.dp)) {
                         VoicePanel(voice, Modifier.fillMaxWidth()) { sheet = null; controls = true; returnFocus++ }
                     }
                 }
@@ -1415,17 +1558,17 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                 onChapterEnd = { completeInPlayback(it, "listen") }, bookAt = ::bookAt, display = listOf(themeRow(look)))
             "focus" -> Box(Modifier.fillMaxSize().windowInsetsPadding(safe)) {
                 FocusReader(model, client, book.edition, bookId, blocks, remember { cursor.value }, texts,
-                    look, model.platform.screenReaderOn, title.ifBlank { "Focus" }, { map.section(it)?.chapter },
+                    look, model.platform.screenReaderOn, title.ifBlank { stringResource(Res.string.reader_focus) }, { map.section(it)?.chapter },
                     ::report, ::playbackChanged, ::selectMode, ::bookAt, { completeInPlayback(it, "focus") })
             }
             "find" -> Box(Modifier.align(if (phone) Alignment.BottomCenter else Alignment.TopEnd).padding(top = if (phone) 0.dp else 56.dp, end = if (phone) 0.dp else 24.dp)) {
-                ReaderSearchSheet(client, book.edition, blocks, texts, { href -> map.section(href)?.chapter?.let { "Chapter $it" } }, initial = findWords, place = current) { at ->
+                ReaderSearchSheet(client, book.edition, blocks, texts, { href -> map.section(href)?.chapter?.let { tr(Res.string.reader_numbered_chapter, it) } }, initial = findWords, place = current) { at ->
                     sheet = null; controls = false
                     go(at, remember = true)
                 }
             }
             "contents" -> if (!phone) Box(Modifier.align(Alignment.TopEnd).padding(top = 56.dp, end = 24.dp)) {
-                WpSheet("Contents", Modifier.width(380.dp).heightIn(max = 560.dp), content = contents)
+                WpSheet(stringResource(Res.string.reader_contents), Modifier.width(380.dp).heightIn(max = 560.dp), content = contents)
             }
         }
     }
@@ -1438,8 +1581,8 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         placing?.let { id ->
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp).pullToDismiss { placing = null; model.back() }, horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                WpBanner("Press and hold the paragraph your note belongs to.", icon = WpIcons.notebookPen)
-                WpButton("Cancel", { placing = null; model.back() }, kind = ButtonKind.SECONDARY)
+                WpBanner(stringResource(Res.string.reader_hold_to_place), icon = WpIcons.notebookPen)
+                WpButton(stringResource(Res.string.common_cancel), { placing = null; model.back() }, kind = ButtonKind.SECONDARY)
             }
         }
         if (proposal != null && !playback) {
@@ -1458,23 +1601,23 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                             put(if (mineWins) serverNote.copy(body = mine) else serverNote)
                             clash = null
                             model.sendWaitingNotes()
-                        } else model.notice = "Couldn’t resolve this version. Check the latest note."
+                        } else model.notice = tr(Res.string.reader_resolve_failed)
                     } finally { resolving = false }
                 }
             }
         }
     }
     if (phone) {
-        PageDrawer("Display", sheet == "type", { if (sheet == "type") sheet = null }) {
+        PageDrawer(stringResource(Res.string.reader_display), sheet == "type", { if (sheet == "type") sheet = null }) {
             DisplayOptions(look, model.platform, pdf = book.layout == "pdf")
         }
-        PageDrawer("Contents", sheet == "contents", { if (sheet == "contents") sheet = null }, contents)
+        PageDrawer(stringResource(Res.string.reader_contents), sheet == "contents", { if (sheet == "contents") sheet = null }, contents)
     }
     }
 }
 
 /** The book this reader shows, for the controls' link back to its page. */
-private fun AppModel.currentBookId(@Suppress("UNUSED_PARAMETER") blocks: List<BlockDescriptor>): String? =
+private fun AppModel.currentBookId(@Suppress("UNUSED_PARAMETER") blocks: List<BlockDescriptor>): String? = // i18n-ignore: annotation
     (stack.lastOrNull() as? Route.Reader)?.id
 
 
@@ -1505,59 +1648,61 @@ private fun QuietFooter(chapterShare: Float, label: String?, modifier: Modifier)
     }
 }
 
-/** Focus's compact settings: its pace, how many words at once, lingering at punctuation, and the page's theme. */
-@Composable
 /** Focus's Display: how the word looks (#73). */
+@Composable
 internal fun focusDisplay(look: ReaderLook): List<MenuRow> = listOf(
-    MenuRow("Typeface", if (look.focusSerif) "Newsreader" else "Inter", choices = {
-        listOf(MenuChoice("Inter", !look.focusSerif) { look.focusSerif(false) }, MenuChoice("Newsreader", look.focusSerif) { look.focusSerif(true) })
+    MenuRow(stringResource(Res.string.reader_typeface), if (look.focusSerif) "Newsreader" else "Inter", choices = { // i18n-ignore: typeface names
+        listOf(MenuChoice("Inter", !look.focusSerif) { look.focusSerif(false) }, MenuChoice("Newsreader", look.focusSerif) { look.focusSerif(true) }) // i18n-ignore: typeface names
     }),
-    MenuRow("Words at once", look.focusWords.toString(), choices = { (1..3).map { v -> MenuChoice(if (v == 1) "One" else if (v == 2) "Two" else "Three", v == look.focusWords) { look.focusWords(v) } } }),
+    MenuRow(stringResource(Res.string.reader_words_at_once), number(look.focusWords), choices = { (1..3).map { v -> MenuChoice(if (v == 1) stringResource(Res.string.reader_one) else if (v == 2) stringResource(Res.string.reader_two) else stringResource(Res.string.reader_three), v == look.focusWords) { look.focusWords(v) } } }),
     themeRow(look),
 )
 
 /** Focus's More: how it reads (#73). */
+@Composable
 internal fun focusOptions(look: ReaderLook, canSpeak: Boolean): List<MenuRow> = listOfNotNull(
-    MenuRow("Speed", "${look.pace} wpm", choices = { look.speeds.map { v -> MenuChoice("$v words a minute", v == look.pace) { look.pace(v) } } }),
-    if (canSpeak) MenuRow("Read aloud", if (look.focusVoice) "On" else "Off", choices = {
-        listOf(MenuChoice("On", look.focusVoice) { look.focusVoice(true) }, MenuChoice("Off", !look.focusVoice) { look.focusVoice(false) })
+    MenuRow(stringResource(Res.string.reader_speed), stringResource(Res.string.reader_wpm, number(look.pace)), choices = { look.speeds.map { v -> MenuChoice(pluralStringResource(Res.plurals.reader_words_a_minute, v, number(v)), v == look.pace) { look.pace(v) } } }),
+    if (canSpeak) MenuRow(stringResource(Res.string.reader_read_aloud), if (look.focusVoice) stringResource(Res.string.common_on) else stringResource(Res.string.common_off), choices = {
+        listOf(MenuChoice(stringResource(Res.string.common_on), look.focusVoice) { look.focusVoice(true) }, MenuChoice(stringResource(Res.string.common_off), !look.focusVoice) { look.focusVoice(false) })
     }) else null,
-    MenuRow("Pause at punctuation", if (look.focusPause) "On" else "Off", choices = {
-        listOf(MenuChoice("On", look.focusPause) { look.focusPause(true) }, MenuChoice("Off", !look.focusPause) { look.focusPause(false) })
+    MenuRow(stringResource(Res.string.reader_pause_punctuation), if (look.focusPause) stringResource(Res.string.common_on) else stringResource(Res.string.common_off), choices = {
+        listOf(MenuChoice(stringResource(Res.string.common_on), look.focusPause) { look.focusPause(true) }, MenuChoice(stringResource(Res.string.common_off), !look.focusPause) { look.focusPause(false) })
     }),
 )
 
 /** The page's colours, the one Display choice every mode shares. */
+@Composable
 internal fun themeRow(look: ReaderLook) =
-    MenuRow("Theme", look.theme.label, choices = { pageThemes.map { t -> MenuChoice(t.label, t.id == look.theme.id) { look.theme(t) } } })
+    MenuRow(stringResource(Res.string.reader_theme), look.theme.label, choices = { pageThemes.map { t -> MenuChoice(t.label, t.id == look.theme.id) { look.theme(t) } } })
 
 /** Page mode's compact settings: the look of the page, each row showing its value; rarer ones are in the full Display sheet. */
 @Composable
 internal fun pageMenu(look: ReaderLook, onMore: () -> Unit): List<MenuRow> {
-    fun pct(v: Float) = "${kotlin.math.round(v * 100).toInt()}%"
+    val locale = LocalUiLocale.current
+    fun pct(v: Float) = tr(Res.string.reader_percent, locale.number(kotlin.math.round(v * 100).toInt()))
     return listOfNotNull(
-        MenuRow("Theme", look.theme.label, choices = { pageThemes.map { t -> MenuChoice(t.label, t.id == look.theme.id) { look.theme(t) } } }),
-        MenuRow("Text size", pct(look.scale), choices = { scales.map { v -> MenuChoice(pct(v), kotlin.math.abs(v - look.scale) < 0.001f) { look.scale(v) } } }),
-        MenuRow("Typeface", look.ownFont ?: if (look.serif) "Newsreader" else "Inter", choices = {
-            (listOf("newsreader" to "Newsreader", "inter" to "Inter") + ReaderTypefaces.fonts?.families?.keys.orEmpty().map { "font:$it" to it })
+        MenuRow(stringResource(Res.string.reader_theme), look.theme.label, choices = { pageThemes.map { t -> MenuChoice(t.label, t.id == look.theme.id) { look.theme(t) } } }),
+        MenuRow(stringResource(Res.string.reader_text_size), pct(look.scale), choices = { scales.map { v -> MenuChoice(pct(v), kotlin.math.abs(v - look.scale) < 0.001f) { look.scale(v) } } }),
+        MenuRow(stringResource(Res.string.reader_typeface), look.ownFont ?: if (look.serif) "Newsreader" else "Inter", choices = { // i18n-ignore: typeface names
+            (listOf("newsreader" to "Newsreader", "inter" to "Inter") + ReaderTypefaces.fonts?.families?.keys.orEmpty().map { "font:$it" to it }) // i18n-ignore: typeface names
                 .map { (id, name) -> MenuChoice(name, look.font == id) { look.typeface(id) } }
         }),
-        MenuRow("Layout", PageLayout.lineSpacing.label(look.spacing), choices = {
+        MenuRow(stringResource(Res.string.reader_page_layout), PageLayout.lineSpacing.label(look.spacing), choices = {
             // Presets here; More display settings has a custom value for each.
             PageLayout.all.flatMap { control ->
                 listOf(MenuChoice(control.title, header = true)) + control.presets.map { (id, label) ->
                     MenuChoice(label, control.choice(look.stored(control)) == id) { look.set(control, id) }
                 }
             } +
-                MenuChoice("Alignment", header = true) +
-                listOf(MenuChoice("Left", !look.justify) { look.justify(false) }, MenuChoice("Justified", look.justify) { look.justify(true) }) +
-                MenuChoice("First letter", header = true) +
-                listOf(MenuChoice("Large", look.dropCaps) { look.dropCaps(true) }, MenuChoice("Plain", !look.dropCaps) { look.dropCaps(false) })
+                MenuChoice(stringResource(Res.string.reader_alignment), header = true) +
+                listOf(MenuChoice(stringResource(Res.string.reader_align_left), !look.justify) { look.justify(false) }, MenuChoice(stringResource(Res.string.reader_justified), look.justify) { look.justify(true) }) +
+                MenuChoice(stringResource(Res.string.reader_first_letter), header = true) +
+                listOf(MenuChoice(stringResource(Res.string.reader_first_letter_large), look.dropCaps) { look.dropCaps(true) }, MenuChoice(stringResource(Res.string.reader_first_letter_plain), !look.dropCaps) { look.dropCaps(false) })
         }),
-        if (!wp.isTv) MenuRow("Pages or scroll", if (look.layout == "pages") "Pages" else "Scroll", choices = {
-            listOf(MenuChoice("Scroll", look.layout == "scroll") { look.layout("scroll") }, MenuChoice("Pages", look.layout == "pages") { look.layout("pages") })
+        if (!wp.isTv) MenuRow(stringResource(Res.string.reader_pages_or_scroll), if (look.layout == "pages") stringResource(Res.string.reader_pages) else stringResource(Res.string.reader_scroll), choices = {
+            listOf(MenuChoice(stringResource(Res.string.reader_scroll), look.layout == "scroll") { look.layout("scroll") }, MenuChoice(stringResource(Res.string.reader_pages), look.layout == "pages") { look.layout("pages") })
         }) else null,
-        MenuRow("More display settings", onClick = onMore),
+        MenuRow(stringResource(Res.string.reader_more_display), onClick = onMore),
     )
 }
 
@@ -1568,13 +1713,13 @@ internal fun ColumnScope.DisplayOptions(look: ReaderLook, platform: Platform, pd
     val c = wp.colors
     // A text PDF reads as text, or as its pages in their original layout (#124).
     if (pdf) {
-        Choice("Show", listOf("text" to "Text", "original" to "Original"), if (pages) "original" else "text") { look.original(it == "original") }
+        Choice(stringResource(Res.string.reader_show), listOf("text" to stringResource(Res.string.reader_show_text), "original" to stringResource(Res.string.reader_show_original)), if (pages) "original" else "text") { look.original(it == "original") }
         if (!pages) androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
     }
     // The pages are pictures as printed: the text's look doesn't apply to them.
     if (pages) {
-        WpText(if (pdf) "Pages show as printed. Text sets the book with your theme and size, and reads it aloud."
-            else "This PDF is scanned, so its pages show as they are, with no text to set or read aloud.",
+        WpText(if (pdf) stringResource(Res.string.reader_pdf_pages_note)
+            else stringResource(Res.string.reader_pdf_scanned_note),
             13f, c.text3, Modifier.fillMaxWidth().padding(bottom = 8.dp), lineHeight = 1.4f)
         DeviceOptions(look, platform)
         return
@@ -1583,8 +1728,8 @@ internal fun ColumnScope.DisplayOptions(look: ReaderLook, platform: Platform, pd
     var section by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     val textScroll = rememberScrollState()
     val layoutScroll = rememberScrollState()
-    WpText("Applies to this book", 13f, c.text2, Modifier.fillMaxWidth().padding(bottom = 8.dp))
-    WpSegmented(listOf("Text", "Layout"), section, { section = it }, Modifier.fillMaxWidth())
+    WpText(stringResource(Res.string.reader_applies_this_book), 13f, c.text2, Modifier.fillMaxWidth().padding(bottom = 8.dp))
+    WpSegmented(listOf(stringResource(Res.string.reader_show_text), stringResource(Res.string.reader_page_layout)), section, { section = it }, Modifier.fillMaxWidth())
     val scroll = if (section == 0) textScroll else layoutScroll
     Column(Modifier.weight(1f, fill = false).pageScrollEdges(scroll).verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(if (LocalShortPhone.current) 10.dp else 16.dp)) {
@@ -1592,8 +1737,8 @@ internal fun ColumnScope.DisplayOptions(look: ReaderLook, platform: Platform, pd
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (t in pageThemes) ThemeSwatch(t, t.id == look.theme.id, Modifier.weight(1f)) { look.theme(t) }
             }
-            ReadingStep("Text size", "${(scales[at] * 100).roundToInt()}%",
-                "Smaller", "Larger", at > 0, at < scales.lastIndex,
+            ReadingStep(stringResource(Res.string.reader_text_size), stringResource(Res.string.reader_percent, number((scales[at] * 100).roundToInt())),
+                stringResource(Res.string.reader_smaller), stringResource(Res.string.reader_larger), at > 0, at < scales.lastIndex,
                 { scales.getOrNull(at - 1)?.let(look::scale) }, { scales.getOrNull(at + 1)?.let(look::scale) })
             TypefaceChoice(look, own)
             LayoutChoice(look, PageLayout.letters)
@@ -1604,11 +1749,11 @@ internal fun ColumnScope.DisplayOptions(look: ReaderLook, platform: Platform, pd
             LayoutChoice(look, PageLayout.paragraphs)
             LayoutChoice(look, PageLayout.indent)
             LayoutChoice(look, PageLayout.margins)
-            Choice("Alignment", listOf("left" to "Left", "justify" to "Justified"), if (look.justify) "justify" else "left") { look.justify(it == "justify") }
-            if (platform.hyphenation) Choice("Hyphenation", listOf("off" to "Off", "on" to "On"), if (look.hyphens) "on" else "off") { look.hyphens(it == "on") }
-            Choice("First letter", listOf("large" to "Large", "plain" to "Plain"), if (look.dropCaps) "large" else "plain") { look.dropCaps(it == "large") }
-            Choice("Layout", listOf("scroll" to "Scroll", "pages" to "Pages"), look.layout, look::layout)
-            if (look.layout == "pages" && !wp.isPhone) Choice("Pages", listOf("1" to "One", "2" to "Two side by side"), look.columns.toString()) { look.columns(it.toInt()) }
+            Choice(stringResource(Res.string.reader_alignment), listOf("left" to stringResource(Res.string.reader_align_left), "justify" to stringResource(Res.string.reader_justified)), if (look.justify) "justify" else "left") { look.justify(it == "justify") }
+            if (platform.hyphenation) Choice(stringResource(Res.string.reader_hyphenation), listOf("off" to stringResource(Res.string.common_off), "on" to stringResource(Res.string.common_on)), if (look.hyphens) "on" else "off") { look.hyphens(it == "on") }
+            Choice(stringResource(Res.string.reader_first_letter), listOf("large" to stringResource(Res.string.reader_first_letter_large), "plain" to stringResource(Res.string.reader_first_letter_plain)), if (look.dropCaps) "large" else "plain") { look.dropCaps(it == "large") }
+            Choice(stringResource(Res.string.reader_page_layout), listOf("scroll" to stringResource(Res.string.reader_scroll), "pages" to stringResource(Res.string.reader_pages)), look.layout, look::layout)
+            if (look.layout == "pages" && !wp.isPhone) Choice(stringResource(Res.string.reader_pages), listOf("1" to stringResource(Res.string.reader_one), "2" to stringResource(Res.string.reader_two_side_by_side)), look.columns.toString()) { look.columns(it.toInt()) }
         }
         if (look.ownLook) BookLookNote(look)
         DeviceOptions(look, platform)
@@ -1622,9 +1767,9 @@ internal fun DeviceOptions(look: ReaderLook, platform: Platform) {
     Column(verticalArrangement = Arrangement.spacedBy(if (LocalShortPhone.current) 10.dp else 16.dp)) {
         androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().height(1.dp).background(wp.colors.hairline))
         if (platform.canSetBrightness) Brightness(look)
-        if (platform.canLockPortrait) Choice("Orientation", listOf("turn" to "Auto-rotate", "upright" to "Portrait"),
+        if (platform.canLockPortrait) Choice(stringResource(Res.string.reader_orientation), listOf("turn" to stringResource(Res.string.reader_auto_rotate), "upright" to stringResource(Res.string.reader_portrait)),
             if (look.portrait) "upright" else "turn") { look.portrait(it == "upright") }
-        WpText("These apply in every book on this ${if (platform.canLockPortrait) "phone" else "device"}.", 13f, wp.colors.text3, lineHeight = 1.4f)
+        WpText(if (platform.canLockPortrait) stringResource(Res.string.reader_device_settings_phone) else stringResource(Res.string.reader_device_settings_device), 13f, wp.colors.text3, lineHeight = 1.4f)
     }
 }
 
@@ -1636,11 +1781,11 @@ private fun Brightness(look: ReaderLook) {
     val level = look.brightness
     val at = level?.let { l -> brightnessSteps.indexOfFirst { it >= l - 0.001f }.takeIf { it >= 0 } ?: brightnessSteps.lastIndex }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ReadingStep("Brightness", if (at == null) "Device" else "${(brightnessSteps[at] * 100).roundToInt()}%",
-            "Dimmer", "Brighter", at != 0, at != brightnessSteps.lastIndex,
+        ReadingStep(stringResource(Res.string.reader_brightness), if (at == null) stringResource(Res.string.reader_brightness_device) else stringResource(Res.string.reader_percent, number((brightnessSteps[at] * 100).roundToInt())),
+            stringResource(Res.string.reader_dimmer), stringResource(Res.string.reader_brighter), at != 0, at != brightnessSteps.lastIndex,
             { look.brightness(brightnessSteps[((at ?: 6) - 1).coerceAtLeast(0)]) },
             { look.brightness(brightnessSteps[((at ?: 4) + 1).coerceAtMost(brightnessSteps.lastIndex)]) })
-        if (level != null) WpButton("Match the device", { look.brightness(null) }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED, compact = true)
+        if (level != null) WpButton(stringResource(Res.string.reader_match_device), { look.brightness(null) }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED, compact = true)
     }
 }
 
@@ -1683,7 +1828,7 @@ internal fun Choice(label: String, options: List<Pair<String, String>>, value: S
 internal fun LayoutChoice(look: ReaderLook, control: LayoutControl) {
     val stored = look.stored(control)
     val choice = control.choice(stored)
-    val options = control.presets.map { it.first to it.second } + (LayoutControl.CUSTOM to "Custom")
+    val options = control.presets.map { it.first to it.second } + (LayoutControl.CUSTOM to stringResource(Res.string.reader_custom))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Choice(control.title, options, choice) { id ->
             if (id == LayoutControl.CUSTOM) { if (choice != LayoutControl.CUSTOM) look.set(control, PageLayout.customStart(control, stored).toString()) }
@@ -1691,7 +1836,7 @@ internal fun LayoutChoice(look: ReaderLook, control: LayoutControl) {
         }
         if (choice == LayoutControl.CUSTOM) {
             val v = control.value(stored)
-            ReadingStep("Custom ${control.title.lowercase()}", control.text(v), "Less", "More",
+            ReadingStep(stringResource(Res.string.reader_custom_control, control.title.lowercase()), control.text(v), stringResource(Res.string.reader_less), stringResource(Res.string.reader_more),
                 v > control.range.start + 0.0001f, v < control.range.endInclusive - 0.0001f,
                 { look.set(control, control.nudge(v, -1).toString()) }, { look.set(control, control.nudge(v, 1).toString()) })
         }
@@ -1703,22 +1848,24 @@ internal fun LayoutChoice(look: ReaderLook, control: LayoutControl) {
 internal fun TypefaceChoice(look: ReaderLook, own: List<String>) {
     val c = wp.colors
     if (own.isEmpty()) {
-        Choice("Typeface", listOf("newsreader" to "Newsreader", "inter" to "Inter"), if (look.serif) "newsreader" else "inter") { look.typeface(it) }
+        Choice(stringResource(Res.string.reader_typeface), listOf("newsreader" to "Newsreader", "inter" to "Inter"), if (look.serif) "newsreader" else "inter") { look.typeface(it) } // i18n-ignore: typeface names
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        WpText("Typeface", 13f, c.text3, weight = FontWeight.SemiBold, maxLines = 1)
+        WpText(stringResource(Res.string.reader_typeface), 13f, c.text3, weight = FontWeight.SemiBold, maxLines = 1)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val faces = listOf(Triple("newsreader", "Newsreader", wp.book), Triple("inter", "Inter", wp.ui)) +
+            val faces = listOf(Triple("newsreader", "Newsreader", wp.book), Triple("inter", "Inter", wp.ui)) + // i18n-ignore: typeface names
                 own.map { Triple("font:$it", it, ReaderTypefaces.family(it)) }
             for ((id, name, family) in faces) {
                 val on = look.font == id
-                Column(Modifier.width(92.dp).semantics { contentDescription = "$name typeface"; if (on) stateDescription = "Chosen" }
+                val described = stringResource(Res.string.reader_typeface_named, name)
+                val chosen = stringResource(Res.string.reader_chosen)
+                Column(Modifier.width(92.dp).semantics { contentDescription = described; if (on) stateDescription = chosen }
                     .wpTap(rememberInteraction(), { look.typeface(id) }, role = Role.Button),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).background(if (on) c.text1 else c.hairline).padding(if (on) 2.dp else 1.dp)
                         .clip(RoundedCornerShape(11.dp)).background(c.canvas), contentAlignment = Alignment.Center) {
-                        WpText("Aa", 20f, c.text1, maxLines = 1, family = family ?: wp.book)
+                        WpText("Aa", 20f, c.text1, maxLines = 1, family = family ?: wp.book) // i18n-ignore: type sample
                     }
                     WpText(name, 12f, if (on) c.text1 else c.text3, weight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
                 }
@@ -1734,11 +1881,13 @@ private fun ThemeSwatch(t: PageTheme, on: Boolean, modifier: Modifier, onClick: 
     val i = rememberInteraction()
     val page = t.page ?: Color(0xFF0B0B0C)
     val ink = t.ink ?: Color(0xFFE8E6E3)
-    Column(modifier.semantics { contentDescription = "${t.label} theme"; if (on) stateDescription = "Chosen" }.wpTap(i, onClick, role = Role.Button),
+    val described = stringResource(Res.string.reader_theme_named, t.label)
+    val chosen = stringResource(Res.string.reader_chosen)
+    Column(modifier.semantics { contentDescription = described; if (on) stateDescription = chosen }.wpTap(i, onClick, role = Role.Button),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).background(if (on) c.text1 else c.hairline).padding(if (on) 2.dp else 1.dp)
             .clip(RoundedCornerShape(11.dp)).background(page), contentAlignment = Alignment.Center) {
-            WpText("Aa", 20f, ink, book = true, maxLines = 1)
+            WpText("Aa", 20f, ink, book = true, maxLines = 1) // i18n-ignore: type sample
         }
         WpText(t.label, 12f, if (on) c.text1 else c.text3, weight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
     }
@@ -1760,39 +1909,39 @@ private fun NoteSheet(
     // Inside the sheet's own layer: with changes, Back asks first and a second Back keeps editing.
     BackLayer(active = editor.dirty) { confirmClose = !confirmClose }
     val typing = shortTyping()
-    WpSheet(if (existing == null) "Highlight" else if (existing.body.isBlank()) "Your highlight" else "Your note",
+    WpSheet(if (existing == null) stringResource(Res.string.reader_highlight) else if (existing.body.isBlank()) stringResource(Res.string.reader_your_highlight) else stringResource(Res.string.reader_your_note),
         Modifier.imePadding().then(if (wp.isPhone) Modifier.fillMaxWidth() else Modifier.width(520.dp)), onDismiss = dismiss, editing = typing) {
         if (confirmClose) {
-            WpText("Discard your changes?", 17f, c.text1, weight = FontWeight.SemiBold)
+            WpText(stringResource(Res.string.common_discard_changes), 17f, c.text1, weight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                WpButton("Keep editing", { confirmClose = false }, compact = true)
-                WpButton("Discard", onClose, kind = ButtonKind.SECONDARY, compact = true)
+                WpButton(stringResource(Res.string.common_keep_editing), { confirmClose = false }, compact = true)
+                WpButton(stringResource(Res.string.common_discard), onClose, kind = ButtonKind.SECONDARY, compact = true)
             }
         }
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (!typing) Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
                 Box(Modifier.width(2.dp).fillMaxHeight().background(c.text4))
-                WpText(quote.ifEmpty { "This passage" }, 16f, c.text2, Modifier.padding(start = 12.dp), book = true, italic = true, maxLines = 5, lineHeight = 24f / 16f)
+                WpText(quote.ifEmpty { stringResource(Res.string.reader_this_passage) }, 16f, c.text2, Modifier.padding(start = 12.dp), book = true, italic = true, maxLines = 5, lineHeight = 24f / 16f)
             }
-            if (!typing) chapter?.let { WpText("Chapter $it", 13f, c.text3, maxLines = 1) }
+            if (!typing) chapter?.let { WpText(stringResource(Res.string.reader_numbered_chapter, it), 13f, c.text3, maxLines = 1) }
             StudyFields(editor, forms, people, tags, autoFocus = wp.device == wordperch.ui.tokens.Device.WEB)
             // Remove and Share sit on their own row, so Cancel and Save always have room, even on a phone.
             if (onDelete != null || onShare != null || onAi != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 onAi?.let { ai ->
-                    WpButton("Ask", { ai("ask") }, kind = ButtonKind.DIMMED, icon = WpIcons.sparkles, compact = true)
-                    WpButton("Explain", { ai("explain") }, kind = ButtonKind.DIMMED, icon = WpIcons.textQuote, compact = true)
+                    WpButton(stringResource(Res.string.reader_ask), { ai("ask") }, kind = ButtonKind.DIMMED, icon = WpIcons.sparkles, compact = true)
+                    WpButton(stringResource(Res.string.reader_explain), { ai("explain") }, kind = ButtonKind.DIMMED, icon = WpIcons.textQuote, compact = true)
                 }
-                onDelete?.let { WpButton("Remove", it, kind = ButtonKind.DIMMED, icon = WpIcons.trash2, compact = true) }
-                onShare?.let { WpButton("Share", it, kind = ButtonKind.DIMMED, icon = WpIcons.share, compact = true) }
+                onDelete?.let { WpButton(stringResource(Res.string.common_remove), it, kind = ButtonKind.DIMMED, icon = WpIcons.trash2, compact = true) }
+                onShare?.let { WpButton(stringResource(Res.string.reader_share), it, kind = ButtonKind.DIMMED, icon = WpIcons.share, compact = true) }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-            WpButton("Cancel", dismiss, kind = ButtonKind.SECONDARY, compact = true)
+            WpButton(stringResource(Res.string.common_cancel), dismiss, kind = ButtonKind.SECONDARY, compact = true)
             val body = draft.body.trim()
             val save = when (draft.mode) {
-                StudyForm.Card -> "Save flashcard"
-                StudyForm.Reflection -> "Save reflection"
-                StudyForm.Note -> if (existing == null && body.isEmpty()) "Highlight" else "Save note"
+                StudyForm.Card -> stringResource(Res.string.reader_save_flashcard)
+                StudyForm.Reflection -> stringResource(Res.string.reader_save_reflection)
+                StudyForm.Note -> if (existing == null && body.isEmpty()) stringResource(Res.string.reader_highlight) else stringResource(Res.string.reader_save_note)
             }
             WpButton(save, { onSave(body) }, enabled = draft.complete && body.length <= 8000, compact = true)
         }
@@ -1980,25 +2129,25 @@ private fun FocusReader(
             }
         }
         // Paused: the shared control layer fades in around the word, which stays put, with the sentence for context.
-        if (paceHint && playing) WpText("$wpm wpm", 17f, c.text2, Modifier.align(Alignment.TopCenter).padding(top = 22.dp))
+        if (paceHint && playing) WpText(stringResource(Res.string.reader_wpm, number(wpm)), 17f, c.text2, Modifier.align(Alignment.TopCenter).padding(top = 22.dp))
         androidx.compose.animation.AnimatedVisibility(!playing && !countdown && !hideControls, Modifier.fillMaxSize(),
             enter = androidx.compose.animation.EnterTransition.None,
             exit = if (wp.reduceMotion) androidx.compose.animation.ExitTransition.None else
                 androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(wordperch.ui.tokens.Motion.EXIT))) {
             androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalGlass provides glass) {
-                ReaderControlLayer(model, ReadMode.FOCUS, book, chapter?.let { "Chapter $it" }, onBack = { model.back() },
+                ReaderControlLayer(model, ReadMode.FOCUS, book, chapter?.let { stringResource(Res.string.reader_numbered_chapter, it) }, onBack = { model.back() },
                     onMode = { m -> if (m != ReadMode.FOCUS) onMode(m) },
                     fraction = shown, ticks = emptyList(), leftLabel = chapterLine(shown, minutes),
                     rightLabel = bookAt(at, block.start + (line?.start(n) ?: 0)), brief = chapterBrief(shown, minutes),
                     target = SeekTarget(
-                        label = { f -> percent(f) + " of " + (chapter?.let { "Chapter $it" } ?: "this section") },
+                        label = { f -> tr(Res.string.reader_share_of_place, percent(f), chapter?.let { tr(Res.string.reader_numbered_chapter, it) } ?: tr(Res.string.reader_this_section)) },
                         move = { f -> axis.locate(f)?.let { (i, delta) -> jump(range.first + i, blocks[range.first + i].start + delta) } },
                         preview = { preview = it?.let(axis::locate)?.let { (i, delta) -> range.first + i to delta } },
                     ),
                     display = focusDisplay(look), more = focusOptions(look, model.platform.speaker != null && !sentences),
-                    note = if (failed) "Couldn’t load this passage. Press Play to retry." else null,
+                    note = if (failed) stringResource(Res.string.reader_load_passage_failed) else null,
                     transport = transport,
-                    pace = PaceSteps(speeds.map { "$it wpm" }, speeds.indexOf(wpm).coerceAtLeast(0)) { look.pace(speeds[it]) },
+                    pace = PaceSteps(speeds.map { stringResource(Res.string.reader_wpm, number(it)) }, speeds.indexOf(wpm).coerceAtLeast(0)) { look.pace(speeds[it]) },
                     context = sentence.takeIf { !sentences }, onHide = { hideControls = true }, dim = false)
             }
         }
@@ -2028,8 +2177,8 @@ private fun ColumnScope.ContentsList(
     val marks = rememberLazyListState()
     val viewport = Modifier.fillMaxWidth().weight(1f, fill = false)
         .height((map.chapters.size.coerceIn(4, 14) * 52).dp)
-    val saved = if (bookmarks.isEmpty()) "Bookmarks" else "Bookmarks (${bookmarks.size})"
-    WpSegmented(listOf("Chapters", saved), if (tab == "contents") 0 else 1,
+    val saved = if (bookmarks.isEmpty()) stringResource(Res.string.reader_bookmarks) else stringResource(Res.string.reader_bookmarks_count, number(bookmarks.size))
+    WpSegmented(listOf(stringResource(Res.string.reader_chapters), saved), if (tab == "contents") 0 else 1,
         { tab = if (it == 0) "contents" else "bookmarks" }, Modifier.fillMaxWidth())
     if (wp.isPhone) Spacer(Modifier.height(12.dp))
     if (tab == "bookmarks") {
@@ -2037,8 +2186,8 @@ private fun ColumnScope.ContentsList(
             Column(viewport.verticalScroll(rememberScrollState()).padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
                 WpIconView(WpIcons.bookmark, 26f, c.text2)
-                WpText("No bookmarks yet", 18f, c.text1, weight = FontWeight.SemiBold)
-                WpText("Choose “Bookmark this page” from the More menu while reading.", 15f, c.text2,
+                WpText(stringResource(Res.string.reader_no_bookmarks), 18f, c.text1, weight = FontWeight.SemiBold)
+                WpText(stringResource(Res.string.reader_no_bookmarks_hint), 15f, c.text2,
                     lineHeight = 1.4f, align = TextAlign.Center)
             }
             return
@@ -2049,17 +2198,17 @@ private fun ColumnScope.ContentsList(
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f).wpTap(i, { onBookmark(b) }, role = Role.Button), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        WpText(b.chapter?.let { "Chapter $it" } ?: "Bookmark", 15f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                        WpText(b.chapter?.let { stringResource(Res.string.reader_numbered_chapter, it) } ?: stringResource(Res.string.reader_bookmark), 15f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
                         WpText(b.excerpt, 14f, c.text3, book = true, maxLines = 2)
                     }
-                    WpIconButton(WpIcons.x, "Remove bookmark", { onRemove(b) })
+                    WpIconButton(WpIcons.x, stringResource(Res.string.reader_remove_bookmark), { onRemove(b) })
                 }
             }
         }
         return
     }
     if (map.chapters.isEmpty()) {
-        WpText("This book has no chapter list.", 15f, c.text3)
+        WpText(stringResource(Res.string.reader_no_chapter_list), 15f, c.text3)
         return
     }
     LazyColumn(viewport.pageScrollEdges(chapters), state = chapters) {
@@ -2071,16 +2220,16 @@ private fun ColumnScope.ContentsList(
                     .background(if (on) c.glassControl else Color.Transparent).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                WpText("Chapter ${s.chapter}", 16f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                WpText(stringResource(Res.string.reader_numbered_chapter, s.chapter ?: 0), 16f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
                 // A completed chapter has a check (#181).
-                if (s.href in completed) WpIconView(WpIcons.check, 16f, c.text3, Modifier.padding(start = 8.dp).semantics { contentDescription = "Completed" })
+                if (s.href in completed) WpIconView(WpIcons.check, 16f, c.text3, Modifier.padding(start = 8.dp).semantics { contentDescription = tr(Res.string.reader_completed) })
                 Spacer(Modifier.weight(1f))
                 // Gold marks the reader's place, here as everywhere.
                 if (on) {
                     Box(Modifier.padding(end = 8.dp).width(14.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(c.position))
-                    WpText("You're here", 13f, c.text2, Modifier.padding(end = 10.dp), maxLines = 1)
+                    WpText(stringResource(Res.string.reader_you_are_here), 13f, c.text2, Modifier.padding(end = 10.dp), maxLines = 1)
                 }
-                s.minutesAt().takeIf { it > 0 }?.let { WpText("$it min", 13f, c.text4, maxLines = 1) }
+                s.minutesAt().takeIf { it > 0 }?.let { WpText(pluralStringResource(Res.plurals.reader_minutes, it, number(it)), 13f, c.text4, maxLines = 1) }
             }
         }
     }
@@ -2253,12 +2402,12 @@ private fun BlockText(
                 .then(if (set.notes.isEmpty()) Modifier else Modifier.focusRequester(back).focusable())
                 .semantics {
                     if (set.notes.isNotEmpty()) customActions = set.notes.map { (r, n) ->
-                        androidx.compose.ui.semantics.CustomAccessibilityAction("Open note ${p.text.substring(r.first.coerceIn(0, p.text.length), (r.last + 1).coerceIn(0, p.text.length))}") {
+                        androidx.compose.ui.semantics.CustomAccessibilityAction(tr(Res.string.reader_open_note, p.text.substring(r.first.coerceIn(0, p.text.length), (r.last + 1).coerceIn(0, p.text.length)))) {
                             onNote(OpenNote(n, placedAt[0]?.localToRoot(androidx.compose.ui.geometry.Offset.Zero)?.y ?: 0f, back)); true
                         }
                     }
-                    if (ranges.isNotEmpty()) stateDescription = if (!detail) "Highlighted" else
-                        "Highlighted: " + ranges.joinToString(" … ") { r -> p.text.substring(r.first.coerceIn(0, p.text.length), (r.last + 1).coerceIn(0, p.text.length)) }
+                    if (ranges.isNotEmpty()) stateDescription = if (!detail) tr(Res.string.reader_highlighted) else
+                        tr(Res.string.reader_highlighted_words, ranges.joinToString(" … ") { r -> p.text.substring(r.first.coerceIn(0, p.text.length), (r.last + 1).coerceIn(0, p.text.length)) })
                 }
                 .then(if (set.heading != null) Modifier.padding(top = (size * 0.8f).dp) else Modifier)
                 .pointerInput(p.start, set) {
@@ -2314,7 +2463,7 @@ private fun ReaderListen(
             val b = blocks[i]
             if (texts[b.id] == null) runCatching { client.block(edition, b.id).text }.getOrNull()?.let { texts[b.id] = it }
             if (texts[b.id] == null) {
-                model.notice = "Couldn’t load this chapter. Try again from the page."
+                model.notice = tr(Res.string.reader_load_chapter_failed)
                 onClose()
                 return@produceState
             }
@@ -2322,7 +2471,7 @@ private fun ReaderListen(
         for (i in chapter) for (p in blockParagraphs(blocks, i, texts).orEmpty()) { paras.add(p.text); owners.add(i to p.start) }
         val p = owners.indexOfLast { it.second <= start.second }.coerceAtLeast(0)
         val offset = (start.second - (owners.getOrNull(p)?.second ?: 0)).coerceAtLeast(0)
-        value = ListenChapter(href, chapterOf(href)?.let { "Chapter $it" }, paras, p, offset) to owners
+        value = ListenChapter(href, chapterOf(href)?.let { tr(Res.string.reader_numbered_chapter, it) }, paras, p, offset) to owners
     }
     ListenPlayer(model, bookId, title, loaded?.first,
         onAt = { p, a, b -> loaded?.second?.getOrNull(p)?.let { (i, base) -> here = i to base + a; onPosition(i, base + a, base + b) } },
@@ -2346,8 +2495,8 @@ internal fun sentenceSpan(list: List<String>, from: Int): Int {
 private fun BookLookNote(look: ReaderLook) {
     val c = wp.colors
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        WpButton("Use for every book", look::useForEveryBook, kind = ButtonKind.SECONDARY, compact = true)
-        WpButton("Use default", look::useDefault, kind = ButtonKind.SECONDARY, compact = true)
+        WpButton(stringResource(Res.string.reader_use_for_every_book), look::useForEveryBook, kind = ButtonKind.SECONDARY, compact = true)
+        WpButton(stringResource(Res.string.reader_use_default), look::useDefault, kind = ButtonKind.SECONDARY, compact = true)
     }
 }
 
@@ -2360,6 +2509,7 @@ private fun NotePopover(note: OpenNote, close: () -> Unit) {
     val c = wp.colors
     val density = androidx.compose.ui.platform.LocalDensity.current
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val noteTitle = stringResource(Res.string.reader_note)
     LaunchedEffect(note) { runCatching { focus.requestFocus() } }
     // The number's place is measured from the window's top; this layer may start lower, under the status bar.
     var top by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
@@ -2375,13 +2525,13 @@ private fun NotePopover(note: OpenNote, close: () -> Unit) {
             .clip(RoundedCornerShape(18.dp)).background(c.raised).border(1.dp, c.hairline, RoundedCornerShape(18.dp))
             .pointerInput(Unit) { detectTapGestures { } }
             .focusRequester(focus).focusable()
-            .semantics { paneTitle = "Note" }
+            .semantics { paneTitle = noteTitle }
             .padding(horizontal = 18.dp, vertical = 14.dp)
         val place = if (below) Modifier.align(Alignment.TopCenter).offset { androidx.compose.ui.unit.IntOffset(0, (y + gap).toInt()) }
             else Modifier.align(Alignment.BottomCenter).offset { androidx.compose.ui.unit.IntOffset(0, -(height - y + gap).toInt()) }
         Column(place.then(card), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             WpText(note.words, 16f, c.text1, book = true, lineHeight = 1.5f)
-            WpButton("Close", close, kind = ButtonKind.DIMMED, compact = true)
+            WpButton(stringResource(Res.string.common_close), close, kind = ButtonKind.DIMMED, compact = true)
         }
     }
 }

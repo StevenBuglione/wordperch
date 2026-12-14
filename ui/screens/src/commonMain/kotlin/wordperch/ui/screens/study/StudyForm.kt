@@ -1,17 +1,42 @@
 package wordperch.ui.screens.study
 
 import wordperch.study.StudyMarker
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.study_field_answer
+import wordperch.ui.screens.resources.study_field_idea
+import wordperch.ui.screens.resources.study_field_name_answer
+import wordperch.ui.screens.resources.study_field_name_idea
+import wordperch.ui.screens.resources.study_field_name_question
+import wordperch.ui.screens.resources.study_field_name_reason
+import wordperch.ui.screens.resources.study_field_name_tags
+import wordperch.ui.screens.resources.study_field_name_thought
+import wordperch.ui.screens.resources.study_field_question
+import wordperch.ui.screens.resources.study_field_reason
+import wordperch.ui.screens.resources.study_field_tags
+import wordperch.ui.screens.resources.study_field_thought
+import wordperch.ui.screens.resources.study_form_card
+import wordperch.ui.screens.resources.study_form_note
+import wordperch.ui.screens.resources.study_form_reflection
+import wordperch.ui.screens.i18n.tr
+import org.jetbrains.compose.resources.StringResource
 
 /** OpenUI Entry forms use a closed set of native field bindings. Names, actions, validation,
  * IME handling and accessibility remain native. A stale or unknown form cannot replace the editor. */
-internal enum class StudyField(val label: String) {
-    Thought("Write a thought or add a #tag"), Idea("What stood out?"), Reason("Why does it matter?"),
-    Question("What do you want to remember?"), Answer("Write the answer"), Tags("Tags"),
+internal enum class StudyField(val label: StringResource, val heading: StringResource) {
+    Thought(Res.string.study_field_thought, Res.string.study_field_name_thought),
+    Idea(Res.string.study_field_idea, Res.string.study_field_name_idea),
+    Reason(Res.string.study_field_reason, Res.string.study_field_name_reason),
+    Question(Res.string.study_field_question, Res.string.study_field_name_question),
+    Answer(Res.string.study_field_answer, Res.string.study_field_name_answer),
+    Tags(Res.string.study_field_tags, Res.string.study_field_name_tags),
 }
 
-internal enum class StudyForm(val key: String, val label: String, val marker: StudyMarker?) {
-    Note("note", "Note", null), Reflection("reflection", "Reflection", StudyMarker.Reflection),
-    Card("card", "Flashcard", StudyMarker.Flashcard),
+internal enum class StudyForm(val key: String, private val title: StringResource, val marker: StudyMarker?) {
+    Note("note", Res.string.study_form_note, null), Reflection("reflection", Res.string.study_form_reflection, StudyMarker.Reflection),
+    Card("card", Res.string.study_form_card, StudyMarker.Flashcard);
+
+    /** The form's name in the interface's language. */
+    val label: String get() = tr(title)
 }
 
 internal val studyMarkers = StudyMarker.entries.map { it.tag }.toSet()

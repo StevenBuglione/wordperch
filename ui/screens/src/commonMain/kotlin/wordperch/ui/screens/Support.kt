@@ -31,6 +31,47 @@ import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import wordperch.client.ApiException
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.app_available_offline
+import wordperch.ui.screens.resources.app_comic_archive
+import wordperch.ui.screens.resources.app_comic_archive_title
+import wordperch.ui.screens.resources.app_comic_invalid
+import wordperch.ui.screens.resources.app_comic_invalid_title
+import wordperch.ui.screens.resources.app_comic_too_large
+import wordperch.ui.screens.resources.app_comic_too_large_title
+import wordperch.ui.screens.resources.app_failed_book_not_found
+import wordperch.ui.screens.resources.app_failed_download_denied
+import wordperch.ui.screens.resources.app_failed_invalid_question
+import wordperch.ui.screens.resources.app_failed_key_rejected
+import wordperch.ui.screens.resources.app_failed_library_not_connected
+import wordperch.ui.screens.resources.app_failed_library_unreachable
+import wordperch.ui.screens.resources.app_failed_model_access
+import wordperch.ui.screens.resources.app_failed_model_approval
+import wordperch.ui.screens.resources.app_failed_model_busy
+import wordperch.ui.screens.resources.app_failed_model_unavailable
+import wordperch.ui.screens.resources.app_failed_offline
+import wordperch.ui.screens.resources.app_failed_permission_denied
+import wordperch.ui.screens.resources.app_failed_profile_changed
+import wordperch.ui.screens.resources.app_failed_read_first
+import wordperch.ui.screens.resources.app_failed_server_down
+import wordperch.ui.screens.resources.app_failed_server_error
+import wordperch.ui.screens.resources.app_failed_session_ended
+import wordperch.ui.screens.resources.app_failed_settings_changed
+import wordperch.ui.screens.resources.app_failed_source_changed
+import wordperch.ui.screens.resources.app_pdf_invalid
+import wordperch.ui.screens.resources.app_pdf_invalid_title
+import wordperch.ui.screens.resources.app_pdf_locked
+import wordperch.ui.screens.resources.app_pdf_locked_title
+import wordperch.ui.screens.resources.app_pdf_too_long
+import wordperch.ui.screens.resources.app_pdf_too_long_title
+import wordperch.ui.screens.resources.app_ebook_drm
+import wordperch.ui.screens.resources.app_ebook_drm_title
+import wordperch.ui.screens.resources.app_invalid_fb2
+import wordperch.ui.screens.resources.app_invalid_fb2_title
+import wordperch.ui.screens.resources.app_kindle_book
+import wordperch.ui.screens.resources.app_kindle_book_title
 
 /** A value that is loading, loaded, or failed with a message a reader can act on. */
 sealed interface Load<out T> {
@@ -51,22 +92,18 @@ data class BookProblem(val title: String)
 /** The PDF (#124), comic (#125) and other ebook (#126) refusals from preparing a book, or null for anything else. */
 internal fun bookProblem(code: String): Load.Failed? = when (code) {
     "unsupported_pdf_encryption" -> Load.Failed(
-        "WordPerch can't open a PDF that needs a password. A copy without the password in your library will open.",
-        book = BookProblem("This PDF is locked"))
-    "invalid_pdf" -> Load.Failed("The file is damaged or isn't a complete PDF.", book = BookProblem("This PDF can't be opened"))
-    "pdf_text_limit" -> Load.Failed("WordPerch reads PDFs of up to 5,000 pages.", book = BookProblem("This PDF is too long to read here"))
-    "invalid_comic" -> Load.Failed("The file is damaged, or it has no pages WordPerch can show.", book = BookProblem("This comic can't be opened"))
-    "comic_page_limit" -> Load.Failed("WordPerch reads comics of up to 2,000 pages, each up to 64 MB.", book = BookProblem("This comic is too large to read here"))
+        tr(Res.string.app_pdf_locked),
+        book = BookProblem(tr(Res.string.app_pdf_locked_title)))
+    "invalid_pdf" -> Load.Failed(tr(Res.string.app_pdf_invalid), book = BookProblem(tr(Res.string.app_pdf_invalid_title)))
+    "pdf_text_limit" -> Load.Failed(tr(Res.string.app_pdf_too_long), book = BookProblem(tr(Res.string.app_pdf_too_long_title)))
+    "invalid_comic" -> Load.Failed(tr(Res.string.app_comic_invalid), book = BookProblem(tr(Res.string.app_comic_invalid_title)))
+    "comic_page_limit" -> Load.Failed(tr(Res.string.app_comic_too_large), book = BookProblem(tr(Res.string.app_comic_too_large_title)))
     "unsupported_comic_archive" -> Load.Failed(
-        "WordPerch reads CBR files made with RAR 4 or earlier, without a password. A CBZ copy of it in your library will open.",
-        book = BookProblem("This comic's archive can't be read"))
-    "unsupported_kindle_book" -> Load.Failed(
-        "WordPerch doesn't read MOBI or AZW3 files yet. An EPUB copy of it in your library will open.",
-        book = BookProblem("Kindle books can't be read here yet"))
-    "unsupported_ebook_drm" -> Load.Failed(
-        "This file is copy-protected (DRM), so only the app it was bought for can open it. A copy without DRM in your library will open.",
-        book = BookProblem("This book is copy-protected"))
-    "invalid_fb2" -> Load.Failed("The file is damaged or isn't a complete FictionBook (FB2).", book = BookProblem("This FB2 book can't be opened"))
+        tr(Res.string.app_comic_archive),
+        book = BookProblem(tr(Res.string.app_comic_archive_title)))
+    "unsupported_kindle_book" -> Load.Failed(tr(Res.string.app_kindle_book), book = BookProblem(tr(Res.string.app_kindle_book_title)))
+    "unsupported_ebook_drm" -> Load.Failed(tr(Res.string.app_ebook_drm), book = BookProblem(tr(Res.string.app_ebook_drm_title)))
+    "invalid_fb2" -> Load.Failed(tr(Res.string.app_invalid_fb2), book = BookProblem(tr(Res.string.app_invalid_fb2_title)))
     else -> null
 }
 
@@ -96,36 +133,36 @@ fun <T> rememberLoad(vararg keys: Any?, block: suspend () -> T): Loaded<T> {
 
 fun failure(e: Throwable): Load.Failed = when (e) {
     is ApiException -> when (e.code) {
-        "checkpoint_reader_changed" -> Load.Failed("Your profile changed. Reopen WordPerch to continue.", profileChanged = true)
-        "sign_in_required", "reader_session_expired" -> Load.Failed("Your session ended. Sign in again to keep reading.", signedOut = true)
-        "reader_unavailable" -> Load.Failed("Your server's library isn't connected yet. The owner can connect it in the web app.")
-        "book_not_found" -> Load.Failed("This book is no longer in your library.")
-        "download_denied" -> Load.Failed("Your library account can't open books for reading. Ask the owner to allow downloads.")
+        "checkpoint_reader_changed" -> Load.Failed(tr(Res.string.app_failed_profile_changed), profileChanged = true)
+        "sign_in_required", "reader_session_expired" -> Load.Failed(tr(Res.string.app_failed_session_ended), signedOut = true)
+        "reader_unavailable" -> Load.Failed(tr(Res.string.app_failed_library_not_connected))
+        "book_not_found" -> Load.Failed(tr(Res.string.app_failed_book_not_found))
+        "download_denied" -> Load.Failed(tr(Res.string.app_failed_download_denied))
         "unsupported_pdf_encryption", "invalid_pdf", "pdf_text_limit", "invalid_comic", "comic_page_limit", "unsupported_comic_archive",
         "unsupported_kindle_book", "unsupported_ebook_drm", "invalid_fb2" -> bookProblem(e.code)!!
-        "permission_denied" -> Load.Failed("The server's owner hasn't allowed this for your account. Ask them if you need it.")
+        "permission_denied" -> Load.Failed(tr(Res.string.app_failed_permission_denied))
         "intelligence_limit_daily", "intelligence_limit_monthly", "intelligence_limit_spend", "remote_provider_consent_required" -> Load.Failed(wordperch.ui.screens.settings.limitMessage(e.code)!!)
-        "upstream_key_rejected" -> Load.Failed("Your library key changed. Sign in again with the new key.", signedOut = true)
-        "upstream_unavailable", "upstream_contract", "upstream_version" -> Load.Failed("Your server can't reach the library right now. Try again in a moment.")
+        "upstream_key_rejected" -> Load.Failed(tr(Res.string.app_failed_key_rejected), signedOut = true)
+        "upstream_unavailable", "upstream_contract", "upstream_version" -> Load.Failed(tr(Res.string.app_failed_library_unreachable))
         // Intelligence (#31): say what happened and what to do, in the reader's words, on every screen that asks.
-        "local_provider_busy", "shared_writer_busy" -> Load.Failed("Your server's reading model is busy with another request. Try again in a moment.")
+        "local_provider_busy", "shared_writer_busy" -> Load.Failed(tr(Res.string.app_failed_model_busy))
         "provider_unavailable", "provider_not_found", "ai_provider_not_found", "local_provider_unavailable" ->
-            Load.Failed("The reading model on your server isn't available right now. Try again later, or ask the server's owner.")
-        "provider_grant_required" -> Load.Failed("You no longer have access to this model. Choose another in Settings, Intelligence.")
+            Load.Failed(tr(Res.string.app_failed_model_unavailable))
+        "provider_grant_required" -> Load.Failed(tr(Res.string.app_failed_model_access))
         "remote_provider_consent_required", "intelligence_confirmation_required" ->
-            Load.Failed("This model needs your approval before it can read your passages. You can approve it in Settings, Intelligence.")
-        "intelligence_conflict" -> Load.Failed("Your reading or model settings changed. Try again to use the latest ones.")
+            Load.Failed(tr(Res.string.app_failed_model_approval))
+        "intelligence_conflict" -> Load.Failed(tr(Res.string.app_failed_settings_changed))
         "intelligence_account_required", "openrouter_signed_out", "openrouter_credit", "openrouter_account", "openrouter_quota",
         "openrouter_free_busy", "openrouter_free_consent_required", "openrouter_spend_limits_required", "openrouter_unavailable", "openrouter_failed", "openrouter_outcome_unknown" ->
             Load.Failed(wordperch.ui.screens.settings.accountMessage(e.code)!!)
-        "reading_place_required", "study_prompt_needs_reading" -> Load.Failed("Read a little of this book in WordPerch first. Answers only use the pages you've read.")
-        "invalid_question" -> Load.Failed("WordPerch couldn't use that question. Try asking it another way.")
-        "source_changed", "source_changed_reselect" -> Load.Failed("This book's file changed on your server. Open the book again to continue.")
+        "reading_place_required", "study_prompt_needs_reading" -> Load.Failed(tr(Res.string.app_failed_read_first))
+        "invalid_question" -> Load.Failed(tr(Res.string.app_failed_invalid_question))
+        "source_changed", "source_changed_reselect" -> Load.Failed(tr(Res.string.app_failed_source_changed))
         // A bare status (http_503) means the server itself is down or restarting, not that something is wrong with the book.
-        else -> if (e.code.startsWith("http_") || e.status >= 502) Load.Failed("Your server isn't answering right now. It may be restarting; try again in a moment.")
-            else Load.Failed("Something went wrong on your server. Try again.")
+        else -> if (e.code.startsWith("http_") || e.status >= 502) Load.Failed(tr(Res.string.app_failed_server_down))
+            else Load.Failed(tr(Res.string.app_failed_server_error))
     }
-    else -> Load.Failed("Check this device's connection and try again.", unreachable = true)
+    else -> Load.Failed(tr(Res.string.app_failed_offline), unreachable = true)
 }
 
 /** Covers cached in memory for this run, so scrolling back does not fetch them again. */
@@ -175,8 +212,9 @@ fun BoxScope.CoverArt(model: AppModel, bookId: String) {
     if (!model.isTv && model.saved.has(bookId)) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.matchParentSize()) {
         if (maxWidth < 72.dp) return@BoxWithConstraints
         val badge = if (maxWidth >= 160.dp) 26.dp else 20.dp
+        val offline = stringResource(Res.string.app_available_offline)
         Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).size(badge).clip(CircleShape)
-            .background(wp.colors.canvas.copy(alpha = 0.78f)).semantics { contentDescription = "Available offline" },
+            .background(wp.colors.canvas.copy(alpha = 0.78f)).semantics { contentDescription = offline },
             contentAlignment = Alignment.Center) {
             wordperch.ui.kit.WpIconView(wordperch.ui.kit.WpIcons.download, if (badge > 20.dp) 14f else 11f, wp.colors.text1)
         }

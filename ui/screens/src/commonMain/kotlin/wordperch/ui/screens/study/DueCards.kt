@@ -31,6 +31,22 @@ import wordperch.ui.screens.LocalShortPhone
 import wordperch.ui.screens.notebook.location
 import wordperch.ui.screens.notebook.noteOwner
 import wordperch.ui.screens.notebook.readingCopy
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_done
+import wordperch.ui.screens.resources.study_again_10_min
+import wordperch.ui.screens.resources.study_all_caught_up
+import wordperch.ui.screens.resources.study_answer
+import wordperch.ui.screens.resources.study_cards_conflict
+import wordperch.ui.screens.resources.study_cards_none_due
+import wordperch.ui.screens.resources.study_cards_reviewed
+import wordperch.ui.screens.resources.study_cards_waiting
+import wordperch.ui.screens.resources.study_got_it_days
+import wordperch.ui.screens.resources.study_n_of_m
+import wordperch.ui.screens.resources.study_open_note
+import wordperch.ui.screens.resources.study_reveal_answer
+import wordperch.ui.screens.resources.study_review_unsaved
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.pluralStringResource
 
 /** A round contains revision-specific handles. An edit can remove a turn, never substitute its answer. */
 @Composable
@@ -51,18 +67,17 @@ internal fun DueCards(model: AppModel, entries: List<DisplayNote>, close: () -> 
     if (card == null || state == null) {
         val pending = queue.waiting.size
         val summary = when {
-            pending > 0 -> "Saved on this device. Waiting to sync."
-            queue.conflicts != conflicts -> "A card changed elsewhere. The latest version is in Notes."
-            deck.isEmpty() -> "No flashcards are due right now."
-            deck.size == 1 -> "One card reviewed. Your next review is scheduled."
-            else -> "${deck.size} cards reviewed. Your next reviews are scheduled."
+            pending > 0 -> stringResource(Res.string.study_cards_waiting)
+            queue.conflicts != conflicts -> stringResource(Res.string.study_cards_conflict)
+            deck.isEmpty() -> stringResource(Res.string.study_cards_none_due)
+            else -> pluralStringResource(Res.plurals.study_cards_reviewed, deck.size, deck.size)
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)) {
             WpIconView(WpIcons.circleCheck, 40f * k, c.text1)
-            WpText("All caught up", 32f * k, c.text1, Modifier.semantics { heading() }, book = true)
+            WpText(stringResource(Res.string.study_all_caught_up), 32f * k, c.text1, Modifier.semantics { heading() }, book = true)
             WpText(summary, 18f * k, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, align = TextAlign.Center)
-            WpButton("Done", close, Modifier.focusRequester(focus))
+            WpButton(stringResource(Res.string.common_done), close, Modifier.focusRequester(focus))
         }
         LaunchedEffect(Unit) { if (tv) focus.requestFocus() }
         return
@@ -104,9 +119,9 @@ internal fun DueCards(model: AppModel, entries: List<DisplayNote>, close: () -> 
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         WpText(card.bookTitle, 17f * k, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
-                        WpText(listOfNotNull(card.location, "${index + 1} of ${deck.size}").joinToString("  ·  "), 14f * k, c.text2, maxLines = 1)
+                        WpText(listOfNotNull(card.location, stringResource(Res.string.study_n_of_m, index + 1, deck.size)).joinToString("  ·  "), 14f * k, c.text2, maxLines = 1)
                     }
-                    WpIconButton(WpIcons.notebookPen, "Open note", { open(card) })
+                    WpIconButton(WpIcons.notebookPen, stringResource(Res.string.study_open_note), { open(card) })
                 }
                 if (deck.size > 1) Box(Modifier.fillMaxWidth().height(if (tv) 5.dp else 3.dp).clip(CircleShape).background(c.fill2)) {
                     Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(c.text1, CircleShape))
@@ -117,7 +132,7 @@ internal fun DueCards(model: AppModel, entries: List<DisplayNote>, close: () -> 
                     alpha = answerAlpha
                     translationY = (1f - answerAlpha) * 8.dp.toPx()
                 }.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WpText("Answer", 15f * k, c.text2, weight = FontWeight.Medium)
+                    WpText(stringResource(Res.string.study_answer), 15f * k, c.text2, weight = FontWeight.Medium)
                     WpText(draft.back.readingCopy(), (if (short) 19f else 22f) * k, c.text1, book = true, lineHeight = 1.38f)
                     if (!short) card.quote?.trim()?.takeIf { it.isNotEmpty() && it !in draft.front && it != draft.back }?.let { quote ->
                         WpText("“$quote”", 17f * k, c.text2, Modifier.padding(top = 6.dp), book = true,
@@ -127,15 +142,15 @@ internal fun DueCards(model: AppModel, entries: List<DisplayNote>, close: () -> 
             }
         }
         if (storageFailed) {
-            WpText("Review unsaved. Check device storage and try again.", 15f * k, c.error,
+            WpText(stringResource(Res.string.study_review_unsaved), 15f * k, c.error,
                 Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                 align = TextAlign.Center, lineHeight = 1.35f)
         }
-        if (!revealed) WpButton("Reveal answer", { revealed = true }, Modifier.fillMaxWidth().focusRequester(focus), icon = WpIcons.eye)
+        if (!revealed) WpButton(stringResource(Res.string.study_reveal_answer), { revealed = true }, Modifier.fillMaxWidth().focusRequester(focus), icon = WpIcons.eye)
         else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (tv) 22.dp else 12.dp)) {
             val days = state.daysIfRecalled()
-            WpButton("Again  ·  10 min", { grade(false) }, Modifier.weight(1f), kind = ButtonKind.SECONDARY, compact = true)
-            WpButton(if (days == 1) "Got it  ·  1 day" else "Got it  ·  $days days", { grade(true) },
+            WpButton(stringResource(Res.string.study_again_10_min), { grade(false) }, Modifier.weight(1f), kind = ButtonKind.SECONDARY, compact = true)
+            WpButton(pluralStringResource(Res.plurals.study_got_it_days, days, days), { grade(true) },
                 Modifier.weight(1f).focusRequester(focus), compact = true)
         }
     }

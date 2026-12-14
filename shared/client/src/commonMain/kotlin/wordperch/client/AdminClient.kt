@@ -47,7 +47,7 @@ suspend fun WordPerchClient.rollBackAgentImage(program: String): AgentRolledBack
     if (response.status.value == 409) {
         val detail = runCatching { response.body<kotlinx.serialization.json.JsonObject>()["message"]?.let {
             (it as kotlinx.serialization.json.JsonPrimitive).content } }.getOrNull()
-        throw AgentRollbackRefused(detail ?: "There is nothing to roll back to.")
+        throw AgentRollbackRefused(detail)
     }
     return response.expect()
 }

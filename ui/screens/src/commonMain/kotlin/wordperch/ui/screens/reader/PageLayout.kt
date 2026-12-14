@@ -18,6 +18,40 @@ import wordperch.reader.ReaderFonts
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Session
 import kotlin.io.encoding.Base64
+import org.jetbrains.compose.resources.StringResource
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
+import wordperch.ui.screens.i18n.decimal
+import wordperch.ui.screens.i18n.number
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.reader_layout_airy
+import wordperch.ui.screens.resources.reader_layout_book
+import wordperch.ui.screens.resources.reader_layout_compact
+import wordperch.ui.screens.resources.reader_layout_ems
+import wordperch.ui.screens.resources.reader_layout_indent
+import wordperch.ui.screens.resources.reader_layout_indent_large
+import wordperch.ui.screens.resources.reader_layout_indent_medium
+import wordperch.ui.screens.resources.reader_layout_indent_small
+import wordperch.ui.screens.resources.reader_layout_large
+import wordperch.ui.screens.resources.reader_layout_letter_spacing
+import wordperch.ui.screens.resources.reader_layout_line_spacing
+import wordperch.ui.screens.resources.reader_layout_loose
+import wordperch.ui.screens.resources.reader_layout_looser
+import wordperch.ui.screens.resources.reader_layout_margins
+import wordperch.ui.screens.resources.reader_layout_margins_narrow
+import wordperch.ui.screens.resources.reader_layout_none
+import wordperch.ui.screens.resources.reader_layout_normal
+import wordperch.ui.screens.resources.reader_layout_paragraph_spacing
+import wordperch.ui.screens.resources.reader_percent
+import wordperch.ui.screens.resources.reader_layout_points
+import wordperch.ui.screens.resources.reader_layout_relaxed
+import wordperch.ui.screens.resources.reader_layout_small
+import wordperch.ui.screens.resources.reader_layout_tight
+import wordperch.ui.screens.resources.reader_layout_margins_wide
+import wordperch.ui.screens.resources.reader_layout_words_wide
+import wordperch.ui.screens.resources.reader_layout_words_wider
+import wordperch.ui.screens.resources.reader_layout_word_spacing
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -27,13 +61,18 @@ import kotlin.math.roundToInt
  */
 internal class LayoutControl(
     val key: String,
-    val title: String,
-    val presets: List<Triple<String, String, Float>>,
+    private val titleText: StringResource,
+    private val presetTexts: List<Triple<String, StringResource, Float>>,
     val default: String,
     val range: ClosedFloatingPointRange<Float>,
     val step: Float,
     private val show: (Float) -> String,
 ) {
+    /** The control's name, in the interface's language. */
+    val title: String get() = tr(titleText)
+    /** Each preset's id, its name in the interface's language and its value. */
+    val presets: List<Triple<String, String, Float>> get() = presetTexts.map { (id, name, v) -> Triple(id, tr(name), v) }
+
     /** The id of the preset [stored] names, or "custom". Anything unreadable is the default. */
     fun choice(stored: String?): String = when {
         stored == null -> default
@@ -55,29 +94,38 @@ internal class LayoutControl(
     companion object { const val CUSTOM = "custom" }
 }
 
-private fun shownPercent(v: Float) = "${(v * 100).roundToInt()}%"
-private fun shownSigned(v: Float) = (if (v > 0.0001f) "+" else "") + "${(v * 100).roundToInt()}%"
-private fun shownEms(v: Float) = (if (abs(v - v.roundToInt()) < 0.01f) "${v.roundToInt()}" else ((v * 100).roundToInt() / 100f).toString().trimEnd('0').trimEnd('.')) + " em"
+private val shownLocale: UiLocale get() = Words.locale ?: UiLocale("en")
+private fun shownPercent(v: Float) = tr(Res.string.reader_percent, shownLocale.number((v * 100).roundToInt()))
+private fun shownSigned(v: Float) = (if (v > 0.0001f) "+" else "") + shownPercent(v)
+private fun shownEms(v: Float) = tr(Res.string.reader_layout_ems,
+    if (abs(v - v.roundToInt()) < 0.01f) shownLocale.number(v.roundToInt())
+    else shownLocale.decimal((v * 100).roundToInt() / 100.0, 2).trimEnd('0').trimEnd('.', ','))
 
 /** The page's layout controls, in the order Display shows them. */
 internal object PageLayout {
-    val lineSpacing = LayoutControl("reader.spacing", "Line spacing",
-        listOf(Triple("compact", "Compact", 0.88f), Triple("normal", "Normal", 1f), Triple("relaxed", "Relaxed", 1.14f), Triple("airy", "Airy", 1.3f)),
+    val lineSpacing = LayoutControl("reader.spacing", Res.string.reader_layout_line_spacing,
+        listOf(Triple("compact", Res.string.reader_layout_compact, 0.88f), Triple("normal", Res.string.reader_layout_normal, 1f),
+            Triple("relaxed", Res.string.reader_layout_relaxed, 1.14f), Triple("airy", Res.string.reader_layout_airy, 1.3f)),
         "normal", 0.8f..1.8f, 0.02f, ::shownPercent)
-    val paragraphs = LayoutControl("reader.paragraphs", "Paragraph spacing",
-        listOf(Triple("book", "Book", -1f), Triple("none", "None", 0f), Triple("small", "Small", 0.4f), Triple("large", "Large", 1.4f)),
+    val paragraphs = LayoutControl("reader.paragraphs", Res.string.reader_layout_paragraph_spacing,
+        listOf(Triple("book", Res.string.reader_layout_book, -1f), Triple("none", Res.string.reader_layout_none, 0f),
+            Triple("small", Res.string.reader_layout_small, 0.4f), Triple("large", Res.string.reader_layout_large, 1.4f)),
         "book", 0f..3f, 0.1f, ::shownEms)
-    val indent = LayoutControl("reader.indent", "First-line indent",
-        listOf(Triple("book", "Book", 0f), Triple("small", "1 em", 1f), Triple("medium", "1.5 em", 1.5f), Triple("large", "2.5 em", 2.5f)),
+    val indent = LayoutControl("reader.indent", Res.string.reader_layout_indent,
+        listOf(Triple("book", Res.string.reader_layout_book, 0f), Triple("small", Res.string.reader_layout_indent_small, 1f),
+            Triple("medium", Res.string.reader_layout_indent_medium, 1.5f), Triple("large", Res.string.reader_layout_indent_large, 2.5f)),
         "book", 0f..4f, 0.25f, ::shownEms)
-    val margins = LayoutControl("reader.margins", "Margins",
-        listOf(Triple("narrow", "Narrow", -1f), Triple("normal", "Normal", -1f), Triple("wide", "Wide", -1f)),
-        "normal", 8f..120f, 4f) { "${it.roundToInt()} pt" }
-    val letters = LayoutControl("reader.letters", "Letter spacing",
-        listOf(Triple("tight", "Tight", -0.02f), Triple("normal", "Normal", 0f), Triple("loose", "Loose", 0.03f), Triple("looser", "Looser", 0.06f)),
+    val margins = LayoutControl("reader.margins", Res.string.reader_layout_margins,
+        listOf(Triple("narrow", Res.string.reader_layout_margins_narrow, -1f), Triple("normal", Res.string.reader_layout_normal, -1f),
+            Triple("wide", Res.string.reader_layout_margins_wide, -1f)),
+        "normal", 8f..120f, 4f) { tr(Res.string.reader_layout_points, shownLocale.number(it.roundToInt())) }
+    val letters = LayoutControl("reader.letters", Res.string.reader_layout_letter_spacing,
+        listOf(Triple("tight", Res.string.reader_layout_tight, -0.02f), Triple("normal", Res.string.reader_layout_normal, 0f),
+            Triple("loose", Res.string.reader_layout_loose, 0.03f), Triple("looser", Res.string.reader_layout_looser, 0.06f)),
         "normal", -0.05f..0.2f, 0.01f, ::shownSigned)
-    val words = LayoutControl("reader.words", "Word spacing",
-        listOf(Triple("normal", "Normal", 0f), Triple("wide", "Wide", 0.1f), Triple("wider", "Wider", 0.25f)),
+    val words = LayoutControl("reader.words", Res.string.reader_layout_word_spacing,
+        listOf(Triple("normal", Res.string.reader_layout_normal, 0f), Triple("wide", Res.string.reader_layout_words_wide, 0.1f),
+            Triple("wider", Res.string.reader_layout_words_wider, 0.25f)),
         "normal", -0.1f..0.6f, 0.05f, ::shownSigned)
     val all = listOf(lineSpacing, paragraphs, indent, margins, letters, words)
 
@@ -215,7 +263,7 @@ internal object ReaderTypefaces {
         if (!choice.startsWith("font:")) return choice
         val name = current(choice).removePrefix("font:")
         val ids = fonts?.families?.get(name)?.map { it.id }.orEmpty()
-        return if (ids.isEmpty()) choice else "font:$name|${ids.joinToString(",")}"
+        return if (ids.isEmpty()) choice else "font:$name|${ids.joinToString(",")}" // i18n-ignore: a stored preference value
     }
 }
 

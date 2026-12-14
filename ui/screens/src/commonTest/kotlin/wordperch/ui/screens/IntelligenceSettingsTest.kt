@@ -7,9 +7,14 @@ import kotlinx.coroutines.test.runTest
 import wordperch.study.*
 import wordperch.study.providers.*
 import wordperch.study.providers.AccountState.*
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
 import wordperch.ui.screens.settings.*
 
 class IntelligenceSettingsTest {
+    /** These words are read outside composition, from the strings loaded for the language shown (#139). */
+    @BeforeTest fun english() = runTest { Words.load(UiLocale("en")) }
+
     private class ExitAccounts(
         override val sampleOnly: Boolean = false,
         override val supported: Set<Provider> = Provider.entries.toSet(),

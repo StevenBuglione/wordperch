@@ -91,6 +91,7 @@ fun WpText(
     wordSpacing: Float = 0f,
 ) {
     val face: FontFamily = family ?: if (book) wp.book else wp.ui
+    val overflowReport = LocalTextOverflow.current
     val heavier = if (!wp.bold) weight else when {
         weight.weight < 500 -> FontWeight.SemiBold
         weight.weight < 600 -> FontWeight.SemiBold
@@ -125,9 +126,18 @@ fun WpText(
         ),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
-        onTextLayout = { onLayout?.invoke(it) },
+        onTextLayout = {
+            onLayout?.invoke(it)
+            if (it.hasVisualOverflow) overflowReport?.invoke(text)
+        },
     )
 }
+
+/**
+ * Told each text that doesn't fit and is cut short, for the Playground's translation review (#139): a label that
+ * fits in English but not in a longer language. Null, and free, everywhere else.
+ */
+val LocalTextOverflow = androidx.compose.runtime.staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 /** How a control looks right now: focused (remote or keyboard) or pressed (touch). */
 class Interaction(val source: MutableInteractionSource, val focused: Boolean, val pressed: Boolean, val hovered: Boolean = false)

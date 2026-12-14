@@ -32,6 +32,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import wordperch.ui.kit.*
 import wordperch.ui.kit.LocalSafeInsets
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.reader_drawer_close
 
 /** A phone's Page tools share one modal surface. Its background reaches the home indicator
  * while the controls respect the safe area. Landscape leaves a live preview beside the panel. */
@@ -78,7 +81,7 @@ internal fun PageDrawer(
                 Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     WpText(title, 22f, c.text1, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.SemiBold)
-                    WpIconButton(WpIcons.x, "Close $title", { if (open) close() }, Modifier.focusRequester(focus).size(44.dp))
+                    WpIconButton(WpIcons.x, stringResource(Res.string.reader_drawer_close, title), { if (open) close() }, Modifier.focusRequester(focus).size(44.dp))
                 }
                 content()
             }

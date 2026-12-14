@@ -39,6 +39,10 @@ import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Load
 import wordperch.ui.screens.failure
 import wordperch.ui.screens.rememberLoad
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.options_plugin_link_spoken
+import wordperch.ui.screens.resources.options_plugin_progress_spoken
 
 /**
  * What installed plugins add to a screen. Each plugin returns parts from a fixed catalog, drawn
@@ -105,9 +109,9 @@ internal fun ViewNode.spoken(): String? = when (this) {
     is ViewNode.Text -> text
     is ViewNode.Row -> "$label, $value"
     is ViewNode.Chips -> labels.joinToString(", ")
-    is ViewNode.Link -> "$label, opens in your browser"
+    is ViewNode.Link -> tr(Res.string.options_plugin_link_spoken, label)
     is ViewNode.Button -> label
-    is ViewNode.Progress -> "$label, ${(value.coerceIn(0.0, 1.0) * 100).toInt()} percent"
+    is ViewNode.Progress -> tr(Res.string.options_plugin_progress_spoken, label, (value.coerceIn(0.0, 1.0) * 100).toInt())
     is ViewNode.ActionButton -> accessibilityLabel ?: label
     is ViewNode.Toggle -> accessibilityLabel ?: label
     is ViewNode.Choice -> accessibilityLabel ?: label

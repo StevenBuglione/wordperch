@@ -11,6 +11,21 @@ import androidx.compose.ui.unit.dp
 import wordperch.client.AskAnswer
 import wordperch.client.AskMoment
 import wordperch.ui.kit.*
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_try_again
+import wordperch.ui.screens.resources.study_ch_short
+import wordperch.ui.screens.resources.study_earlier
+import wordperch.ui.screens.resources.study_fill_missing_word
+import wordperch.ui.screens.resources.study_from_your_reading
+import wordperch.ui.screens.resources.study_later
+import wordperch.ui.screens.resources.study_practice_passage
+import wordperch.ui.screens.resources.study_read_in_context
+import wordperch.ui.screens.resources.study_read_passage
+import wordperch.ui.screens.resources.study_recall_passage
+import wordperch.ui.screens.resources.study_reveal_passage
+import wordperch.ui.screens.resources.study_reveal_word
+import wordperch.ui.screens.resources.study_when_chapter
+import wordperch.ui.screens.i18n.stringResource
 
 /**
  * A closed subset of OpenUI Lang. Components bind to the current server-checked answer, with no
@@ -54,16 +69,16 @@ internal fun EvidenceTrail(answer: AskAnswer, latest: Boolean = false, read: (As
     val selected = entries[cursor]
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.raised).padding(if (tv) 32.dp else 20.dp),
         verticalArrangement = Arrangement.spacedBy(if (tv) 22.dp else 14.dp)) {
-        WpText("From your reading", if (tv) 26f else 16f, c.text2, weight = FontWeight.SemiBold)
+        WpText(stringResource(Res.string.study_from_your_reading), if (tv) 26f else 16f, c.text2, weight = FontWeight.SemiBold)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             entries.forEachIndexed { at, e ->
                 val duplicate = entries.count { it.chapter == e.chapter } > 1
                 val suffix = if (duplicate) " · " + entries.take(at + 1).count { it.chapter == e.chapter } else ""
-                WpChip("Ch. ${e.chapter}$suffix", at == cursor, { cursor = at })
+                WpChip(stringResource(Res.string.study_ch_short, e.chapter) + suffix, at == cursor, { cursor = at })
             }
         }
         WpText(selected.quote, if (tv) 32f else 22f, c.text1, book = true, italic = true, lineHeight = 1.4f)
-        WpButton("Read passage", { read(selected) }, kind = ButtonKind.SECONDARY, icon = WpIcons.bookOpen, compact = true)
+        WpButton(stringResource(Res.string.study_read_passage), { read(selected) }, kind = ButtonKind.SECONDARY, icon = WpIcons.bookOpen, compact = true)
     }
 }
 
@@ -74,11 +89,11 @@ internal fun RecallEvidence(answer: AskAnswer, revealed: Boolean, read: (AskMome
     val moment = answer.moments.first()
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.raised).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        WpText("Recall the passage from Chapter ${moment.chapter}", if (tv) 28f else 18f, c.text1, weight = FontWeight.Medium)
+        WpText(stringResource(Res.string.study_recall_passage, moment.chapter), if (tv) 28f else 18f, c.text1, weight = FontWeight.Medium)
         if (revealed) {
             WpText(moment.quote, if (tv) 30f else 21f, c.text1, book = true, lineHeight = 1.35f)
-            WpButton("Read in context", { read(moment) }, compact = true)
-        } else WpButton("Reveal passage", reveal, compact = true)
+            WpButton(stringResource(Res.string.study_read_in_context), { read(moment) }, compact = true)
+        } else WpButton(stringResource(Res.string.study_reveal_passage), reveal, compact = true)
     }
 }
 
@@ -92,18 +107,20 @@ internal fun CompareEvidence(answer: AskAnswer, read: (AskMoment) -> Unit) {
     val excerpt: @Composable (AskMoment, String, Modifier) -> Unit = { item, whenRead, area ->
         Column(area.clip(RoundedCornerShape(22.dp)).background(c.fill1).padding(if (wp.isTv) 30.dp else 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            WpText("$whenRead  ·  Chapter ${item.chapter}", 14f * k, c.text2, weight = FontWeight.SemiBold)
+            WpText(stringResource(Res.string.study_when_chapter, whenRead, item.chapter), 14f * k, c.text2, weight = FontWeight.SemiBold)
             WpText(item.quote, 20f * k, c.text1, book = true, lineHeight = 1.4f)
-            WpButton("Read passage", { read(item) }, compact = true, kind = ButtonKind.SECONDARY, icon = WpIcons.bookOpen)
+            WpButton(stringResource(Res.string.study_read_passage), { read(item) }, compact = true, kind = ButtonKind.SECONDARY, icon = WpIcons.bookOpen)
         }
     }
+    val earlier = stringResource(Res.string.study_earlier)
+    val later = stringResource(Res.string.study_later)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth >= 540.dp * k) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            excerpt(ordered.first(), "Earlier", Modifier.weight(1f))
-            excerpt(ordered.last(), "Later", Modifier.weight(1f))
+            excerpt(ordered.first(), earlier, Modifier.weight(1f))
+            excerpt(ordered.last(), later, Modifier.weight(1f))
         } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            excerpt(ordered.first(), "Earlier", Modifier.fillMaxWidth())
-            excerpt(ordered.last(), "Later", Modifier.fillMaxWidth())
+            excerpt(ordered.first(), earlier, Modifier.fillMaxWidth())
+            excerpt(ordered.last(), later, Modifier.fillMaxWidth())
         }
     }
 }
@@ -114,7 +131,7 @@ internal fun PracticeAnswer(answer: AskAnswer) {
     val prompt = remember(quote) { missingWord(quote) } ?: return
     var studying by remember(quote) { mutableStateOf(false) }
     if (!studying) {
-        WpButton("Practice this passage", { studying = true }, compact = true)
+        WpButton(stringResource(Res.string.study_practice_passage), { studying = true }, compact = true)
         return
     }
     var revealed by remember(quote) { mutableStateOf(false) }
@@ -122,9 +139,9 @@ internal fun PracticeAnswer(answer: AskAnswer) {
     val c = wp.colors
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.fill1).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        WpText("Fill in the missing word", 15f * k, c.text2, weight = FontWeight.SemiBold)
+        WpText(stringResource(Res.string.study_fill_missing_word), 15f * k, c.text2, weight = FontWeight.SemiBold)
         WpText(if (revealed) quote else prompt, 21f * k, c.text1, book = true, lineHeight = 1.4f)
-        WpButton(if (revealed) "Try again" else "Reveal word", { revealed = !revealed }, compact = true)
+        WpButton(if (revealed) stringResource(Res.string.common_try_again) else stringResource(Res.string.study_reveal_word), { revealed = !revealed }, compact = true)
     }
 }
 

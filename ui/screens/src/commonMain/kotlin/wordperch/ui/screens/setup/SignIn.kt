@@ -64,7 +64,6 @@ import wordperch.client.PairingCode
 import wordperch.client.SignInMethods
 import wordperch.client.oidcStartUrl
 import wordperch.client.signInMethods
-import wordperch.client.signInResultMessage
 import wordperch.ui.kit.ButtonKind
 import wordperch.ui.kit.WpButton
 import wordperch.ui.kit.WpField
@@ -77,6 +76,62 @@ import wordperch.ui.kit.wp
 import wordperch.ui.screens.AppVersion
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.failure
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.setup_signin_result_linked
+import wordperch.ui.screens.resources.setup_signin_result_not_linked
+import wordperch.ui.screens.resources.setup_signin_result_in_use
+import wordperch.ui.screens.resources.setup_signin_result_role_denied
+import wordperch.ui.screens.resources.setup_signin_result_cancelled
+import wordperch.ui.screens.resources.setup_signin_result_expired
+import wordperch.ui.screens.resources.setup_signin_result_inactive
+import wordperch.ui.screens.resources.setup_signin_result_unavailable
+import wordperch.ui.screens.resources.setup_signin_result_sign_in_first
+import wordperch.ui.screens.resources.setup_signin_result_unfinished
+import wordperch.ui.screens.resources.setup_pair_camera
+import wordperch.ui.screens.resources.setup_pair_enter_at
+import wordperch.ui.screens.resources.setup_pair_new_code
+import wordperch.ui.screens.resources.setup_pair_other_server
+import wordperch.ui.screens.resources.setup_pair_qr
+import wordperch.ui.screens.resources.setup_pair_step_approve
+import wordperch.ui.screens.resources.setup_pair_step_point
+import wordperch.ui.screens.resources.setup_pair_step_sign_in
+import wordperch.ui.screens.resources.setup_pair_title
+import wordperch.ui.screens.resources.setup_pair_waiting
+import wordperch.ui.screens.resources.setup_signin_access_denied
+import wordperch.ui.screens.resources.setup_signin_admission_closed
+import wordperch.ui.screens.resources.setup_signin_api_key
+import wordperch.ui.screens.resources.setup_signin_api_key_hint
+import wordperch.ui.screens.resources.setup_signin_change
+import wordperch.ui.screens.resources.setup_signin_continue_with
+import wordperch.ui.screens.resources.setup_signin_credentials_rejected
+import wordperch.ui.screens.resources.setup_signin_enter_credentials
+import wordperch.ui.screens.resources.setup_signin_have_invitation
+import wordperch.ui.screens.resources.setup_signin_identity_provider
+import wordperch.ui.screens.resources.setup_signin_invitation
+import wordperch.ui.screens.resources.setup_signin_invitation_expired
+import wordperch.ui.screens.resources.setup_signin_invitation_hint
+import wordperch.ui.screens.resources.setup_signin_invitation_incomplete
+import wordperch.ui.screens.resources.setup_signin_key_intro
+import wordperch.ui.screens.resources.setup_signin_key_rejected
+import wordperch.ui.screens.resources.setup_signin_or
+import wordperch.ui.screens.resources.setup_signin_password
+import wordperch.ui.screens.resources.setup_signin_password_hint
+import wordperch.ui.screens.resources.setup_signin_password_intro
+import wordperch.ui.screens.resources.setup_signin_password_off
+import wordperch.ui.screens.resources.setup_signin_provider_intro
+import wordperch.ui.screens.resources.setup_signin_reader_limit
+import wordperch.ui.screens.resources.setup_signin_sign_in
+import wordperch.ui.screens.resources.setup_signin_signing_in
+import wordperch.ui.screens.resources.setup_signin_title
+import wordperch.ui.screens.resources.setup_signin_use_key
+import wordperch.ui.screens.resources.setup_signin_use_password
+import wordperch.ui.screens.resources.setup_signin_username
+import wordperch.ui.screens.resources.setup_signin_username_hint
+import wordperch.ui.screens.resources.setup_signin_invitation_expired_hour
+import wordperch.ui.screens.resources.setup_signin_invitation_other_account
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.i18n.number
 
 /*
  * Sign-in and TV pairing, as the prototype draws them: a wall of covers behind a short form.
@@ -174,17 +229,17 @@ private fun Labelled(label: String, color: Color, content: @Composable () -> Uni
 
 private fun signInProblem(e: Throwable): String = when (e) {
     is ApiException -> when (e.code) {
-        "upstream_credentials_rejected" -> "That username and password didn't work. They're the ones you use for Kavita."
-        "upstream_key_rejected", "invalid_key_format" -> "That key wasn't accepted. Copy it again from your Kavita account."
-        "invalid_credentials_format" -> "Enter your Kavita username and password."
-        "upstream_access_denied" -> "Your library account can't use WordPerch yet. Ask the owner for access."
-        "reader_admission_closed" -> "This server isn't taking new readers. Ask the owner for an invitation code."
-        "invalid_invitation_format" -> "That invitation code looks incomplete. Copy it again."
-        "invitation_expired" -> "This invitation expired. Invitations last an hour, so ask the owner for a new one."
-        "invitation_for_another_account" -> "This invitation is for a different Kavita account. Sign in with the account the owner invited, or ask them for a new invitation."
-        "invitation_invalid_or_expired" -> "That invitation code doesn't work. It may have been used already. Ask the owner for a new one."
-        "invitation_limit" -> "This server has as many readers as it allows. Ask the owner."
-        "password_sign_in_off" -> "This server signs readers in with its identity provider. Use the button below."
+        "upstream_credentials_rejected" -> tr(Res.string.setup_signin_credentials_rejected)
+        "upstream_key_rejected", "invalid_key_format" -> tr(Res.string.setup_signin_key_rejected)
+        "invalid_credentials_format" -> tr(Res.string.setup_signin_enter_credentials)
+        "upstream_access_denied" -> tr(Res.string.setup_signin_access_denied)
+        "reader_admission_closed" -> tr(Res.string.setup_signin_admission_closed)
+        "invalid_invitation_format" -> tr(Res.string.setup_signin_invitation_incomplete)
+        "invitation_expired" -> tr(Res.string.setup_signin_invitation_expired_hour)
+        "invitation_for_another_account" -> tr(Res.string.setup_signin_invitation_other_account)
+        "invitation_invalid_or_expired" -> tr(Res.string.setup_signin_invitation_expired)
+        "invitation_limit" -> tr(Res.string.setup_signin_reader_limit)
+        "password_sign_in_off" -> tr(Res.string.setup_signin_password_off)
         else -> failure(e).message
     }
     else -> failure(e).message
@@ -215,7 +270,7 @@ fun SignInScreen(model: AppModel) {
     var problem by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(model.signInResult, provider) {
         val result = model.signInResult ?: return@LaunchedEffect
-        problem = signInResultMessage(result, provider ?: "your identity provider")
+        problem = signInResultMessage(result, provider ?: tr(Res.string.setup_signin_identity_provider))
         if (provider != null || !model.platform.canBrowserSignIn) model.signInResult = null
     }
     val ready = if (withKey) key.text.isNotBlank() else username.text.isNotBlank() && password.text.isNotEmpty()
@@ -277,7 +332,7 @@ fun SignInScreen(model: AppModel) {
             val width = if (split) 750.dp else if (phone) 362.dp else 400.dp
             val invitationAction: @Composable () -> Unit = {
                 if (!withInvite) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    WpButton("I have an invitation code", { withInvite = true; problem = null }, kind = ButtonKind.DIMMED, compact = true)
+                    WpButton(stringResource(Res.string.setup_signin_have_invitation), { withInvite = true; problem = null }, kind = ButtonKind.DIMMED, compact = true)
                 }
             }
             FlowRow(
@@ -288,12 +343,12 @@ fun SignInScreen(model: AppModel) {
             ) {
                 Column(Modifier.weight(if (split) .86f else 1f), verticalArrangement = Arrangement.spacedBy(gap)) {
                     if (!short || split) WpText("WordPerch", 15f, c.text2, weight = FontWeight.SemiBold)
-                    WpText("Sign in to your library", if (short) 24f else if (phone) 28f else 31f, c.text1,
+                    WpText(stringResource(Res.string.setup_signin_title), if (short) 24f else if (phone) 28f else 31f, c.text1,
                         Modifier.semantics { heading() }, weight = FontWeight.SemiBold, letterSpacing = -0.5f)
                     ServerCard(host, compact = compactServer) { model.forgetServer() }
                     if (split) invitationAction()
                     if (!phone && !short && passwords) WpText(
-                        if (withKey) "Use the API key from your Kavita account settings." else "Sign in with your Kavita account.",
+                        stringResource(if (withKey) Res.string.setup_signin_key_intro else Res.string.setup_signin_password_intro),
                         16f, c.text3, lineHeight = 23f / 16f)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(gap)) {
@@ -302,45 +357,45 @@ fun SignInScreen(model: AppModel) {
                     val fieldRadius = if (phone) 14.dp else 12.dp
                     val fieldText = if (phone) 17f else 16f
                     if (!passwords) {
-                        WpText("Sign in with your $provider account.", 16f, c.text3, lineHeight = 23f / 16f)
+                        WpText(stringResource(Res.string.setup_signin_provider_intro, provider.orEmpty()), 16f, c.text3, lineHeight = 23f / 16f)
                         problem?.let {
                             WpText(it, 14f, c.error, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 20f / 14f)
                         }
-                        WpButton("Continue with $provider", { model.client?.let { model.platform.navigate(it.oidcStartUrl()) } },
+                        WpButton(stringResource(Res.string.setup_signin_continue_with, provider.orEmpty()), { model.client?.let { model.platform.navigate(it.oidcStartUrl()) } },
                             Modifier.fillMaxWidth(), icon = WpIcons.shieldCheck, lifted = true)
                         if (!split) invitationAction()
                         return@Column
                     }
                     if (withKey) {
-                        Labelled("API key", labels) {
-                            WpField(key, "Paste your Kavita API key", Modifier.fillMaxWidth(), icon = null, secret = true, onDone = { go() },
+                        Labelled(stringResource(Res.string.setup_signin_api_key), labels) {
+                            WpField(key, stringResource(Res.string.setup_signin_api_key_hint), Modifier.fillMaxWidth(), icon = null, secret = true, onDone = { go() },
                                 height = fieldHeight, radius = fieldRadius, textSize = fieldText)
                         }
                     } else {
-                        Labelled("Username", labels) {
-                            WpField(username, "Your Kavita username", Modifier.fillMaxWidth(), icon = null,
+                        Labelled(stringResource(Res.string.setup_signin_username), labels) {
+                            WpField(username, stringResource(Res.string.setup_signin_username_hint), Modifier.fillMaxWidth(), icon = null,
                                 height = fieldHeight, radius = fieldRadius, textSize = fieldText)
                         }
-                        Labelled("Password", labels) {
-                            WpField(password, "Your Kavita password", Modifier.fillMaxWidth(), icon = null, secret = true, onDone = { go() },
+                        Labelled(stringResource(Res.string.setup_signin_password), labels) {
+                            WpField(password, stringResource(Res.string.setup_signin_password_hint), Modifier.fillMaxWidth(), icon = null, secret = true, onDone = { go() },
                                 height = fieldHeight, radius = fieldRadius, textSize = fieldText)
                         }
                     }
                     // A first-time reader on a server that only takes invited readers enters the owner's code.
-                    if (withInvite) Labelled("Invitation code", labels) {
-                        WpField(invitation, "The code from your server's owner", Modifier.fillMaxWidth(), icon = null, onDone = { go() },
+                    if (withInvite) Labelled(stringResource(Res.string.setup_signin_invitation), labels) {
+                        WpField(invitation, stringResource(Res.string.setup_signin_invitation_hint), Modifier.fillMaxWidth(), icon = null, onDone = { go() },
                             height = fieldHeight, radius = fieldRadius, textSize = fieldText)
                     }
                     problem?.let {
                         WpText(it, 14f, c.error, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 20f / 14f)
                     }
-                    WpButton(if (busy) "Signing in…" else "Sign in", { go() }, Modifier.fillMaxWidth(), enabled = !busy && ready, lifted = true)
+                    WpButton(stringResource(if (busy) Res.string.setup_signin_signing_in else Res.string.setup_signin_sign_in), { go() }, Modifier.fillMaxWidth(), enabled = !busy && ready, lifted = true)
                     if (provider != null) {
                         OrDivider()
-                        WpButton("Continue with $provider", { model.client?.let { model.platform.navigate(it.oidcStartUrl()) } },
+                        WpButton(stringResource(Res.string.setup_signin_continue_with, provider), { model.client?.let { model.platform.navigate(it.oidcStartUrl()) } },
                             Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = WpIcons.shieldCheck, enabled = !busy)
                     }
-                    val other = if (withKey) "Use your username and password" else "Use an API key instead"
+                    val other = stringResource(if (withKey) Res.string.setup_signin_use_password else Res.string.setup_signin_use_key)
                     val switch = { withKey = !withKey; problem = null }
                     if (phone) WpButton(other, switch, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = if (withKey) WpIcons.user else WpIcons.lock)
                     else Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { WpButton(other, switch, kind = ButtonKind.DIMMED, compact = true) }
@@ -357,7 +412,7 @@ private fun OrDivider() {
     val c = wp.colors
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f).height(1.dp).background(c.hairline))
-        WpText("or", 13f, c.text3)
+        WpText(stringResource(Res.string.setup_signin_or), 13f, c.text3)
         Box(Modifier.weight(1f).height(1.dp).background(c.hairline))
     }
 }
@@ -376,9 +431,9 @@ private fun ServerCard(host: String, compact: Boolean, change: () -> Unit) {
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             WpText(host, if (compact) 15f else 16f, c.text1, weight = FontWeight.SemiBold, lineHeight = 1.25f)
-            WpText("WordPerch $AppVersion", 12f, c.text3, maxLines = 1)
+            WpText("WordPerch $AppVersion", 12f, c.text3, maxLines = 1) // i18n-ignore: name and version
         }
-        WpButton("Change", change, kind = ButtonKind.SECONDARY, compact = true)
+        WpButton(stringResource(Res.string.setup_signin_change), change, kind = ButtonKind.SECONDARY, compact = true)
     }
 }
 
@@ -430,13 +485,14 @@ fun PairScreen(model: AppModel) {
         Box(Modifier.fillMaxSize().background(Brush.radialGradient(0f to Color(0xCC0B0B0C), 0.85f to c.canvas, 1f to c.canvas)))
         Column(Modifier.padding(start = 90.dp, top = 250.dp).width(820.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
             WpText("WordPerch", 30f, c.text1, weight = FontWeight.SemiBold, letterSpacing = -0.5f)
-            WpText("Scan to sign in", 56f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold, letterSpacing = -1f, lineHeight = 59f / 56f)
-            WpText("Use your phone's camera.", 30f, c.text2, Modifier.width(720.dp), lineHeight = 41f / 30f)
+            WpText(stringResource(Res.string.setup_pair_title), 56f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold, letterSpacing = -1f, lineHeight = 59f / 56f)
+            WpText(stringResource(Res.string.setup_pair_camera), 30f, c.text2, Modifier.width(720.dp), lineHeight = 41f / 30f)
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                listOf("Point your camera at the code", "Sign in with your Kavita account", "Tap Approve. This TV opens your shelf").forEachIndexed { n, step ->
+                listOf(stringResource(Res.string.setup_pair_step_point), stringResource(Res.string.setup_pair_step_sign_in),
+                    stringResource(Res.string.setup_pair_step_approve)).forEachIndexed { n, step ->
                     Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                            WpText("${n + 1}", 24f, c.text1, weight = FontWeight.Bold)
+                            WpText(number(n + 1), 24f, c.text1, weight = FontWeight.Bold)
                         }
                         WpText(step, 26f, Color(0xFFE5E5EA))
                     }
@@ -451,21 +507,35 @@ fun PairScreen(model: AppModel) {
             ) {
                 val issued = code
                 if (issued != null && server.isNotEmpty()) {
-                    WpQrCode("$server/reader/?pair=${issued.code}", "Code to scan with your phone's camera", Modifier.fillMaxSize())
+                    WpQrCode("$server/reader/?pair=${issued.code}", stringResource(Res.string.setup_pair_qr), Modifier.fillMaxSize())
                 }
             }
-            WpText("Or enter this code at $host", 24f, c.text3, align = TextAlign.Center, maxLines = 1)
+            WpText(stringResource(Res.string.setup_pair_enter_at, host), 24f, c.text3, align = TextAlign.Center, maxLines = 1)
             WpText(code?.code?.chunked(4)?.joinToString(" ") ?: "···· ····", 44f, c.text1,
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite }, weight = FontWeight.Bold)
         }
         Row(Modifier.padding(start = 90.dp, top = 900.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(14.dp).clip(CircleShape).background(if (problem != null) c.error else c.text1))
-            WpText(problem ?: "Waiting for your phone. The code refreshes every few minutes.", 24f, c.text3)
+            WpText(problem ?: stringResource(Res.string.setup_pair_waiting), 24f, c.text3)
         }
         Row(Modifier.align(Alignment.BottomEnd).padding(end = 90.dp, bottom = 60.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            WpButton("New code", { attempt++ }, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw)
-            WpButton("Use a different server", { model.forgetServer() }, kind = ButtonKind.DIMMED)
+            WpButton(stringResource(Res.string.setup_pair_new_code), { attempt++ }, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw)
+            WpButton(stringResource(Res.string.setup_pair_other_server), { model.forgetServer() }, kind = ButtonKind.DIMMED)
         }
     }
 }
 
+/** What a `?signin=` result code the server sent the browser back with means, for the reader. Null for success. */
+internal fun signInResultMessage(code: String, provider: String): String? = when (code) {
+    "signed_in", "owner_signed_in" -> null
+    "oidc_linked" -> tr(Res.string.setup_signin_result_linked, provider)
+    "oidc_not_linked" -> tr(Res.string.setup_signin_result_not_linked, provider)
+    "oidc_identity_in_use" -> tr(Res.string.setup_signin_result_in_use, provider)
+    "oidc_role_denied" -> tr(Res.string.setup_signin_result_role_denied, provider)
+    "oidc_cancelled" -> tr(Res.string.setup_signin_result_cancelled, provider)
+    "oidc_state_invalid" -> tr(Res.string.setup_signin_result_expired)
+    "oidc_reader_inactive" -> tr(Res.string.setup_signin_result_inactive)
+    "oidc_unavailable", "oidc_issuer_mismatch", "oidc_pkce_unsupported", "oidc_misconfigured" -> tr(Res.string.setup_signin_result_unavailable, provider)
+    "sign_in_required" -> tr(Res.string.setup_signin_result_sign_in_first, provider)
+    else -> tr(Res.string.setup_signin_result_unfinished, provider)
+}

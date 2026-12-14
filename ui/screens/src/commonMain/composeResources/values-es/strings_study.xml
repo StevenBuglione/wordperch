@@ -1,0 +1,428 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Estudio: Preguntar, resúmenes, explicaciones, cuestionarios, tarjetas, el repaso del capítulo y la voz (#139). Borrador automático; necesita revisión. -->
+<resources>
+    <!-- Shared within study -->
+    <string name="study_chapter">Capítulo %1$d</string>
+    <string name="study_ch_short">Cap. %1$d</string>
+    <string name="study_ch_abbrev">Cap. %1$d</string>
+    <string name="study_n_of_m">%1$d de %2$d</string>
+    <string name="study_read_passage">Leer pasaje</string>
+    <string name="study_read_passage_in_chapter">Leer el pasaje en el capítulo %1$d</string>
+    <string name="study_stop">Detener</string>
+    <string name="study_continue">Continuar</string>
+    <string name="study_answer">Respuesta</string>
+    <string name="study_ask">Preguntar</string>
+    <string name="study_earlier">Antes</string>
+    <string name="study_later">Después</string>
+    <string name="study_quiz_me">Ponme a prueba</string>
+    <string name="study_review">Repasar</string>
+    <string name="study_from_your_reading">De tu lectura</string>
+    <string name="study_about_answer">Sobre esta respuesta</string>
+    <string name="study_use_passages">Usar pasajes</string>
+    <string name="study_reveal_answer">Mostrar respuesta</string>
+    <plurals name="study_passages">
+        <item quantity="one">%1$d pasaje</item>
+        <item quantity="other">%1$d pasajes</item>
+    </plurals>
+
+    <!-- Recap, explanation and quiz -->
+    <string name="study_unavailable_outage">Tu biblioteca no está disponible por ahora. Puedes volver a abrir este repaso sin preguntar a un modelo.</string>
+    <string name="study_unavailable_expired">Esta respuesta caducó o no se pudo verificar. No se envió ninguna solicitud nueva a un modelo.</string>
+    <string name="study_quiz_gone">Este cuestionario ya no está disponible. No se empezó una ronda nueva.</string>
+    <string name="study_error_grant">Ya no tienes acceso a este modelo. Aún puedes repasar los pasajes originales.</string>
+    <string name="study_error_confirmation">Este modelo necesita aprobación antes de poder usar tus pasajes.</string>
+    <string name="study_error_conflict">Cambiaron tus ajustes de lectura o de modelo. Empieza de nuevo para usar la versión más reciente.</string>
+    <string name="study_error_unchecked">Esta respuesta no superó las comprobaciones de WordPerch, así que no se muestra. Aún puedes usar los pasajes originales.</string>
+    <string name="study_quiz_unavailable">Cuestionario no disponible</string>
+    <string name="study_review_paused">Repaso en pausa</string>
+    <string name="study_read_ahead">¿Leíste más en otro sitio?</string>
+    <string name="study_more_to_read">Falta un poco más por leer</string>
+    <string name="study_history_failed">No se pudo actualizar tu historial de lectura. Inténtalo de nuevo cuando tengas conexión.</string>
+    <string name="study_ahead_message">Tu posición guardada va por delante de tu historial de lectura. Si has leído todo hasta ahí, puedes contar esas páginas para los resúmenes, los cuestionarios y Preguntar.</string>
+    <string name="study_unable_finish">No se pudo terminar este repaso.</string>
+    <string name="study_restore_review">Recuperar repaso</string>
+    <string name="study_continue_reading">Seguir leyendo</string>
+    <string name="study_updating">Actualizando…</string>
+    <string name="study_count_to_place">Contar hasta mi posición</string>
+    <string name="study_through_chapter">Hasta el capítulo %1$d</string>
+    <string name="study_checking_answer">Comprobando esta respuesta…</string>
+    <string name="study_preparing_questions">Preparando tus preguntas…</string>
+    <string name="study_reading_passage">Leyendo tu pasaje…</string>
+    <string name="study_finding_place">Buscando dónde lo dejaste…</string>
+    <string name="study_resume_title">¿Seguir con tu último cuestionario?</string>
+    <string name="study_resume_progress">Has respondido %1$d de %2$d. Un cuestionario nuevo reemplaza a este.</string>
+    <string name="study_new_quiz">Cuestionario nuevo</string>
+    <string name="study_progress_ollama">Ollama · %1$s</string>
+    <string name="study_preparing_ai">Preparando con IA…</string>
+    <string name="study_progress_local">Local · %1$s · Gratis</string>
+    <string name="study_stop_description">Detener la generación y usar los pasajes</string>
+    <string name="study_lens_meaning">Significado</string>
+    <string name="study_lens_simple">Simplificar</string>
+    <string name="study_lens_context">Antes</string>
+    <string name="study_lens_people">Motivos</string>
+    <string name="study_lens_reason">Razonamiento</string>
+    <string name="study_lens_analogy">Imágenes</string>
+    <string name="study_lens_terms">Términos</string>
+    <string name="study_previously_in">Anteriormente en</string>
+    <string name="study_your_reading">Tu lectura</string>
+    <string name="study_status_detail">Detalle elegido por IA</string>
+    <string name="study_status_ai_explanation">Explicación de IA</string>
+    <string name="study_status_ai_recap">Resumen de IA</string>
+    <string name="study_status_source">Pasaje original</string>
+    <string name="study_save_explanation">Guardar explicación</string>
+    <string name="study_save_moment">Guardar momento</string>
+    <string name="study_make_flashcard">Crear tarjeta</string>
+    <string name="study_card_passage_title">Pasaje</string>
+    <!-- The front of a flashcard made from an explanation. %1$s is the start of the passage. -->
+    <string name="study_card_passage_prompt">¿Qué significa este pasaje?\n“%1$s”</string>
+    <string name="study_test_myself">Ponerme a prueba</string>
+    <string name="study_think_about">Para pensar</string>
+    <string name="study_explore_question">Explorar esta pregunta</string>
+    <string name="study_depth_quick">Rápido</string>
+    <string name="study_depth_standard">Historia</string>
+    <string name="study_depth_deep">A fondo</string>
+
+    <!-- Quiz -->
+    <string name="study_skill_cloze">Palabra que falta</string>
+    <string name="study_skill_true_false">Verdadero o falso</string>
+    <string name="study_skill_cause">Causa y efecto</string>
+    <string name="study_skill_sequence">Orden de lectura</string>
+    <string name="study_skill_match">Relacionar capítulos</string>
+    <string name="study_skill_choice">Elección de palabras</string>
+    <string name="study_skill_attribution">¿Quién lo dijo?</string>
+    <string name="study_quiz_changed">Este cuestionario cambió en otro dispositivo.</string>
+    <string name="study_quiz_perfect">Ronda perfecta</string>
+    <string name="study_quiz_complete">Cuestionario terminado</string>
+    <string name="study_another_round">Otra ronda</string>
+    <!-- %1$s is the recent scores, such as "3/5   ·   4/5". -->
+    <string name="study_recent_rounds_inline">Rondas recientes    %1$s</string>
+    <string name="study_recent_rounds">Rondas recientes</string>
+    <string name="study_worth_another_look">Vale la pena repasar</string>
+    <string name="study_quiz_all_correct">Respondiste bien todas las preguntas.</string>
+    <string name="study_quiz_practice">Práctica</string>
+    <string name="study_quick_quiz">Cuestionario rápido</string>
+    <plurals name="study_questions">
+        <item quantity="one">%1$d pregunta</item>
+        <item quantity="other">%1$d preguntas</item>
+    </plurals>
+    <plurals name="study_up_to_questions">
+        <item quantity="one">Hasta %1$d pregunta</item>
+        <item quantity="other">Hasta %1$d preguntas</item>
+    </plurals>
+    <string name="study_n_correct">%1$d correctas</string>
+    <!-- %1$d of %2$d is the question's place in the quiz, %3$s the kind of question. -->
+    <string name="study_quiz_position">%1$d de %2$d   ·   %3$s</string>
+    <string name="study_quiz_position_ai">%1$d de %2$d   ·   %3$s  ·  IA</string>
+    <string name="study_quiz_revisiting">Repasando una habilidad de tu último cuestionario</string>
+    <string name="study_you_wrote">Escribiste “%1$s”</string>
+    <string name="study_did_you_remember">¿Lo recordaste?</string>
+    <string name="study_got_it">Lo sabía</string>
+    <string name="study_answer_from_memory">Responde de memoria y luego comprueba.</string>
+    <string name="study_your_answer">Tu respuesta</string>
+    <string name="study_type_answer">Escribir una respuesta</string>
+    <string name="study_sync_failed">No se pudo sincronizar esta respuesta. Inténtalo de nuevo o retoma el último cuestionario.</string>
+    <string name="study_resume">Retomar</string>
+    <string name="study_you_put">Pusiste %1$d</string>
+    <string name="study_check_order">Comprobar orden</string>
+    <string name="study_clear">Borrar</string>
+    <string name="study_correct">Correcta</string>
+    <string name="study_your_answer_wrong">Tu respuesta, incorrecta</string>
+    <string name="study_selected">Seleccionada</string>
+    <string name="study_remembered">Recordada</string>
+    <string name="study_marked_for_review">Marcada para repasar</string>
+    <string name="study_not_quite">No exactamente</string>
+    <string name="study_from_chapter">Del capítulo %1$d</string>
+    <string name="study_see_results">Ver resultados</string>
+
+    <!-- Ask -->
+    <string name="study_ask_unreachable">No se pudo conectar con tu servidor</string>
+    <string name="study_ask_open_book">Abre un libro para preguntar sobre él</string>
+    <string name="study_ask_open_book_detail">Preguntar responde a preguntas sobre el libro que estás leyendo, a partir de las páginas que has leído.</string>
+    <string name="study_go_to_library">Ir a tu biblioteca</string>
+    <string name="study_ask_about">Preguntar sobre %1$s</string>
+    <string name="study_ask_about_this_book">Preguntar sobre este libro</string>
+    <string name="study_ask_stopped">Detenido. Tu servidor quizá termine el trabajo, pero no se mostrará nada.</string>
+    <string name="study_ask_failed">No se pudo responder a eso</string>
+    <string name="study_next_question">Siguiente pregunta</string>
+    <string name="study_where_reading_so_far">Tu lectura hasta ahora</string>
+    <string name="study_where_chapter_review">Repaso del capítulo</string>
+    <string name="study_where_up_to">Hasta el capítulo %1$d</string>
+    <!-- %1$s is the book's title, %2$d the last chapter read. -->
+    <string name="study_where_title_short">%1$s, hasta el capítulo %2$d</string>
+    <string name="study_where_title">Preguntando sobre %1$s, hasta el capítulo %2$d</string>
+    <string name="study_dock">Acoplar</string>
+    <string name="study_float">Flotar</string>
+    <string name="study_minimize">Minimizar</string>
+    <string name="study_finding_passages">Buscando pasajes…</string>
+    <string name="study_explore_characters">Personajes</string>
+    <string name="study_explore_timeline">Cronología</string>
+    <string name="study_explore_glossary">Glosario</string>
+    <string name="study_explore_mentions">Menciones</string>
+    <string name="study_explore_my_notes">Mis notas</string>
+    <string name="study_ask_within_pages">Las respuestas se limitan a las páginas que has leído.</string>
+    <string name="study_catch_me_up">Ponme al día</string>
+    <string name="study_explore_this_book">Explora este libro</string>
+    <string name="study_pinned">Fijado</string>
+    <string name="study_ask_book_words">Con las propias palabras del libro. Conecta una cuenta de IA para obtener respuestas redactadas.</string>
+    <string name="study_your_note_chapter">Tu nota, capítulo %1$d</string>
+    <string name="study_your_note">Tu nota</string>
+    <string name="study_read_his_last_scene">Leer su última escena</string>
+    <string name="study_read_her_last_scene">Leer su última escena</string>
+    <string name="study_last_scene">Última escena</string>
+    <string name="study_read_the_last_scene">Leer la última escena</string>
+    <!-- A note saved from an answer: %1$s is the reader's question, %2$s the answer's title. -->
+    <string name="study_note_asked">Pregunta: %1$s\n\n%2$s</string>
+    <string name="study_save_to_notebook">Guardar en el cuaderno</string>
+    <string name="study_saved_to_notebook">Guardado en el cuaderno</string>
+    <!-- %1$s is a list of chapter numbers, such as "3, 4, 7". -->
+    <plurals name="study_from_chapters">
+        <item quantity="one">Del capítulo %1$s</item>
+        <item quantity="other">De los capítulos %1$s</item>
+    </plurals>
+    <plurals name="study_from_chapters_note">
+        <item quantity="one">Del capítulo %1$s y tu nota</item>
+        <item quantity="other">De los capítulos %1$s y tu nota</item>
+    </plurals>
+    <string name="study_ai_answer_from">Respuesta de IA  ·  %1$s</string>
+    <string name="study_try">Prueba</string>
+    <string name="study_ask_follow_up">Haz otra pregunta</string>
+    <string name="study_send_question">Enviar pregunta</string>
+    <string name="study_ask_by_voice">Preguntar por voz</string>
+    <string name="study_open">Abrir</string>
+
+    <!-- Ask's built views -->
+    <string name="study_restore_views">Recuperar vistas</string>
+    <string name="study_unpin_view">Desfijar vista</string>
+    <string name="study_pin_view">Fijar a este libro en este dispositivo</string>
+    <string name="study_part_unsupported">Esta parte no se puede mostrar aquí.</string>
+    <string name="study_refine">Ajustar</string>
+    <string name="study_view_options">Opciones de vista</string>
+    <string name="study_duplicate">Duplicar</string>
+    <string name="study_sort_by">Ordenar por %1$s</string>
+    <!-- A chapter slider's place: %1$s is the chapter's name, %2$d how many there are. -->
+    <string name="study_part_of">%1$s de %2$d</string>
+    <string name="study_part_right">Correcto. %1$s</string>
+    <string name="study_part_not_quite">No exactamente. %1$s</string>
+    <string name="study_part_score">%1$d de %2$d correctas.</string>
+    <string name="study_refine_top">Los 5 principales</string>
+    <string name="study_refine_people">Solo personas</string>
+    <string name="study_refine_places">Solo lugares</string>
+    <string name="study_refine_chapter">Solo el capítulo %1$d</string>
+    <string name="study_refine_placeholder">¿Cómo debería cambiar?</string>
+
+    <!-- Answer layouts -->
+    <string name="study_recall_passage">Recuerda el pasaje del capítulo %1$d</string>
+    <string name="study_read_in_context">Leer en contexto</string>
+    <string name="study_reveal_passage">Mostrar pasaje</string>
+    <!-- %1$s is Earlier or Later. -->
+    <string name="study_when_chapter">%1$s  ·  Capítulo %2$d</string>
+    <string name="study_practice_passage">Practicar este pasaje</string>
+    <string name="study_fill_missing_word">Completa la palabra que falta</string>
+    <string name="study_reveal_word">Mostrar palabra</string>
+
+    <!-- About this answer -->
+    <string name="study_receipt_unconfirmed">Aún sin confirmar. Consulta con %1$s antes de volver a intentarlo.</string>
+    <string name="study_receipt_unreachable">No se pudo conectar con tu servidor. No se envió nada a un modelo.</string>
+    <string name="study_receipt_load_failed">No se pudieron cargar los detalles de esta respuesta. %1$s</string>
+    <string name="study_receipt_none">No hay registro de esta respuesta. Puede que se guardara de una solicitud anterior, así que no se envió nada nuevo.</string>
+    <string name="study_receipt_provider">Proveedor</string>
+    <string name="study_receipt_model">Modelo</string>
+    <string name="study_receipt_substituted">El proveedor respondió con %1$s. Elegiste %2$s.</string>
+    <string name="study_receipt_tokens">Tokens</string>
+    <string name="study_receipt_not_reported">Sin informar</string>
+    <string name="study_receipt_cost">Coste</string>
+    <string name="study_receipt_result">Resultado</string>
+    <string name="study_checking">Comprobando…</string>
+    <string name="study_check_again">Comprobar de nuevo</string>
+    <string name="study_mark_not_charged">Marcar como no cobrado</string>
+    <string name="study_undo_not_charged">Deshacer “no cobrado”</string>
+    <string name="study_receipt_private">Este registro no guarda ninguna pregunta, pasaje ni respuesta, y solo tú puedes verlo.</string>
+
+    <!-- Chapter debrief -->
+    <string name="study_debrief_saved">Guardado en tu cuaderno.</string>
+    <string name="study_debrief_save_failed">No se pudo guardar. %1$s</string>
+    <string name="study_recap">Resumen</string>
+    <string name="study_quiz">Cuestionario</string>
+    <string name="study_chapter_complete_n">Capítulo %1$d terminado</string>
+    <string name="study_keep_reading">Seguir leyendo</string>
+    <!-- %1$s is a list of names. -->
+    <string name="study_debrief_met">Conociste en este capítulo a: %1$s.</string>
+    <string name="study_chapter_complete">Capítulo terminado</string>
+    <string name="study_saved">Guardado</string>
+    <string name="study_read_it">Leerlo</string>
+
+    <!-- Flashcards due -->
+    <string name="study_cards_waiting">Guardado en este dispositivo. Esperando para sincronizar.</string>
+    <string name="study_cards_conflict">Una tarjeta cambió en otro sitio. La versión más reciente está en Notas.</string>
+    <string name="study_cards_none_due">No hay tarjetas pendientes ahora.</string>
+    <plurals name="study_cards_reviewed">
+        <item quantity="one">%1$d tarjeta repasada. Tu próximo repaso está programado.</item>
+        <item quantity="other">%1$d tarjetas repasadas. Tus próximos repasos están programados.</item>
+    </plurals>
+    <string name="study_all_caught_up">Todo al día</string>
+    <string name="study_open_note">Abrir nota</string>
+    <string name="study_review_unsaved">El repaso no se guardó. Revisa el almacenamiento del dispositivo y vuelve a intentarlo.</string>
+    <string name="study_again_10_min">Otra vez  ·  10 min</string>
+    <plurals name="study_got_it_days">
+        <item quantity="one">Lo sabía  ·  %1$d día</item>
+        <item quantity="other">Lo sabía  ·  %1$d días</item>
+    </plurals>
+
+    <!-- Comparing two answers -->
+    <string name="study_compare_failed">No se pudo verificar una segunda respuesta. Tu original sigue aquí.</string>
+    <string name="study_explanations">Explicaciones</string>
+    <string name="study_recaps">Resúmenes</string>
+    <string name="study_checking_comparison">Comprobando tu comparación…</string>
+    <!-- %1$s is a model's name. -->
+    <string name="study_asking_model">Preguntando a %1$s…</string>
+    <string name="study_usage_reused">Reutilizada · Sin solicitud nueva</string>
+    <string name="study_usage_server">En este servidor · Sin coste</string>
+    <string name="study_usage_local">Local · Sin coste</string>
+    <string name="study_next_moment_from">Siguiente momento de %1$s</string>
+    <string name="study_previous_moment_from">Momento anterior de %1$s</string>
+    <string name="study_moment_n_of_m">Momento %1$d de %2$d</string>
+    <!-- %1$s is a model's name, %2$d a chapter. -->
+    <string name="study_read_source_from">Leer la fuente de %1$s en el capítulo %2$d</string>
+    <string name="study_save_to_notes">Guardar en Notas</string>
+
+    <!-- Note and flashcard editor -->
+    <string name="study_form_note">Nota</string>
+    <string name="study_form_reflection">Reflexión</string>
+    <string name="study_form_card">Tarjeta</string>
+    <string name="study_field_thought">Escribe una idea o añade una #etiqueta</string>
+    <string name="study_field_idea">¿Qué te llamó la atención?</string>
+    <string name="study_field_reason">¿Por qué importa?</string>
+    <string name="study_field_question">¿Qué quieres recordar?</string>
+    <string name="study_field_answer">Escribe la respuesta</string>
+    <string name="study_field_tags">Etiquetas</string>
+    <string name="study_field_name_thought">Idea</string>
+    <string name="study_field_name_idea">Idea</string>
+    <string name="study_field_name_reason">Motivo</string>
+    <string name="study_field_name_question">Pregunta</string>
+    <string name="study_field_name_answer">Respuesta</string>
+    <string name="study_field_name_tags">Etiquetas</string>
+    <!-- %1$s is a tag, such as #explanation. -->
+    <string name="study_keep_as_saved">Mantener como %1$s guardado</string>
+    <string name="study_mention_hint">Escribe @ para mencionar a alguien que hayas conocido.</string>
+    <!-- %1$d is how many characters are typed, %2$s the most allowed. -->
+    <string name="study_characters_count">%1$d de %2$s caracteres</string>
+
+    <!-- Supporting passages -->
+    <string name="study_source">Fuente</string>
+    <string name="study_passage">Pasaje</string>
+    <string name="study_chapter_original">Capítulo %1$d · Pasaje original</string>
+    <string name="study_evidence_highlighted">Las palabras resaltadas vienen directamente de tu pasaje.</string>
+    <string name="study_evidence_own_words">Se muestran las propias palabras del libro.</string>
+    <string name="study_chapter_your_highlight">Capítulo %1$d  ·  Tu resaltado</string>
+    <string name="study_passage_n_of_m">Pasaje %1$d de %2$d</string>
+    <string name="study_earlier_passage">Pasaje anterior</string>
+    <string name="study_later_passage">Pasaje posterior</string>
+    <string name="study_named_together">Nombrados juntos en este pasaje</string>
+    <string name="study_show_all">Ver los %1$d</string>
+    <string name="study_evidence_timeline">Cronología</string>
+    <string name="study_evidence_contrast">Antes</string>
+    <string name="study_evidence_people">Personas</string>
+    <string name="study_evidence_together">Juntos</string>
+    <string name="study_evidence_highlights">Resaltados</string>
+
+    <!-- A result that failed the quality checks. %1$s is the reason, a sentence. -->
+    <string name="study_quality_fence">Mencionaba algo que va más allá de lo que has leído.</string>
+    <string name="study_quality_quote">Citaba o señalaba palabras que no están en tu libro.</string>
+    <string name="study_quality_action">Contenía un enlace o una instrucción.</string>
+    <string name="study_quality_answerable">Una pregunta no tenía una respuesta clara en su pasaje.</string>
+    <string name="study_quality_budget">Era demasiado largo para leerlo con comodidad.</string>
+    <string name="study_quality_substance">Sobre todo repetía el pasaje en vez de explicarlo.</string>
+    <string name="study_quality_schema">No tenía un formato que WordPerch pueda mostrar.</string>
+    <string name="study_fallback_title">Se muestran los pasajes originales</string>
+    <string name="study_fallback_quiz">Estas preguntas no superaron las comprobaciones de WordPerch, así que no se muestran. %1$s No se guardó nada ni se envió ninguna solicitud nueva.</string>
+    <string name="study_fallback_recap">Este resumen no superó las comprobaciones de WordPerch, así que no se muestra. %1$s No se guardó nada ni se envió ninguna solicitud nueva.</string>
+    <string name="study_fallback_explain">Esta explicación no superó las comprobaciones de WordPerch, así que no se muestra. %1$s No se guardó nada ni se envió ninguna solicitud nueva.</string>
+    <string name="study_quiz_from_passages">Cuestionario con los pasajes</string>
+
+    <!-- Narration of a recap or explanation -->
+    <string name="study_listen_explanation">Escuchar la explicación</string>
+    <string name="study_listen_recap">Escuchar el resumen</string>
+    <string name="study_pause_explanation">Pausar la explicación</string>
+    <string name="study_pause_recap">Pausar el resumen</string>
+    <string name="study_resume_explanation">Reanudar la explicación</string>
+    <string name="study_resume_recap">Reanudar el resumen</string>
+    <string name="study_replay_explanation">Volver a escuchar la explicación</string>
+    <string name="study_replay_recap">Volver a escuchar el resumen</string>
+    <string name="study_retry_explanation">Reintentar la explicación</string>
+    <string name="study_retry_recap">Reintentar el resumen</string>
+    <string name="study_previous_moment">Momento anterior</string>
+    <string name="study_next_moment">Siguiente momento</string>
+    <string name="study_part_n_of_m">Parte %1$d de %2$d</string>
+    <string name="study_change_speed">Cambiar la velocidad de narración</string>
+    <string name="study_narration_stopped">La narración se detuvo. Revisa la voz instalada y pulsa Reproducir para reintentarlo.</string>
+
+    <!-- Talking about a passage -->
+    <!-- %1$s is the account, such as "ChatGPT · Account 1". -->
+    <string name="study_voice_connecting">Conectando con %1$s.</string>
+    <string name="study_voice_ready_speak">Listo. Elige Hablar para preguntar sobre este pasaje.</string>
+    <string name="study_voice_ready_type">Listo. Escribe una pregunta sobre este pasaje.</string>
+    <string name="study_voice_follow_up_speak">Listo para otra pregunta. Elige Hablar cuando quieras.</string>
+    <string name="study_voice_follow_up_type">Listo para otra pregunta. Escríbela cuando quieras.</string>
+    <string name="study_voice_listening">Escuchando.</string>
+    <string name="study_voice_thinking">Pensando en este pasaje.</string>
+    <string name="study_voice_answering_aloud">Respondiendo en voz alta. Detener interrumpe.</string>
+    <string name="study_voice_answering">Respondiendo.</string>
+    <string name="study_voice_no_answer">No llegó ninguna respuesta. Vuelve a preguntar cuando quieras.</string>
+    <string name="study_voice_nothing_heard">No se oyó nada. Vuelve a hablar o escribe.</string>
+    <string name="study_voice_dropped">Se perdió la conexión. No se reproducirá nada hasta que vuelvas a conectar.</string>
+    <string name="study_voice_paused">En pausa mientras WordPerch estaba en segundo plano.</string>
+    <string name="study_voice_mic_denied">Se denegó el acceso al micrófono. Puedes seguir escribiendo.</string>
+    <string name="study_voice_account_denied">%1$s no puede mantener una conversación de voz ahora.</string>
+    <string name="study_voice_ended">Conversación terminada.</string>
+    <string name="study_voice_this_book">Este libro</string>
+    <string name="study_voice_scope">Alcance</string>
+    <string name="study_voice_book_only">Solo este libro</string>
+    <string name="study_voice_account">Cuenta</string>
+    <string name="study_voice_audio">Audio</string>
+    <string name="study_voice_audio_off">Desactivado, solo texto</string>
+    <string name="study_voice_spoken">Respuestas habladas</string>
+    <string name="study_voice_text_only">Solo texto</string>
+    <string name="study_voice_line_you">Tú: %1$s</string>
+    <string name="study_voice_line_answer">Respuesta: %1$s</string>
+    <string name="study_voice_line_you_stopped">Tú: %1$s (detenido)</string>
+    <string name="study_voice_line_answer_stopped">Respuesta: %1$s (detenida)</string>
+    <string name="study_voice_speak">Hablar</string>
+    <string name="study_voice_stop_listening">Dejar de escuchar</string>
+    <string name="study_voice_reconnect">Volver a conectar</string>
+    <string name="study_voice_end">Terminar conversación</string>
+    <string name="study_voice_type_question">O escribe una pregunta</string>
+    <string name="study_voice_type_follow_up">O escribe otra pregunta</string>
+    <string name="study_voice_send">Enviar</string>
+    <string name="study_voice_privacy_tv">Nada escucha hasta que eliges Hablar. Atrás termina y olvida la conversación.</string>
+    <string name="study_voice_privacy">Nada escucha hasta que eliges Hablar. Al terminar, se olvida esta conversación.</string>
+    <!-- A detail's label and value, read together: "Account: ChatGPT". -->
+    <string name="study_voice_detail">%1$s: %2$s</string>
+    <!-- Comparing with the reader's own AI account (#67). %1$s is a model or an account's name, such as OpenRouter. -->
+    <string name="study_compare_with">¿Comparar con %1$s?</string>
+    <string name="study_compare_not_now">Ahora no</string>
+    <!-- %1$s is an amount, such as $0.0020. -->
+    <string name="study_compare_for_about">Comparar por ~%1$s</string>
+    <string name="study_compare_for_under">Comparar por menos de %1$s</string>
+    <string name="study_compare_for_up_to">Comparar por hasta %1$s</string>
+    <string name="study_compare_uses_plan">Usa tu plan de %1$s</string>
+    <string name="study_compare_on_account">Comparar con tu cuenta de %1$s</string>
+    <string name="study_compare_pays_plan">Cuenta para los límites de tu plan de %1$s.</string>
+    <string name="study_compare_pays_credits">Lo pagan tus créditos de %1$s, nunca más de %2$s junto con tu primera respuesta.</string>
+    <string name="study_compare_pays_account">Lo paga tu cuenta de %1$s, con sus propias tarifas.</string>
+    <!-- %2$s is one of study_compare_pays_plan, study_compare_pays_credits or study_compare_pays_account. -->
+    <string name="study_compare_detail">Envía los mismos pasajes a %1$s con tu cuenta. %2$s Tu primera respuesta no se vuelve a pedir.</string>
+    <string name="study_usage_free_model">%1$s · Modelo gratuito</string>
+    <string name="study_usage_your_plan">%1$s · Tu plan</string>
+    <string name="study_usage_your_credits">%1$s · Tus créditos</string>
+    <string name="study_compare_not_compared">No se comparó. Tu original sigue aquí.</string>
+    <string name="study_compare_used">Esta respuesta ya se comparó. Tu original sigue aquí.</string>
+    <string name="study_compare_request_limit">Comparar superaría tu límite de gasto por solicitud junto con la primera respuesta. Tu original sigue aquí.</string>
+    <string name="study_compare_daily_limit">Comparar superaría el límite de gasto de hoy de esta cuenta. Tu original sigue aquí.</string>
+    <string name="study_compare_consent">Permite esta cuenta en Ajustes antes de comparar. Tu original sigue aquí.</string>
+    <!-- What a request runs on while it runs (#155). %1$s is the provider, such as Claude; %2$s its model. -->
+    <string name="study_route_model">%1$s · %2$s</string>
+    <string name="study_route_explain_with">Explicar con %1$s</string>
+    <!-- %2$s is a count of passages, as study_passages. -->
+    <string name="study_route_uses_plan">Usa tu plan de %1$s · %2$s</string>
+    <string name="study_route_account">Tu cuenta de %1$s · %2$s</string>
+</resources>

@@ -31,15 +31,69 @@ import wordperch.ui.screens.LocalShortPhone
 import wordperch.ui.screens.notebook.SaveStudyCard
 import wordperch.ui.screens.settings.ModelPicker
 import kotlin.math.roundToInt
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_done
+import wordperch.ui.screens.resources.study_another_round
+import wordperch.ui.screens.resources.study_answer
+import wordperch.ui.screens.resources.study_answer_from_memory
+import wordperch.ui.screens.resources.study_chapter
+import wordperch.ui.screens.resources.study_check_order
+import wordperch.ui.screens.resources.study_clear
+import wordperch.ui.screens.resources.study_continue
+import wordperch.ui.screens.resources.study_correct
+import wordperch.ui.screens.resources.study_did_you_remember
+import wordperch.ui.screens.resources.study_from_chapter
+import wordperch.ui.screens.resources.study_got_it
+import wordperch.ui.screens.resources.study_marked_for_review
+import wordperch.ui.screens.resources.study_n_correct
+import wordperch.ui.screens.resources.study_n_of_m
+import wordperch.ui.screens.resources.study_not_quite
+import wordperch.ui.screens.resources.study_questions
+import wordperch.ui.screens.resources.study_quick_quiz
+import wordperch.ui.screens.resources.study_quiz_all_correct
+import wordperch.ui.screens.resources.study_quiz_changed
+import wordperch.ui.screens.resources.study_quiz_complete
+import wordperch.ui.screens.resources.study_quiz_perfect
+import wordperch.ui.screens.resources.study_quiz_position
+import wordperch.ui.screens.resources.study_quiz_position_ai
+import wordperch.ui.screens.resources.study_quiz_practice
+import wordperch.ui.screens.resources.study_quiz_revisiting
+import wordperch.ui.screens.resources.study_read_passage_in_chapter
+import wordperch.ui.screens.resources.study_recent_rounds
+import wordperch.ui.screens.resources.study_recent_rounds_inline
+import wordperch.ui.screens.resources.study_remembered
+import wordperch.ui.screens.resources.study_resume
+import wordperch.ui.screens.resources.study_reveal_answer
+import wordperch.ui.screens.resources.study_review
+import wordperch.ui.screens.resources.study_see_results
+import wordperch.ui.screens.resources.study_selected
+import wordperch.ui.screens.resources.study_skill_attribution
+import wordperch.ui.screens.resources.study_skill_cause
+import wordperch.ui.screens.resources.study_skill_choice
+import wordperch.ui.screens.resources.study_skill_cloze
+import wordperch.ui.screens.resources.study_skill_match
+import wordperch.ui.screens.resources.study_skill_sequence
+import wordperch.ui.screens.resources.study_skill_true_false
+import wordperch.ui.screens.resources.study_sync_failed
+import wordperch.ui.screens.resources.study_type_answer
+import wordperch.ui.screens.resources.study_up_to_questions
+import wordperch.ui.screens.resources.study_worth_another_look
+import wordperch.ui.screens.resources.study_you_put
+import wordperch.ui.screens.resources.study_you_wrote
+import wordperch.ui.screens.resources.study_your_answer
+import wordperch.ui.screens.resources.study_your_answer_wrong
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.pluralStringResource
 
+@Composable
 private fun skill(name: String) = when (name) {
-    "Cloze" -> "Missing word"
-    "TrueFalse" -> "True or false"
-    "Cause" -> "Cause and effect"
-    "Sequence" -> "Reading order"
-    "Match" -> "Match chapters"
-    "Choice" -> "Word choice"
-    "Attribution" -> "Who said it?"
+    "Cloze" -> stringResource(Res.string.study_skill_cloze)
+    "TrueFalse" -> stringResource(Res.string.study_skill_true_false)
+    "Cause" -> stringResource(Res.string.study_skill_cause)
+    "Sequence" -> stringResource(Res.string.study_skill_sequence)
+    "Match" -> stringResource(Res.string.study_skill_match)
+    "Choice" -> stringResource(Res.string.study_skill_choice)
+    "Attribution" -> stringResource(Res.string.study_skill_attribution)
     else -> name
 }
 
@@ -64,8 +118,8 @@ internal fun QuizSession(
     val first = remember { FocusRequester() }
     val manager = LocalFocusManager.current
     if (conflict) {
-        WpText("This quiz changed on another device.", 21f * k, c.text1)
-        WpButton("Continue", { change(resumeQuiz()) })
+        WpText(stringResource(Res.string.study_quiz_changed), 21f * k, c.text1)
+        WpButton(stringResource(Res.string.study_continue), { change(resumeQuiz()) })
         return
     }
     if (at >= total) {
@@ -76,13 +130,13 @@ internal fun QuizSession(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     QuizScore(total - missed.size, total, model.reduceMotion)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        WpText(if (missed.isEmpty()) "Perfect round" else "Quiz complete", 16f * k, c.text2, weight = FontWeight.Medium)
-                        WpText("${total - missed.size} of $total", 40f * k, c.text1, Modifier.semantics { heading() }, book = true)
+                        WpText(if (missed.isEmpty()) stringResource(Res.string.study_quiz_perfect) else stringResource(Res.string.study_quiz_complete), 16f * k, c.text2, weight = FontWeight.Medium)
+                        WpText(stringResource(Res.string.study_n_of_m, total - missed.size, total), 40f * k, c.text1, Modifier.semantics { heading() }, book = true)
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WpButton("Done", done, Modifier.focusRequester(first))
-                    WpButton("Another round", {
+                    WpButton(stringResource(Res.string.common_done), done, Modifier.focusRequester(first))
+                    WpButton(stringResource(Res.string.study_another_round), {
                         change(request.copy(choice = nextChoice, count = page.requested ?: request.count, restart = true))
                     }, kind = ButtonKind.SECONDARY)
                 }
@@ -97,9 +151,9 @@ internal fun QuizSession(
             }
             if (short && page.record.recent.size > 1) {
                 val scores = page.record.recent.take(4).reversed().joinToString("   ·   ")
-                WpText("Recent rounds    $scores", 14f, c.text2)
+                WpText(stringResource(Res.string.study_recent_rounds_inline, scores), 14f, c.text2)
             } else if (page.record.recent.size > 1) {
-                WpText("Recent rounds", 15f * k, c.text2, weight = FontWeight.SemiBold)
+                WpText(stringResource(Res.string.study_recent_rounds), 15f * k, c.text2, weight = FontWeight.SemiBold)
                 Row(Modifier.widthIn(max = if (tv) 760.dp else 440.dp).fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
                     page.record.recent.take(5).reversed().forEachIndexed { i, score ->
@@ -115,7 +169,7 @@ internal fun QuizSession(
             }
         }, side = {
             if (missed.isNotEmpty()) {
-                WpText("Worth another look", (if (short) 20f else 24f) * k, c.text1,
+                WpText(stringResource(Res.string.study_worth_another_look), (if (short) 20f else 24f) * k, c.text1,
                     Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
                 for ((number, item) in missed.withIndex()) key(number) {
                     val ref = page.sources[item.source]
@@ -128,7 +182,7 @@ internal fun QuizSession(
                 }
             } else {
                 WpText(book.title, 19f * k, c.text2, maxLines = 2)
-                WpText("You answered every question correctly.", 24f * k, c.text1, book = true)
+                WpText(stringResource(Res.string.study_quiz_all_correct), 24f * k, c.text1, book = true)
             }
         })
         return
@@ -164,7 +218,7 @@ internal fun QuizSession(
             at = page.results.size
             resetScroll()
         }
-        val header = if (request.noteId != null) "Practice" else "Quick quiz"
+        val header = if (request.noteId != null) stringResource(Res.string.study_quiz_practice) else stringResource(Res.string.study_quick_quiz)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (wide) {
                 val width = if (tv) 92.dp else 62.dp
@@ -177,25 +231,26 @@ internal fun QuizSession(
             }
             if (at == 0 && !feedback && total < 3) {
                 // A short reading window cannot fill any of the preset sizes.
-                WpText(if (total == 1) "1 question" else "$total questions", 15f * k, c.text2)
+                WpText(pluralStringResource(Res.plurals.study_questions, total, total), 15f * k, c.text2)
             } else if (at == 0 && page.chapter == null && request.noteId == null && !feedback) {
                 listOf(3, 5, 10).forEach { size ->
+                    val upTo = pluralStringResource(Res.plurals.study_up_to_questions, size, size)
                     WpChip("$size", (page.requested ?: request.count) == size, {
                         if (!busy && size != (page.requested ?: request.count)) change(request.copy(count = size, restart = true))
-                    }, Modifier.semantics { contentDescription = "Up to $size questions" })
+                    }, Modifier.semantics { contentDescription = upTo })
                 }
-            } else WpText("${page.results.count { it }} correct", 16f * k, c.text2)
+            } else WpText(stringResource(Res.string.study_n_correct, page.results.count { it }), 16f * k, c.text2)
         }
         StudyMeter(at + 1, total)
         StudyMotion(model, at) {
             StudyColumns(main = {
                 StudyBand(model, book, if (wide) Modifier.heightIn(min = if (tv) 300.dp else 210.dp) else Modifier) {
-                    val origin = if (q.ai) "  ·  AI" else ""
-                    WpText("${at + 1} of $total   ·   ${skill(q.kind)}$origin", 15f * k, c.text2, weight = FontWeight.Medium)
+                    val position = if (q.ai) Res.string.study_quiz_position_ai else Res.string.study_quiz_position
+                    WpText(stringResource(position, at + 1, total, skill(q.kind)), 15f * k, c.text2, weight = FontWeight.Medium)
                     WpText(q.prompt, (if (short || q.prompt.length > 130) 19f else if (wide) 30f else 26f) * k, c.text1,
                         Modifier.semantics { heading() }, book = true, lineHeight = 1.3f)
                     if (recall && (feedback || revealed)) {
-                        WpText("Answer", 15f * k, c.text2, weight = FontWeight.SemiBold)
+                        WpText(stringResource(Res.string.study_answer), 15f * k, c.text2, weight = FontWeight.SemiBold)
                         WpText(q.options.first(), 21f * k, c.text1, book = true, lineHeight = 1.35f)
                     }
                 }
@@ -204,25 +259,25 @@ internal fun QuizSession(
                 if (finished != null && !recall) QuizFeedback(model, book, q, source, finished, false, page.results.size == total,
                     next, k, refresh, read = { read(source, at) }, proceed = proceed)
                 else if (!feedback && !revealed && page.record.weak.contains(q.kind))
-                    WpText("Revisiting a skill from your last quiz", 14f * k, c.text2)
+                    WpText(stringResource(Res.string.study_quiz_revisiting), 14f * k, c.text2)
             }, side = {
                 when {
                     recall && finished != null -> QuizFeedback(model, book, q, source, finished, true, page.results.size == total,
                         next, k, refresh, read = { read(source, at) }, proceed = proceed)
                     recall && revealed -> {
-                        if (typed.text.isNotBlank()) WpText("You wrote “${typed.text}”", 17f * k, c.text2)
-                        WpText("Did you remember it?", 17f * k, c.text1, weight = FontWeight.SemiBold)
+                        if (typed.text.isNotBlank()) WpText(stringResource(Res.string.study_you_wrote, typed.text.toString()), 17f * k, c.text2)
+                        WpText(stringResource(Res.string.study_did_you_remember), 17f * k, c.text1, weight = FontWeight.SemiBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            WpButton("Got it", { send(listOf(0)) }, Modifier.focusRequester(next), enabled = !busy, icon = WpIcons.check)
-                            WpButton("Review", { send(listOf(1)) }, kind = ButtonKind.SECONDARY, enabled = !busy, icon = WpIcons.rotateCcw)
+                            WpButton(stringResource(Res.string.study_got_it), { send(listOf(0)) }, Modifier.focusRequester(next), enabled = !busy, icon = WpIcons.check)
+                            WpButton(stringResource(Res.string.study_review), { send(listOf(1)) }, kind = ButtonKind.SECONDARY, enabled = !busy, icon = WpIcons.rotateCcw)
                         }
                     }
                     recall -> {
-                        WpText("Answer from memory, then check.", 16f * k, c.text2)
+                        WpText(stringResource(Res.string.study_answer_from_memory), 16f * k, c.text2)
                         // Typing is a choice, never the way to answer. A TV has no keyboard to offer.
-                        if (typing && !tv) WpField(typed, "Your answer", Modifier.fillMaxWidth(), icon = null, lines = 3, autoFocus = true)
-                        WpButton("Reveal answer", { manager.clearFocus(); revealed = true }, Modifier.focusRequester(first), icon = WpIcons.eye)
-                        if (!typing && !tv) WpButton("Type an answer", { typing = true }, kind = ButtonKind.SECONDARY, icon = WpIcons.type, compact = true)
+                        if (typing && !tv) WpField(typed, stringResource(Res.string.study_your_answer), Modifier.fillMaxWidth(), icon = null, lines = 3, autoFocus = true)
+                        WpButton(stringResource(Res.string.study_reveal_answer), { manager.clearFocus(); revealed = true }, Modifier.focusRequester(first), icon = WpIcons.eye)
+                        if (!typing && !tv) WpButton(stringResource(Res.string.study_type_answer), { typing = true }, kind = ButtonKind.SECONDARY, icon = WpIcons.type, compact = true)
                     }
                     else -> QuizChoices(q, picks, finished, busy, ordered, first, k, wide,
                         tap = { i ->
@@ -237,8 +292,8 @@ internal fun QuizSession(
                     if (tv) (if (feedback || revealed) next else first).requestFocus()
                 }
                 if (error) {
-                    WpText("Couldn’t sync this answer. Try again or resume the latest quiz.", 15f * k, c.text2)
-                    WpButton("Resume", { change(resumeQuiz()) }, kind = ButtonKind.SECONDARY)
+                    WpText(stringResource(Res.string.study_sync_failed), 15f * k, c.text2)
+                    WpButton(stringResource(Res.string.study_resume), { change(resumeQuiz()) }, kind = ButtonKind.SECONDARY)
                 }
             })
         }
@@ -276,11 +331,11 @@ private fun QuizChoices(
             else -> ('A' + i).toString()
         }
         val note = when {
-            ordered && graded && picks.isNotEmpty() && placed != q.correct.indexOf(i) -> "You put ${placed + 1}"
+            ordered && graded && picks.isNotEmpty() && placed != q.correct.indexOf(i) -> stringResource(Res.string.study_you_put, placed + 1)
             ordered -> null
-            state == Tile.Right && i in picks -> "Your answer"
-            state == Tile.Right -> "Answer"
-            state == Tile.Wrong -> "Your answer"
+            state == Tile.Right && i in picks -> stringResource(Res.string.study_your_answer)
+            state == Tile.Right -> stringResource(Res.string.study_answer)
+            state == Tile.Wrong -> stringResource(Res.string.study_your_answer)
             else -> null
         }
         AnswerTile(q.options[i], badge, state, note, centered = binary, k = k, wide = wide,
@@ -292,8 +347,8 @@ private fun QuizChoices(
             shown.forEachIndexed { n, i -> tile(i, n, Modifier.weight(1f).fillMaxHeight()) }
         } else shown.forEachIndexed { n, i -> tile(i, n, Modifier.fillMaxWidth()) }
         if (ordered && !graded) FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            WpButton("Check order", check, enabled = picks.size == q.options.size && !busy)
-            WpButton("Clear", clear, kind = ButtonKind.SECONDARY, icon = WpIcons.rotateCcw, enabled = picks.isNotEmpty() && !busy)
+            WpButton(stringResource(Res.string.study_check_order), check, enabled = picks.size == q.options.size && !busy)
+            WpButton(stringResource(Res.string.study_clear), clear, kind = ButtonKind.SECONDARY, icon = WpIcons.rotateCcw, enabled = picks.isNotEmpty() && !busy)
         }
     }
 }
@@ -314,14 +369,15 @@ private fun AnswerTile(
     }
     val shape = RoundedCornerShape(if (tv) 24.dp else 18.dp)
     val described = when (state) {
-        Tile.Right -> note ?: "Correct"
-        Tile.Wrong -> "Your answer, not correct"
-        Tile.Picked -> "Selected"
+        Tile.Right -> note ?: stringResource(Res.string.study_correct)
+        Tile.Wrong -> stringResource(Res.string.study_your_answer_wrong)
+        Tile.Picked -> stringResource(Res.string.study_selected)
         else -> null
     }
+    val yours = stringResource(Res.string.study_your_answer)
     Row(modifier.heightIn(min = if (tv) 96.dp else if (centered) 72.dp else 56.dp).clip(shape)
         .semantics(mergeDescendants = true) {
-            selected = state == Tile.Picked || note == "Your answer"
+            selected = state == Tile.Picked || note == yours
             described?.let { stateDescription = it }
         }
         .wpTap(interaction, onTap)
@@ -371,10 +427,10 @@ private fun QuizFeedback(
                     if (right) c.canvas else c.text1)
             }
             WpText(when {
-                recall && right -> "Remembered"
-                recall -> "Marked for review"
-                right -> "Correct"
-                else -> "Not quite"
+                recall && right -> stringResource(Res.string.study_remembered)
+                recall -> stringResource(Res.string.study_marked_for_review)
+                right -> stringResource(Res.string.study_correct)
+                else -> stringResource(Res.string.study_not_quite)
             }, 22f * k, c.text1, weight = FontWeight.SemiBold)
         }
         val why = q.why.trim().takeIf { !ordered && it.isNotBlank() && it != q.options.firstOrNull() && it != source.quote }
@@ -384,22 +440,23 @@ private fun QuizFeedback(
             horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.fillMaxHeight().width(3.dp).background(c.text3, CircleShape))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                WpText("From Chapter ${source.chapter}", 13f * k, c.text3, weight = FontWeight.Medium)
+                WpText(stringResource(Res.string.study_from_chapter, source.chapter), 13f * k, c.text3, weight = FontWeight.Medium)
                 WpText("“${source.quote.clipped(240)}”", 17f * k, c.text1, book = true, italic = true, lineHeight = 1.42f)
             }
         }
         StudySourceActions(model, book, source, q, refresh, read)
-        WpButton(if (last) "See results" else "Continue", proceed, Modifier.focusRequester(next), icon = WpIcons.arrowRight)
+        WpButton(if (last) stringResource(Res.string.study_see_results) else stringResource(Res.string.study_continue), proceed, Modifier.focusRequester(next), icon = WpIcons.arrowRight)
     }
 }
 
 @Composable
 private fun StudySourceActions(model: AppModel, book: AskBook, ref: StudySource, q: Challenge, refresh: () -> Unit, read: () -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        WpButton("Chapter ${ref.chapter}", read, Modifier.semantics { contentDescription = "Read passage in chapter ${ref.chapter}" },
+        val described = stringResource(Res.string.study_read_passage_in_chapter, ref.chapter)
+        WpButton(stringResource(Res.string.study_chapter, ref.chapter), read, Modifier.semantics { contentDescription = described },
             kind = ButtonKind.SECONDARY, icon = WpIcons.bookOpen, compact = true)
         // An ordering or matching answer spans several passages, so as a card it would cite only the first.
-        if (!model.isTv && q.kind !in setOf("Sequence", "Match")) SaveStudyCard(model, book.id, AskAnswer("", title = "Review",
+        if (!model.isTv && q.kind !in setOf("Sequence", "Match")) SaveStudyCard(model, book.id, AskAnswer("", title = stringResource(Res.string.study_review),
             facts = listOf(q.correct.joinToString("  →  ") { q.options[it] }), moments = listOf(ref.moment())), q.prompt.clipped(350), refresh)
     }
 }

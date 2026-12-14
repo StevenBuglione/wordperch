@@ -57,6 +57,33 @@ import wordperch.ui.screens.Route
 import wordperch.ui.screens.Session
 import wordperch.ui.screens.Skeletons
 import wordperch.ui.screens.failure
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.ago_days
+import wordperch.ui.screens.resources.ago_minutes
+import wordperch.ui.screens.resources.ago_now
+import wordperch.ui.screens.resources.ago_yesterday
+import wordperch.ui.screens.resources.common_close
+import wordperch.ui.screens.resources.common_try_again
+import wordperch.ui.screens.resources.library_books
+import wordperch.ui.screens.resources.library_filter_all
+import wordperch.ui.screens.resources.library_home
+import wordperch.ui.screens.resources.library_inbox
+import wordperch.ui.screens.resources.library_inbox_back_to_close
+import wordperch.ui.screens.resources.library_inbox_earlier
+import wordperch.ui.screens.resources.library_inbox_finish_note
+import wordperch.ui.screens.resources.library_inbox_hours_ago
+import wordperch.ui.screens.resources.library_inbox_new
+import wordperch.ui.screens.resources.library_inbox_nothing_new
+import wordperch.ui.screens.resources.library_inbox_nothing_new_note
+import wordperch.ui.screens.resources.library_inbox_nothing_new_tv
+import wordperch.ui.screens.resources.library_inbox_see_all
+import wordperch.ui.screens.resources.library_inbox_this_week
+import wordperch.ui.screens.resources.library_inbox_today
+import wordperch.ui.screens.resources.library_inbox_view_book
+import wordperch.ui.screens.resources.library_inbox_your_server
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.number
 
 /*
  * The Inbox, as the prototype lays it out: news from the reader's server, newest first, grouped by when it
@@ -67,18 +94,19 @@ import wordperch.ui.screens.failure
 @OptIn(kotlin.time.ExperimentalTime::class)
 private fun nowSeconds(): Long = kotlin.time.Clock.System.now().epochSeconds
 
+@Composable
 private fun ago(at: Long, now: Long): String {
     val s = (now - at).coerceAtLeast(0)
     return when {
-        s < 60 -> "Just now"
-        s < 3600 -> "${s / 60} min ago"
-        s < 86_400 -> "${s / 3600} h ago"
-        s < 2 * 86_400 -> "Yesterday"
-        else -> "${s / 86_400} days ago"
+        s < 60 -> stringResource(Res.string.ago_now)
+        s < 3600 -> (s / 60).toInt().let { pluralStringResource(Res.plurals.ago_minutes, it, it) }
+        s < 86_400 -> (s / 3600).toInt().let { pluralStringResource(Res.plurals.library_inbox_hours_ago, it, it) }
+        s < 2 * 86_400 -> stringResource(Res.string.ago_yesterday)
+        else -> (s / 86_400).toInt().let { pluralStringResource(Res.plurals.ago_days, it, it) }
     }
 }
 
-private val filters = listOf("All", "Books", "Your server")
+private val filters = listOf(Res.string.library_filter_all, Res.string.library_books, Res.string.library_inbox_your_server)
 private fun InboxItem.shows(filter: Int) = when (filter) { 1 -> kind != "admin" && kind != "reply"; 2 -> kind == "admin" || kind == "reply"; else -> true }
 
 /** The bell beside the account button, with a white dot when there is news. */
@@ -105,10 +133,11 @@ internal fun InboxButton(model: AppModel, modifier: Modifier = Modifier) {
         if (wasOpen && !model.tvInbox) runCatching { bell.requestFocus() }
         wasOpen = model.tvInbox
     }
+    val name = if (unread > 0) pluralStringResource(Res.plurals.library_inbox_new, unread, unread) else stringResource(Res.string.library_inbox)
     Box(modifier.size(size.dp)) {
         // The name sits on the control itself, so a screen reader announces "Inbox, button".
         Box(Modifier.size(size.dp).focusRequester(bell).clip(CircleShape).semantics(mergeDescendants = true) {
-            contentDescription = if (unread > 0) "Inbox, $unread new" else "Inbox"; role = androidx.compose.ui.semantics.Role.Button
+            contentDescription = name; role = androidx.compose.ui.semantics.Role.Button
         }.wpTap(i, { if (tv) model.tvInbox = true else model.tab("inbox") }).background(if (lit) c.primary else c.avatar),
             contentAlignment = Alignment.Center) {
             WpIconView(WpIcons.bell, if (tv) 26f else 17f, if (lit) c.textOnPrimary else c.text1)
@@ -153,13 +182,13 @@ fun InboxScreen(model: AppModel) {
             Row(Modifier.height(44.dp).wpTap(back, { model.tab("home") }), horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 WpIconView(WpIcons.chevronLeft, 20f, c.text1)
-                WpText("Home", 17f, c.text1)
+                WpText(stringResource(Res.string.library_home), 17f, c.text1)
             }
         }
-        WpText("Inbox", if (tv) 56f else if (phone) 34f else 30f, c.text1, Modifier.semantics { heading() },
+        WpText(stringResource(Res.string.library_inbox), if (tv) 56f else if (phone) 34f else 30f, c.text1, Modifier.semantics { heading() },
             weight = if (phone || tv) FontWeight.Bold else FontWeight.SemiBold, letterSpacing = if (tv) -1f else -0.5f)
         Box(Modifier.then(if (phone) Modifier.fillMaxWidth() else Modifier.width(if (tv) 640.dp else 420.dp))) {
-            WpSegmented(filters, filter, { filter = it }, Modifier.fillMaxWidth())
+            WpSegmented(filters.map { stringResource(it) }, filter, { filter = it }, Modifier.fillMaxWidth())
         }
         val list = inbox
         when {
@@ -168,11 +197,10 @@ fun InboxScreen(model: AppModel) {
             else -> {
                 val shown = list.items.filter { it.shows(filter) }
                 if (shown.isEmpty()) Box(Modifier.fillMaxWidth().padding(top = if (tv) 80.dp else 40.dp), contentAlignment = Alignment.Center) {
-                    WpStateBlock(WpIcons.bell, "Nothing new",
-                        "New books, X-Ray guides and answers from your server's admin show up here. Choose what reaches you in Settings, Notifications.")
+                    WpStateBlock(WpIcons.bell, stringResource(Res.string.library_inbox_nothing_new), stringResource(Res.string.library_inbox_nothing_new_note))
                 }
                 val groups = shown.groupBy { item ->
-                    when { now - item.at < 86_400 -> "Today"; now - item.at < 7 * 86_400 -> "This week"; else -> "Earlier" }
+                    when { now - item.at < 86_400 -> Res.string.library_inbox_today; now - item.at < 7 * 86_400 -> Res.string.library_inbox_this_week; else -> Res.string.library_inbox_earlier }
                 }
                 val split = !phone && !tv && shown.isNotEmpty()
                 var preview by remember(inbox, filter) { mutableStateOf(shown.firstOrNull()) }
@@ -180,7 +208,7 @@ fun InboxScreen(model: AppModel) {
                     Column(if (split) Modifier.weight(0.44f) else Modifier.widthIn(max = if (tv) 1240.dp else 760.dp),
                         verticalArrangement = Arrangement.spacedBy(if (tv) 8.dp else 4.dp)) {
                         for ((label, items) in groups) {
-                            WpText(label, if (tv) 24f else 13f, c.text3, Modifier.padding(top = if (tv) 10.dp else 6.dp, bottom = 4.dp).semantics { heading() },
+                            WpText(stringResource(label), if (tv) 24f else 13f, c.text3, Modifier.padding(top = if (tv) 10.dp else 6.dp, bottom = 4.dp).semantics { heading() },
                                 weight = FontWeight.SemiBold)
                             items.forEach { item ->
                                 InboxRow(model, item, now, selected = split && preview == item,
@@ -195,10 +223,10 @@ fun InboxScreen(model: AppModel) {
                             WpText(item.title, 27f, c.text1, weight = FontWeight.SemiBold)
                             WpText(item.body, 18f, c.text2, lineHeight = 1.45f)
                             val book = item.bookId
-                            if (item.kind == "draft") WpButton("Finish note", {
+                            if (item.kind == "draft") WpButton(stringResource(Res.string.library_inbox_finish_note), {
                                 model.open(Route.FinishNote(item.id.removePrefix("draft-")))
                             }, icon = WpIcons.notebookPen)
-                            else if (book != null) WpButton("View book", { model.open(Route.Book(book, "")) }, icon = WpIcons.bookOpen)
+                            else if (book != null) WpButton(stringResource(Res.string.library_inbox_view_book), { model.open(Route.Book(book, "")) }, icon = WpIcons.bookOpen)
                         }
                     }
                 }
@@ -277,29 +305,29 @@ internal fun TvInboxPopover(model: AppModel) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                WpText("Inbox", 34f, c.text1, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.Bold)
-                WpText("Back to close", 20f, c.text3)
+                WpText(stringResource(Res.string.library_inbox), 34f, c.text1, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.Bold)
+                WpText(stringResource(Res.string.library_inbox_back_to_close), 20f, c.text3)
             }
             val list = inbox
             // Every state holds the remote's focus, so the panel never opens without a visible target.
             when {
                 failed != null -> {
                     WpText(failed!!.message, 22f, c.text2)
-                    WpButton("Try again", { attempt++ }, Modifier.focusRequester(first))
+                    WpButton(stringResource(Res.string.common_try_again), { attempt++ }, Modifier.focusRequester(first))
                 }
                 list == null -> {
                     Skeletons(3)
-                    WpButton("Close", { model.tvInbox = false }, Modifier.focusRequester(first), kind = ButtonKind.SECONDARY)
+                    WpButton(stringResource(Res.string.common_close), { model.tvInbox = false }, Modifier.focusRequester(first), kind = ButtonKind.SECONDARY)
                 }
                 list.items.isEmpty() -> {
-                    WpStateBlock(WpIcons.bell, "Nothing new", "New books, X-Ray guides and answers from your server's admin show up here.")
-                    WpButton("Close", { model.tvInbox = false }, Modifier.focusRequester(first), kind = ButtonKind.SECONDARY)
+                    WpStateBlock(WpIcons.bell, stringResource(Res.string.library_inbox_nothing_new), stringResource(Res.string.library_inbox_nothing_new_tv))
+                    WpButton(stringResource(Res.string.common_close), { model.tvInbox = false }, Modifier.focusRequester(first), kind = ButtonKind.SECONDARY)
                 }
                 else -> list.items.take(5).forEachIndexed { n, item ->
                     Box(if (n == 0) Modifier.focusRequester(first) else Modifier) { InboxRow(model, item, now, onOpen = { model.tvInbox = false }) }
                 }
             }
-            if ((inbox?.items?.size ?: 0) > 5) WpButton("See all ${inbox!!.items.size}", { model.tvInbox = false; model.tab("inbox") }, kind = ButtonKind.SECONDARY)
+            if ((inbox?.items?.size ?: 0) > 5) WpButton(stringResource(Res.string.library_inbox_see_all, number(inbox!!.items.size)), { model.tvInbox = false; model.tab("inbox") }, kind = ButtonKind.SECONDARY)
         }
     }
     // Focus follows the panel from loading to its result, or to the failure and back again.

@@ -53,15 +53,67 @@ import wordperch.ui.kit.wpTap
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Skeletons
 import wordperch.ui.screens.failure
+import wordperch.ui.screens.i18n.number
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_try_again
+import wordperch.ui.screens.resources.reader_word_ask
+import wordperch.ui.screens.resources.reader_word_ask_meaning
+import wordperch.ui.screens.resources.reader_word_chapter
+import wordperch.ui.screens.resources.reader_word_choose_language
+import wordperch.ui.screens.resources.reader_word_comes_up
+import wordperch.ui.screens.resources.reader_word_comes_up_first
+import wordperch.ui.screens.resources.reader_word_comes_up_twice
+import wordperch.ui.screens.resources.reader_word_comes_up_twice_first
+import wordperch.ui.screens.resources.reader_word_defined_by_ai
+import wordperch.ui.screens.resources.reader_word_find_language
+import wordperch.ui.screens.resources.reader_word_lang_ar
+import wordperch.ui.screens.resources.reader_word_lang_de
+import wordperch.ui.screens.resources.reader_word_lang_en
+import wordperch.ui.screens.resources.reader_word_lang_es
+import wordperch.ui.screens.resources.reader_word_lang_fr
+import wordperch.ui.screens.resources.reader_word_lang_hi
+import wordperch.ui.screens.resources.reader_word_lang_it
+import wordperch.ui.screens.resources.reader_word_lang_ja
+import wordperch.ui.screens.resources.reader_word_lang_ko
+import wordperch.ui.screens.resources.reader_word_lang_nl
+import wordperch.ui.screens.resources.reader_word_lang_pl
+import wordperch.ui.screens.resources.reader_word_lang_pt
+import wordperch.ui.screens.resources.reader_word_lang_ru
+import wordperch.ui.screens.resources.reader_word_lang_sv
+import wordperch.ui.screens.resources.reader_word_lang_zh
+import wordperch.ui.screens.resources.reader_word_looking_up
+import wordperch.ui.screens.resources.reader_word_lookup_failed
+import wordperch.ui.screens.resources.reader_word_no_definition
+import wordperch.ui.screens.resources.reader_word_no_language
+import wordperch.ui.screens.resources.reader_word_no_mentions
+import wordperch.ui.screens.resources.reader_word_not_translated
+import wordperch.ui.screens.resources.reader_word_pick_language
+import wordperch.ui.screens.resources.reader_word_save
+import wordperch.ui.screens.resources.reader_word_server_dictionary
+import wordperch.ui.screens.resources.reader_word_start_reading
+import wordperch.ui.screens.resources.reader_word_tab_define
+import wordperch.ui.screens.resources.reader_word_tab_mentions
+import wordperch.ui.screens.resources.reader_word_tab_translate
+import wordperch.ui.screens.resources.reader_word_translate_into
+import wordperch.ui.screens.resources.reader_word_translated_by_ai
+import wordperch.ui.screens.resources.reader_word_translating
+import wordperch.ui.screens.resources.reader_word_translation_stopped
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.resources.reader_word_define_needs_account
+import wordperch.ui.screens.resources.reader_word_translate_needs_account
 
 /** A long press selects the resource coordinates. The server resolves the sentence. */
 internal class PickedWord(val word: String, val href: String, val start: Int, val end: Int)
 
 /** The languages a word can be translated into, as the server lists them. */
 private val languages = listOf(
-    "es" to "Spanish", "fr" to "French", "de" to "German", "it" to "Italian", "pt" to "Portuguese", "nl" to "Dutch",
-    "sv" to "Swedish", "pl" to "Polish", "ru" to "Russian", "ja" to "Japanese", "zh" to "Chinese", "ko" to "Korean",
-    "ar" to "Arabic", "hi" to "Hindi", "en" to "English",
+    "es" to Res.string.reader_word_lang_es, "fr" to Res.string.reader_word_lang_fr, "de" to Res.string.reader_word_lang_de,
+    "it" to Res.string.reader_word_lang_it, "pt" to Res.string.reader_word_lang_pt, "nl" to Res.string.reader_word_lang_nl,
+    "sv" to Res.string.reader_word_lang_sv, "pl" to Res.string.reader_word_lang_pl, "ru" to Res.string.reader_word_lang_ru,
+    "ja" to Res.string.reader_word_lang_ja, "zh" to Res.string.reader_word_lang_zh, "ko" to Res.string.reader_word_lang_ko,
+    "ar" to Res.string.reader_word_lang_ar, "hi" to Res.string.reader_word_lang_hi, "en" to Res.string.reader_word_lang_en,
 )
 private const val LANGUAGE_KEY = "reader.translateTo"
 
@@ -101,7 +153,7 @@ internal fun WordSheet(
             currentCoroutineContext().ensureActive()
             translated = result
         } catch (e: CancellationException) {
-            translateFailure = "Translation stopped."
+            translateFailure = tr(Res.string.reader_word_translation_stopped)
             throw e
         } catch (e: Exception) { translateFailure = failure(e).message }
     }
@@ -109,34 +161,36 @@ internal fun WordSheet(
     val scroll = rememberScrollState()
     LaunchedEffect(tab, language, translated, translateFailure) { scroll.scrollTo(0) }
     WpSheet(picked.word, Modifier.then(if (wp.isPhone) Modifier.fillMaxWidth() else Modifier.width(440.dp)).heightIn(max = 600.dp)) {
-        WpSegmented(listOf("Define", "Translate", "Mentions"), tab, { focus.clearFocus(); tab = it }, Modifier.fillMaxWidth())
+        WpSegmented(listOf(stringResource(Res.string.reader_word_tab_define), stringResource(Res.string.reader_word_tab_translate),
+            stringResource(Res.string.reader_word_tab_mentions)), tab, { focus.clearFocus(); tab = it }, Modifier.fillMaxWidth())
         Column(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(min = 120.dp, max = 300.dp).verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val f = found
             when {
-                failed != null && f == null && tab != 1 -> WpText("Couldn't look this up. $failed", 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.45f)
-                tab == 0 -> if (f == null) Skeletons(2, "Looking up ${picked.word}") else if (f.definition != null) {
+                failed != null && f == null && tab != 1 -> WpText(stringResource(Res.string.reader_word_lookup_failed, failed.orEmpty()), 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.45f)
+                tab == 0 -> if (f == null) Skeletons(2, stringResource(Res.string.reader_word_looking_up, picked.word)) else if (f.definition != null) {
                     f.partOfSpeech?.let { WpText(it, 14f, c.text3, italic = true, book = true) }
                     WpText(f.definition.orEmpty(), 18f, c.text1, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, book = true, lineHeight = 1.45f)
-                    WpText(if (f.definedBy == "dictionary") "Server dictionary" else "Defined by your server’s AI",
+                    WpText(stringResource(if (f.definedBy == "dictionary") Res.string.reader_word_server_dictionary else Res.string.reader_word_defined_by_ai),
                         13f, c.text3, lineHeight = 1.4f)
-                } else if (f.needsAccount) wordperch.ui.screens.settings.ConnectAccountNote(model, f.defineReason ?: "Defining words needs an AI account.")
-                else WpText(f.defineReason ?: "No definition for this word.", 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.45f)
+                } else if (f.needsAccount) wordperch.ui.screens.settings.ConnectAccountNote(model, f.defineReason ?: stringResource(Res.string.reader_word_define_needs_account))
+                else WpText(f.defineReason ?: stringResource(Res.string.reader_word_no_definition), 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.45f)
                 tab == 1 -> {
                     val search = rememberTextFieldState()
                     val term = search.text.toString().trim()
-                    val options = languages.filter { it.second.contains(term, true) || it.first.equals(term, true) }
+                    val named = languages.map { it.first to stringResource(it.second) }
+                    val options = named.filter { it.second.contains(term, true) || it.first.equals(term, true) }
                     val result: @Composable () -> Unit = {
-                        WpText(language?.let { code -> "Translate into " + languages.first { it.first == code }.second }
-                            ?: "Choose a language", 15f, c.text2, weight = FontWeight.SemiBold)
+                        WpText(language?.let { code -> stringResource(Res.string.reader_word_translate_into, named.first { it.first == code }.second) }
+                            ?: stringResource(Res.string.reader_word_choose_language), 15f, c.text2, weight = FontWeight.SemiBold)
                         val t = translated
                         when {
-                            language == null -> WpText("Pick a language. This device remembers it.", 15f, c.text2)
+                            language == null -> WpText(stringResource(Res.string.reader_word_pick_language), 15f, c.text2)
                             translateFailure != null -> {
                                 WpText(translateFailure.orEmpty(), 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                                WpButton("Try again", { translateFailure = null; retry++ }, kind = ButtonKind.SECONDARY, compact = true)
+                                WpButton(stringResource(Res.string.common_try_again), { translateFailure = null; retry++ }, kind = ButtonKind.SECONDARY, compact = true)
                             }
-                            t == null -> Skeletons(2, "Translating")
+                            t == null -> Skeletons(2, stringResource(Res.string.reader_word_translating))
                             t.translation != null -> {
                                 WpText(t.translation.orEmpty(), 22f, c.text1, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, book = true, weight = FontWeight.Medium)
                                 t.sentenceTranslation?.let { s ->
@@ -145,15 +199,15 @@ internal fun WordSheet(
                                         WpText(s, 15f, c.text2, Modifier.padding(start = 10.dp), book = true, italic = true, lineHeight = 1.45f)
                                     }
                                 }
-                                WpText("Translated by your server’s AI", 13f, c.text3, lineHeight = 1.4f)
+                                WpText(stringResource(Res.string.reader_word_translated_by_ai), 13f, c.text3, lineHeight = 1.4f)
                             }
-                            t.needsAccount -> wordperch.ui.screens.settings.ConnectAccountNote(model, t.translateReason ?: "Translating needs an AI account.")
-                            else -> WpText(t.translateReason ?: "This word couldn't be translated.", 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.45f)
+                            t.needsAccount -> wordperch.ui.screens.settings.ConnectAccountNote(model, t.translateReason ?: stringResource(Res.string.reader_word_translate_needs_account))
+                            else -> WpText(t.translateReason ?: stringResource(Res.string.reader_word_not_translated), 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.45f)
                         }
                     }
                     val choose: @Composable () -> Unit = {
-                        WpField(search, "Find a language", Modifier.fillMaxWidth())
-                        if (options.isEmpty()) WpText("No matching language", 15f, c.text2)
+                        WpField(search, stringResource(Res.string.reader_word_find_language), Modifier.fillMaxWidth())
+                        if (options.isEmpty()) WpText(stringResource(Res.string.reader_word_no_language), 15f, c.text2)
                         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             options.forEach { (code, name) ->
@@ -179,15 +233,23 @@ internal fun WordSheet(
                     }
                 }
                 f == null -> Skeletons(2)
-                f.upTo == null -> WpText("Start reading, and this shows where the word comes up in what you've read.", 15f, c.text2, lineHeight = 1.45f)
-                f.count == 0 -> WpText("“${f.word}” doesn't come up in what you've read, up to Chapter ${f.upTo}.", 15f, c.text2, lineHeight = 1.45f)
+                f.upTo == null -> WpText(stringResource(Res.string.reader_word_start_reading), 15f, c.text2, lineHeight = 1.45f)
+                f.count == 0 -> WpText(stringResource(Res.string.reader_word_no_mentions, f.word, f.upTo ?: 0), 15f, c.text2, lineHeight = 1.45f)
                 else -> {
-                    val times = if (f.count == 1) "once" else if (f.count == 2) "twice" else "${f.count} times"
-                    WpText("Comes up $times up to Chapter ${f.upTo}" + (f.firstChapter?.let { ", first in Chapter $it." } ?: "."), 15f, c.text2, lineHeight = 1.45f)
+                    val upTo = f.upTo ?: 0
+                    val first = f.firstChapter
+                    // English says "twice", which no plural form covers.
+                    val line = when {
+                        first == null -> if (f.count == 2) stringResource(Res.string.reader_word_comes_up_twice, upTo)
+                            else pluralStringResource(Res.plurals.reader_word_comes_up, f.count, number(f.count), upTo)
+                        f.count == 2 -> stringResource(Res.string.reader_word_comes_up_twice_first, upTo, first)
+                        else -> pluralStringResource(Res.plurals.reader_word_comes_up_first, f.count, number(f.count), upTo, first)
+                    }
+                    WpText(line, 15f, c.text2, lineHeight = 1.45f)
                     f.moments.forEach { m ->
                         val i = rememberInteraction()
                         Column(Modifier.fillMaxWidth().wpTap(i, { onJump(m.href, m.start) }).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            WpText("Chapter ${m.chapter}", 13f, c.text3, weight = FontWeight.SemiBold)
+                            WpText(stringResource(Res.string.reader_word_chapter, m.chapter), 13f, c.text3, weight = FontWeight.SemiBold)
                             WpText(m.quote, 15f, c.text2, book = true, italic = true, maxLines = 3, lineHeight = 1.45f)
                         }
                     }
@@ -197,8 +259,8 @@ internal fun WordSheet(
         val tight = wp.isPhone
         androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (model.canAsk) WpButton("Ask", { model.ask("What does “${picked.word}” mean here?", bookId) }, kind = ButtonKind.SECONDARY, icon = if (tight) null else WpIcons.sparkles, compact = true)
-            WpButton("Save word", { onSave(found) }, kind = ButtonKind.SECONDARY, icon = if (tight) null else WpIcons.bookmark, compact = true)
+            if (model.canAsk) WpButton(stringResource(Res.string.reader_word_ask), { model.ask(tr(Res.string.reader_word_ask_meaning, picked.word), bookId) }, kind = ButtonKind.SECONDARY, icon = if (tight) null else WpIcons.sparkles, compact = true)
+            WpButton(stringResource(Res.string.reader_word_save), { onSave(found) }, kind = ButtonKind.SECONDARY, icon = if (tight) null else WpIcons.bookmark, compact = true)
             WpButton(highlightLabel, onHighlight, icon = if (tight) null else WpIcons.highlighter, compact = true)
         }
     }

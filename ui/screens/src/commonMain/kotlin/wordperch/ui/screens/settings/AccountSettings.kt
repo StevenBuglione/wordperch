@@ -30,6 +30,104 @@ import wordperch.ui.kit.*
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Session
 import wordperch.ui.screens.presentOnChange
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_cancel
+import wordperch.ui.screens.resources.common_off
+import wordperch.ui.screens.resources.options_account_check_connection
+import wordperch.ui.screens.resources.options_account_connected_count
+import wordperch.ui.screens.resources.options_account_finish_sign_out
+import wordperch.ui.screens.resources.options_account_identity_only
+import wordperch.ui.screens.resources.options_account_key_saved
+import wordperch.ui.screens.resources.options_account_number
+import wordperch.ui.screens.resources.options_account_number_switch
+import wordperch.ui.screens.resources.options_account_own_sign_in
+import wordperch.ui.screens.resources.options_account_plan_connected
+import wordperch.ui.screens.resources.options_account_preferred
+import wordperch.ui.screens.resources.options_account_review_access
+import wordperch.ui.screens.resources.options_account_review_keys
+import wordperch.ui.screens.resources.options_account_session_expired
+import wordperch.ui.screens.resources.options_account_sign_in
+import wordperch.ui.screens.resources.options_capability_both
+import wordperch.ui.screens.resources.options_capability_explain
+import wordperch.ui.screens.resources.options_capability_input
+import wordperch.ui.screens.resources.options_capability_live
+import wordperch.ui.screens.resources.options_capability_output
+import wordperch.ui.screens.resources.options_capability_recorded
+import wordperch.ui.screens.resources.options_capability_requirement
+import wordperch.ui.screens.resources.options_capability_unsupported
+import wordperch.ui.screens.resources.options_check_again
+import wordperch.ui.screens.resources.options_checking
+import wordperch.ui.screens.resources.options_collapsed
+import wordperch.ui.screens.resources.options_connect_eligible
+import wordperch.ui.screens.resources.options_connect_openrouter
+import wordperch.ui.screens.resources.options_continue_chatgpt
+import wordperch.ui.screens.resources.options_dismiss_chatgpt_note
+import wordperch.ui.screens.resources.options_dismiss_openrouter_note
+import wordperch.ui.screens.resources.options_dismiss_warning
+import wordperch.ui.screens.resources.options_end_practice
+import wordperch.ui.screens.resources.options_expanded
+import wordperch.ui.screens.resources.options_how_to_disconnect
+import wordperch.ui.screens.resources.options_manage_keys
+import wordperch.ui.screens.resources.options_manage_usage
+import wordperch.ui.screens.resources.options_modality_images
+import wordperch.ui.screens.resources.options_modality_text
+import wordperch.ui.screens.resources.options_modality_voice
+import wordperch.ui.screens.resources.options_model_capabilities
+import wordperch.ui.screens.resources.options_open_claude
+import wordperch.ui.screens.resources.options_practice_complete
+import wordperch.ui.screens.resources.options_practice_explanation_title
+import wordperch.ui.screens.resources.options_preparing_sample
+import wordperch.ui.screens.resources.options_provider_manage_elsewhere
+import wordperch.ui.screens.resources.options_reading_access
+import wordperch.ui.screens.resources.options_reading_access_ask
+import wordperch.ui.screens.resources.options_reading_access_local
+import wordperch.ui.screens.resources.options_reading_access_passages
+import wordperch.ui.screens.resources.options_remove_from_device
+import wordperch.ui.screens.resources.options_removing_leaves_key
+import wordperch.ui.screens.resources.options_review_connection
+import wordperch.ui.screens.resources.options_sample_cancelled
+import wordperch.ui.screens.resources.options_sample_close
+import wordperch.ui.screens.resources.options_sample_connect_failed
+import wordperch.ui.screens.resources.options_sample_eligible
+import wordperch.ui.screens.resources.options_sample_live
+import wordperch.ui.screens.resources.options_sample_models_failed
+import wordperch.ui.screens.resources.options_sample_notes_plan
+import wordperch.ui.screens.resources.options_sample_notes_practice
+import wordperch.ui.screens.resources.options_sample_practice
+import wordperch.ui.screens.resources.options_sample_revoked
+import wordperch.ui.screens.resources.options_session_ended
+import wordperch.ui.screens.resources.options_sign_out_revoke
+import wordperch.ui.screens.resources.options_start_practice
+import wordperch.ui.screens.resources.options_status_busy
+import wordperch.ui.screens.resources.options_status_cancel_failed
+import wordperch.ui.screens.resources.options_status_cancelled
+import wordperch.ui.screens.resources.options_status_cancelling
+import wordperch.ui.screens.resources.options_status_chatgpt_expired
+import wordperch.ui.screens.resources.options_status_chatgpt_intro
+import wordperch.ui.screens.resources.options_status_check_keys
+import wordperch.ui.screens.resources.options_status_checking_device
+import wordperch.ui.screens.resources.options_status_desktop_closed
+import wordperch.ui.screens.resources.options_status_ending_practice
+import wordperch.ui.screens.resources.options_status_failed
+import wordperch.ui.screens.resources.options_status_finish_browser
+import wordperch.ui.screens.resources.options_status_identity
+import wordperch.ui.screens.resources.options_status_interrupted
+import wordperch.ui.screens.resources.options_status_key
+import wordperch.ui.screens.resources.options_status_key_expired
+import wordperch.ui.screens.resources.options_status_local_only
+import wordperch.ui.screens.resources.options_status_no_connection
+import wordperch.ui.screens.resources.options_status_openrouter_intro
+import wordperch.ui.screens.resources.options_status_plan
+import wordperch.ui.screens.resources.options_status_plan_passages
+import wordperch.ui.screens.resources.options_status_removing_key
+import wordperch.ui.screens.resources.options_status_revoked
+import wordperch.ui.screens.resources.options_status_revoking
+import wordperch.ui.screens.resources.options_status_session_ended_models
+import wordperch.ui.screens.resources.options_status_storage
+import wordperch.ui.screens.resources.options_try_explain
+import wordperch.ui.screens.resources.options_unavailable
 
 private val Provider.icon get() = when (this) {
     Provider.CHATGPT -> ProviderIcons.openai
@@ -51,7 +149,7 @@ internal data class AccountSummary(
     val label: String, val slot: Int = 0, val connected: Boolean = false, val needsReview: Boolean = false,
     val preferredModel: String? = null,
 ) {
-    override fun toString() = "AccountSummary(slot=$slot, connected=$connected, needsReview=$needsReview)"
+    override fun toString() = "AccountSummary(slot=$slot, connected=$connected, needsReview=$needsReview)" // i18n-ignore: debugging text that never names an account
 }
 
 internal fun accountSummary(states: List<AccountState>): AccountSummary {
@@ -59,17 +157,17 @@ internal fun accountSummary(states: List<AccountState>): AccountSummary {
     val expired = states.indexOf(AccountState.EXPIRED)
     val unknown = states.indexOf(AccountState.UNKNOWN)
     return when {
-        expired >= 0 -> AccountSummary("Session expired", expired)
-        unknown >= 0 -> AccountSummary("Check connection", unknown)
-        active.size > 1 -> AccountSummary("${active.size} connected", active.first().index, true)
-        active.isEmpty() -> AccountSummary("Sign in")
+        expired >= 0 -> AccountSummary(tr(Res.string.options_account_session_expired), expired)
+        unknown >= 0 -> AccountSummary(tr(Res.string.options_account_check_connection), unknown)
+        active.size > 1 -> AccountSummary(tr(Res.string.options_account_connected_count, active.size), active.first().index, true)
+        active.isEmpty() -> AccountSummary(tr(Res.string.options_account_sign_in))
         else -> {
             val (slot, state) = active.single()
-            AccountSummary(when (state) {
-                AccountState.IDENTITY -> "Identity only"
-                AccountState.KEY -> "Key saved"
-                else -> "Plan connected"
-            }, slot, true)
+            AccountSummary(tr(when (state) {
+                AccountState.IDENTITY -> Res.string.options_account_identity_only
+                AccountState.KEY -> Res.string.options_account_key_saved
+                else -> Res.string.options_account_plan_connected
+            }), slot, true)
         }
     }
 }
@@ -85,11 +183,12 @@ internal suspend fun PersonalAccounts.localStatus(provider: Provider, slot: Int)
 internal fun accountOverview(slots: List<AccountResult>): AccountSummary {
     for ((slot, reply) in slots.withIndex()) {
         val label = when (reply.notice) {
-            Notice.CHECK_CHATGPT -> if (reply.state == AccountState.EXPIRED) "Finish sign-out" else "Review access"
-            Notice.CHECK_KEYS, Notice.LOCAL_ONLY -> "Review keys"
+            Notice.CHECK_CHATGPT -> if (reply.state == AccountState.EXPIRED) Res.string.options_account_finish_sign_out
+                else Res.string.options_account_review_access
+            Notice.CHECK_KEYS, Notice.LOCAL_ONLY -> Res.string.options_account_review_keys
             else -> continue
         }
-        return AccountSummary(label, slot, needsReview = true)
+        return AccountSummary(tr(label), slot, needsReview = true)
     }
     val summary = accountSummary(slots.map { it.state })
     // Never imply one account's choice applies to another or to a reading task.
@@ -118,7 +217,7 @@ internal fun AccountRow(index: Int, provider: Provider, title: String, subtitle:
             WpText(subtitle, 14f,
                 if (state.needsReview) c.text1 else c.text2, lineHeight = 1.28f)
             state.preferredModel?.let { preferred ->
-                WpText("Preferred for account ${state.slot + 1} · $preferred", 14f, c.text2, lineHeight = 1.28f)
+                WpText(stringResource(Res.string.options_account_preferred, state.slot + 1, preferred), 14f, c.text2, lineHeight = 1.28f)
             }
         }
         // At large type the label already conveys the state. Keep the account number with its name.
@@ -146,10 +245,10 @@ internal fun ProviderDetail(model: AppModel, provider: Provider, accounts: Perso
         if (manager != null) AccountControls(model, provider, manager, welcome, initialSlot)
         else WpText(when {
             provider.removal == Removal.NOT_CONNECTED -> provider.details
-            else -> "To manage this account, open WordPerch Personal on a Linux desktop or the Android preview on a phone or tablet."
+            else -> stringResource(Res.string.options_provider_manage_elsewhere)
         }, 15f, c.text2, lineHeight = 1.4f)
         if (provider == Provider.CLAUDE && manager == null) {
-            WpButton("Open Claude", { model.platform.openUrl("https://claude.ai/new") },
+            WpButton(stringResource(Res.string.options_open_claude), { model.platform.openUrl("https://claude.ai/new") },
                 Modifier.fillMaxWidth(), icon = provider.icon)
         }
     }
@@ -161,36 +260,35 @@ internal fun ProviderDetail(model: AppModel, provider: Provider, accounts: Perso
             Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 WpIconView(WpIcons.lock, 17f, c.text2)
-                WpText("Reading access", 16f, c.text1, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.SemiBold)
-                WpText(if (passageReview) "Ask every time" else "Off", 15f, c.text2)
+                WpText(stringResource(Res.string.options_reading_access), 16f, c.text1, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.SemiBold)
+                WpText(stringResource(if (passageReview) Res.string.options_reading_access_ask else Res.string.common_off), 15f, c.text2)
             }
-            WpText(if (passageReview)
-                "Only a highlight you approve goes to OpenAI. Private books, your notes and nearby text stay here."
-                else "Books, notes and questions stay on your server. This connection can’t use voice or perform actions.",
+            WpText(stringResource(if (passageReview) Res.string.options_reading_access_passages
+                else Res.string.options_reading_access_local),
                 14f, c.text2, lineHeight = 1.4f)
-            Disclosure("Model capabilities") {
+            Disclosure(stringResource(Res.string.options_model_capabilities)) {
                 for (kind in Modality.entries) {
                     val from = kind in provider.maximum.input
                     val to = kind in provider.maximum.output
-                    val direction = when {
-                        passageReview -> if (kind == Modality.TEXT) "Explain highlights" else "Unavailable"
-                        kind == Modality.VOICE && provider.maximum.liveVoice -> "Live conversation"
-                        kind == Modality.VOICE && from && to -> "Recorded audio"
-                        from && to -> "Input and output"
-                        from -> "Input only"
-                        to -> "Output only"
-                        else -> "Unsupported"
-                    }
+                    val direction = stringResource(when {
+                        passageReview -> if (kind == Modality.TEXT) Res.string.options_capability_explain else Res.string.options_unavailable
+                        kind == Modality.VOICE && provider.maximum.liveVoice -> Res.string.options_capability_live
+                        kind == Modality.VOICE && from && to -> Res.string.options_capability_recorded
+                        from && to -> Res.string.options_capability_both
+                        from -> Res.string.options_capability_input
+                        to -> Res.string.options_capability_output
+                        else -> Res.string.options_capability_unsupported
+                    })
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        WpText(when (kind) {
-                            Modality.TEXT -> "Text"
-                            Modality.IMAGE -> "Images"
-                            Modality.VOICE -> "Voice"
-                        }, 15f, c.text1, Modifier.weight(1f))
+                        WpText(stringResource(when (kind) {
+                            Modality.TEXT -> Res.string.options_modality_text
+                            Modality.IMAGE -> Res.string.options_modality_images
+                            Modality.VOICE -> Res.string.options_modality_voice
+                        }), 15f, c.text1, Modifier.weight(1f))
                         WpText(direction, 14f, c.text2, Modifier.weight(1.4f))
                     }
                 }
-                WpText(if (passageReview) "Requires a model that supports text input and output. No automatic requests or fallback."
+                WpText(if (passageReview) stringResource(Res.string.options_capability_requirement)
                     else provider.details, 14f, c.text3, lineHeight = 1.38f)
             }
         }
@@ -203,8 +301,9 @@ private fun Disclosure(label: String, brand: Provider? = null, enabled: Boolean 
     var expanded by remember(enabled) { mutableStateOf(false) }
     val i = rememberInteraction()
     val c = wp.colors
+    val state = stringResource(if (expanded) Res.string.options_expanded else Res.string.options_collapsed)
     Row(Modifier.fillMaxWidth().wpTap(i, if (enabled) ({ expanded = !expanded }) else null)
-        .semantics(mergeDescendants = true) { if (enabled) stateDescription = if (expanded) "Expanded" else "Collapsed" }
+        .semantics(mergeDescendants = true) { if (enabled) stateDescription = state }
         .clip(RoundedCornerShape(10.dp)).background(if (i.focused || i.hovered) c.control else Color.Transparent)
         .heightIn(min = 48.dp).padding(horizontal = if (brand == null) 8.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -230,7 +329,7 @@ private fun Disclosure(label: String, brand: Provider? = null, enabled: Boolean 
 @Composable
 private fun Workspaces(accounts: PersonalAccounts, current: Int, state: AccountResult?, choose: (Int) -> Unit) {
     val c = wp.colors
-    val title = "Account ${current + 1}" + if (state == null) "" else " · Switch or add"
+    val title = stringResource(if (state == null) Res.string.options_account_number else Res.string.options_account_number_switch, current + 1)
     Disclosure(title, Provider.CHATGPT, enabled = state != null) { close ->
         if (state == null) return@Disclosure
         val states = remember(accounts, current, state) { mutableStateMapOf(current to state) }
@@ -248,22 +347,20 @@ private fun Workspaces(accounts: PersonalAccounts, current: Int, state: AccountR
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 WpIconView(if (active) WpIcons.check else WpIcons.user, 18f, c.text2)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    WpText("Account ${slot + 1}", 15f, c.text1, weight = FontWeight.Medium)
+                    WpText(stringResource(Res.string.options_account_number, slot + 1), 15f, c.text1, weight = FontWeight.Medium)
                     val info = status?.let { accountOverview(listOf(it)) }
-                    WpText((info?.label ?: "Checking…") + (info?.preferredModel?.let { " · $it" } ?: ""),
+                    WpText(listOfNotNull(info?.label ?: stringResource(Res.string.options_checking), info?.preferredModel).joinToString(" · "),
                         14f, c.text2, lineHeight = 1.32f)
                 }
             }
         }
-        WpText("Each account or workspace has its own sign-in on this device.", 14f, c.text2, lineHeight = 1.35f)
+        WpText(stringResource(Res.string.options_account_own_sign_in), 14f, c.text2, lineHeight = 1.35f)
     }
 }
 
-private const val reviewConnection = "We couldn’t confirm that access ended. In ChatGPT, open Settings → Security and login → Sign in with ChatGPT and check WordPerch."
-
 @Composable
 private fun DisconnectHelp(model: AppModel) {
-    WpButton("How to disconnect", {
+    WpButton(stringResource(Res.string.options_how_to_disconnect), {
         model.platform.openUrl("https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites")
     }, Modifier.fillMaxWidth())
 }
@@ -322,35 +419,35 @@ internal fun AccountControls(model: AppModel, provider: Provider, accounts: Pers
         val live = reply.sample == AccountSample.PLAN || reply.sample == AccountSample.NOTES_PLAN
         if (reply.state == AccountState.PLAN) {
             sample(reply.sample)
-            WpButton(if (live) "Sign out and revoke" else "End practice", { run(AccountAction.REVOKE) },
+            WpButton(stringResource(if (live) Res.string.options_sign_out_revoke else Res.string.options_end_practice), { run(AccountAction.REVOKE) },
                 Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
         } else {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.control).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (live) Brand(Provider.CHATGPT) else WpIconView(WpIcons.bookOpen, 26f, c.position)
-                    WpText(when {
-                        reply.ended -> if (live) "Session ended" else "Practice complete"
-                        live -> "Try Explain with ChatGPT"
-                        else -> "Practice an explanation"
-                    }, 20f, c.text1, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.SemiBold)
+                    WpText(stringResource(when {
+                        reply.ended -> if (live) Res.string.options_session_ended else Res.string.options_practice_complete
+                        live -> Res.string.options_try_explain
+                        else -> Res.string.options_practice_explanation_title
+                    }), 20f, c.text1, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.SemiBold)
                 }
-                WpText(when {
-                    note == Notice.CHECK_CHATGPT -> reviewConnection
-                    reply.ended && note == Notice.FAILED -> "Couldn’t load the models. No sample was sent. Close the preview and reopen it to try again."
-                    reply.ended && live && note == Notice.REVOKED -> "ChatGPT confirmed revocation. You can close this window."
-                    reply.ended -> "You can close this window. The sample and its answer will be discarded."
-                    note == Notice.FAILED -> "Couldn’t connect. No sample was sent."
-                    note == Notice.CANCELLED -> "Sign-in cancelled. No sample was sent."
-                    reply.sample == AccountSample.NOTES_PLAN -> "Choose a model in Notes and review one fictional highlight. Only Allow once sends it to OpenAI using your ChatGPT plan or credits. The note stays on this computer."
-                    reply.sample == AccountSample.NOTES_PRACTICE -> "Choose a model in Notes, check the highlight and save a simulated explanation. No sign-in or credits needed."
-                    live -> "Choose a model for one fictional passage. Only Allow once uses your ChatGPT plan or credits. No personal books or notes are included."
-                    else -> "Choose a sample model and review a request on this computer. No sign-in or credits needed."
-                }, 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.4f)
+                WpText(stringResource(when {
+                    note == Notice.CHECK_CHATGPT -> Res.string.options_review_connection
+                    reply.ended && note == Notice.FAILED -> Res.string.options_sample_models_failed
+                    reply.ended && live && note == Notice.REVOKED -> Res.string.options_sample_revoked
+                    reply.ended -> Res.string.options_sample_close
+                    note == Notice.FAILED -> Res.string.options_sample_connect_failed
+                    note == Notice.CANCELLED -> Res.string.options_sample_cancelled
+                    reply.sample == AccountSample.NOTES_PLAN -> Res.string.options_sample_notes_plan
+                    reply.sample == AccountSample.NOTES_PRACTICE -> Res.string.options_sample_notes_practice
+                    live -> Res.string.options_sample_live
+                    else -> Res.string.options_sample_practice
+                }), 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.4f)
                 if (note == Notice.CHECK_CHATGPT) DisconnectHelp(model)
                 else if (!reply.ended) {
-                    if (live) WpText("For eligible adults. This session stays in memory and signs out when the preview closes.", 14f, c.text2, lineHeight = 1.35f)
-                    WpButton(if (live) "Continue with ChatGPT" else "Start practice", { run(AccountAction.CONNECT) },
+                    if (live) WpText(stringResource(Res.string.options_sample_eligible), 14f, c.text2, lineHeight = 1.35f)
+                    WpButton(stringResource(if (live) Res.string.options_continue_chatgpt else Res.string.options_start_practice), { run(AccountAction.CONNECT) },
                         Modifier.fillMaxWidth(), compact = true, icon = if (live) ProviderIcons.openai else WpIcons.bookOpen)
                 }
             }
@@ -361,41 +458,42 @@ internal fun AccountControls(model: AppModel, provider: Provider, accounts: Pers
     if (chat && !reviewOnly && sample == null) {
         Workspaces(accounts, slot, reply.takeIf { busy == null }) { if (busy == null) slot = it }
     }
-    val status = when {
-        busy != null && reply?.sample in setOf(AccountSample.PRACTICE, AccountSample.NOTES_PRACTICE) -> if (busy == AccountAction.REVOKE) "Ending practice…" else "Preparing your sample…"
+    val status = stringResource(when {
+        busy != null && reply?.sample in setOf(AccountSample.PRACTICE, AccountSample.NOTES_PRACTICE) ->
+            if (busy == AccountAction.REVOKE) Res.string.options_status_ending_practice else Res.string.options_preparing_sample
         busy == AccountAction.CONNECT -> when {
-            cancellation != null -> "Cancelling sign-in…"
-            cancelFailed -> "Couldn’t confirm cancellation. Close the sign-in window or try Cancel again."
-            else -> "Finish sign-in in your browser."
+            cancellation != null -> Res.string.options_status_cancelling
+            cancelFailed -> Res.string.options_status_cancel_failed
+            else -> Res.string.options_status_finish_browser
         }
-        busy == AccountAction.REVOKE -> "Revoking this session…"
-        busy == AccountAction.REMOVE -> "Removing the key…"
-        (busy != null && !modelBusy) || reply == null -> "Checking this device…"
+        busy == AccountAction.REVOKE -> Res.string.options_status_revoking
+        busy == AccountAction.REMOVE -> Res.string.options_status_removing_key
+        (busy != null && !modelBusy) || reply == null -> Res.string.options_status_checking_device
         reply.state == AccountState.UNKNOWN || note == Notice.UNAVAILABLE -> if (note == Notice.UNAVAILABLE)
-            "The desktop link closed. Reopen WordPerch Personal to reconnect."
-            else "Can’t verify local storage. Unlock your device or keyring and try again."
-        note == Notice.REVOKED -> "Signed out. ChatGPT confirmed revocation of this session."
-        note == Notice.CHECK_CHATGPT && canRemove -> "Sign-out was interrupted. Try again to revoke this session."
-        note == Notice.CHECK_CHATGPT -> reviewConnection
-        note == Notice.LOCAL_ONLY -> "Key removed from this device. Disable or delete it in OpenRouter to end provider access."
-        note == Notice.CHECK_KEYS -> "We couldn’t verify the key. Check OpenRouter and disable the matching WordPerch key if present."
-        note == Notice.FAILED -> "Couldn’t complete that action. Check your connection and try again."
-        note == Notice.BUSY -> "Another account change is in progress. Check again in a moment."
-        note == Notice.CANCELLED -> "Sign-in cancelled."
+            Res.string.options_status_desktop_closed
+            else Res.string.options_status_storage
+        note == Notice.REVOKED -> Res.string.options_status_revoked
+        note == Notice.CHECK_CHATGPT && canRemove -> Res.string.options_status_interrupted
+        note == Notice.CHECK_CHATGPT -> Res.string.options_review_connection
+        note == Notice.LOCAL_ONLY -> Res.string.options_status_local_only
+        note == Notice.CHECK_KEYS -> Res.string.options_status_check_keys
+        note == Notice.FAILED -> Res.string.options_status_failed
+        note == Notice.BUSY -> Res.string.options_status_busy
+        note == Notice.CANCELLED -> Res.string.options_status_cancelled
         note == Notice.MODEL_LIST_FAILED && reply.state == AccountState.SIGNED_OUT ->
-            "Your session ended. Sign in again to see models."
+            Res.string.options_status_session_ended_models
         reply.state == AccountState.EXPIRED -> if (chat)
-            "Your ChatGPT sign-in expired. Sign out and revoke, then connect again. Nothing from your books is sent until then."
-            else "This key has expired. Remove it from this device before reconnecting."
-        reply.state == AccountState.IDENTITY -> "Signed in, but ChatGPT didn’t allow WordPerch to use your plan."
+            Res.string.options_status_chatgpt_expired
+            else Res.string.options_status_key_expired
+        reply.state == AccountState.IDENTITY -> Res.string.options_status_identity
         reply.state == AccountState.PLAN && accounts.passages != null ->
-            "Choose a model, then use Explain with ChatGPT on a saved highlight. You approve each passage on this computer."
-        reply.state == AccountState.PLAN -> "Connected to your ChatGPT plan. Nothing from your books is sent until you choose a model and approve a passage."
-        reply.state == AccountState.KEY -> "Personal key saved on this device. Nothing from your books is sent with it yet."
-        reviewOnly -> "No saved connection on this device."
-        chat -> "Use your own ChatGPT plan. Eligible requests count toward your plan or credits."
-        else -> "Creates a real personal key. Keep the $0.01 limit with no reset. No credits will be spent here."
-    }
+            Res.string.options_status_plan_passages
+        reply.state == AccountState.PLAN -> Res.string.options_status_plan
+        reply.state == AccountState.KEY -> Res.string.options_status_key
+        reviewOnly -> Res.string.options_status_no_connection
+        chat -> Res.string.options_status_chatgpt_intro
+        else -> Res.string.options_status_openrouter_intro
+    })
     WpText(status, 15f, c.text1, Modifier.presentOnChange(status, busy).semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.4f)
     if (!reviewOnly && chat && sample == null && accounts.supportsPlanModels && reply?.state == AccountState.PLAN &&
         (busy == null || modelBusy)) {
@@ -406,7 +504,7 @@ internal fun AccountControls(model: AppModel, provider: Provider, accounts: Pers
             prefer = { choice -> scope.launch { submit(AccountAction.PREFER_MODEL, choice = choice) } })
     }
     when {
-        busy == AccountAction.CONNECT -> WpButton("Cancel", {
+        busy == AccountAction.CONNECT -> WpButton(stringResource(Res.string.common_cancel), {
             if (busy == AccountAction.CONNECT && cancellation == null) {
                 val request = model.cancelSignIn(accounts, provider, slot)
                 cancellation = request
@@ -421,36 +519,36 @@ internal fun AccountControls(model: AppModel, provider: Provider, accounts: Pers
         busy != null && !modelBusy || reply == null -> WpSkeleton(Modifier.fillMaxWidth().height(46.dp))
         reply.state == AccountState.UNKNOWN || note == Notice.BUSY || note == Notice.UNAVAILABLE ||
             (reviewOnly && !canRemove && note == Notice.FAILED) ->
-            WpButton("Check again", { run(AccountAction.STATUS) }, Modifier.fillMaxWidth())
+            WpButton(stringResource(Res.string.options_check_again), { run(AccountAction.STATUS) }, Modifier.fillMaxWidth())
         note == Notice.CHECK_CHATGPT && !canRemove -> {
             DisconnectHelp(model)
-            WpText("Dismissing this reminder won’t revoke access at ChatGPT.", 13f, c.text3, lineHeight = 1.38f)
-            WpButton("Dismiss warning", { scope.launch { submit(AccountAction.STATUS, dismissWarning = true) } },
+            WpText(stringResource(Res.string.options_dismiss_chatgpt_note), 13f, c.text3, lineHeight = 1.38f)
+            WpButton(stringResource(Res.string.options_dismiss_warning), { scope.launch { submit(AccountAction.STATUS, dismissWarning = true) } },
                 Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
         }
         !canRemove && (note == Notice.CHECK_KEYS || note == Notice.LOCAL_ONLY) -> {
-            WpButton("Manage keys", { model.platform.openUrl("https://openrouter.ai/settings/keys") }, Modifier.fillMaxWidth())
-            WpText("Dismissing this reminder won’t disable a key at OpenRouter.", 13f, c.text3, lineHeight = 1.38f)
-            WpButton("Dismiss warning", { scope.launch { submit(AccountAction.STATUS, dismissWarning = true) } },
+            WpButton(stringResource(Res.string.options_manage_keys), { model.platform.openUrl("https://openrouter.ai/settings/keys") }, Modifier.fillMaxWidth())
+            WpText(stringResource(Res.string.options_dismiss_openrouter_note), 13f, c.text3, lineHeight = 1.38f)
+            WpButton(stringResource(Res.string.options_dismiss_warning), { scope.launch { submit(AccountAction.STATUS, dismissWarning = true) } },
                 Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
         }
         canRemove -> {
-            WpButton(if (chat) "Sign out and revoke" else "Remove from this device",
+            WpButton(stringResource(if (chat) Res.string.options_sign_out_revoke else Res.string.options_remove_from_device),
                 { run(if (chat) AccountAction.REVOKE else AccountAction.REMOVE) },
                 Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, enabled = !modelBusy)
-            if (!chat) WpText("Removing the local copy leaves the key active at OpenRouter.", 13f, c.text3, lineHeight = 1.38f)
+            if (!chat) WpText(stringResource(Res.string.options_removing_leaves_key), 13f, c.text3, lineHeight = 1.38f)
         }
         reviewOnly -> Unit
         else -> {
-            WpText("For eligible adults. Your sign-in stays on this device. Connecting won’t send reading data.",
+            WpText(stringResource(Res.string.options_connect_eligible),
                 13f, c.text3, lineHeight = 1.38f)
-            WpButton(if (chat) "Continue with ChatGPT" else "Connect OpenRouter", { run(AccountAction.CONNECT) },
+            WpButton(stringResource(if (chat) Res.string.options_continue_chatgpt else Res.string.options_connect_openrouter), { run(AccountAction.CONNECT) },
                 Modifier.fillMaxWidth(), compact = true, icon = provider.icon)
         }
     }
     if (!reviewOnly && busy == null && reply != null) {
         if (canRemove) {
-            WpButton(if (chat) "Manage usage" else "Manage keys", {
+            WpButton(stringResource(if (chat) Res.string.options_manage_usage else Res.string.options_manage_keys), {
                 model.platform.openUrl(if (chat) "https://chatgpt.com/settings/usage" else "https://openrouter.ai/settings/keys")
             }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
         }

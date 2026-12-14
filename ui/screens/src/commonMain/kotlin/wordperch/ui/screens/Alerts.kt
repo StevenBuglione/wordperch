@@ -12,6 +12,34 @@ import wordperch.client.PushMessage
 import wordperch.client.StoredCookies
 import wordperch.client.WordPerchClient
 import wordperch.ui.tokens.Device
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.app_alerts_closed_background
+import wordperch.ui.screens.resources.app_alerts_closed_failed
+import wordperch.ui.screens.resources.app_alerts_closed_none
+import wordperch.ui.screens.resources.app_alerts_closed_none_phone
+import wordperch.ui.screens.resources.app_alerts_closed_off
+import wordperch.ui.screens.resources.app_alerts_closed_on
+import wordperch.ui.screens.resources.app_alerts_closed_unavailable
+import wordperch.ui.screens.resources.app_alerts_closed_unavailable_hint
+import wordperch.ui.screens.resources.app_alerts_kind_admin
+import wordperch.ui.screens.resources.app_alerts_kind_new_books
+import wordperch.ui.screens.resources.app_alerts_kind_xray
+import wordperch.ui.screens.resources.app_alerts_off
+import wordperch.ui.screens.resources.app_alerts_quiet_21_7
+import wordperch.ui.screens.resources.app_alerts_quiet_22_7
+import wordperch.ui.screens.resources.app_alerts_quiet_23_8
+import wordperch.ui.screens.resources.app_alerts_reminder_19
+import wordperch.ui.screens.resources.app_alerts_reminder_20
+import wordperch.ui.screens.resources.app_alerts_reminder_21
+import wordperch.ui.screens.resources.app_alerts_reminder_22
+import wordperch.ui.screens.resources.app_alerts_route_every
+import wordperch.ui.screens.resources.app_alerts_route_inbox
+import wordperch.ui.screens.resources.app_alerts_route_phone
+import wordperch.ui.screens.resources.app_alerts_through_server
+import wordperch.ui.screens.resources.app_reminder_book
+import wordperch.ui.screens.resources.app_reminder_library
+import wordperch.ui.screens.resources.app_reminder_title
+import wordperch.ui.screens.i18n.tr
 
 /**
  * How a device hears about news while WordPerch is closed. A browser uses its push service (Web Push), an Android
@@ -42,15 +70,19 @@ data class PushEndpoint(val transport: String, val endpoint: String, val p256dh:
 class DeviceAlerts(private val platform: Platform) {
     private val store = platform.store
 
-    /** The kinds of news, as Settings names them, and the Inbox kinds each covers. */
-    val kinds = listOf(
-        Triple("newBooks", "New books on your server", setOf("book", "books")),
-        Triple("xray", "X-Ray guides ready", setOf("xray")),
-        Triple("admin", "Replies from your admin", setOf("admin", "reply")),
+    /** The kinds of news, as Settings names them, and the Inbox kinds each covers. Read each time, in the language shown. */
+    val kinds: List<Triple<String, String, Set<String>>> get() = listOf(
+        Triple("newBooks", tr(Res.string.app_alerts_kind_new_books), setOf("book", "books")),
+        Triple("xray", tr(Res.string.app_alerts_kind_xray), setOf("xray")),
+        Triple("admin", tr(Res.string.app_alerts_kind_admin), setOf("admin", "reply")),
     )
-    val routeChoices = listOf("every" to "Every screen", "phone" to "Phones only", "inbox" to "Inbox only", "off" to "Off")
-    val quietChoices = listOf("off" to "Off", "21-7" to "9 PM to 7 AM", "22-7" to "10 PM to 7 AM", "23-8" to "11 PM to 8 AM")
-    val reminderChoices = listOf("off" to "Off", "19:00" to "7 PM", "20:00" to "8 PM", "21:00" to "9 PM", "22:00" to "10 PM")
+    val routeChoices: List<Pair<String, String>> get() = listOf("every" to tr(Res.string.app_alerts_route_every),
+        "phone" to tr(Res.string.app_alerts_route_phone), "inbox" to tr(Res.string.app_alerts_route_inbox), "off" to tr(Res.string.app_alerts_off))
+    val quietChoices: List<Pair<String, String>> get() = listOf("off" to tr(Res.string.app_alerts_off), "21-7" to tr(Res.string.app_alerts_quiet_21_7),
+        "22-7" to tr(Res.string.app_alerts_quiet_22_7), "23-8" to tr(Res.string.app_alerts_quiet_23_8))
+    val reminderChoices: List<Pair<String, String>> get() = listOf("off" to tr(Res.string.app_alerts_off),
+        "19:00" to tr(Res.string.app_alerts_reminder_19), "20:00" to tr(Res.string.app_alerts_reminder_20),
+        "21:00" to tr(Res.string.app_alerts_reminder_21), "22:00" to tr(Res.string.app_alerts_reminder_22))
 
     /** What this device is to the server's routing: phone, tablet or computer. A TV never alerts. */
     val form: String? = when (platform.device) { Device.PHONE -> "phone"; Device.TABLET -> "tablet"; Device.WEB -> "computer"; Device.TV -> null }
@@ -108,7 +140,7 @@ class DeviceAlerts(private val platform: Platform) {
 
     /** The name the server knows this device's alerts by: made once, kept on the device. */
     val deviceId: String get() = store.get("push.device") ?: buildString {
-        val letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+        val letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" // i18n-ignore: id alphabet
         repeat(22) { append(letters[kotlin.random.Random.nextInt(letters.length)]) }
     }.also { store.put("push.device", it) }
 
@@ -138,8 +170,8 @@ class DeviceAlerts(private val platform: Platform) {
         val on = enabled && reminds && reminder != "off"
         val book = store.get("alerts.book")
         runCatching {
-            platform.scheduleReminders(if (on) reminderTimes() else emptyList(), "Time to read",
-                book?.let { "Pick up $it where you left off." } ?: "Your library is waiting.")
+            platform.scheduleReminders(if (on) reminderTimes() else emptyList(), tr(Res.string.app_reminder_title),
+                book?.let { tr(Res.string.app_reminder_book, it) } ?: tr(Res.string.app_reminder_library))
         }
     }
 
@@ -196,13 +228,13 @@ class DeviceAlerts(private val platform: Platform) {
 
     /** Settings' line for [closed]. */
     fun closedLine(here: String): String = when (closed) {
-        "on" -> "While WordPerch is closed, news comes through ${platform.push?.route ?: "your server"}."
-        "background" -> "While WordPerch is closed, this $here checks for news when the system lets it, about every 15 minutes or longer."
-        "unavailable" -> platform.push?.let { "Alerts reach this $here only while WordPerch is open. ${it.unavailableHint}" }
-            ?: "Alerts reach this $here only while WordPerch is open."
-        "failed" -> "Couldn't reach your server to set up alerts while WordPerch is closed. They work while it's open."
-        "none" -> "No kind of news is set to alert on this $here. Choose Every screen${if (form == "phone") " or Phones only" else ""} above."
-        else -> "Alerts are off on this $here. News still waits in your Inbox."
+        "on" -> tr(Res.string.app_alerts_closed_on, platform.push?.route ?: tr(Res.string.app_alerts_through_server))
+        "background" -> tr(Res.string.app_alerts_closed_background, here)
+        "unavailable" -> platform.push?.let { tr(Res.string.app_alerts_closed_unavailable_hint, here, it.unavailableHint) }
+            ?: tr(Res.string.app_alerts_closed_unavailable, here)
+        "failed" -> tr(Res.string.app_alerts_closed_failed)
+        "none" -> tr(if (form == "phone") Res.string.app_alerts_closed_none_phone else Res.string.app_alerts_closed_none, here)
+        else -> tr(Res.string.app_alerts_closed_off, here)
     }
 
     /**

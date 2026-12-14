@@ -20,6 +20,15 @@ import wordperch.client.SavedEntry
 import wordperch.client.WordPerchClient
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.app_save_book_problem
+import wordperch.ui.screens.resources.app_save_failed
+import wordperch.ui.screens.resources.app_save_no_room
+import wordperch.ui.screens.resources.app_save_scan_unsupported
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
+import wordperch.ui.screens.i18n.decimal
 
 /** Where a device keeps whole files. Phones and tablets use their app folder; the browser keeps them in IndexedDB. */
 interface FileStore {
@@ -89,7 +98,7 @@ class SavedBooks(private val store: KeyValueStore, private val files: FileStore)
     suspend fun page(bookId: String, page: Int): ByteArray? = (files.read(pageFile(bookId, page)) ?: files.load(pageFile(bookId, page)))
         ?.let { runCatching { Base64.decode(it) }.getOrNull() }
 
-    private fun pageFile(bookId: String, page: Int) = "page-$bookId-$page"
+    private fun pageFile(bookId: String, page: Int) = "page-$bookId-$page" // i18n-ignore: a file name
     private fun deletePages(bookId: String, count: Int) { for (n in 1..count) files.delete(pageFile(bookId, n)) }
 
     /** A block's text from a saved copy of [edition], without asking the server. */
@@ -197,7 +206,7 @@ class SavedBooks(private val store: KeyValueStore, private val files: FileStore)
         return try {
             val copy = client.prepare(bookId)
             // A scan is only its drawn pages, which aren't kept on the device (#124).
-            if (copy.layout == "pdf-scan") return "A scanned PDF can't be saved for offline reading yet. Open it while connected to your server."
+            if (copy.layout == "pdf-scan") return tr(Res.string.app_save_scan_unsupported)
             val manifest = client.manifest(copy.editionId)
             val detail = runCatching { client.bookDetail(bookId) }.getOrNull()
             val place = runCatching { client.progress(copy.editionId) }.getOrNull()
@@ -219,7 +228,7 @@ class SavedBooks(private val store: KeyValueStore, private val files: FileStore)
             }.filterValues { it.isNotEmpty() }
             val book = SavedBook(bookId, title, author ?: detail?.book?.author, copy.editionId, manifest, texts, now, place, detail, markup)
             val text = json.encodeToString(SavedBook.serializer(), book)
-            if (!files.store("book-$bookId", text)) return "This device has no room for it. Remove a saved book and try again."
+            if (!files.store("book-$bookId", text)) return tr(Res.string.app_save_no_room)
             open[bookId] = book
             keep(entries.filterNot { it.bookId == bookId } + SavedEntry(bookId, title, book.author, copy.editionId, text.length.toLong(), now))
             null
@@ -227,8 +236,8 @@ class SavedBooks(private val store: KeyValueStore, private val files: FileStore)
             throw e
         } catch (e: Throwable) {
             // A PDF that can't be read can't be saved either; say why instead of blaming the connection.
-            failure(e).takeIf { it.book != null }?.let { "${it.book!!.title}. ${it.message}" }
-                ?: "It couldn't be saved. Check the connection to your server and try again."
+            failure(e).takeIf { it.book != null }?.let { tr(Res.string.app_save_book_problem, it.book!!.title, it.message) }
+                ?: tr(Res.string.app_save_failed)
         } finally {
             saving.remove(bookId)
         }
@@ -265,13 +274,13 @@ class SavedBooks(private val store: KeyValueStore, private val files: FileStore)
         }.getOrElse { if (it is CancellationException) { deletePages(bookId, count); throw it }; null }
         if (kept != true) {
             if (before == 0) deletePages(bookId, count)
-            return if (kept == false) "This device has no room for it. Remove a saved book and try again."
-            else "It couldn't be saved. Check the connection to your server and try again."
+            return if (kept == false) tr(Res.string.app_save_no_room)
+            else tr(Res.string.app_save_failed)
         }
         val book = SavedBook(bookId, title, author, edition, manifest, emptyMap(), now, place, detail, layout = "comic",
             pages = layout, pageWidth = width, next = next)
         val text = json.encodeToString(SavedBook.serializer(), book)
-        if (!files.store("book-$bookId", text)) { deletePages(bookId, count); return "This device has no room for it. Remove a saved book and try again." }
+        if (!files.store("book-$bookId", text)) { deletePages(bookId, count); return tr(Res.string.app_save_no_room) }
         open[bookId] = book
         keep(entries.filterNot { it.bookId == bookId } + SavedEntry(bookId, title, author, edition, text.length + pageBytes, now, pages = count))
         return null
@@ -309,10 +318,14 @@ class SavedBooks(private val store: KeyValueStore, private val files: FileStore)
 @androidx.compose.runtime.Composable
 internal fun screenPixels(): Float = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toFloat().takeIf { it > 0f } ?: 1080f
 
-/** "1.2 MB", "340 KB". */
+/** "1.2 MB", "340 KB", with the decimal mark of the interface's language: "1,2 MB" in Spanish. */
 internal fun sizeLabel(bytes: Long): String = when {
-    bytes >= 1_000_000 -> "${(bytes / 100_000) / 10.0} MB".replace(".0 MB", " MB")
-    else -> "${(bytes / 1000).coerceAtLeast(1)} KB"
+    bytes >= 1_000_000 -> {
+        val tenths = bytes / 100_000
+        val mark = (Words.locale ?: UiLocale("en")).decimal(0.5)[1]
+        if (tenths % 10 == 0L) "${tenths / 10} MB" else "${tenths / 10}$mark${tenths % 10} MB" // i18n-ignore: unit symbols
+    }
+    else -> "${(bytes / 1000).coerceAtLeast(1)} KB" // i18n-ignore: unit symbol
 }
 
 /**

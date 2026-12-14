@@ -1,5 +1,7 @@
 package wordperch.ui.screens
 
+import kotlinx.coroutines.test.runTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import wordperch.client.SeriesDetail
@@ -8,9 +10,14 @@ import wordperch.ui.screens.library.SeriesVolume
 import wordperch.ui.screens.library.readingLine
 import wordperch.ui.screens.library.seriesVolumes
 import wordperch.ui.screens.library.volumeStatus
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
 
 /** A series page's volumes and their words (#136), over a synthetic series numbered 1, 2, 2.5 and 4. */
 class SeriesVolumesTextTest {
+    /** These words are read outside composition, from the strings loaded for the language shown (#139). */
+    @BeforeTest fun english() = runTest { Words.load(UiLocale("en")) }
+
     private fun book(id: String, number: Double?, status: String = "unread", percent: Int = 0) =
         ShelfBook(id, id, "Stories", number = number, status = status, progressPercent = percent)
 

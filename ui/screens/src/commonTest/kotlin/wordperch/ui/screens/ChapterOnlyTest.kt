@@ -1,6 +1,9 @@
 package wordperch.ui.screens
 
+import kotlinx.coroutines.test.runTest
 import wordperch.client.BlockDescriptor
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
 import wordperch.ui.screens.reader.bookLine
 import wordperch.ui.screens.reader.chapterEndLabel
 import wordperch.ui.screens.reader.chapterFraction
@@ -51,7 +54,8 @@ class ChapterOnlyTest {
     }
 
     @Test
-    fun theProgressLineReadsTheSameInEveryMode() {
+    fun theProgressLineReadsTheSameInEveryMode() = runTest {
+        Words.load(UiLocale("en"))
         // The popover and Contents name the chapter; the bar's optional label keeps to "34% · 12 min" (#73).
         assertEquals("Chapter 34% · 12 min left", chapterLine(0.345f, 12))
         assertEquals("Chapter 98% · Under a minute left", chapterLine(0.98f, 0))

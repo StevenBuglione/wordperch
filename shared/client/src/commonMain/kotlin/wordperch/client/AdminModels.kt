@@ -117,7 +117,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class AgentRolledBack(val status: String, val image: String)
 
 /** A rollback the server refused, with the reason in words. */
-class AgentRollbackRefused(val detail: String) : Exception(detail)
+/** [detail] is the server's reason in words, or null when it gave none: there is nothing to roll back to. */
+class AgentRollbackRefused(val detail: String?) : Exception(detail)
 
 /** The agent runtime's status for the owner (#178). [warning] is set for a rootful engine. */
 @Serializable data class AgentRuntimeStatus(
@@ -243,7 +244,7 @@ class AgentRollbackRefused(val detail: String) : Exception(detail)
 @Serializable data class ReaderOpenCode(val on: Boolean? = null, val freeModel: String? = null, val fixed: Boolean? = null)
 
 /** One setting a plugin asks the owner for; [type] is TEXT, SECRET or BOOLEAN. */
-@Serializable data class PluginSettingSpec(val key: String, val label: String, val type: String = "TEXT", val required: Boolean = false, val help: String = "")
+@Serializable data class PluginSettingSpec(val key: String, val label: String, val type: String = "TEXT", val required: Boolean = false, val help: String = "") // i18n-ignore: a setting type code
 /** A setting's current state; a secret's [value] is never sent back, only whether it [isSet]. */
 @Serializable data class PluginSetting(val spec: PluginSettingSpec, val isSet: Boolean = false, val value: String? = null)
 

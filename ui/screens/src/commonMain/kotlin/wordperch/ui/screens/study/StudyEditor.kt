@@ -19,6 +19,12 @@ import wordperch.client.noteTags
 import wordperch.ui.kit.*
 import wordperch.ui.screens.notebook.noteSuggestion
 import wordperch.ui.screens.shortTyping
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.study_characters_count
+import wordperch.ui.screens.resources.study_keep_as_saved
+import wordperch.ui.screens.resources.study_mention_hint
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.number
 
 internal class StudyEditor(
     private val initial: String, private val format: MutableState<String>,
@@ -83,8 +89,8 @@ internal fun StudyFields(
         if (field == StudyField.Tags) continue
         val lower = field == StudyField.Answer || field == StudyField.Reason
         val state = if (lower) back else front
-        if (mode != StudyForm.Note) WpText(field.name, 15f, c.text2, weight = FontWeight.SemiBold)
-        WpField(state, field.label, Modifier.fillMaxWidth().focusRequester(if (lower) last else first)
+        if (mode != StudyForm.Note) WpText(stringResource(field.heading), 15f, c.text2, weight = FontWeight.SemiBold)
+        WpField(state, stringResource(field.label), Modifier.fillMaxWidth().focusRequester(if (lower) last else first)
             .onFocusChanged { if (it.hasFocus) second = lower }, icon = null, lines = if (mode == StudyForm.Note) 7 else 4, textSize = 18f, autoFocus = autoFocus && !lower)
     }
     val topics = tags.filterNot { it in studyMarkers }
@@ -93,7 +99,7 @@ internal fun StudyFields(
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .toggleable(editor.keep, role = Role.Switch, onValueChange = { editor.keep = it }),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            WpText("Keep as saved ${editor.saved.tag}", 16f, c.text1, Modifier.weight(1f))
+            WpText(stringResource(Res.string.study_keep_as_saved, editor.saved.tag), 16f, c.text1, Modifier.weight(1f))
             WpSwitch(editor.keep)
         }
     }
@@ -110,6 +116,6 @@ internal fun StudyFields(
             WpChip("#$tag", false, { text.setTextAndPlaceCursorAtEnd((text.text.toString().trimEnd() + " #$tag").trimStart()) })
         }
     }
-    if (people.isNotEmpty() && hint == null) WpText("Type @ to mention someone you’ve met.", 14f, c.text2)
-    if (typed.length > 7500) WpText("${typed.length} of 8,000 characters", 14f, c.text2)
+    if (people.isNotEmpty() && hint == null) WpText(stringResource(Res.string.study_mention_hint), 14f, c.text2)
+    if (typed.length > 7500) WpText(stringResource(Res.string.study_characters_count, typed.length, number(8_000)), 14f, c.text2)
 }

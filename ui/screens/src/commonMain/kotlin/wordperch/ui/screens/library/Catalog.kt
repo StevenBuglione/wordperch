@@ -9,7 +9,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
-import wordperch.reader.SeriesVolumes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,6 +71,83 @@ import wordperch.ui.screens.Route
 import wordperch.ui.screens.Skeletons
 import wordperch.ui.screens.failure
 import wordperch.ui.screens.rememberTabList
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.library_ask
+import wordperch.ui.screens.resources.library_author_ask
+import wordperch.ui.screens.resources.library_author_ask_heading
+import wordperch.ui.screens.resources.library_author_ask_question
+import wordperch.ui.screens.resources.library_author_finished
+import wordperch.ui.screens.resources.library_author_finished_count
+import wordperch.ui.screens.resources.library_author_finished_of
+import wordperch.ui.screens.resources.library_author_none
+import wordperch.ui.screens.resources.library_author_other_books
+import wordperch.ui.screens.resources.library_author_reading
+import wordperch.ui.screens.resources.library_author_reading_now
+import wordperch.ui.screens.resources.library_author_start_next
+import wordperch.ui.screens.resources.library_author_start_next_question
+import wordperch.ui.screens.resources.library_author_ties
+import wordperch.ui.screens.resources.library_author_ties_question
+import wordperch.ui.screens.resources.library_author_your_reading
+import wordperch.ui.screens.resources.library_authors
+import wordperch.ui.screens.resources.library_authors_no_match
+import wordperch.ui.screens.resources.library_authors_none
+import wordperch.ui.screens.resources.library_authors_none_note
+import wordperch.ui.screens.resources.library_authors_search
+import wordperch.ui.screens.resources.library_authors_search_count
+import wordperch.ui.screens.resources.library_book_count
+import wordperch.ui.screens.resources.library_books_in_your_library
+import wordperch.ui.screens.resources.library_continue
+import wordperch.ui.screens.resources.library_continue_title
+import wordperch.ui.screens.resources.library_filter_all
+import wordperch.ui.screens.resources.library_filter_finished
+import wordperch.ui.screens.resources.library_filter_reading
+import wordperch.ui.screens.resources.library_filter_unread
+import wordperch.ui.screens.resources.library_in_your_library
+import wordperch.ui.screens.resources.library_library
+import wordperch.ui.screens.resources.library_line_end
+import wordperch.ui.screens.resources.library_line_you_finished
+import wordperch.ui.screens.resources.library_read_again
+import wordperch.ui.screens.resources.library_read_again_title
+import wordperch.ui.screens.resources.library_see_series
+import wordperch.ui.screens.resources.library_series
+import wordperch.ui.screens.resources.library_series_about
+import wordperch.ui.screens.resources.library_series_ask
+import wordperch.ui.screens.resources.library_series_ask_question
+import wordperch.ui.screens.resources.library_series_books_reading
+import wordperch.ui.screens.resources.library_series_count
+import wordperch.ui.screens.resources.library_series_empty
+import wordperch.ui.screens.resources.library_series_finished_all
+import wordperch.ui.screens.resources.library_series_more_by
+import wordperch.ui.screens.resources.library_series_no_match
+import wordperch.ui.screens.resources.library_series_none
+import wordperch.ui.screens.resources.library_series_none_note
+import wordperch.ui.screens.resources.library_series_progress
+import wordperch.ui.screens.resources.library_series_read_of
+import wordperch.ui.screens.resources.library_series_recap
+import wordperch.ui.screens.resources.library_series_search
+import wordperch.ui.screens.resources.library_series_search_count
+import wordperch.ui.screens.resources.library_series_where_line
+import wordperch.ui.screens.resources.library_series_where_you_are
+import wordperch.ui.screens.resources.library_series_whos_who
+import wordperch.ui.screens.resources.library_start
+import wordperch.ui.screens.resources.library_start_title
+import wordperch.ui.screens.resources.library_status_finished
+import wordperch.ui.screens.resources.library_status_reading
+import wordperch.ui.screens.resources.library_status_unread
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.i18n.number
+import wordperch.ui.screens.resources.library_series_owned_of
+import wordperch.ui.screens.resources.library_series_owned_read
+import wordperch.ui.screens.resources.library_series_where_volume
+import wordperch.ui.screens.resources.library_volume_read
+import wordperch.ui.screens.resources.library_volume_reading
+import wordperch.ui.screens.resources.library_volume_unread
+import wordperch.ui.screens.resources.library_series_volume_progress
+import wordperch.ui.screens.resources.library_volume_number
+import wordperch.ui.screens.resources.library_volume_missing
+import wordperch.ui.screens.resources.library_volume_missing_description
 
 // Series and Authors, as the prototype has them: a searchable list beside the chosen one's detail on a TV, tablet or
 // wide window, and the list then the detail as pages of their own on a phone. Both come from the catalog the server
@@ -89,7 +165,8 @@ private suspend fun AppModel.seriesDetail(id: String): SeriesDetail = client!!.l
 private suspend fun AppModel.authorDetail(id: String): AuthorDetail = client!!.let { if (isTv) it.displayAuthorDetail(id) else it.authorDetail(id) }
 
 /** "Reading", "Not started" and "Finished" filters, as the prototype's chips name a reading state. */
-private val states = listOf("all" to "All", "reading" to "Reading", "unread" to "Not started", "finished" to "Finished")
+private val states = listOf("all" to Res.string.library_filter_all, "reading" to Res.string.library_filter_reading,
+    "unread" to Res.string.library_filter_unread, "finished" to Res.string.library_filter_finished)
 
 /** The width of the list beside a detail, from the prototype. */
 @Composable
@@ -127,7 +204,7 @@ fun SeriesScreen(model: AppModel) {
         detail = {
             val id = shownId
             if (id != null) SeriesDetailPane(model, id, Modifier.fillMaxSize()) else if (ready?.isEmpty() == true) {
-                WpStateBlock(WpIcons.layoutGrid, "No series yet", "Books your server keeps together as a series appear here.")
+                WpStateBlock(WpIcons.layoutGrid, stringResource(Res.string.library_series_none), stringResource(Res.string.library_series_none_note))
             }
         },
     )
@@ -166,15 +243,15 @@ private fun SeriesList(model: AppModel, load: SeriesLoad, selected: String?, onC
         else PaddingValues(bottom = 60.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        if (phone) item { WpLargeTitle("Series", back = "Library", onBack = { model.back() }) }
+        if (phone) item { WpLargeTitle(stringResource(Res.string.library_series), back = stringResource(Res.string.library_library), onBack = { model.back() }) }
         item {
-            WpField(search, if (all.isEmpty()) "Search series" else "Search ${count(all.size)} series", Modifier.fillMaxWidth().padding(bottom = 12.dp))
+            WpField(search, if (all.isEmpty()) stringResource(Res.string.library_series_search) else stringResource(Res.string.library_series_search_count, number(all.size)), Modifier.fillMaxWidth().padding(bottom = 12.dp))
         }
         item {
             Row(Modifier.padding(bottom = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((id, label) in states) {
                     val n = if (id == "all") matching.size else matching.count { it.status == id }
-                    WpChip(label, filter == id, { filter = id }, count = n.takeIf { all.isNotEmpty() && (id == "all" || id == "reading") })
+                    WpChip(stringResource(label), filter == id, { filter = id }, count = n.takeIf { all.isNotEmpty() && (id == "all" || id == "reading") })
                 }
             }
         }
@@ -182,14 +259,14 @@ private fun SeriesList(model: AppModel, load: SeriesLoad, selected: String?, onC
             Load.Loading -> item { Skeletons(4) }
             is Load.Failed -> item { Failed(model, s, load.retry) }
             is Load.Ready -> if (shown.isEmpty()) item {
-                WpText(if (all.isEmpty()) "Series on your server appear here once it has read your library." else "No series match.",
+                WpText(if (all.isEmpty()) stringResource(Res.string.library_series_empty) else stringResource(Res.string.library_series_no_match),
                     if (tv) 24f else 15f, c.text3, Modifier.padding(top = 12.dp))
             }
         }
-        for ((state, heading) in listOf("reading" to "Reading", "unread" to "Not started", "finished" to "Finished")) {
+        for ((state, heading) in states.drop(1)) {
             val group = shown.filter { it.status == state }
             if (group.isEmpty()) continue
-            item(key = "h-$state") { SectionHeading(heading) }
+            item(key = "h-$state") { SectionHeading(stringResource(heading)) }
             items(group, key = { "s${it.id}" }) { s ->
                 FocusChoose(onFocus = { if (tv) onChoose(s, true) }) {
                     WpListRow(s.name, seriesMeta(s), { onChoose(s, false) }, selected = s.id == selected && !wp.isPhone,
@@ -200,12 +277,14 @@ private fun SeriesList(model: AppModel, load: SeriesLoad, selected: String?, onC
     }
 }
 
+@Composable
 private fun seriesMeta(s: SeriesGroup): String {
     val books = s.books ?: 0
     return when (s.status) {
-        "finished" -> "Finished all $books"
-        "reading" -> if (s.read > 0) "${s.read} of $books read" else "$books books, reading"
-        else -> listOfNotNull(if (books == 1) "1 book" else "$books books", s.author).joinToString(", ")
+        "finished" -> pluralStringResource(Res.plurals.library_series_finished_all, books, number(books))
+        "reading" -> if (s.read > 0) stringResource(Res.string.library_series_read_of, number(s.read), number(books))
+            else pluralStringResource(Res.plurals.library_series_books_reading, books, number(books))
+        else -> listOfNotNull(pluralStringResource(Res.plurals.library_book_count, books, number(books)), s.author).joinToString(", ")
     }
 }
 
@@ -233,40 +312,48 @@ internal fun SeriesDetailPane(model: AppModel, id: String, modifier: Modifier = 
             val years = listOfNotNull(detail.firstYear, detail.lastYear).distinct().joinToString("–")
             listOfNotNull(detail.author, years.ifEmpty { null }).joinToString(" · ").ifEmpty { null }?.let { WpText(it, if (tv) 26f else 15f, c.text2, maxLines = 2) }
             // "7 of 9 owned · 5 read": the volumes the library lacks count toward the series (#136).
-            WpText(SeriesVolumes.summary(detail.books.size, detail.missing.size, detail.read), if (tv) 24f else 14f, c.text3, maxLines = 1)
+            val owned = detail.books.size
+            val have = if (detail.missing.isNotEmpty()) stringResource(Res.string.library_series_owned_of, number(owned), number(owned + detail.missing.size))
+                else pluralStringResource(Res.plurals.library_book_count, owned, number(owned))
+            WpText(if (detail.read > 0) stringResource(Res.string.library_series_owned_read, have, number(detail.read)) else have,
+                if (tv) 24f else 14f, c.text3, maxLines = 1)
             if (reading != null) {
                 WpProgressLine(reading.progressPercent / 100f, readingLine(detail, reading), Modifier.padding(top = 4.dp), color = c.text3)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (next != null) {
-                val verb = if (next.status == "reading") "Continue" else "Start"
-                WpButton(if (wp.isPhone) verb else "$verb ${next.title}", { model.open(Route.Book(next.id, next.title)) }, icon = WpIcons.play)
+                val going = next.status == "reading"
+                val label = when {
+                    wp.isPhone -> if (going) stringResource(Res.string.library_continue) else stringResource(Res.string.library_start)
+                    else -> stringResource(if (going) Res.string.library_continue_title else Res.string.library_start_title, next.title)
+                }
+                WpButton(label, { model.open(Route.Book(next.id, next.title)) }, icon = WpIcons.play)
             }
             // Ask is about one book; for a series it asks from the book the reader is in, so it knows how far they are.
             val about = reading ?: next ?: detail.books.firstOrNull()
-            if (about != null && model.canAsk) WpButton(if (wp.isPhone) "Ask" else "Ask about the series", {
-                model.ask("Tell me about the ${detail.name} series so far, without spoilers past where I am.", about.id, about.title)
+            if (about != null && model.canAsk) WpButton(if (wp.isPhone) stringResource(Res.string.library_ask) else stringResource(Res.string.library_series_ask), {
+                model.ask(tr(Res.string.library_series_ask_question, detail.name), about.id, about.title)
             }, kind = ButtonKind.SECONDARY, icon = WpIcons.messageCircle)
             else detail.authorId?.let { aid ->
-                WpButton("More by ${detail.author}", { model.open(Route.Shelf("author", aid, detail.author.orEmpty())) }, kind = ButtonKind.SECONDARY)
+                WpButton(stringResource(Res.string.library_series_more_by, detail.author.orEmpty()), { model.open(Route.Shelf("author", aid, detail.author.orEmpty())) }, kind = ButtonKind.SECONDARY)
             }
         }
         VolumeStrip(model, seriesVolumes(detail.books, detail.missing))
         if (reading != null) {
             Column(verticalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 8.dp)) {
-                SectionHeading("Where you are")
-                val number = reading.number?.let(::formatNumber) ?: "${detail.books.indexOf(reading) + 1}"
-                WpText("Book $number, ${reading.title}. ${reading.progressPercent}% read.", if (tv) 26f else 16f, c.text1, book = true, maxLines = 2)
+                SectionHeading(stringResource(Res.string.library_series_where_you_are))
+                val volume = reading.number?.let(::formatNumber) ?: "${detail.books.indexOf(reading) + 1}"
+                WpText(stringResource(Res.string.library_series_where_volume, volume, reading.title, reading.progressPercent), if (tv) 26f else 16f, c.text1, book = true, maxLines = 2)
                 if (model.canAsk) Row(horizontalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 10.dp)) {
-                    WpButton("Recap ${detail.name} so far", { model.ask(CatchUpAsk.RECAP, reading.id, reading.title) }, kind = ButtonKind.DIMMED, compact = !tv)
-                    WpButton("Who's who so far", { model.ask(CatchUpAsk.CAST, reading.id, reading.title) }, kind = ButtonKind.DIMMED, compact = !tv)
+                    WpButton(stringResource(Res.string.library_series_recap, detail.name), { model.ask(CatchUpAsk.RECAP, reading.id, reading.title) }, kind = ButtonKind.DIMMED, compact = !tv)
+                    WpButton(stringResource(Res.string.library_series_whos_who), { model.ask(CatchUpAsk.CAST, reading.id, reading.title) }, kind = ButtonKind.DIMMED, compact = !tv)
                 }
             }
         }
         detail.summary?.let { about ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionHeading("About")
+                SectionHeading(stringResource(Res.string.library_series_about))
                 WpText(about, if (tv) 26f else 16f, c.text2, book = true, maxLines = if (tv) 4 else 6, lineHeight = 1.45f)
             }
         }
@@ -297,7 +384,7 @@ fun AuthorsScreen(model: AppModel) {
         detail = {
             val id = shownId
             if (id != null) AuthorDetailPane(model, id, Modifier.fillMaxSize()) else if (ready?.isEmpty() == true) {
-                WpStateBlock(WpIcons.users, "No authors yet", "Writers named in your books appear here.")
+                WpStateBlock(WpIcons.users, stringResource(Res.string.library_authors_none), stringResource(Res.string.library_authors_none_note))
             }
         },
     )
@@ -323,15 +410,15 @@ private fun AuthorList(model: AppModel, state: Load<List<Author>>, retry: () -> 
         else PaddingValues(bottom = 60.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        if (phone) item { WpLargeTitle("Authors", back = "Library", onBack = { model.back() }) }
+        if (phone) item { WpLargeTitle(stringResource(Res.string.library_authors), back = stringResource(Res.string.library_library), onBack = { model.back() }) }
         item {
-            WpField(search, if (all.isEmpty()) "Search authors" else "Search ${count(all.size)} authors", Modifier.fillMaxWidth().padding(bottom = 12.dp))
+            WpField(search, if (all.isEmpty()) stringResource(Res.string.library_authors_search) else stringResource(Res.string.library_authors_search_count, number(all.size)), Modifier.fillMaxWidth().padding(bottom = 12.dp))
         }
         if (all.isNotEmpty()) item {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((id, label) in listOf("all" to "All", "reading" to "Reading", "finished" to "Finished")) {
+                for ((id, label) in states.filter { it.first != "unread" }) {
                     val n = if (id == "all") matching.size else matching.count { it.status == id }
-                    WpChip(label, filter == id, { filter = id }, count = n)
+                    WpChip(stringResource(label), filter == id, { filter = id }, count = n)
                 }
             }
         }
@@ -339,7 +426,7 @@ private fun AuthorList(model: AppModel, state: Load<List<Author>>, retry: () -> 
             Load.Loading -> item { Skeletons(5) }
             is Load.Failed -> item { Failed(model, state, retry) }
             is Load.Ready -> if (shown.isEmpty()) item {
-                WpText(if (all.isEmpty()) "Writers named in your books appear here." else "No authors match.", if (tv) 24f else 15f, c.text3,
+                WpText(if (all.isEmpty()) stringResource(Res.string.library_authors_none_note) else stringResource(Res.string.library_authors_no_match), if (tv) 24f else 15f, c.text3,
                     Modifier.padding(top = 12.dp))
             }
         }
@@ -348,9 +435,13 @@ private fun AuthorList(model: AppModel, state: Load<List<Author>>, retry: () -> 
             item(key = "h-$letter") { SectionHeading(letter) }
             items(people, key = { "a${it.id}" }) { a ->
                 FocusChoose(onFocus = { if (tv) onChoose(a, true) }) {
-                    val meta = listOfNotNull(a.books?.let { if (it == 1) "1 book" else "$it books" },
-                        a.series?.takeIf { it > 0 }?.let { if (it == 1) "1 series" else "$it series" },
-                        when { a.read > 0 -> "${a.read} finished"; a.status == "reading" -> "reading"; else -> null }).joinToString(", ")
+                    val meta = listOfNotNull(a.books?.let { pluralStringResource(Res.plurals.library_book_count, it, number(it)) },
+                        a.series?.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.library_series_count, it, number(it)) },
+                        when {
+                            a.read > 0 -> stringResource(Res.string.library_author_finished_count, number(a.read))
+                            a.status == "reading" -> stringResource(Res.string.library_author_reading)
+                            else -> null
+                        }).joinToString(", ")
                     WpListRow(a.name, meta.ifEmpty { null }, { onChoose(a, false) }, selected = a.id == selected && !wp.isPhone,
                         cover = a.cover?.let { id -> { CoverArt(model, id) } }, trailing = if (wp.isPhone) WpIcons.chevronRight else null)
                 }
@@ -387,15 +478,21 @@ internal fun AuthorDetailPane(model: AppModel, id: String, modifier: Modifier = 
         Column(verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 6.dp)) {
             WpText(detail.name, if (tv) 64f else if (wp.isPhone) 30f else 36f, c.text1, Modifier.semantics { heading() }, book = true, maxLines = 2)
             val n = detail.books.size
-            val line = (if (n == 1) "1 book in your library" else "$n books in your library") +
-                (if (detail.read > 0) ". You finished ${detail.read}." else ".")
+            val head = pluralStringResource(Res.plurals.library_books_in_your_library, n, number(n))
+            val line = if (detail.read > 0) stringResource(Res.string.library_line_you_finished, head, number(detail.read))
+                else stringResource(Res.string.library_line_end, head)
             WpText(line, if (tv) 26f else 15f, c.text2, maxLines = 2)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (next != null) {
-                val verb = when (next.status) { "reading" -> "Continue"; "finished" -> "Read again"; else -> "Start" }
-                WpButton(if (wp.isPhone) verb else "$verb ${next.title}", { model.open(Route.Book(next.id, next.title)) }, icon = WpIcons.play)
-                if (model.canAsk) WpButton(if (wp.isPhone) "Ask" else "Ask about ${detail.name}", { model.ask("What should I know about ${detail.name}'s books?", next.id, next.title) },
+                val label = when (next.status) {
+                    "reading" -> if (wp.isPhone) stringResource(Res.string.library_continue) else stringResource(Res.string.library_continue_title, next.title)
+                    "finished" -> if (wp.isPhone) stringResource(Res.string.library_read_again) else stringResource(Res.string.library_read_again_title, next.title)
+                    else -> if (wp.isPhone) stringResource(Res.string.library_start) else stringResource(Res.string.library_start_title, next.title)
+                }
+                WpButton(label, { model.open(Route.Book(next.id, next.title)) }, icon = WpIcons.play)
+                if (model.canAsk) WpButton(if (wp.isPhone) stringResource(Res.string.library_ask) else stringResource(Res.string.library_author_ask, detail.name),
+                    { model.ask(tr(Res.string.library_author_ask_question, detail.name), next.id, next.title) },
                     kind = ButtonKind.SECONDARY, icon = WpIcons.messageCircle)
             }
         }
@@ -403,26 +500,26 @@ internal fun AuthorDetailPane(model: AppModel, id: String, modifier: Modifier = 
         detail.books.groupBy { it.seriesId }.forEach { (series, books) ->
             Column(verticalArrangement = Arrangement.spacedBy(if (tv) 14.dp else 8.dp)) {
                 val first = books.first()
-                if (series != null) SectionHeading(first.series.orEmpty(), action = "See series") {
+                if (series != null) SectionHeading(first.series.orEmpty(), action = stringResource(Res.string.library_see_series)) {
                     model.open(Route.Shelf("series", series, first.series.orEmpty()))
-                } else SectionHeading(if (detail.books.any { it.seriesId != null }) "Other books" else "In your library")
+                } else SectionHeading(if (detail.books.any { it.seriesId != null }) stringResource(Res.string.library_author_other_books) else stringResource(Res.string.library_in_your_library))
                 BookStrip(model, books, numbered = series != null)
             }
         }
         if (next != null && detail.books.size > 1 && model.canAsk) Column(verticalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 8.dp)) {
-            SectionHeading("Ask about their books")
+            SectionHeading(stringResource(Res.string.library_author_ask_heading))
             Row(horizontalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 10.dp)) {
-                WpButton("Where should I start next?", { model.ask("Of ${detail.name}'s books in my library, where should I start next?", next.id, next.title) },
+                WpButton(stringResource(Res.string.library_author_start_next), { model.ask(tr(Res.string.library_author_start_next_question, detail.name), next.id, next.title) },
                     kind = ButtonKind.DIMMED, compact = !tv)
-                WpButton("What ties their books together?", { model.ask("What ties ${detail.name}'s books together?", next.id, next.title) },
+                WpButton(stringResource(Res.string.library_author_ties), { model.ask(tr(Res.string.library_author_ties_question, detail.name), next.id, next.title) },
                     kind = ButtonKind.DIMMED, compact = !tv)
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            SectionHeading("Your reading")
-            ReadingLine("Finished", "${detail.read} of ${detail.books.size}")
-            ReadingLine("Reading now", if (detail.reading == 0) "None" else "${detail.reading}")
-            if (detail.series > 0) ReadingLine("Series", "${detail.series}")
+            SectionHeading(stringResource(Res.string.library_author_your_reading))
+            ReadingLine(stringResource(Res.string.library_author_finished), stringResource(Res.string.library_author_finished_of, number(detail.read), number(detail.books.size)))
+            ReadingLine(stringResource(Res.string.library_author_reading_now), if (detail.reading == 0) stringResource(Res.string.library_author_none) else number(detail.reading))
+            if (detail.series > 0) ReadingLine(stringResource(Res.string.library_series), number(detail.series))
         }
     }
 }
@@ -434,7 +531,7 @@ internal fun AuthorDetailPane(model: AppModel, id: String, modifier: Modifier = 
 fun CatalogPage(model: AppModel, route: Route.Shelf) {
     val margin = wp.sizes.spaceMarginX.dp
     Column(Modifier.fillMaxSize().padding(start = margin, end = margin, top = pageTop())) {
-        WpLargeTitle("", back = if (route.kind == "author") "Authors" else "Series", onBack = { model.back() })
+        WpLargeTitle("", back = if (route.kind == "author") stringResource(Res.string.library_authors) else stringResource(Res.string.library_series), onBack = { model.back() })
         Box(Modifier.weight(1f).padding(top = 8.dp)) {
             if (route.kind == "author") AuthorDetailPane(model, route.id, Modifier.fillMaxSize().padding(bottom = if (wp.isPhone) 30.dp else 40.dp))
             else SeriesDetailPane(model, route.id, Modifier.fillMaxSize().padding(bottom = if (wp.isPhone) 30.dp else 40.dp))
@@ -487,15 +584,15 @@ internal fun seriesVolumes(books: List<ShelfBook>, missing: List<Int>): List<Ser
 
 /** A series volume's state (#136): Read, Reading with how far, or Unread. */
 internal fun volumeStatus(b: ShelfBook): String = when (b.status) {
-    "finished" -> "Read"
-    "reading" -> "Reading · ${b.progressPercent}%"
-    else -> "Unread"
+    "finished" -> tr(Res.string.library_volume_read)
+    "reading" -> tr(Res.string.library_volume_reading, b.progressPercent)
+    else -> tr(Res.string.library_volume_unread)
 }
 
 /** "Book 4 of 9, 34% into Title": by the book's own number, out of every volume the series has. */
 internal fun readingLine(detail: SeriesDetail, reading: ShelfBook): String {
     val number = reading.number?.let(::formatNumber) ?: "${detail.books.indexOf(reading) + 1}"
-    return "Book $number of ${detail.books.size + detail.missing.size}, ${reading.progressPercent}% into ${reading.title}"
+    return tr(Res.string.library_series_volume_progress, number, detail.books.size + detail.missing.size, reading.progressPercent, reading.title)
 }
 
 /**
@@ -520,8 +617,8 @@ private fun VolumeStrip(model: AppModel, volumes: List<SeriesVolume>) {
                     }
                     is SeriesVolume.Missing -> {
                         MissingVolume(v.number, width)
-                        WpText("Book ${v.number}", if (tv) 22f else 13f, c.text3, Modifier.clearAndSetSemantics { }, maxLines = 2)
-                        WpText("Missing", if (tv) 20f else 12f, c.text3.copy(alpha = 0.7f), Modifier.clearAndSetSemantics { }, maxLines = 1)
+                        WpText(stringResource(Res.string.library_volume_number, v.number), if (tv) 22f else 13f, c.text3, Modifier.clearAndSetSemantics { }, maxLines = 2)
+                        WpText(stringResource(Res.string.library_volume_missing), if (tv) 20f else 12f, c.text3.copy(alpha = 0.7f), Modifier.clearAndSetSemantics { }, maxLines = 1)
                     }
                 }
             }
@@ -536,8 +633,9 @@ private fun MissingVolume(number: Int, width: Float) {
     val tv = wp.isTv
     val i = rememberInteraction()
     val shape = RoundedCornerShape(if (tv) 8.dp else 6.dp)
+    val described = stringResource(Res.string.library_volume_missing_description, number)
     Box(
-        Modifier.semantics(mergeDescendants = true) { contentDescription = "Book $number, not in your library" }
+        Modifier.semantics(mergeDescendants = true) { contentDescription = described }
             .focusable(interactionSource = i.source)
             .size(width.dp, (width * 1.5f).dp)
             .clip(shape)
@@ -550,14 +648,12 @@ private fun MissingVolume(number: Int, width: Float) {
 }
 
 internal fun statusLine(b: ShelfBook): String = when (b.status) {
-    "finished" -> "Finished"
-    "reading" -> "Reading, ${b.progressPercent}%"
-    else -> b.year?.toString() ?: "Not started"
+    "finished" -> tr(Res.string.library_status_finished)
+    "reading" -> tr(Res.string.library_status_reading, b.progressPercent)
+    else -> b.year?.toString() ?: tr(Res.string.library_status_unread)
 }
 
 internal fun formatNumber(n: Double): String = if (n % 1.0 == 0.0) n.toLong().toString() else n.toString()
-
-private fun count(n: Int): String = n.toString().reversed().chunked(3).joinToString(",").reversed()
 
 @Composable
 private fun SectionHeading(text: String, action: String? = null, onAction: (() -> Unit)? = null) {

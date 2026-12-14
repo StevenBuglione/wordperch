@@ -1,11 +1,15 @@
 package wordperch.ui.screens
 
+import kotlinx.coroutines.test.runTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import wordperch.client.ApiException
 import wordperch.client.AiConnection
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
 import wordperch.ui.screens.settings.accountMessage
 import wordperch.ui.screens.settings.aiProblem
 import wordperch.ui.screens.settings.keyHelp
@@ -16,6 +20,9 @@ import wordperch.ui.screens.settings.limitMessage
  * account chosen for it can't answer. Each tells the reader what to do, never "Something went wrong".
  */
 class ReaderKeyTest {
+    /** These words are read outside composition, from the strings loaded for the language shown (#139). */
+    @BeforeTest fun english() = runTest { Words.load(UiLocale("en")) }
+
     @Test fun aKeyOpenRouterRefusesSaysWhyAndWhatToDo() {
         assertTrue(aiProblem("openrouter_credit")!!.contains("credit limit"))
         assertTrue(aiProblem("openrouter_account")!!.contains("management or organization key"))

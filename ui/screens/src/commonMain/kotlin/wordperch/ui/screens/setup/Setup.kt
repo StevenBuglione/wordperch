@@ -64,7 +64,6 @@ import wordperch.ui.kit.WpIconView
 import wordperch.ui.kit.WpIcons
 import wordperch.ui.kit.WpQrCode
 import wordperch.ui.kit.WpText
-import wordperch.ui.kit.grouped
 import wordperch.ui.kit.wp
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Load
@@ -72,6 +71,133 @@ import wordperch.ui.screens.LocalShortPhone
 import wordperch.ui.screens.Problem
 import wordperch.ui.screens.Route
 import wordperch.ui.screens.failure
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.setup_back
+import wordperch.ui.screens.resources.setup_back_to_reading
+import wordperch.ui.screens.resources.setup_become_owner
+import wordperch.ui.screens.resources.setup_cant_reach_server
+import wordperch.ui.screens.resources.setup_check_again
+import wordperch.ui.screens.resources.setup_checking
+import wordperch.ui.screens.resources.setup_claim_already_claimed
+import wordperch.ui.screens.resources.setup_claim_body
+import wordperch.ui.screens.resources.setup_claim_check_name
+import wordperch.ui.screens.resources.setup_claim_check_owner
+import wordperch.ui.screens.resources.setup_claim_invalid_code
+import wordperch.ui.screens.resources.setup_claim_private_address
+import wordperch.ui.screens.resources.setup_claim_rejected
+import wordperch.ui.screens.resources.setup_claim_too_many
+import wordperch.ui.screens.resources.setup_claim_unreachable
+import wordperch.ui.screens.resources.setup_code_help
+import wordperch.ui.screens.resources.setup_code_hint
+import wordperch.ui.screens.resources.setup_code_hint_short
+import wordperch.ui.screens.resources.setup_connect_again
+import wordperch.ui.screens.resources.setup_connect_kavita_body
+import wordperch.ui.screens.resources.setup_connect_kavita_title
+import wordperch.ui.screens.resources.setup_connect_library_title
+import wordperch.ui.screens.resources.setup_continue
+import wordperch.ui.screens.resources.setup_continue_setup
+import wordperch.ui.screens.resources.setup_copied
+import wordperch.ui.screens.resources.setup_copy
+import wordperch.ui.screens.resources.setup_do_it_now
+import wordperch.ui.screens.resources.setup_done_body
+import wordperch.ui.screens.resources.setup_done_setting_up
+import wordperch.ui.screens.resources.setup_done_title
+import wordperch.ui.screens.resources.setup_finish_card_body
+import wordperch.ui.screens.resources.setup_finish_card_title
+import wordperch.ui.screens.resources.setup_get_started
+import wordperch.ui.screens.resources.setup_im_done
+import wordperch.ui.screens.resources.setup_invite_another
+import wordperch.ui.screens.resources.setup_invite_body
+import wordperch.ui.screens.resources.setup_invite_count
+import wordperch.ui.screens.resources.setup_invite_make
+import wordperch.ui.screens.resources.setup_invite_making
+import wordperch.ui.screens.resources.setup_invite_or_code
+import wordperch.ui.screens.resources.setup_invite_qr
+import wordperch.ui.screens.resources.setup_invite_send_body
+import wordperch.ui.screens.resources.setup_invite_send_title
+import wordperch.ui.screens.resources.setup_invite_title
+import wordperch.ui.screens.resources.setup_invite_username
+import wordperch.ui.screens.resources.setup_invite_username_hint
+import wordperch.ui.screens.resources.setup_invite_username_invalid
+import wordperch.ui.screens.resources.setup_kavita_address
+import wordperch.ui.screens.resources.setup_kavita_address_help
+import wordperch.ui.screens.resources.setup_kavita_ca
+import wordperch.ui.screens.resources.setup_kavita_dns
+import wordperch.ui.screens.resources.setup_kavita_failed
+import wordperch.ui.screens.resources.setup_kavita_format
+import wordperch.ui.screens.resources.setup_kavita_key
+import wordperch.ui.screens.resources.setup_kavita_key_help
+import wordperch.ui.screens.resources.setup_kavita_key_hint
+import wordperch.ui.screens.resources.setup_kavita_key_rejected
+import wordperch.ui.screens.resources.setup_kavita_key_required
+import wordperch.ui.screens.resources.setup_kavita_not_kavita
+import wordperch.ui.screens.resources.setup_kavita_other_origin
+import wordperch.ui.screens.resources.setup_kavita_owner_again
+import wordperch.ui.screens.resources.setup_kavita_tls
+import wordperch.ui.screens.resources.setup_kavita_too_old
+import wordperch.ui.screens.resources.setup_kavita_unavailable
+import wordperch.ui.screens.resources.setup_kavita_unreachable
+import wordperch.ui.screens.resources.setup_list_and
+import wordperch.ui.screens.resources.setup_nearly_title
+import wordperch.ui.screens.resources.setup_not_kavita
+import wordperch.ui.screens.resources.setup_open_admin
+import wordperch.ui.screens.resources.setup_open_library
+import wordperch.ui.screens.resources.setup_other_library
+import wordperch.ui.screens.resources.setup_owner_name
+import wordperch.ui.screens.resources.setup_owner_name_hint
+import wordperch.ui.screens.resources.setup_owner_sign_in_body
+import wordperch.ui.screens.resources.setup_owner_sign_in_body_library
+import wordperch.ui.screens.resources.setup_owner_sign_in_label
+import wordperch.ui.screens.resources.setup_owner_sign_in_title
+import wordperch.ui.screens.resources.setup_preview_connected
+import wordperch.ui.screens.resources.setup_preview_connected_books
+import wordperch.ui.screens.resources.setup_preview_empty_body
+import wordperch.ui.screens.resources.setup_preview_empty_title
+import wordperch.ui.screens.resources.setup_preview_more
+import wordperch.ui.screens.resources.setup_preview_no_library
+import wordperch.ui.screens.resources.setup_preview_shows
+import wordperch.ui.screens.resources.setup_preview_shows_in
+import wordperch.ui.screens.resources.setup_preview_title
+import wordperch.ui.screens.resources.setup_preview_try
+import wordperch.ui.screens.resources.setup_preview_try_access
+import wordperch.ui.screens.resources.setup_preview_try_add
+import wordperch.ui.screens.resources.setup_preview_try_scan
+import wordperch.ui.screens.resources.setup_read_failed
+import wordperch.ui.screens.resources.setup_read_sign_in
+import wordperch.ui.screens.resources.setup_read_signed_in
+import wordperch.ui.screens.resources.setup_read_title
+import wordperch.ui.screens.resources.setup_read_with_key
+import wordperch.ui.screens.resources.setup_recovery_code
+import wordperch.ui.screens.resources.setup_server_brand
+import wordperch.ui.screens.resources.setup_server_refused
+import wordperch.ui.screens.resources.setup_setting_up
+import wordperch.ui.screens.resources.setup_setup_code
+import wordperch.ui.screens.resources.setup_sign_in_as_owner
+import wordperch.ui.screens.resources.setup_sign_in_to_read
+import wordperch.ui.screens.resources.setup_signin_signing_in
+import wordperch.ui.screens.resources.setup_skip_for_now
+import wordperch.ui.screens.resources.setup_skipped_body
+import wordperch.ui.screens.resources.setup_start_reading
+import wordperch.ui.screens.resources.setup_step_done
+import wordperch.ui.screens.resources.setup_step_invite
+import wordperch.ui.screens.resources.setup_step_library
+import wordperch.ui.screens.resources.setup_step_owner
+import wordperch.ui.screens.resources.setup_step_preview
+import wordperch.ui.screens.resources.setup_step_read
+import wordperch.ui.screens.resources.setup_try_again
+import wordperch.ui.screens.resources.setup_verify_connect
+import wordperch.ui.screens.resources.setup_welcome_line_invite
+import wordperch.ui.screens.resources.setup_welcome_line_owner
+import wordperch.ui.screens.resources.setup_welcome_line_preview
+import wordperch.ui.screens.resources.setup_welcome_server_body
+import wordperch.ui.screens.resources.setup_welcome_skip_note
+import wordperch.ui.screens.resources.setup_welcome_title
+import wordperch.ui.screens.resources.setup_your_name
+import wordperch.ui.screens.resources.setup_your_name_hint
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.i18n.number
 
 /*
  * First run, in a browser (#76): a welcome, then five steps from an empty server to a book open in the reader.
@@ -82,8 +208,9 @@ import wordperch.ui.screens.failure
  * setup boards: the server's name at the top left and one centred column with the steps above it.
  */
 
-internal const val CLAIM_COMMAND = "docker compose exec wordperch wordperch admin claim"
-internal const val RECOVER_COMMAND = "docker compose exec wordperch wordperch admin recover"
+internal const val CLAIM_COMMAND = "docker compose exec wordperch wordperch admin claim" // i18n-ignore: shell command
+internal const val RECOVER_COMMAND = "docker compose exec wordperch wordperch admin recover" // i18n-ignore: shell command
+internal const val INIT_KEY_COMMAND = "docker compose exec wordperch wordperch admin init-key" // i18n-ignore: shell command
 
 /** What this browser may do on the server, as setup and the admin need to know it. */
 internal class ServerState(
@@ -136,7 +263,8 @@ internal class SetupMemory {
 }
 
 /** The setup steps, in order, with their names in the steps bar. */
-internal val SETUP_STEPS = listOf("owner" to "Owner", "library" to "Library", "preview" to "Preview", "invite" to "Invite", "read" to "Read")
+internal val SETUP_STEPS = listOf("owner" to Res.string.setup_step_owner, "library" to Res.string.setup_step_library,
+    "preview" to Res.string.setup_step_preview, "invite" to Res.string.setup_step_invite, "read" to Res.string.setup_step_read)
 
 /** The setup page: a welcome, then Owner, Library, Preview, Invite and Read; or the owner's sign-in. [changed] runs after each step. */
 @Composable
@@ -151,7 +279,8 @@ fun SetupScreen(model: AppModel, changed: () -> Unit = {}) {
     SetupFrame(model.serverName) {
         when (val state = load) {
             Load.Loading -> Unit
-            is Load.Failed -> Problem(WpIcons.serverOff, "Can't reach your server", state.message, primary = StateAction("Try again", reload))
+            is Load.Failed -> Problem(WpIcons.serverOff, stringResource(Res.string.setup_cant_reach_server), state.message,
+                primary = StateAction(stringResource(Res.string.setup_try_again), reload))
             is Load.Ready -> {
                 val s = state.value
                 val progress = s.progress
@@ -191,8 +320,8 @@ private fun SetupFrame(serverName: String, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.size(1000.dp).offset((-260).dp, (-420).dp).background(Brush.radialGradient(listOf(Color(0x405F4939), Color.Transparent))))
         if (!LocalShortPhone.current) Column(Modifier.padding(start = if (phone) 20.dp else 64.dp, top = if (phone) 20.dp else 40.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            WpText("WordPerch Server", 15f, c.text1, weight = FontWeight.SemiBold)
-            WpText("Setting up $serverName", 13f, c.text3)
+            WpText(stringResource(Res.string.setup_server_brand), 15f, c.text1, weight = FontWeight.SemiBold)
+            WpText(stringResource(Res.string.setup_setting_up, serverName), 13f, c.text3)
         }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -218,7 +347,7 @@ private fun Steps(current: String, progress: SetupProgress? = null) {
                 Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(if (lit) c.text1 else c.control))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (done) WpIconView(WpIcons.check, 13f, c.text3)
-                    if (!wp.isPhone || n == at) WpText(name, 13f, if (n == at) c.text1 else c.text3, maxLines = 1,
+                    if (!wp.isPhone || n == at) WpText(stringResource(name), 13f, if (n == at) c.text1 else c.text3, maxLines = 1,
                         weight = if (n == at) FontWeight.SemiBold else FontWeight.Medium)
                 }
             }
@@ -231,12 +360,12 @@ private fun Steps(current: String, progress: SetupProgress? = null) {
 private fun StepActions(primary: String?, onPrimary: () -> Unit, enabled: Boolean = true, skip: (() -> Unit)? = null, back: Pair<String, () -> Unit>? = null) {
     if (wp.isPhone && !LocalShortPhone.current) {
         primary?.let { WpButton(it, onPrimary, Modifier.fillMaxWidth(), enabled = enabled) }
-        skip?.let { WpButton("Skip for now", it, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY) }
+        skip?.let { WpButton(stringResource(Res.string.setup_skip_for_now), it, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY) }
         back?.let { (label, go) -> WpButton(label, go, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED) }
     } else Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         back?.let { (label, go) -> WpButton(label, go, kind = ButtonKind.SECONDARY, icon = WpIcons.chevronLeft) }
         Spacer(Modifier.weight(1f))
-        skip?.let { WpButton("Skip for now", it, kind = ButtonKind.DIMMED) }
+        skip?.let { WpButton(stringResource(Res.string.setup_skip_for_now), it, kind = ButtonKind.DIMMED) }
         primary?.let { WpButton(it, onPrimary, enabled = enabled) }
     }
 }
@@ -245,15 +374,15 @@ private fun StepActions(primary: String?, onPrimary: () -> Unit, enabled: Boolea
 @Composable
 private fun WelcomeStep(start: () -> Unit) {
     val c = wp.colors
-    Heading("Welcome to WordPerch", "Your household's own reading server. Setting it up takes a few minutes, here in this browser.")
+    Heading(stringResource(Res.string.setup_welcome_title), stringResource(Res.string.setup_welcome_server_body))
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.fill2).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         listOf(
-            WpIcons.user to "Become the owner, with a code from the server",
-            WpIcons.plug to "Connect your Kavita library",
-            WpIcons.libraryBig to "See what it found",
-            WpIcons.users to "Invite the people you read with",
-            WpIcons.bookOpen to "Open your first book",
+            WpIcons.user to stringResource(Res.string.setup_welcome_line_owner),
+            WpIcons.plug to stringResource(Res.string.setup_connect_kavita_title),
+            WpIcons.libraryBig to stringResource(Res.string.setup_welcome_line_preview),
+            WpIcons.users to stringResource(Res.string.setup_welcome_line_invite),
+            WpIcons.bookOpen to stringResource(Res.string.setup_read_title),
         ).forEach { (icon, line) ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 WpIconView(icon, 18f, c.text2)
@@ -261,8 +390,8 @@ private fun WelcomeStep(start: () -> Unit) {
             }
         }
     }
-    WpText("You can skip any step after the first and come back to it from server admin.", 14f, c.text3, lineHeight = 20f / 14f)
-    StepActions("Get started", start)
+    WpText(stringResource(Res.string.setup_welcome_skip_note), 14f, c.text3, lineHeight = 20f / 14f)
+    StepActions(stringResource(Res.string.setup_get_started), start)
 }
 
 @Composable
@@ -302,10 +431,10 @@ internal fun Command(text: String, size: Float = 14f, prompt: Boolean = true) {
 
 /** Copies [text] where the platform can, as a small quiet button. */
 @Composable
-internal fun CopyButton(text: String, label: String = "Copy") {
+internal fun CopyButton(text: String, label: String? = null) {
     val copy = AdminHooks.copyText ?: return
     var copied by remember(text) { mutableStateOf(false) }
-    WpButton(if (copied) "Copied" else label, { copy(text); copied = true }, kind = ButtonKind.SECONDARY, icon = if (copied) WpIcons.check else WpIcons.copy, compact = true)
+    WpButton(if (copied) stringResource(Res.string.setup_copied) else label ?: stringResource(Res.string.setup_copy), { copy(text); copied = true }, kind = ButtonKind.SECONDARY, icon = if (copied) WpIcons.check else WpIcons.copy, compact = true)
 }
 
 @Composable
@@ -316,14 +445,14 @@ internal fun ProblemLine(text: String?) {
 
 private fun claimProblem(e: Throwable, recovering: Boolean): String = when {
     e is ApiException -> when (e.status) {
-        401 -> "The code is invalid or expired. Issue a new code on the server."
-        403 -> "Use the configured private server address, or open this page on the server host."
-        409 -> "An owner has already claimed this server. Use the recovery command instead."
-        429 -> "There were too many attempts. Issue a new code on the server."
-        422 -> if (recovering) "Check the owner name and the recovery code." else "Check your name and the setup code."
-        else -> "The server could not accept that code."
+        401 -> tr(Res.string.setup_claim_invalid_code)
+        403 -> tr(Res.string.setup_claim_private_address)
+        409 -> tr(Res.string.setup_claim_already_claimed)
+        429 -> tr(Res.string.setup_claim_too_many)
+        422 -> tr(if (recovering) Res.string.setup_claim_check_owner else Res.string.setup_claim_check_name)
+        else -> tr(Res.string.setup_claim_rejected)
     }
-    else -> "Can't reach your server."
+    else -> tr(Res.string.setup_claim_unreachable)
 }
 
 /** Claims the server, or signs its owner back in with a recovery code. */
@@ -356,53 +485,54 @@ private fun ClaimStep(model: AppModel, recovering: Boolean, libraryMissing: Bool
     if (!recovering) Steps("owner")
     if (recovering) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!LocalShortPhone.current) WpText("Owner sign-in", 13f, c.text3, weight = FontWeight.SemiBold)
-            Heading("Sign in as the owner",
-                (if (libraryMissing) "Your server is almost ready: its owner still needs to connect a Kavita library. " else "") +
-                    "Run this on the server host for a one-time recovery code:")
+            if (!LocalShortPhone.current) WpText(stringResource(Res.string.setup_owner_sign_in_label), 13f, c.text3, weight = FontWeight.SemiBold)
+            Heading(stringResource(Res.string.setup_owner_sign_in_title),
+                stringResource(if (libraryMissing) Res.string.setup_owner_sign_in_body_library else Res.string.setup_owner_sign_in_body))
         }
     } else {
-        Heading("Become the owner", "This browser becomes the server's owner. Run this on the server host for a one-time setup code:")
+        Heading(stringResource(Res.string.setup_become_owner), stringResource(Res.string.setup_claim_body))
     }
     Command(if (recovering) RECOVER_COMMAND else CLAIM_COMMAND)
     val short = LocalShortPhone.current
     val fields = @Composable { field: Modifier ->
-        LabelledField(if (recovering) "Owner name" else "Your name", name,
-            if (recovering) "The owner's name" else "How readers will see you", modifier = field)
-        LabelledField(if (recovering) "Recovery code" else "Setup code", code,
-            if (short) "43-character code" else "The 43-character code from the server", secret = true, onDone = { go() },
-            help = "The code works once and expires soon.", modifier = field)
+        LabelledField(stringResource(if (recovering) Res.string.setup_owner_name else Res.string.setup_your_name), name,
+            stringResource(if (recovering) Res.string.setup_owner_name_hint else Res.string.setup_your_name_hint), modifier = field)
+        LabelledField(stringResource(if (recovering) Res.string.setup_recovery_code else Res.string.setup_setup_code), code,
+            stringResource(if (short) Res.string.setup_code_hint_short else Res.string.setup_code_hint), secret = true, onDone = { go() },
+            help = stringResource(Res.string.setup_code_help), modifier = field)
     }
     if (short) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) { fields(Modifier.weight(1f)) }
     else fields(Modifier)
     ProblemLine(problem)
     if (wp.isPhone && !LocalShortPhone.current && recovering) {
-        WpButton(if (busy) "Checking…" else "Sign in as owner", { go() }, Modifier.fillMaxWidth(), enabled = ready && !busy)
-        WpButton("Back to reading", { leaveSetup(model) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
+        WpButton(stringResource(if (busy) Res.string.setup_checking else Res.string.setup_sign_in_as_owner), { go() }, Modifier.fillMaxWidth(),
+            enabled = ready && !busy)
+        WpButton(stringResource(Res.string.setup_back_to_reading), { leaveSetup(model) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
     } else Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (recovering) WpButton("Back to reading", { leaveSetup(model) }, kind = ButtonKind.SECONDARY, icon = WpIcons.chevronLeft)
+        if (recovering) WpButton(stringResource(Res.string.setup_back_to_reading), { leaveSetup(model) }, kind = ButtonKind.SECONDARY, icon = WpIcons.chevronLeft)
         Spacer(Modifier.weight(1f))
-        WpButton(if (busy) "Checking…" else if (recovering) "Sign in as owner" else "Become the owner", { go() }, enabled = ready && !busy)
+        WpButton(stringResource(if (busy) Res.string.setup_checking else if (recovering) Res.string.setup_sign_in_as_owner
+            else Res.string.setup_become_owner), { go() }, enabled = ready && !busy)
     }
 }
 
 /** Kavita's error codes, in words the owner can act on (#76): what went wrong, then what to try. Never the key itself. */
 internal fun kavitaProblem(e: Throwable): String = when (e) {
     is ApiException -> when {
-        e.code == "installation_key_required" -> "On the server, run docker compose exec wordperch wordperch admin init-key. Then try again."
-        e.code == "invalid_kavita_ca" -> "Check that the mounted Kavita CA bundle contains readable CA certificates."
-        e.code == "upstream_tls_error" -> "Kavita's certificate wasn't trusted. Check the address's name matches the certificate, or use http:// inside your network."
-        e.code == "upstream_dns_error" -> "This server can't find that name. Check the spelling, or use Kavita's IP address. For Kavita in the same Docker setup, enter http://kavita:5000."
-        e.code == "upstream_unavailable" -> "Nothing answered at that address. Check Kavita is running and the port is right. For Kavita in the same Docker setup, enter http://kavita:5000."
-        e.code == "upstream_contract" || e.code == "upstream_not_found" -> "Something answered at that address, but it isn't Kavita. Check the address and port: Kavita usually listens on 5000."
-        e.code == "upstream_version" -> "This Kavita is too old for WordPerch. Update Kavita, then try again."
-        e.code == "upstream_key_rejected" || e.status == 401 -> "Kavita didn't accept that Auth Key. In Kavita, open your user settings, copy an Auth Key again and paste it here."
-        e.status == 409 -> "This installation is already bound to a different Kavita origin."
-        e.status == 422 -> "Check the Kavita URL and verification key format."
-        e.status == 403 -> "Sign in as the owner again, then try once more."
-        else -> "Could not verify Kavita. Check the server address, TLS and supported version."
+        e.code == "installation_key_required" -> tr(Res.string.setup_kavita_key_required, INIT_KEY_COMMAND)
+        e.code == "invalid_kavita_ca" -> tr(Res.string.setup_kavita_ca)
+        e.code == "upstream_tls_error" -> tr(Res.string.setup_kavita_tls)
+        e.code == "upstream_dns_error" -> tr(Res.string.setup_kavita_dns)
+        e.code == "upstream_unavailable" -> tr(Res.string.setup_kavita_unavailable)
+        e.code == "upstream_contract" || e.code == "upstream_not_found" -> tr(Res.string.setup_kavita_not_kavita)
+        e.code == "upstream_version" -> tr(Res.string.setup_kavita_too_old)
+        e.code == "upstream_key_rejected" || e.status == 401 -> tr(Res.string.setup_kavita_key_rejected)
+        e.status == 409 -> tr(Res.string.setup_kavita_other_origin)
+        e.status == 422 -> tr(Res.string.setup_kavita_format)
+        e.status == 403 -> tr(Res.string.setup_kavita_owner_again)
+        else -> tr(Res.string.setup_kavita_failed)
     }
-    else -> "Could not reach WordPerch. Try again."
+    else -> tr(Res.string.setup_kavita_unreachable)
 }
 
 /**
@@ -440,25 +570,26 @@ internal fun ConnectKavitaForm(
             busy = false
         }
     }
-    LabelledField("Kavita address", origin, "http://kavita:5000",
-        help = "The address this server reaches Kavita at. For managed Kavita, enter http://kavita:5000.")
-    LabelledField("Verification Auth Key", key, "An Auth Key from Kavita", secret = true, onDone = { go() },
-        help = "In Kavita, open your user settings and copy an Auth Key. It is used once, to check the connection.")
+    LabelledField(stringResource(Res.string.setup_kavita_address), origin, "http://kavita:5000",
+        help = stringResource(Res.string.setup_kavita_address_help))
+    LabelledField(stringResource(Res.string.setup_kavita_key), key, stringResource(Res.string.setup_kavita_key_hint), secret = true,
+        onDone = { go() }, help = stringResource(Res.string.setup_kavita_key_help))
     ProblemLine(problem)
-    StepActions(if (busy) "Checking…" else "Verify and connect", { go() }, enabled = ready && !busy, skip = skip, back = back?.let { "Back" to it })
+    StepActions(stringResource(if (busy) Res.string.setup_checking else Res.string.setup_verify_connect), { go() }, enabled = ready && !busy, skip = skip,
+        back = back?.let { stringResource(Res.string.setup_back) to it })
 }
 
 @Composable
 private fun ConnectStep(model: AppModel, progress: SetupProgress?, memory: SetupMemory, connected: (SetupFound?) -> Unit, skip: () -> Unit) {
     val c = wp.colors
     Steps("library", progress)
-    Heading("Connect your library", "WordPerch reads your books from Kavita and never changes them. Readers then sign in with their own Kavita accounts.")
+    Heading(stringResource(Res.string.setup_connect_library_title), stringResource(Res.string.setup_connect_kavita_body))
     ConnectKavitaForm(model, { }, keep = { result, origin, key -> memory.origin = origin; memory.key = key; connected(result.found) },
         skip = skip, initialOrigin = memory.origin.orEmpty())
     // Other kinds of library are added in admin, where each has its own form.
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        WpText("Not using Kavita?", 14f, c.text3)
-        WpButton("Add another kind of library", { model.reset(Route.Admin("libraries")) }, kind = ButtonKind.DIMMED, compact = true)
+        WpText(stringResource(Res.string.setup_not_kavita), 14f, c.text3)
+        WpButton(stringResource(Res.string.setup_other_library), { model.reset(Route.Admin("libraries")) }, kind = ButtonKind.DIMMED, compact = true)
     }
 }
 
@@ -492,26 +623,29 @@ private fun PreviewStep(model: AppModel, state: ServerState, memory: SetupMemory
         Unit
     }
     if (found != null && found.books == 0) {
-        Heading("Your library looks empty",
-            if (found.libraries.isEmpty()) "Kavita answered, but this Kavita account can't see any library." else "Kavita answered, but ${names(found.libraries)} has no books yet.")
+        Heading(stringResource(Res.string.setup_preview_empty_title),
+            if (found.libraries.isEmpty()) stringResource(Res.string.setup_preview_no_library)
+            else stringResource(Res.string.setup_preview_empty_body, names(found.libraries)))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.fill2).padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            WpText("Try this in Kavita, then check again:", 15f, c.text1, weight = FontWeight.SemiBold)
+            WpText(stringResource(Res.string.setup_preview_try), 15f, c.text1, weight = FontWeight.SemiBold)
             listOf(
-                "Add a library that points at your books' folder, and let it scan.",
-                "Or, if it's already there, give your account access to it under Users.",
-                "Or scan the library again if you've just added books.",
+                stringResource(Res.string.setup_preview_try_add),
+                stringResource(Res.string.setup_preview_try_access),
+                stringResource(Res.string.setup_preview_try_scan),
             ).forEach { WpText("• $it", 15f, c.text2, lineHeight = 21f / 15f) }
         }
         ProblemLine(problem)
-        StepActions(if (busy) "Checking…" else "Check again", again, enabled = !busy, skip = skip, back = "Connect again" to reconnect)
+        StepActions(stringResource(if (busy) Res.string.setup_checking else Res.string.setup_check_again), again, enabled = !busy, skip = skip,
+            back = stringResource(Res.string.setup_connect_again) to reconnect)
         return
     }
     val books = found?.books ?: state.overview?.books
-    Heading("Here's your library", when {
-        found == null -> "Kavita is connected" + (books?.let { ". It has ${grouped(it)} books." } ?: ".")
-        else -> "Kavita shows ${grouped(found.books)} ${if (found.books == 1) "book" else "books"}" +
-            (if (found.libraries.isEmpty()) "." else " in ${names(found.libraries)}.") + " Readers see the libraries their own Kavita account can."
+    Heading(stringResource(Res.string.setup_preview_title), when {
+        found == null -> books?.let { pluralStringResource(Res.plurals.setup_preview_connected_books, it, number(it)) }
+            ?: stringResource(Res.string.setup_preview_connected)
+        found.libraries.isEmpty() -> pluralStringResource(Res.plurals.setup_preview_shows, found.books, number(found.books))
+        else -> pluralStringResource(Res.plurals.setup_preview_shows_in, found.books, number(found.books), names(found.libraries))
     })
     if (found != null && found.titles.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.fill2).padding(vertical = 6.dp)) {
         found.titles.forEach { title ->
@@ -521,15 +655,16 @@ private fun PreviewStep(model: AppModel, state: ServerState, memory: SetupMemory
                 WpText(title, 15f, c.text1, maxLines = 1)
             }
         }
-        if (found.books > found.titles.size) WpText("and ${grouped(found.books - found.titles.size)} more", 14f, c.text3, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+        if (found.books > found.titles.size) WpText(
+            (found.books - found.titles.size).let { pluralStringResource(Res.plurals.setup_preview_more, it, number(it)) }, 14f, c.text3, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
     }
-    StepActions("Continue", next, skip = null, back = "Connect again" to reconnect)
+    StepActions(stringResource(Res.string.setup_continue), next, skip = null, back = stringResource(Res.string.setup_connect_again) to reconnect)
 }
 
 private fun names(list: List<String>): String = when (list.size) {
     0 -> ""
     1 -> list[0]
-    else -> list.dropLast(1).joinToString(", ") + " and " + list.last()
+    else -> tr(Res.string.setup_list_and, list.dropLast(1).joinToString(", "), list.last())
 }
 
 /** Invites readers one at a time by their Kavita username: a link, its code and a QR code to scan. */
@@ -547,21 +682,21 @@ private fun InviteStep(model: AppModel, progress: SetupProgress?, next: () -> Un
     if (invitation != null) {
         val (who, inv) = invitation
         val link = model.server?.let { "$it/reader/?invite=${inv.code}" }
-        Heading("Send $who this link", "It signs them in with their own Kavita account and works once. On a phone, they can scan the code.")
+        Heading(stringResource(Res.string.setup_invite_send_title, who), stringResource(Res.string.setup_invite_send_body))
         val words = @Composable {
             link?.let { Command(it, 12f, prompt = false) }
-            WpText("Or they enter this code when they sign in:", 13f, c.text3)
+            WpText(stringResource(Res.string.setup_invite_or_code), 13f, c.text3)
             Command(inv.code, 12f, prompt = false)
         }
         // Side by side where there's room; on a phone the code sits above, so the link gets the whole width.
         if (wp.isPhone) {
-            link?.let { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { QrCard(it, "A code that opens $who's invitation", 148.dp) } }
+            link?.let { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { QrCard(it, stringResource(Res.string.setup_invite_qr, who), 148.dp) } }
             words()
         } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            link?.let { QrCard(it, "A code that opens $who's invitation", 136.dp) }
+            link?.let { QrCard(it, stringResource(Res.string.setup_invite_qr, who), 136.dp) }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) { words() }
         }
-        StepActions("Continue", next, back = "Invite someone else" to { made = null; name.edit { replace(0, length, "") } })
+        StepActions(stringResource(Res.string.setup_continue), next, back = stringResource(Res.string.setup_invite_another) to { made = null; name.edit { replace(0, length, "") } })
         return
     }
     val go = {
@@ -576,18 +711,19 @@ private fun InviteStep(model: AppModel, progress: SetupProgress?, next: () -> Un
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                problem = if (e is ApiException && e.status == 422) "Enter their Kavita username, up to 80 characters." else failureMessage(e)
+                problem = if (e is ApiException && e.status == 422) tr(Res.string.setup_invite_username_invalid) else failureMessage(e)
             }
             busy = false
         }
         Unit
     }
-    Heading("Invite your household", "Each reader signs in with their own Kavita account and sees only the libraries Kavita lets them. Enter a reader's Kavita username to make their invitation.")
-    LabelledField("Their Kavita username", name, "For example, sam", onDone = { go() },
-        help = if (count > 0 || (progress?.invitations ?: 0) > 0) "You've invited ${count.coerceAtLeast(progress?.invitations ?: 0)} so far." else null)
+    Heading(stringResource(Res.string.setup_invite_title), stringResource(Res.string.setup_invite_body))
+    val invited = count.coerceAtLeast(progress?.invitations ?: 0)
+    LabelledField(stringResource(Res.string.setup_invite_username), name, stringResource(Res.string.setup_invite_username_hint), onDone = { go() },
+        help = if (invited > 0) pluralStringResource(Res.plurals.setup_invite_count, invited, number(invited)) else null)
     ProblemLine(problem)
-    StepActions(if (busy) "Making it…" else "Make an invitation", go, enabled = name.text.isNotBlank() && !busy,
-        skip = if (count > 0) null else skip, back = if (count > 0) "Continue" to next else null)
+    StepActions(stringResource(if (busy) Res.string.setup_invite_making else Res.string.setup_invite_make), go, enabled = name.text.isNotBlank() && !busy,
+        skip = if (count > 0) null else skip, back = if (count > 0) stringResource(Res.string.setup_continue) to next else null)
 }
 
 /** A QR code on its own white card, so a phone's camera reads it on a dark screen. */
@@ -598,7 +734,7 @@ internal fun QrCard(text: String, description: String, side: androidx.compose.ui
     }
 }
 
-private fun failureMessage(e: Throwable): String = if (e is ApiException) "The server couldn't do that. Try again." else "Can't reach your server."
+private fun failureMessage(e: Throwable): String = tr(if (e is ApiException) Res.string.setup_server_refused else Res.string.setup_claim_unreachable)
 
 /** The last step: the owner opens their first book, with the Kavita key they connected the library with when it's still here. */
 @Composable
@@ -609,11 +745,11 @@ private fun ReadStep(model: AppModel, progress: SetupProgress?, memory: SetupMem
     Steps("read", progress)
     val reading = model.session != null
     val key = memory.key
-    Heading("Open your first book", when {
-        reading -> "You're signed in to read. Pick a book from your library."
-        key != null -> "Read as the Kavita account you just connected. You won't need to enter it again."
-        else -> "Sign in with your own Kavita account, then pick a book."
-    })
+    Heading(stringResource(Res.string.setup_read_title), stringResource(when {
+        reading -> Res.string.setup_read_signed_in
+        key != null -> Res.string.setup_read_with_key
+        else -> Res.string.setup_read_sign_in
+    }))
     ProblemLine(problem)
     val start = {
         val client = model.client
@@ -628,7 +764,7 @@ private fun ReadStep(model: AppModel, progress: SetupProgress?, memory: SetupMem
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {
-                    problem = "That didn't sign you in. Sign in with your Kavita username and password instead."
+                    problem = tr(Res.string.setup_read_failed)
                     memory.key = null
                 }
                 busy = false
@@ -636,7 +772,8 @@ private fun ReadStep(model: AppModel, progress: SetupProgress?, memory: SetupMem
         }
         Unit
     }
-    StepActions(if (busy) "Signing in…" else if (reading) "Open the library" else if (key != null) "Start reading" else "Sign in to read", start,
+    StepActions(stringResource(if (busy) Res.string.setup_signin_signing_in else if (reading) Res.string.setup_open_library
+        else if (key != null) Res.string.setup_start_reading else Res.string.setup_sign_in_to_read), start,
         enabled = !busy, skip = skip)
 }
 
@@ -647,35 +784,33 @@ private fun ReadyStep(model: AppModel, state: ServerState, resume: (String) -> U
     val progress = state.progress
     val skipped = progress?.steps?.filter { it.state == "skipped" }.orEmpty()
     Steps("", progress)
-    Heading(if (skipped.isEmpty()) "Your household is set up" else "You're nearly set up",
-        if (skipped.isEmpty()) "Readers can sign in with their own Kavita accounts. Server admin has everything else."
-        else "You skipped ${plural(skipped.size)}. Come back to ${if (skipped.size == 1) "it" else "them"} here or from server admin.")
+    Heading(stringResource(if (skipped.isEmpty()) Res.string.setup_done_title else Res.string.setup_nearly_title),
+        if (skipped.isEmpty()) stringResource(Res.string.setup_done_body)
+        else pluralStringResource(Res.plurals.setup_skipped_body, skipped.size, skipped.size))
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.fill2).padding(vertical = 6.dp)) {
         SETUP_STEPS.forEach { (id, name) ->
             val st = progress?.state(id) ?: "done"
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 WpIconView(if (st == "done") WpIcons.circleCheck else WpIcons.circleAlert, 18f, if (st == "done") c.text2 else c.text3)
-                WpText(name, 15f, c.text1, Modifier.weight(1f), weight = FontWeight.Medium)
-                if (st == "done") WpText("Done", 14f, c.text3)
-                else WpButton("Do it now", { resume(id) }, kind = ButtonKind.SECONDARY, compact = true)
+                WpText(stringResource(name), 15f, c.text1, Modifier.weight(1f), weight = FontWeight.Medium)
+                if (st == "done") WpText(stringResource(Res.string.setup_step_done), 14f, c.text3)
+                else WpButton(stringResource(Res.string.setup_do_it_now), { resume(id) }, kind = ButtonKind.SECONDARY, compact = true)
             }
         }
     }
     val reading = model.session != null
     if (wp.isPhone && !LocalShortPhone.current) {
-        WpButton(if (reading) "Open the library" else "Sign in to read", { leaveSetup(model) }, Modifier.fillMaxWidth())
-        WpButton("Open server admin", { model.reset(Route.Admin("")) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = WpIcons.server)
-        if (skipped.isNotEmpty() && progress?.dismissed != true) WpButton("I'm done setting up", dismiss, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
+        WpButton(stringResource(if (reading) Res.string.setup_open_library else Res.string.setup_sign_in_to_read), { leaveSetup(model) }, Modifier.fillMaxWidth())
+        WpButton(stringResource(Res.string.setup_open_admin), { model.reset(Route.Admin("")) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = WpIcons.server)
+        if (skipped.isNotEmpty() && progress?.dismissed != true) WpButton(stringResource(Res.string.setup_done_setting_up), dismiss, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
     } else Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        WpButton("Open server admin", { model.reset(Route.Admin("")) }, kind = ButtonKind.SECONDARY, icon = WpIcons.server)
-        if (skipped.isNotEmpty() && progress?.dismissed != true) WpButton("I'm done setting up", dismiss, kind = ButtonKind.DIMMED)
+        WpButton(stringResource(Res.string.setup_open_admin), { model.reset(Route.Admin("")) }, kind = ButtonKind.SECONDARY, icon = WpIcons.server)
+        if (skipped.isNotEmpty() && progress?.dismissed != true) WpButton(stringResource(Res.string.setup_done_setting_up), dismiss, kind = ButtonKind.DIMMED)
         Spacer(Modifier.weight(1f))
-        WpButton(if (reading) "Open the library" else "Sign in to read", { leaveSetup(model) })
+        WpButton(stringResource(if (reading) Res.string.setup_open_library else Res.string.setup_sign_in_to_read), { leaveSetup(model) })
     }
 }
-
-private fun plural(n: Int) = if (n == 1) "a step" else "$n steps"
 
 /**
  * Admin's "Finish setting up" card (#76): shown on the overview until every setup step is done or the owner says
@@ -690,16 +825,17 @@ internal fun FinishSetupCard(model: AppModel) {
     val p = progress ?: return
     if (!p.unfinished) return
     val left = p.steps.filter { it.state != "done" }
-    val name = { id: String -> SETUP_STEPS.firstOrNull { it.first == id }?.second ?: id }
+    val name = { id: String -> SETUP_STEPS.firstOrNull { it.first == id }?.second?.let { tr(it) } ?: id }
     Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 28.dp).clip(RoundedCornerShape(16.dp)).background(c.fill2).padding(horizontal = 20.dp, vertical = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         WpIconView(WpIcons.sparkles, 20f, c.text2)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            WpText("Finish setting up", 16f, c.text1, weight = FontWeight.SemiBold)
-            WpText("${SETUP_STEPS.size - left.size} of ${SETUP_STEPS.size} steps done. Still to do: ${left.joinToString(", ") { name(it.id) }}.", 14f, c.text3)
+            WpText(stringResource(Res.string.setup_finish_card_title), 16f, c.text1, weight = FontWeight.SemiBold)
+            WpText(pluralStringResource(Res.plurals.setup_finish_card_body, SETUP_STEPS.size, SETUP_STEPS.size - left.size, SETUP_STEPS.size,
+                left.joinToString(", ") { name(it.id) }), 14f, c.text3)
         }
-        if (!wp.isPhone) WpButton("I'm done", { scope.launch { runCatching { model.client?.changeSetup(null, "dismiss") }; round++ } }, kind = ButtonKind.DIMMED, compact = true)
-        WpButton("Continue setup", { model.reset(Route.Setup) }, kind = ButtonKind.SECONDARY, compact = true)
+        if (!wp.isPhone) WpButton(stringResource(Res.string.setup_im_done), { scope.launch { runCatching { model.client?.changeSetup(null, "dismiss") }; round++ } }, kind = ButtonKind.DIMMED, compact = true)
+        WpButton(stringResource(Res.string.setup_continue_setup), { model.reset(Route.Setup) }, kind = ButtonKind.SECONDARY, compact = true)
     }
 }
 

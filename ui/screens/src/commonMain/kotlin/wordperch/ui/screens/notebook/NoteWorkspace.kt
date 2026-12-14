@@ -25,6 +25,9 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.stringResource
 import wordperch.client.ApiException
 import wordperch.client.DisplayNote
 import wordperch.client.ReaderNote
@@ -40,6 +43,68 @@ import wordperch.ui.screens.Session
 import wordperch.ui.screens.Skeletons
 import wordperch.ui.screens.ToolbarButton
 import wordperch.ui.screens.failure
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_back
+import wordperch.ui.screens.resources.common_discard
+import wordperch.ui.screens.resources.common_discard_changes
+import wordperch.ui.screens.resources.common_done
+import wordperch.ui.screens.resources.common_keep_editing
+import wordperch.ui.screens.resources.common_saving
+import wordperch.ui.screens.resources.notes_again
+import wordperch.ui.screens.resources.notes_all_books
+import wordperch.ui.screens.resources.notes_all_types
+import wordperch.ui.screens.resources.notes_change_book
+import wordperch.ui.screens.resources.notes_chapter
+import wordperch.ui.screens.resources.notes_choose_book_intro
+import wordperch.ui.screens.resources.notes_choose_passage
+import wordperch.ui.screens.resources.notes_compact
+import wordperch.ui.screens.resources.notes_edit_note
+import wordperch.ui.screens.resources.notes_entries_count
+import wordperch.ui.screens.resources.notes_export_all
+import wordperch.ui.screens.resources.notes_export_book
+import wordperch.ui.screens.resources.notes_find_book
+import wordperch.ui.screens.resources.notes_got_it
+import wordperch.ui.screens.resources.notes_hide
+import wordperch.ui.screens.resources.notes_keep_highlight_only
+import wordperch.ui.screens.resources.notes_list_size
+import wordperch.ui.screens.resources.notes_new_note
+import wordperch.ui.screens.resources.notes_no_books
+import wordperch.ui.screens.resources.notes_no_text_here
+import wordperch.ui.screens.resources.notes_note_options
+import wordperch.ui.screens.resources.notes_open_book
+import wordperch.ui.screens.resources.notes_open_note
+import wordperch.ui.screens.resources.notes_order_book
+import wordperch.ui.screens.resources.notes_order_chapter
+import wordperch.ui.screens.resources.notes_order_recent
+import wordperch.ui.screens.resources.notes_panel_flashcards
+import wordperch.ui.screens.resources.notes_panel_sources
+import wordperch.ui.screens.resources.notes_panel_types
+import wordperch.ui.screens.resources.notes_practice_all
+import wordperch.ui.screens.resources.notes_recall_fallback
+import wordperch.ui.screens.resources.notes_refresh
+import wordperch.ui.screens.resources.notes_related
+import wordperch.ui.screens.resources.notes_resolve_failed
+import wordperch.ui.screens.resources.notes_return
+import wordperch.ui.screens.resources.notes_reveal_answer
+import wordperch.ui.screens.resources.notes_reveal_passage
+import wordperch.ui.screens.resources.notes_reveal_word
+import wordperch.ui.screens.resources.notes_review
+import wordperch.ui.screens.resources.notes_review_complete
+import wordperch.ui.screens.resources.notes_review_progress
+import wordperch.ui.screens.resources.notes_review_revisited
+import wordperch.ui.screens.resources.notes_roomy
+import wordperch.ui.screens.resources.notes_save_changes
+import wordperch.ui.screens.resources.notes_save_flashcard
+import wordperch.ui.screens.resources.notes_save_highlight
+import wordperch.ui.screens.resources.notes_save_note
+import wordperch.ui.screens.resources.notes_save_reflection
+import wordperch.ui.screens.resources.notes_saved_offline
+import wordperch.ui.screens.resources.notes_show
+import wordperch.ui.screens.resources.notes_sort_by
+import wordperch.ui.screens.resources.notes_tags_everywhere
+import wordperch.ui.screens.resources.notes_unavailable
+import wordperch.ui.screens.resources.notes_unavailable_detail
 import wordperch.ui.screens.library.loadHome
 import wordperch.ui.screens.library.positionCaption
 import wordperch.ui.screens.reader.Passage
@@ -66,16 +131,16 @@ internal fun NoteWorkspace(model: AppModel, panel: String, selected: DisplayNote
     val initial = scope?.bookId?.let { it to scope.bookTitle } ?: model.lastBook
     var newId by rememberSaveable(panel) { mutableStateOf(initial?.first) }
     var newTitle by rememberSaveable(panel) { mutableStateOf(initial?.second.orEmpty()) }
-    val title = when (panel) {
-        "due" -> "Flashcards"
-        "review" -> "Review"
-        "edit" -> "Edit note"
-        "options" -> "Note options"
-        "sources" -> "Filter by book"
-        "types" -> "Types and tags"
-        "new" -> "New note"
+    val title = stringResource(when (panel) {
+        "due" -> Res.string.notes_panel_flashcards
+        "review" -> Res.string.notes_review
+        "edit" -> Res.string.notes_edit_note
+        "options" -> Res.string.notes_note_options
+        "sources" -> Res.string.notes_panel_sources
+        "types" -> Res.string.notes_panel_types
+        "new" -> Res.string.notes_new_note
         else -> return fallback()
-    }
+    })
     val typing = shortTyping() && panel in setOf("new", "edit")
     val back = remember { FocusRequester() }
     val backAction = { model.back(); Unit }
@@ -87,7 +152,7 @@ internal fun NoteWorkspace(model: AppModel, panel: String, selected: DisplayNote
         Column(Modifier.widthIn(max = if (tv) 1140.dp else 680.dp).fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(if (tv) 32.dp else if (LocalShortPhone.current) 10.dp else 16.dp)) {
             if (!typing) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Box(Modifier.focusRequester(back)) { ToolbarButton(WpIcons.chevronLeft, "Back", action = backAction) }
+                Box(Modifier.focusRequester(back)) { ToolbarButton(WpIcons.chevronLeft, stringResource(Res.string.common_back), action = backAction) }
                 WpText(title, if (tv) 46f else 26f, c.text1, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.Bold)
             }
             when (panel) {
@@ -101,14 +166,14 @@ internal fun NoteWorkspace(model: AppModel, panel: String, selected: DisplayNote
                     val counts = remember(choices) { choices.groupingBy { it.category }.eachCount() }
                     val tags = remember(index) { index.popularTags() }
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        val kinds = listOf(Triple("all", "All types", choices.size)) +
+                        val kinds = listOf(Triple("all", stringResource(Res.string.notes_all_types), choices.size)) +
                             NoteKind.entries.mapNotNull { k -> counts[k]?.let { Triple(k.name, k.many, it) } }
                         kinds.forEach { (id, label, count) ->
                             WpButton("$label  ·  $count", { chooseCategory(id) }, Modifier.fillMaxWidth(),
                                 kind = if (id == category) ButtonKind.PRIMARY else ButtonKind.SECONDARY)
                         }
                         if (tags.isNotEmpty()) {
-                            WpText("Tags in all books", if (tv) 26f else 16f, c.text2, weight = FontWeight.SemiBold)
+                            WpText(stringResource(Res.string.notes_tags_everywhere), if (tv) 26f else 16f, c.text2, weight = FontWeight.SemiBold)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 tags.forEach { tag -> WpChip("#$tag", false, { onTag(tag) }) }
                             }
@@ -118,10 +183,10 @@ internal fun NoteWorkspace(model: AppModel, panel: String, selected: DisplayNote
                 "sources" -> {
                     val groups = remember(index) { index.all.groupBy { it.sourceKey }.values.sortedBy { it.first().bookTitle.lowercase() } }
                     LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { SourceBook(model, null, "All books", null) { selectSource(null) } }
+                        item { SourceBook(model, null, stringResource(Res.string.notes_all_books), null) { selectSource(null) } }
                         items(groups, key = { it.first().sourceKey }) { notes ->
                             val source = notes.first()
-                            SourceBook(model, source.bookId, source.bookTitle, if (notes.size == 1) "1 entry" else "${notes.size} entries") {
+                            SourceBook(model, source.bookId, source.bookTitle, pluralStringResource(Res.plurals.notes_entries_count, notes.size, notes.size)) {
                                 selectSource(source.sourceKey)
                             }
                         }
@@ -132,30 +197,30 @@ internal fun NoteWorkspace(model: AppModel, panel: String, selected: DisplayNote
                 "options" -> {
                     val style = model.style.value
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        WpText("Sort by", if (tv) 26f else 16f, c.text2, weight = FontWeight.SemiBold)
-                        WpSegmented(NoteOrder.entries.map { it.label }, style.noteOrder.ordinal,
+                        WpText(stringResource(Res.string.notes_sort_by), if (tv) 26f else 16f, c.text2, weight = FontWeight.SemiBold)
+                        WpSegmented(NoteOrder.entries.map { stringResource(orderLabel(it)) }, style.noteOrder.ordinal,
                             { model.style.apply(style.copy(noteOrder = NoteOrder.entries[it])) }, Modifier.fillMaxWidth())
-                        WpText("List size", if (tv) 26f else 16f, c.text2, weight = FontWeight.SemiBold)
-                        WpSegmented(listOf("Roomy", "Compact"), if (style.compactNotes) 1 else 0,
+                        WpText(stringResource(Res.string.notes_list_size), if (tv) 26f else 16f, c.text2, weight = FontWeight.SemiBold)
+                        WpSegmented(listOf(stringResource(Res.string.notes_roomy), stringResource(Res.string.notes_compact)), if (style.compactNotes) 1 else 0,
                             { model.style.apply(style.copy(compactNotes = it == 1)) }, Modifier.fillMaxWidth())
                         visible.firstOrNull()?.let { preview ->
                             NoteRow(model, preview, active = true, pinned = false, modifier = Modifier, onFocus = {}, choose = null)
                         }
-                        WpText("Related notes", if (tv) 26f else 16f, c.text2, weight = FontWeight.SemiBold)
-                        WpSegmented(listOf("Show", "Hide"), if (style.connections) 0 else 1,
+                        WpText(stringResource(Res.string.notes_related), if (tv) 26f else 16f, c.text2, weight = FontWeight.SemiBold)
+                        WpSegmented(listOf(stringResource(Res.string.notes_show), stringResource(Res.string.notes_hide)), if (style.connections) 0 else 1,
                             { model.style.apply(style.copy(connections = it == 0)) }, Modifier.fillMaxWidth())
                         Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
-                        if (visible.isNotEmpty()) WpButton("Practice all", practiceAll,
+                        if (visible.isNotEmpty()) WpButton(stringResource(Res.string.notes_practice_all), practiceAll,
                             kind = ButtonKind.SECONDARY, icon = WpIcons.sparkles)
-                        WpButton("Refresh notes", { close(); reload() }, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw)
+                        WpButton(stringResource(Res.string.notes_refresh), { close(); reload() }, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw)
                         if (!tv && model.platform.canExport && model.session is Session.Reader) {
                             val id = scope?.bookId
-                            WpButton(if (id == null) "Export all books" else "Export this book", {
+                            WpButton(stringResource(if (id == null) Res.string.notes_export_all else Res.string.notes_export_book), {
                                 close()
                                 model.open(Route.Export(id, scope?.bookTitle.orEmpty()))
                             }, kind = ButtonKind.SECONDARY, icon = WpIcons.download)
                         }
-                        WpButton("Done", close)
+                        WpButton(stringResource(Res.string.common_done), close)
                     }
                 }
             }
@@ -163,12 +228,19 @@ internal fun NoteWorkspace(model: AppModel, panel: String, selected: DisplayNote
     }
 }
 
+/** How a note order is named where the notebook is sorted. */
+private fun orderLabel(order: NoteOrder): StringResource = when (order) {
+    NoteOrder.RECENT -> Res.string.notes_order_recent
+    NoteOrder.BOOK -> Res.string.notes_order_book
+    NoteOrder.CHAPTER -> Res.string.notes_order_chapter
+}
+
 private fun NoteIndex.popularTags() = tags.values.flatten().groupingBy { it }.eachCount()
     .entries.sortedByDescending { it.value }.map { it.key }
 
 @Composable
-private fun MissingNote(close: () -> Unit) = WpStateBlock(WpIcons.notebookPen, "Note unavailable",
-    "This entry may have changed on another device.", primary = StateAction("Return to notes", close))
+private fun MissingNote(close: () -> Unit) = WpStateBlock(WpIcons.notebookPen, stringResource(Res.string.notes_unavailable),
+    stringResource(Res.string.notes_unavailable_detail), primary = StateAction(stringResource(Res.string.notes_return), close))
 
 @Composable
 private fun SourceBook(model: AppModel, id: String?, title: String, subtitle: String?, choose: () -> Unit) {
@@ -210,13 +282,13 @@ private fun ChooseBook(model: AppModel, scope: DisplayNote?, select: (NoteBookCh
             (listOfNotNull(results.top) + results.books).distinctBy { it.id }.map { NoteBookChoice(it.id, it.title, it.author) }
         }
     }
-    WpText("Choose a book to write at your reading position.", 16f, c.text2)
-    WpField(text, "Find a book", Modifier.fillMaxWidth())
+    WpText(stringResource(Res.string.notes_choose_book_intro), 16f, c.text2)
+    WpField(text, stringResource(Res.string.notes_find_book), Modifier.fillMaxWidth())
     when (val state = list.state) {
         Load.Loading -> Skeletons(3)
         is Load.Failed -> Failed(model, state, list.retry)
         is Load.Ready -> {
-            if (state.value.isEmpty()) WpText("No books found.", 16f, c.text2)
+            if (state.value.isEmpty()) WpText(stringResource(Res.string.notes_no_books), 16f, c.text2)
             LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(state.value, key = { it.id }) { book ->
                     SourceBook(model, book.id, book.title, book.subtitle) { select(book) }
@@ -243,17 +315,17 @@ private fun NewEntry(model: AppModel, id: String, title: String, index: NoteInde
         ReaderNoteInput(block.href, passage.start, minOf(passage.end, passage.start + 4000), passage.text.take(4000), chapter = chapter)
     }
     if ((anchor.state as? Load.Ready)?.value == null) {
-        WpButton("Change book", changeBook, kind = ButtonKind.SECONDARY, compact = true)
+        WpButton(stringResource(Res.string.notes_change_book), changeBook, kind = ButtonKind.SECONDARY, compact = true)
     }
     when (val state = anchor.state) {
         Load.Loading -> Skeletons(3)
         is Load.Failed -> Failed(model, state, anchor.retry)
         is Load.Ready -> {
-            val at = state.value ?: return WpStateBlock(WpIcons.bookOpen, "Choose a passage",
-                "There’s no text at this position. Hold a passage in the book to write there.",
-                primary = StateAction("Open book", { close(); model.open(Route.Reader(id, title)) }))
+            val at = state.value ?: return WpStateBlock(WpIcons.bookOpen, stringResource(Res.string.notes_choose_passage),
+                stringResource(Res.string.notes_no_text_here),
+                primary = StateAction(stringResource(Res.string.notes_open_book), { close(); model.open(Route.Reader(id, title)) }))
             val noteId = rememberSaveable(id, at.href, at.start) { operationUuid() }
-            val draft = DisplayNote(noteId, "", title, at.chapter?.let { "Chapter $it" }.orEmpty(), "", 0,
+            val draft = DisplayNote(noteId, "", title, at.chapter?.let { stringResource(Res.string.notes_chapter, it) }.orEmpty(), "", 0,
                 kind = "note", quote = at.quote, bookId = id)
             EditEntry(model, draft, index, close, onSaved, at.copy(id = noteId), changeBook)
         }
@@ -308,7 +380,7 @@ private fun EditEntry(model: AppModel, note: DisplayNote, index: NoteIndex, clos
             else queue.change(bookId, note.id, typed, revision, note.body)
         if (!kept) error = noteNotSaved
         else {
-            if (attempted) model.notice = "Saved on this device. It goes to your server once it's back."
+            if (attempted) model.notice = tr(Res.string.notes_saved_offline)
             onSaved(created?.id ?: note.id)
         }
         return kept
@@ -366,7 +438,7 @@ private fun EditEntry(model: AppModel, note: DisplayNote, index: NoteIndex, clos
                         if (queue.resolve(latest.id, latest.revision.takeIf { keepMine }, waitingClash)) {
                             model.sendWaitingNotes()
                             onSaved(note.id)
-                        } else error = "Couldn’t resolve this version. Check the latest note."
+                        } else error = tr(Res.string.notes_resolve_failed)
                         queued = null
                     } finally { working = false }
                 }
@@ -388,21 +460,29 @@ private fun EditEntry(model: AppModel, note: DisplayNote, index: NoteIndex, clos
                 WpText(listOfNotNull(note.bookTitle, note.location).filter { it.isNotBlank() }.joinToString("  ·  "), 15f, c.text2,
                     Modifier.weight(1f), weight = FontWeight.SemiBold, maxLines = 2)
                 if (changeBook != null && !dirty && !working)
-                    WpButton("Change book", changeBook, kind = ButtonKind.SECONDARY, compact = true)
+                    WpButton(stringResource(Res.string.notes_change_book), changeBook, kind = ButtonKind.SECONDARY, compact = true)
             }
             if (!shortTyping()) note.quote?.let { WpText(it, 19f, c.text2, book = true, italic = true, lineHeight = 1.4f, maxLines = if (LocalShortPhone.current) 1 else 4) }
             val tags = remember(index) { index.popularTags() }
             StudyFields(editor, index.forms, people, tags, autoFocus = true)
         }
         if (discard) {
-            WpText("Discard your changes?", 17f, c.text1, weight = FontWeight.Medium)
+            WpText(stringResource(Res.string.common_discard_changes), 17f, c.text1, weight = FontWeight.Medium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                WpButton("Keep editing", { discard = false }, compact = true)
-                WpButton("Discard", close, kind = ButtonKind.SECONDARY, compact = true)
+                WpButton(stringResource(Res.string.common_keep_editing), { discard = false }, compact = true)
+                WpButton(stringResource(Res.string.common_discard), close, kind = ButtonKind.SECONDARY, compact = true)
             }
         } else {
             error?.let { WpText(it, 15f, c.error, lineHeight = 1.4f) }
-            WpButton(if (working) "Saving…" else if (mode == StudyForm.Card) "Save flashcard" else if (mode == StudyForm.Reflection) "Save reflection" else if (newNote != null) (if (typed.isBlank()) "Save highlight" else "Save note") else if (typed.isBlank()) "Keep highlight only" else "Save changes", {
+            val action = when {
+                working -> Res.string.common_saving
+                mode == StudyForm.Card -> Res.string.notes_save_flashcard
+                mode == StudyForm.Reflection -> Res.string.notes_save_reflection
+                newNote != null -> if (typed.isBlank()) Res.string.notes_save_highlight else Res.string.notes_save_note
+                typed.isBlank() -> Res.string.notes_keep_highlight_only
+                else -> Res.string.notes_save_changes
+            }
+            WpButton(stringResource(action), {
                 save(revision)
             }, enabled = (newNote != null || dirty) && draft.complete && !working && typed.length <= 8000)
         }
@@ -420,7 +500,9 @@ private fun Review(model: AppModel, entries: List<DisplayNote>, close: () -> Uni
     var revealed by rememberSaveable { mutableStateOf(false) }
     val card = queue.firstOrNull()?.let(cards::get)
     if (card == null) {
-        WpStateBlock(WpIcons.circleCheck, "Review complete", "You revisited ${entries.size} saved entries.", primary = StateAction("Done", close))
+        WpStateBlock(WpIcons.circleCheck, stringResource(Res.string.notes_review_complete),
+            pluralStringResource(Res.plurals.notes_review_revisited, entries.size, entries.size),
+            primary = StateAction(stringResource(Res.string.common_done), close))
         return
     }
     fun advance(again: Boolean) {
@@ -429,7 +511,7 @@ private fun Review(model: AppModel, entries: List<DisplayNote>, close: () -> Uni
     }
     val recall = remember(card) { recallPrompt(card) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterVertically)) {
-        WpText("${entries.size - queue.size + 1} of ${entries.size}", 15f * k, c.text2)
+        WpText(stringResource(Res.string.notes_review_progress, entries.size - queue.size + 1, entries.size), 15f * k, c.text2)
         Box(Modifier.fillMaxWidth().height(5.dp).background(c.fill2, CircleShape)) {
             Box(Modifier.fillMaxWidth((entries.size - queue.size + 1).toFloat() / entries.size.coerceAtLeast(1))
                 .height(5.dp).background(c.primary, CircleShape))
@@ -451,13 +533,14 @@ private fun Review(model: AppModel, entries: List<DisplayNote>, close: () -> Uni
             }
             WpText(recall.first, 27f * k, c.text1, book = true, lineHeight = 1.32f)
         }
-        if (!revealed) WpButton(if (studyDraft(card.body).mode != StudyForm.Note) "Reveal answer" else if (recall.first.contains("_____")) "Reveal word" else "Reveal passage", { revealed = true }, icon = WpIcons.eye)
+        if (!revealed) WpButton(stringResource(if (studyDraft(card.body).mode != StudyForm.Note) Res.string.notes_reveal_answer
+            else if (recall.first.contains("_____")) Res.string.notes_reveal_word else Res.string.notes_reveal_passage), { revealed = true }, icon = WpIcons.eye)
         else {
             WpText(recall.second, 22f * k, c.text2, book = true, italic = true, lineHeight = 1.4f)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                WpButton("Got it", { advance(false) }, compact = true)
-                WpButton("Again", { advance(true) }, kind = ButtonKind.SECONDARY, compact = true)
-                WpButton("Open note", { open(card) }, kind = ButtonKind.SECONDARY, compact = true)
+                WpButton(stringResource(Res.string.notes_got_it), { advance(false) }, compact = true)
+                WpButton(stringResource(Res.string.notes_again), { advance(true) }, kind = ButtonKind.SECONDARY, compact = true)
+                WpButton(stringResource(Res.string.notes_open_note), { open(card) }, kind = ButtonKind.SECONDARY, compact = true)
             }
         }
     }
@@ -471,5 +554,5 @@ internal fun recallPrompt(n: DisplayNote): Pair<String, String> {
     if (source != null) return line to source
     val gap = Regex("""[\p{L}\p{N}]{3,}""").findAll(line).maxByOrNull { it.value.length }
     return if (gap != null) line.replaceRange(gap.range, "_____") to line
-    else "What did you save here?" to line
+    else tr(Res.string.notes_recall_fallback) to line
 }

@@ -94,6 +94,56 @@ import wordperch.ui.screens.reader.MenuRow
 import wordperch.ui.screens.sizeLabel
 import wordperch.ui.tokens.Motion
 import wordperch.ui.screens.followsTabTop
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_loading
+import wordperch.ui.screens.resources.library_authors
+import wordperch.ui.screens.resources.library_book_count
+import wordperch.ui.screens.resources.library_books
+import wordperch.ui.screens.resources.library_browse_library
+import wordperch.ui.screens.resources.library_filter_all
+import wordperch.ui.screens.resources.library_filter_finished
+import wordperch.ui.screens.resources.library_filter_lists
+import wordperch.ui.screens.resources.library_filter_reading
+import wordperch.ui.screens.resources.library_filter_saved
+import wordperch.ui.screens.resources.library_filter_unread
+import wordperch.ui.screens.resources.library_finished_none
+import wordperch.ui.screens.resources.library_finished_none_note
+import wordperch.ui.screens.resources.library_home
+import wordperch.ui.screens.resources.library_library
+import wordperch.ui.screens.resources.library_list_books
+import wordperch.ui.screens.resources.library_list_empty
+import wordperch.ui.screens.resources.library_list_empty_note
+import wordperch.ui.screens.resources.library_load_more_failed
+import wordperch.ui.screens.resources.library_more_filters
+import wordperch.ui.screens.resources.library_no_books
+import wordperch.ui.screens.resources.library_no_books_note
+import wordperch.ui.screens.resources.library_reading_none
+import wordperch.ui.screens.resources.library_reading_none_note
+import wordperch.ui.screens.resources.library_recently_added
+import wordperch.ui.screens.resources.library_saved_none
+import wordperch.ui.screens.resources.library_saved_none_note
+import wordperch.ui.screens.resources.library_series
+import wordperch.ui.screens.resources.library_show_more
+import wordperch.ui.screens.resources.library_sort_author
+import wordperch.ui.screens.resources.library_sort_by
+import wordperch.ui.screens.resources.library_sort_title
+import wordperch.ui.screens.resources.library_syncing
+import wordperch.ui.screens.resources.library_unread_none
+import wordperch.ui.screens.resources.library_unread_none_note
+import wordperch.ui.screens.resources.library_up_next
+import wordperch.ui.screens.resources.library_up_next_failed
+import wordperch.ui.screens.resources.library_up_next_failed_order
+import wordperch.ui.screens.resources.library_up_next_move_down
+import wordperch.ui.screens.resources.library_up_next_move_up
+import wordperch.ui.screens.resources.library_up_next_none
+import wordperch.ui.screens.resources.library_up_next_none_note
+import wordperch.ui.screens.resources.library_up_next_note
+import wordperch.ui.screens.resources.library_up_next_take_off
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.i18n.number
+import wordperch.ui.screens.resources.library_filter_shelves
 
 /** Return to the selected cover without retaining the library itself or a device session. */
 internal data class LibraryOrigin(
@@ -116,13 +166,14 @@ internal fun grid() = when {
 }
 
 /** The library's reading-state filters, as the prototype's chips name them. */
-private val views = listOf("all" to "All", "reading" to "Reading", "unread" to "Not started", "finished" to "Finished")
+private val views = listOf("all" to Res.string.library_filter_all, "reading" to Res.string.library_filter_reading,
+    "unread" to Res.string.library_filter_unread, "finished" to Res.string.library_filter_finished)
 
 /** How many covers from the end of the shelf the next page starts loading. */
 private const val AHEAD = 18
 
 /** The orders the library can be in, as its sort control names them. */
-private val sorts = listOf("added" to "Recently added", "title" to "Title", "author" to "Author")
+private val sorts = listOf("added" to Res.string.library_recently_added, "title" to Res.string.library_sort_title, "author" to Res.string.library_sort_author)
 
 /**
  * The whole library as a cover grid: every book, or those being read, not started or finished, newest first or
@@ -175,7 +226,7 @@ fun LibraryScreen(model: AppModel) {
                 throw cancel
             } catch (e: Throwable) {
                 if (first) books = emptyList()
-                else model.notice = "Couldn’t load more books. Try again."
+                else model.notice = tr(Res.string.library_load_more_failed)
                 failure(e)
             }
         }
@@ -253,12 +304,13 @@ fun LibraryScreen(model: AppModel) {
         if (tv) trigger.requestFocus()
     }
     val sortButton: @Composable () -> Unit = {
-        val label = sorts.first { it.first == sort }.second
+        val label = stringResource(sorts.first { it.first == sort }.second)
+        val sortBy = stringResource(Res.string.library_sort_by, label)
         val control = rememberInteraction()
         val c = wp.colors
         val ink = if (control.focused) c.textOnPrimary else c.text1
         Row(Modifier.focusRequester(trigger).wpTap(control, { sorting = true })
-            .semantics { contentDescription = "Sort by $label" }
+            .semantics { contentDescription = sortBy }
             .height(if (tv) 74.dp else 46.dp).clip(CircleShape)
             .background(if (control.focused) c.primary else c.fill1)
             .padding(horizontal = if (tv) 28.dp else 14.dp),
@@ -309,10 +361,11 @@ fun LibraryScreen(model: AppModel) {
         ShelfGrid(g, top = if (LocalShortPhone.current) 4.dp else if (wp.isPhone) 14.dp else null, state = gridState, header = {
             if (wp.isPhone) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    WpText("Library", if (LocalShortPhone.current) 26f else 34f, wp.colors.text1, Modifier.weight(1f).semantics { heading() },
+                    WpText(stringResource(Res.string.library_library), if (LocalShortPhone.current) 26f else 34f, wp.colors.text1, Modifier.weight(1f).semantics { heading() },
                         weight = FontWeight.Bold, letterSpacing = -1f)
                     if (LocalShortPhone.current) {
-                        for ((id, name) in listOf("series-list" to "Series", "author-list" to "Authors")) {
+                        for ((id, words) in listOf("series-list" to Res.string.library_series, "author-list" to Res.string.library_authors)) {
+                            val name = stringResource(words)
                             WpButton(name, { model.open(Route.Shelf(id, "", name)) }, kind = ButtonKind.DIMMED, compact = true)
                         }
                     }
@@ -320,7 +373,8 @@ fun LibraryScreen(model: AppModel) {
                     if (showSort) sortButton()
                 }
                 if (!LocalShortPhone.current) Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                    for ((id, title) in listOf("books" to "Books", "series-list" to "Series", "author-list" to "Authors")) {
+                    for ((id, words) in listOf("books" to Res.string.library_books, "series-list" to Res.string.library_series, "author-list" to Res.string.library_authors)) {
+                        val title = stringResource(words)
                         val selected = id == "books"
                         Row(Modifier.height(44.dp).wpTap(rememberInteraction(), {
                             if (selected) view = "all" else model.open(Route.Shelf(id, "", title))
@@ -343,19 +397,19 @@ fun LibraryScreen(model: AppModel) {
                             "finished" -> counts?.finished
                             else -> null
                         }
-                        WpChip(label, view == id, { view = id }, count = count)
+                        WpChip(stringResource(label), view == id, { view = id }, count = count)
                     }
                     if (!tv && (local.isNotEmpty() || view == "saved")) {
-                        WpChip("Saved", view == "saved", { view = "saved" }, count = local.size)
+                        WpChip(stringResource(Res.string.library_filter_saved), view == "saved", { view = "saved" }, count = local.size)
                     }
                     // Lists shows once the reader has a reading list in Kavita.
-                    if (!lists.isNullOrEmpty()) WpChip("Lists", view == "lists", { view = "lists" }, count = lists?.size)
+                    if (!lists.isNullOrEmpty()) WpChip(stringResource(Res.string.library_filter_lists), view == "lists", { view = "lists" }, count = lists?.size)
                     // A TV shows Shelves once there's one to browse; elsewhere it's where they're made.
                     val shelfCount = shelves?.let { it.mine.size + it.shared.size }
-                    if (!tv || (shelfCount ?: 0) > 0 || view == "shelves") WpChip("Shelves", view == "shelves", { view = "shelves" }, count = shelfCount?.takeIf { it > 0 })
+                    if (!tv || (shelfCount ?: 0) > 0 || view == "shelves") WpChip(stringResource(Res.string.library_filter_shelves), view == "shelves", { view = "shelves" }, count = shelfCount?.takeIf { it > 0 })
                 }
                 if (wp.isPhone && !LocalShortPhone.current && scroll.canScrollForward) {
-                    wordperch.ui.kit.WpIconButton(WpIcons.chevronRight, "More filters", {
+                    wordperch.ui.kit.WpIconButton(WpIcons.chevronRight, stringResource(Res.string.library_more_filters), {
                         reveal.launch { scroll.animateScrollBy(with(density) { 230.dp.toPx() }) }
                     })
                 }
@@ -363,7 +417,7 @@ fun LibraryScreen(model: AppModel) {
                 if (!wp.isPhone && showSort) sortButton()
             }
             syncing?.let { s ->
-                WpText("Getting your library from your server: ${s.done} of ${s.total} series so far. Series and authors fill in as it goes.",
+                WpText(stringResource(Res.string.library_syncing, number(s.done), number(s.total)),
                     if (tv) 22f else 13f, wp.colors.text3, Modifier.padding(top = 10.dp))
             }
         }) {
@@ -374,7 +428,7 @@ fun LibraryScreen(model: AppModel) {
                     else -> local.sortedByDescending { it.savedAt }
                 }
                 if (saved.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                    WpStateBlock(WpIcons.download, "No saved books", "Turn on Keep on this device in a book's Details to read it offline.")
+                    WpStateBlock(WpIcons.download, stringResource(Res.string.library_saved_none), stringResource(Res.string.library_saved_none_note))
                 }
                 items(saved, key = { "saved-${it.bookId}" }, span = { GridItemSpan(maxLineSpan) }) { e ->
                     wordperch.ui.kit.WpListRow(e.title, listOfNotNull(e.author, sizeLabel(e.bytes)).joinToString("  ·  "),
@@ -388,7 +442,7 @@ fun LibraryScreen(model: AppModel) {
             }
             if (view == "lists") {
                 items(lists.orEmpty(), key = { "list-${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { l ->
-                    wordperch.ui.kit.WpListRow(l.title, if (l.count == 1) "1 book" else "${l.count} books", { model.open(Route.Shelf("list", l.id, l.title)) },
+                    wordperch.ui.kit.WpListRow(l.title, pluralStringResource(Res.plurals.library_book_count, l.count, number(l.count)), { model.open(Route.Shelf("list", l.id, l.title)) },
                         Modifier.fillMaxWidth(), trailing = WpIcons.chevronRight)
                 }
                 return@ShelfGrid
@@ -398,10 +452,10 @@ fun LibraryScreen(model: AppModel) {
                 Load.Loading -> if (pageBooks.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Skeletons() }
                 is Load.Ready -> if (pageBooks.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                     when (view) {
-                        "reading" -> WpStateBlock(WpIcons.bookOpen, "Nothing in progress", "Books you start reading on any device show up here.")
-                        "finished" -> WpStateBlock(WpIcons.circleCheck, "Nothing finished yet", "Books you finish here or in Kavita's reader show up here.")
-                        "unread" -> WpStateBlock(WpIcons.library, "You've started everything", "Every book you can see has been opened.")
-                        else -> WpStateBlock(WpIcons.library, "No books yet", "Books in your library appear here. If you expect some, ask the owner to check which libraries you can see.")
+                        "reading" -> WpStateBlock(WpIcons.bookOpen, stringResource(Res.string.library_reading_none), stringResource(Res.string.library_reading_none_note))
+                        "finished" -> WpStateBlock(WpIcons.circleCheck, stringResource(Res.string.library_finished_none), stringResource(Res.string.library_finished_none_note))
+                        "unread" -> WpStateBlock(WpIcons.library, stringResource(Res.string.library_unread_none), stringResource(Res.string.library_unread_none_note))
+                        else -> WpStateBlock(WpIcons.library, stringResource(Res.string.library_no_books), stringResource(Res.string.library_no_books_note))
                     }
                 }
             }
@@ -413,7 +467,7 @@ fun LibraryScreen(model: AppModel) {
             }
             if (cursor != null) item(span = { GridItemSpan(maxLineSpan) }) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    WpButton(if (state is Load.Loading) "Loading…" else "Show more", { page(false) }, kind = ButtonKind.SECONDARY)
+                    WpButton(if (state is Load.Loading) stringResource(Res.string.common_loading) else stringResource(Res.string.library_show_more), { page(false) }, kind = ButtonKind.SECONDARY)
                 }
             }
         }
@@ -433,7 +487,7 @@ fun LibraryScreen(model: AppModel) {
                 .padding(horizontal = inset).padding(top = if (tv) 265.dp else if (wp.isPhone) 72.dp else 142.dp),
                 contentAlignment = Alignment.TopEnd) {
                 GlassMenu(model, sorts.map { (id, label) ->
-                    MenuRow(label, icon = if (id == sort) WpIcons.check else null) { sort = id }
+                    MenuRow(stringResource(label), icon = if (id == sort) WpIcons.check else null) { sort = id }
                 }, ::closeSort)
             }
         }
@@ -542,16 +596,16 @@ private fun ReadingListPage(model: AppModel, route: Route.Shelf) {
     val pageState = state
     val g = grid()
     ShelfGrid(g, header = {
-        WpLargeTitle(route.name, back = "Library", onBack = { model.back() })
+        WpLargeTitle(route.name, back = stringResource(Res.string.library_library), onBack = { model.back() })
         (pageState as? Load.Ready)?.value?.let { d ->
-            WpText(if (d.books.size == 1) "1 book, kept in Kavita" else "${d.books.size} books, kept in Kavita", if (tv) 22f else 14f, wp.colors.text3, Modifier.padding(top = 6.dp))
+            WpText(pluralStringResource(Res.plurals.library_list_books, d.books.size, number(d.books.size)), if (tv) 22f else 14f, wp.colors.text3, Modifier.padding(top = 6.dp))
         }
     }) {
         when (val s = pageState) {
             Load.Loading -> item(span = { GridItemSpan(maxLineSpan) }) { Skeletons() }
             is Load.Failed -> item(span = { GridItemSpan(maxLineSpan) }) { Failed(model, s, { attempt++ }) }
             is Load.Ready -> if (s.value.books.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                WpStateBlock(WpIcons.list, "Nothing in this list", "Add books to it from a book's menu, here or in Kavita.")
+                WpStateBlock(WpIcons.list, stringResource(Res.string.library_list_empty), stringResource(Res.string.library_list_empty_note))
             } else items(s.value.books, key = { it.id }) { b -> LibraryTile(model, b.item(), g) {} }
         }
     }
@@ -574,7 +628,7 @@ private fun UpNextPage(model: AppModel) {
         books = next
         scope.launch {
             runCatching { client.reorderUpNext(next.map { it.id }, display = tv) }
-                .onFailure { books = before; model.notice = "Couldn't change the order. ${failure(it).message}" }
+                .onFailure { books = before; model.notice = tr(Res.string.library_up_next_failed_order, failure(it).message) }
         }
     }
     val margin = wp.sizes.spaceMarginX.dp
@@ -584,25 +638,25 @@ private fun UpNextPage(model: AppModel) {
         contentPadding = PaddingValues(start = margin, end = margin, top = if (tv) 120.dp else pageTop(), bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            WpLargeTitle("Up next", back = "Home", onBack = { model.back() })
-            WpText("The order Home shows, on every device. The first book is the one offered when you finish another.",
+            WpLargeTitle(stringResource(Res.string.library_up_next), back = stringResource(Res.string.library_home), onBack = { model.back() })
+            WpText(stringResource(Res.string.library_up_next_note),
                 if (tv) 22f else 14f, c.text3, Modifier.padding(top = 6.dp, bottom = 12.dp))
         }
         when {
-            failed != null -> item { WpText("Couldn't load Up next. $failed", 15f, c.text2) }
+            failed != null -> item { WpText(stringResource(Res.string.library_up_next_failed, failed.orEmpty()), 15f, c.text2) }
             list == null -> item { Skeletons(3) }
             list.isEmpty() && short -> item {
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        WpText("Nothing up next", 20f, c.text1, weight = FontWeight.SemiBold)
-                        WpText("Choose Add to Up next from a book’s menu.", 15f, c.text2)
+                        WpText(stringResource(Res.string.library_up_next_none), 20f, c.text1, weight = FontWeight.SemiBold)
+                        WpText(stringResource(Res.string.library_up_next_none_note), 15f, c.text2)
                     }
-                    wordperch.ui.kit.WpButton("Browse library", { model.tab("library") }, icon = WpIcons.library)
+                    wordperch.ui.kit.WpButton(stringResource(Res.string.library_browse_library), { model.tab("library") }, icon = WpIcons.library)
                 }
             }
-            list.isEmpty() -> item { WpStateBlock(WpIcons.bookmark, "Nothing up next", "Choose Add to Up next from a book’s menu.",
-                primary = wordperch.ui.kit.StateAction("Browse library", { model.tab("library") }, WpIcons.library)) }
+            list.isEmpty() -> item { WpStateBlock(WpIcons.bookmark, stringResource(Res.string.library_up_next_none), stringResource(Res.string.library_up_next_none_note),
+                primary = wordperch.ui.kit.StateAction(stringResource(Res.string.library_browse_library), { model.tab("library") }, WpIcons.library)) }
             else -> items(list.size, key = { list[it].id }) { i ->
                 val b = list[i]
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(wp.sizes.radiusRow.dp)).background(c.raised).padding(10.dp),
@@ -614,13 +668,13 @@ private fun UpNextPage(model: AppModel) {
                         WpText(b.title, if (tv) 26f else 16f, c.text1, weight = FontWeight.Medium, maxLines = 1)
                         b.author?.let { WpText(it, if (tv) 20f else 13f, c.text3, maxLines = 1) }
                     }
-                    wordperch.ui.kit.WpIconButton(WpIcons.chevronDown, "Move ${b.title} up", {
+                    wordperch.ui.kit.WpIconButton(WpIcons.chevronDown, stringResource(Res.string.library_up_next_move_up, b.title), {
                         if (i > 0) save(list.toMutableList().apply { add(i - 1, removeAt(i)) })
                     }, Modifier.graphicsLayer { rotationZ = 180f })
-                    wordperch.ui.kit.WpIconButton(WpIcons.chevronDown, "Move ${b.title} down", {
+                    wordperch.ui.kit.WpIconButton(WpIcons.chevronDown, stringResource(Res.string.library_up_next_move_down, b.title), {
                         if (i < list.size - 1) save(list.toMutableList().apply { add(i + 1, removeAt(i)) })
                     })
-                    wordperch.ui.kit.WpIconButton(WpIcons.x, "Take ${b.title} off Up next", {
+                    wordperch.ui.kit.WpIconButton(WpIcons.x, stringResource(Res.string.library_up_next_take_off, b.title), {
                         scope.launch {
                             runCatching { client.markBook(b.id, next = false, display = tv) }
                                 .onSuccess { books = list.filter { it.id != b.id } }

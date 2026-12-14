@@ -2,12 +2,73 @@ package wordperch.ui.screens.notebook
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.StringResource
 import wordperch.client.ApiException
 import wordperch.client.DisplayNote
 import wordperch.client.ReaderNote
 import wordperch.client.ReaderNoteInput
 import wordperch.client.noteTags
 import wordperch.study.StudyMarker
+import wordperch.ui.screens.i18n.plural
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.notes_apply_anchor_deleted
+import wordperch.ui.screens.resources.notes_apply_deleted
+import wordperch.ui.screens.resources.notes_apply_offline
+import wordperch.ui.screens.resources.notes_apply_refused
+import wordperch.ui.screens.resources.notes_block_flashcard
+import wordperch.ui.screens.resources.notes_block_link
+import wordperch.ui.screens.resources.notes_block_summary
+import wordperch.ui.screens.resources.notes_block_tag
+import wordperch.ui.screens.resources.notes_block_title
+import wordperch.ui.screens.resources.notes_change_flashcard
+import wordperch.ui.screens.resources.notes_change_link
+import wordperch.ui.screens.resources.notes_change_summary
+import wordperch.ui.screens.resources.notes_change_tag
+import wordperch.ui.screens.resources.notes_change_title
+import wordperch.ui.screens.resources.notes_chapter
+import wordperch.ui.screens.resources.notes_disclose_external
+import wordperch.ui.screens.resources.notes_disclose_external_made
+import wordperch.ui.screens.resources.notes_disclose_local
+import wordperch.ui.screens.resources.notes_disclose_local_made
+import wordperch.ui.screens.resources.notes_local_proposer
+import wordperch.ui.screens.resources.notes_part_flashcard
+import wordperch.ui.screens.resources.notes_part_layout
+import wordperch.ui.screens.resources.notes_part_link
+import wordperch.ui.screens.resources.notes_part_summary
+import wordperch.ui.screens.resources.notes_part_tag
+import wordperch.ui.screens.resources.notes_part_title
+import wordperch.ui.screens.resources.notes_proposal_rejected_line
+import wordperch.ui.screens.resources.notes_proposal_text_changes
+import wordperch.ui.screens.resources.notes_proposal_text_not_shown
+import wordperch.ui.screens.resources.notes_proposal_text_selected
+import wordperch.ui.screens.resources.notes_proposal_text_title
+import wordperch.ui.screens.resources.notes_reject_answer
+import wordperch.ui.screens.resources.notes_reject_card_length
+import wordperch.ui.screens.resources.notes_reject_cites_unselected
+import wordperch.ui.screens.resources.notes_reject_has_tag
+import wordperch.ui.screens.resources.notes_reject_has_title
+import wordperch.ui.screens.resources.notes_reject_links_unselected
+import wordperch.ui.screens.resources.notes_reject_no_passage
+import wordperch.ui.screens.resources.notes_reject_no_sources
+import wordperch.ui.screens.resources.notes_reject_repeat
+import wordperch.ui.screens.resources.notes_reject_saved
+import wordperch.ui.screens.resources.notes_reject_self_link
+import wordperch.ui.screens.resources.notes_reject_share_tag
+import wordperch.ui.screens.resources.notes_reject_summary_length
+import wordperch.ui.screens.resources.notes_reject_tag_shape
+import wordperch.ui.screens.resources.notes_reject_title_shape
+import wordperch.ui.screens.resources.notes_reject_unknown
+import wordperch.ui.screens.resources.notes_reject_unreadable
+import wordperch.ui.screens.resources.notes_reject_unselected
+import wordperch.ui.screens.resources.notes_selection_books
+import wordperch.ui.screens.resources.notes_selection_chapters_many
+import wordperch.ui.screens.resources.notes_selection_chapters_two
+import wordperch.ui.screens.resources.notes_selection_notes
+import wordperch.ui.screens.resources.notes_undo_blocked
+import wordperch.ui.screens.resources.notes_undo_new_changed
+import wordperch.ui.screens.resources.notes_undo_offline
+import wordperch.ui.screens.resources.notes_undo_refused
 import wordperch.ui.screens.study.StudyDraft
 import wordperch.ui.screens.study.StudyForm
 import wordperch.ui.screens.study.studyMarkers
@@ -17,9 +78,25 @@ import wordperch.ui.screens.study.studyMarkers
  * binds to one checked change. The original words are never rewritten: a title goes before them, a
  * tag or link after them, and a summary or flashcard becomes a separate note on the same passage.
  */
-internal enum class ProposalBlock(val label: String) {
-    Link("Link two notes"), Title("Add a title"), Tag("Add a tag"), Summary("Save a summary"), Flashcard("Make a flashcard"),
+internal enum class ProposalBlock(private val named: StringResource, private val short: StringResource) {
+    Link(Res.string.notes_block_link, Res.string.notes_part_link),
+    Title(Res.string.notes_block_title, Res.string.notes_part_title),
+    Tag(Res.string.notes_block_tag, Res.string.notes_part_tag),
+    Summary(Res.string.notes_block_summary, Res.string.notes_part_summary),
+    Flashcard(Res.string.notes_block_flashcard, Res.string.notes_part_flashcard);
+
+    /** What the change does, such as "Link two notes". */
+    val label: String get() = tr(named)
+    /** The component's short name, such as "Link", where a rejected one is listed. */
+    val part: String get() = tr(short)
 }
+
+/** A component's name as the reader sees it: a known block's, or the proposer's own word for one WordPerch doesn't know. */
+internal fun partName(kind: String): String =
+    ProposalBlock.entries.firstOrNull { it.name == kind }?.part ?: if (kind == LAYOUT) tr(Res.string.notes_part_layout) else kind
+
+/** The component name a rejection of the whole layout is filed under. */
+private const val LAYOUT = "Layout" // i18n-ignore: an id; partName shows it
 
 /** One component's data, as a proposer returns it. [note] and [other] are ids from the selection. */
 @Serializable
@@ -54,17 +131,18 @@ class NoteSelection(val notes: List<DisplayNote>, val notebook: List<DisplayNote
     val ids: List<String> get() = notes.map { it.id }
 
     /** "3 notes · The Keeper · Chapters 2 and 10": the whole range, in words. */
-    fun describe(): String {
-        val count = if (notes.size == 1) "1 note" else "${notes.size} notes"
+    suspend fun describe(): String {
+        val count = plural(Res.plurals.notes_selection_notes, notes.size, notes.size)
         val books = notes.map { it.bookTitle }.filter { it.isNotBlank() }.distinct()
-        val chapters = notes.mapNotNull { n -> n.location?.removePrefix("Chapter ")?.toIntOrNull() }.distinct().sorted()
+        // The server names a placed note's chapter "Chapter 4"; that's a value to read, not text shown here.
+        val chapters = notes.mapNotNull { n -> n.location?.removePrefix("Chapter ")?.toIntOrNull() }.distinct().sorted() // i18n-ignore: server value
         val where = when {
             chapters.isEmpty() -> null
-            chapters.size == 1 -> "Chapter ${chapters[0]}"
-            chapters.size == 2 -> "Chapters ${chapters[0]} and ${chapters[1]}"
-            else -> "Chapters ${chapters.dropLast(1).joinToString(", ")} and ${chapters.last()}"
+            chapters.size == 1 -> tr(Res.string.notes_chapter, chapters[0])
+            chapters.size == 2 -> tr(Res.string.notes_selection_chapters_two, chapters[0], chapters[1])
+            else -> tr(Res.string.notes_selection_chapters_many, chapters.dropLast(1).joinToString(", "), chapters.last())
         }
-        val book = when (books.size) { 0 -> null; 1 -> books[0]; else -> "${books.size} books" }
+        val book = when (books.size) { 0 -> null; 1 -> books[0]; else -> plural(Res.plurals.notes_selection_books, books.size, books.size) }
         return listOfNotNull(count, book, where).joinToString("  ·  ")
     }
 }
@@ -96,11 +174,11 @@ internal data class ProposedChange(
 ) {
     /** The same change in words, for screen readers and the plain-text view. */
     val plain: String get() = when (block) {
-        ProposalBlock.Link -> "Link “${targets.first().headline.clip()}” and “${targets.last().headline.clip()}” with #$value."
-        ProposalBlock.Title -> "Title “${targets.single().headline.clip()}” as “$value”."
-        ProposalBlock.Tag -> "Tag “${targets.single().headline.clip()}” #$value."
-        ProposalBlock.Summary -> "Save a summary on the passage of “${anchor!!.headline.clip()}”: $value"
-        ProposalBlock.Flashcard -> "Make a flashcard. Question: $value Answer: $answer"
+        ProposalBlock.Link -> tr(Res.string.notes_change_link, targets.first().headline.clip(), targets.last().headline.clip(), value)
+        ProposalBlock.Title -> tr(Res.string.notes_change_title, targets.single().headline.clip(), value)
+        ProposalBlock.Tag -> tr(Res.string.notes_change_tag, targets.single().headline.clip(), value)
+        ProposalBlock.Summary -> tr(Res.string.notes_change_summary, anchor!!.headline.clip(), value)
+        ProposalBlock.Flashcard -> tr(Res.string.notes_change_flashcard, value, answer.toString())
     }
 }
 
@@ -139,92 +217,97 @@ internal fun checkProposal(draft: ProposalDraft, selection: NoteSelection): Chec
     if (draft.parts.isEmpty() && draft.openUi.isBlank()) return CheckedProposal(emptyList(), emptyList(), draft.origin)
     val names = proposalLayout(draft.openUi)
     if (names == null || names.size != draft.parts.size) {
-        val reason = "WordPerch couldn’t read this suggestion, so it shows none of it."
-        return CheckedProposal(emptyList(), draft.parts.ifEmpty { listOf(ProposalPart("Layout", "")) }.map { RejectedPart(it.kind, reason) }, draft.origin)
+        val reason = tr(Res.string.notes_reject_unreadable)
+        return CheckedProposal(emptyList(), draft.parts.ifEmpty { listOf(ProposalPart(LAYOUT, "")) }.map { RejectedPart(it.kind, reason) }, draft.origin)
     }
     val changes = ArrayList<ProposedChange>()
     val rejected = ArrayList<RejectedPart>()
     val seen = HashSet<String>()
     names.zip(draft.parts).forEachIndexed { i, (name, part) ->
-        fun no(reason: String) { rejected += RejectedPart(name, reason) }
+        fun no(reason: StringResource, vararg args: Any) { rejected += RejectedPart(name, tr(reason, *args)) }
         val block = ProposalBlock.entries.firstOrNull { it.name == name }
-        if (block == null || part.kind != name) return@forEachIndexed no("WordPerch has no way to show this kind of change.")
-        val note = selection[part.note] ?: return@forEachIndexed no("It refers to a note you didn’t select.")
-        val sources = part.sources.distinct().map { selection[it] ?: return@forEachIndexed no("It cites a note you didn’t select.") }
+        if (block == null || part.kind != name) return@forEachIndexed no(Res.string.notes_reject_unknown)
+        val note = selection[part.note] ?: return@forEachIndexed no(Res.string.notes_reject_unselected)
+        val sources = part.sources.distinct().map { selection[it] ?: return@forEachIndexed no(Res.string.notes_reject_cites_unselected) }
         fun saved(n: DisplayNote) = StudyMarker.of(n.body) != null
         val change = when (block) {
             ProposalBlock.Title -> {
                 val title = part.text.trim()
-                if (saved(note)) return@forEachIndexed no("Saved explanations, recaps and cards keep their own form.")
-                if (title.length !in 2..80 || '\n' in title || '#' in title) return@forEachIndexed no("The title isn’t one short line.")
-                if (note.body.trimStart().startsWith(title)) return@forEachIndexed no("The note already starts with this title.")
+                if (saved(note)) return@forEachIndexed no(Res.string.notes_reject_saved)
+                if (title.length !in 2..80 || '\n' in title || '#' in title) return@forEachIndexed no(Res.string.notes_reject_title_shape)
+                if (note.body.trimStart().startsWith(title)) return@forEachIndexed no(Res.string.notes_reject_has_title)
                 ProposedChange("p$i", block, title, listOf(NoteEdit(note, withChange(block, title, note.body))), sources = sources)
             }
             ProposalBlock.Tag, ProposalBlock.Link -> {
-                val tag = cleanTag(part.text) ?: return@forEachIndexed no("“${part.text.clip(30)}” isn’t a tag you could type.")
+                val tag = cleanTag(part.text) ?: return@forEachIndexed no(Res.string.notes_reject_tag_shape, part.text.clip(30))
                 val notes = if (block == ProposalBlock.Tag) listOf(note) else {
-                    val other = selection[part.other] ?: return@forEachIndexed no("It links to a note you didn’t select.")
-                    if (other.id == note.id) return@forEachIndexed no("A note can’t be linked to itself.")
+                    val other = selection[part.other] ?: return@forEachIndexed no(Res.string.notes_reject_links_unselected)
+                    if (other.id == note.id) return@forEachIndexed no(Res.string.notes_reject_self_link)
                     listOf(note, other)
                 }
-                if (notes.any(::saved)) return@forEachIndexed no("Saved explanations, recaps and cards keep their own form.")
+                if (notes.any(::saved)) return@forEachIndexed no(Res.string.notes_reject_saved)
                 val edits = notes.filter { tag !in noteTags(it.body) }.map { NoteEdit(it, withChange(block, tag, it.body)) }
-                if (edits.isEmpty()) return@forEachIndexed no(if (block == ProposalBlock.Link) "These notes already share #$tag." else "The note already has #$tag.")
+                if (edits.isEmpty()) return@forEachIndexed no(if (block == ProposalBlock.Link) Res.string.notes_reject_share_tag else Res.string.notes_reject_has_tag, tag)
                 ProposedChange("p$i", block, tag, edits, notes, sources = sources.ifEmpty { notes })
             }
             ProposalBlock.Summary, ProposalBlock.Flashcard -> {
-                if (!placed(note)) return@forEachIndexed no("This note has no passage to keep it on.")
-                if (sources.isEmpty()) return@forEachIndexed no("It doesn’t say which of your notes it comes from.")
+                if (!placed(note)) return@forEachIndexed no(Res.string.notes_reject_no_passage)
+                if (sources.isEmpty()) return@forEachIndexed no(Res.string.notes_reject_no_sources)
                 val text = part.text.trim()
                 if (block == ProposalBlock.Summary) {
-                    if (text.length !in 12..600) return@forEachIndexed no("The summary is too short or too long to keep.")
+                    if (text.length !in 12..600) return@forEachIndexed no(Res.string.notes_reject_summary_length)
                     ProposedChange("p$i", block, text, emptyList(), listOf(note), note, "$text #summary", sources = sources)
                 } else {
                     val answer = part.answer?.trim().orEmpty()
-                    if (text.length !in 3..300 || answer.length !in 1..300) return@forEachIndexed no("The question or answer is missing or too long.")
+                    if (text.length !in 3..300 || answer.length !in 1..300) return@forEachIndexed no(Res.string.notes_reject_card_length)
                     // The answer must come from the reader's own notes or their passages, not the proposer.
                     val evidence = sources.flatMap { listOfNotNull(it.quote, it.prose) }.map(::normal)
-                    if (normal(answer).isEmpty() || evidence.none { normal(answer) in it }) return@forEachIndexed no("Its answer isn’t in the notes it cites.")
+                    if (normal(answer).isEmpty() || evidence.none { normal(answer) in it }) return@forEachIndexed no(Res.string.notes_reject_answer)
                     ProposedChange("p$i", block, text, emptyList(), listOf(note), note, StudyDraft(StudyForm.Card, text, answer).body, answer, sources)
                 }
             }
         }
         val identity = "${block.name}|${change.edits.map { it.note.id }}|${change.anchor?.id}|${normal(change.value)}"
-        if (!seen.add(identity)) return@forEachIndexed no("It repeats another suggestion.")
+        if (!seen.add(identity)) return@forEachIndexed no(Res.string.notes_reject_repeat)
         changes += change
     }
     return CheckedProposal(changes, rejected, draft.origin)
 }
 
 /** Where the selected words went, before and after a suggestion, in words. */
-internal fun disclosure(origin: ProposalOrigin, selection: NoteSelection, made: Boolean): String {
-    val what = if (selection.notes.size == 1) "the selected note" else "the ${selection.notes.size} selected notes"
-    return when {
-        origin.external && made -> "${origin.label} read $what, their passages and nothing else."
-        origin.external -> "Suggest changes sends $what and their passages to ${origin.label}. Nothing else leaves your server."
-        made -> "Made on this device from $what. Nothing was sent to a model or another server."
-        else -> "Suggest changes reads only $what, on this device. Nothing is sent to a model."
+internal suspend fun disclosure(origin: ProposalOrigin, selection: NoteSelection, made: Boolean): String {
+    val said = when {
+        origin.external && made -> Res.plurals.notes_disclose_external_made
+        origin.external -> Res.plurals.notes_disclose_external
+        made -> Res.plurals.notes_disclose_local_made
+        else -> Res.plurals.notes_disclose_local
     }
+    val n = selection.notes.size
+    return plural(said, n, n, origin.label)
 }
 
 /** The whole suggestion as plain text: the plain-text alternative, and what a screen reader reads. */
-internal fun proposalText(selection: NoteSelection, checked: CheckedProposal): String = buildString {
-    appendLine("Suggested changes for ${selection.describe()}")
-    appendLine(disclosure(checked.origin, selection, made = true))
-    appendLine()
-    appendLine("Selected:")
-    for (n in selection.notes) appendLine("- ${n.headline.clip(120)}" + (n.location?.let { " ($it)" } ?: ""))
-    if (checked.changes.isNotEmpty()) {
+internal suspend fun proposalText(selection: NoteSelection, checked: CheckedProposal): String {
+    val range = selection.describe()
+    val disclosed = disclosure(checked.origin, selection, made = true)
+    return buildString {
+        appendLine(tr(Res.string.notes_proposal_text_title, range))
+        appendLine(disclosed)
         appendLine()
-        appendLine("Changes:")
-        checked.changes.forEachIndexed { i, c -> appendLine("${i + 1}. ${c.plain}") }
-    }
-    if (checked.rejected.isNotEmpty()) {
-        appendLine()
-        appendLine("Not shown:")
-        for (r in checked.rejected) appendLine("- ${r.kind}: ${r.reason}")
-    }
-}.trimEnd()
+        appendLine(tr(Res.string.notes_proposal_text_selected))
+        for (n in selection.notes) appendLine("- ${n.headline.clip(120)}" + (n.location?.let { " ($it)" } ?: ""))
+        if (checked.changes.isNotEmpty()) {
+            appendLine()
+            appendLine(tr(Res.string.notes_proposal_text_changes))
+            checked.changes.forEachIndexed { i, c -> appendLine("${i + 1}. ${c.plain}") }
+        }
+        if (checked.rejected.isNotEmpty()) {
+            appendLine()
+            appendLine(tr(Res.string.notes_proposal_text_not_shown))
+            for (r in checked.rejected) appendLine("- " + tr(Res.string.notes_proposal_rejected_line, partName(r.kind), r.reason))
+        }
+    }.trimEnd()
+}
 
 // ---- Applying, and taking back ----
 
@@ -285,7 +368,7 @@ internal suspend fun applyChange(run: ChangeRun, api: ProposalApi, newId: (Strin
             } catch (e: ApiException) {
                 if (!e.changed()) throw e
                 val now = api.current(bookId, edit.note.id)
-                    ?: return run.copy(status = ChangeStatus.Refused, done = done, message = "This note was deleted elsewhere.")
+                    ?: return run.copy(status = ChangeStatus.Refused, done = done, message = tr(Res.string.notes_apply_deleted))
                 if (now.body != edit.after) return run.copy(status = ChangeStatus.Conflict, done = done, conflict = now)
                 now
             }
@@ -294,7 +377,7 @@ internal suspend fun applyChange(run: ChangeRun, api: ProposalApi, newId: (Strin
         val anchor = c.anchor
         val created = if (anchor != null && run.created == null) {
             val place = api.current(anchor.bookId!!, anchor.id)
-                ?: return run.copy(status = ChangeStatus.Refused, done = done, message = "The note it goes with was deleted elsewhere.")
+                ?: return run.copy(status = ChangeStatus.Refused, done = done, message = tr(Res.string.notes_apply_anchor_deleted))
             // The device chooses the new note's id, so sending it again after a lost reply keeps one note.
             api.add(anchor.bookId!!, ReaderNoteInput(place.href, place.start, place.end, place.quote, c.body!!, place.chapter, newId(c.key)))
         } else run.created
@@ -304,7 +387,7 @@ internal suspend fun applyChange(run: ChangeRun, api: ProposalApi, newId: (Strin
     } catch (e: Throwable) {
         val retry = worthRetrying(e)
         return run.copy(status = if (retry) ChangeStatus.Waiting else ChangeStatus.Refused, done = done,
-            message = if (retry) "Couldn’t reach your server. Nothing else changed." else "Your server refused this change.")
+            message = tr(if (retry) Res.string.notes_apply_offline else Res.string.notes_apply_refused))
     }
 }
 
@@ -335,21 +418,21 @@ internal suspend fun undoChange(run: ChangeRun, api: ProposalApi): ChangeRun {
                 api.restore(edit.id, edit.before, edit.after)
             } catch (e: ApiException) {
                 if (!e.changed()) throw e
-                return run.copy(done = left, message = "A note changed after this. Open its history to go back.")
+                return run.copy(done = left, message = tr(Res.string.notes_undo_blocked))
             }
             left = left - edit
         }
         run.created?.let { made ->
             val now = api.current(made.bookId, made.id)
             if (now != null && now.revision != made.revision)
-                return run.copy(done = left, message = "The new note changed after this. Delete it from Notes if you no longer want it.")
+                return run.copy(done = left, message = tr(Res.string.notes_undo_new_changed))
             if (now != null) api.delete(made.id)
         }
         return run.copy(status = ChangeStatus.Undone, done = emptyList(), created = null, message = null)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Throwable) {
-        return run.copy(done = left, message = if (worthRetrying(e)) "Couldn’t reach your server to undo this." else "Your server refused the undo.")
+        return run.copy(done = left, message = tr(if (worthRetrying(e)) Res.string.notes_undo_offline else Res.string.notes_undo_refused))
     }
 }
 
@@ -370,31 +453,31 @@ private fun words(n: DisplayNote) = Regex("[\\p{L}]{4,}").findAll(listOfNotNull(
  * same checks as any other proposer.
  */
 object LocalProposer : NoteProposer {
-    override val origin = ProposalOrigin("WordPerch on this device")
+    override val origin: ProposalOrigin get() = ProposalOrigin(tr(Res.string.notes_local_proposer))
     override suspend fun propose(selection: NoteSelection): ProposalDraft {
         val parts = ArrayList<ProposalPart>()
         val notes = selection.notes.filter { StudyMarker.of(it.body) == null }
         if (notes.size >= 2) {
             val (a, b) = notes[0] to notes[1]
             val shared = (words(a) intersect words(b)).maxByOrNull { it.length }
-            if (shared != null) parts += ProposalPart("Link", a.id, b.id, shared, sources = listOf(a.id, b.id))
+            if (shared != null) parts += ProposalPart(ProposalBlock.Link.name, a.id, b.id, shared, sources = listOf(a.id, b.id))
         }
         val used = selection.notebook.flatMap { noteTags(it.body) }.filterNot { it in studyMarkers }.groupingBy { it }.eachCount().filter { it.value >= 2 }
         notes.firstNotNullOfOrNull { n ->
             val mine = noteTags(n.body)
             used.keys.filter { it !in mine && it.replace('-', ' ') in normal(n.prose + " " + n.quote.orEmpty()) }.maxByOrNull { used.getValue(it) }?.let { n to it }
-        }?.let { (n, tag) -> parts += ProposalPart("Tag", n.id, text = tag, sources = listOf(n.id)) }
+        }?.let { (n, tag) -> parts += ProposalPart(ProposalBlock.Tag.name, n.id, text = tag, sources = listOf(n.id)) }
         val placedNotes = notes.filter(::placed)
         if (placedNotes.size >= 2) {
-            val ordered = placedNotes.sortedBy { it.location?.removePrefix("Chapter ")?.toIntOrNull() ?: Int.MAX_VALUE }
+            val ordered = placedNotes.sortedBy { it.location?.removePrefix("Chapter ")?.toIntOrNull() ?: Int.MAX_VALUE } // i18n-ignore: server value
             val text = ordered.joinToString(" ") { n -> "${n.location ?: n.bookTitle}: “${n.quote!!.trim().clip(90)}”" }.take(600)
-            parts += ProposalPart("Summary", ordered.first().id, text = text, sources = ordered.map { it.id })
+            parts += ProposalPart(ProposalBlock.Summary.name, ordered.first().id, text = text, sources = ordered.map { it.id })
         }
         placedNotes.firstOrNull { it.prose.trim().endsWith("?") }?.let { q ->
-            parts += ProposalPart("Flashcard", q.id, text = q.prose.trim().clip(300), answer = q.quote!!.trim().take(300), sources = listOf(q.id))
+            parts += ProposalPart(ProposalBlock.Flashcard.name, q.id, text = q.prose.trim().clip(300), answer = q.quote!!.trim().take(300), sources = listOf(q.id))
         }
         val kept = parts.take(6)
-        val layout = "root = Stack([${kept.joinToString(", ") { it.kind + "()" }}])"
+        val layout = "root = Stack([${kept.joinToString(", ") { it.kind + "()" }}])"  // i18n-ignore: an OpenUI program
         return ProposalDraft(if (kept.isEmpty()) "" else layout, kept, origin)
     }
 }

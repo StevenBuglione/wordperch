@@ -677,31 +677,31 @@ internal class FakePlatform(override val device: Device, private val server: Fak
     override fun accounts(server: String, reader: String): PersonalAccounts? {
         val notes = preview.startsWith("highlight-plan-")
         if (!(notes || preview.startsWith("account-") || preview == "intelligence")) return null
-        check(device != Device.TV)
+        sceneCheck(device != Device.TV)
         return object : PersonalAccounts {
             override val sampleOnly = notes
             override val supportsPlanModels = !notes
             override suspend fun preferPlanModel(slot: Int, choice: String): AccountResult {
-                check(slot == 0 && choice == "b".repeat(43))
+                sceneCheck(slot == 0 && choice == "b".repeat(43))
                 return AccountResult(AccountState.PLAN, Notice.MODEL_SAVED, preferredModel = "Birch")
             }
             private var warning = preview == "account-dismiss"
             override suspend fun acknowledgeRevocationWarning(provider: Provider, slot: Int): AccountResult {
-                check(warning && provider == Provider.CHATGPT && slot == 1)
+                sceneCheck(warning && provider == Provider.CHATGPT && slot == 1)
                 warning = false
                 return perform(provider, AccountAction.STATUS, slot)
             }
             override val supported = if (notes) setOf(Provider.CHATGPT) else setOf(Provider.CHATGPT, Provider.OPENROUTER)
             private var revoked = false
             override suspend fun perform(provider: Provider, action: AccountAction, slot: Int): AccountResult {
-                check(provider in supported)
+                sceneCheck(provider in supported)
                 if (preview.startsWith("account-leave")) {
                     if (action == AccountAction.REVOKE) {
-                        check(preview == "account-leave-back" && provider == Provider.CHATGPT && slot == 1)
+                        sceneCheck(preview == "account-leave-back" && provider == Provider.CHATGPT && slot == 1)
                         revoked = true
                         return AccountResult(AccountState.SIGNED_OUT, Notice.REVOKED)
                     }
-                    check(action == AccountAction.STATUS)
+                    sceneCheck(action == AccountAction.STATUS)
                     if (provider == Provider.CHATGPT && slot == 1 && !revoked) return AccountResult(AccountState.PLAN)
                     if (preview != "account-leave-back") {
                         if (provider == Provider.OPENROUTER) return AccountResult(AccountState.SIGNED_OUT, Notice.LOCAL_ONLY)
@@ -709,7 +709,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
                     }
                 }
                 if (notes) {
-                    check(action == AccountAction.STATUS)
+                    sceneCheck(action == AccountAction.STATUS)
                     return AccountResult(AccountState.PLAN, sample = AccountSample.NOTES_PLAN)
                 }
                 if (provider == Provider.CHATGPT) {
@@ -717,7 +717,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
                         val missing = preview == "account-model-missing"
                         val selected = if (missing) "Willow" else "Atlas"
                         if (action == AccountAction.STATUS) return AccountResult(AccountState.PLAN, preferredModel = selected)
-                        check(action == AccountAction.LIST_MODELS)
+                        sceneCheck(action == AccountAction.LIST_MODELS)
                         if (preview == "account-model-limit") return AccountResult(AccountState.PLAN, Notice.MODEL_LIMIT)
                         val options = listOf(PlanModelRow("Atlas", "a".repeat(43), !missing),
                             PlanModelRow("Birch", "b".repeat(43)), PlanModelRow("Cedar", "c".repeat(43)))
@@ -732,7 +732,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
                         "account-switch", "account-uncertain" -> return AccountResult(AccountState.PLAN)
                     }
                     if (action == AccountAction.REVOKE && preview == "account-uncertain") {
-                        check(slot == 1)
+                        sceneCheck(slot == 1)
                         return AccountResult(AccountState.SIGNED_OUT, Notice.CHECK_CHATGPT)
                     }
                 }
@@ -819,10 +819,42 @@ internal class FakePlatform(override val device: Device, private val server: Fak
  * and optionally a folder of cover images named by book id.
  */
 fun main(args: Array<String>) {
+    // A scene that hangs fails its shard after WP_SCENE_TIMEOUT seconds instead of holding the machine.
+    val limit = (System.getenv("WP_SCENE_TIMEOUT")?.toLongOrNull() ?: 300L) * 1000
+    val main = Thread.currentThread()
+    Thread({
+        while (true) {
+            Thread.sleep(5_000)
+            val (name, started) = currentScene ?: continue
+            if (System.currentTimeMillis() - started < limit) continue
+            System.err.println("$name took over ${limit / 1000} s; stopping this shard. Where it was:")
+            main.stackTrace.take(40).forEach { System.err.println("    at $it") }
+            // The UI thread's own place, when the scene waits on it.
+            Thread.getAllStackTraces().filterKeys { it.name.startsWith("AWT-EventQueue") }.forEach { (thread, trace) ->
+                System.err.println("  ${thread.name}:")
+                trace.take(60).forEach { System.err.println("    at $it") }
+            }
+            Runtime.getRuntime().halt(3)
+        }
+    }, "scene-timeout").apply { isDaemon = true }.start()
+    // A scene that throws stops the shard at once: the model's own threads would otherwise keep the JVM up.
+    try { renderAll(args) } catch (e: Throwable) {
+        System.err.println("${currentScene?.first ?: "The Playground"} failed:")
+        e.printStackTrace()
+        Runtime.getRuntime().halt(1)
+    }
+}
+
+/** The scene rendering now and when it started, for the timeout. */
+@Volatile private var currentScene: Pair<String, Long>? = null
+
+private fun renderAll(args: Array<String>) {
     // A TV scene walks the remote through the screen, and each press settles for a while; Compose's test
     // runner otherwise stops a scene after kotlinx's default minute. Set before the first test starts.
     System.setProperty("kotlinx.coroutines.test.default_timeout", "3m")
-    val out = File(args.getOrNull(0) ?: "build/catalog").apply { mkdirs() }
+    // English unless WP_LOCALE names another language (#139), whatever this computer's own language is.
+    if (renderLocale == null) java.util.Locale.setDefault(java.util.Locale.US)
+    val out = File((args.getOrNull(0) ?: "build/catalog") + (renderLocale?.let { "-$it" } ?: "")).apply { mkdirs() }
     val fixture = Fixture.load(File(args.getOrNull(1) ?: "design/fixtures/sample.json"))
     val covers = args.getOrNull(2)?.let(::File)?.takeIf { it.isDirectory }
     val only = System.getenv("WP_PARITY_ONLY")?.split(',')?.toSet()
@@ -962,7 +994,12 @@ fun main(args: Array<String>) {
             if (skipped(device, device.name.lowercase(), shot.key)) continue
             if (!mine()) continue
             val server = serverFor(shot)
-            renderScreen(out, name, size, server, shot) { scope -> AppModel(FakePlatform(device, server, shot.key), scope) }
+            val make = { scope: CoroutineScope -> AppModel(FakePlatform(device, server, shot.key), scope).also { m -> renderLocale?.let(m::languageFromServer) } }
+            // In another language a scene that walks the screen by its words may not find them all; render the rest.
+            if (renderLocale == null) renderScreen(out, name, size, server, shot, make = make)
+            else try { renderScreen(out, name, size, server, shot, make = make) } catch (e: Throwable) {
+                System.err.println("[$renderLocale] $name not rendered: ${e.message?.lineSequence()?.firstOrNull()}")
+            }
         }
     }
     // The player at its narrowest (#73): 320 dp wide, upright and on its side, at 1.3× and 2× text, with
@@ -986,13 +1023,17 @@ fun main(args: Array<String>) {
 private fun renderScreen(out: File, name: String, size: Size, server: FakeServer, shot: Shot,
     /** A text size of its own, and whether every player text must then keep to one whole line (#73). */
     fontScale: Float? = null, fit: Boolean = false, make: (CoroutineScope) -> AppModel) {
+    currentScene = name to System.currentTimeMillis()
     runDesktopComposeUiTest(size.width, size.height) {
         // The model runs on the composition's scope, so its work advances with the test clock.
         var made: AppModel? = null
+        // Each text cut short, for the translation review (#139).
+        val cut = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         setContent {
             val scope = androidx.compose.runtime.rememberCoroutineScope()
             val model = androidx.compose.runtime.remember { make(scope).also { made = it } }
-            androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalSafeInsets provides safeArea(size)) {
+            androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalSafeInsets provides safeArea(size),
+                wordperch.ui.kit.LocalTextOverflow provides { text: String -> cut.add(text) }) {
                 val scale = fontScale ?: if (shot.key in largeTextPreviews) 1.35f else null
                 if (scale != null) {
                     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(1f, scale)) {
@@ -1057,7 +1098,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         }
         // Entering either playback mode waits for an explicit Play action.
         if (shot.key in setOf("focus", "focus-paused", "focus-menu", "listen")) {
-            onAllNodes(androidx.compose.ui.test.hasContentDescription("Play")).onFirst().assertExists()
+            onAllNodes(hasContentDescriptionL("Play")).onFirst().assertExists()
         }
         shot.tap?.let { (fx, fy) ->
             if (model.isTv) onRoot().performKeyInput { pressKey(Key.Enter) }
@@ -1076,7 +1117,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         // A long press on a PDF's first page, then a drag along its second line (#124).
         if (shot.key in setOf("reader-pdf-choose", "reader-pdf-scan-press")) {
             val choose = shot.key == "reader-pdf-choose"
-            val page = onAllNodes(androidx.compose.ui.test.hasContentDescription("Page 1 of", substring = true)).onFirst().fetchSemanticsNode().boundsInRoot
+            val page = onAllNodes(hasContentDescriptionL("Page 1 of", substring = true)).onFirst().fetchSemanticsNode().boundsInRoot
             // The page runs on below the screen: its height is its width at US Letter's proportions.
             val y = page.top + page.width * 792f / 612f * (if (choose) 0.127f else 0.3f)
             onRoot().performTouchInput { down(androidx.compose.ui.geometry.Offset(page.left + page.width * 0.17f, y)) }
@@ -1089,47 +1130,47 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             waitForIdle()
         }
         // Single-pane Notes needs a selection first, including on portrait tablets. Settings' "Explain" is a feature row, not a note action.
-        if ("Explain" in shot.clicks && !shot.key.startsWith("model-") && onAllNodes(androidx.compose.ui.test.hasText("Explain")).fetchSemanticsNodes().isEmpty()) {
+        if ("Explain" in shot.clicks && !shot.key.startsWith("model-") && onAllNodes(hasTextL("Explain")).fetchSemanticsNodes().isEmpty()) {
             val title = if (shot.key.startsWith("highlight-plan-")) "Who has the iron key?"
                 else "Why does Paul trust Duncan without testing him?"
-            onAllNodes(androidx.compose.ui.test.hasText(title)).onFirst().performClick()
+            onAllNodes(hasTextL(title)).onFirst().performClick()
             mainClock.advanceTimeBy(800)
             waitForIdle()
         }
         if (shot.key == "quiz-short") {
-            onAllNodes(androidx.compose.ui.test.hasText("1 question")).onFirst().assertIsDisplayed()
-            onAllNodes(androidx.compose.ui.test.hasContentDescription("Up to 5 questions")).onFirst().assertDoesNotExist()
+            onAllNodes(hasTextL("1 question")).onFirst().assertIsDisplayed()
+            onAllNodes(hasContentDescriptionL("Up to 5 questions")).onFirst().assertDoesNotExist()
         }
         if (shot.key in setOf("quiz", "quiz-short") && model.isTv) {
-            onAllNodes(androidx.compose.ui.test.hasText("His voice")).onFirst().assertIsFocused()
+            onAllNodes(hasTextL("His voice")).onFirst().assertIsFocused()
         }
         for (label in shot.clicks) {
             if (model.isTv && label == "Request sample") {
                 onRoot().performKeyInput { pressKey(Key.DirectionRight) }
                 mainClock.advanceTimeBy(450)
-                onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().assertIsFocused()
+                onAllNodes(hasTextL(label)).onFirst().assertIsFocused()
                 onRoot().performKeyInput { pressKey(Key.Enter) }
             } else if (model.isTv && label == "Cancel request" && shot.key == "companion-stop") {
-                onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().assertIsFocused()
+                onAllNodes(hasTextL(label)).onFirst().assertIsFocused()
                 onRoot().performKeyInput { pressKey(Key.Enter) }
             } else if (!model.isTv && (label in setOf("Compare", "Compare with Gemma 3") || shot.key in setOf("automations", "automations-setup", "plugin-ui-settings", "plugin-ui-settings-changed"))) {
                 // In a short frame these sit below the fold (the lenses, or the 48 dp settings rows); a reader scrolls to them first.
-                val row = onAllNodes(androidx.compose.ui.test.hasText(label) or androidx.compose.ui.test.hasContentDescription(label)).onFirst()
+                val row = onAllNodes(hasTextL(label) or hasContentDescriptionL(label)).onFirst()
                 runCatching { row.performScrollTo() }
                 mainClock.advanceTimeBy(500)
                 row.performClick()
             } else if (model.isTv && label == "Compare with Gemma 3") {
-                onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().assertIsFocused()
+                onAllNodes(hasTextL(label)).onFirst().assertIsFocused()
                 onRoot().performKeyInput { pressKey(Key.Enter) }
             } else if (label == "Request sample" || label in setOf("Save explanation", "Saved explanation") ||
                 shot.key == "saved-passage" || shot.key.startsWith("cited-") || shot.key.startsWith("highlight-") && label != "Explain") {
-                val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
+                val row = onAllNodes(hasTextL(label)).onFirst()
                 row.performScrollTo()
                 mainClock.advanceTimeBy(500)
                 row.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
             } else if (shot.key == "shelves") {
                 // A TV shows Shelves once the reader's shelves have arrived (#135): wait for them, then pick it.
-                val chip = androidx.compose.ui.test.hasContentDescription(label) or androidx.compose.ui.test.hasText(label)
+                val chip = hasContentDescriptionL(label) or hasTextL(label)
                 repeat(40) {
                     if (onAllNodes(chip).fetchSemanticsNodes().isNotEmpty()) return@repeat
                     Thread.sleep(30)
@@ -1142,7 +1183,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 mainClock.advanceTimeBy(300)
                 row.performSemanticsAction(SemanticsActions.OnClick)
             } else if (shot.key.startsWith("ai-") || shot.key.startsWith("api-keys")) {
-                val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
+                val row = onAllNodes(hasTextL(label)).onFirst()
                 // Rows scroll into view; the sheet's own buttons are already there.
                 runCatching { row.performScrollTo() }
                 mainClock.advanceTimeBy(500)
@@ -1155,7 +1196,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                     waitForIdle()
                 }
             } else if (shot.key == "word-translate" && label == "Spanish" || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("book-confirm", "book-report", "activity", "connector", "plugin-ui-book-tv") || shot.key == "usage-activity") {
-                val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
+                val row = onAllNodes(hasTextL(label)).onFirst()
                 val fixedAction = shot.key.startsWith("account-leave") &&
                     label in listOf("Back to accounts", "Cancel", "Review deletion", "Continue")
                 if (!fixedAction && (shot.key == "model-next-ask" || label !in listOf("Gemma 3", "Sample B", "Got it"))) {
@@ -1177,12 +1218,14 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                     onRoot().performKeyInput { pressKey(key) }
                     mainClock.advanceTimeBy(80)
                 }
-                onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or androidx.compose.ui.test.hasText(label))
+                onAllNodes(hasContentDescriptionL(label) or hasTextL(label))
                     .onFirst().assertIsFocused()
                 onRoot().performKeyInput { pressKey(Key.Enter) }
-            } else onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or androidx.compose.ui.test.hasText(label)).onFirst()
-                // A row further down a long page, such as a book in Your reading's history, is scrolled to first.
-                .also { if (shot.key.startsWith("reading-stats") || shot.key.startsWith("fonts")) it.performScrollTo() }.performClick()
+            } else onAllNodes(hasContentDescriptionL(label) or hasTextL(label)).onFirst()
+                // A row further down a long page, such as a book in Your reading's history or a plugin's page under
+                // Library and server's other groups, is scrolled to first.
+                .also { if (shot.key.startsWith("reading-stats") || shot.key.startsWith("fonts") || shot.key.startsWith("plugin-ui-settings"))
+                    it.performScrollTo() }.performClick()
             mainClock.advanceTimeBy(if (model.isTv) 300 else 1000)
             waitForIdle()
             if (shot.key.startsWith("companion-")) {
@@ -1193,12 +1236,12 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                     waitForIdle()
                 }
                 if (label == "Cancel request") {
-                    if (model.isTv) onAllNodes(androidx.compose.ui.test.hasText("Intelligence")).onFirst().assertIsFocused()
-                    check(onAllNodes(androidx.compose.ui.test.hasText("Cancel request")).fetchSemanticsNodes().isEmpty())
+                    if (model.isTv) onAllNodes(hasTextL("Intelligence")).onFirst().assertIsFocused()
+                    sceneCheck(onAllNodes(hasTextL("Cancel request")).fetchSemanticsNodes().isEmpty())
                     continue
                 }
                 val expected = if (shot.key == "companion-result") "Done" else "Cancel request"
-                val button = onAllNodes(androidx.compose.ui.test.hasText(expected)).onFirst()
+                val button = onAllNodes(hasTextL(expected)).onFirst()
                 button.assertIsDisplayed()
                 if (model.isTv) button.assertIsFocused()
             } else if (shot.key.startsWith("compare-") || shot.key.startsWith("highlight-")) {
@@ -1217,42 +1260,42 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         }
         // A row further down a list, scrolled into view without tapping it.
         shot.scrollTo?.let { label ->
-            onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().performScrollTo()
+            onAllNodes(hasTextL(label)).onFirst().performScrollTo()
             mainClock.advanceTimeBy(500)
         }
         // A missing volume takes the remote's focus like a cover, and Select on it opens nothing (#136).
         if (shot.key == "series-gaps" && model.isTv) {
-            val gap = onAllNodes(androidx.compose.ui.test.hasContentDescription("Book 3, not in your library")).onFirst()
+            val gap = onAllNodes(hasContentDescriptionL("Book 3, not in your library")).onFirst()
             gap.performSemanticsAction(SemanticsActions.RequestFocus)
             mainClock.advanceTimeBy(400)
             gap.assertIsFocused()
             val before = model.route
             onRoot().performKeyInput { pressKey(Key.Enter) }
             mainClock.advanceTimeBy(400)
-            check(model.route == before) { "$name: a missing volume should open nothing" }
+            sceneCheck(model.route == before) { "$name: a missing volume should open nothing" }
         }
         // The row's note sits under its covers (#136): bring the whole row up, by focus on a TV and a swipe elsewhere.
         if (shot.key == "home-curated-series-gap") {
             // Leviathan Wakes is the row's first book, the one with the note; Recently added's copy comes before it.
-            if (model.isTv) onAllNodes(androidx.compose.ui.test.hasContentDescription("Leviathan Wakes")).onLast()
+            if (model.isTv) onAllNodes(hasContentDescriptionL("Leviathan Wakes")).onLast()
                 .performSemanticsAction(SemanticsActions.RequestFocus)
             else onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.45f) }
             mainClock.advanceTimeBy(800)
             waitForIdle()
         }
-        fun visible(label: String) = onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or
-            androidx.compose.ui.test.hasText(label)).onFirst().assertIsDisplayed()
-        fun shown(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label, substring = true)).onFirst().also {
+        fun visible(label: String) = onAllNodes(hasContentDescriptionL(label) or
+            hasTextL(label)).onFirst().assertIsDisplayed()
+        fun shown(label: String) = onAllNodes(hasTextL(label, substring = true)).onFirst().also {
             // Only inside a scrolling list; a short sheet shows everything at once.
             runCatching { it.performScrollTo() }
             mainClock.advanceTimeBy(300)
             waitForIdle()
         }.assertIsDisplayed()
         if (shot.key in setOf("recap-people", "recap-people-large", "explain-people")) {
-            if (shot.key in largeTextPreviews) check(model.reduceMotion)
+            if (shot.key in largeTextPreviews) sceneCheck(model.reduceMotion)
             for (label in listOf("People", "Later passage")) {
-                val item = onAllNodes(androidx.compose.ui.test.hasText(label) or
-                    androidx.compose.ui.test.hasContentDescription(label)).onFirst()
+                val item = onAllNodes(hasTextL(label) or
+                    hasContentDescriptionL(label)).onFirst()
                 item.performScrollTo()
                 if (model.isTv) item.performSemanticsAction(SemanticsActions.RequestFocus)
                 mainClock.advanceTimeBy(450)
@@ -1274,15 +1317,15 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 }
                 visible("Earlier passage").assertIsFocused()
             }
-            onAllNodes(androidx.compose.ui.test.hasText("Passage 2 of 2")).onFirst().assertExists()
-            val quote = onAllNodes(androidx.compose.ui.test.hasText(STUDY_DOOR_QUOTE)).onFirst()
+            onAllNodes(hasTextL("Passage 2 of 2")).onFirst().assertExists()
+            val quote = onAllNodes(hasTextL(STUDY_DOOR_QUOTE)).onFirst()
             quote.performScrollTo()
             mainClock.advanceTimeBy(400)
             quote.assertIsDisplayed()
         }
         if (shot.key == "recap-paused" || shot.key == "explain-paused" || shot.key == "quiz-recap-return") {
             val title = if (shot.key == "explain-paused") "explanation" else "recap"
-            fun button(label: String) = onAllNodes(androidx.compose.ui.test.hasContentDescription(label)).onFirst()
+            fun button(label: String) = onAllNodes(hasContentDescriptionL(label)).onFirst()
             fun press(action: String) {
                 val control = button("$action $title")
                 if (action == "Listen to") {
@@ -1310,13 +1353,13 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             if (model.isTv && shot.key == "explain-paused") {
                 val tab = visible("Explain").fetchSemanticsNode().boundsInRoot
                 val lens = visible("Meaning").fetchSemanticsNode().boundsInRoot
-                check(lens.top > tab.bottom + 12f) { "Explain options tucked under the tabs: $tab, $lens" }
+                sceneCheck(lens.top > tab.bottom + 12f) { "Explain options tucked under the tabs: $tab, $lens" }
             }
         }
         if (device == "tablet" && shot.key == "intelligence") {
             // A control's own size, not the slice left showing: the sidebar scrolls once it has more sections than fit.
             fun target(label: String): androidx.compose.ui.geometry.Rect {
-                val text = androidx.compose.ui.test.hasText(label)
+                val text = hasTextL(label)
                 val node = onAllNodes(androidx.compose.ui.test.hasClickAction() and
                     (text or androidx.compose.ui.test.hasAnyDescendant(text)))
                     .onFirst().assertIsDisplayed().fetchSemanticsNode()
@@ -1324,8 +1367,8 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             }
             val sidebar = target("Connected accounts")
             val account = target("ChatGPT")
-            check(sidebar.height >= 44 && account.height >= 44) { "Small account controls: $sidebar, $account" }
-            check(account.right <= size.width - 40 && sidebar.left >= 40) { "Missing Settings margins: $sidebar, $account" }
+            sceneCheck(sidebar.height >= 44 && account.height >= 44) { "Small account controls: $sidebar, $account" }
+            sceneCheck(account.right <= size.width - 40 && sidebar.left >= 40) { "Missing Settings margins: $sidebar, $account" }
         }
         val tapQuiz = setOf("quiz-feedback", "quiz-right", "quiz-feedback-large", "quiz-truefalse", "quiz-truefalse-answer",
             "quiz-order", "quiz-order-checked", "quiz-recall", "quiz-recall-typing", "quiz-recall-graded")
@@ -1338,7 +1381,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                     waitForIdle()
                 }
             }
-            fun node(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
+            fun node(label: String) = onAllNodes(hasTextL(label)).onFirst()
             fun choose(label: String) {
                 val row = node(label)
                 row.performScrollTo()
@@ -1347,7 +1390,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 settle()
             }
             fun state(label: String, expected: String) {
-                val tile = onAllNodes(androidx.compose.ui.test.hasText(label).and(
+                val tile = onAllNodes(hasTextL(label).and(
                     androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription))).onFirst()
                 tile.assert(androidx.compose.ui.test.SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, expected))
             }
@@ -1376,8 +1419,8 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                     node("Yes").assertExists(); node("No").assertExists()
                     val yes = node("Yes").fetchSemanticsNode().boundsInRoot
                     val no = node("No").fetchSemanticsNode().boundsInRoot
-                    check(yes.right <= no.left && kotlin.math.abs(yes.top - no.top) < 2f) { "True or false tiles are not side by side: $yes, $no" }
-                    check(yes.height >= (if (model.isTv) 96f else 72f) * density.density - 1) { "Small true or false tiles: $yes" }
+                    sceneCheck(yes.right <= no.left && kotlin.math.abs(yes.top - no.top) < 2f) { "True or false tiles are not side by side: $yes, $no" }
+                    sceneCheck(yes.height >= (if (model.isTv) 96f else 72f) * density.density - 1) { "Small true or false tiles: $yes" }
                     if (model.isTv) node("Yes").assertIsFocused()
                 }
                 "quiz-truefalse-answer" -> {
@@ -1401,8 +1444,8 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 }
                 "quiz-recall" -> {
                     node("Reveal answer").assertExists()
-                    onAllNodes(androidx.compose.ui.test.hasText("Your answer")).assertCountEquals(0)
-                    onAllNodes(androidx.compose.ui.test.hasText("Type an answer")).assertCountEquals(if (model.isTv) 0 else 1)
+                    onAllNodes(hasTextL("Your answer")).assertCountEquals(0)
+                    onAllNodes(hasTextL("Type an answer")).assertCountEquals(if (model.isTv) 0 else 1)
                     if (model.isTv) node("Reveal answer").assertIsFocused()
                 }
                 "quiz-recall-typing" -> if (!model.isTv) {
@@ -1419,7 +1462,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                     continues()
                 }
             }
-            check(server.log.count { it.endsWith("/intelligence/run") } == 1) { server.log }
+            sceneCheck(server.log.count { it.endsWith("/intelligence/run") } == 1) { server.log }
         }
         if (shot.key == "quiz-card-saved") {
             fun settle() {
@@ -1431,7 +1474,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 }
             }
             fun choose(label: String) {
-                val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
+                val row = onAllNodes(hasTextL(label)).onFirst()
                 row.performScrollTo()
                 mainClock.advanceTimeBy(if (model.isTv) 80 else 400)
                 row.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
@@ -1441,16 +1484,16 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             // A paired TV reads the reader's notes but writes none, so it offers no flashcard.
             if (!model.isTv) choose("Make flashcard")
             choose("See results")
-            onAllNodes(androidx.compose.ui.test.hasText("0 of 1")).onFirst().assertExists()
+            onAllNodes(hasTextL("0 of 1")).onFirst().assertExists()
             if (model.isTv) {
-                onAllNodes(androidx.compose.ui.test.hasText("Make flashcard")).assertCountEquals(0)
-                check(server.addedNotes.isEmpty()) { server.addedNotes }
+                onAllNodes(hasTextL("Make flashcard")).assertCountEquals(0)
+                sceneCheck(server.addedNotes.isEmpty()) { server.addedNotes }
             } else {
-                onAllNodes(androidx.compose.ui.test.hasText("Make flashcard")).assertCountEquals(0)
-                onAllNodes(androidx.compose.ui.test.hasText("Flashcard saved")).onFirst().performScrollTo().assertIsDisplayed()
-                check(server.addedNotes.size == 1) { server.addedNotes }
+                onAllNodes(hasTextL("Make flashcard")).assertCountEquals(0)
+                onAllNodes(hasTextL("Flashcard saved")).onFirst().performScrollTo().assertIsDisplayed()
+                sceneCheck(server.addedNotes.size == 1) { server.addedNotes }
             }
-            check(server.log.count { it.endsWith("/intelligence/run") } == 1) { server.log }
+            sceneCheck(server.log.count { it.endsWith("/intelligence/run") } == 1) { server.log }
         }
         if (shot.key in setOf("quiz-return", "quiz-results-return", "quiz-recap-return")) {
             val fromStory = shot.key == "quiz-recap-return"
@@ -1464,7 +1507,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 }
             }
             fun choose(label: String) {
-                val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
+                val row = onAllNodes(hasTextL(label)).onFirst()
                 row.performScrollTo()
                 mainClock.advanceTimeBy(if (model.isTv) 80 else 400)
                 row.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
@@ -1474,22 +1517,22 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             choose("His voice")
             if (results) choose("See results")
             choose("Chapter 7")
-            check(model.route is Route.Reader)
+            sceneCheck(model.route is Route.Reader)
             if (model.isTv) onNode(androidx.compose.ui.test.SemanticsMatcher.expectValue(
                 SemanticsProperties.StateDescription, "Cited passage")).assertIsDisplayed()
-            runOnUiThread { check(model.back()) }
+            runOnUiThread { sceneCheck(model.back()) }
             settle()
             val focus = if (results) "Done" else "Continue"
-            if (model.isTv) onAllNodes(androidx.compose.ui.test.hasText(focus)).onFirst().assertIsFocused()
-            onAllNodes(androidx.compose.ui.test.hasText(if (results) "0 of 1" else "Not quite")).onFirst().assertExists()
+            if (model.isTv) onAllNodes(hasTextL(focus)).onFirst().assertIsFocused()
+            onAllNodes(hasTextL(if (results) "0 of 1" else "Not quite")).onFirst().assertExists()
             if (fromStory) {
                 choose("Done")
-                onAllNodes(androidx.compose.ui.test.hasText("Quiz me")).onFirst().assertExists()
-                onAllNodes(androidx.compose.ui.test.hasContentDescription("Resume recap")).onFirst().assertExists()
+                onAllNodes(hasTextL("Quiz me")).onFirst().assertExists()
+                onAllNodes(hasContentDescriptionL("Resume recap")).onFirst().assertExists()
             }
             val expected = if (fromStory) 2 else 1
             for (action in listOf("prepare", "run", "restore")) {
-                check(server.log.count { it.endsWith("/intelligence/$action") } == expected) { server.log }
+                sceneCheck(server.log.count { it.endsWith("/intelligence/$action") } == expected) { server.log }
             }
         }
         if (shot.key.startsWith("highlight-")) {
@@ -1513,34 +1556,34 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                     "highlight-saved" -> "Saved to Notes"
                     else -> "Done"
                 }
-                val bounds = onAllNodes(androidx.compose.ui.test.hasText(action)).onFirst().fetchSemanticsNode().boundsInRoot
-                check(bounds.bottom <= size.height - 21 && bounds.top >= 0) { "$action is outside the landscape safe area" }
+                val bounds = onAllNodes(hasTextL(action)).onFirst().fetchSemanticsNode().boundsInRoot
+                sceneCheck(bounds.bottom <= size.height - 21 && bounds.top >= 0) { "$action is outside the landscape safe area" }
             }
-            check(server.log.count { it.endsWith("intelligence/run") } == if ("Send for approval" in shot.clicks) 2 else 1)
-            check(server.log.count { it.endsWith("intelligence/save") } == if (shot.key == "highlight-saved") 1 else 0)
+            sceneCheck(server.log.count { it.endsWith("intelligence/run") } == if ("Send for approval" in shot.clicks) 2 else 1)
+            sceneCheck(server.log.count { it.endsWith("intelligence/save") } == if (shot.key == "highlight-saved") 1 else 0)
         }
         if (shot.key == "sign-in" && !model.isTv) {
-            fun field(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().fetchSemanticsNode().boundsInRoot
+            fun field(label: String) = onAllNodes(hasTextL(label)).onFirst().fetchSemanticsNode().boundsInRoot
             val title = field("Sign in to your library")
             val change = field("Change")
             val username = field("Username")
             val password = field("Password")
             val submit = field("Sign in")
-            check(listOf(title, change, username, password, submit).all { it.width > 0 && it.height > 0 && it.bottom <= size.height })
-            check(change.top >= title.bottom && password.top >= username.bottom && submit.top >= password.bottom)
+            sceneCheck(listOf(title, change, username, password, submit).all { it.width > 0 && it.height > 0 && it.bottom <= size.height })
+            sceneCheck(change.top >= title.bottom && password.top >= username.bottom && submit.top >= password.bottom)
             if (size.height < 540) {
                 val invitation = field("I have an invitation code")
-                check(change.right < username.left && invitation.left < username.left && invitation.top >= change.bottom)
+                sceneCheck(change.right < username.left && invitation.left < username.left && invitation.top >= change.bottom)
             }
         }
         if (shot.key == "explain" && model.isTv)
-            onAllNodes(androidx.compose.ui.test.hasText("My computer")).onFirst().assertDoesNotExist()
-        if (shot.key == "compare-pick") onAllNodes(androidx.compose.ui.test.hasText("Compare with Gemma 3")).onFirst().assertExists()
+            onAllNodes(hasTextL("My computer")).onFirst().assertDoesNotExist()
+        if (shot.key == "compare-pick") onAllNodes(hasTextL("Compare with Gemma 3")).onFirst().assertExists()
         if (shot.key == "compare-recap" || shot.key == "compare-explain") {
-            onAllNodes(androidx.compose.ui.test.hasText("Gemma 3")).onFirst().assertExists()
-            onAllNodes(androidx.compose.ui.test.hasText("Qwen 2.5")).onFirst().assertExists()
-            onAllNodes(androidx.compose.ui.test.hasText("No charge", substring = true)).onFirst().assertExists()
-            if (model.isTv) onAllNodes(androidx.compose.ui.test.hasText("Done")).onFirst().assertIsFocused()
+            onAllNodes(hasTextL("Gemma 3")).onFirst().assertExists()
+            onAllNodes(hasTextL("Qwen 2.5")).onFirst().assertExists()
+            onAllNodes(hasTextL("No charge", substring = true)).onFirst().assertExists()
+            if (model.isTv) onAllNodes(hasTextL("Done")).onFirst().assertIsFocused()
         }
         // #31: every wait shows a Stop, says what's happening, and is read out; a refusal says why in plain words.
         val announced = androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
@@ -1548,36 +1591,36 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             // Let the focused Stop draw its lit state before the frame is captured.
             mainClock.advanceTimeBy(300)
             waitForIdle()
-            val stop = onAllNodes(androidx.compose.ui.test.hasText("Stop")).onFirst().assertIsDisplayed()
+            val stop = onAllNodes(hasTextL("Stop")).onFirst().assertIsDisplayed()
             if (model.isTv) {
                 stop.assertIsFocused()
                 // Focused is not enough: the remote's place must show. A lit TV button fills white.
                 val box = stop.fetchSemanticsNode().boundsInRoot
                 val rgb = onRoot().captureToImage().toAwtImage().getRGB((box.left + 8).toInt(), box.center.y.toInt())
-                check((rgb shr 16 and 255) > 200 && (rgb and 255) > 200) { "$name: Stop has focus but isn't drawn lit" }
+                sceneCheck((rgb shr 16 and 255) > 200 && (rgb and 255) > 200) { "$name: Stop has focus but isn't drawn lit" }
             }
             val wait = if (shot.key == "ask-waiting") "Finding passages…" else "Preparing a description…"
-            onAllNodes(androidx.compose.ui.test.hasText(wait) and announced).onFirst().assertExists()
+            onAllNodes(hasTextL(wait) and announced).onFirst().assertExists()
         }
         if (shot.key == "ask-stopped") {
-            onAllNodes(androidx.compose.ui.test.hasText("Finding passages…")).onFirst().assertDoesNotExist()
-            onAllNodes(androidx.compose.ui.test.hasText("Stopped.", substring = true)).onFirst().assertExists()
-            check(server.log.count { it.endsWith("/ask") } == 1)
+            onAllNodes(hasTextL("Finding passages…")).onFirst().assertDoesNotExist()
+            onAllNodes(hasTextL("Stopped.", substring = true)).onFirst().assertExists()
+            sceneCheck(server.log.count { it.endsWith("/ask") } == 1)
         }
         if (shot.key == "ask-busy")
-            onAllNodes(androidx.compose.ui.test.hasText("busy with another request", substring = true) and announced).onFirst().assertExists()
+            onAllNodes(hasTextL("busy with another request", substring = true) and announced).onFirst().assertExists()
         if (shot.key.startsWith("xray-") && shot.key != "xray-preparing") {
             val generated = shot.key == "xray-description"
             val button = visible(if (!generated) "Describe" else if (device == "phone") "Ask" else "Ask about them")
             if (model.isTv) button.assertIsFocused()
-            check(server.log.count { it.endsWith("/xray/person") } == if (generated) 2 else 1)
+            sceneCheck(server.log.count { it.endsWith("/xray/person") } == if (generated) 2 else 1)
             if (generated) visible("Mara left her key with Jory.")
         }
         if (shot.key.startsWith("word-")) {
             val translation = shot.key == "word-translate"
             visible(if (translation) "farol" else "A light with a protective case.")
             visible("Save word")
-            check(server.log.count { it.endsWith("/word") } == if (translation) 2 else 1)
+            sceneCheck(server.log.count { it.endsWith("/word") } == if (translation) 2 else 1)
         }
         if (shot.key.startsWith("cited-")) {
             val quote = "Behind him the door opened."
@@ -1585,32 +1628,32 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             visible("Select for controls")
             if (shot.key == "cited-words") {
                 val marked = onNode(cited).assertIsDisplayed().fetchSemanticsNode().config[SemanticsProperties.Text].single()
-                check(marked.text == "$quote He paused.")
-                check(marked.spanStyles.any { it.start == 0 && it.end == quote.length && it.item.background.alpha > 0f })
+                sceneCheck(marked.text == "$quote He paused.")
+                sceneCheck(marked.spanStyles.any { it.start == 0 && it.end == quote.length && it.item.background.alpha > 0f })
             } else {
                 onNode(cited).assertDoesNotExist()
                 visible("This passage has changed since it was saved, so it isn’t highlighted.")
             }
-            onNode(androidx.compose.ui.test.hasText(quote) and !cited).assertIsDisplayed()
-            check(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
+            onNode(hasTextL(quote) and !cited).assertIsDisplayed()
+            sceneCheck(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
         }
         if (shot.key in setOf("saved-study", "saved-passage")) {
             val original = shot.key == "saved-passage"
-            val title = androidx.compose.ui.test.hasText(if (original) "Why does Paul trust Duncan without testing him?"
+            val title = hasTextL(if (original) "Why does Paul trust Duncan without testing him?"
                 else "The sound tells Paul someone has entered.")
             val heading = androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
             onAllNodes(title and heading).onFirst().assertIsDisplayed()
-            onAllNodes(androidx.compose.ui.test.hasText("On this passage")).onFirst().assertExists()
-            onAllNodes(androidx.compose.ui.test.hasText(if (original) "Saved explanation" else "Question") and
+            onAllNodes(hasTextL("On this passage")).onFirst().assertExists()
+            onAllNodes(hasTextL(if (original) "Saved explanation" else "Question") and
                 androidx.compose.ui.test.hasClickAction()).onFirst().assertExists()
             if (model.isTv) onAllNodes(title and androidx.compose.ui.test.isFocused()).onFirst().assertIsDisplayed()
-            onAllNodes(androidx.compose.ui.test.hasText("Read passage")).onFirst().assertExists()
-            check(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
+            onAllNodes(hasTextL("Read passage")).onFirst().assertExists()
+            sceneCheck(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
         }
         if (shot.key == "explain-saved") {
             visible("Saved to Notes")
-            check(server.log.count { it.endsWith("intelligence/save") } == 1)
-            check(server.log.count { it.endsWith("intelligence/run") } == 1)
+            sceneCheck(server.log.count { it.endsWith("intelligence/save") } == 1)
+            sceneCheck(server.log.count { it.endsWith("intelligence/run") } == 1)
         }
         if (shot.key.startsWith("cards-")) {
             val label = when (shot.key) {
@@ -1622,43 +1665,43 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             }
             visible(label)
             if (shot.key == "cards-done") {
-                check(server.log.count { it.endsWith("notebook/review") } == 1)
+                sceneCheck(server.log.count { it.endsWith("notebook/review") } == 1)
                 visible("One card reviewed. Your next review is scheduled.")
             }
             if (shot.key == "cards-prompt") {
-                check(server.log.none { it.endsWith("/intelligence/run") })
-                onAllNodes(androidx.compose.ui.test.hasText("He hears the door open behind him.")).onFirst().assertDoesNotExist()
+                sceneCheck(server.log.none { it.endsWith("/intelligence/run") })
+                onAllNodes(hasTextL("He hears the door open behind him.")).onFirst().assertDoesNotExist()
             }
             if (model.isTv && shot.key !in setOf("cards-due", "cards-home"))
-                onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().assertIsFocused()
+                onAllNodes(hasTextL(label)).onFirst().assertIsFocused()
         }
         if (shot.key in setOf("explain-preparing", "quiz-preparing", "recap-preparing")) {
-            val stop = onAllNodes(androidx.compose.ui.test.hasText("Stop")).onFirst().assertIsDisplayed()
+            val stop = onAllNodes(hasTextL("Stop")).onFirst().assertIsDisplayed()
             if (model.isTv) stop.assertIsFocused()
         }
         if (shot.key == "recap-stopped") {
-            onAllNodes(androidx.compose.ui.test.hasText("From your reading")).onFirst().assertIsDisplayed()
-            check(server.log.any { it.endsWith("/cancel") })
+            onAllNodes(hasTextL("From your reading")).onFirst().assertIsDisplayed()
+            sceneCheck(server.log.any { it.endsWith("/cancel") })
         }
-        if (shot.key == "recap-blocked") onAllNodes(androidx.compose.ui.test.hasText("Use passages")).onFirst().assertIsDisplayed()
+        if (shot.key == "recap-blocked") onAllNodes(hasTextL("Use passages")).onFirst().assertIsDisplayed()
         if (shot.key in setOf("explain-unchecked", "recap-unchecked", "quiz-unchecked", "study-malformed", "explain-unchecked-passages",
                 "explain-unchecked-large", "quiz-unchecked-large")) {
-            fun shown(text: String) = onAllNodes(androidx.compose.ui.test.hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
-            for (hidden in listOf(UNCHECKED_TEXT, UNCHECKED_LINK, UNCHECKED_ANSWER)) check(!shown(hidden)) { "$name shows text that failed the quality bar" }
+            fun shown(text: String) = onAllNodes(hasTextL(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+            for (hidden in listOf(UNCHECKED_TEXT, UNCHECKED_LINK, UNCHECKED_ANSWER)) sceneCheck(!shown(hidden)) { "$name shows text that failed the quality bar" }
             // One generated request, never retried. Only the reader's own choice asks for passages.
-            check(server.log.count { it.endsWith("/intelligence/run") } == if (shot.key == "explain-unchecked-passages") 2 else 1) { "$name: ${server.log}" }
+            sceneCheck(server.log.count { it.endsWith("/intelligence/run") } == if (shot.key == "explain-unchecked-passages") 2 else 1) { "$name: ${server.log}" }
             if (shot.key == "study-malformed") {
-                check(shown("didn’t pass WordPerch’s checks")) { "$name has no explanation" }
-                val action = onAllNodes(androidx.compose.ui.test.hasText("Use passages")).onFirst().assertIsDisplayed()
+                sceneCheck(shown("didn’t pass WordPerch’s checks")) { "$name has no explanation" }
+                val action = onAllNodes(hasTextL("Use passages")).onFirst().assertIsDisplayed()
                 if (model.isTv) action.assertIsFocused()
             } else if (shot.key == "explain-unchecked-passages") {
-                check(!shown("Showing the original passages") && shown("Source passage")) { "$name did not recover" }
+                sceneCheck(!shown("Showing the original passages") && shown("Source passage")) { "$name did not recover" }
             } else {
-                check(shown("Showing the original passages")) { "$name has no fallback" }
-                val action = onAllNodes(androidx.compose.ui.test.hasText(if (shot.key.startsWith("quiz-")) "Quiz from passages" else "Use passages")).onFirst()
+                sceneCheck(shown("Showing the original passages")) { "$name has no fallback" }
+                val action = onAllNodes(hasTextL(if (shot.key.startsWith("quiz-")) "Quiz from passages" else "Use passages")).onFirst()
                 action.assertIsDisplayed()
                 if (model.isTv) action.assertIsFocused()
-                onAllNodes(androidx.compose.ui.test.hasContentDescription("Read passage in chapter 7")).onFirst().assertExists()
+                onAllNodes(hasContentDescriptionL("Read passage in chapter 7")).onFirst().assertExists()
             }
         }
         when (shot.key) {
@@ -1670,12 +1713,12 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             "note-later" -> visible("Compare note edits")
             "study-home", "study-home-large" -> {
                 for (label in listOf("Resume quiz", "1 card due", "Saved explanation", "Saved recap")) {
-                    val node = onAllNodes(androidx.compose.ui.test.hasText(label, substring = true)).onFirst()
+                    val node = onAllNodes(hasTextL(label, substring = true)).onFirst()
                     node.assertExists()
                     if (!model.isTv) {
                         val item = node.fetchSemanticsNode()
                         val x = item.positionInRoot.x
-                        check(x >= 0 && x + item.size.width <= onRoot().fetchSemanticsNode().boundsInRoot.right) {
+                        sceneCheck(x >= 0 && x + item.size.width <= onRoot().fetchSemanticsNode().boundsInRoot.right) {
                             "$label would need a horizontal swipe"
                         }
                         if (item.boundsInRoot.height == 0f) node.performScrollTo()
@@ -1687,22 +1730,22 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 visible("Before you sign out")
                 visible("Sign out of WordPerch")
                 visible("Cancel")
-                onAllNodes(androidx.compose.ui.test.hasText("Series")).onFirst().assertDoesNotExist()
-                onAllNodes(androidx.compose.ui.test.hasText("Sign out")).onFirst().assertDoesNotExist()
-                onAllNodes(androidx.compose.ui.test.hasText("ChatGPT · Account 2")).onFirst().assertExists()
-                if (shot.key == "account-leave-large") check(model.reduceMotion)
-                onAllNodes(androidx.compose.ui.test.hasText("Finish sign-out")).onFirst().assertExists()
-                onAllNodes(androidx.compose.ui.test.hasText("Review keys")).onFirst().assertExists()
+                onAllNodes(hasTextL("Series")).onFirst().assertDoesNotExist()
+                onAllNodes(hasTextL("Sign out")).onFirst().assertDoesNotExist()
+                onAllNodes(hasTextL("ChatGPT · Account 2")).onFirst().assertExists()
+                if (shot.key == "account-leave-large") sceneCheck(model.reduceMotion)
+                onAllNodes(hasTextL("Finish sign-out")).onFirst().assertExists()
+                onAllNodes(hasTextL("Review keys")).onFirst().assertExists()
             }
             "account-leave-detail" -> {
                 visible("Sign out and revoke")
                 for (label in listOf("Preferred model", "Continue with ChatGPT", "Account 2 · Switch or add"))
-                    onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().assertDoesNotExist()
+                    onAllNodes(hasTextL(label)).onFirst().assertDoesNotExist()
             }
             "account-leave-key" -> {
                 visible("Manage keys")
-                onAllNodes(androidx.compose.ui.test.hasText("Dismiss warning")).onFirst().assertExists()
-                onAllNodes(androidx.compose.ui.test.hasText("Connect OpenRouter")).onFirst().assertDoesNotExist()
+                onAllNodes(hasTextL("Dismiss warning")).onFirst().assertExists()
+                onAllNodes(hasTextL("Connect OpenRouter")).onFirst().assertDoesNotExist()
             }
             "account-leave-back" -> {
                 visible("No remaining connections or reminders on this device.")
@@ -1710,65 +1753,65 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             }
             "account-leave-cancel" -> {
                 visible("Sign out")
-                onAllNodes(androidx.compose.ui.test.hasText("Before you sign out")).onFirst().assertDoesNotExist()
+                onAllNodes(hasTextL("Before you sign out")).onFirst().assertDoesNotExist()
             }
             "account-leave-delete", "account-empty" -> visible("Delete your profile?")
             "account-leave-server" -> visible("Change server?")
             "account-expired" -> {
-                onAllNodes(androidx.compose.ui.test.hasText("Account 2 · Switch or add")).onFirst().assertExists()
-                onAllNodes(androidx.compose.ui.test.hasText("Sign out and revoke")).onFirst().assertExists()
-                onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertDoesNotExist()
+                onAllNodes(hasTextL("Account 2 · Switch or add")).onFirst().assertExists()
+                onAllNodes(hasTextL("Sign out and revoke")).onFirst().assertExists()
+                onAllNodes(hasTextL("Continue with ChatGPT")).onFirst().assertDoesNotExist()
             }
             "account-switch-large" -> {
-                check(model.reduceMotion)
-                val warning = onAllNodes(androidx.compose.ui.test.hasText("Review access")).onFirst()
+                sceneCheck(model.reduceMotion)
+                val warning = onAllNodes(hasTextL("Review access")).onFirst()
                 warning.performScrollTo().assertIsDisplayed()
-                check(warning.fetchSemanticsNode().config[SemanticsProperties.Selected])
+                sceneCheck(warning.fetchSemanticsNode().config[SemanticsProperties.Selected])
                 for (number in listOf(1, 3)) {
-                    val choice = onAllNodes(androidx.compose.ui.test.hasText("Account $number")).onFirst()
-                    check(!choice.fetchSemanticsNode().config[SemanticsProperties.Selected])
+                    val choice = onAllNodes(hasTextL("Account $number")).onFirst()
+                    sceneCheck(!choice.fetchSemanticsNode().config[SemanticsProperties.Selected])
                 }
             }
             "account-switch" -> {
-                onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertExists()
-                onAllNodes(androidx.compose.ui.test.hasText("Sign out and revoke")).onFirst().assertDoesNotExist()
+                onAllNodes(hasTextL("Continue with ChatGPT")).onFirst().assertExists()
+                onAllNodes(hasTextL("Sign out and revoke")).onFirst().assertDoesNotExist()
             }
             "account-uncertain" -> {
-                onAllNodes(androidx.compose.ui.test.hasText("How to disconnect")).onFirst().assertExists()
-                onAllNodes(androidx.compose.ui.test.hasText("Dismiss warning")).onFirst().assertExists()
-                onAllNodes(androidx.compose.ui.test.hasText("Manage usage")).onFirst().assertDoesNotExist()
-                onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertDoesNotExist()
+                onAllNodes(hasTextL("How to disconnect")).onFirst().assertExists()
+                onAllNodes(hasTextL("Dismiss warning")).onFirst().assertExists()
+                onAllNodes(hasTextL("Manage usage")).onFirst().assertDoesNotExist()
+                onAllNodes(hasTextL("Continue with ChatGPT")).onFirst().assertDoesNotExist()
             }
             "account-closing" -> {
                 visible("Sign out and revoke")
-                onAllNodes(androidx.compose.ui.test.hasText("Dismiss warning")).onFirst().assertDoesNotExist()
-                onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertDoesNotExist()
+                onAllNodes(hasTextL("Dismiss warning")).onFirst().assertDoesNotExist()
+                onAllNodes(hasTextL("Continue with ChatGPT")).onFirst().assertDoesNotExist()
             }
             "account-models", "account-model-missing" -> {
                 val last = if (shot.key == "account-models") "Cedar" else "Clear preference"
-                onAllNodes(androidx.compose.ui.test.hasText(last)).onFirst().performScrollTo().assertIsDisplayed()
-                onAllNodes(androidx.compose.ui.test.hasText("Birch")).onFirst().assertIsDisplayed()
+                onAllNodes(hasTextL(last)).onFirst().performScrollTo().assertIsDisplayed()
+                onAllNodes(hasTextL("Birch")).onFirst().assertIsDisplayed()
             }
             "account-model-limit" -> visible("Preferred model")
             "account-model-saved" -> {
                 visible("Birch")
-                onAllNodes(androidx.compose.ui.test.hasText("Clear preference")).onFirst().assertExists()
-                onAllNodes(androidx.compose.ui.test.hasText("Cedar")).onFirst().assertDoesNotExist()
+                onAllNodes(hasTextL("Clear preference")).onFirst().assertExists()
+                onAllNodes(hasTextL("Cedar")).onFirst().assertDoesNotExist()
             }
             "account-review" -> {
                 // Device routes sit in the one account list, marked as this device's (#27).
-                val keys = onAllNodes(androidx.compose.ui.test.hasText("On this device · Review keys")).onFirst()
+                val keys = onAllNodes(hasTextL("On this device · Review keys")).onFirst()
                 keys.performScrollTo()
                 keys.assertIsDisplayed()
                 visible("On this device · Review access")
             }
             "account-dismiss" -> {
-                onAllNodes(androidx.compose.ui.test.hasText("Account 2 · Switch or add")).onFirst().assertExists()
-                onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertExists()
-                onAllNodes(androidx.compose.ui.test.hasText("Dismiss warning")).onFirst().assertDoesNotExist()
-                onAllNodes(androidx.compose.ui.test.hasText("Signed out. ChatGPT confirmed revocation of this session.")).onFirst().assertDoesNotExist()
+                onAllNodes(hasTextL("Account 2 · Switch or add")).onFirst().assertExists()
+                onAllNodes(hasTextL("Continue with ChatGPT")).onFirst().assertExists()
+                onAllNodes(hasTextL("Dismiss warning")).onFirst().assertDoesNotExist()
+                onAllNodes(hasTextL("Signed out. ChatGPT confirmed revocation of this session.")).onFirst().assertDoesNotExist()
             }
-            "account-limits" -> onAllNodes(androidx.compose.ui.test.hasText("Input only")).onFirst().assertExists()
+            "account-limits" -> onAllNodes(hasTextL("Input only")).onFirst().assertExists()
             // A long shelf (#77): scrolled far down, the grid has loaded the pages ahead by itself, each book once.
             "library-long" -> {
                 val grid = onNode(androidx.compose.ui.test.hasScrollToIndexAction())
@@ -1778,27 +1821,27 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 }
                 // Each page holds 30 books, so reaching the 181st means the grid fetched five more pages without a tap.
                 val target = "Lantern of Sable Island 2"
-                onAllNodes(androidx.compose.ui.test.hasText(target, substring = true) or androidx.compose.ui.test.hasContentDescription(target, substring = true))
+                onAllNodes(hasTextL(target, substring = true) or hasContentDescriptionL(target, substring = true))
                     .onFirst().assertExists()
             }
             // The library is down (#93): Home says so. On a TV the remote can reach the banner, but the book keeps first focus.
             "offline-library-down" -> {
-                val banner = onAllNodes(androidx.compose.ui.test.hasText("Library offline. Opened books still read.")).onFirst().fetchSemanticsNode()
+                val banner = onAllNodes(hasTextL("Library offline. Opened books still read.")).onFirst().fetchSemanticsNode()
                 if (model.isTv) {
-                    check(SemanticsProperties.Focused in banner.config) { "The TV's library-offline banner can't be reached with the remote" }
-                    check(!banner.config[SemanticsProperties.Focused]) { "The TV's library-offline banner took the first focus" }
-                    onNode(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasText("Continue reading")).assertExists()
+                    sceneCheck(SemanticsProperties.Focused in banner.config) { "The TV's library-offline banner can't be reached with the remote" }
+                    sceneCheck(!banner.config[SemanticsProperties.Focused]) { "The TV's library-offline banner took the first focus" }
+                    onNode(androidx.compose.ui.test.isFocused() and hasTextL("Continue reading")).assertExists()
                 }
             }
-            "account-chatgpt" -> onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertExists()
-            "account-signed-in", "account-identity" -> onAllNodes(androidx.compose.ui.test.hasText("Sign out and revoke")).onFirst().assertExists()
-            "account-revoked" -> onAllNodes(androidx.compose.ui.test.hasText("Signed out. ChatGPT confirmed revocation of this session.")).onFirst().assertExists()
+            "account-chatgpt" -> onAllNodes(hasTextL("Continue with ChatGPT")).onFirst().assertExists()
+            "account-signed-in", "account-identity" -> onAllNodes(hasTextL("Sign out and revoke")).onFirst().assertExists()
+            "account-revoked" -> onAllNodes(hasTextL("Signed out. ChatGPT confirmed revocation of this session.")).onFirst().assertExists()
             "account-removed", "account-key-review" -> {
                 val message = if (shot.key == "account-removed") "Key removed from this device" else "We couldn’t verify the key"
-                onAllNodes(androidx.compose.ui.test.hasText(message, substring = true)).onFirst().assertExists()
-                onAllNodes(androidx.compose.ui.test.hasText("Manage keys")).onFirst().assertExists()
-                onAllNodes(androidx.compose.ui.test.hasText("Dismiss warning")).onFirst().assertExists()
-                onAllNodes(androidx.compose.ui.test.hasText("Connect OpenRouter")).onFirst().assertDoesNotExist()
+                onAllNodes(hasTextL(message, substring = true)).onFirst().assertExists()
+                onAllNodes(hasTextL("Manage keys")).onFirst().assertExists()
+                onAllNodes(hasTextL("Dismiss warning")).onFirst().assertExists()
+                onAllNodes(hasTextL("Connect OpenRouter")).onFirst().assertDoesNotExist()
             }
             "connector" -> visible("Check both screens")
             "plan-ready" -> visible("Model")
@@ -1808,13 +1851,13 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             "usage-warning" -> {
                 if (model.isTv) {
                     // A paired TV is a shared screen: no personal totals, even if a server sent some.
-                    check(onAllNodes(androidx.compose.ui.test.hasText("Last 24 hours")).fetchSemanticsNodes().isEmpty())
+                    sceneCheck(onAllNodes(hasTextL("Last 24 hours")).fetchSemanticsNodes().isEmpty())
                 } else {
                     shown("You’ve used 16 of 20 AI requests for the last 24 hours.")
                     shown("16 of 20")
                     shown("About $0.03")
                 }
-                check(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
+                sceneCheck(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
             }
             "usage-stopped" -> {
                 shown("You’ve used today’s 20 AI requests. More open up as earlier ones pass 24 hours. Your books, notes and sources still work.")
@@ -1824,9 +1867,9 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 // The unconfirmed request was marked; it offers Undo and sent nothing to a model.
                 shown("Undo")
                 shown("Sample Router 3")
-                check(onAllNodes(androidx.compose.ui.test.hasText("Mark as not charged")).fetchSemanticsNodes().isEmpty())
-                check(server.log.any { it.contains("/intelligence/usage/u-lost") })
-                check(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
+                sceneCheck(onAllNodes(hasTextL("Mark as not charged")).fetchSemanticsNodes().isEmpty())
+                sceneCheck(server.log.any { it.contains("/intelligence/usage/u-lost") })
+                sceneCheck(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
             }
             "usage-about" -> {
                 visible("About this answer")
@@ -1855,42 +1898,42 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             "activity" -> {
                 visible("Manage usage")
                 visible("Explain")
-                check(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
+                sceneCheck(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
                 val list = androidx.compose.ui.test.hasScrollAction() and androidx.compose.ui.test.hasAnyDescendant(
-                    androidx.compose.ui.test.hasText("Manage usage"))
+                    hasTextL("Manage usage"))
                 val bounds = onAllNodes(list).onFirst().fetchSemanticsNode().boundsInRoot
                 val taskbar = if (minOf(size.width, size.height) >= 600) 40 else 0
-                check(bounds.bottom <= size.height - safeArea(size).getBottom(Density(1f)) - taskbar) {
+                sceneCheck(bounds.bottom <= size.height - safeArea(size).getBottom(Density(1f)) - taskbar) {
                     "Activity scrolls behind the system controls in $name"
                 }
             }
             "model-advice", "model-quality" -> {
                 val name = if (shot.key == "model-advice") "Sample A" else "Sample B"
                 visible("Use $name")
-                check(server.savedModelSettings.tasks.isEmpty())
-                check(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
+                sceneCheck(server.savedModelSettings.tasks.isEmpty())
+                sceneCheck(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
             }
             "model-pin" -> {
                 visible("Sample B")
-                check(server.savedModelSettings.tasks == mapOf("explain" to "local:gemma"))
-                check(server.savedModelSettings.defaultModel == "auto")
-                check(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
+                sceneCheck(server.savedModelSettings.tasks == mapOf("explain" to "local:gemma"))
+                sceneCheck(server.savedModelSettings.defaultModel == "auto")
+                sceneCheck(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
             }
             "model-next-ask" -> {
                 visible("Sample B")
-                check(server.log.count { it.endsWith("/ask") } == 1)
-                check(server.savedModelSettings.tasks.isEmpty() && server.savedModelSettings.defaultModel == "auto")
+                sceneCheck(server.log.count { it.endsWith("/ask") } == 1)
+                sceneCheck(server.savedModelSettings.tasks.isEmpty() && server.savedModelSettings.defaultModel == "auto")
             }
             "model-missing" -> {
                 visible("Model unavailable")
-                val item = onAllNodes(androidx.compose.ui.test.hasText("Unavailable favorite 1")).onFirst()
+                val item = onAllNodes(hasTextL("Unavailable favorite 1")).onFirst()
                 item.performScrollTo()
                 mainClock.advanceTimeBy(500)
                 item.assertIsDisplayed()
             }
             "model-override" -> {
                 visible("Gemma 3")
-                check(server.log.count { it.endsWith("me/intelligence") } >= 3)
+                sceneCheck(server.log.count { it.endsWith("me/intelligence") } >= 3)
             }
             "ask-return" -> {
                 visible("Minimize")
@@ -1899,12 +1942,12 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 waitForIdle()
                 visible("Contents")
                 visible("More")
-                onAllNodes(androidx.compose.ui.test.hasContentDescription("Play")).onFirst().assertDoesNotExist()
+                onAllNodes(hasContentDescriptionL("Play")).onFirst().assertDoesNotExist()
             }
             "book-confirm", "book-report" -> {
                 visible("Cancel")
                 visible(if (shot.key == "book-confirm") "Start over" else "Send")
-                onAllNodes(androidx.compose.ui.test.hasText("Library")).onFirst().assertDoesNotExist()
+                onAllNodes(hasTextL("Library")).onFirst().assertDoesNotExist()
             }
             "passage-note" -> if (!model.isTv) {
                 visible("Cancel")
@@ -1917,8 +1960,8 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         }
         // The remote's focus sits on the control named [label], or on the row that shows it.
         fun focusedOn(label: String) {
-            val text = androidx.compose.ui.test.hasText(label, substring = true) or
-                androidx.compose.ui.test.hasContentDescription(label, substring = true)
+            val text = hasTextL(label, substring = true) or
+                hasContentDescriptionL(label, substring = true)
             onNode(androidx.compose.ui.test.isFocused() and (text or androidx.compose.ui.test.hasAnyDescendant(text)))
                 .assertExists("$name: the remote's focus should be on $label")
         }
@@ -2058,7 +2101,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             }
         }
         if (shot.key.startsWith("inbox-")) {
-            check(model.tvInbox) { "$name should show the Inbox panel" }
+            sceneCheck(model.tvInbox) { "$name should show the Inbox panel" }
             focusedOn(if (shot.key == "inbox-failed") "Try again" else "Close")
             if (shot.key == "inbox-empty") visible("Nothing new")
         }
@@ -2085,6 +2128,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         val texts = ArrayList<kotlinx.serialization.json.JsonObject>()
         collectTexts(onRoot(useUnmergedTree = true).fetchSemanticsNode(), texts)
         File(out, "$name.json").writeText(JsonArray(texts).toString())
+        File(out, "$name.overflow.json").writeText(JsonArray(cut.sorted().map { kotlinx.serialization.json.JsonPrimitive(it) }).toString())
         val review = audit(onRoot().fetchSemanticsNode(), device)
         File(out, "$name.audit.json").writeText(review.toString())
         // #31: on Intelligence screens every control is labeled and, off TV, at least 48 by 48 dp.
@@ -2094,7 +2138,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 review["small"]!!.jsonArray.takeIf { it.isNotEmpty() }?.let { "$name has controls under 48 dp: $it" })
             // WP_AUDIT_SOFT lists every problem in one run instead of stopping at the first.
             if (System.getenv("WP_AUDIT_SOFT") != null) problems.forEach { println("AUDIT $it") }
-            else check(problems.isEmpty()) { problems.joinToString("; ") }
+            else sceneCheck(problems.isEmpty()) { problems.joinToString("; ") }
         }
         if (shot.key == "inbox-failed") {
             // The network returns: Try again loads the list and the remote moves to its first item.
@@ -2102,12 +2146,12 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             remote(Key.Enter)
             focusedOn("A new book is ready")
             remote(Key.Escape)
-            check(!model.tvInbox) { "Back should close the Inbox panel" }
+            sceneCheck(!model.tvInbox) { "Back should close the Inbox panel" }
             focusedOn("Inbox")
         }
         if (shot.key == "inbox-loading") {
             remote(Key.Enter)
-            check(!model.tvInbox) { "Close should close the Inbox panel" }
+            sceneCheck(!model.tvInbox) { "Close should close the Inbox panel" }
             focusedOn("Inbox")
         }
         if (device == "tv" && shot.key in setOf("home", "search")) {
@@ -2121,12 +2165,12 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 val hero = focused()
                 val start = label(hero)
                 remote(Key.DirectionDown)
-                check(focused().id != hero.id) { "$name: Down should leave the featured book's buttons" }
+                sceneCheck(focused().id != hero.id) { "$name: Down should leave the featured book's buttons" }
                 remote(Key.DirectionRight)
                 remote(Key.DirectionRight)
                 val card = label(focused())
                 remote(Key.DirectionUp)
-                check(focused().id == hero.id) { "$name: Up from \"$card\" should return to \"$start\", not \"${label(focused())}\"" }
+                sceneCheck(focused().id == hero.id) { "$name: Up from \"$card\" should return to \"$start\", not \"${label(focused())}\"" }
                 // From deep in the rows, coming back up shows the whole featured book again, not just its buttons
                 // under the tab bar (#120, seen on a BRAVIA with several rows).
                 fun top(id: Int): Float {
@@ -2136,11 +2180,11 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 }
                 val home = top(hero.id)
                 repeat(3) { remote(Key.DirectionDown) }
-                check(top(hero.id) < home - 100f) { "$name: Down through the rows should scroll Home (button at ${top(hero.id)}, started at $home)" }
+                sceneCheck(top(hero.id) < home - 100f) { "$name: Down through the rows should scroll Home (button at ${top(hero.id)}, started at $home)" }
                 var ups = 0
                 while (focused().id != hero.id && ups++ < 6) remote(Key.DirectionUp)
-                check(focused().id == hero.id) { "$name: Up from deep in the rows should reach \"$start\", not \"${label(focused())}\"" }
-                check(kotlin.math.abs(top(hero.id) - home) < 1f) {
+                sceneCheck(focused().id == hero.id) { "$name: Up from deep in the rows should reach \"$start\", not \"${label(focused())}\"" }
+                sceneCheck(kotlin.math.abs(top(hero.id) - home) < 1f) {
                     "$name: back on \"$start\", Home should scroll to the top (button at ${top(hero.id)}, at the top it is at $home)"
                 }
             } else {
@@ -2149,13 +2193,13 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 remote(Key.DirectionDown)
                 val result = focused()
                 remote(Key.DirectionUp)
-                check(focused().id != result.id) { "$name: Up from the first result should leave the results" }
+                sceneCheck(focused().id != result.id) { "$name: Up from the first result should leave the results" }
             }
         }
         if (device == "phone" && shot.key == "note-edit" && size.width < size.height) {
             val top = safeArea(size).getTop(Density(1f))
             val back = visible("Back").fetchSemanticsNode().boundsInRoot
-            check(back.top >= top) { "$name draws the editor's Back under the status bar (top ${back.top}, inset $top)" }
+            sceneCheck(back.top >= top) { "$name draws the editor's Back under the status bar (top ${back.top}, inset $top)" }
         }
         if (device == "phone" && shot.key == "saved-study" && size.width < size.height) {
             // An open note's tint runs up under the status bar (#118). A frame that pads the note below the
@@ -2165,12 +2209,12 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             for (x in listOf(4, size.width / 2, size.width - 5)) {
                 val above = channels(image.getRGB(x, top - 2))
                 val below = channels(image.getRGB(x, top + 2))
-                check(above.zip(below).all { (a, b) -> kotlin.math.abs(a - b) <= 3 }) {
+                sceneCheck(above.zip(below).all { (a, b) -> kotlin.math.abs(a - b) <= 3 }) {
                     "$name leaves a band under the status bar at x=$x: $above above the inset, $below below"
                 }
             }
             val back = visible("Back to notes").fetchSemanticsNode().boundsInRoot
-            check(back.top >= top) { "$name draws Back to notes under the status bar (top ${back.top}, inset $top)" }
+            sceneCheck(back.top >= top) { "$name draws Back to notes under the status bar (top ${back.top}, inset $top)" }
         }
         if (device == "phone" && (shot.key.startsWith("word-") || shot.key.startsWith("xray-") ||
                 shot.key in setOf("passage-note", "book-confirm", "book-report", "account-signed-in"))) {
@@ -2184,10 +2228,10 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 val floor = frame.height - bottom
                 val surface = frame.getRGB(frame.width / 2, floor - 5)
                 for (y in floor until frame.height) for (x in 0 until frame.width) {
-                    check(frame.getRGB(x, y) == surface) { "$name has an uncovered bottom at $x, $y" }
+                    sceneCheck(frame.getRGB(x, y) == surface) { "$name has an uncovered bottom at $x, $y" }
                 }
                 for (x in 0 until side) {
-                    check(frame.getRGB(x, floor - 32) == surface && frame.getRGB(frame.width - x - 1, floor - 32) == surface) {
+                    sceneCheck(frame.getRGB(x, floor - 32) == surface && frame.getRGB(frame.width - x - 1, floor - 32) == surface) {
                         "$name has an uncovered landscape edge at $x"
                     }
                 }
@@ -2196,7 +2240,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             if (shot.key.startsWith("word-")) {
                 for (label in listOf("Ask", "Save word", "Highlight")) {
                     val bounds = visible(label).fetchSemanticsNode().boundsInRoot
-                    check(bounds.bottom <= size.height - bottom && bounds.left >= side && bounds.right <= size.width - side) {
+                    sceneCheck(bounds.bottom <= size.height - bottom && bounds.left >= side && bounds.right <= size.width - side) {
                         "$label crosses the safe area in $name"
                     }
                 }
@@ -2210,24 +2254,24 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 visible("Save word")
                 checkEdges(onRoot().captureToImage().toAwtImage())
                 pull(180f)
-                check(onAllNodes(androidx.compose.ui.test.hasText("Save word")).fetchSemanticsNodes().isEmpty())
-                check(model.route is Route.Reader) { "Dismissing $name should stay on the page" }
+                sceneCheck(onAllNodes(hasTextL("Save word")).fetchSemanticsNodes().isEmpty())
+                sceneCheck(model.route is Route.Reader) { "Dismissing $name should stay on the page" }
             }
         }
         if (device == "phone" && shot.key in setOf("page-display", "page-contents", "page-menu", "page-menu-layout")) {
             val panel = if (shot.key == "page-contents") "Contents" else "Display"
-            fun shown(label: String) = onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or androidx.compose.ui.test.hasText(label))
+            fun shown(label: String) = onAllNodes(hasContentDescriptionL(label) or hasTextL(label))
                 .fetchSemanticsNodes().isNotEmpty()
-            check(shown("Close $panel") && !shown("More")) { "$panel must isolate the reader controls" }
+            sceneCheck(shown("Close $panel") && !shown("More")) { "$panel must isolate the reader controls" }
             // Tap where the reader mode switch would be. The same point is outside a landscape panel.
             if (shot.key.startsWith("page-menu")) {
-                onAllNodes(androidx.compose.ui.test.hasText(panel)).onFirst().performTouchInput {
+                onAllNodes(hasTextL(panel)).onFirst().performTouchInput {
                     swipe(center, center + androidx.compose.ui.geometry.Offset(0f, 210f), 290)
                 }
             } else onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.32f, height * 0.11f)) }
             mainClock.advanceTimeBy(500)
             waitForIdle()
-            check(!shown("Close $panel") && shown("Contents") && shown("More")) {
+            sceneCheck(!shown("Close $panel") && shown("Contents") && shown("More")) {
                 "Dismissal should close only $panel and return to Page"
             }
         }
@@ -2235,7 +2279,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         // a tap on the scrim and a downward swipe each take one step: a page inside a sheet, or an unsaved
         // draft's question, before the sheet itself. A phone sheet's surface reaches every edge.
         if (!model.isTv && (shot.key in setOf("xray-entry", "book-report", "account-leave-detail", "passage-note", "listen-sleep"))) {
-            fun shown(label: String) = onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or androidx.compose.ui.test.hasText(label))
+            fun shown(label: String) = onAllNodes(hasContentDescriptionL(label) or hasTextL(label))
                 .fetchSemanticsNodes().any { it.boundsInRoot.width > 0 }
             fun settle() { repeat(3) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(300); waitForIdle() } }
             fun back() { runOnUiThread { model.back() }; settle() }
@@ -2251,7 +2295,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             fun dismissOnce() {
                 val point = if (device != "phone") androidx.compose.ui.geometry.Offset(size.width * 0.06f, size.height * 0.5f) else {
                     val inset = safeArea(size).getTop(Density(1f)).toFloat()
-                    val top = headings.flatMap { onAllNodes(androidx.compose.ui.test.hasText(it)).fetchSemanticsNodes() }
+                    val top = headings.flatMap { onAllNodes(hasTextL(it)).fetchSemanticsNodes() }
                         .filter { it.boundsInRoot.width > 0 }.minOfOrNull { it.boundsInRoot.top } ?: inset
                     androidx.compose.ui.geometry.Offset(size.width * 0.5f, (inset + top - 48f) / 2).takeIf { top - 48f > inset + 12f }
                 }
@@ -2259,49 +2303,49 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             }
             when (shot.key) {
                 "xray-entry" -> {
-                    check(shown("Back to X-Ray")) { "$name should open on Mara's page" }
+                    sceneCheck(shown("Back to X-Ray")) { "$name should open on Mara's page" }
                     dismissOnce()
-                    check(!shown("Back to X-Ray") && shown("This chapter")) { "$name: one step from a person's page should return to the X-Ray list" }
+                    sceneCheck(!shown("Back to X-Ray") && shown("This chapter")) { "$name: one step from a person's page should return to the X-Ray list" }
                     back()
-                    check(!shown("This chapter") && model.route is Route.Reader) { "$name: a second Back should close X-Ray and stay on the page" }
+                    sceneCheck(!shown("This chapter") && model.route is Route.Reader) { "$name: a second Back should close X-Ray and stay on the page" }
                 }
                 "book-report" -> {
                     onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst()
                         .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetText) { it(androidx.compose.ui.text.AnnotatedString("The cover is wrong")) }
                     settle()
                     dismissOnce()
-                    check(shown("Discard your report?") && shown("Send")) { "$name: a written report should ask before it is lost" }
+                    sceneCheck(shown("Discard your report?") && shown("Send")) { "$name: a written report should ask before it is lost" }
                     back()
-                    check(!shown("Discard your report?") && shown("Send")) { "$name: Back on the question should keep writing" }
+                    sceneCheck(!shown("Discard your report?") && shown("Send")) { "$name: Back on the question should keep writing" }
                     back()
-                    onAllNodes(androidx.compose.ui.test.hasText("Discard")).onFirst().performClick()
+                    onAllNodes(hasTextL("Discard")).onFirst().performClick()
                     settle()
-                    check(!shown("Send") && !shown("What's wrong?") && model.bookMenu != null) { "$name: Discard should return to the book menu" }
+                    sceneCheck(!shown("Send") && !shown("What's wrong?") && model.bookMenu != null) { "$name: Discard should return to the book menu" }
                     dismissOnce()
-                    check(model.bookMenu == null && model.route is Route.Book) { "$name: one more step should close the menu and stay on the book" }
+                    sceneCheck(model.bookMenu == null && model.route is Route.Book) { "$name: one more step should close the menu and stay on the book" }
                 }
                 "account-leave-detail" -> {
-                    check(shown("Back to accounts")) { "$name should open on an account" }
+                    sceneCheck(shown("Back to accounts")) { "$name should open on an account" }
                     if (device == "phone" && roomy) {
                         // Swipe the sheet down by its title, the topmost text on it.
-                        val title = onAllNodes(androidx.compose.ui.test.hasText("ChatGPT · Account 2")).fetchSemanticsNodes()
+                        val title = onAllNodes(hasTextL("ChatGPT · Account 2")).fetchSemanticsNodes()
                             .minBy { it.boundsInRoot.top }.boundsInRoot.center
                         onRoot().performTouchInput { swipe(title, title + androidx.compose.ui.geometry.Offset(0f, 220f), 320) }
                         settle()
                     } else dismissOnce()
-                    check(!shown("Back to accounts") && shown("Before you sign out")) { "$name: one step from an account should return to the list of accounts" }
+                    sceneCheck(!shown("Back to accounts") && shown("Before you sign out")) { "$name: one step from an account should return to the list of accounts" }
                     dismissOnce()
-                    check(!shown("Before you sign out")) { "$name: one more step should close the review" }
+                    sceneCheck(!shown("Before you sign out")) { "$name: one more step should close the review" }
                 }
                 "passage-note" -> {
                     dismissOnce()
-                    check(shown("Discard your changes?") && shown("Save note")) { "$name: a written note should ask before it is lost" }
-                    onAllNodes(androidx.compose.ui.test.hasText("Discard")).onFirst().performClick()
+                    sceneCheck(shown("Discard your changes?") && shown("Save note")) { "$name: a written note should ask before it is lost" }
+                    onAllNodes(hasTextL("Discard")).onFirst().performClick()
                     settle()
-                    check(!shown("Save note") && model.route is Route.Reader) { "$name: Discard should close the note and stay on the page" }
+                    sceneCheck(!shown("Save note") && model.route is Route.Reader) { "$name: Discard should close the note and stay on the page" }
                 }
                 "listen-sleep" -> {
-                    check(shown("End of chapter")) { "$name should show the sleep timer" }
+                    sceneCheck(shown("End of chapter")) { "$name should show the sleep timer" }
                     if (device == "phone") {
                         val safe = safeArea(size)
                         val bottom = safe.getBottom(Density(1f))
@@ -2309,46 +2353,46 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                         val floor = image.height - bottom
                         val surface = image.getRGB(image.width / 2, floor - 3)
                         for (y in floor until image.height) for (x in side until image.width - side) {
-                            check(image.getRGB(x, y) == surface) { "$name leaves the bottom edge uncovered at $x, $y" }
+                            sceneCheck(image.getRGB(x, y) == surface) { "$name leaves the bottom edge uncovered at $x, $y" }
                         }
-                        for (x in 0 until side) check(image.getRGB(x, floor - 3) == surface && image.getRGB(image.width - x - 1, floor - 3) == surface) {
+                        for (x in 0 until side) sceneCheck(image.getRGB(x, floor - 3) == surface && image.getRGB(image.width - x - 1, floor - 3) == surface) {
                             "$name leaves a landscape edge uncovered at $x"
                         }
-                        val done = onAllNodes(androidx.compose.ui.test.hasText("Done")).onFirst().fetchSemanticsNode().boundsInRoot
-                        check(done.bottom <= size.height - bottom && done.left >= side && done.right <= size.width - side) { "$name: Done crosses the safe area at $done" }
+                        val done = onAllNodes(hasTextL("Done")).onFirst().fetchSemanticsNode().boundsInRoot
+                        sceneCheck(done.bottom <= size.height - bottom && done.left >= side && done.right <= size.width - side) { "$name: Done crosses the safe area at $done" }
                     }
                     dismissOnce()
-                    check(!shown("End of chapter") && shown("Play")) { "$name: one step should close the timer and stay in Listen" }
+                    sceneCheck(!shown("End of chapter") && shown("Play")) { "$name: one step should close the timer and stay in Listen" }
                 }
             }
         }
         // #185: the last sheets on the standard. Each check fails on the code before it.
         if (shot.key in setOf("book-more", "settings-pick", "note-save", "note-conflict-under", "oidc-admin-invite", "oidc-admin-permissions")) {
-            fun shown(label: String) = onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or androidx.compose.ui.test.hasText(label))
+            fun shown(label: String) = onAllNodes(hasContentDescriptionL(label) or hasTextL(label))
                 .fetchSemanticsNodes().any { it.boundsInRoot.width > 0 }
             fun settle() { repeat(3) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(300); waitForIdle() } }
             fun back() { runOnUiThread { model.back() }; settle() }
             when (shot.key) {
                 // On a remote, closing a sheet puts focus back on the control that opened it.
                 "book-more" -> {
-                    onAllNodes(androidx.compose.ui.test.hasText("More")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+                    onAllNodes(hasTextL("More")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
                     settle()
                     focusedOn("More")
                     remote(Key.Enter)
-                    check(model.bookMenu != null) { "$name: More should open the book menu" }
+                    sceneCheck(model.bookMenu != null) { "$name: More should open the book menu" }
                     remote(Key.Escape)
-                    check(model.bookMenu == null && model.route is Route.Book) { "$name: Back should close the menu and stay on the book" }
+                    sceneCheck(model.bookMenu == null && model.route is Route.Book) { "$name: Back should close the menu and stay on the book" }
                     focusedOn("More")
                 }
                 // A sheet's scrim covers the screen, so the navigation drawn above it is gone while it is open.
                 "settings-pick" -> if (device != "phone") {
-                    check(shown("Open on")) { "$name should show the choice" }
+                    sceneCheck(shown("Open on")) { "$name should show the choice" }
                     val tabs = onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(
                         androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab))
                         .fetchSemanticsNodes().filter { it.boundsInRoot.width > 0 }
-                    check(tabs.isEmpty()) { "$name: the navigation stays above the scrim (${tabs.size} tabs)" }
+                    sceneCheck(tabs.isEmpty()) { "$name: the navigation stays above the scrim (${tabs.size} tabs)" }
                     back()
-                    check(model.route == Route.Home("settings") && onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(
+                    sceneCheck(model.route == Route.Home("settings") && onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(
                         androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab))
                         .fetchSemanticsNodes().any { it.boundsInRoot.width > 0 }) { "$name: closing the choice should bring the navigation back" }
                 }
@@ -2358,30 +2402,30 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                     server.draftGate = gate
                     focusedOn("Finish on my phone")
                     remote(Key.Enter)
-                    check(shown("Sending to your server.")) { "$name: the note should be on its way" }
+                    sceneCheck(shown("Sending to your server.")) { "$name: the note should be on its way" }
                     // Every button is off while it is sent; the status line keeps the focus, so keys still arrive (#190).
                     focusedOn("Sending to your server.")
                     remote(Key.Escape)
-                    check(shown("Closes once your server has it.")) { "$name: Escape while sending should reach Back" }
-                    fun open() = onAllNodes(androidx.compose.ui.test.hasText("Note on this passage", substring = true))
+                    sceneCheck(shown("Closes once your server has it.")) { "$name: Escape while sending should reach Back" }
+                    fun open() = onAllNodes(hasTextL("Note on this passage", substring = true))
                         .fetchSemanticsNodes().any { it.boundsInRoot.width > 0 }
-                    check(open()) { "$name: Back while sending should keep the note" }
-                    check(server.sentDrafts.isEmpty())
+                    sceneCheck(open()) { "$name: Back while sending should keep the note" }
+                    sceneCheck(server.sentDrafts.isEmpty())
                     gate.complete(Unit)
                     repeat(40) { if (server.sentDrafts.isEmpty() || open()) { Thread.sleep(50); settle() } }
-                    check(server.sentDrafts.size == 1) { "$name: the note should still reach the phone" }
-                    check(!open()) { "$name: the panel should close once the note is sent" }
+                    sceneCheck(server.sentDrafts.size == 1) { "$name: the note should still reach the phone" }
+                    sceneCheck(!open()) { "$name: the panel should close once the note is sent" }
                 }
                 // A layer beneath the comparison (a note's unsaved changes) waits: Back decides later first.
                 "note-conflict-under" -> {
                     visible("Keep mine")
                     back()
-                    check(model.notice != "under") { "$name: Back reached the layer beneath the comparison" }
-                    check(!shown("Keep mine") && model.route is Route.Reader) { "$name: Back should close the comparison" }
+                    sceneCheck(model.notice != "under") { "$name: Back reached the layer beneath the comparison" }
+                    sceneCheck(!shown("Keep mine") && model.route is Route.Reader) { "$name: Back should close the comparison" }
                 }
                 // On a phone the invite sheet swipes down like every other sheet.
                 "oidc-admin-invite" -> {
-                    check(shown("Invite a reader")) { "$name should show the invite sheet" }
+                    sceneCheck(shown("Invite a reader")) { "$name should show the invite sheet" }
                     if (device == "phone") {
                         // The sheet reaches the bottom edge and a landscape phone's sides, as every phone sheet does (#190).
                         val safe = safeArea(size)
@@ -2390,95 +2434,95 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                         val floor = image.height - bottom
                         val surface = image.getRGB(image.width / 2, floor - 3)
                         for (y in floor until image.height) for (x in side until image.width - side) {
-                            check(image.getRGB(x, y) == surface) { "$name leaves the bottom edge uncovered at $x, $y" }
+                            sceneCheck(image.getRGB(x, y) == surface) { "$name leaves the bottom edge uncovered at $x, $y" }
                         }
-                        for (x in 0 until side) check(image.getRGB(x, floor - 3) == surface && image.getRGB(image.width - x - 1, floor - 3) == surface) {
+                        for (x in 0 until side) sceneCheck(image.getRGB(x, floor - 3) == surface && image.getRGB(image.width - x - 1, floor - 3) == surface) {
                             "$name leaves a landscape edge uncovered at $x"
                         }
-                        val create = onAllNodes(androidx.compose.ui.test.hasText("Create invite")).onFirst().fetchSemanticsNode().boundsInRoot
-                        check(create.bottom <= size.height - bottom && create.right <= size.width - side) { "$name: Create invite crosses the safe area at $create" }
-                        val title = onAllNodes(androidx.compose.ui.test.hasText("Invite a reader")).fetchSemanticsNodes()
+                        val create = onAllNodes(hasTextL("Create invite")).onFirst().fetchSemanticsNode().boundsInRoot
+                        sceneCheck(create.bottom <= size.height - bottom && create.right <= size.width - side) { "$name: Create invite crosses the safe area at $create" }
+                        val title = onAllNodes(hasTextL("Invite a reader")).fetchSemanticsNodes()
                             .filter { it.boundsInRoot.width > 0 }.maxBy { it.boundsInRoot.top }.boundsInRoot
                         onRoot().performTouchInput {
                             down(title.center); repeat(12) { moveBy(androidx.compose.ui.geometry.Offset(0f, 30f)) }; up()
                         }
                     } else back()
                     settle()
-                    check(!shown("Kavita username")) { "$name: one step should close the invite sheet" }
+                    sceneCheck(!shown("Kavita username")) { "$name: one step should close the invite sheet" }
                 }
                 // Changed permissions ask before they are lost.
                 "oidc-admin-permissions" -> {
-                    fun loaded() = onAllNodes(androidx.compose.ui.test.hasText("Download books")).fetchSemanticsNodes().isNotEmpty()
+                    fun loaded() = onAllNodes(hasTextL("Download books")).fetchSemanticsNodes().isNotEmpty()
                     // A landscape phone has the reader's Permissions below the fold, where the scene's tap missed it.
                     if (!loaded() && !shown("Discard your changes?")) {
-                        onAllNodes(androidx.compose.ui.test.hasText("Permissions")).onFirst().performScrollTo().performClick()
+                        onAllNodes(hasTextL("Permissions")).onFirst().performScrollTo().performClick()
                         settle()
                     }
                     repeat(20) { if (!loaded()) settle() }
-                    onAllNodes(androidx.compose.ui.test.hasText("Download books")).onFirst().performScrollTo().performClick()
+                    onAllNodes(hasTextL("Download books")).onFirst().performScrollTo().performClick()
                     settle()
                     back()
-                    check(shown("Discard your changes?") && shown("Save")) { "$name: changed permissions should ask before they are lost" }
-                    onAllNodes(androidx.compose.ui.test.hasText("Discard")).onFirst().performClick()
+                    sceneCheck(shown("Discard your changes?") && shown("Save")) { "$name: changed permissions should ask before they are lost" }
+                    onAllNodes(hasTextL("Discard")).onFirst().performClick()
                     settle()
-                    check(!shown("Download books")) { "$name: Discard should close the permissions" }
+                    sceneCheck(!shown("Download books")) { "$name: Discard should close the permissions" }
                 }
             }
         }
         // #138: what each new sign-in scene must show.
         if (shot.key in setOf("oidc-admin-sign-in", "oidc-sign-in-provider-only", "oidc-pair-scanned")) {
-            fun present(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label, substring = true) or androidx.compose.ui.test.hasContentDescription(label))
+            fun present(label: String) = onAllNodes(hasTextL(label, substring = true) or hasContentDescriptionL(label))
                 .fetchSemanticsNodes().isNotEmpty()
             repeat(10) { if (!present(when (shot.key) { "oidc-admin-sign-in" -> "Permissions by group"; "oidc-pair-scanned" -> "Living room TV"; else -> "Continue with" })) {
                 androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(300); waitForIdle() } }
             when (shot.key) {
-                "oidc-admin-sign-in" -> check(present("Identity provider") && present("Redirect URI") && present("Permissions by group") && present("friends")) {
+                "oidc-admin-sign-in" -> sceneCheck(present("Identity provider") && present("Redirect URI") && present("Permissions by group") && present("friends")) {
                     "$name: the owner's sign-in page should show the provider, its redirect URI and the group permissions" }
-                "oidc-sign-in-provider-only" -> check(present("Continue with Household ID") && !present("Your Kavita password")) {
+                "oidc-sign-in-provider-only" -> sceneCheck(present("Continue with Household ID") && !present("Your Kavita password")) {
                     "$name: with password sign-in off, only the provider's button shows" }
-                "oidc-pair-scanned" -> check(present("Pair “Living room TV”?")) { "$name: a scanned TV code should be looked up for approval" }
+                "oidc-pair-scanned" -> sceneCheck(present("Pair “Living room TV”?")) { "$name: a scanned TV code should be looked up for approval" }
             }
         }
         // #99: Home's curated rows, shown under their own titles, as shelves or focusable rails, and turned off in Settings.
         // Lending (#100).
         if (shot.key in setOf("book-borrowed", "book-borrowed-menu", "book-lend", "admin-lending")) {
-            fun present(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label) or androidx.compose.ui.test.hasContentDescription(label))
+            fun present(label: String) = onAllNodes(hasTextL(label) or hasContentDescriptionL(label))
                 .fetchSemanticsNodes().isNotEmpty()
             fun settle() { repeat(6) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(250); waitForIdle() } }
             fun press(label: String) {
-                onAllNodes(androidx.compose.ui.test.hasText(label) or androidx.compose.ui.test.hasContentDescription(label)).onFirst().performClick()
+                onAllNodes(hasTextL(label) or hasContentDescriptionL(label)).onFirst().performClick()
                 settle()
             }
             settle()
             when (shot.key) {
                 "book-borrowed" -> {
-                    check(present("Borrowed from Sam until Jan 13")) { "$name: a borrowed book should say whose it is and until when" }
-                    check(!present("Download original") && !present("Keep on this device")) { "$name: a borrowed book offers no download" }
+                    sceneCheck(present("Borrowed from Sam until Jan 13")) { "$name: a borrowed book should say whose it is and until when" }
+                    sceneCheck(!present("Download original") && !present("Keep on this device")) { "$name: a borrowed book offers no download" }
                 }
                 "book-borrowed-menu" -> {
-                    check(present("Sam lent you this book until Jan 13, 2027. Your place, notes and highlights stay yours after you give it back.")) {
+                    sceneCheck(present("Sam lent you this book until Jan 13, 2027. Your place, notes and highlights stay yours after you give it back.")) {
                         "$name: the loan page should say whose it is and what stays"
                     }
                     press("Renew for 21 more days")
-                    check(present("Renewed until Feb 3, 2027.") && present("You've renewed it once already.")) { "$name: a loan renews once" }
-                    check(present("Give it back to Sam")) { "$name: the borrower can give it back" }
+                    sceneCheck(present("Renewed until Feb 3, 2027.") && present("You've renewed it once already.")) { "$name: a loan renews once" }
+                    sceneCheck(present("Give it back to Sam")) { "$name: the borrower can give it back" }
                     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name-renewed.png"))
                 }
                 "book-lend" -> {
-                    check(present("Lend to Sam") && present("Lend to Robin")) { "$name: the lender should see whom they can lend it to" }
+                    sceneCheck(present("Lend to Sam") && present("Lend to Robin")) { "$name: the lender should see whom they can lend it to" }
                     press("Lend to Sam")
-                    check(present("Ask Sam for it back, due Jan 13, 2027") && !present("Lend to Sam")) { "$name: the lender should see who has it" }
+                    sceneCheck(present("Ask Sam for it back, due Jan 13, 2027") && !present("Lend to Sam")) { "$name: the lender should see who has it" }
                     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name-lent.png"))
                     press("Ask Sam for it back, due Jan 13, 2027")
-                    check(present("Asked Sam for it back.") && present("Lend to Sam")) { "$name: the lender can recall it" }
+                    sceneCheck(present("Asked Sam for it back.") && present("Lend to Sam")) { "$name: the lender can recall it" }
                 }
                 "admin-lending" -> {
-                    check(present("Readers can lend books")) { "$name: Settings should show the lending switch" }
-                    val switch = onAllNodes(androidx.compose.ui.test.hasText("Readers can lend books")).onFirst()
+                    sceneCheck(present("Readers can lend books")) { "$name: Settings should show the lending switch" }
+                    val switch = onAllNodes(hasTextL("Readers can lend books")).onFirst()
                     runCatching { switch.performScrollTo() }; settle()
                     switch.performClick(); settle()
-                    val lendingRow = androidx.compose.ui.test.hasText("Readers can lend books") or androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("Readers can lend books"))
-                    check(onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Off") and lendingRow)
+                    val lendingRow = hasTextL("Readers can lend books") or androidx.compose.ui.test.hasAnyDescendant(hasTextL("Readers can lend books"))
+                    sceneCheck(onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Off") and lendingRow)
                         .fetchSemanticsNodes().isNotEmpty()) { "$name: the owner can turn lending off" }
                     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name-off.png"))
                 }
@@ -2522,14 +2566,14 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             }
         }
         if (shot.key.startsWith("setup-") || shot.key in setOf("admin-setup", "finish-on-web")) {
-            fun present(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label, substring = true) or androidx.compose.ui.test.hasContentDescription(label))
+            fun present(label: String) = onAllNodes(hasTextL(label, substring = true) or hasContentDescriptionL(label))
                 .fetchSemanticsNodes().isNotEmpty()
             fun settle() { repeat(8) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(250); waitForIdle() } }
             // Every tap and every field a person fills, from an empty server to the reader (#76).
             var taps = 0
             fun press(label: String) {
-                val node = onAllNodes((androidx.compose.ui.test.hasText(label) and androidx.compose.ui.test.hasClickAction()) or
-                    (androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText(label)))).onFirst()
+                val node = onAllNodes((hasTextL(label) and androidx.compose.ui.test.hasClickAction()) or
+                    (androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyDescendant(hasTextL(label)))).onFirst()
                 runCatching { node.performScrollTo() }
                 node.performSemanticsAction(SemanticsActions.OnClick); taps++
                 settle()
@@ -2544,122 +2588,122 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             settle()
             when (shot.key) {
                 "setup-welcome" -> {
-                    check(present("Welcome to WordPerch") && present("Open your first book")) { "$name: an empty server opens on a welcome" }
+                    sceneCheck(present("Welcome to WordPerch") && present("Open your first book")) { "$name: an empty server opens on a welcome" }
                     press("Get started")
-                    check(present("Become the owner") && present("wordperch admin claim")) { "$name: the first step makes the owner, with the host's code" }
+                    sceneCheck(present("Become the owner") && present("wordperch admin claim")) { "$name: the first step makes the owner, with the host's code" }
                     shoot("owner")
                 }
                 "setup-library" -> {
-                    check(present("Connect your library") && present("Skip for now")) { "$name: Library can be skipped" }
+                    sceneCheck(present("Connect your library") && present("Skip for now")) { "$name: Library can be skipped" }
                     fill(0, "http://kavita:5000"); fill(1, "wrong-key-0001")
                     press("Verify and connect")
-                    check(present("Kavita didn't accept that Auth Key")) { "$name: a wrong key says so and what to do" }
-                    check(present("http://kavita:5000")) { "$name: the address stays after an error" }
-                    check(!present("wrong-key-0001")) { "$name: the key is never shown" }
+                    sceneCheck(present("Kavita didn't accept that Auth Key")) { "$name: a wrong key says so and what to do" }
+                    sceneCheck(present("http://kavita:5000")) { "$name: the address stays after an error" }
+                    sceneCheck(!present("wrong-key-0001")) { "$name: the key is never shown" }
                     shoot("wrong-key")
                     fill(1, "nothing-key-0001")
                     press("Verify and connect")
-                    check(present("Nothing answered at that address")) { "$name: an address with nothing there says so" }
+                    sceneCheck(present("Nothing answered at that address")) { "$name: an address with nothing there says so" }
                     shoot("unreachable")
                 }
                 "setup-preview" -> {
-                    check(present("Here's your library") && present("in Fiction and Family shelf")) { "$name: the preview names what Kavita showed" }
+                    sceneCheck(present("Here's your library") && present("in Fiction and Family shelf")) { "$name: the preview names what Kavita showed" }
                     press("Continue")
-                    check(present("Invite your household")) { "$name: Continue moves on to Invite" }
+                    sceneCheck(present("Invite your household")) { "$name: Continue moves on to Invite" }
                 }
-                "setup-preview-empty" -> check(present("Your library looks empty") && present("Check again") && present("give your account access")) {
+                "setup-preview-empty" -> sceneCheck(present("Your library looks empty") && present("Check again") && present("give your account access")) {
                     "$name: an empty library says what to try in Kavita"
                 }
                 "setup-invite" -> {
                     fill(0, "sam")
                     press("Make an invitation")
-                    check(present("Send sam this link") && present("?invite=")) { "$name: an invitation has a link, a code and a QR code" }
-                    check(onAllNodes(androidx.compose.ui.test.hasContentDescription("A code that opens sam's invitation")).fetchSemanticsNodes().isNotEmpty()) { "$name: the QR code shows" }
+                    sceneCheck(present("Send sam this link") && present("?invite=")) { "$name: an invitation has a link, a code and a QR code" }
+                    sceneCheck(onAllNodes(hasContentDescriptionL("A code that opens sam's invitation")).fetchSemanticsNodes().isNotEmpty()) { "$name: the QR code shows" }
                     shoot("made")
                 }
-                "setup-read" -> check(present("Open your first book") && present("Sign in to read")) { "$name: Read signs the owner in" }
+                "setup-read" -> sceneCheck(present("Open your first book") && present("Sign in to read")) { "$name: Read signs the owner in" }
                 "setup-ready" -> {
-                    check(present("You're nearly set up") && present("Do it now")) { "$name: a skipped step can be taken up again" }
+                    sceneCheck(present("You're nearly set up") && present("Do it now")) { "$name: a skipped step can be taken up again" }
                     press("Do it now")
-                    check(present("Invite your household")) { "$name: Do it now goes back to the skipped step" }
+                    sceneCheck(present("Invite your household")) { "$name: Do it now goes back to the skipped step" }
                 }
                 "admin-setup" -> {
-                    check(present("Finish setting up") && present("3 of 5 steps done") && present("Invite, Read")) { "$name: Admin says what's left of setup" }
+                    sceneCheck(present("Finish setting up") && present("3 of 5 steps done") && present("Invite, Read")) { "$name: Admin says what's left of setup" }
                     shoot("card")
                     press("Continue setup")
-                    check(present("Invite your household")) { "$name: the card goes back to the first step left" }
+                    sceneCheck(present("Invite your household")) { "$name: the card goes back to the first step left" }
                 }
                 "finish-on-web" -> {
-                    check(present("Finish setting up on the web") && present("https://books.example.com/reader/#/setup")) { "$name: a device sends the owner to the web setup" }
-                    check(onAllNodes(androidx.compose.ui.test.hasContentDescription("A code that opens this server's setup in a browser")).fetchSemanticsNodes().isNotEmpty()) { "$name: with a QR code" }
+                    sceneCheck(present("Finish setting up on the web") && present("https://books.example.com/reader/#/setup")) { "$name: a device sends the owner to the web setup" }
+                    sceneCheck(onAllNodes(hasContentDescriptionL("A code that opens this server's setup in a browser")).fetchSemanticsNodes().isNotEmpty()) { "$name: with a QR code" }
                 }
                 "setup-walk" -> {
                     press("Get started")
                     fill(0, "Robin"); fill(1, "A".repeat(43)); press("Become the owner")
-                    check(present("Connect your library")) { "$name: claiming leads to Library" }
+                    sceneCheck(present("Connect your library")) { "$name: claiming leads to Library" }
                     fill(0, "http://kavita:5000"); fill(1, "owner-key-0001"); press("Verify and connect")
-                    check(present("Here's your library")) { "$name: connecting leads to Preview" }
+                    sceneCheck(present("Here's your library")) { "$name: connecting leads to Preview" }
                     press("Continue")
                     fill(0, "sam"); press("Make an invitation"); press("Continue")
-                    check(present("Open your first book") && present("Start reading")) { "$name: the owner reads with the key they connected with" }
+                    sceneCheck(present("Open your first book") && present("Start reading")) { "$name: the owner reads with the key they connected with" }
                     press("Start reading")
                     // A book from the library the owner hasn't started.
                     val title = "Leviathan Wakes"
-                    val cover = onAllNodes((androidx.compose.ui.test.hasContentDescription(title, substring = true) and androidx.compose.ui.test.hasClickAction()) or
-                        (androidx.compose.ui.test.hasText(title) and androidx.compose.ui.test.hasClickAction())).onFirst()
+                    val cover = onAllNodes((hasContentDescriptionL(title, substring = true) and androidx.compose.ui.test.hasClickAction()) or
+                        (hasTextL(title) and androidx.compose.ui.test.hasClickAction())).onFirst()
                     runCatching { cover.performScrollTo() }
                     cover.performSemanticsAction(SemanticsActions.OnClick); taps++; settle()
-                    val read = listOf("Start", "Resume", "Start reading", "Continue reading").first { onAllNodes(androidx.compose.ui.test.hasText(it)).fetchSemanticsNodes().isNotEmpty() }
+                    val read = listOf("Start", "Resume", "Start reading", "Continue reading").first { onAllNodes(hasTextL(it)).fetchSemanticsNodes().isNotEmpty() }
                     press(read)
                     repeat(6) { settle() }
-                    check(model.stack.lastOrNull() is wordperch.ui.screens.Route.Reader) { "$name: the walk should end in the reader, at ${model.stack.lastOrNull()}" }
+                    sceneCheck(model.stack.lastOrNull() is wordperch.ui.screens.Route.Reader) { "$name: the walk should end in the reader, at ${model.stack.lastOrNull()}" }
                     println("setup-walk: $name took $taps taps and fields from an empty server to a book open in the reader")
-                    check(taps < 15) { "$name: $taps taps, more than 15" }
+                    sceneCheck(taps < 15) { "$name: $taps taps, more than 15" }
                     shoot("reader")
                 }
             }
         }
         if (shot.key == "home-borrowed") {
-            fun present(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label) or androidx.compose.ui.test.hasContentDescription(label))
+            fun present(label: String) = onAllNodes(hasTextL(label) or hasContentDescriptionL(label))
                 .fetchSemanticsNodes().isNotEmpty()
-            check(present("Borrowed")) { "$name: Home should show the Borrowed row" }
+            sceneCheck(present("Borrowed")) { "$name: Home should show the Borrowed row" }
             // Scrolling to the why line leaves it at the bottom; a drag up brings the row's books into view.
-            runCatching { onAllNodes(androidx.compose.ui.test.hasText("From Sam until Jan 13")).onFirst().performScrollTo() }
+            runCatching { onAllNodes(hasTextL("From Sam until Jan 13")).onFirst().performScrollTo() }
             runCatching { onRoot().performTouchInput { swipe(center, center.copy(y = center.y - height / 3f), 400) } }
             repeat(4) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(250); waitForIdle() }
-            check(present("From Sam until Jan 13")) { "$name: the Borrowed row says whose books they are and until when" }
-            check(present("Dune")) { "$name: the Borrowed row holds the lent book" }
+            sceneCheck(present("From Sam until Jan 13")) { "$name: the Borrowed row says whose books they are and until when" }
+            sceneCheck(present("Dune")) { "$name: the Borrowed row holds the lent book" }
             ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name-row.png"))
         }
         if (shot.key.startsWith("home-curated")) {
-            fun present(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label) or androidx.compose.ui.test.hasContentDescription(label))
+            fun present(label: String) = onAllNodes(hasTextL(label) or hasContentDescriptionL(label))
                 .fetchSemanticsNodes().isNotEmpty()
             fun settle() { repeat(4) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(250); waitForIdle() } }
             fun reach(label: String) {
-                check(present(label)) { "$name: Home should show $label" }
-                runCatching { onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().performScrollTo() }
+                sceneCheck(present(label)) { "$name: Home should show $label" }
+                runCatching { onAllNodes(hasTextL(label)).onFirst().performScrollTo() }
                 settle()
             }
             when (shot.key) {
                 "home-curated" -> {
                     reach("Next in your series")
-                    check(present("Leviathan Wakes") && present("Children of Ruin")) { "$name: the series row should hold its books" }
-                    check(present("What comes next in series you're reading")) { "$name: each row says why it's there" }
+                    sceneCheck(present("Leviathan Wakes") && present("Children of Ruin")) { "$name: the series row should hold its books" }
+                    sceneCheck(present("What comes next in series you're reading")) { "$name: each row says why it's there" }
                     reach("Holiday reads")
-                    check(present("Christmas is on December 25")) { "$name: the themed row says why it's there" }
+                    sceneCheck(present("Christmas is on December 25")) { "$name: the themed row says why it's there" }
                     // A leading themed row comes right after Continue reading, before the reader's other rows.
-                    fun top(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().fetchSemanticsNode().positionInRoot.y
-                    check(top("Holiday reads") < top("Next in your series")) { "$name: the leading row should come before Next in your series" }
+                    fun top(label: String) = onAllNodes(hasTextL(label)).onFirst().fetchSemanticsNode().positionInRoot.y
+                    sceneCheck(top("Holiday reads") < top("Next in your series")) { "$name: the leading row should come before Next in your series" }
                     reach("Back on your shelf")
-                    check(!present("Also reading")) { "$name: books back on the shelf leave Also reading" }
+                    sceneCheck(!present("Also reading")) { "$name: books back on the shelf leave Also reading" }
                     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name-rows.png"))
                     // On TV the row is a rail: the remote moves along it.
                     if (model.isTv) {
                         // Recently added holds the book too; the curated rail comes after it.
-                        onAllNodes(androidx.compose.ui.test.hasContentDescription("Leviathan Wakes")).let { it[it.fetchSemanticsNodes().size - 1] }
+                        onAllNodes(hasContentDescriptionL("Leviathan Wakes")).let { it[it.fetchSemanticsNodes().size - 1] }
                             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
                         settle()
-                        fun onCover(title: String) = onNode(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasContentDescription(title))
+                        fun onCover(title: String) = onNode(androidx.compose.ui.test.isFocused() and hasContentDescriptionL(title))
                             .assertExists("$name: the remote's focus should be on $title")
                         onCover("Leviathan Wakes")
                         remote(Key.DirectionRight)
@@ -2668,36 +2712,36 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 }
                 "home-curated-off" -> {
                     reach("Next in your series")
-                    check(!present("Holiday reads")) { "$name: a row turned off in Settings stays off Home" }
+                    sceneCheck(!present("Holiday reads")) { "$name: a row turned off in Settings stays off Home" }
                 }
                 "home-curated-settings" -> for (label in listOf("Next in your series", "Unread from authors you finish", "Short reads for tonight", "Back on your shelf", "Because you read", "Seasonal and themed")) {
-                    check(present(label)) { "$name: Settings should list the $label row" }
+                    sceneCheck(present(label)) { "$name: Settings should list the $label row" }
                 }
             }
         }
         // #99: the owner's Home controls: tomorrow's preview, a theme turned off, one pinned, and the layout frozen.
         if (shot.key == "admin-home") {
-            fun present(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label) or androidx.compose.ui.test.hasContentDescription(label))
+            fun present(label: String) = onAllNodes(hasTextL(label) or hasContentDescriptionL(label))
                 .fetchSemanticsNodes().isNotEmpty()
             fun settle() { repeat(6) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(250); waitForIdle() } }
             fun press(label: String) {
-                val node = onAllNodes(androidx.compose.ui.test.hasContentDescription(label)).onFirst()
+                val node = onAllNodes(hasContentDescriptionL(label)).onFirst()
                 runCatching { node.performScrollTo() }
                 node.performClick()
                 settle()
             }
             settle()
             for (label in listOf("Write row titles with your server's model", "Freeze today's layout", "Preview", "Holidays and seasons", "Your dates"))
-                check(present(label)) { "$name: the Home page should show $label" }
-            check(present("Holiday reads") && present("Leads Home")) { "$name: tomorrow's preview should show the holiday row leading" }
-            check(present("It's winter")) { "$name: tomorrow's preview should show the winter row" }
+                sceneCheck(present(label)) { "$name: the Home page should show $label" }
+            sceneCheck(present("Holiday reads") && present("Leads Home")) { "$name: tomorrow's preview should show the holiday row leading" }
+            sceneCheck(present("It's winter")) { "$name: tomorrow's preview should show the winter row" }
             press("Show For winter evenings")
-            check(!present("It's winter")) { "$name: a theme turned off should leave the preview" }
+            sceneCheck(!present("It's winter")) { "$name: a theme turned off should leave the preview" }
             press("Pin Back to school")
-            check(present("Pinned") && present("Pinned by your server's owner")) { "$name: a pinned theme should show, marked pinned" }
+            sceneCheck(present("Pinned") && present("Pinned by your server's owner")) { "$name: a pinned theme should show, marked pinned" }
             press("Freeze today's layout")
-            fun shows(part: String) = onAllNodes(androidx.compose.ui.test.hasText(part, substring = true)).fetchSemanticsNodes().isNotEmpty()
-            check(shows("· Frozen") && shows("Home keeps the themed rows of")) { "$name: freezing should keep today's rows" }
+            fun shows(part: String) = onAllNodes(hasTextL(part, substring = true)).fetchSemanticsNodes().isNotEmpty()
+            sceneCheck(shows("· Frozen") && shows("Home keeps the themed rows of")) { "$name: freezing should keep today's rows" }
             ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name-changed.png"))
         }
         // #102: a swipe from the leading edge goes back one step, the same step as Back. Fails on the code before it.
@@ -2718,42 +2762,42 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             val edge = 4f / size.width
             when (shot.key) {
                 "swipe-book" -> {
-                    check(model.route is Route.Book && model.stack.size > 1) { "$name: the scene starts on a book over Home" }
+                    sceneCheck(model.route is Route.Book && model.stack.size > 1) { "$name: the scene starts on a book over Home" }
                     // Held a quarter of the way, the book follows the finger and Home shows beneath.
                     drag(edge, 0.25f, 20, 32, hold = true)
-                    check(swiping(model)) { "$name: a drag from the leading edge should uncover the screen beneath" }
+                    sceneCheck(swiping(model)) { "$name: a drag from the leading edge should uncover the screen beneath" }
                     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name-held.png"))
                     lift()
-                    check(model.route is Route.Book) { "$name: letting go short of a third should stay on the book" }
+                    sceneCheck(model.route is Route.Book) { "$name: letting go short of a third should stay on the book" }
                     // A slow drag past a third goes back.
                     drag(edge, 0.6f, 30, 32)
-                    check(model.route == Route.Home()) { "$name: a drag past a third should go back to Home, was ${model.route}" }
+                    sceneCheck(model.route == Route.Home()) { "$name: a drag past a third should go back to Home, was ${model.route}" }
                     // A quick flick from the edge goes back from a short distance.
                     runOnUiThread { model.open(Route.Book("75", "")) }; settle()
                     drag(edge, 0.16f, 3, 16)
-                    check(model.route == Route.Home()) { "$name: a flick should go back, was ${model.route}" }
+                    sceneCheck(model.route == Route.Home()) { "$name: a flick should go back, was ${model.route}" }
                     // A drag that starts away from the edge, or runs up the screen, belongs to the page.
                     runOnUiThread { model.open(Route.Book("75", "")) }; settle()
                     drag(0.4f, 0.95f, 30, 32)
-                    check(model.route is Route.Book) { "$name: a drag from mid-screen should not go back" }
+                    sceneCheck(model.route is Route.Book) { "$name: a drag from mid-screen should not go back" }
                     drag(edge, 0.1f, 20, 32, rise = 0.3f)
-                    check(model.route is Route.Book) { "$name: an upward scroll from the edge should not go back" }
+                    sceneCheck(model.route is Route.Book) { "$name: an upward scroll from the edge should not go back" }
                 }
                 // In the reader a swipe turns the page; only the back button goes back.
                 "swipe-reader" -> {
-                    check(model.route is Route.Reader) { "$name: the scene starts in the reader" }
+                    sceneCheck(model.route is Route.Reader) { "$name: the scene starts in the reader" }
                     drag(edge, 0.7f, 30, 32)
-                    check(model.route is Route.Reader) { "$name: a swipe in the reader should never go back, was ${model.route}" }
+                    sceneCheck(model.route is Route.Reader) { "$name: a swipe in the reader should never go back, was ${model.route}" }
                 }
                 // On a phone a section page is a step of its own: the swipe returns to the list first.
                 "swipe-settings" -> {
                     if (sectionPage(model)) {
-                        check(model.settingsSection != null) { "$name: the scene starts on a section page" }
+                        sceneCheck(model.settingsSection != null) { "$name: the scene starts on a section page" }
                         drag(edge, 0.6f, 30, 32)
-                        check(model.settingsSection == null && model.route == Route.Home("settings")) { "$name: the swipe should return to the sections, was ${model.route} ${model.settingsSection}" }
+                        sceneCheck(model.settingsSection == null && model.route == Route.Home("settings")) { "$name: the swipe should return to the sections, was ${model.route} ${model.settingsSection}" }
                     }
                     drag(edge, 0.6f, 30, 32)
-                    check(model.route == Route.Home()) { "$name: from Settings the swipe goes back to Home, was ${model.route}" }
+                    sceneCheck(model.route == Route.Home()) { "$name: from Settings the swipe goes back to Home, was ${model.route}" }
                 }
             }
         }
@@ -2765,22 +2809,22 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             val inside = androidx.compose.ui.geometry.Rect(
                 insets.getLeft(Density(1f), androidx.compose.ui.unit.LayoutDirection.Ltr).toFloat(), insets.getTop(Density(1f)).toFloat(),
                 size.width - insets.getRight(Density(1f), androidx.compose.ui.unit.LayoutDirection.Ltr).toFloat(), size.height - insets.getBottom(Density(1f)).toFloat())
-            fun node(label: String) = (onAllNodes(androidx.compose.ui.test.hasContentDescription(label, substring = false)).fetchSemanticsNodes() +
-                onAllNodes(androidx.compose.ui.test.hasText(label, substring = false)).fetchSemanticsNodes()).firstOrNull()
+            fun node(label: String) = (onAllNodes(hasContentDescriptionL(label, substring = false)).fetchSemanticsNodes() +
+                onAllNodes(hasTextL(label, substring = false)).fetchSemanticsNodes()).firstOrNull()
             val page = shot.key == "reader-controls"
             val essentials = listOfNotNull(if (model.isTv) null else "Back", if (page) null else "Play", "Focus", "Listen", "Page", "More", "Display")
             for (label in essentials) {
                 val b = checkNotNull(node(label)) { "$name has no $label" }.boundsInRoot
-                check(b.width > 0 && b.left >= inside.left - 0.5f && b.top >= inside.top - 0.5f && b.right <= inside.right + 0.5f && b.bottom <= inside.bottom + 0.5f) {
+                sceneCheck(b.width > 0 && b.left >= inside.left - 0.5f && b.top >= inside.top - 0.5f && b.right <= inside.right + 0.5f && b.bottom <= inside.bottom + 0.5f) {
                     "$name: $label at $b is outside the safe area $inside"
                 }
-                if (!model.isTv && label !in setOf("Focus", "Listen", "Page")) check(b.width >= 44f * density.density - 1 && b.height >= 44f * density.density - 1) {
+                if (!model.isTv && label !in setOf("Focus", "Listen", "Page")) sceneCheck(b.width >= 44f * density.density - 1 && b.height >= 44f * density.density - 1) {
                     "$name: $label at $b is smaller than 44 × 44"
                 }
             }
-            check(node("Settings") == null) { "$name: the player's options are under More and Display, not Settings" }
+            sceneCheck(node("Settings") == null) { "$name: the player's options are under More and Display, not Settings" }
             if (!page) for (label in listOf("Search in book", "Bookmark this page", "Remove bookmark", "About ")) {
-                check(onAllNodes(androidx.compose.ui.test.hasContentDescription(label, substring = true)).fetchSemanticsNodes().none { it.boundsInRoot.overlaps(screen) }) {
+                sceneCheck(onAllNodes(hasContentDescriptionL(label, substring = true)).fetchSemanticsNodes().none { it.boundsInRoot.overlaps(screen) }) {
                     "$name still offers the hidden page's $label"
                 }
             }
@@ -2791,7 +2835,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             for ((i, a) in taps.withIndex()) for (b in taps.drop(i + 1)) {
                 val o = a.boundsInRoot.intersect(b.boundsInRoot)
                 val nested = generateSequence(a.parent) { it.parent }.any { it.id == b.id } || generateSequence(b.parent) { it.parent }.any { it.id == a.id }
-                check(nested || o.width <= 1f || o.height <= 1f) { "$name: ${label(a)} and ${label(b)} overlap at $o" }
+                sceneCheck(nested || o.width <= 1f || o.height <= 1f) { "$name: ${label(a)} and ${label(b)} overlap at $o" }
             }
         }
         // At 320 dp and 1.3× or 2× text, every text on the player bar and in its progress popover keeps to one whole
@@ -2828,7 +2872,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             onRoot().performKeyInput { pressKey(Key.DirectionDown) }
             mainClock.advanceTimeBy(600)
             waitForIdle()
-            check(onAllNodes(androidx.compose.ui.test.hasContentDescription("Display") or androidx.compose.ui.test.hasText("Display"))
+            sceneCheck(onAllNodes(hasContentDescriptionL("Display") or hasTextL("Display"))
                 .fetchSemanticsNodes().isNotEmpty()) { "$name: Down should bring the bar" }
             check(onAllNodes(androidx.compose.ui.test.hasText("%", substring = true)).fetchSemanticsNodes().none {
                 it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().any { t -> t.text.startsWith("Book ") }
@@ -2845,7 +2889,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         }
         if (shot.key in setOf("focus", "focus-paused", "listen", "reader", "reader-controls")) {
             runOnUiThread {
-                check(model.back() && model.route is wordperch.ui.screens.Route.Home) {
+                sceneCheck(model.back() && model.route is wordperch.ui.screens.Route.Home) {
                     "One Back should leave the reader, from any mode and with its bar showing. Landed on ${model.route}"
                 }
             }
@@ -3113,7 +3157,7 @@ private fun androidx.compose.ui.test.ComposeUiTest.recapSetupScene(key: String, 
 private fun androidx.compose.ui.test.ComposeUiTest.talkScene(key: String, name: String, model: AppModel, server: FakeServer) {
     val voice = checkNotNull((model.platform as FakePlatform).simulated) { "$name has no simulated voice" }
     val keys = model.isTv || key == "talk-keys"
-    val hasLabel = { label: String -> androidx.compose.ui.test.hasText(label) or androidx.compose.ui.test.hasContentDescription(label) }
+    val hasLabel = { label: String -> hasTextL(label) or hasContentDescriptionL(label) }
     // A TV frame is slow to draw, so its script runs four times faster to stay inside the test's minute.
     val pace = if (model.isTv) 4 else 1
     fun settle(millis: Long = 1_000) {
@@ -3137,33 +3181,33 @@ private fun androidx.compose.ui.test.ComposeUiTest.talkScene(key: String, name: 
         settle()
     }
     // Where the page is before Talk, to check it never moves.
-    val opening = androidx.compose.ui.test.hasText("Behind him the door opened", substring = true)
+    val opening = hasTextL("Behind him the door opened", substring = true)
     fun pageTop() = onAllNodes(opening).fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.top
     if (System.getenv("WP_TALK_TREE") != null) println(onRoot(useUnmergedTree = false).printToString(4))
     val before = pageTop()
-    check(voice.opened == 0) { "$name connected before Talk" }
+    sceneCheck(voice.opened == 0) { "$name connected before Talk" }
 
     press("Talk")
     settle(800)
-    check(voice.opened == 1 && "listen" !in voice.log && !voice.hearing && !voice.audible) { "$name: Talk must only connect: ${voice.log}" }
+    sceneCheck(voice.opened == 1 && "listen" !in voice.log && !voice.hearing && !voice.audible) { "$name: Talk must only connect: ${voice.log}" }
     val audio = if (model.isTv) "TV speakers" else "This device's speaker"
     for (label in listOf("Scope: This book only", "Account: Sample account", "Audio: $audio", "Spoken answers", "Text only", "End conversation"))
         node(label).assertIsDisplayed()
     // The status is a live region, so a screen reader announces each change.
-    val status = onAllNodes(androidx.compose.ui.test.hasText("Ready. Choose Speak to ask about this passage.")).onFirst().assertIsDisplayed()
-    check(status.fetchSemanticsNode().config.getOrNull(SemanticsProperties.LiveRegion) != null) { "$name: the status is not announced" }
+    val status = onAllNodes(hasTextL("Ready. Choose Speak to ask about this passage.")).onFirst().assertIsDisplayed()
+    sceneCheck(status.fetchSemanticsNode().config.getOrNull(SemanticsProperties.LiveRegion) != null) { "$name: the status is not announced" }
     if (keys) focused("Speak")
 
     when (key) {
         "talk-answering", "talk-still" -> {
             press("Speak")
             settle(2_000)
-            check(voice.audible) { "$name should be answering aloud: ${voice.log}" }
+            sceneCheck(voice.audible) { "$name should be answering aloud: ${voice.log}" }
             node("Answering aloud. Stop interrupts.").assertIsDisplayed()
             if (keys) focused("Stop")
             // Reduce Motion holds the activity dots still. The test clock suspends infinite animations, so
             // the scene checks the preference reaches the panel; the capture shows the still dots.
-            check(model.reduceMotion == (key == "talk-still")) { "$name: Reduce Motion is ${model.reduceMotion}" }
+            sceneCheck(model.reduceMotion == (key == "talk-still")) { "$name: Reduce Motion is ${model.reduceMotion}" }
         }
         "talk-listening" -> {
             // While the microphone is live the panel says so in words, beside the system's own indicator (#170).
@@ -3178,11 +3222,11 @@ private fun androidx.compose.ui.test.ComposeUiTest.talkScene(key: String, name: 
             press("Speak")
             settle(2_000)
             node("Connection lost. Nothing will play until you reconnect.").assertIsDisplayed()
-            check(onAllNodes(androidx.compose.ui.test.hasText("Connection lost", substring = true)).fetchSemanticsNodes()
+            sceneCheck(onAllNodes(hasTextL("Connection lost", substring = true)).fetchSemanticsNodes()
                 .any { it.config.getOrNull(SemanticsProperties.LiveRegion) == androidx.compose.ui.semantics.LiveRegionMode.Assertive })
             if (keys) focused("Reconnect")
             settle(5_000)
-            check(!voice.audible && voice.opened == 1) { "$name resumed on its own: ${voice.log}" }
+            sceneCheck(!voice.audible && voice.opened == 1) { "$name resumed on its own: ${voice.log}" }
         }
         "talk-text" -> {
             press("Text only")
@@ -3192,27 +3236,27 @@ private fun androidx.compose.ui.test.ComposeUiTest.talkScene(key: String, name: 
             settle(300)
             press("Send")
             settle(3_000)
-            check("audio" !in voice.log && !voice.audible) { "$name played audio in text only: ${voice.log}" }
+            sceneCheck("audio" !in voice.log && !voice.audible) { "$name played audio in text only: ${voice.log}" }
             node("You: Who is Mara waiting for?").assertIsDisplayed()
         }
         "talk-denied" -> {
             press("Speak")
             settle(600)
             node("Microphone access was denied. You can keep going by typing.").assertIsDisplayed()
-            check(onAllNodes(hasLabel("Speak")).fetchSemanticsNodes().isEmpty()) { "$name still offers Speak" }
+            sceneCheck(onAllNodes(hasLabel("Speak")).fetchSemanticsNodes().isEmpty()) { "$name still offers Speak" }
             onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().assertIsDisplayed()
         }
         "talk-leave" -> {
             // Leaving the book mid-answer ends the session; nothing plays on the book's page.
             press("Speak")
             settle(2_000)
-            check(voice.audible)
+            sceneCheck(voice.audible)
             runOnUiThread { model.open(wordperch.ui.screens.Route.Book("75", "Dune")) }
             settle(1_000)
-            check(voice.log.last() == "close" && !voice.audible && !voice.hearing) { "$name kept the session after leaving: ${voice.log}" }
-            check(onAllNodes(hasLabel("End conversation")).fetchSemanticsNodes().isEmpty())
+            sceneCheck(voice.log.last() == "close" && !voice.audible && !voice.hearing) { "$name kept the session after leaving: ${voice.log}" }
+            sceneCheck(onAllNodes(hasLabel("End conversation")).fetchSemanticsNodes().isEmpty())
             settle(3_000)
-            check(voice.opened == 1 && !voice.audible) { "$name reopened after leaving: ${voice.log}" }
+            sceneCheck(voice.opened == 1 && !voice.audible) { "$name reopened after leaving: ${voice.log}" }
         }
         "talk-keys", "talk-end" -> {
             press("Speak")
@@ -3222,17 +3266,17 @@ private fun androidx.compose.ui.test.ComposeUiTest.talkScene(key: String, name: 
             // Escape on a keyboard, Back on a remote; a tap on End on a touch screen.
             if (keys) { onRoot().performKeyInput { pressKey(Key.Escape) }; settle() } else press("End conversation")
             settle(600)
-            check(onAllNodes(hasLabel("End conversation")).fetchSemanticsNodes().isEmpty()) { "$name: the conversation stayed open" }
-            check(voice.log.last() == "close" && !voice.audible && !voice.hearing) { "$name: the session stayed open: ${voice.log}" }
+            sceneCheck(onAllNodes(hasLabel("End conversation")).fetchSemanticsNodes().isEmpty()) { "$name: the conversation stayed open" }
+            sceneCheck(voice.log.last() == "close" && !voice.audible && !voice.hearing) { "$name: the session stayed open: ${voice.log}" }
             node("Talk").assertIsDisplayed()
             if (keys) focused("Talk")
             settle(3_000)
-            check(voice.opened == 1 && !voice.audible) { "$name reopened after End: ${voice.log}" }
+            sceneCheck(voice.opened == 1 && !voice.audible) { "$name reopened after End: ${voice.log}" }
             // The panel is ended in place: Back now leaves the controls, as before Talk.
         }
     }
     // With the panel closed, the same paragraph sits where it was. (While open, the panel quotes it.)
-    if (key in setOf("talk-keys", "talk-end")) check(pageTop() == before) { "$name moved the page: $before -> ${pageTop()}" }
+    if (key in setOf("talk-keys", "talk-end")) sceneCheck(pageTop() == before) { "$name moved the page: $before -> ${pageTop()}" }
 }
 
 /**
@@ -3245,7 +3289,7 @@ private fun androidx.compose.ui.test.ComposeUiTest.proposalScene(key: String, na
     val notes = checkNotNull(server.proposals) { "$name has no proposal notes" }
     val proposer = checkNotNull((model.platform as FakePlatform).noteProposer) { "$name has no proposer" }
     val keys = key == "note-proposal-keys"
-    val hasLabel = { label: String -> androidx.compose.ui.test.hasText(label, substring = true) or androidx.compose.ui.test.hasContentDescription(label) }
+    val hasLabel = { label: String -> hasTextL(label, substring = true) or hasContentDescriptionL(label) }
     fun settle(millis: Long = 800) {
         var calm = 0
         var steps = 0
@@ -3284,17 +3328,17 @@ private fun androidx.compose.ui.test.ComposeUiTest.proposalScene(key: String, na
     }
     fun on(label: String) = onAllNodes(androidx.compose.ui.test.hasClickAction() and hasLabel(label)).onFirst().fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState)
     val original = notes.ids().associateWith { notes.body(it) }
-    fun untouched(why: String) = check(notes.mutations.isEmpty() && notes.ids().all { notes.body(it) == original[it] }) {
+    fun untouched(why: String) = sceneCheck(notes.mutations.isEmpty() && notes.ids().all { notes.body(it) == original[it] }) {
         "$name: $why changed notes: ${notes.mutations}"
     }
 
     press("Select notes")
     press("Why does the lamp go dark?")
     press("The keeper relights the lamp")
-    check(on("Why does the lamp go dark?") == androidx.compose.ui.state.ToggleableState.On) { "$name: first note not selected" }
+    sceneCheck(on("Why does the lamp go dark?") == androidx.compose.ui.state.ToggleableState.On) { "$name: first note not selected" }
     node("2 selected").assertIsDisplayed()
     untouched("selecting")
-    check(proposer.asked == 0) { "$name: selecting asked for a suggestion" }
+    sceneCheck(proposer.asked == 0) { "$name: selecting asked for a suggestion" }
     if (key == "note-proposal-select") return
 
     press("Suggest for 2")
@@ -3305,20 +3349,20 @@ private fun androidx.compose.ui.test.ComposeUiTest.proposalScene(key: String, na
     // Opening the review and moving around it asks for nothing.
     node("She climbed the stairs").shown()
     settle(300)
-    check(proposer.asked == 0) { "$name: opening the review asked for a suggestion" }
+    sceneCheck(proposer.asked == 0) { "$name: opening the review asked for a suggestion" }
     if (key == "note-proposal-ready") { node("Suggest changes").shown(); node("Selected").shown(); return }
 
     press("Suggest changes")
-    check(proposer.asked == 1) { "$name: Suggest changes asked ${proposer.asked} times" }
+    sceneCheck(proposer.asked == 1) { "$name: Suggest changes asked ${proposer.asked} times" }
     untouched("suggesting")
     if (key == "note-proposal-rejected") {
         node("Not shown").shown().assertIsDisplayed()
         node("WordPerch has no way to show this kind of change.").assertExists()
         node("Its answer isn’t in the notes it cites.").assertExists()
-        onAllNodes(androidx.compose.ui.test.hasText("the harbour master", substring = true)).onFirst().assertDoesNotExist()
+        onAllNodes(hasTextL("the harbour master", substring = true)).onFirst().assertDoesNotExist()
         node("Sample model read the 2 selected notes").assertExists()
         node("Its answer isn’t in the notes it cites.").shown()
-        check(proposer.asked == 1)
+        sceneCheck(proposer.asked == 1)
         return
     }
     node("Link two notes").assertExists()
@@ -3336,12 +3380,12 @@ private fun androidx.compose.ui.test.ComposeUiTest.proposalScene(key: String, na
         node("Nothing changed.").assertExists()
         node("Select notes").assertIsDisplayed()
         untouched("Reject")
-        check(proposer.asked == 1)
+        sceneCheck(proposer.asked == 1)
         return
     }
 
     press("Link two notes")
-    check(on("Link two notes") == androidx.compose.ui.state.ToggleableState.On) { "$name: Link not included" }
+    sceneCheck(on("Link two notes") == androidx.compose.ui.state.ToggleableState.On) { "$name: Link not included" }
     untouched("including a change")
     press("Apply 1 change")
     val tagged = "Why does the lamp go dark? #lamp"
@@ -3349,35 +3393,35 @@ private fun androidx.compose.ui.test.ComposeUiTest.proposalScene(key: String, na
         "note-proposal-offline" -> {
             node("Not applied yet").assertExists()
             node("Try again").assertExists()
-            check(notes.ids().all { notes.body(it) == original[it] }) { "$name: an interrupted change left a partial edit" }
+            sceneCheck(notes.ids().all { notes.body(it) == original[it] }) { "$name: an interrupted change left a partial edit" }
             node("Link two notes").shown()
         }
         "note-proposal-conflict", "note-proposal-resolved" -> {
             val newer = "Why does the lamp go dark? I think the oil ran out."
             node("This note changed after you selected it.").shown().assertIsDisplayed()
             node("Keep it as it is").shown()
-            check(notes.body("p1") == newer) { "$name: the newer words were replaced: ${notes.body("p1")}" }
+            sceneCheck(notes.body("p1") == newer) { "$name: the newer words were replaced: ${notes.body("p1")}" }
             if (key == "note-proposal-resolved") {
                 press("Add to the newer version")
-                check(notes.body("p1") == "$newer #lamp") { "$name: ${notes.body("p1")} ${notes.mutations}" }
+                sceneCheck(notes.body("p1") == "$newer #lamp") { "$name: ${notes.body("p1")} ${notes.mutations}" }
                 node("Applied").shown().assertIsDisplayed()
             }
         }
         else -> {
-            check(notes.body("p1") == tagged && notes.body("p2") == "The keeper relights the lamp. #light #lamp") {
+            sceneCheck(notes.body("p1") == tagged && notes.body("p2") == "The keeper relights the lamp. #light #lamp") {
                 "$name: ${notes.body("p1")} / ${notes.body("p2")}"
             }
-            check(notes.mutations == listOf("PATCH notes/p1", "PATCH notes/p2")) { "$name: ${notes.mutations}" }
-            check(notes.body("p3") == original["p3"] && notes.ids().size == 3) { "$name: an unchosen change was applied" }
+            sceneCheck(notes.mutations == listOf("PATCH notes/p1", "PATCH notes/p2")) { "$name: ${notes.mutations}" }
+            sceneCheck(notes.body("p3") == original["p3"] && notes.ids().size == 3) { "$name: an unchosen change was applied" }
             node("Applied").shown().assertIsDisplayed()
             if (key == "note-proposal-undone") {
                 press("Undo")
-                check(notes.ids().all { notes.body(it) == original[it] }) { "$name: Undo left ${notes.body("p1")}" }
+                sceneCheck(notes.ids().all { notes.body(it) == original[it] }) { "$name: Undo left ${notes.body("p1")}" }
                 node("Undone").shown().assertIsDisplayed()
             } else node("Undo").shown().assertIsDisplayed()
         }
     }
-    check(proposer.asked == 1) { "$name: applying asked again" }
+    sceneCheck(proposer.asked == 1) { "$name: applying asked again" }
 }
 
 /**
@@ -3394,7 +3438,7 @@ private fun androidx.compose.ui.test.ComposeUiTest.tabScene(key: String, name: S
         }
     }
     val role = androidx.compose.ui.test.SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)
-    fun tab(label: String) = onNode(role and (androidx.compose.ui.test.hasText(label) or androidx.compose.ui.test.hasContentDescription(label)))
+    fun tab(label: String) = onNode(role and (hasTextL(label) or hasContentDescriptionL(label)))
     fun tap(label: String) {
         tab(label).assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
         settle()
@@ -3420,13 +3464,13 @@ private fun androidx.compose.ui.test.ComposeUiTest.tabScene(key: String, name: S
         onRoot().performKeyInput { pressKey(Key.Enter) }
         settle()
         tab("Home").assertIsFocused()
-        check(stack() == listOf(Route.Home())) { "$name: selecting Home again should stay on Home, not ${stack()}" }
-        check(model.tabAnnouncement == "Home, top") { "$name: selecting Home again should say \"Home, top\", not ${model.tabAnnouncement}" }
-        check(offset(page()) == 0f) { "$name: Home should be at its top, not ${offset(page())}" }
+        sceneCheck(stack() == listOf(Route.Home())) { "$name: selecting Home again should stay on Home, not ${stack()}" }
+        sceneCheck(model.tabAnnouncement == "Home, top") { "$name: selecting Home again should say \"Home, top\", not ${model.tabAnnouncement}" }
+        sceneCheck(offset(page()) == 0f) { "$name: Home should be at its top, not ${offset(page())}" }
         // The featured book is still the way down from the tab bar (#120).
         onRoot().performKeyInput { pressKey(Key.DirectionDown) }
         settle()
-        check(onAllNodes(androidx.compose.ui.test.isFocused() and role).fetchSemanticsNodes().isEmpty()) { "$name: Down from the tab bar should reach the featured book" }
+        sceneCheck(onAllNodes(androidx.compose.ui.test.isFocused() and role).fetchSemanticsNodes().isEmpty()) { "$name: Down from the tab bar should reach the featured book" }
         return
     }
     if (key == "tab-top") {
@@ -3434,50 +3478,50 @@ private fun androidx.compose.ui.test.ComposeUiTest.tabScene(key: String, name: S
         val shelf = scrollers(false).firstOrNull { it.boundsInRoot.top >= 0f }
         shelf?.let { scroll(it, 240f, 0f) }
         val down = offset(page())
-        check(down > 0f) { "$name: Home should scroll for this check" }
+        sceneCheck(down > 0f) { "$name: Home should scroll for this check" }
         // A book opened from Home, then Home again: back to its root, still where it was scrolled.
         runOnUiThread { model.open(Route.Book("75", "Dune")) }
         settle()
         runOnUiThread { model.tab("home") }
         settle()
-        check(stack() == listOf(Route.Home())) { "$name: Home again from a book should return to Home's root, not ${stack()}" }
-        check(model.tabAnnouncement == "Home") { "$name: returning to the root should say \"Home\", not ${model.tabAnnouncement}" }
-        check(kotlin.math.abs(offset(page()) - down) < 2f) { "$name: Home should keep its scroll ($down) going back to its root, not ${offset(page())}" }
+        sceneCheck(stack() == listOf(Route.Home())) { "$name: Home again from a book should return to Home's root, not ${stack()}" }
+        sceneCheck(model.tabAnnouncement == "Home") { "$name: returning to the root should say \"Home\", not ${model.tabAnnouncement}" }
+        sceneCheck(kotlin.math.abs(offset(page()) - down) < 2f) { "$name: Home should keep its scroll ($down) going back to its root, not ${offset(page())}" }
         // On the root, the tab bar's Home scrolls to the top and brings the shelves back to their start.
         tap("Home")
-        check(offset(page()) == 0f) { "$name: tapping Home on Home should scroll to the top, not ${offset(page())}" }
-        check(model.tabAnnouncement == "Home, top") { "$name: tapping Home on Home should say \"Home, top\", not ${model.tabAnnouncement}" }
+        sceneCheck(offset(page()) == 0f) { "$name: tapping Home on Home should scroll to the top, not ${offset(page())}" }
+        sceneCheck(model.tabAnnouncement == "Home, top") { "$name: tapping Home on Home should say \"Home, top\", not ${model.tabAnnouncement}" }
         val shelves = scrollers(false).map { offset(it, vertical = false) }
-        check(shelves.all { it == 0f }) { "$name: Home's shelves should be back at their start, not $shelves" }
+        sceneCheck(shelves.all { it == 0f }) { "$name: Home's shelves should be back at their start, not $shelves" }
         return
     }
     // tab-place: scroll the library, open a book from it, then leave for Notes as the reader's menu does.
     scroll(page(), 0f, 500f)
     val down = offset(page())
-    check(down > 0f) { "$name: Library should scroll for this check" }
+    sceneCheck(down > 0f) { "$name: Library should scroll for this check" }
     val book = Route.Book("75", "Dune")
     runOnUiThread { model.open(book) }
     settle()
     runOnUiThread { model.tab("notebook") }
     settle()
-    check(stack() == listOf(Route.Home("notebook"))) { "$name: Notes should open at its root, not ${stack()}" }
+    sceneCheck(stack() == listOf(Route.Home("notebook"))) { "$name: Notes should open at its root, not ${stack()}" }
     // Library on the tab bar comes back to the book, and Back to the library where it was scrolled.
     tap("Library")
-    check(stack() == listOf(Route.Home("library"), book)) { "$name: Library should come back to the book left open, not ${stack()}" }
+    sceneCheck(stack() == listOf(Route.Home("library"), book)) { "$name: Library should come back to the book left open, not ${stack()}" }
     runOnUiThread { model.back() }
     settle()
-    check(stack() == listOf(Route.Home("library"))) { "$name: Back should return to the library, not ${stack()}" }
-    check(kotlin.math.abs(offset(page()) - down) < 2f) { "$name: Library should keep its scroll ($down), not ${offset(page())}" }
+    sceneCheck(stack() == listOf(Route.Home("library"))) { "$name: Back should return to the library, not ${stack()}" }
+    sceneCheck(kotlin.math.abs(offset(page()) - down) < 2f) { "$name: Library should keep its scroll ($down), not ${offset(page())}" }
     // Notes and back on the tab bar keep the scroll too; Library again on Library goes to the top.
     tap("Notes")
     tap("Library")
-    check(kotlin.math.abs(offset(page()) - down) < 2f) { "$name: Library should keep its scroll ($down) across tabs, not ${offset(page())}" }
+    sceneCheck(kotlin.math.abs(offset(page()) - down) < 2f) { "$name: Library should keep its scroll ($down) across tabs, not ${offset(page())}" }
     tap("Library")
-    check(offset(page()) == 0f) { "$name: tapping Library on Library should scroll to the top, not ${offset(page())}" }
+    sceneCheck(offset(page()) == 0f) { "$name: tapping Library on Library should scroll to the top, not ${offset(page())}" }
     // Back from another tab's root goes Home.
     runOnUiThread { model.back() }
     settle()
-    check(stack() == listOf(Route.Home())) { "$name: Back from Library should go Home, not ${stack()}" }
+    sceneCheck(stack() == listOf(Route.Home())) { "$name: Back from Library should go Home, not ${stack()}" }
 }
 
 /** Whether a back swipe is under way and uncovering the screen beneath (#102). */

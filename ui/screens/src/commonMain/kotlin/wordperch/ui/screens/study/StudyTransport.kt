@@ -14,6 +14,25 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import wordperch.ui.kit.*
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.study_ch_short
+import wordperch.ui.screens.resources.study_change_speed
+import wordperch.ui.screens.resources.study_listen_explanation
+import wordperch.ui.screens.resources.study_listen_recap
+import wordperch.ui.screens.resources.study_narration_stopped
+import wordperch.ui.screens.resources.study_next_moment
+import wordperch.ui.screens.resources.study_part_n_of_m
+import wordperch.ui.screens.resources.study_pause_explanation
+import wordperch.ui.screens.resources.study_pause_recap
+import wordperch.ui.screens.resources.study_previous_moment
+import wordperch.ui.screens.resources.study_read_passage_in_chapter
+import wordperch.ui.screens.resources.study_replay_explanation
+import wordperch.ui.screens.resources.study_replay_recap
+import wordperch.ui.screens.resources.study_resume_explanation
+import wordperch.ui.screens.resources.study_resume_recap
+import wordperch.ui.screens.resources.study_retry_explanation
+import wordperch.ui.screens.resources.study_retry_recap
+import wordperch.ui.screens.i18n.stringResource
 
 /** Playback, pace and the exact supporting passage remain within reach of each other. */
 @Composable
@@ -21,14 +40,13 @@ internal fun StudyTransport(audio: StudyNarration, count: Int, explain: Boolean,
     val c = wp.colors
     val tv = wp.isTv
     val target = if (tv) 78.dp else 48.dp
-    val story = if (explain) "explanation" else "recap"
-    val action = when (audio.state) {
-        Narration.READY -> "Listen to"
-        Narration.PLAYING -> "Pause"
-        Narration.PAUSED -> "Resume"
-        Narration.ENDED -> "Replay"
-        Narration.INTERRUPTED -> "Retry"
-    }
+    val action = stringResource(when (audio.state) {
+        Narration.READY -> if (explain) Res.string.study_listen_explanation else Res.string.study_listen_recap
+        Narration.PLAYING -> if (explain) Res.string.study_pause_explanation else Res.string.study_pause_recap
+        Narration.PAUSED -> if (explain) Res.string.study_resume_explanation else Res.string.study_resume_recap
+        Narration.ENDED -> if (explain) Res.string.study_replay_explanation else Res.string.study_replay_recap
+        Narration.INTERRUPTED -> if (explain) Res.string.study_retry_explanation else Res.string.study_retry_recap
+    })
 
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -36,20 +54,22 @@ internal fun StudyTransport(audio: StudyNarration, count: Int, explain: Boolean,
             Row(Modifier.background(c.control, CircleShape),
                 horizontalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 2.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                StudySteps(audio.cursor, count, "Previous moment", "Next moment", audio::move) {
-                    if (audio.available) StudyControl("$action $story", when (audio.state) {
+                val part = if (count > 1) stringResource(Res.string.study_part_n_of_m, audio.cursor + 1, count) else null
+                StudySteps(audio.cursor, count, stringResource(Res.string.study_previous_moment), stringResource(Res.string.study_next_moment), audio::move) {
+                    if (audio.available) StudyControl(action, when (audio.state) {
                         Narration.PLAYING -> WpIcons.pause
                         Narration.ENDED -> WpIcons.rotateCcw
                         else -> WpIcons.play
-                    }, main = true, progress = if (count > 1) "Part ${audio.cursor + 1} of $count" else null, click = audio::toggle)
+                    }, main = true, progress = part, click = audio::toggle)
                 }
             }
         }
         if (audio.available) {
             val speed = if (audio.rate == 1f) "1×" else "${audio.rate}×"
             val interaction = rememberInteraction()
+            val changeSpeed = stringResource(Res.string.study_change_speed)
             Box(Modifier.sizeIn(minWidth = target, minHeight = target)
-                .semantics { contentDescription = "Change narration speed"; stateDescription = speed }
+                .semantics { contentDescription = changeSpeed; stateDescription = speed }
                 .wpTap(interaction, audio::cycleRate)
                 .background(if (interaction.focused) c.primary else c.control, CircleShape)
                 .padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
@@ -57,12 +77,13 @@ internal fun StudyTransport(audio: StudyNarration, count: Int, explain: Boolean,
                     weight = FontWeight.SemiBold)
             }
         }
-        WpButton("Ch. $chapter", read, Modifier.heightIn(min = target)
-            .semantics { contentDescription = "Read passage in chapter $chapter" },
+        val described = stringResource(Res.string.study_read_passage_in_chapter, chapter)
+        WpButton(stringResource(Res.string.study_ch_short, chapter), read, Modifier.heightIn(min = target)
+            .semantics { contentDescription = described },
             icon = WpIcons.bookOpen, kind = ButtonKind.SECONDARY, compact = true)
     }
     if (audio.state == Narration.INTERRUPTED) {
-        WpText("Narration stopped. Check your installed voice and press Play to retry.",
+        WpText(stringResource(Res.string.study_narration_stopped),
             if (tv) 24f else 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.35f)
     }
 }

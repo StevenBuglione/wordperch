@@ -4,6 +4,10 @@ import wordperch.study.ModelReceipt
 import wordperch.study.PreparedStudy
 import wordperch.study.StudyCost
 import wordperch.ui.screens.settings.comparisonLink
+import kotlinx.coroutines.test.runTest
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -11,6 +15,9 @@ import kotlin.test.assertTrue
 
 /** #67: a comparison names its account and what the reader pays before anything is sent, in their terms. */
 class ComparisonCostTest {
+    /** These words are read outside composition, from the strings loaded for the language shown (#139). */
+    @BeforeTest fun english() = runTest { Words.load(UiLocale("en")) }
+
     private val paid = PreparedStudy("op", "ticket", 0, "explain", "OpenRouter", "Muse", "openrouter", "personal-credits",
         modelId = "account:openrouter", cost = StudyCost("USD", estimate = 2_000, ceiling = 20_000), confirmation = "token")
 

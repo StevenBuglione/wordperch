@@ -24,6 +24,31 @@ import wordperch.ui.kit.LocalFocusVisible
 import wordperch.ui.kit.rememberKitFontsLoaded
 import wordperch.ui.screens.setup.adminPageTitle
 import wordperch.ui.screens.setup.adminPages
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.web_title
+import wordperch.ui.screens.resources.web_title_admin
+import wordperch.ui.screens.resources.web_title_ask
+import wordperch.ui.screens.resources.web_title_authors
+import wordperch.ui.screens.resources.web_title_book
+import wordperch.ui.screens.resources.web_title_chapter
+import wordperch.ui.screens.resources.web_title_export
+import wordperch.ui.screens.resources.web_title_finish_note
+import wordperch.ui.screens.resources.web_title_finish_setup
+import wordperch.ui.screens.resources.web_title_finished
+import wordperch.ui.screens.resources.web_title_note_history
+import wordperch.ui.screens.resources.web_title_notebook
+import wordperch.ui.screens.resources.web_title_place_notes
+import wordperch.ui.screens.resources.web_title_reading
+import wordperch.ui.screens.resources.web_title_reading_list
+import wordperch.ui.screens.resources.web_title_remote
+import wordperch.ui.screens.resources.web_title_series
+import wordperch.ui.screens.resources.web_title_setup
+import wordperch.ui.screens.resources.web_title_sign_in
+import wordperch.ui.screens.resources.web_title_suggest
+import wordperch.ui.screens.resources.web_title_suggestions
+import wordperch.ui.screens.resources.web_title_up_next
+import wordperch.ui.screens.resources.web_title_chats
+import wordperch.ui.screens.i18n.tr
 
 /**
  * The browser's address bar and Back button for the app's screen stack.
@@ -160,7 +185,7 @@ class WebRouter(private val model: AppModel, private val server: String) {
                 (section?.takeIf { route.tab == "settings" }?.let { "/" + enc(it.lowercase().replace(' ', '-')) } ?: "")
             is Route.Book -> "#/book/${enc(route.id)}"
             is Route.Reader -> "#/reader/${enc(route.id)}"
-            is Route.Shelf -> "#/shelf/${route.kind}/${enc(route.id.ifEmpty { "0" })}" + if (route.name.isNotEmpty()) "/${enc(route.name)}" else ""
+            is Route.Shelf -> "#/shelf/${route.kind}/${enc(route.id.ifEmpty { "0" })}" + if (route.name.isNotEmpty()) "/${enc(route.name)}" else "" // i18n-ignore: web address
             is Route.Ask -> "#/ask" + (route.bookId?.let { "/${enc(it)}" } ?: "")
             is Route.Chat -> "#/chats" + (route.thread?.let { "/${enc(it)}" } ?: "")
             is Route.Finished -> "#/finished/${enc(route.id)}"
@@ -171,7 +196,7 @@ class WebRouter(private val model: AppModel, private val server: String) {
             is Route.FinishNote -> "#/finish-note/${enc(route.draftId)}"
             Route.NoteSuggestions -> "#/note-suggestions"
             is Route.Export -> "#/export"
-            is Route.Debrief -> "#/debrief/${enc(route.bookId)}/${route.chapter}"
+            is Route.Debrief -> "#/debrief/${enc(route.bookId)}/${route.chapter}" // i18n-ignore: web address
             is Route.NoteHistory -> "#/note-history/${enc(route.noteId)}"
             // The selection lives only in memory, so a reload returns to Notes.
             is Route.NoteProposal -> "#/notebook"
@@ -180,30 +205,32 @@ class WebRouter(private val model: AppModel, private val server: String) {
 
         fun titleFor(route: Route): String {
             val name = when (route) {
-                Route.Connect, Route.SignIn, Route.Pair -> "Sign in"
+                Route.Connect, Route.SignIn, Route.Pair -> tr(Res.string.web_title_sign_in)
                 is Route.Home -> when (route.tab) {
                     "home" -> null
-                    else -> route.tab.replaceFirstChar { it.uppercase() }
+                    "notebook" -> tr(Res.string.web_title_notebook)
+                    else -> tabLabel(route.tab) ?: route.tab.replaceFirstChar { it.uppercase() }
                 }
-                is Route.Book -> route.title.ifEmpty { "Book" }
-                is Route.Reader -> route.title.ifEmpty { "Reading" }
-                is Route.Shelf -> route.name.ifEmpty { when { route.kind.startsWith("series") -> "Series"; route.kind == "upnext" -> "Up next"; route.kind == "list" -> "Reading list"; else -> "Authors" } }
-                is Route.Ask -> "Ask"
-                is Route.Chat -> "Chats"
-                is Route.Finished -> "Finished"
-                Route.Setup -> "Set up your server"
-                is Route.FinishOnWeb -> "Finish setting up"
-                is Route.Admin -> "${adminPageTitle(route.page)} · Server admin"
-                is Route.Remote -> "TV remote"
-                is Route.FinishNote -> "Finish your note"
-                Route.NoteSuggestions -> "Suggested changes"
-                is Route.Export -> "Export"
-                is Route.Debrief -> "Chapter ${route.chapter}"
-                is Route.NoteHistory -> "Note history"
-                is Route.NoteProposal -> "Suggest changes"
-                is Route.PlaceNotes -> "Place your notes"
+                is Route.Book -> route.title.ifEmpty { tr(Res.string.web_title_book) }
+                is Route.Reader -> route.title.ifEmpty { tr(Res.string.web_title_reading) }
+                is Route.Shelf -> route.name.ifEmpty { tr(when { route.kind.startsWith("series") -> Res.string.web_title_series; route.kind == "upnext" -> Res.string.web_title_up_next
+                    route.kind == "list" -> Res.string.web_title_reading_list; else -> Res.string.web_title_authors }) }
+                is Route.Ask -> tr(Res.string.web_title_ask)
+                is Route.Chat -> tr(Res.string.web_title_chats)
+                is Route.Finished -> tr(Res.string.web_title_finished)
+                Route.Setup -> tr(Res.string.web_title_setup)
+                is Route.FinishOnWeb -> tr(Res.string.web_title_finish_setup)
+                is Route.Admin -> tr(Res.string.web_title_admin, adminPageTitle(route.page))
+                is Route.Remote -> tr(Res.string.web_title_remote)
+                is Route.FinishNote -> tr(Res.string.web_title_finish_note)
+                Route.NoteSuggestions -> tr(Res.string.web_title_suggestions)
+                is Route.Export -> tr(Res.string.web_title_export)
+                is Route.Debrief -> tr(Res.string.web_title_chapter, route.chapter)
+                is Route.NoteHistory -> tr(Res.string.web_title_note_history)
+                is Route.NoteProposal -> tr(Res.string.web_title_suggest)
+                is Route.PlaceNotes -> tr(Res.string.web_title_place_notes)
             }
-            return if (name == null) "WordPerch" else "$name · WordPerch"
+            return if (name == null) "WordPerch" else tr(Res.string.web_title, name)
         }
 
         private val tabs = setOf("home", "library", "series", "authors", "search", "notebook", "settings", "inbox", "chats")
@@ -226,14 +253,14 @@ class WebRouter(private val model: AppModel, private val server: String) {
                 }
                 "book" -> parts.getOrNull(1)?.let { "book:$it" }
                 // "#/admin/readers" opens the server's admin at that page; "#/setup" its first-run setup.
-                "admin" -> "admin:${parts.getOrElse(1) { "" }.takeIf { it in adminPages }.orEmpty()}"
+                "admin" -> "admin:${parts.getOrElse(1) { "" }.takeIf { it in adminPages }.orEmpty()}" // i18n-ignore: tour spec
                 "setup" -> "setup"
                 "finished" -> parts.getOrNull(1)?.let { "finished:$it" }
                 "remote" -> parts.getOrNull(1)?.let { "remote:$it" }
                 "finish-note" -> parts.getOrNull(1)?.let { "finish-note:$it" }
                 "note-suggestions" -> "note-suggestions"
                 "export" -> "export"
-                "debrief" -> if (parts.size >= 3) "debrief:${parts[1]}:${parts[2]}" else null
+                "debrief" -> if (parts.size >= 3) "debrief:${parts[1]}:${parts[2]}" else null // i18n-ignore: tour spec
                 "note-history" -> parts.getOrNull(1)?.let { "note-history:$it" }
                 "place-notes" -> parts.getOrNull(1)?.let { "place-notes:$it" }
                 "reader", "read" -> parts.getOrNull(1)?.let { id -> "reader:$id" + (parts.getOrNull(2)?.let { ":$it" } ?: "") }
@@ -241,9 +268,9 @@ class WebRouter(private val model: AppModel, private val server: String) {
                     val kind = parts.getOrNull(1)?.takeIf { it in setOf("series", "author", "list", "upnext") }
                     // A library's ID is any text, another library's holds a slash: it stays encoded inside the spec.
                     val id = parts.getOrNull(2)?.takeIf { it.isNotEmpty() }
-                    if (kind != null && id != null) "shelf:$kind:${enc(id)}:${parts.getOrElse(3) { "" }}" else null
+                    if (kind != null && id != null) "shelf:$kind:${enc(id)}:${parts.getOrElse(3) { "" }}" else null // i18n-ignore: tour spec
                 }
-                "ask" -> "ask:${parts.getOrElse(1) { "" }}:${parts.drop(2).joinToString(":")}"
+                "ask" -> "ask:${parts.getOrElse(1) { "" }}:${parts.drop(2).joinToString(":")}" // i18n-ignore: tour spec
                 else -> null
             }
         }
@@ -312,7 +339,7 @@ fun startWordPerchWeb(mount: (@Composable () -> Unit) -> Unit) {
 private fun currentHash(): String = js("location.hash")
 private fun queryTour(): String? = js("new URLSearchParams(location.search).get('tour')")
 private fun onPopState(block: (Int) -> Unit): Unit = js(
-    "window.addEventListener('popstate', (e) => block(e.state && typeof e.state.wpDepth === 'number' ? e.state.wpDepth : -1))",
+    "window.addEventListener('popstate', (e) => block(e.state && typeof e.state.wpDepth === 'number' ? e.state.wpDepth : -1))", // i18n-ignore: JavaScript
 )
 private fun pushState(depth: Int, url: String): Unit = js("history.pushState({wpDepth: depth}, '', url)")
 private fun replaceState(depth: Int, url: String): Unit = js("history.replaceState({wpDepth: depth}, '', url)")
@@ -411,11 +438,11 @@ private fun signInResultFromUrl(): String? = js("""(() => {
 })()""")
 
 private fun onFindKey(find: () -> Boolean): Unit = js(
-    "window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'f' || e.key === 'F') && find()) e.preventDefault(); }, true)",
+    "window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'f' || e.key === 'F') && find()) e.preventDefault(); }, true)", // i18n-ignore: JavaScript
 )
 
 private fun onUnhandledEscape(back: () -> Unit): Unit = js(
-    "window.addEventListener('keyup', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) back(); })",
+    "window.addEventListener('keyup', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) back(); })", // i18n-ignore: JavaScript
 )
 
 /** Tells [kind] whether the reader last used the keyboard (true) or a mouse, pen or finger (false). */
@@ -429,5 +456,5 @@ private fun onInputKind(kind: (Boolean) -> Unit): Unit = js(
 private var tabWithoutFocus: (() -> Unit)? = null
 
 private fun onTab(block: () -> Unit): Unit = js(
-    "window.addEventListener('keydown', (e) => { if (e.key === 'Tab') block(); }, true)",
+    "window.addEventListener('keydown', (e) => { if (e.key === 'Tab') block(); }, true)", // i18n-ignore: JavaScript
 )

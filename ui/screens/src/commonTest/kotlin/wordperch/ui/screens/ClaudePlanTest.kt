@@ -1,5 +1,9 @@
 package wordperch.ui.screens
 
+import kotlinx.coroutines.test.runTest
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -12,6 +16,9 @@ import wordperch.ui.screens.setup.claudeReaderQuestions
 
 /** The words of each reader's own Claude plan (#155): its page, the phone's check after a QR code, and the owner's switch. */
 class ClaudePlanTest {
+    /** These words are read outside composition, from the strings loaded for the language shown (#139). */
+    @BeforeTest fun english() = runTest { Words.load(UiLocale("en")) }
+
     private fun claude(state: String) = AiConnection("claude", "Claude", "claude.ai", state, "paste_code")
 
     @Test fun thePageNamesOnlyTheKindOfAccount() {
@@ -38,7 +45,8 @@ class ClaudePlanTest {
         assertEquals("Your server’s owner turned this provider off.", aiProblem("ai_provider_not_found"))
     }
 
-    @Test fun theOwnerSeesEveryOpenQuestionBeforeTurningItOn() {
+    @Test fun theOwnerSeesEveryOpenQuestionBeforeTurningItOn() = runTest {
+        Words.load(UiLocale("en"))
         assertEquals(5, claudeReaderQuestions.size)
         assertTrue(claudeReaderQuestions.first().startsWith("Anthropic’s terms."))
         // WordPerch's own feature is never called by Anthropic's product name.
@@ -48,6 +56,9 @@ class ClaudePlanTest {
 
 /** What a running request names (#155): the reader's own plan, or the server's own model as before. */
 class StudyRouteTest {
+    /** These words are read outside composition, from the strings loaded for the language shown (#139). */
+    @BeforeTest fun english() = runTest { Words.load(UiLocale("en")) }
+
     private fun plan(recipient: String, destination: String, billing: String, model: String? = null, task: String = "explain") =
         wordperch.study.PreparedStudy("op", "prep", 0, task, recipient, model, destination, billing)
 

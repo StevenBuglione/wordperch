@@ -56,6 +56,27 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import wordperch.client.Checkpoint
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.LocalUiLocale
+import wordperch.ui.screens.i18n.number
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_cancel
+import wordperch.ui.screens.resources.reader_bookmark_page
+import wordperch.ui.screens.resources.reader_bookmark_remove_failed_reason
+import wordperch.ui.screens.resources.reader_bookmark_removed_notice
+import wordperch.ui.screens.resources.reader_original_bookmark_save_failed
+import wordperch.ui.screens.resources.reader_original_bookmarked_page
+import wordperch.ui.screens.resources.reader_bookmarks
+import wordperch.ui.screens.resources.reader_display
+import wordperch.ui.screens.resources.reader_original_highlight
+import wordperch.ui.screens.resources.reader_original_highlight_failed
+import wordperch.ui.screens.resources.reader_original_highlighted
+import wordperch.ui.screens.resources.reader_original_no_bookmarks
+import wordperch.ui.screens.resources.reader_original_page
+import wordperch.ui.screens.resources.reader_original_page_of
+import wordperch.ui.screens.resources.reader_remove_bookmark
+import wordperch.ui.screens.resources.reader_original_scan_no_highlights
 import wordperch.client.PdfLayout
 import wordperch.client.ReaderBookmarkInput
 import wordperch.client.ReaderNoteInput
@@ -133,7 +154,8 @@ internal fun PdfPageImage(images: PageImages, page: Int, count: Int, width: Int,
     over: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {}) {
     var shown by remember(page) { mutableStateOf(images.peek(page)) }
     LaunchedEffect(page, width) { images.get(page, width)?.let { shown = it } }
-    Box(modifier.aspectRatio(aspect).background(Color.White).semantics { contentDescription = "Page $page of $count" }) {
+    val described = stringResource(Res.string.reader_original_page_of, number(page), number(count))
+    Box(modifier.aspectRatio(aspect).background(Color.White).semantics { contentDescription = described }) {
         shown?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
         over()
     }
@@ -189,6 +211,7 @@ internal fun OriginalPages(
     var layoutShown: PdfLayout? by remember { mutableStateOf(null) }
     val safe = LocalSafeInsets.current ?: WindowInsets.safeDrawing
     val phone = wp.isPhone
+    val locale = LocalUiLocale.current
     Box(Modifier.fillMaxSize().background(wp.colors.canvas).windowInsetsPadding(safe)) {
         when (val st = loaded.state) {
             Load.Loading -> androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
@@ -204,7 +227,7 @@ internal fun OriginalPages(
                 val pages = rememberLazyListState(pageOf(layout, checkpoint?.href, checkpoint?.offset ?: 0))
                 LaunchedEffect(pages, layout) { list = pages; layoutShown = layout }
                 PageList(client, edition, layout, pages, marks, choice, { choice = it },
-                    onScan = { model.notice = "Highlights need text. This PDF is a scan." })
+                    onScan = { model.notice = tr(Res.string.reader_original_scan_no_highlights) })
                 SavePlace(model, client, edition, layout, pages, checkpoint)
                 val index = pages.firstVisibleItemIndex
                 val words = marks.words[index]
@@ -213,8 +236,8 @@ internal fun OriginalPages(
                     if (here.isNotEmpty()) {
                         for (m in here) runCatching { client.deleteBookmark(m.id) }
                             .onSuccess { marks.bookmarks.remove(m) }
-                            .onFailure { e -> model.notice = "Couldn't remove the bookmark. ${failure(e).message}"; return@launch }
-                        model.notice = "Bookmark removed."
+                            .onFailure { e -> model.notice = tr(Res.string.reader_bookmark_remove_failed_reason, failure(e).message); return@launch }
+                        model.notice = tr(Res.string.reader_bookmark_removed_notice)
                         return@launch
                     }
                     // How far down the page the top of the screen is, so a bookmark marks the line being read.
@@ -222,13 +245,13 @@ internal fun OriginalPages(
                     val depth = item?.let { pages.firstVisibleItemScrollOffset.toFloat() / it.size.coerceAtLeast(1) } ?: 0f
                     val (place, excerpt) = bookmarkHere(layout, index, marks.wordsOf(index), depth)
                     runCatching { client.addBookmark(bookId, ReaderBookmarkInput(place.first, place.second, excerpt)) }
-                        .onSuccess { m -> if (marks.bookmarks.none { it.id == m.id }) marks.bookmarks.add(m); model.notice = "Bookmarked page ${index + 1}." }
-                        .onFailure { e -> model.notice = "Couldn't save the bookmark. ${failure(e).message}" }
+                        .onSuccess { m -> if (marks.bookmarks.none { it.id == m.id }) marks.bookmarks.add(m); model.notice = tr(Res.string.reader_original_bookmarked_page, locale.number(index + 1)) }
+                        .onFailure { e -> model.notice = tr(Res.string.reader_original_bookmark_save_failed, failure(e).message) }
                 }
                 Box(Modifier.align(Alignment.TopCenter)) {
-                    ReaderTopBar(model, title, "Page ${index + 1} of ${layout.pages.size}", panel = false, onType = { panel = if (panel == "display") null else "display" }, extra = {
-                        Tool(WpIcons.list, "Bookmarks", { panel = if (panel == "bookmarks") null else "bookmarks" })
-                        Tool(WpIcons.bookmark, if (here.isNotEmpty()) "Remove bookmark" else "Bookmark this page", { toggleMark() }, on = here.isNotEmpty())
+                    ReaderTopBar(model, title, stringResource(Res.string.reader_original_page_of, number(index + 1), number(layout.pages.size)), panel = false, onType = { panel = if (panel == "display") null else "display" }, extra = {
+                        Tool(WpIcons.list, stringResource(Res.string.reader_bookmarks), { panel = if (panel == "bookmarks") null else "bookmarks" })
+                        Tool(WpIcons.bookmark, stringResource(if (here.isNotEmpty()) Res.string.reader_remove_bookmark else Res.string.reader_bookmark_page), { toggleMark() }, on = here.isNotEmpty())
                     })
                 }
                 choice?.let { c -> marks.words[c.page]?.words?.takeIf { c.from in it.indices && c.to in it.indices }?.let { list ->
@@ -238,23 +261,23 @@ internal fun OriginalPages(
                         choice = null
                         scope.launch {
                             runCatching { client.addNote(bookId, ReaderNoteInput(words.href, chosen.start, chosen.end, chosen.quote, id = operationUuid())) }
-                                .onSuccess { marks.notes.add(it); model.notice = "Highlighted." }
-                                .onFailure { e -> model.notice = "Couldn't save your highlight. ${failure(e).message}" }
+                                .onSuccess { marks.notes.add(it); model.notice = tr(Res.string.reader_original_highlighted) }
+                                .onFailure { e -> model.notice = tr(Res.string.reader_original_highlight_failed, failure(e).message) }
                         }
                     }
                 } }
             }
         }
         if (!phone && panel != null) Box(Modifier.align(Alignment.TopEnd).padding(top = 56.dp, end = 24.dp)) {
-            WpSheet(if (panel == "display") "Display" else "Bookmarks", Modifier.width(400.dp).heightIn(max = 680.dp), onDismiss = { panel = null }) {
+            WpSheet(stringResource(if (panel == "display") Res.string.reader_display else Res.string.reader_bookmarks), Modifier.width(400.dp).heightIn(max = 680.dp), onDismiss = { panel = null }) {
                 if (panel == "display") DisplayOptions(look, model.platform, pdf = canShowText, pages = true)
                 else BookmarkList(marks, layoutShown) { page -> panel = null; scope.launch { list?.scrollToItem(page) } }
             }
         }
     }
     if (phone) {
-        PageDrawer("Display", panel == "display", { panel = null }) { DisplayOptions(look, model.platform, pdf = canShowText, pages = true) }
-        PageDrawer("Bookmarks", panel == "bookmarks", { panel = null }) {
+        PageDrawer(stringResource(Res.string.reader_display), panel == "display", { panel = null }) { DisplayOptions(look, model.platform, pdf = canShowText, pages = true) }
+        PageDrawer(stringResource(Res.string.reader_bookmarks), panel == "bookmarks", { panel = null }) {
             BookmarkList(marks, layoutShown) { page -> panel = null; scope.launch { list?.scrollToItem(page) } }
         }
     }
@@ -269,7 +292,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.BookmarkList(marks: 
         if (layout.text) pageOf(layout, m.href, m.offset) else layout.pages.indexOfFirst { it.href == m.href }.coerceAtLeast(0)
     val sorted = marks.bookmarks.sortedWith(compareBy({ pageOfMark(it) }, { it.offset }))
     if (sorted.isEmpty()) {
-        WpText("No bookmarks yet. Bookmark a page with the ribbon at the top.", 15f, c.text2, Modifier.padding(vertical = 8.dp), lineHeight = 1.4f)
+        WpText(stringResource(Res.string.reader_original_no_bookmarks), 15f, c.text2, Modifier.padding(vertical = 8.dp), lineHeight = 1.4f)
         return
     }
     androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -277,8 +300,8 @@ internal fun androidx.compose.foundation.layout.ColumnScope.BookmarkList(marks: 
             val page = pageOfMark(m)
             val tap = rememberInteraction()
             androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().wpTap(tap, { onPage(page) }).padding(vertical = 10.dp)) {
-                WpText("Page ${page + 1}", 13f, c.text3, weight = FontWeight.SemiBold)
-                if (m.excerpt != "Page ${page + 1}") WpText(m.excerpt, 15f, c.text1, maxLines = 2)
+                WpText(stringResource(Res.string.reader_original_page, number(page + 1)), 13f, c.text3, weight = FontWeight.SemiBold)
+                if (m.excerpt != "Page ${page + 1}") WpText(m.excerpt, 15f, c.text1, maxLines = 2) // i18n-ignore: a scan's saved bookmark excerpt, from bookmarkHere
             }
         }
     }
@@ -296,8 +319,8 @@ private fun ChoiceBar(quote: String, modifier: Modifier, onCancel: () -> Unit, o
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         WpText("\u201C$quote\u201D", 14f, c.text2, Modifier.weight(1f), maxLines = 2)
-        WpButton("Cancel", onCancel, kind = ButtonKind.DIMMED, compact = true)
-        WpButton("Highlight", onHighlight, icon = WpIcons.highlighter, compact = true)
+        WpButton(stringResource(Res.string.common_cancel), onCancel, kind = ButtonKind.DIMMED, compact = true)
+        WpButton(stringResource(Res.string.reader_original_highlight), onHighlight, icon = WpIcons.highlighter, compact = true)
     }
 }
 

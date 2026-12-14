@@ -34,6 +34,10 @@ class ReaderAccountTest {
             val defaults = ReaderAccountStore.preferences(db, "alice").values
             assertEquals("inbox", defaults["notify.newBooks"])
             assertEquals("90", defaults["ask.keepDays"])
+            assertEquals("device", defaults["ui.language"])
+            assertEquals("es", ReaderAccountStore.change(db, "alice", mapOf("ui.language" to "es"), 100).values["ui.language"])
+            assertFailsWith<ReaderFailure> { ReaderAccountStore.change(db, "alice", mapOf("ui.language" to "xx"), 100) }
+            ReaderAccountStore.change(db, "alice", mapOf("ui.language" to "device"), 100)
             assertEquals(ReaderAccountStore.defaults.keys, defaults.keys)
 
             val changed = ReaderAccountStore.change(db, "alice", mapOf("ask.keepDays" to "30", "notify.newBooks" to "off"), 100).values

@@ -5,6 +5,8 @@ import kotlinx.coroutines.test.runTest
 import wordperch.client.InboxItem
 import wordperch.client.KeyValueStore
 import wordperch.ui.tokens.Device
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -181,6 +183,7 @@ class DeviceAlertsTest {
     }
 
     @Test fun theReadingReminderSkipsDaysAlreadyReadAndNamesTheBook() = runTest {
+        Words.load(UiLocale("en"))
         // A device at UTC-5. 14:00 there is 19:00 UTC.
         val p = TestPlatform(offset = -300)
         val a = DeviceAlerts(p)
@@ -211,7 +214,8 @@ class DeviceAlertsTest {
         assertTrue(p.reminders.isEmpty())
     }
 
-    @Test fun savedBooksListAndForget() {
+    @Test fun savedBooksListAndForget() = runTest {
+        Words.load(UiLocale("en"))
         val p = TestPlatform()
         val saved = SavedBooks(p.store, StoreFiles(p.store))
         assertFalse(saved.has("b")); assertEquals(0L, saved.bytes)

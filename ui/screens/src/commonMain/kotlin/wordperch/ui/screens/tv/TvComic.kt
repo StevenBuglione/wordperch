@@ -1,6 +1,6 @@
 package wordperch.ui.screens.tv
 
-import wordperch.reader.SeriesVolumes
+import wordperch.ui.screens.reader.issuesSkipped
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +69,18 @@ import wordperch.ui.screens.reader.pageWidth
 import wordperch.ui.screens.reader.turnFor
 import wordperch.ui.screens.reader.viewOf
 import wordperch.ui.screens.rememberLoad
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.tv_comic_end
+import wordperch.ui.screens.resources.tv_comic_last
+import wordperch.ui.screens.resources.tv_comic_next
+import wordperch.ui.screens.resources.tv_comic_select_to_read
+import wordperch.ui.screens.resources.tv_hint_zoom
+import wordperch.ui.screens.resources.tv_hint_zoomed
+import wordperch.ui.screens.resources.tv_where_end_of_issue
+import wordperch.ui.screens.resources.tv_where_page
+import wordperch.ui.screens.resources.tv_where_pages
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.number
 
 /**
  * A comic on the TV (#125): two pages side by side after the cover, unless Display says one, and a wide page alone.
@@ -97,7 +109,7 @@ private fun TvComicPages(model: AppModel, client: WordPerchClient, bookId: Strin
     var next by remember(bookId) { mutableStateOf<ShelfBook?>(null) }
     var skipped by remember(bookId) { mutableStateOf<String?>(null) }
     LaunchedEffect(bookId) {
-        runCatching { client.nextIssue(bookId, display = true) }.getOrNull()?.let { next = it.book; skipped = SeriesVolumes.skippedText(it.skipped, "Issue") }
+        runCatching { client.nextIssue(bookId, display = true) }.getOrNull()?.let { next = it.book; skipped = issuesSkipped(it.skipped) }
     }
     // A TV has no scroll: one page or two.
     val two = prefs.layout(wide = true) != "single"
@@ -180,9 +192,13 @@ private fun TvComicPages(model: AppModel, client: WordPerchClient, bookId: Strin
             }.focusable(!display),
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = wp.sizes.spaceMarginX.dp, vertical = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-                val where = if (atEnd) "end of issue" else views[view].let { v -> (if (v.size == 2) "pages ${v[0] + 1}–${v[1] + 1}" else "page ${v[0] + 1}") + " of ${layout.pages.size}" }
-                WpText("${open.title}, $where", wp.sizes.typeSmallSize, c.text3, Modifier.weight(1f), maxLines = 1)
-                if (!display && !atEnd) WpText(if (zoom > 1f) "Arrows to move · Back for the whole page" else "Select to zoom · Down for Display",
+                val total = number(layout.pages.size)
+                val where = if (atEnd) stringResource(Res.string.tv_where_end_of_issue, open.title) else views[view].let { v ->
+                    if (v.size == 2) stringResource(Res.string.tv_where_pages, open.title, number(v[0] + 1), number(v[1] + 1), total)
+                    else stringResource(Res.string.tv_where_page, open.title, number(v[0] + 1), total)
+                }
+                WpText(where, wp.sizes.typeSmallSize, c.text3, Modifier.weight(1f), maxLines = 1)
+                if (!display && !atEnd) WpText(stringResource(if (zoom > 1f) Res.string.tv_hint_zoomed else Res.string.tv_hint_zoom),
                     wp.sizes.typeFootnoteSize, c.text4, maxLines = 1)
             }
             Box(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.TopCenter) {
@@ -222,19 +238,19 @@ private fun TvComicEnd(title: String, next: ShelfBook?, skipped: String? = null)
     val c = wp.colors
     Box(Modifier.fillMaxSize().padding(bottom = 120.dp), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 760.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            WpText("End of issue", 22f, c.text3, weight = FontWeight.SemiBold)
+            WpText(stringResource(Res.string.tv_comic_end), 22f, c.text3, weight = FontWeight.SemiBold)
             WpText(title, 40f, c.text1, weight = FontWeight.SemiBold, maxLines = 2)
             Spacer(Modifier.height(24.dp))
             if (next != null) {
                 Column(Modifier.fillMaxWidth().background(c.primary, RoundedCornerShape(wp.sizes.radiusSheet.dp)).padding(28.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WpText("Next issue", 20f, c.textOnPrimary.copy(alpha = 0.8f), weight = FontWeight.SemiBold)
+                    WpText(stringResource(Res.string.tv_comic_next), 20f, c.textOnPrimary.copy(alpha = 0.8f), weight = FontWeight.SemiBold)
                     WpText(next.title, 32f, c.textOnPrimary, weight = FontWeight.SemiBold, maxLines = 2)
                     skipped?.let { WpText(it, 22f, c.textOnPrimary.copy(alpha = 0.8f), maxLines = 2) }
-                    WpText("Select to read it", 20f, c.textOnPrimary.copy(alpha = 0.8f))
+                    WpText(stringResource(Res.string.tv_comic_select_to_read), 20f, c.textOnPrimary.copy(alpha = 0.8f))
                 }
             } else {
-                WpText("That's the last issue in your library for now. Select to go back.", 24f, c.text2, lineHeight = 1.4f)
+                WpText(stringResource(Res.string.tv_comic_last), 24f, c.text2, lineHeight = 1.4f)
             }
         }
     }

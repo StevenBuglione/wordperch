@@ -22,24 +22,72 @@ import wordperch.ui.screens.Session
 import wordperch.ui.screens.presentOnChange
 import wordperch.ui.screens.rememberLoad
 import wordperch.ui.screens.study.StudyMotion
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_cancel
+import wordperch.ui.screens.resources.common_done
+import wordperch.ui.screens.resources.options_automatic
+import wordperch.ui.screens.resources.options_change_failed
+import wordperch.ui.screens.resources.options_chatgpt_account
+import wordperch.ui.screens.resources.options_choose_model
+import wordperch.ui.screens.resources.options_compare
+import wordperch.ui.screens.resources.options_compare_intro
+import wordperch.ui.screens.resources.options_compare_intro_paid
+import wordperch.ui.screens.resources.options_compare_title
+import wordperch.ui.screens.resources.options_compare_with
+import wordperch.ui.screens.resources.options_compare_with_service
+import wordperch.ui.screens.resources.options_connect_account
+import wordperch.ui.screens.resources.options_connect_account_tv
+import wordperch.ui.screens.resources.options_default_note
+import wordperch.ui.screens.resources.options_explain_chatgpt
+import wordperch.ui.screens.resources.options_help_account_key
+import wordperch.ui.screens.resources.options_help_account_key_any
+import wordperch.ui.screens.resources.options_help_default
+import wordperch.ui.screens.resources.options_help_no_account
+import wordperch.ui.screens.resources.options_help_offline
+import wordperch.ui.screens.resources.options_help_restricted
+import wordperch.ui.screens.resources.options_model_unavailable
+import wordperch.ui.screens.resources.options_model_unavailable_note
+import wordperch.ui.screens.resources.options_models_privacy
+import wordperch.ui.screens.resources.options_my_computer
+import wordperch.ui.screens.resources.options_open_models_privacy
+import wordperch.ui.screens.resources.options_practice_models
+import wordperch.ui.screens.resources.options_scope_default
+import wordperch.ui.screens.resources.options_scope_once
+import wordperch.ui.screens.resources.options_scope_task
+import wordperch.ui.screens.resources.options_set_up_chatgpt
+import wordperch.ui.screens.resources.options_sources_only
+import wordperch.ui.screens.resources.options_task_ask
+import wordperch.ui.screens.resources.options_task_chapter_summary
+import wordperch.ui.screens.resources.options_task_conversation
+import wordperch.ui.screens.resources.options_task_explain
+import wordperch.ui.screens.resources.options_task_quiz
+import wordperch.ui.screens.resources.options_task_reading
+import wordperch.ui.screens.resources.options_task_recap
+import wordperch.ui.screens.resources.options_task_study_prompt
+import wordperch.ui.screens.resources.options_task_word
+import wordperch.ui.screens.resources.options_task_xray
+import wordperch.ui.screens.resources.options_unavailable
 
-internal fun taskName(id: String) = when (id) {
-    "ask" -> "Ask"
-    "explain" -> "Explain"
-    "recap" -> "Recaps"
-    "quiz" -> "Quizzes"
-    "xray" -> "X-Ray"
-    "word" -> "Words and translation"
-    "chapter_summary" -> "Chapter summary"
-    "study_prompt" -> "Study question"
-    "conversation" -> "Voice conversation"
-    else -> "Reading"
-}
+internal fun taskName(id: String) = tr(when (id) {
+    "ask" -> Res.string.options_task_ask
+    "explain" -> Res.string.options_task_explain
+    "recap" -> Res.string.options_task_recap
+    "quiz" -> Res.string.options_task_quiz
+    "xray" -> Res.string.options_task_xray
+    "word" -> Res.string.options_task_word
+    "chapter_summary" -> Res.string.options_task_chapter_summary
+    "study_prompt" -> Res.string.options_task_study_prompt
+    "conversation" -> Res.string.options_task_conversation
+    else -> Res.string.options_task_reading
+})
 
 internal fun IntelligenceState.nameOf(id: String) = when (id) {
-    "source" -> "Sources only"
-    "auto" -> "Automatic"
-    else -> models.firstOrNull { it.id == id }?.label ?: "Unavailable"
+    "source" -> tr(Res.string.options_sources_only)
+    "auto" -> tr(Res.string.options_automatic)
+    else -> models.firstOrNull { it.id == id }?.label ?: tr(Res.string.options_unavailable)
 }
 
 /** Inline so switching models works inside both the notebook sheet and the reader's Ask panel. */
@@ -87,17 +135,19 @@ internal fun ModelPicker(
     wordperch.ui.kit.BackLayer(active = expanded) { dismiss() }
     val label = when {
         answered != null -> answered.label
-        resolved == "source" -> "Sources only"
-        eligible.none { it.id == resolved } -> "Model unavailable"
+        resolved == "source" -> stringResource(Res.string.options_sources_only)
+        eligible.none { it.id == resolved } -> stringResource(Res.string.options_model_unavailable)
         else -> state.nameOf(resolved)
     }
     // An asynchronous capability check can be the last frame on a still screen.
     val surface = if (wp.reduceMotion) Modifier.presentOnChange(label, expanded, comparing) else Modifier
+    val openSettings = stringResource(Res.string.options_open_models_privacy)
     FlowRow(surface, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (shortcut != null && !expanded) WpButton(label, shortcut,
-            Modifier.focusRequester(button).semantics { onClick(label = "Open models and privacy", action = null) },
+            Modifier.focusRequester(button).semantics { onClick(label = openSettings, action = null) },
             icon = WpIcons.settings, kind = ButtonKind.SECONDARY, compact = true)
-        else WpButton(if (expanded && comparing) "Cancel" else if (expanded) "Done" else label, {
+        else WpButton(if (expanded && comparing) stringResource(Res.string.common_cancel)
+            else if (expanded) stringResource(Res.string.common_done) else label, {
             if (expanded) dismiss() else {
                 comparing = false
                 problem = null
@@ -125,10 +175,11 @@ internal fun ModelPicker(
                 }
                 val available = (plans.state as? Load.Ready)?.value
                 if (available != null) {
-                    if (available.isEmpty()) WpButton("Set up ChatGPT", settings,
+                    if (available.isEmpty()) WpButton(stringResource(Res.string.options_set_up_chatgpt), settings,
                         kind = ButtonKind.SECONDARY, compact = true)
                     for (plan in available) WpButton(
-                        if (available.size == 1) "Explain with ChatGPT" else "ChatGPT · Account ${plan.slot + 1}",
+                        if (available.size == 1) stringResource(Res.string.options_explain_chatgpt)
+                            else stringResource(Res.string.options_chatgpt_account, plan.slot + 1),
                         { onPersonal(plan) }, icon = ProviderIcons.openai, compact = true)
                 }
             }
@@ -143,7 +194,7 @@ internal fun ModelPicker(
             val live = target == HighlightTarget.CHATGPT
             when {
                 target == HighlightTarget.PRACTICE && options.size == 1 ->
-                    WpButton("My computer", { onHighlight(options) }, kind = ButtonKind.SECONDARY, compact = true)
+                    WpButton(stringResource(Res.string.options_my_computer), { onHighlight(options) }, kind = ButtonKind.SECONDARY, compact = true)
                 target != HighlightTarget.PRACTICE && desktop?.sampleOnly == true &&
                     highlightQuote == HighlightTarget.sampleQuote -> {
                     val expected = if (live) AccountSample.NOTES_PLAN else AccountSample.NOTES_PRACTICE
@@ -152,12 +203,12 @@ internal fun ModelPicker(
                     }
                     val local = (status.state as? Load.Ready)?.value
                     if (local?.state == AccountState.PLAN && local.sample == expected && !local.ended)
-                        WpButton(if (live) "ChatGPT" else "Practice models", { onHighlight(options) },
+                        WpButton(if (live) "ChatGPT" else stringResource(Res.string.options_practice_models), { onHighlight(options) },
                             kind = ButtonKind.SECONDARY, compact = true, icon = if (live) ProviderIcons.openai else WpIcons.bookOpen)
                 }
             }
         }
-        if (!expanded && alternatives.isNotEmpty()) WpButton("Compare", {
+        if (!expanded && alternatives.isNotEmpty()) WpButton(stringResource(Res.string.options_compare), {
             comparing = true
             expanded = true
         }, kind = ButtonKind.SECONDARY, compact = true)
@@ -165,17 +216,16 @@ internal fun ModelPicker(
     if (!expanded) return
     if (comparing) {
         val first = remember { FocusRequester() }
-        val scopeLabel = if (passages == 1) "this passage" else "these $passages passages"
-        WpText("Compare answers", if (tv) 30f else 19f, c.text1,
+        WpText(stringResource(Res.string.options_compare_title), if (tv) 30f else 19f, c.text1,
             Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
         // Each choice names the account it runs on; one the reader pays for asks with its cost before sending (#67).
         val paid = alternatives.any { !it.id.startsWith("local:") }
-        WpText(if (paid) "Ask about $scopeLabel once more. Each choice names its account, and one you pay for shows its cost first. The first answer stays separate."
-            else "Ask about $scopeLabel on this server at no charge. The first answer stays separate.",
+        WpText(pluralStringResource(if (paid) Res.plurals.options_compare_intro_paid else Res.plurals.options_compare_intro, passages, passages),
             if (tv) 23f else 15f, c.text2)
         alternatives.forEachIndexed { index, item ->
-            val where = if (item.id.startsWith("local:")) "" else " · ${item.service}"
-            WpButton("Compare with ${item.label}$where", {
+            val name = if (item.id.startsWith("local:")) stringResource(Res.string.options_compare_with, item.label)
+                else stringResource(Res.string.options_compare_with_service, item.label, item.service)
+            WpButton(name, {
                 dismiss()
                 onCompare?.invoke(item)
             }, Modifier.fillMaxWidth().then(if (index == 0) Modifier.focusRequester(first) else Modifier),
@@ -186,7 +236,7 @@ internal fun ModelPicker(
     }
     StudyMotion(model, state.revision) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 10.dp)) {
-            WpText("Choose a model", if (tv) 30f else 19f, c.text1,
+            WpText(stringResource(Res.string.options_choose_model), if (tv) 30f else 19f, c.text1,
                 Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
             if (!tv && readerId != null && state.bookPrivate && highlightBook != null) {
                 BookPrivacyControl(client, readerId, highlightBook, BookPrivacy(state.bookRevision, true)) {
@@ -196,21 +246,23 @@ internal fun ModelPicker(
             val account = state.models.firstOrNull { it.id.startsWith("account:") && it.status == "ready" }
             val help = when {
                 state.localState == "unconfigured" && account != null ->
-                    "Your ${account.service.ifBlank { "AI account" }} key answers, and you pay for it. Private books are never sent."
-                state.localState == "restricted" -> "Ask the server owner to give you model access."
+                    if (account.service.isBlank()) stringResource(Res.string.options_help_account_key_any)
+                    else stringResource(Res.string.options_help_account_key, account.service)
+                state.localState == "restricted" -> stringResource(Res.string.options_help_restricted)
                 state.localState == "unconfigured" -> null
-                state.localState == "offline" -> "Your server’s model is offline. You can still use your book."
-                else -> "Selected passages stay on this server. No per-request fee."
+                state.localState == "offline" -> stringResource(Res.string.options_help_offline)
+                else -> stringResource(Res.string.options_help_default)
             }
             if (help != null) WpText(help, if (tv) 23f else 15f, c.text2)
-            else ConnectAccountNote(model, "No AI account is connected. Connect one for written answers. You can still use your book.")
+            else ConnectAccountNote(model, stringResource(Res.string.options_help_no_account))
             if (resolved != "source" && eligible.none { it.id == resolved }) {
-                WpText("This model is unavailable. Restore access or choose another option. Your selection is still saved.",
+                WpText(stringResource(Res.string.options_model_unavailable_note),
                     if (tv) 23f else 15f, c.text2)
             }
             if (!display && (eligible.isNotEmpty() || task in state.settings.tasks)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Just once", "For " + taskName(task), "Default").forEachIndexed { i, name ->
+                    listOf(stringResource(Res.string.options_scope_once), stringResource(Res.string.options_scope_task, taskName(task)),
+                        stringResource(Res.string.options_scope_default)).forEachIndexed { i, name ->
                         WpChip(name, i == preference, { if (!saving) preference = i })
                     }
                 }
@@ -235,13 +287,13 @@ internal fun ModelPicker(
                             if (id != resolved && (target != 2 || task !in prefs.tasks)) onChoice(id)
                         }
                     } catch (e: CancellationException) { throw e }
-                    catch (_: Throwable) { problem = "Couldn’t confirm the change. Check the current settings."; load.refresh() }
+                    catch (_: Throwable) { problem = tr(Res.string.options_change_failed); load.refresh() }
                     finally { saving = false }
                 }
             }
             if (!display && preference != 2) ModelGuide(state, task, !saving, ::use)
             if (preference == 2 && task in state.settings.tasks) {
-                WpText("This changes the default. Your saved " + taskName(task) + " choice stays in place.",
+                WpText(stringResource(Res.string.options_default_note, taskName(task)),
                     if (tv) 23f else 15f, c.text2)
             }
             for (item in eligible) {
@@ -252,10 +304,10 @@ internal fun ModelPicker(
                     kind = if (selected) ButtonKind.PRIMARY else ButtonKind.SECONDARY,
                     icon = if (selected) WpIcons.check else null, enabled = !saving)
             }
-            WpButton("Sources only", { use("source") }, Modifier.fillMaxWidth().semantics { selected = resolved == "source" },
+            WpButton(stringResource(Res.string.options_sources_only), { use("source") }, Modifier.fillMaxWidth().semantics { selected = resolved == "source" },
                 kind = if (resolved == "source") ButtonKind.PRIMARY else ButtonKind.SECONDARY,
                 icon = if (resolved == "source") WpIcons.check else WpIcons.bookOpen, enabled = !saving)
-            if (settings != null) WpButton("Models and privacy", settings, Modifier.fillMaxWidth(),
+            if (settings != null) WpButton(stringResource(Res.string.options_models_privacy), settings, Modifier.fillMaxWidth(),
                 kind = ButtonKind.SECONDARY, icon = WpIcons.settings, enabled = !saving)
             problem?.let { WpText(it, if (tv) 22f else 14f, c.error, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         }
@@ -272,9 +324,9 @@ internal fun ConnectAccountNote(model: AppModel, words: String, modifier: Modifi
     val c = wp.colors
     val tv = wp.isTv
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 8.dp)) {
-        WpText(if (tv) "$words Add one in Settings → Intelligence on your phone or the web." else words,
+        WpText(if (tv) stringResource(Res.string.options_connect_account_tv, words) else words,
             if (tv) 23f else 15f, c.text2, lineHeight = 1.45f)
-        if (!tv) WpButton("Connect an AI account", { model.connectAiAccount() }, kind = ButtonKind.SECONDARY, compact = true,
+        if (!tv) WpButton(stringResource(Res.string.options_connect_account), { model.connectAiAccount() }, kind = ButtonKind.SECONDARY, compact = true,
             icon = WpIcons.sparkles)
     }
 }

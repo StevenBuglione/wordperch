@@ -161,7 +161,7 @@ import kotlinx.serialization.json.JsonElement
 @Serializable data class ReadingAppList(val passwords: List<ReadingAppPassword>)
 /** A new password; [secret] is returned this once. */
 @Serializable data class ReadingAppCreated(val password: ReadingAppPassword, val secret: String) {
-    override fun toString() = "ReadingAppCreated(${password.id}, secret=redacted)"
+    override fun toString() = "ReadingAppCreated(${password.id}, secret=redacted)" // i18n-ignore: a redacted debug string
 }
 
 // Plugins from a registry the owner approved; each reader turns them on for themselves (#95).
@@ -207,11 +207,11 @@ import kotlinx.serialization.json.JsonElement
 @Serializable data class ApiKeyList(val keys: List<ApiKey>, val libraries: List<ApiKeyLibrary> = emptyList())
 /** A new key; [secret] is returned this once. */
 @Serializable data class ApiKeyCreated(val key: ApiKey, val secret: String) {
-    override fun toString() = "ApiKeyCreated(${key.id}, secret=redacted)"
+    override fun toString() = "ApiKeyCreated(${key.id}, secret=redacted)" // i18n-ignore: a redacted debug string
 }
 /** A new token; [secret] is returned this once. */
 @Serializable data class AgentTokenCreated(val token: AgentToken, val secret: String) {
-    override fun toString() = "AgentTokenCreated(${token.id}, secret=redacted)"
+    override fun toString() = "AgentTokenCreated(${token.id}, secret=redacted)" // i18n-ignore: a redacted debug string
 }
 
 /** One of the reader's automations (#108). Secrets never come back from the server. */
@@ -232,11 +232,11 @@ import kotlinx.serialization.json.JsonElement
     val target: String, val label: String, val events: List<String>, val url: String? = null, val folder: String? = null,
     val token: String? = null, val plugin: String? = null, val hook: String? = null,
 ) {
-    override fun toString() = "AutomationInput($target, $label, token=${if (token == null) "none" else "redacted"})"
+    override fun toString() = "AutomationInput($target, $label, token=${if (token == null) "none" else "redacted"})" // i18n-ignore: a redacted debug string
 }
 /** A new automation; a webhook's [secret] is returned this once. */
 @Serializable data class AutomationCreated(val automation: Automation, val secret: String? = null) {
-    override fun toString() = "AutomationCreated(${automation.id}, secret=${if (secret == null) "none" else "redacted"})"
+    override fun toString() = "AutomationCreated(${automation.id}, secret=${if (secret == null) "none" else "redacted"})" // i18n-ignore: a redacted debug string
 }
 @Serializable data class AutomationChange(val paused: Boolean? = null, val label: String? = null, val events: List<String>? = null)
 @Serializable data class AutomationDelivery(
@@ -438,7 +438,7 @@ sealed class ViewNode {
     @Serializable @SerialName("section")
     data class Section(val title: String, val children: List<ViewNode>, val footnote: String? = null) : ViewNode()
     @Serializable @SerialName("text")
-    data class Text(val text: String, val style: String = "BODY") : ViewNode()
+    data class Text(val text: String, val style: String = "BODY") : ViewNode() // i18n-ignore: a style code the server sends
     @Serializable @SerialName("row")
     data class Row(val label: String, val value: String) : ViewNode()
     @Serializable @SerialName("chips")
@@ -446,12 +446,12 @@ sealed class ViewNode {
     @Serializable @SerialName("link")
     data class Link(val label: String, val url: String) : ViewNode()
     @Serializable @SerialName("button")
-    data class Button(val label: String, val endpoint: String, val body: JsonElement? = null, val style: String = "SECONDARY") : ViewNode()
+    data class Button(val label: String, val endpoint: String, val body: JsonElement? = null, val style: String = "SECONDARY") : ViewNode() // i18n-ignore: a style code the server sends
     @Serializable @SerialName("progress")
     data class Progress(val label: String, val value: Double) : ViewNode()
     /** Runs one of the view's declared actions on the server (#107). */
     @Serializable @SerialName("action")
-    data class ActionButton(val label: String, val action: String, val style: String = "SECONDARY", val accessibilityLabel: String? = null) : ViewNode()
+    data class ActionButton(val label: String, val action: String, val style: String = "SECONDARY", val accessibilityLabel: String? = null) : ViewNode() // i18n-ignore: a style code the server sends
     @Serializable @SerialName("toggle")
     data class Toggle(val label: String, val action: String, val on: Boolean, val description: String? = null, val accessibilityLabel: String? = null) : ViewNode()
     @Serializable @SerialName("choice")
@@ -668,7 +668,7 @@ sealed class ViewNode {
 @Serializable data class LibraryAccounts(val libraries: List<LibraryAccount> = emptyList())
 
 @Serializable class CredentialInput(val secret: String, val label: String? = null) {
-    override fun toString() = "CredentialInput(redacted)"
+    override fun toString() = "CredentialInput(redacted)" // i18n-ignore: a redacted debug string
 }
 /**
  * One AI provider the reader signs in to with their own account (#101). [state] is `signed_out`, `connected`,
@@ -700,5 +700,5 @@ sealed class ViewNode {
 @Serializable data class AiHandoff(val reference: String, val expiresAt: Long)
 @Serializable data class AiAccount(val provider: String, val state: String)
 @Serializable data class AiDisconnected(val provider: String, val removed: Boolean)
-@Serializable internal class AiCode(val code: String) { override fun toString() = "AiCode(redacted)" }
-@Serializable internal class AiHandoffRedeem(val reference: String) { override fun toString() = "AiHandoffRedeem(redacted)" }
+@Serializable internal class AiCode(val code: String) { override fun toString() = "AiCode(redacted)" } // i18n-ignore: a redacted debug string
+@Serializable internal class AiHandoffRedeem(val reference: String) { override fun toString() = "AiHandoffRedeem(redacted)" } // i18n-ignore: a redacted debug string

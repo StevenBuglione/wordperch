@@ -104,22 +104,78 @@ import wordperch.ui.screens.tv.TvReadingStrip
 import wordperch.ui.tokens.Device
 import wordperch.ui.screens.rememberTabList
 import wordperch.ui.screens.rememberTabScroll
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_try_again
+import wordperch.ui.screens.resources.library_ask
+import wordperch.ui.screens.resources.library_chapter
+import wordperch.ui.screens.resources.library_chapter_and_time
+import wordperch.ui.screens.resources.library_continue_listening
+import wordperch.ui.screens.resources.library_continue_reading
+import wordperch.ui.screens.resources.library_details
+import wordperch.ui.screens.resources.library_home_about_book
+import wordperch.ui.screens.resources.library_home_also_reading
+import wordperch.ui.screens.resources.library_home_cant_reach
+import wordperch.ui.screens.resources.library_home_cast
+import wordperch.ui.screens.resources.library_home_check_connection
+import wordperch.ui.screens.resources.library_home_edit
+import wordperch.ui.screens.resources.library_home_library_offline
+import wordperch.ui.screens.resources.library_home_offline_note
+import wordperch.ui.screens.resources.library_home_offline_note_waiting
+import wordperch.ui.screens.resources.library_home_open_library
+import wordperch.ui.screens.resources.library_home_practice_again
+import wordperch.ui.screens.resources.library_home_quick_quiz
+import wordperch.ui.screens.resources.library_home_reader_books
+import wordperch.ui.screens.resources.library_home_recap
+import wordperch.ui.screens.resources.library_home_results
+import wordperch.ui.screens.resources.library_home_resume_quiz
+import wordperch.ui.screens.resources.library_home_resume_quiz_tv
+import wordperch.ui.screens.resources.library_home_saved_here
+import wordperch.ui.screens.resources.library_home_see_all
+import wordperch.ui.screens.resources.library_home_since_last_read
+import wordperch.ui.screens.resources.library_home_try_another
+import wordperch.ui.screens.resources.library_home_welcome
+import wordperch.ui.screens.resources.library_home_where_left_off
+import wordperch.ui.screens.resources.library_home_where_left_off_chapter
+import wordperch.ui.screens.resources.library_left_hours
+import wordperch.ui.screens.resources.library_left_hours_minutes
+import wordperch.ui.screens.resources.library_left_minutes
+import wordperch.ui.screens.resources.library_no_books
+import wordperch.ui.screens.resources.library_no_books_note
+import wordperch.ui.screens.resources.library_no_matches
+import wordperch.ui.screens.resources.library_percent_read
+import wordperch.ui.screens.resources.library_recently_added
+import wordperch.ui.screens.resources.library_resume_focus
+import wordperch.ui.screens.resources.library_search_your_library
+import wordperch.ui.screens.resources.library_start_focus
+import wordperch.ui.screens.resources.library_start_listening
+import wordperch.ui.screens.resources.library_start_reading
+import wordperch.ui.screens.resources.library_up_next
+import wordperch.ui.screens.resources.library_check_again
+import wordperch.ui.screens.resources.library_home_no_library
+import wordperch.ui.screens.resources.library_home_no_library_title
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.i18n.number
 
 /** "Chapter 7, about 8 h 40 m left", or the share read when chapters are unknown. */
 internal fun positionCaption(book: DisplayBook): String? {
-    val time = book.minutesLeftAt()?.let { left ->
-        when {
-            left < 60 -> "about $left min left"
-            left % 60 == 0 -> "about ${left / 60} h left"
-            else -> "about ${left / 60} h ${left % 60} m left"
-        }
-    }
+    val time = timeLeft(book)
     val chapter = book.chapter
     return when {
-        chapter != null && time != null -> "Chapter $chapter, $time"
-        chapter != null -> "Chapter $chapter"
-        book.progressPercent > 0 -> "${book.progressPercent}% read"
+        chapter != null && time != null -> tr(Res.string.library_chapter_and_time, chapter, time)
+        chapter != null -> tr(Res.string.library_chapter, chapter)
+        book.progressPercent > 0 -> tr(Res.string.library_percent_read, book.progressPercent)
         else -> null
+    }
+}
+
+/** "about 8 h 40 m left" at the reader's speed, or null when the book's length isn't known. */
+internal fun timeLeft(book: DisplayBook): String? = book.minutesLeftAt()?.let { left ->
+    when {
+        left < 60 -> tr(Res.string.library_left_minutes, left)
+        left % 60 == 0 -> tr(Res.string.library_left_hours, left / 60)
+        else -> tr(Res.string.library_left_hours_minutes, left / 60, left % 60)
     }
 }
 
@@ -132,10 +188,10 @@ private fun fromLibrary(home: DisplayHome): List<DisplayBook> =
 
 /** What Ask is asked when a catch-up card is chosen; Ask answers only from what the reader has read. */
 internal object CatchUpAsk {
-    const val RECAP = "Give me a two-minute recap of what I've read so far."
-    const val CAST = "Who's who so far? Just the people I've met."
-    const val RESUME = "Resume my quiz."
-    const val QUIZ = "Quiz me: five quick questions on what I've read so far."
+    const val RECAP = "Give me a two-minute recap of what I've read so far." // i18n-ignore: Ask's study intent matches this question
+    const val CAST = "Who's who so far? Just the people I've met." // i18n-ignore: Ask's study intent matches this question
+    const val RESUME = "Resume my quiz." // i18n-ignore: Ask's study intent matches this question
+    const val QUIZ = "Quiz me: five quick questions on what I've read so far." // i18n-ignore: Ask's study intent matches this question
 }
 
 /** Identifies the original shortcut even if another device changed the row's order. */
@@ -166,16 +222,16 @@ private fun catchUpCards(model: AppModel, home: DisplayHome, book: DisplayBook, 
     return buildList {
         if (asks && active != null) {
             val count = "${active.pending + 1}/${active.total}"
-            add(CatchUpCard("resume", if (model.isTv) "Resume quiz  ·  $count" else "Resume quiz $count", ask(CatchUpAsk.RESUME)))
+            add(CatchUpCard("resume", tr(if (model.isTv) Res.string.library_home_resume_quiz_tv else Res.string.library_home_resume_quiz, count), ask(CatchUpAsk.RESUME)))
         }
         built["cards"]?.let { add(CatchUpCard("cards", it.title, { model.openNotebook(NotebookShortcut.Due) })) }
         for (saved in recentStudy(home.notes, book.id)) {
             add(CatchUpCard(saved.study.name, saved.study.shortcut, { model.openNotebook(saved) }, saved))
         }
-        if (asks && (started || "recap" in built)) add(CatchUpCard("recap", "Recap", ask(CatchUpAsk.RECAP)))
-        if (asks && (started || "cast" in built)) add(CatchUpCard("cast", "Who’s who", ask(CatchUpAsk.CAST)))
+        if (asks && (started || "recap" in built)) add(CatchUpCard("recap", tr(Res.string.library_home_recap), ask(CatchUpAsk.RECAP)))
+        if (asks && (started || "cast" in built)) add(CatchUpCard("cast", tr(Res.string.library_home_cast), ask(CatchUpAsk.CAST)))
         if (asks && active == null && (started || "quiz" in built)) {
-            val label = if (history?.weak.isNullOrEmpty()) "Quick quiz" else "Practice again"
+            val label = if (history?.weak.isNullOrEmpty()) tr(Res.string.library_home_quick_quiz) else tr(Res.string.library_home_practice_again)
             add(CatchUpCard("quiz", label, ask(CatchUpAsk.QUIZ)))
         }
         built["notes"]?.let { add(CatchUpCard("notes", it.title, { model.tab("notebook") })) }
@@ -184,7 +240,7 @@ private fun catchUpCards(model: AppModel, home: DisplayHome, book: DisplayBook, 
 
 @Composable
 private fun SecondButton(model: AppModel, book: DisplayBook, compact: Boolean) {
-    WpButton(if (wp.isPhone) "Details" else "About the book", { model.open(Route.Book(book.id, book.title)) },
+    WpButton(if (wp.isPhone) stringResource(Res.string.library_details) else stringResource(Res.string.library_home_about_book), { model.open(Route.Book(book.id, book.title)) },
         kind = ButtonKind.SECONDARY, icon = WpIcons.info, compact = compact)
 }
 
@@ -234,7 +290,7 @@ private fun LibraryOffline(modifier: Modifier = Modifier) {
         .semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         wordperch.ui.kit.WpIconView(WpIcons.cloudOff, 16f, wp.colors.text2)
-        WpText("Library offline. Opened books still read.", 14f, wp.colors.text1, maxLines = 2)
+        WpText(stringResource(Res.string.library_home_library_offline), 14f, wp.colors.text1, maxLines = 2)
     }
 }
 
@@ -251,7 +307,7 @@ private fun TvLibraryOffline(modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         val ink = if (lit) c.textOnPrimary else c.text1
         wordperch.ui.kit.WpIconView(WpIcons.cloudOff, 26f, if (lit) c.textOnPrimary else c.text2)
-        WpText("Library offline. Opened books still read.", 24f, ink, maxLines = 1)
+        WpText(stringResource(Res.string.library_home_library_offline), 24f, ink, maxLines = 1)
     }
 }
 
@@ -259,17 +315,18 @@ private fun TvLibraryOffline(modifier: Modifier = Modifier) {
 private fun OfflineHome(model: AppModel) {
     val saved = model.saved.entries
     if (saved.isEmpty() || wp.isTv) return Box(Modifier.fillMaxSize()) {
-        Failed(model, Load.Failed("Check this device's connection and try again.", unreachable = true), { model.retry() })
+        Failed(model, Load.Failed(stringResource(Res.string.library_home_check_connection), unreachable = true), { model.retry() })
     }
     // Books saved on this device still open without the server.
     val margin = wp.sizes.spaceMarginX.dp
     Column(Modifier.fillMaxSize().verticalScroll(rememberTabScroll(model)).padding(top = pageTop() + 8.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val waiting = model.waitingNotes.waiting.size
-        WpStateBlock(WpIcons.cloudOff, "Can't reach your server", "You can still read the books saved on this device." +
-            (if (waiting > 0) " ${if (waiting == 1) "1 note" else "$waiting notes"} waiting to go to your server." else ""), Modifier.fillMaxWidth(),
-            primary = StateAction("Try again", { model.retry() }, WpIcons.rotateCcw))
-        SectionLabel("Saved on this device", margin)
+        WpStateBlock(WpIcons.cloudOff, stringResource(Res.string.library_home_cant_reach),
+            if (waiting > 0) pluralStringResource(Res.plurals.library_home_offline_note_waiting, waiting, number(waiting))
+            else stringResource(Res.string.library_home_offline_note), Modifier.fillMaxWidth(),
+            primary = StateAction(stringResource(Res.string.common_try_again), { model.retry() }, WpIcons.rotateCcw))
+        SectionLabel(stringResource(Res.string.library_home_saved_here), margin)
         for (e in saved.sortedByDescending { it.savedAt }) WpListRow(e.title, listOfNotNull(e.author, sizeLabel(e.bytes)).joinToString(", "),
             { model.open(Route.Reader(e.bookId, e.title)) }, Modifier.padding(horizontal = margin))
     }
@@ -279,13 +336,12 @@ private fun OfflineHome(model: AppModel) {
 private fun EmptyHome(model: AppModel, name: String, home: DisplayHome, again: () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         // Signed in, but the reader's Kavita account sees no library: only the owner can change that, in Kavita (#196).
-        if (home.noLibrary) WpStateBlock(WpIcons.library, "No library shared with you yet",
-            "You're signed in as ${home.readerName}, but that Kavita account can't see any library on this server. " +
-                "Ask the owner to give it access to a library in Kavita, then check again.",
-            primary = StateAction("Check again", again, WpIcons.rotateCcw))
-        else WpStateBlock(WpIcons.library, if (name.isNotBlank()) "Welcome, ${name.substringBefore(' ')}" else "No books yet",
-            "Books in your library appear here. If you expect some, ask the owner to check which libraries you can see.",
-            primary = StateAction("Open the library", { model.tab("library") }, WpIcons.library))
+        if (home.noLibrary) WpStateBlock(WpIcons.library, stringResource(Res.string.library_home_no_library_title),
+            stringResource(Res.string.library_home_no_library, home.readerName),
+            primary = StateAction(stringResource(Res.string.library_check_again), again, WpIcons.rotateCcw))
+        else WpStateBlock(WpIcons.library, if (name.isNotBlank()) stringResource(Res.string.library_home_welcome, name.substringBefore(' ')) else stringResource(Res.string.library_no_books),
+            stringResource(Res.string.library_no_books_note),
+            primary = StateAction(stringResource(Res.string.library_home_open_library), { model.tab("library") }, WpIcons.library))
     }
 }
 
@@ -323,7 +379,7 @@ private fun PhoneHome(model: AppModel, home: DisplayHome, book: DisplayBook, nam
                         AccountButton(name, { model.tab("settings") })
                         InboxButton(model)
                         wordperch.ui.screens.ai.AiIndicator(model)
-                        if (model.canAsk) wordperch.ui.kit.WpIconButton(WpIcons.mic, "Ask", model::voice)
+                        if (model.canAsk) wordperch.ui.kit.WpIconButton(WpIcons.mic, stringResource(Res.string.library_ask), model::voice)
                     }
                 }
             } else {
@@ -333,7 +389,7 @@ private fun PhoneHome(model: AppModel, home: DisplayHome, book: DisplayBook, nam
                         InboxButton(model)
                         AccountButton(name, { model.tab("settings") })
                     }
-                    if (model.canAsk) wordperch.ui.kit.WpIconButton(WpIcons.mic, "Ask", model::voice, Modifier.align(Alignment.TopStart).padding(top = 8.dp, start = 20.dp))
+                    if (model.canAsk) wordperch.ui.kit.WpIconButton(WpIcons.mic, stringResource(Res.string.library_ask), model::voice, Modifier.align(Alignment.TopStart).padding(top = 8.dp, start = 20.dp))
                     WpCover(book.title, Modifier.align(Alignment.TopCenter).padding(top = 40.dp).bookMotion(model, book.id).graphicsLayer {
                         if (!still) {
                             val distance = (scroll.value / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f)
@@ -362,7 +418,7 @@ private fun PhoneHome(model: AppModel, home: DisplayHome, book: DisplayBook, nam
                     WpButton(readLabel(model, book), { openYourWay(model, book) }, Modifier.weight(1f),
                         icon = wayIcon(model, book), lifted = true, compact = narrowActions)
                     if (narrowActions) {
-                        wordperch.ui.kit.WpIconButton(WpIcons.info, "Details", { model.open(Route.Book(book.id, book.title)) })
+                        wordperch.ui.kit.WpIconButton(WpIcons.info, stringResource(Res.string.library_details), { model.open(Route.Book(book.id, book.title)) })
                     } else SecondButton(model, book, compact = true)
                 }
             }
@@ -444,11 +500,14 @@ private fun HomeRows(model: AppModel, home: DisplayHome, book: DisplayBook, firs
             when (row) {
                 "catchup" -> CatchUpRow(model, home, book, m)
                 "also" -> AlsoReadingRow(model, home, m)
-                "upnext" -> BookRail(model, "Up next", home.upNext, m, action = "Edit" to { model.open(Route.Shelf("upnext", "", "Up next")) })
+                "upnext" -> {
+                    val upNext = stringResource(Res.string.library_up_next)
+                    BookRail(model, upNext, home.upNext, m, action = stringResource(Res.string.library_home_edit) to { model.open(Route.Shelf("upnext", "", upNext)) })
+                }
                 "recent" -> LibraryRow(model, home, m)
                 // One of the reader's collections or smart shelves (#135); its name opens the whole shelf.
                 in mine.map { "mine:" + it.id } -> mine.first { "mine:" + it.id == row }.let { s ->
-                    BookRail(model, s.name, s.books, m, action = "See all" to { model.open(Route.Shelf("shelf", s.id, s.name)) }, always = true)
+                    BookRail(model, s.name, s.books, m, action = stringResource(Res.string.library_home_see_all) to { model.open(Route.Shelf("shelf", s.id, s.name)) }, always = true)
                 }
                 // A curated row the server sent today (#99), under its own title and why it's there.
                 else -> shelfFor(home, row)?.let { BookRail(model, it.title, it.books, m, why = it.why, accent = it.accent) }
@@ -467,7 +526,8 @@ private fun RowNote(why: String, accent: String?, modifier: Modifier = Modifier)
     }
 }
 
-internal fun passageSource(chapter: Int?) = if (chapter != null) "Where you left off in Chapter $chapter" else "Where you left off"
+internal fun passageSource(chapter: Int?) =
+    if (chapter != null) tr(Res.string.library_home_where_left_off_chapter, chapter) else tr(Res.string.library_home_where_left_off)
 
 /** A passage set off by a rule, with where it comes from. */
 @Composable
@@ -485,12 +545,12 @@ internal fun PassageQuote(text: String, source: String, modifier: Modifier = Mod
 }
 
 /** "Start reading" until the reader has a place in the book. */
-private fun readLabel(book: DisplayBook) = if (book.progressPercent > 0) "Continue reading" else "Start reading"
+private fun readLabel(book: DisplayBook) = if (book.progressPercent > 0) tr(Res.string.library_continue_reading) else tr(Res.string.library_start_reading)
 
 /** The Home button in the way chosen at Welcome: read, listen, or a few words at a time. */
 internal fun readLabel(model: AppModel, book: DisplayBook) = when (ReadingWay.forBook(model, book.id)) {
-    "listen" -> if (book.progressPercent > 0) "Continue listening" else "Start listening"
-    "focus" -> if (book.progressPercent > 0) "Resume Focus" else "Start Focus"
+    "listen" -> if (book.progressPercent > 0) tr(Res.string.library_continue_listening) else tr(Res.string.library_start_listening)
+    "focus" -> if (book.progressPercent > 0) tr(Res.string.library_resume_focus) else tr(Res.string.library_start_focus)
     else -> readLabel(book)
 }
 internal fun wayIcon(model: AppModel, book: DisplayBook) = when (ReadingWay.forBook(model, book.id)) { "listen" -> WpIcons.headphones; "focus" -> WpIcons.scanText; else -> WpIcons.play }
@@ -531,7 +591,7 @@ private fun CatchUpRow(model: AppModel, home: DisplayHome, book: DisplayBook, mo
     val tv = wp.isTv
     val c = wp.colors
     Column(modifier, verticalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 12.dp)) {
-        RowLabel("Since you last read", Modifier.padding(horizontal = margin))
+        RowLabel(stringResource(Res.string.library_home_since_last_read), Modifier.padding(horizontal = margin))
         if (existing.isNotEmpty()) StudyShortcuts(existing, Modifier.fillMaxWidth().padding(horizontal = margin))
         if (cards.isEmpty()) return@Column
         // A late quiz status may insert the first shortcut. Anchor this small row by scroll
@@ -600,7 +660,7 @@ private fun StudyShortcuts(cards: List<CatchUpCard>, modifier: Modifier) {
 
 @Composable
 private fun AlsoReadingRow(model: AppModel, home: DisplayHome, modifier: Modifier = Modifier) =
-    BookRail(model, "Also reading", alsoReading(home), modifier, progress = true)
+    BookRail(model, stringResource(Res.string.library_home_also_reading), alsoReading(home), modifier, progress = true)
 
 /** A titled row of covers; with [progress], each shows where the reader is in it. */
 @Composable
@@ -641,8 +701,8 @@ private fun LibraryRow(model: AppModel, home: DisplayHome, modifier: Modifier = 
     val size = if (wp.isPhone) DpSize(100.dp, 150.dp) else DpSize(116.dp, 174.dp)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(11.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = margin), verticalAlignment = Alignment.CenterVertically) {
-            RowLabel("Recently added", Modifier.weight(1f))
-            WpButton("See all", { model.tab("library") }, kind = ButtonKind.DIMMED, compact = true)
+            RowLabel(stringResource(Res.string.library_recently_added), Modifier.weight(1f))
+            WpButton(stringResource(Res.string.library_home_see_all), { model.tab("library") }, kind = ButtonKind.DIMMED, compact = true)
         }
         LazyRow(state = rememberTabList(model), contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             items(books.take(20), key = { it.id }) { b ->
@@ -685,7 +745,7 @@ fun TvHomeScreen(model: AppModel, search: Boolean = false) {
     if (!search) Backdrop(model, ready?.featured?.id)
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = s.spaceMarginY.dp)) {
-            if (search) WpField(query, "Search your library", Modifier.padding(start = s.spaceMarginX.dp, top = 170.dp, bottom = 40.dp).width(880.dp))
+            if (search) WpField(query, stringResource(Res.string.library_search_your_library), Modifier.padding(start = s.spaceMarginX.dp, top = 170.dp, bottom = 40.dp).width(880.dp))
             when (val st = home.state) {
                 Load.Loading -> if (search) Box(Modifier.padding(horizontal = s.spaceMarginX.dp, vertical = 170.dp)) { Skeletons(4) } else HomeSkeleton()
                 is Load.Failed -> Failed(model, st, home.retry, Modifier.fillMaxWidth())
@@ -724,8 +784,8 @@ private fun TvHomeContent(model: AppModel, home: DisplayHome, search: Boolean, s
         return
     }
     if (home.books.isEmpty()) {
-        WpStateBlock(WpIcons.library, if (search) "No matches" else "No books yet",
-            if (search) "Try another title or author." else "Books in ${home.readerName}'s library appear here.", Modifier.fillMaxWidth())
+        WpStateBlock(WpIcons.library, if (search) stringResource(Res.string.library_no_matches) else stringResource(Res.string.library_no_books),
+            if (search) stringResource(Res.string.library_home_try_another) else stringResource(Res.string.library_home_reader_books, home.readerName), Modifier.fillMaxWidth())
         return
     }
     // Up from the first row returns to the featured book's main button, wherever along the row focus is.
@@ -757,7 +817,7 @@ private fun TvRows(model: AppModel, home: DisplayHome, featured: DisplayBook?, s
         }
         "also" -> {
             val reading = alsoReading(home)
-            if (reading.isNotEmpty()) TvRail(if (above) 60.dp else 0.dp, "Also reading") {
+            if (reading.isNotEmpty()) TvRail(if (above) 60.dp else 0.dp, stringResource(Res.string.library_home_also_reading)) {
                 items(reading, key = { it.id }) { book ->
                     Column(Modifier.width(220.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         WpCover(book.title, dimensions = DpSize(220.dp, 330.dp), radius = 10.dp, onClick = { model.open(Route.Book(book.id, book.title)) }) { CoverArt(model, book.id) }
@@ -768,7 +828,7 @@ private fun TvRows(model: AppModel, home: DisplayHome, featured: DisplayBook?, s
             if (reading.isNotEmpty()) above = true
         }
         "upnext" -> {
-            if (home.upNext.isNotEmpty()) TvRail(if (above) 50.dp else 0.dp, "Up next") {
+            if (home.upNext.isNotEmpty()) TvRail(if (above) 50.dp else 0.dp, stringResource(Res.string.library_up_next)) {
                 items(home.upNext, key = { it.id }) { book ->
                     WpCover(book.title, dimensions = DpSize(220.dp, 330.dp), radius = 10.dp, onClick = { model.open(Route.Book(book.id, book.title)) }) { CoverArt(model, book.id) }
                 }
@@ -777,7 +837,7 @@ private fun TvRows(model: AppModel, home: DisplayHome, featured: DisplayBook?, s
         }
         "recent" -> {
             val rest = if (search) home.books else fromLibrary(home)
-            if (rest.isNotEmpty()) TvRail(if (above) 50.dp else 0.dp, if (search) "Results" else "Recently added") {
+            if (rest.isNotEmpty()) TvRail(if (above) 50.dp else 0.dp, if (search) stringResource(Res.string.library_home_results) else stringResource(Res.string.library_recently_added)) {
                 itemsIndexed(rest, key = { _, it -> it.id }) { index, book ->
                     WpCover(book.title, if (index == 0 && !hero) Modifier.focusRequester(first) else Modifier, dimensions = DpSize(220.dp, 330.dp),
                         radius = 10.dp, onClick = { model.open(Route.Book(book.id, book.title)) }) { CoverArt(model, book.id) }

@@ -57,28 +57,59 @@ import wordperch.ui.screens.Session
 import wordperch.ui.screens.Skeletons
 import wordperch.ui.screens.failure
 import wordperch.ui.screens.rememberLoad
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_close
+import wordperch.ui.screens.resources.library_chapter_count
+import wordperch.ui.screens.resources.library_finished_about
+import wordperch.ui.screens.resources.library_finished_back_home
+import wordperch.ui.screens.resources.library_finished_how_was_it
+import wordperch.ui.screens.resources.library_finished_last_note
+import wordperch.ui.screens.resources.library_finished_last_passage
+import wordperch.ui.screens.resources.library_finished_liked
+import wordperch.ui.screens.resources.library_finished_loved
+import wordperch.ui.screens.resources.library_finished_mark_failed
+import wordperch.ui.screens.resources.library_finished_next_in
+import wordperch.ui.screens.resources.library_finished_next_in_the_series
+import wordperch.ui.screens.resources.library_finished_not_for_me
+import wordperch.ui.screens.resources.library_finished_rating_failed
+import wordperch.ui.screens.resources.library_finished_start_next
+import wordperch.ui.screens.resources.library_finished_title
+import wordperch.ui.screens.resources.library_finished_your_notes
+import wordperch.ui.screens.resources.library_hours_minutes_short
+import wordperch.ui.screens.resources.library_hours_short
+import wordperch.ui.screens.resources.library_minutes_short
+import wordperch.ui.screens.resources.library_note_count
+import wordperch.ui.screens.resources.library_start_title
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.i18n.number
 
 /*
  * Book finished: the cover, what the book took, a passage the reader marked, how it was (only they see it), and
  * what to read next from their own library. Arriving here marks the book finished.
  */
 
-private val ratings = listOf("loved" to "Loved it", "liked" to "Liked it", "not" to "Not for me")
+private val ratings = listOf("loved" to Res.string.library_finished_loved, "liked" to Res.string.library_finished_liked,
+    "not" to Res.string.library_finished_not_for_me)
 
+@Composable
 private fun hours(minutes: Int): String = when {
-    minutes < 60 -> "$minutes min"
-    minutes % 60 == 0 -> "${minutes / 60} h"
-    else -> "${minutes / 60} h ${minutes % 60} min"
+    minutes < 60 -> stringResource(Res.string.library_minutes_short, minutes)
+    minutes % 60 == 0 -> stringResource(Res.string.library_hours_short, minutes / 60)
+    else -> stringResource(Res.string.library_hours_minutes_short, minutes / 60, minutes % 60)
 }
 
 /** What the book took: its reading time, its chapters and the reader's notes in it. */
+@Composable
 private fun stats(detail: DisplayBookDetail): String {
     val chapters = detail.sections.count { it.chapter != null }.takeIf { it > 0 }
     val notes = maxOf(detail.notes.size, detail.sections.sumOf { it.notes })
+    val minutes = detail.book.minutesAt()?.takeIf { it > 0 }
     return listOfNotNull(
-        detail.book.minutesAt()?.takeIf { it > 0 }?.let { "about ${hours(it)}" },
-        chapters?.let { "$it chapters" },
-        notes.takeIf { it > 0 }?.let { if (it == 1) "1 note" else "$it notes" },
+        minutes?.let { stringResource(Res.string.library_finished_about, hours(it)) },
+        chapters?.let { pluralStringResource(Res.plurals.library_chapter_count, it, number(it)) },
+        notes.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.library_note_count, it, number(it)) },
     ).joinToString(", ")
 }
 
@@ -100,7 +131,7 @@ fun FinishedScreen(model: AppModel, route: Route.Finished) {
     LaunchedEffect(route.id) {
         runCatching { if (route.mark) client.markBook(route.id, finished = true, display = display) else client.bookMarks(route.id, display) }
             .onSuccess { rating = it.rating }
-            .onFailure { if (route.mark) model.notice = "Couldn't mark this book finished. ${failure(it).message}" }
+            .onFailure { if (route.mark) model.notice = tr(Res.string.library_finished_mark_failed, failure(it).message) }
     }
     Backdrop(model, route.id)
     when (val st = detail.state) {
@@ -113,7 +144,7 @@ fun FinishedScreen(model: AppModel, route: Route.Finished) {
             scope.launch {
                 runCatching { client.markBook(route.id, display = display, rating = next) }
                     .onSuccess { rating = it.rating }
-                    .onFailure { rating = before; model.notice = "Couldn't save your rating. ${failure(it).message}" }
+                    .onFailure { rating = before; model.notice = tr(Res.string.library_finished_rating_failed, failure(it).message) }
             }
         }
     }
@@ -147,7 +178,7 @@ private fun Finished(model: AppModel, detail: DisplayBookDetail, rating: String?
                     if (phone) WpCover(book.title, Modifier.padding(bottom = 10.dp), dimensions = DpSize(140.dp, 210.dp), radius = 6.dp, lifted = true) {
                         CoverArt(model, book.id)
                     }
-                    WpText("Finished", if (tv) 24f else 13f, c.text3, weight = FontWeight.SemiBold)
+                    WpText(stringResource(Res.string.library_finished_title), if (tv) 24f else 13f, c.text3, weight = FontWeight.SemiBold)
                     WpText(book.title, if (tv) 72f else if (wp.isPhone) 34f else 48f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Medium,
                         book = true, maxLines = 2, lineHeight = 1.05f, align = if (phone) TextAlign.Center else TextAlign.Start, letterSpacing = -1f)
                     book.author?.let { WpText(it, if (tv) 28f else 16f, c.text2, maxLines = 1) }
@@ -155,7 +186,8 @@ private fun Finished(model: AppModel, detail: DisplayBookDetail, rating: String?
                     if (!short) kept?.let { note ->
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (tv) 22.dp else 16.dp)).background(c.fill2)
                             .padding(if (tv) 28.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            WpText(if (note.kind == "note" && note.body.isNotBlank()) "Your last note" else "The last passage you marked",
+                            WpText(if (note.kind == "note" && note.body.isNotBlank()) stringResource(Res.string.library_finished_last_note)
+                                else stringResource(Res.string.library_finished_last_passage),
                                 if (tv) 20f else 13f, c.text3)
                             WpText(note.quote?.takeIf { it.isNotBlank() } ?: note.body, if (tv) 30f else 18f, c.text1, book = true, maxLines = 5, lineHeight = 1.35f)
                             if (note.kind == "note" && note.body.isNotBlank() && !note.quote.isNullOrBlank()) {
@@ -163,9 +195,9 @@ private fun Finished(model: AppModel, detail: DisplayBookDetail, rating: String?
                             }
                         }
                     }
-                    WpText("How was it? Only you see this.", if (tv) 22f else 14f, c.text2, Modifier.padding(top = 6.dp))
+                    WpText(stringResource(Res.string.library_finished_how_was_it), if (tv) 22f else 14f, c.text2, Modifier.padding(top = 6.dp))
                     Box(Modifier.then(if (phone) Modifier.fillMaxWidth() else Modifier.width(if (tv) 620.dp else 420.dp))) {
-                        WpSegmented(ratings.map { it.second }, ratings.indexOfFirst { it.first == rating }, { rate(ratings[it].first) },
+                        WpSegmented(ratings.map { stringResource(it.second) }, ratings.indexOfFirst { it.first == rating }, { rate(ratings[it].first) },
                             Modifier.fillMaxWidth().then(if (tv) Modifier.focusRequester(first) else Modifier))
                     }
                     if (next != null) {
@@ -174,7 +206,8 @@ private fun Finished(model: AppModel, detail: DisplayBookDetail, rating: String?
                             horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             WpCover(next.title, dimensions = if (tv) DpSize(64.dp, 96.dp) else DpSize(40.dp, 60.dp), radius = 4.dp) { CoverArt(model, next.id) }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                WpText("Next in ${detail.series?.name ?: "the series"}, in your library", if (tv) 20f else 13f, c.text3, maxLines = 1)
+                                WpText(detail.series?.name?.let { stringResource(Res.string.library_finished_next_in, it) }
+                                    ?: stringResource(Res.string.library_finished_next_in_the_series), if (tv) 20f else 13f, c.text3, maxLines = 1)
                                 WpText(next.title, if (tv) 28f else 16f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
                             }
                         }
@@ -182,17 +215,17 @@ private fun Finished(model: AppModel, detail: DisplayBookDetail, rating: String?
                     Row(Modifier.padding(top = 10.dp).then(if (phone) Modifier.fillMaxWidth() else Modifier),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (next != null) {
-                            WpButton(if (short) "Start next book" else "Start ${next.title}", { model.open(Route.Reader(next.id, next.title)) },
+                            WpButton(if (short) stringResource(Res.string.library_finished_start_next) else stringResource(Res.string.library_start_title, next.title), { model.open(Route.Reader(next.id, next.title)) },
                                 if (phone) Modifier.weight(1f) else Modifier, icon = WpIcons.play, lifted = true)
                         } else {
-                            WpButton("Back to Home", { model.reset(Route.Home()) }, if (phone) Modifier.weight(1f) else Modifier, lifted = true)
+                            WpButton(stringResource(Res.string.library_finished_back_home), { model.reset(Route.Home()) }, if (phone) Modifier.weight(1f) else Modifier, lifted = true)
                         }
-                        if (!phone || next == null) WpButton("Your notes", { model.tab("notebook") }, kind = ButtonKind.SECONDARY, icon = WpIcons.notebookPen)
+                        if (!phone || next == null) WpButton(stringResource(Res.string.library_finished_your_notes), { model.tab("notebook") }, kind = ButtonKind.SECONDARY, icon = WpIcons.notebookPen)
                     }
                 }
             }
         }
-        if (!tv) WpIconButton(WpIcons.x, "Close", { model.back() },
+        if (!tv) WpIconButton(WpIcons.x, stringResource(Res.string.common_close), { model.back() },
             Modifier.align(Alignment.TopStart).padding(start = if (short) 4.dp else if (phone) 14.dp else 32.dp, top = 8.dp))
     }
 }

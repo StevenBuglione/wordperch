@@ -37,6 +37,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import wordperch.ui.screens.i18n.stringResource
 import wordperch.ui.kit.ButtonKind
 import wordperch.ui.kit.WpButton
 import wordperch.ui.kit.WpIcons
@@ -47,15 +49,38 @@ import wordperch.ui.kit.rememberAmbient
 import wordperch.ui.kit.wp
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Shared
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_cancel
+import wordperch.ui.screens.resources.notes_chapter
+import wordperch.ui.screens.resources.notes_quote_style_cover
+import wordperch.ui.screens.resources.notes_quote_style_night
+import wordperch.ui.screens.resources.notes_quote_style_paper
+import wordperch.ui.screens.resources.notes_quote_text
+import wordperch.ui.screens.resources.notes_quoted
+import wordperch.ui.screens.resources.notes_share_card
+import wordperch.ui.screens.resources.notes_share_image
+import wordperch.ui.screens.resources.notes_share_picture_copied
+import wordperch.ui.screens.resources.notes_share_picture_failed
+import wordperch.ui.screens.resources.notes_share_quote_copied
+import wordperch.ui.screens.resources.notes_share_text
+import wordperch.ui.screens.resources.notes_share_title
+import wordperch.ui.screens.resources.notes_share_unavailable
 import wordperch.ui.screens.rememberCover
 
 /** The looks a shared quote can take (F-18). */
-enum class QuoteStyle(val label: String) { COVER("Cover"), NIGHT("Night"), PAPER("Paper") }
+enum class QuoteStyle(private val named: StringResource) {
+    COVER(Res.string.notes_quote_style_cover), NIGHT(Res.string.notes_quote_style_night), PAPER(Res.string.notes_quote_style_paper);
+
+    /** The look's name in the interface's language; [name] is what's kept. */
+    val label: String get() = tr(named)
+}
 
 /** A quote to share: the words as the reader marked them, and where they're from. */
 class SharedQuote(val words: String, val title: String, val author: String?, val chapter: Int?) {
     /** The quote as text, for Share text and for apps that take no image. */
-    val text: String get() = "“$words”\n— " + listOfNotNull(title, author).joinToString(", ") + (chapter?.let { ", Chapter $it" } ?: "")
+    val text: String get() = tr(Res.string.notes_quote_text, words,
+        listOfNotNull(title, author, chapter?.let { tr(Res.string.notes_chapter, it) }).joinToString(", "))
 }
 
 /**
@@ -83,14 +108,14 @@ fun QuoteCard(quote: SharedQuote, style: QuoteStyle, cover: ImageBitmap?, modifi
         if (style == QuoteStyle.COVER && cover != null) {
             Image(cover, null, Modifier.width(56.dp).height(84.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
         } else Spacer(Modifier.height(4.dp))
-        WpText("“$words”", size, ink, book = true, lineHeight = 1.4f)
+        WpText(stringResource(Res.string.notes_quoted, words), size, ink, book = true, lineHeight = 1.4f)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 WpText(quote.title, 14f, ink, weight = FontWeight.SemiBold, maxLines = 2)
-                val by = listOfNotNull(quote.author, quote.chapter?.let { "Chapter $it" }).joinToString(" · ")
+                val by = listOfNotNull(quote.author, quote.chapter?.let { stringResource(Res.string.notes_chapter, it) }).joinToString(" · ")
                 if (by.isNotEmpty()) WpText(by, 12f, quiet, maxLines = 1)
             }
-            WpText("WordPerch", 11f, quiet, weight = FontWeight.SemiBold)
+            WpText("WordPerch", 11f, quiet, weight = FontWeight.SemiBold) // i18n-ignore: the app's name
         }
     }
 }
@@ -105,32 +130,34 @@ fun ShareQuoteSheet(model: AppModel, bookId: String, quote: SharedQuote, onClose
     val cover = rememberCover(model, bookId)
     var style by remember { mutableStateOf(QuoteStyle.entries.firstOrNull { it.name == model.platform.store.get("quote.style") } ?: QuoteStyle.COVER) }
     val layer = rememberGraphicsLayer()
-    fun done(result: Shared, what: String) = when (result) {
+    fun done(result: Shared, copied: StringResource) = when (result) {
         Shared.SHARED -> onClose()
-        Shared.COPIED -> { model.notice = "$what copied."; onClose() }
-        Shared.NONE -> model.notice = "This device can't share from here."
+        Shared.COPIED -> { model.notice = tr(copied); onClose() }
+        Shared.NONE -> model.notice = tr(Res.string.notes_share_unavailable)
     }
-    WpSheet("Share quote") {
+    WpSheet(stringResource(Res.string.notes_share_title)) {
         Box(Modifier.fillMaxWidth().padding(horizontal = if (wp.isPhone) 8.dp else 40.dp), contentAlignment = Alignment.Center) {
             // A phone-sized card on every screen: 4:5 at full width would run past a tablet's or browser's window.
+            val described = stringResource(Res.string.notes_share_card, quote.text)
             QuoteCard(quote, style, cover, Modifier.widthIn(max = 320.dp).fillMaxWidth()
-                .semantics { contentDescription = "Quote card: ${quote.text}" }
+                .semantics { contentDescription = described }
                 .drawWithContent { layer.record { this@drawWithContent.drawContent() }; drawLayer(layer) })
         }
         WpSegmented(QuoteStyle.entries.map { it.label }, style.ordinal, {
             style = QuoteStyle.entries[it]; model.platform.store.put("quote.style", style.name)
         })
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (model.platform.canShareImages) WpButton("Share image", {
+            if (model.platform.canShareImages) WpButton(stringResource(Res.string.notes_share_image), {
                 scope.launch {
                     val png = runCatching { model.platform.encodePng(layer.toImageBitmap()) }.getOrNull()
-                    if (png == null) model.notice = "Couldn't make the picture. Share it as text instead."
-                    else done(model.platform.shareImage(png, quote.text), "Picture")
+                    if (png == null) model.notice = tr(Res.string.notes_share_picture_failed)
+                    else done(model.platform.shareImage(png, quote.text), Res.string.notes_share_picture_copied)
                 }
             }, icon = WpIcons.share, compact = true)
-            WpButton("Share text", { done(model.platform.share(quote.text), "Quote") }, kind = ButtonKind.SECONDARY, compact = true)
+            WpButton(stringResource(Res.string.notes_share_text), { done(model.platform.share(quote.text), Res.string.notes_share_quote_copied) },
+                kind = ButtonKind.SECONDARY, compact = true)
             Spacer(Modifier.weight(1f))
-            WpButton("Cancel", onClose, kind = ButtonKind.DIMMED, compact = true)
+            WpButton(stringResource(Res.string.common_cancel), onClose, kind = ButtonKind.DIMMED, compact = true)
         }
     }
 }

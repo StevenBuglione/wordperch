@@ -1,0 +1,512 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home, Library, Search, Inbox, a book's page and menu, Series and Authors (#139). English is the source; see docs/contributing/translations.md. -->
+<resources>
+    <!-- Shared across the library's screens -->
+    <string name="library_home">Home</string>
+    <string name="library_library">Library</string>
+    <string name="library_series">Series</string>
+    <string name="library_authors">Authors</string>
+    <string name="library_books">Books</string>
+    <string name="library_notes">Notes</string>
+    <string name="library_people">People</string>
+    <string name="library_inbox">Inbox</string>
+    <string name="library_details">Details</string>
+    <string name="library_more">More</string>
+    <string name="library_listen">Listen</string>
+    <string name="library_ask">Ask</string>
+    <string name="library_up_next">Up next</string>
+    <string name="library_recently_added">Recently added</string>
+    <string name="library_browse_library">Browse library</string>
+    <string name="library_search_your_library">Search your library</string>
+    <string name="library_see_series">See series</string>
+    <string name="library_back_to">Back to %1$s</string>
+    <string name="library_keep_on_device">Keep on this device</string>
+    <string name="library_removed_from_device">Removed from this device. It's still on your server.</string>
+    <string name="library_unsent_place">Your place here hasn't reached your server yet. It stays until it's sent.</string>
+    <string name="library_no_books">No books yet</string>
+    <string name="library_no_books_note">Books in your library appear here. If you expect some, ask the owner to check which libraries you can see.</string>
+    <string name="library_no_matches">No matches</string>
+    <string name="library_in_your_library">In your library</string>
+    <plurals name="library_book_count">
+        <item quantity="one">%1$s book</item>
+        <item quantity="other">%1$s books</item>
+    </plurals>
+    <plurals name="library_series_count">
+        <item quantity="one">%1$s series</item>
+        <item quantity="other">%1$s series</item>
+    </plurals>
+    <plurals name="library_note_count">
+        <item quantity="one">%1$s note</item>
+        <item quantity="other">%1$s notes</item>
+    </plurals>
+    <plurals name="library_chapter_count">
+        <item quantity="one">%1$s chapter</item>
+        <item quantity="other">%1$s chapters</item>
+    </plurals>
+    <plurals name="library_books_in_your_library">
+        <item quantity="one">%1$s book in your library</item>
+        <item quantity="other">%1$s books in your library</item>
+    </plurals>
+    <!-- %1$s is a sentence such as "Ursula K. Le Guin. 6 books in your library"; %2$s how many the reader finished. -->
+    <string name="library_line_end">%1$s.</string>
+    <string name="library_line_you_finished">%1$s. You finished %2$s.</string>
+
+    <!-- Reading states, as filters and as a book's status -->
+    <string name="library_filter_all">All</string>
+    <string name="library_filter_reading">Reading</string>
+    <string name="library_filter_unread">Not started</string>
+    <string name="library_filter_finished">Finished</string>
+    <string name="library_filter_saved">Saved</string>
+    <string name="library_filter_lists">Lists</string>
+    <string name="library_status_finished">Finished</string>
+    <string name="library_status_reading">Reading, %1$d%</string>
+    <string name="library_status_unread">Not started</string>
+
+    <!-- Lengths of time -->
+    <string name="library_minutes_short">%1$d min</string>
+    <string name="library_hours_short">%1$d h</string>
+    <string name="library_hours_minutes_short">%1$d h %2$d min</string>
+
+    <!-- Where the reader is in a book -->
+    <string name="library_left_minutes">about %1$d min left</string>
+    <string name="library_left_hours">about %1$d h left</string>
+    <string name="library_left_hours_minutes">about %1$d h %2$d m left</string>
+    <string name="library_chapter">Chapter %1$d</string>
+    <string name="library_chapter_and_time">Chapter %1$d, %2$s</string>
+    <string name="library_percent_read">%1$d% read</string>
+
+    <!-- The main button for a book, in the way the reader chose to read it -->
+    <string name="library_continue_reading">Continue reading</string>
+    <string name="library_start_reading">Start reading</string>
+    <string name="library_continue_listening">Continue listening</string>
+    <string name="library_start_listening">Start listening</string>
+    <string name="library_resume_focus">Resume Focus</string>
+    <string name="library_start_focus">Start Focus</string>
+    <string name="library_start">Start</string>
+    <string name="library_start_title">Start %1$s</string>
+    <string name="library_continue">Continue</string>
+    <string name="library_continue_title">Continue %1$s</string>
+    <string name="library_read_again">Read again</string>
+    <string name="library_read_again_title">Read again %1$s</string>
+
+    <!-- Home -->
+    <string name="library_home_resume_quiz">Resume quiz %1$s</string>
+    <string name="library_home_resume_quiz_tv">Resume quiz  ·  %1$s</string>
+    <string name="library_home_recap">Recap</string>
+    <string name="library_home_cast">Who’s who</string>
+    <string name="library_home_quick_quiz">Quick quiz</string>
+    <string name="library_home_practice_again">Practice again</string>
+    <string name="library_home_about_book">About the book</string>
+    <string name="library_home_library_offline">Library offline. Opened books still read.</string>
+    <string name="library_home_check_connection">Check this device's connection and try again.</string>
+    <string name="library_home_cant_reach">Can't reach your server</string>
+    <string name="library_home_offline_note">You can still read the books saved on this device.</string>
+    <plurals name="library_home_offline_note_waiting">
+        <item quantity="one">You can still read the books saved on this device. %1$s note waiting to go to your server.</item>
+        <item quantity="other">You can still read the books saved on this device. %1$s notes waiting to go to your server.</item>
+    </plurals>
+    <string name="library_home_saved_here">Saved on this device</string>
+    <string name="library_home_welcome">Welcome, %1$s</string>
+    <string name="library_home_open_library">Open the library</string>
+    <string name="library_home_edit">Edit</string>
+    <string name="library_home_where_left_off">Where you left off</string>
+    <string name="library_home_where_left_off_chapter">Where you left off in Chapter %1$d</string>
+    <string name="library_home_since_last_read">Since you last read</string>
+    <string name="library_home_also_reading">Also reading</string>
+    <string name="library_home_see_all">See all</string>
+    <string name="library_home_try_another">Try another title or author.</string>
+    <string name="library_home_reader_books">Books in %1$s's library appear here.</string>
+    <string name="library_home_results">Results</string>
+
+    <!-- A book's page -->
+    <string name="library_book_by">By %1$s</string>
+    <plurals name="library_book_about_minutes">
+        <item quantity="one">about %1$d minute</item>
+        <item quantity="other">about %1$d minutes</item>
+    </plurals>
+    <plurals name="library_book_about_hours">
+        <item quantity="one">about %1$d hour</item>
+        <item quantity="other">about %1$d hours</item>
+    </plurals>
+    <string name="library_book_at_your_pace">at your pace</string>
+    <string name="library_book_longest">the longest takes %1$s</string>
+    <string name="library_book_spoiler_safe">spoiler-safe</string>
+    <string name="library_book_xray_safe">X-Ray stays spoiler-safe</string>
+    <string name="library_book_xray_note">People and places show only up to where you are. Ask answers the same way.</string>
+    <string name="library_book_cant_open">Can’t open</string>
+    <string name="library_book_resume">Resume</string>
+    <string name="library_book_no_chapters">The chapters appear here after the book is first opened.</string>
+    <!-- %1$s is the book's number in the series, %2$d how many books the series has, %3$s its name. -->
+    <string name="library_book_in_series">Book %1$s of %2$d in %3$s</string>
+    <string name="library_book_in_series_short">%1$s of %2$d in %3$s</string>
+    <plurals name="library_book_series_books">
+        <item quantity="one">%1$s, %2$s book</item>
+        <item quantity="other">%1$s, %2$s books</item>
+    </plurals>
+    <string name="library_book_chapters">Chapters</string>
+    <string name="library_book_notebook">Notebook</string>
+    <string name="library_book_guide">Book guide</string>
+    <string name="library_book_before_you_begin">Before you begin</string>
+    <string name="library_book_completed">Completed</string>
+    <string name="library_book_notes_empty">Notes you keep while reading this book gather here.</string>
+    <string name="library_book_borrowed_until">Borrowed from %1$s until %2$s</string>
+    <string name="library_book_original_file">Original file</string>
+    <string name="library_book_original_note">The file as your library keeps it, with its own layout, to open in another app.</string>
+    <string name="library_book_download_original">Download original</string>
+    <string name="library_book_original_downloading">The original file is downloading.</string>
+    <string name="library_book_download_failed">Couldn't download it. %1$s</string>
+    <string name="library_book_saving_percent">Saving, %1$d%.</string>
+    <string name="library_book_offline_size">Available offline. Uses %1$s here.</string>
+    <string name="library_book_read_without_server">Read it here without your server.</string>
+    <string name="library_book_no_description">Your library has no description of this book.</string>
+    <plurals name="library_book_fact_authors">
+        <item quantity="one">Author</item>
+        <item quantity="other">Authors</item>
+    </plurals>
+    <string name="library_book_fact_series">Series</string>
+    <string name="library_book_fact_published">Published</string>
+    <string name="library_book_fact_genres">Genres</string>
+    <string name="library_book_fact_language">Language</string>
+    <string name="library_book_fact_pages">Pages</string>
+    <string name="library_book_fact_words">Words</string>
+    <string name="library_book_words_thousands">%1$dk</string>
+    <string name="library_book_cant_read">Your library account can't open books for reading. Ask the owner to allow downloads.</string>
+    <string name="library_language_en">English</string>
+    <string name="library_language_fr">French</string>
+    <string name="library_language_de">German</string>
+    <string name="library_language_es">Spanish</string>
+    <string name="library_language_it">Italian</string>
+    <string name="library_language_pt">Portuguese</string>
+    <string name="library_language_nl">Dutch</string>
+    <string name="library_language_ja">Japanese</string>
+    <string name="library_language_zh">Chinese</string>
+    <string name="library_language_ru">Russian</string>
+    <string name="library_language_la">Latin</string>
+    <string name="library_language_el">Greek</string>
+    <string name="library_language_sv">Swedish</string>
+    <string name="library_language_pl">Polish</string>
+
+    <!-- A book's menu -->
+    <string name="library_menu_borrower_has_book">They can already open it.</string>
+    <string name="library_menu_loan_age_limit">It's outside their age limit.</string>
+    <string name="library_menu_lending_off">Your server's owner has turned lending off.</string>
+    <string name="library_menu_report_title">Report a problem</string>
+    <string name="library_menu_add_to_list">Add to list</string>
+    <string name="library_menu_start_over_title">Start over?</string>
+    <string name="library_menu_borrowed">Borrowed</string>
+    <string name="library_menu_lend">Lend</string>
+    <string name="library_menu_discard_report">Discard your report?</string>
+    <string name="library_menu_keep_writing">Keep writing</string>
+    <string name="library_menu_report_note">Only your server's admin sees this. Tell them what's wrong with this book: its cover, its details, missing pages, or text that doesn't read right.</string>
+    <string name="library_menu_whats_wrong">What's wrong?</string>
+    <string name="library_menu_send">Send</string>
+    <string name="library_menu_report_sent">Sent. Your server's admin will see it.</string>
+    <string name="library_menu_lists_note">Your reading lists are kept in Kavita, so its own reader shows them too.</string>
+    <string name="library_menu_list_shared">%1$s (shared)</string>
+    <string name="library_menu_list_removed">Taken off %1$s.</string>
+    <string name="library_menu_list_added">Added to %1$s.</string>
+    <string name="library_menu_no_lists">You have no lists yet. Name one to start it.</string>
+    <string name="library_menu_new_list">New list</string>
+    <string name="library_menu_add">Add</string>
+    <!-- %1$s is who lent the book, %2$s the day it's due back. -->
+    <string name="library_menu_borrowed_note">%1$s lent you this book until %2$s. Your place, notes and highlights stay yours after you give it back.</string>
+    <string name="library_menu_renew">Renew for 21 more days</string>
+    <string name="library_menu_renewed">Renewed until %1$s.</string>
+    <string name="library_menu_renewed_once">You've renewed it once already.</string>
+    <string name="library_menu_give_back">Give it back to %1$s</string>
+    <string name="library_menu_given_back">Given back.</string>
+    <string name="library_menu_lend_note">Lend it to someone in your household for 21 days. They read it here and can't download it. They can renew once and keep their own notes. You can ask for it back at any time.</string>
+    <string name="library_menu_ask_back">Ask %1$s for it back, due %2$s</string>
+    <string name="library_menu_asked_back">Asked %1$s for it back.</string>
+    <string name="library_menu_lend_to">Lend to %1$s</string>
+    <string name="library_menu_lent_until">Lent to %1$s until %2$s.</string>
+    <string name="library_menu_no_one">There's no one else in your household to lend it to.</string>
+    <string name="library_menu_start_over_note">Reset your reading position on all WordPerch devices? Your notes, highlights, history and Kavita position will stay intact.</string>
+    <string name="library_menu_start_over">Start over</string>
+    <string name="library_menu_starting_over">Starting from the beginning.</string>
+    <string name="library_menu_remove_up_next">Remove from Up next</string>
+    <string name="library_menu_add_up_next">Add to Up next</string>
+    <string name="library_menu_removed_up_next">Removed from Up next.</string>
+    <string name="library_menu_added_up_next">Added to Up next on Home.</string>
+    <string name="library_menu_mark_unfinished">Mark as not finished</string>
+    <string name="library_menu_mark_finished">Mark as finished</string>
+    <string name="library_menu_back_in_continue">Back in Continue reading.</string>
+    <string name="library_menu_show_home">Show on Home</string>
+    <string name="library_menu_hide_home">Hide from Home</string>
+    <string name="library_menu_back_on_home">Back on Home.</string>
+    <string name="library_menu_hidden_home">Hidden from Home. It stays in your library.</string>
+    <string name="library_menu_borrowed_from">Borrowed from %1$s</string>
+    <string name="library_menu_lent_to">Lent to %1$s</string>
+    <string name="library_menu_keeping">Keeping on this device, %1$d%</string>
+    <string name="library_menu_remove_device">Remove from this device</string>
+    <string name="library_menu_saving">Saving. You can close this menu.</string>
+    <string name="library_menu_saved">Saved. You can read it here without your server.</string>
+    <string name="library_menu_read_on">Read on %1$s</string>
+    <string name="library_menu_tv_off">%1$s is off or asleep. Open WordPerch on it first.</string>
+    <string name="library_menu_report_book">Report a problem with this book</string>
+
+    <!-- Book finished -->
+    <string name="library_finished_title">Finished</string>
+    <string name="library_finished_loved">Loved it</string>
+    <string name="library_finished_liked">Liked it</string>
+    <string name="library_finished_not_for_me">Not for me</string>
+    <string name="library_finished_about">about %1$s</string>
+    <string name="library_finished_mark_failed">Couldn't mark this book finished. %1$s</string>
+    <string name="library_finished_rating_failed">Couldn't save your rating. %1$s</string>
+    <string name="library_finished_last_note">Your last note</string>
+    <string name="library_finished_last_passage">The last passage you marked</string>
+    <string name="library_finished_how_was_it">How was it? Only you see this.</string>
+    <string name="library_finished_next_in">Next in %1$s, in your library</string>
+    <string name="library_finished_next_in_the_series">Next in the series, in your library</string>
+    <string name="library_finished_start_next">Start next book</string>
+    <string name="library_finished_back_home">Back to Home</string>
+    <string name="library_finished_your_notes">Your notes</string>
+
+    <!-- Series and Authors -->
+    <string name="library_series_none">No series yet</string>
+    <string name="library_series_none_note">Books your server keeps together as a series appear here.</string>
+    <string name="library_series_search">Search series</string>
+    <string name="library_series_search_count">Search %1$s series</string>
+    <string name="library_series_empty">Series on your server appear here once it has read your library.</string>
+    <string name="library_series_no_match">No series match.</string>
+    <plurals name="library_series_finished_all">
+        <item quantity="one">Finished all %1$s</item>
+        <item quantity="other">Finished all %1$s</item>
+    </plurals>
+    <string name="library_series_read_of">%1$s of %2$s read</string>
+    <plurals name="library_series_books_reading">
+        <item quantity="one">%1$s books, reading</item>
+        <item quantity="other">%1$s books, reading</item>
+    </plurals>
+    <!-- %1$d is the book's number in the series, %2$d how many, %3$d how far the reader is, %4$s the book's title. -->
+    <string name="library_series_progress">Book %1$d of %2$d, %3$d% into %4$s</string>
+    <string name="library_series_ask">Ask about the series</string>
+    <string name="library_series_ask_question">Tell me about the %1$s series so far, without spoilers past where I am.</string>
+    <string name="library_series_more_by">More by %1$s</string>
+    <string name="library_series_where_you_are">Where you are</string>
+    <string name="library_series_where_line">Book %1$d, %2$s. %3$d% read.</string>
+    <string name="library_series_recap">Recap %1$s so far</string>
+    <string name="library_series_whos_who">Who's who so far</string>
+    <string name="library_series_about">About</string>
+    <string name="library_authors_none">No authors yet</string>
+    <string name="library_authors_none_note">Writers named in your books appear here.</string>
+    <string name="library_authors_search">Search authors</string>
+    <string name="library_authors_search_count">Search %1$s authors</string>
+    <string name="library_authors_no_match">No authors match.</string>
+    <string name="library_author_finished_count">%1$s finished</string>
+    <string name="library_author_reading">reading</string>
+    <string name="library_author_ask">Ask about %1$s</string>
+    <string name="library_author_ask_question">What should I know about %1$s's books?</string>
+    <string name="library_author_other_books">Other books</string>
+    <string name="library_author_ask_heading">Ask about their books</string>
+    <string name="library_author_start_next">Where should I start next?</string>
+    <string name="library_author_start_next_question">Of %1$s's books in my library, where should I start next?</string>
+    <string name="library_author_ties">What ties their books together?</string>
+    <string name="library_author_ties_question">What ties %1$s's books together?</string>
+    <string name="library_author_your_reading">Your reading</string>
+    <string name="library_author_finished">Finished</string>
+    <string name="library_author_finished_of">%1$s of %2$s</string>
+    <string name="library_author_reading_now">Reading now</string>
+    <string name="library_author_none">None</string>
+
+    <!-- The library shelf -->
+    <string name="library_sort_title">Title</string>
+    <string name="library_sort_author">Author</string>
+    <string name="library_sort_by">Sort by %1$s</string>
+    <string name="library_load_more_failed">Couldn’t load more books. Try again.</string>
+    <string name="library_more_filters">More filters</string>
+    <string name="library_syncing">Getting your library from your server: %1$s of %2$s series so far. Series and authors fill in as it goes.</string>
+    <string name="library_saved_none">No saved books</string>
+    <string name="library_saved_none_note">Turn on Keep on this device in a book's Details to read it offline.</string>
+    <string name="library_reading_none">Nothing in progress</string>
+    <string name="library_reading_none_note">Books you start reading on any device show up here.</string>
+    <string name="library_finished_none">Nothing finished yet</string>
+    <string name="library_finished_none_note">Books you finish here or in Kavita's reader show up here.</string>
+    <string name="library_unread_none">You've started everything</string>
+    <string name="library_unread_none_note">Every book you can see has been opened.</string>
+    <string name="library_show_more">Show more</string>
+    <plurals name="library_list_books">
+        <item quantity="one">%1$s book, kept in Kavita</item>
+        <item quantity="other">%1$s books, kept in Kavita</item>
+    </plurals>
+    <string name="library_list_empty">Nothing in this list</string>
+    <string name="library_list_empty_note">Add books to it from a book's menu, here or in Kavita.</string>
+    <string name="library_up_next_failed_order">Couldn't change the order. %1$s</string>
+    <string name="library_up_next_note">The order Home shows, on every device. The first book is the one offered when you finish another.</string>
+    <string name="library_up_next_failed">Couldn't load Up next. %1$s</string>
+    <string name="library_up_next_none">Nothing up next</string>
+    <string name="library_up_next_none_note">Choose Add to Up next from a book’s menu.</string>
+    <string name="library_up_next_move_up">Move %1$s up</string>
+    <string name="library_up_next_move_down">Move %1$s down</string>
+    <string name="library_up_next_take_off">Take %1$s off Up next</string>
+
+    <!-- Search -->
+    <string name="library_search_your_highlight">Your highlight</string>
+    <string name="library_search_your_note">Your note</string>
+    <string name="library_search_study_note">Study note</string>
+    <string name="library_search_placeholder">Books, series, authors and notes</string>
+    <string name="library_search_top_results">Top results</string>
+    <string name="library_search_recent">Recent searches</string>
+    <string name="library_search_clear">Clear</string>
+    <string name="library_search_current_book">Current book</string>
+    <string name="library_search_ask_book">Ask about this book</string>
+    <string name="library_search_hint">Try an author’s last name or a line from your notes.</string>
+    <string name="library_search_no_matches_for">No matches for “%1$s”</string>
+    <string name="library_search_did_you_mean_ask">Did you mean “%1$s”? Or ask about it, up to where you are.</string>
+    <string name="library_search_did_you_mean">Did you mean “%1$s”?</string>
+    <string name="library_search_shorter_ask">Try a shorter word, or the author's last name. Or ask about it, up to where you are.</string>
+    <string name="library_search_shorter">Try a shorter word, or the author's last name.</string>
+    <string name="library_search_for">Search “%1$s”</string>
+    <string name="library_search_ask_about">Ask about “%1$s”</string>
+    <string name="library_search_top_result">Top result</string>
+    <string name="library_search_in_notes">In your notes</string>
+    <string name="library_search_series_book">%1$s, book %2$s</string>
+    <string name="library_search_ask_question">What does the book say about %1$s so far?</string>
+    <!-- %1$s is a book's title, %2$d the chapter a person or place first comes up in, %3$d how many times. -->
+    <string name="library_search_person_once">%1$s, from Chapter %2$d, once so far</string>
+    <string name="library_search_person_times">%1$s, from Chapter %2$d, %3$d times so far</string>
+    <string name="library_search_answers_stop">Answers stop at where you are.</string>
+
+    <!-- Inbox -->
+    <plurals name="library_inbox_hours_ago">
+        <item quantity="one">%1$d h ago</item>
+        <item quantity="other">%1$d h ago</item>
+    </plurals>
+    <string name="library_inbox_your_server">Your server</string>
+    <plurals name="library_inbox_new">
+        <item quantity="one">Inbox, %1$d new</item>
+        <item quantity="other">Inbox, %1$d new</item>
+    </plurals>
+    <string name="library_inbox_nothing_new">Nothing new</string>
+    <string name="library_inbox_nothing_new_note">New books, X-Ray guides and answers from your server's admin show up here. Choose what reaches you in Settings, Notifications.</string>
+    <string name="library_inbox_nothing_new_tv">New books, X-Ray guides and answers from your server's admin show up here.</string>
+    <string name="library_inbox_today">Today</string>
+    <string name="library_inbox_this_week">This week</string>
+    <string name="library_inbox_earlier">Earlier</string>
+    <string name="library_inbox_finish_note">Finish note</string>
+    <string name="library_inbox_view_book">View book</string>
+    <string name="library_inbox_back_to_close">Back to close</string>
+    <string name="library_inbox_see_all">See all %1$s</string>
+    <!-- A book's menu (#135) -->
+    <string name="library_menu_add_to_collection">Add to collection</string>
+    <!-- A series' volumes (#136). %1$s is how many the reader has, %2$s how many the series has. -->
+    <string name="library_series_owned_of">%1$s of %2$s owned</string>
+    <!-- %1$s is library_series_owned_of or library_book_count, %2$s how many the reader finished. -->
+    <string name="library_series_owned_read">%1$s · %2$s read</string>
+    <!-- %1$s is the volume's own number, such as 4 or 2.5. -->
+    <string name="library_series_where_volume">Book %1$s, %2$s. %3$d% read.</string>
+    <string name="library_series_volume_progress">Book %1$s of %2$d, %3$d% into %4$s</string>
+    <string name="library_volume_read">Read</string>
+    <string name="library_volume_reading">Reading · %1$d%</string>
+    <string name="library_volume_unread">Unread</string>
+    <string name="library_volume_number">Book %1$d</string>
+    <string name="library_volume_missing">Missing</string>
+    <string name="library_volume_missing_description">Book %1$d, not in your library</string>
+    <string name="library_filter_shelves">Shelves</string>
+    <!-- Collections and smart shelves (#135) -->
+    <string name="library_shelf_not_rated">Not rated</string>
+    <string name="library_shelf_format_epub">EPUB</string>
+    <string name="library_shelf_format_pdf">PDF</string>
+    <string name="library_shelf_format_comics">Comics</string>
+    <string name="library_shelf_added_any">Any time</string>
+    <string name="library_shelf_added_week">Last week</string>
+    <string name="library_shelf_added_month">Last month</string>
+    <string name="library_shelf_added_three_months">Last 3 months</string>
+    <string name="library_shelf_added_year">Last year</string>
+    <string name="library_shelf_sort_manual">Your order</string>
+    <string name="library_shelf_problem_name">Give it a name.</string>
+    <string name="library_shelf_problem_name_long">Use a name of 80 characters or fewer.</string>
+    <string name="library_shelf_problem_description">Keep the description to 500 characters.</string>
+    <string name="library_shelf_problem_hours">Write a length in hours, such as 2 or 1.5.</string>
+    <string name="library_shelf_problem_hours_order">The shortest length is longer than the longest.</string>
+    <string name="library_shelf_problem_too_many">Choose up to %1$d of each.</string>
+    <!-- Two choices of a rule, either of which matches: "Mystery or Fantasy". Longer lists repeat it. -->
+    <string name="library_shelf_rule_or">%1$s or %2$s</string>
+    <string name="library_shelf_rule_hours_between">%1$s to %2$s hours</string>
+    <string name="library_shelf_rule_hours_under">Under %1$s hours</string>
+    <string name="library_shelf_rule_hours_over">Over %1$s hours</string>
+    <plurals name="library_shelf_rule_authors">
+        <item quantity="one">%1$d author</item>
+        <item quantity="other">%1$d authors</item>
+    </plurals>
+    <plurals name="library_shelf_rule_series">
+        <item quantity="one">%1$d series</item>
+        <item quantity="other">%1$d series</item>
+    </plurals>
+    <plurals name="library_shelf_rule_added_days">
+        <item quantity="one">Added in the last %1$d day</item>
+        <item quantity="other">Added in the last %1$d days</item>
+    </plurals>
+    <string name="library_shelf_every_book">Every book</string>
+    <string name="library_shelf_smart_meta">Smart shelf · %1$s</string>
+    <string name="library_shelf_shared_by">Shared by %1$s</string>
+    <string name="library_shelf_shared_household">Shared with your household</string>
+    <string name="library_shelf_new_collection">New collection</string>
+    <string name="library_shelf_new_smart">New smart shelf</string>
+    <string name="library_shelf_arrange">Arrange</string>
+    <string name="library_shelf_arrange_shelves">Arrange shelves</string>
+    <string name="library_shelf_none">No shelves yet</string>
+    <string name="library_shelf_none_tv">Make collections and smart shelves on your phone, tablet or browser. They show here too.</string>
+    <string name="library_shelf_none_note">A collection holds the books you choose, in your order. A smart shelf fills itself from rules, such as unread mysteries under four hours.</string>
+    <string name="library_shelf_shared_with_you">Shared with you</string>
+    <string name="library_shelf_delete">Delete</string>
+    <string name="library_shelf_delete_smart">Delete this smart shelf? Its books stay in your library.</string>
+    <string name="library_shelf_delete_collection">Delete this collection? Its books stay in your library.</string>
+    <string name="library_shelf_keep">Keep it</string>
+    <string name="library_shelf_deleted">Deleted %1$s.</string>
+    <string name="library_shelf_no_match">Nothing matches yet</string>
+    <string name="library_shelf_no_match_note">Books that match these rules show here as your library and reading change.</string>
+    <string name="library_shelf_edit_rules">Edit rules</string>
+    <string name="library_shelf_none_to_open">Nothing here you can open</string>
+    <string name="library_shelf_none_to_open_note">This collection holds books from libraries you can't see.</string>
+    <string name="library_shelf_empty_tv">Add books on your phone, tablet or browser.</string>
+    <string name="library_shelf_empty_note">Choose Add to collection from a book's menu.</string>
+    <string name="library_shelf_edit_title">Edit %1$s</string>
+    <string name="library_shelf_name_smart">Name, such as Short mysteries</string>
+    <string name="library_shelf_name_collection">Name, such as Summer reading</string>
+    <string name="library_shelf_description">Description (optional)</string>
+    <string name="library_shelf_rule_state">Read state</string>
+    <string name="library_shelf_rule_rating">Your rating</string>
+    <string name="library_shelf_rule_format">Format</string>
+    <string name="library_shelf_rule_added">Added to your library</string>
+    <string name="library_shelf_rule_length">Length</string>
+    <string name="library_shelf_find_author">Find an author</string>
+    <string name="library_shelf_find_series">Find a series</string>
+    <string name="library_shelf_counting">Counting the books that match…</string>
+    <plurals name="library_shelf_matching">
+        <item quantity="one">%1$s book matches now.</item>
+        <item quantity="other">%1$s books match now.</item>
+    </plurals>
+    <string name="library_shelf_rules_note">Every rule must match. Within a rule, any choice matches. The shelf updates itself as your library and reading change.</string>
+    <string name="library_shelf_order">Order</string>
+    <string name="library_shelf_home_note">A row of its books on your Home, after Up next.</string>
+    <string name="library_shelf_share">Share with your household</string>
+    <string name="library_shelf_share_note">Others in your household can open it, but not change it. Each sees only the books they can open.</string>
+    <string name="library_shelf_make_smart">Make smart shelf</string>
+    <string name="library_shelf_make_collection">Make collection</string>
+    <plurals name="library_shelf_limit">
+        <item quantity="one">You have %1$d shelf, the most there can be. Delete one first.</item>
+        <item quantity="other">You have %1$d shelves, the most there can be. Delete one first.</item>
+    </plurals>
+    <string name="library_shelf_hours_least">At least (hours)</string>
+    <string name="library_shelf_hours_most">At most (hours)</string>
+    <plurals name="library_shelf_reading_speed">
+        <item quantity="one">At your reading speed of %1$s word a minute. Change it in Settings.</item>
+        <item quantity="other">At your reading speed of %1$s words a minute. Change it in Settings.</item>
+    </plurals>
+    <string name="library_shelf_add_genre">Add a genre, such as Mystery</string>
+    <string name="library_shelf_unknown">Unknown</string>
+    <string name="library_shelf_arrange_note">The order %1$s shows on every device.</string>
+    <string name="library_shelf_take_out">Take %1$s out of %2$s</string>
+    <string name="library_shelf_arrange_shelves_note">Library lists your shelves in this order, and Home shows the ones you put there in it too.</string>
+    <string name="library_shelf_smart">Smart shelf</string>
+    <string name="library_shelf_collection">Collection</string>
+    <string name="library_shelf_on_home">On Home</string>
+    <string name="library_shelf_collections_note">Collections are yours, in the order you choose, on every device.</string>
+    <string name="library_shelf_taken_out">Taken out of %1$s.</string>
+    <string name="library_shelf_full">%1$s is full.</string>
+    <string name="library_shelf_no_collections">You have no collections yet. Name one to start it.</string>
+    <string name="library_home_no_library_title">No library shared with you yet</string>
+    <string name="library_home_no_library">You're signed in as %1$s, but that Kavita account can't see any library on this server. Ask the owner to give it access to a library in Kavita, then check again.</string>
+    <string name="library_check_again">Check again</string>
+</resources>

@@ -36,8 +36,9 @@ class StudyFamiliesTest {
     }
 
     @Test
-    fun evidenceTabsHaveDistinctSpokenNames() {
-        val labels = EvidenceKind.entries.map { it.label }
+    fun evidenceTabsHaveDistinctSpokenNames() = kotlinx.coroutines.test.runTest {
+        wordperch.ui.screens.i18n.Words.load(wordperch.ui.screens.i18n.UiLocale("en"))
+        val labels = EvidenceKind.entries.map { wordperch.ui.screens.i18n.tr(it.label) }
         assertTrue(labels.all { it.isNotBlank() })
         assertEquals(labels.size, labels.toSet().size)
     }

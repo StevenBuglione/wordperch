@@ -37,6 +37,17 @@ import wordperch.ui.kit.WpText
 import wordperch.ui.kit.rememberInteraction
 import wordperch.ui.kit.wp
 import wordperch.ui.kit.wpTap
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.number
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.reader_search_first_places
+import wordperch.ui.screens.resources.reader_search_looking
+import wordperch.ui.screens.resources.reader_search_nothing
+import wordperch.ui.screens.resources.reader_search_placeholder
+import wordperch.ui.screens.resources.reader_search_places
+import wordperch.ui.screens.resources.reader_search_title
+import wordperch.ui.screens.resources.reader_search_too_short
 
 /** One place a search found: the passage, a few words around the match, and where in the text the match starts. */
 private class Hit(val index: Int, val before: String, val match: String, val after: String)
@@ -105,14 +116,14 @@ internal fun ReaderSearchSheet(
     }
     val frame = if (wp.isPhone) Modifier.fillMaxWidth() else Modifier.width(420.dp)
     val results = if (hits.isEmpty()) Modifier else if (wp.isPhone) Modifier.fillMaxHeight(0.8f) else Modifier.height(620.dp)
-    WpSheet("Search in book", frame.then(results)) {
-        WpField(query, "Words in this book", Modifier.fillMaxWidth(), icon = WpIcons.search, autoFocus = !wp.isTv)
+    WpSheet(stringResource(Res.string.reader_search_title), frame.then(results)) {
+        WpField(query, stringResource(Res.string.reader_search_placeholder), Modifier.fillMaxWidth(), icon = WpIcons.search, autoFocus = !wp.isTv)
         val status = when {
-            asked.length < 2 -> "Type at least two letters."
-            looking -> "Searching what you've read…"
-            hits.isEmpty() -> "Nothing you've read so far matches “$asked”."
-            hits.size >= MOST -> "The first $MOST places. Add a word to narrow it down."
-            else -> if (hits.size == 1) "1 place" else "${hits.size} places"
+            asked.length < 2 -> stringResource(Res.string.reader_search_too_short)
+            looking -> stringResource(Res.string.reader_search_looking)
+            hits.isEmpty() -> stringResource(Res.string.reader_search_nothing, asked)
+            hits.size >= MOST -> stringResource(Res.string.reader_search_first_places, number(MOST))
+            else -> pluralStringResource(Res.plurals.reader_search_places, hits.size, number(hits.size))
         }
         WpText(status, 13f, c.text3, Modifier.padding(top = 10.dp, bottom = 6.dp))
         LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -49,6 +49,12 @@ import wordperch.ui.kit.LocalSheetDismiss
 import wordperch.ui.kit.WpModal
 import wordperch.ui.screens.AppModel
 import wordperch.ui.tokens.Device
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_close
+import wordperch.ui.screens.resources.study_ask_about
+import wordperch.ui.screens.resources.study_ask_about_this_book
+import wordperch.ui.screens.resources.study_open
+import wordperch.ui.screens.i18n.stringResource
 
 /**
  * Ask beside an open book (F-16). On a wide screen it docks beside the page (right on the web, left on a tablet,
@@ -95,7 +101,8 @@ internal fun ReaderWithAsk(model: AppModel, readerNow: @Composable () -> Unit) {
             }
         }
         val ask: @Composable () -> Unit = { conversation(host) }
-        val edge = Modifier.pullToDismiss { model.askPane = null }.semantics { paneTitle = "Ask about ${pane.title.ifBlank { "this book" }}" }
+        val about = if (pane.title.isBlank()) stringResource(Res.string.study_ask_about_this_book) else stringResource(Res.string.study_ask_about, pane.title)
+        val edge = Modifier.pullToDismiss { model.askPane = null }.semantics { paneTitle = about }
         val safe = LocalSafeInsets.current ?: WindowInsets.safeDrawing
         when (mode) {
             "docked" -> {
@@ -117,7 +124,7 @@ internal fun ReaderWithAsk(model: AppModel, readerNow: @Composable () -> Unit) {
             // The phone's sheet follows the kit's modal: the same scrim, swipe and Back, its background down to the
             // bottom edge and the follow-up field above the home indicator and the keyboard.
             "sheet" -> WpModal(host.close) {
-                Box(Modifier.pullToDismiss(LocalSheetDismiss.current).semantics { paneTitle = "Ask about ${pane.title.ifBlank { "this book" }}" }
+                Box(Modifier.pullToDismiss(LocalSheetDismiss.current).semantics { paneTitle = about }
                     .fillMaxWidth().height(tall * 0.72f)
                     .shadow(24.dp, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                     .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(c.canvas)
@@ -135,10 +142,10 @@ internal fun ReaderWithAsk(model: AppModel, readerNow: @Composable () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    WpText("Ask about ${pane.title.ifBlank { "this book" }}", 15f, c.text1, Modifier.weight(1f), maxLines = 1)
-                    WpButton("Open", { model.askPaneMode(if (canDock) (model.platform.store.get("ask.pane") ?: "docked") else "docked") },
+                    WpText(about, 15f, c.text1, Modifier.weight(1f), maxLines = 1)
+                    WpButton(stringResource(Res.string.study_open), { model.askPaneMode(if (canDock) (model.platform.store.get("ask.pane") ?: "docked") else "docked") },
                         kind = ButtonKind.SECONDARY, compact = true)
-                    WpButton("Close", { model.askPane = null }, kind = ButtonKind.DIMMED, compact = true)
+                    WpButton(stringResource(Res.string.common_close), { model.askPane = null }, kind = ButtonKind.DIMMED, compact = true)
                 }
             }
         }

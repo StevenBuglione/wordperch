@@ -21,6 +21,28 @@ import wordperch.ui.screens.settings.chargeLabel
 import wordperch.ui.screens.settings.outcome
 import wordperch.ui.screens.settings.providerLabel
 import wordperch.ui.screens.settings.tokensLabel
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_done
+import wordperch.ui.screens.resources.common_try_again
+import wordperch.ui.screens.resources.study_about_answer
+import wordperch.ui.screens.resources.study_check_again
+import wordperch.ui.screens.resources.study_checking
+import wordperch.ui.screens.resources.study_mark_not_charged
+import wordperch.ui.screens.resources.study_receipt_cost
+import wordperch.ui.screens.resources.study_receipt_load_failed
+import wordperch.ui.screens.resources.study_receipt_model
+import wordperch.ui.screens.resources.study_receipt_none
+import wordperch.ui.screens.resources.study_receipt_not_reported
+import wordperch.ui.screens.resources.study_receipt_private
+import wordperch.ui.screens.resources.study_receipt_provider
+import wordperch.ui.screens.resources.study_receipt_result
+import wordperch.ui.screens.resources.study_receipt_substituted
+import wordperch.ui.screens.resources.study_receipt_tokens
+import wordperch.ui.screens.resources.study_receipt_unconfirmed
+import wordperch.ui.screens.resources.study_receipt_unreachable
+import wordperch.ui.screens.resources.study_undo_not_charged
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.tr
 
 /**
  * "About this answer": the receipt for the request behind one result. It names the provider and model, and shows
@@ -48,9 +70,9 @@ internal fun AboutAnswer(model: AppModel, operation: String) {
             note = try {
                 val after = work()
                 shown = after
-                if (after.uncertain) "Still unconfirmed. Check with ${after.providerLabel()} before trying again." else null
+                if (after.uncertain) tr(Res.string.study_receipt_unconfirmed, after.providerLabel()) else null
             } catch (e: CancellationException) { throw e }
-            catch (_: Throwable) { "Couldn’t reach your server. Nothing was sent to a model." }
+            catch (_: Throwable) { tr(Res.string.study_receipt_unreachable) }
             finally { busy = false }
         }
     }
@@ -58,22 +80,22 @@ internal fun AboutAnswer(model: AppModel, operation: String) {
     WpModal(close, hold = busy) {
         val frame = if (wp.isPhone) Modifier.fillMaxWidth() else Modifier.width(460.dp)
         Box(frame) {
-            WpSheet("About this answer", Modifier.fillMaxWidth()) {
+            WpSheet(stringResource(Res.string.study_about_answer), Modifier.fillMaxWidth()) {
                 when (val state = load.state) {
                     Load.Loading -> WpSkeleton(Modifier.fillMaxWidth().height(120.dp))
                     is Load.Failed -> {
-                        Body("Couldn’t load this answer’s details. ${state.message}")
-                        WpButton("Try again", load.retry, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
+                        Body(stringResource(Res.string.study_receipt_load_failed, state.message))
+                        WpButton(stringResource(Res.string.common_try_again), load.retry, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
                     }
                     is Load.Ready -> {
                         val receipt = shown ?: state.value
-                        if (receipt == null) Body("There’s no record for this answer. It may have been saved from an earlier request, so nothing new was sent.")
+                        if (receipt == null) Body(stringResource(Res.string.study_receipt_none))
                         else Receipt(receipt, busy, note,
                             check = { act { client.modelReceipt(operation, reader) } },
                             resolve = { notCharged -> act { client.resolveReceipt(operation, notCharged, reader) } })
                     }
                 }
-                WpButton("Done", close, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, enabled = !busy)
+                WpButton(stringResource(Res.string.common_done), close, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, enabled = !busy)
             }
         }
     }
@@ -82,24 +104,24 @@ internal fun AboutAnswer(model: AppModel, operation: String) {
 @Composable
 private fun Receipt(r: ModelReceipt, busy: Boolean, note: String?, check: () -> Unit, resolve: (Boolean) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Fact("Provider", r.providerLabel())
-        Fact("Model", r.model)
-        r.requestedModel?.let { Body("The provider answered with ${r.model}. You chose $it.") }
-        Fact("Tokens", r.tokensLabel() ?: "Not reported")
-        Fact("Cost", r.chargeLabel())
-        Fact("Result", r.outcome())
+        Fact(stringResource(Res.string.study_receipt_provider), r.providerLabel())
+        Fact(stringResource(Res.string.study_receipt_model), r.model)
+        r.requestedModel?.let { Body(stringResource(Res.string.study_receipt_substituted, r.model, it)) }
+        Fact(stringResource(Res.string.study_receipt_tokens), r.tokensLabel() ?: stringResource(Res.string.study_receipt_not_reported))
+        Fact(stringResource(Res.string.study_receipt_cost), r.chargeLabel())
+        Fact(stringResource(Res.string.study_receipt_result), r.outcome())
     }
     if (r.uncertain) {
         Body(UNCERTAIN)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            WpButton(if (busy) "Checking…" else "Check again", check, Modifier.fillMaxWidth(), enabled = !busy)
-            WpButton("Mark as not charged", { resolve(true) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, enabled = !busy)
+            WpButton(if (busy) stringResource(Res.string.study_checking) else stringResource(Res.string.study_check_again), check, Modifier.fillMaxWidth(), enabled = !busy)
+            WpButton(stringResource(Res.string.study_mark_not_charged), { resolve(true) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, enabled = !busy)
         }
     } else if (r.resolution == "not_charged") {
-        WpButton("Undo “not charged”", { resolve(false) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, enabled = !busy)
+        WpButton(stringResource(Res.string.study_undo_not_charged), { resolve(false) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, enabled = !busy)
     }
     note?.let { Body(it) }
-    Body("This record keeps no question, passage or answer, and only you can see it.", quiet = true)
+    Body(stringResource(Res.string.study_receipt_private), quiet = true)
 }
 
 @Composable

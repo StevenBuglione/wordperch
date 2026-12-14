@@ -96,9 +96,35 @@ import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Route
 import wordperch.ui.screens.rememberCover
 import wordperch.ui.tokens.Motion
+import org.jetbrains.compose.resources.StringResource
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.number
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_back
+import wordperch.ui.screens.resources.reader_chrome_ahead_in_chapter
+import wordperch.ui.screens.resources.reader_chrome_ahead_sentence
+import wordperch.ui.screens.resources.reader_chrome_another_device
+import wordperch.ui.screens.resources.reader_chrome_back_sentence
+import wordperch.ui.screens.resources.reader_chrome_further_ahead
+import wordperch.ui.screens.resources.reader_chrome_go_there
+import wordperch.ui.screens.resources.reader_chrome_mode_focus
+import wordperch.ui.screens.resources.reader_chrome_mode_listen
+import wordperch.ui.screens.resources.reader_chrome_mode_page
+import wordperch.ui.screens.resources.reader_chrome_more
+import wordperch.ui.screens.resources.reader_chrome_play
+import wordperch.ui.screens.resources.reader_chrome_settings
+import wordperch.ui.screens.resources.reader_chrome_stay
+import wordperch.ui.screens.resources.reader_display
+import wordperch.ui.screens.resources.reader_playback_pause
 
 /** The reader's three ways to read, in the order WordPerch puts them: one word at a time, read aloud, and the page. */
-internal enum class ReadMode(val label: String) { FOCUS("Focus"), LISTEN("Listen"), PAGE("Page") }
+internal enum class ReadMode(private val text: StringResource) {
+    FOCUS(Res.string.reader_chrome_mode_focus), LISTEN(Res.string.reader_chrome_mode_listen), PAGE(Res.string.reader_chrome_mode_page);
+
+    /** The mode's name in the interface's language. */
+    val label: String get() = tr(text)
+}
 
 /** Play, and a sentence back or ahead: the middle of the control layer in Focus and Listen. */
 internal class Transport(val playing: Boolean, val onPlay: () -> Unit, val onBack: () -> Unit, val onAhead: () -> Unit)
@@ -124,12 +150,12 @@ internal fun PlaceOfferBar(offer: PlaceOffer, modifier: Modifier = Modifier) {
         .pointerInput(Unit) { detectTapGestures { } }.padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            WpText(offer.chapter?.let { "Ahead in Ch. $it" } ?: "Further ahead", 15f, c.text1,
+            WpText(offer.chapter?.let { stringResource(Res.string.reader_chrome_ahead_in_chapter, number(it)) } ?: stringResource(Res.string.reader_chrome_further_ahead), 15f, c.text1,
                 weight = FontWeight.SemiBold, maxLines = 2, lineHeight = 1.12f)
-            WpText(offer.device?.takeIf { it.isNotBlank() } ?: "Another device", 13f, c.text2, maxLines = 1)
+            WpText(offer.device?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.reader_chrome_another_device), 13f, c.text2, maxLines = 1)
         }
-        WpButton("Stay", offer.stay, kind = ButtonKind.SECONDARY, compact = true)
-        WpButton("Go there", offer.goThere, compact = true)
+        WpButton(stringResource(Res.string.reader_chrome_stay), offer.stay, kind = ButtonKind.SECONDARY, compact = true)
+        WpButton(stringResource(Res.string.reader_chrome_go_there), offer.goThere, compact = true)
     }
 }
 
@@ -234,9 +260,9 @@ internal fun ReaderControlLayer(
             .then(layers.top).pullToDismiss(onHide), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
             // Every mode keeps the same three places: leave, change mode, and the mode's other options (#73).
-            PlayerTool(WpIcons.chevronLeft, "Back", onBack)
+            PlayerTool(WpIcons.chevronLeft, stringResource(Res.string.common_back), onBack)
             ModeSwitch(mode, onMode, narrow = width < 360.dp, room = width - side * 2 - 44.dp * 2 - 16.dp)
-            if (more.isNotEmpty()) PlayerTool(WpIcons.ellipsis, "More", { menu = "more" }) else Spacer(Modifier.size(44.dp))
+            if (more.isNotEmpty()) PlayerTool(WpIcons.ellipsis, stringResource(Res.string.reader_chrome_more), { menu = "more" }) else Spacer(Modifier.size(44.dp))
         }
         val heading: @Composable (Modifier) -> Unit = { area ->
             Row(area, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -251,7 +277,7 @@ internal fun ReaderControlLayer(
         val tools: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pace?.let { PaceChip(it) }
-                PlayerTool(WpIcons.type, "Display", onDisplay ?: { menu = "display" })
+                PlayerTool(WpIcons.type, stringResource(Res.string.reader_display), onDisplay ?: { menu = "display" })
             }
         }
         val lowerTransport = stacked && !short
@@ -471,10 +497,10 @@ internal fun GlassCircle(icon: WpIcon, label: String, onClick: () -> Unit, size:
 @Composable
 private fun TransportRow(t: Transport, small: Boolean = false) {
     Row(horizontalArrangement = Arrangement.spacedBy(if (small) 12.dp else 24.dp), verticalAlignment = Alignment.CenterVertically) {
-        RoundButton(WpIcons.rotateCcw, "Back a sentence", if (small) 46 else 54, onClick = t.onBack)
-        RoundButton(if (t.playing) WpIcons.pause else WpIcons.play, if (t.playing) "Pause" else "Play",
+        RoundButton(WpIcons.rotateCcw, stringResource(Res.string.reader_chrome_back_sentence), if (small) 46 else 54, onClick = t.onBack)
+        RoundButton(if (t.playing) WpIcons.pause else WpIcons.play, stringResource(if (t.playing) Res.string.reader_playback_pause else Res.string.reader_chrome_play),
             if (small) 54 else 68, primary = true, onClick = t.onPlay)
-        RoundButton(WpIcons.rotateCw, "Ahead a sentence", if (small) 46 else 54, onClick = t.onAhead)
+        RoundButton(WpIcons.rotateCw, stringResource(Res.string.reader_chrome_ahead_sentence), if (small) 46 else 54, onClick = t.onAhead)
     }
 }
 
@@ -489,7 +515,7 @@ internal fun PlayerGlyph(icon: WpIcon, points: Float, ink: Color) {
     else AnimatedContent(icon, transitionSpec = {
         (fadeIn(tween(Motion.QUICK)) + scaleIn(spring(Motion.RESPONSIVE, Motion.SELECTION), 0.72f)) togetherWith
             (fadeOut(tween(Motion.MICRO)) + scaleOut(tween(Motion.MICRO), 0.7f))
-    }, label = "Play and pause") { FilledGlyph(it, points, ink) }
+    }, label = "Play and pause") { FilledGlyph(it, points, ink) } // i18n-ignore: the animation's debug name
 }
 
 @Composable
@@ -727,19 +753,19 @@ internal fun RemotePlayer(
                         }
                     }
                     if (transport != null) {
-                        RemoteKey("Back a sentence", WpIcons.rotateCcw, row, locked = locked, action = transport.onBack)
-                        RemoteKey(if (transport.playing) "Pause" else "Play", if (transport.playing) WpIcons.pause else WpIcons.play,
+                        RemoteKey(stringResource(Res.string.reader_chrome_back_sentence), WpIcons.rotateCcw, row, locked = locked, action = transport.onBack)
+                        RemoteKey(stringResource(if (transport.playing) Res.string.reader_playback_pause else Res.string.reader_chrome_play), if (transport.playing) WpIcons.pause else WpIcons.play,
                             row.focusRequester(main).onFocusChanged { onTransportFocus(it.isFocused) }, locked = locked, large = true, action = transport.onPlay)
-                        RemoteKey("Ahead a sentence", WpIcons.rotateCw, row, locked = locked, action = transport.onAhead)
+                        RemoteKey(stringResource(Res.string.reader_chrome_ahead_sentence), WpIcons.rotateCw, row, locked = locked, action = transport.onAhead)
                     }
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(if (compact) 14.dp else 20.dp, Alignment.End),
                         verticalAlignment = Alignment.CenterVertically) {
                         if (speed != null && onSpeed != null) RemoteKey(speed, null, row, locked = locked, action = onSpeed)
                         // The same keys as on touch, in every mode: More, then Display (#73).
-                        if (more.isNotEmpty()) RemoteKey("More", WpIcons.ellipsis, row.focusRequester(options).focusProperties { this.left = lastAction }, locked = locked) {
+                        if (more.isNotEmpty()) RemoteKey(stringResource(Res.string.reader_chrome_more), WpIcons.ellipsis, row.focusRequester(options).focusProperties { this.left = lastAction }, locked = locked) {
                             restore = options; menu = "more"
                         }
-                        RemoteKey("Display", WpIcons.type, row.focusRequester(gear), locked = locked) {
+                        RemoteKey(stringResource(Res.string.reader_display), WpIcons.type, row.focusRequester(gear), locked = locked) {
                             restore = gear; menu = "display"
                         }
                     }

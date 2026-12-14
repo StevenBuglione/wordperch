@@ -42,6 +42,81 @@ import wordperch.ui.screens.notebook.SaveStudyCard
 import wordperch.ui.screens.reader.operationUuid
 import wordperch.ui.screens.rememberCover
 import wordperch.ui.screens.settings.ModelPicker
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_done
+import wordperch.ui.screens.resources.common_try_again
+import wordperch.ui.screens.resources.study_about_answer
+import wordperch.ui.screens.resources.study_ahead_message
+import wordperch.ui.screens.resources.study_card_passage_prompt
+import wordperch.ui.screens.resources.study_card_passage_title
+import wordperch.ui.screens.resources.study_ch_short
+import wordperch.ui.screens.resources.study_chapter
+import wordperch.ui.screens.resources.study_checking_answer
+import wordperch.ui.screens.resources.study_continue
+import wordperch.ui.screens.resources.study_continue_reading
+import wordperch.ui.screens.resources.study_count_to_place
+import wordperch.ui.screens.resources.study_depth_deep
+import wordperch.ui.screens.resources.study_depth_quick
+import wordperch.ui.screens.resources.study_depth_standard
+import wordperch.ui.screens.resources.study_error_confirmation
+import wordperch.ui.screens.resources.study_error_conflict
+import wordperch.ui.screens.resources.study_error_grant
+import wordperch.ui.screens.resources.study_error_unchecked
+import wordperch.ui.screens.resources.study_explore_question
+import wordperch.ui.screens.resources.study_finding_place
+import wordperch.ui.screens.resources.study_from_your_reading
+import wordperch.ui.screens.resources.study_history_failed
+import wordperch.ui.screens.resources.study_lens_analogy
+import wordperch.ui.screens.resources.study_lens_context
+import wordperch.ui.screens.resources.study_lens_meaning
+import wordperch.ui.screens.resources.study_lens_people
+import wordperch.ui.screens.resources.study_lens_reason
+import wordperch.ui.screens.resources.study_lens_simple
+import wordperch.ui.screens.resources.study_lens_terms
+import wordperch.ui.screens.resources.study_make_flashcard
+import wordperch.ui.screens.resources.study_more_to_read
+import wordperch.ui.screens.resources.study_n_of_m
+import wordperch.ui.screens.resources.study_new_quiz
+import wordperch.ui.screens.resources.study_passages
+import wordperch.ui.screens.resources.study_preparing_ai
+import wordperch.ui.screens.resources.study_preparing_questions
+import wordperch.ui.screens.resources.study_previously_in
+import wordperch.ui.screens.resources.study_progress_local
+import wordperch.ui.screens.resources.study_progress_ollama
+import wordperch.ui.screens.resources.study_quiz_gone
+import wordperch.ui.screens.resources.study_quiz_me
+import wordperch.ui.screens.resources.study_quiz_unavailable
+import wordperch.ui.screens.resources.study_read_ahead
+import wordperch.ui.screens.resources.study_read_passage_in_chapter
+import wordperch.ui.screens.resources.study_reading_passage
+import wordperch.ui.screens.resources.study_restore_review
+import wordperch.ui.screens.resources.study_resume_progress
+import wordperch.ui.screens.resources.study_resume_title
+import wordperch.ui.screens.resources.study_review_paused
+import wordperch.ui.screens.resources.study_save_explanation
+import wordperch.ui.screens.resources.study_save_moment
+import wordperch.ui.screens.resources.study_status_ai_explanation
+import wordperch.ui.screens.resources.study_status_ai_recap
+import wordperch.ui.screens.resources.study_status_detail
+import wordperch.ui.screens.resources.study_status_source
+import wordperch.ui.screens.resources.study_stop
+import wordperch.ui.screens.resources.study_stop_description
+import wordperch.ui.screens.resources.study_test_myself
+import wordperch.ui.screens.resources.study_think_about
+import wordperch.ui.screens.resources.study_through_chapter
+import wordperch.ui.screens.resources.study_unable_finish
+import wordperch.ui.screens.resources.study_unavailable_expired
+import wordperch.ui.screens.resources.study_unavailable_outage
+import wordperch.ui.screens.resources.study_updating
+import wordperch.ui.screens.resources.study_use_passages
+import wordperch.ui.screens.resources.study_your_reading
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.study_route_model
+import wordperch.ui.screens.resources.study_route_explain_with
+import wordperch.ui.screens.resources.study_route_uses_plan
+import wordperch.ui.screens.resources.study_route_account
 
 internal fun resumeQuiz() = StudyRequest("quiz", choice = "source", resumeOnly = true)
 
@@ -63,7 +138,7 @@ internal fun studyIntent(question: String?): StudyRequest? {
     }
 }
 
-internal fun StudySource.moment() = AskMoment(chapter, "Chapter $chapter", quote, href, start, end)
+internal fun StudySource.moment() = AskMoment(chapter, tr(Res.string.study_chapter, chapter), quote, href, start, end)
 
 /**
  * The study components a result shows and reads aloud one at a time. With [EvidenceKind] and "Question" they
@@ -134,8 +209,8 @@ internal fun StudySurface(
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 checkAgain = e.temporaryStudyOutage()
-                unavailable = if (checkAgain) "Your library is temporarily unavailable. You can reopen this review without asking a model."
-                    else "This answer expired or couldn’t be verified. No new request was sent to a model."
+                unavailable = if (checkAgain) tr(Res.string.study_unavailable_outage)
+                    else tr(Res.string.study_unavailable_expired)
                 failed = true
             }
             return@LaunchedEffect
@@ -148,15 +223,15 @@ internal fun StudySurface(
         } catch (e: Exception) {
             if (request.resumeOnly && e is wordperch.client.ApiException &&
                 (e.missingStudyRoute() || e.code in setOf("intelligence_conflict", "invalid_question"))) {
-                unavailable = "This quiz is no longer available. No new round was started."
+                unavailable = tr(Res.string.study_quiz_gone)
                 failed = true
             } else if (e is wordperch.client.ApiException && e.missingStudyRoute()) oldServer = true
             else {
                 unavailable = when ((e as? wordperch.client.ApiException)?.code) {
-                    "provider_grant_required" -> "You no longer have access to this model. You can still review the original passages."
-                    "intelligence_confirmation_required" -> "This model needs approval before it can use your passages."
-                    "intelligence_conflict" -> "Your reading or model settings changed. Start again to use the latest version."
-                    "study_unchecked" -> "This answer didn’t pass WordPerch’s checks, so it isn’t shown. You can still use the original passages."
+                    "provider_grant_required" -> tr(Res.string.study_error_grant)
+                    "intelligence_confirmation_required" -> tr(Res.string.study_error_confirmation)
+                    "intelligence_conflict" -> tr(Res.string.study_error_conflict)
+                    "study_unchecked" -> tr(Res.string.study_error_unchecked)
                     "intelligence_limit_daily", "intelligence_limit_monthly", "intelligence_limit_spend", "remote_provider_consent_required" -> wordperch.ui.screens.settings.limitMessage((e as wordperch.client.ApiException).code)
                     else -> wordperch.ui.screens.settings.accountMessage((e as? wordperch.client.ApiException)?.code)
                 }
@@ -183,28 +258,28 @@ internal fun StudySurface(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     WpText(book.title, 16f * scale, c.text2, maxLines = 2)
                     val title = when {
-                        ended -> "Quiz unavailable"
-                        retry -> "Review paused"
-                        ahead -> "Read ahead elsewhere?"
-                        else -> "A little more to read"
+                        ended -> stringResource(Res.string.study_quiz_unavailable)
+                        retry -> stringResource(Res.string.study_review_paused)
+                        ahead -> stringResource(Res.string.study_read_ahead)
+                        else -> stringResource(Res.string.study_more_to_read)
                     }
                     WpText(title, 26f * scale, c.text1, Modifier.semantics { heading() }, book = true)
                 }
             }
             val message = when {
                 unavailable != null -> unavailable.orEmpty()
-                problem -> "Couldn’t update your reading history. Try again when you’re connected."
-                ahead -> "Your saved place is ahead of your reading history. If you’ve read everything up to it, you can count those pages for recaps, quizzes and Ask."
-                else -> page?.message ?: "Unable to finish this review."
+                problem -> stringResource(Res.string.study_history_failed)
+                ahead -> stringResource(Res.string.study_ahead_message)
+                else -> page?.message ?: stringResource(Res.string.study_unable_finish)
             }
             WpText(message, 17f * scale, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.4f)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val action = when {
-                    ended -> "Done"
-                    checkAgain -> "Restore review"
-                    needsChoice -> "Use passages"
-                    retry -> "Try again"
-                    else -> "Continue reading"
+                    ended -> stringResource(Res.string.common_done)
+                    checkAgain -> stringResource(Res.string.study_restore_review)
+                    needsChoice -> stringResource(Res.string.study_use_passages)
+                    retry -> stringResource(Res.string.common_try_again)
+                    else -> stringResource(Res.string.study_continue_reading)
                 }
                 WpButton(action, {
                     when {
@@ -216,10 +291,10 @@ internal fun StudySurface(
                         else -> model.open(Route.Reader(book.id, book.title))
                     }
                 }, Modifier.focusRequester(focus), compact = !tv)
-                if (retry && !needsChoice && request.choice != "source") WpButton("Use passages", {
+                if (retry && !needsChoice && request.choice != "source") WpButton(stringResource(Res.string.study_use_passages), {
                     change(request.copy(choice = "source"))
                 }, kind = ButtonKind.SECONDARY, compact = !tv)
-                if (ahead) WpButton(if (counting) "Updating…" else "Count up to my place", {
+                if (ahead) WpButton(if (counting) stringResource(Res.string.study_updating) else stringResource(Res.string.study_count_to_place), {
                     if (!counting) {
                         counting = true
                         scope.launch {
@@ -243,13 +318,13 @@ internal fun StudySurface(
                 val width = if (tv) 98.dp else if (LocalShortPhone.current) 42.dp else 58.dp
                 WpCover(book.title, dimensions = DpSize(width, width * 1.5f), radius = 7.dp) { CoverArt(model, book.id) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    val scope = request.chapter?.let { "Chapter $it" } ?: page?.upTo?.let { "Through chapter $it" }
+                    val scope = request.chapter?.let { stringResource(Res.string.study_chapter, it) } ?: page?.upTo?.let { stringResource(Res.string.study_through_chapter, it) }
                     WpText(listOfNotNull(book.title.takeIf { it.isNotBlank() }, scope).joinToString(" · "),
                         15f * scale, c.text2, maxLines = 2)
-                    WpText(if (previous != null) "Checking this answer…" else when (request.mode) {
-                        "quiz" -> "Preparing your questions…"
-                        "explain" -> "Reading your passage…"
-                        else -> "Finding where you left off…"
+                    WpText(if (previous != null) stringResource(Res.string.study_checking_answer) else when (request.mode) {
+                        "quiz" -> stringResource(Res.string.study_preparing_questions)
+                        "explain" -> stringResource(Res.string.study_reading_passage)
+                        else -> stringResource(Res.string.study_finding_place)
                     }, 24f * scale, c.text1, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, book = true)
                 }
             }
@@ -286,11 +361,11 @@ internal fun StudySurface(
         if (page.mode == "resume") {
             val resume = remember { FocusRequester() }
             StudyBand(model, book) {
-                WpText("Continue your last quiz?", 23f * scale, c.text1, book = true)
-                WpText("You’ve answered ${page.results.size} of ${page.questions.size}. A new quiz replaces this one.", 16f * scale, c.text2)
+                WpText(stringResource(Res.string.study_resume_title), 23f * scale, c.text1, book = true)
+                WpText(stringResource(Res.string.study_resume_progress, page.results.size, page.questions.size), 16f * scale, c.text2)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton("Continue", { change(resumeQuiz()) }, Modifier.focusRequester(resume))
-                    WpButton("New quiz", { change(request.copy(restart = true)) }, kind = ButtonKind.SECONDARY)
+                    WpButton(stringResource(Res.string.study_continue), { change(resumeQuiz()) }, Modifier.focusRequester(resume))
+                    WpButton(stringResource(Res.string.study_new_quiz), { change(request.copy(restart = true)) }, kind = ButtonKind.SECONDARY)
                 }
             }
             LaunchedEffect(Unit) { if (tv) resume.requestFocus() }
@@ -360,7 +435,8 @@ internal fun StudyColumns(main: @Composable ColumnScope.() -> Unit, side: @Compo
 
 @Composable
 internal fun StudyMeter(index: Int, count: Int) {
-    Row(Modifier.fillMaxWidth().semantics { stateDescription = "$index of $count" }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    val place = stringResource(Res.string.study_n_of_m, index, count)
+    Row(Modifier.fillMaxWidth().semantics { stateDescription = place }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         repeat(count) { n ->
             Box(Modifier.weight(1f).height(if (wp.isTv) 6.dp else 4.dp).clip(CircleShape)
                 .background(if (n < index) wp.colors.text1 else wp.colors.fill2))
@@ -372,13 +448,18 @@ internal fun StudyMeter(index: Int, count: Int) {
  * What a request runs on while it runs, with Stop beside it: the server's own model, or the reader's own plan, such as
  * "Explain with Claude" and "Uses your Claude plan" (#155). [scope] is "1 passage" or "3 passages".
  */
-internal fun studyRoute(plan: PreparedStudy?, scope: String): Pair<String, String> = when {
-    plan == null -> "Preparing with AI…" to scope
-    plan.billing.endsWith("-plan") ->
-        (if (plan.task == "explain") "Explain with ${plan.recipient}" else "${plan.recipient}${plan.model?.let { " · $it" }.orEmpty()}") to
-            "Uses your ${plan.recipient} plan · $scope"
-    plan.destination in setOf("local", "source") -> (plan.model?.let { "Ollama · $it" } ?: "Preparing with AI…") to "Local · $scope · Free"
-    else -> "${plan.recipient}${plan.model?.let { " · $it" }.orEmpty()}" to "Your ${plan.recipient} account · $scope"
+internal fun studyRoute(plan: PreparedStudy?, scope: String): Pair<String, String> {
+    // "Claude · haiku": the provider and, when known, its model; both are names.
+    fun named(p: PreparedStudy) = p.model?.let { tr(Res.string.study_route_model, p.recipient, it) } ?: p.recipient
+    return when {
+        plan == null -> tr(Res.string.study_preparing_ai) to scope
+        plan.billing.endsWith("-plan") ->
+            (if (plan.task == "explain") tr(Res.string.study_route_explain_with, plan.recipient) else named(plan)) to
+                tr(Res.string.study_route_uses_plan, plan.recipient, scope)
+        plan.destination in setOf("local", "source") ->
+            (plan.model?.let { tr(Res.string.study_progress_ollama, it) } ?: tr(Res.string.study_preparing_ai)) to tr(Res.string.study_progress_local, scope)
+        else -> named(plan) to tr(Res.string.study_route_account, plan.recipient, scope)
+    }
 }
 
 @Composable
@@ -388,7 +469,7 @@ private fun StudyProgress(plan: PreparedStudy?, page: StudyPage, stop: () -> Uni
     val k = if (tv) 1.55f else 1f
     val focus = remember { FocusRequester() }
     val count = plan?.excerpts ?: page.sources.size
-    val scope = if (count == 1) "1 passage" else "$count passages"
+    val scope = pluralStringResource(Res.plurals.study_passages, count, count)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
@@ -397,8 +478,9 @@ private fun StudyProgress(plan: PreparedStudy?, page: StudyPage, stop: () -> Uni
             WpText(title, 16f * k, c.text1, weight = FontWeight.SemiBold, maxLines = 2)
             WpText(detail, 14f * k, c.text2)
         }
-        WpButton("Stop", stop, Modifier.focusRequester(focus).heightIn(min = 44.dp)
-            .semantics { contentDescription = "Stop generation and use passages" },
+        val stopping = stringResource(Res.string.study_stop_description)
+        WpButton(stringResource(Res.string.study_stop), stop, Modifier.focusRequester(focus).heightIn(min = 44.dp)
+            .semantics { contentDescription = stopping },
             kind = ButtonKind.SECONDARY, compact = !tv)
     }
     LaunchedEffect(Unit) { if (tv) focus.requestFocus() }
@@ -480,12 +562,13 @@ private fun StudyStory(
         }
         return
     }
-    val lenses = listOf("meaning" to "Meaning", "simple" to "Simplify", "context" to "Earlier", "people" to "Motives",
-        "reason" to "Reasoning", "analogy" to "Imagery", "terms" to "Terms")
+    val lenses = listOf("meaning" to Res.string.study_lens_meaning, "simple" to Res.string.study_lens_simple,
+        "context" to Res.string.study_lens_context, "people" to Res.string.study_lens_people,
+        "reason" to Res.string.study_lens_reason, "analogy" to Res.string.study_lens_analogy, "terms" to Res.string.study_lens_terms)
     if (explain) {
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             lenses.forEach { (id, label) ->
-                WpChip(label, id == request.lens, { if (id != request.lens) change(request.copy(lens = id)) },
+                WpChip(stringResource(label), id == request.lens, { if (id != request.lens) change(request.copy(lens = id)) },
                     if (id == request.lens) Modifier.focusRequester(focus) else Modifier, fullTouch = true)
             }
         }
@@ -497,7 +580,7 @@ private fun StudyStory(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 WpText(recapEyebrow(request, page.upTo), 15f * k, c.text2, weight = FontWeight.Medium)
-                WpText(book.title.ifBlank { "Your reading" }, (if (short) 24f else 32f) * k, c.text1,
+                WpText(book.title.ifBlank { stringResource(Res.string.study_your_reading) }, (if (short) 24f else 32f) * k, c.text1,
                     Modifier.semantics { heading() }, book = true, maxLines = 2, lineHeight = 1.1f)
             }
             if (!wp.isPhone || short) DepthOptions(request, focus, change)
@@ -513,16 +596,16 @@ private fun StudyStory(
             if (page.preparing) StudyProgress(plan, page) { change(request.copy(choice = "source")) }
             else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val status = when {
-                    detail -> "AI-selected detail"
-                    current.ai -> if (explain) "AI explanation" else "AI recap"
-                    explain -> "Source passage"
-                    else -> "From your reading"
+                    detail -> stringResource(Res.string.study_status_detail)
+                    current.ai -> if (explain) stringResource(Res.string.study_status_ai_explanation) else stringResource(Res.string.study_status_ai_recap)
+                    explain -> stringResource(Res.string.study_status_source)
+                    else -> stringResource(Res.string.study_from_your_reading)
                 }
                 WpText(status, 14f * k, c.text2, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, weight = FontWeight.SemiBold)
                 if (paragraphs.size > 1) WpText("${cursor + 1} / ${paragraphs.size}", 14f * k, c.text2)
                 // The receipt behind this answer: provider, model, tokens and cost. Only the reader who asked sees it.
                 val receipt = plan?.operationId?.takeIf { !tv && paragraphs.any { it.ai } && model.session is Session.Reader }
-                if (receipt != null) WpIconButton(WpIcons.info, "About this answer", { audio.pause(); model.aboutAnswer = receipt })
+                if (receipt != null) WpIconButton(WpIcons.info, stringResource(Res.string.study_about_answer), { audio.pause(); model.aboutAnswer = receipt })
             }
             if (!page.preparing) ModelPicker(model, request.mode, request.choice, { id -> change(request.copy(choice = id)) },
                 plan?.takeIf { paragraphs.any { it.ai } }, request.excerptCount(page),
@@ -551,21 +634,22 @@ private fun StudyStory(
             if (!page.preparing) {
                 StudyTransport(audio, paragraphs.size, explain, source.chapter) { read(source) }
             } else {
-                WpButton("Ch. ${source.chapter}", { read(source) }, Modifier.semantics {
-                    contentDescription = "Read passage in chapter ${source.chapter}"
+                val described = stringResource(Res.string.study_read_passage_in_chapter, source.chapter)
+                WpButton(stringResource(Res.string.study_ch_short, source.chapter), { read(source) }, Modifier.semantics {
+                    contentDescription = described
                 }, icon = WpIcons.bookOpen, kind = ButtonKind.SECONDARY, compact = true)
             }
         }
         if (!page.preparing) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (plan?.supportsSaving == true && current.canSave(page.mode)) {
                 val save = StudySave(plan.operationId, page.blocks.indexOf(current), "note")
-                SaveParagraphButton(model, book.id, save, if (explain) "Save explanation" else "Save moment", refresh)
-                if (explain) SaveParagraphButton(model, book.id, save.copy(format = "card"), "Make flashcard", refresh)
+                SaveParagraphButton(model, book.id, save, if (explain) stringResource(Res.string.study_save_explanation) else stringResource(Res.string.study_save_moment), refresh)
+                if (explain) SaveParagraphButton(model, book.id, save.copy(format = "card"), stringResource(Res.string.study_make_flashcard), refresh)
             } else if (explain && current.ai && !detail && !tv) key(current) {
-                SaveStudyCard(model, book.id, AskAnswer("", title = "Passage", facts = listOf(current.text), moments = listOf(source.moment())),
-                    "What does this passage mean?\n“${source.quote.clipped(130)}”", refresh)
+                SaveStudyCard(model, book.id, AskAnswer("", title = stringResource(Res.string.study_card_passage_title), facts = listOf(current.text), moments = listOf(source.moment())),
+                    stringResource(Res.string.study_card_passage_prompt, source.quote.clipped(130)), refresh)
             }
-            WpButton(if (explain) "Test myself" else "Quiz me", {
+            WpButton(if (explain) stringResource(Res.string.study_test_myself) else stringResource(Res.string.study_quiz_me), {
                 beforeQuiz(returnPoint())
                 change(StudyRequest("quiz", request.chapter, count = if (explain || request.chapter != null) 3 else 5, noteId = request.noteId))
             }, kind = ButtonKind.SECONDARY, icon = WpIcons.circleQuestionMark, compact = true)
@@ -579,9 +663,9 @@ private fun StudyStory(
             model.showCitation(book, it, returnPoint(fromEvidence = true))
         }
         if (!page.preparing) page.blocks.firstOrNull { it.kind == "Question" }?.let { prompt ->
-            WpText("Think about", 14f * k, c.text3, weight = FontWeight.Medium)
+            WpText(stringResource(Res.string.study_think_about), 14f * k, c.text3, weight = FontWeight.Medium)
             WpText(prompt.text, 19f * k, c.text1, book = true)
-            if (prompt.ai) WpButton("Explore this question", {
+            if (prompt.ai) WpButton(stringResource(Res.string.study_explore_question), {
                 if (ask != null) ask(prompt.text) else model.ask(prompt.text, book.id, book.title)
             }, compact = true, kind = ButtonKind.SECONDARY)
         }
@@ -603,8 +687,9 @@ internal fun recapEyebrow(request: StudyRequest, upTo: Int?): String {
 @Composable
 private fun DepthOptions(request: StudyRequest, focus: FocusRequester, change: (StudyRequest) -> Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("quick" to "Quick", "standard" to "Story", "deep" to "Deep").forEach { (id, title) ->
-            WpChip(title, request.depth == id, { if (request.depth != id) change(request.copy(depth = id)) },
+        listOf("quick" to Res.string.study_depth_quick, "standard" to Res.string.study_depth_standard,
+            "deep" to Res.string.study_depth_deep).forEach { (id, title) ->
+            WpChip(stringResource(title), request.depth == id, { if (request.depth != id) change(request.copy(depth = id)) },
                 if (id == request.depth) Modifier.focusRequester(focus) else Modifier, fullTouch = true)
         }
     }

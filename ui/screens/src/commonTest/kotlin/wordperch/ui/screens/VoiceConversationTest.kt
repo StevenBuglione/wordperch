@@ -6,6 +6,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.*
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
 import wordperch.ui.screens.voice.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -15,7 +17,9 @@ class VoiceConversationTest {
 
     private class Rig(val voice: SimulatedVoice, val talk: VoiceConversation)
 
-    private fun TestScope.rig(script: VoiceScript = VoiceScript()): Rig {
+    private suspend fun TestScope.rig(script: VoiceScript = VoiceScript()): Rig {
+        // The status reads the interface's strings, which tests show in English.
+        Words.load(UiLocale("en"))
         val voice = SimulatedVoice(backgroundScope, script)
         return Rig(voice, VoiceConversation(voice, backgroundScope))
     }

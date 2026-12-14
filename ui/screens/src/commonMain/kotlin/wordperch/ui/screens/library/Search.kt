@@ -70,6 +70,44 @@ import wordperch.ui.screens.notebook.passageOf
 import wordperch.ui.screens.rememberLoad
 import wordperch.ui.screens.settings.NoteOrder
 import wordperch.ui.screens.rememberTabList
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.library_authors
+import wordperch.ui.screens.resources.library_book_count
+import wordperch.ui.screens.resources.library_books
+import wordperch.ui.screens.resources.library_browse_library
+import wordperch.ui.screens.resources.library_notes
+import wordperch.ui.screens.resources.library_people
+import wordperch.ui.screens.resources.library_search_answers_stop
+import wordperch.ui.screens.resources.library_search_ask_about
+import wordperch.ui.screens.resources.library_search_ask_book
+import wordperch.ui.screens.resources.library_search_ask_question
+import wordperch.ui.screens.resources.library_search_clear
+import wordperch.ui.screens.resources.library_search_current_book
+import wordperch.ui.screens.resources.library_search_did_you_mean
+import wordperch.ui.screens.resources.library_search_did_you_mean_ask
+import wordperch.ui.screens.resources.library_search_for
+import wordperch.ui.screens.resources.library_search_hint
+import wordperch.ui.screens.resources.library_search_in_notes
+import wordperch.ui.screens.resources.library_search_no_matches_for
+import wordperch.ui.screens.resources.library_search_person_once
+import wordperch.ui.screens.resources.library_search_person_times
+import wordperch.ui.screens.resources.library_search_placeholder
+import wordperch.ui.screens.resources.library_search_recent
+import wordperch.ui.screens.resources.library_search_series_book
+import wordperch.ui.screens.resources.library_search_shorter
+import wordperch.ui.screens.resources.library_search_shorter_ask
+import wordperch.ui.screens.resources.library_search_study_note
+import wordperch.ui.screens.resources.library_search_top_result
+import wordperch.ui.screens.resources.library_search_top_results
+import wordperch.ui.screens.resources.library_search_your_highlight
+import wordperch.ui.screens.resources.library_search_your_library
+import wordperch.ui.screens.resources.library_search_your_note
+import wordperch.ui.screens.resources.library_series
+import wordperch.ui.screens.resources.library_series_count
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.i18n.number
 
 /** The safe-area top where a page's content starts, below the floating navigation on TV and tablet. */
 @Composable
@@ -96,7 +134,11 @@ internal fun NoteQuote(note: DisplayNote, modifier: Modifier = Modifier, onOpen:
             // The passage a highlight or note marks, then the reader's words.
             note.quote?.let { WpText(it, if (tv) 26f else 16f, if (note.body.isBlank()) c.text1 else c.text2, book = true, italic = true, maxLines = 4, lineHeight = 1.45f) }
             if (note.body.isNotBlank() || note.quote == null) WpText(note.body.ifBlank { note.title }, if (tv) 28f else 17f, c.text1, book = note.quote == null, maxLines = 4)
-            val what = when (note.kind) { "highlight" -> "Your highlight"; "note" -> "Your note"; else -> "Study note" }
+            val what = when (note.kind) {
+                "highlight" -> stringResource(Res.string.library_search_your_highlight)
+                "note" -> stringResource(Res.string.library_search_your_note)
+                else -> stringResource(Res.string.library_search_study_note)
+            }
             val where = note.chapter.takeIf { '/' !in it && ".htm" !in it }.orEmpty()
             WpText(listOf(what, where).filter { it.isNotBlank() }.joinToString(", "), if (tv) 20f else 13f, c.text3, maxLines = 1)
         }
@@ -156,13 +198,15 @@ fun SearchScreen(model: AppModel) {
         contentPadding = PaddingValues(top = pageTop() + 4.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item { WpField(query, "Books, series, authors and notes", Modifier.padding(horizontal = margin).fillMaxWidth()) }
+        item { WpField(query, stringResource(Res.string.library_search_placeholder), Modifier.padding(horizontal = margin).fillMaxWidth()) }
         val found = (results.state as? Load.Ready)?.value
         if (found != null) item {
             val r = found.results
             // A chip for each kind that matched, with how many.
-            val chips = listOf("top" to "Top results" to -1, "books" to "Books" to r.books.size, "people" to "People" to (if (model.canAsk) r.people.size else 0),
-                "series" to "Series" to r.series.size, "authors" to "Authors" to r.authors.size, "notes" to "Notes" to found.notes.size).filter { it.second != 0 }
+            val chips = listOf("top" to Res.string.library_search_top_results to -1, "books" to Res.string.library_books to r.books.size,
+                "people" to Res.string.library_people to (if (model.canAsk) r.people.size else 0), "series" to Res.string.library_series to r.series.size,
+                "authors" to Res.string.library_authors to r.authors.size, "notes" to Res.string.library_notes to found.notes.size).filter { it.second != 0 }
+                .map { (k, n) -> (k.first to stringResource(k.second)) to n }
             LazyRow(contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 chips.forEach { (k, n) -> item { WpChip(k.second, scope == k.first, { scope = k.first }, count = n.takeIf { it > 0 }) } }
             }
@@ -175,8 +219,8 @@ fun SearchScreen(model: AppModel) {
                 if (f == null && recent.isNotEmpty()) {
                     item {
                         Row(Modifier.fillMaxWidth().padding(horizontal = margin), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) { SectionLabel("Recent searches", 0.dp) }
-                            WpButton("Clear", { recent = RecentSearches.clear(model) }, kind = ButtonKind.DIMMED, compact = true)
+                            Box(Modifier.weight(1f)) { SectionLabel(stringResource(Res.string.library_search_recent), 0.dp) }
+                            WpButton(stringResource(Res.string.library_search_clear), { recent = RecentSearches.clear(model) }, kind = ButtonKind.DIMMED, compact = true)
                         }
                     }
                     items(recent, key = { "r$it" }) { past ->
@@ -191,15 +235,15 @@ fun SearchScreen(model: AppModel) {
                     val active = model.lastBook
                     if (active != null && active.second.isNotBlank()) {
                         Column(Modifier.padding(horizontal = margin), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            SectionLabel("Current book", 0.dp)
+                            SectionLabel(stringResource(Res.string.library_search_current_book), 0.dp)
                             WpButton(active.second, { model.open(Route.Book(active.first, active.second)) },
                                 kind = ButtonKind.SECONDARY, icon = WpIcons.bookOpen)
-                            if (model.canAsk) WpButton("Ask about this book", { model.ask(null, active.first, active.second) },
+                            if (model.canAsk) WpButton(stringResource(Res.string.library_search_ask_book), { model.ask(null, active.first, active.second) },
                                 kind = ButtonKind.DIMMED, icon = WpIcons.sparkles)
                         }
-                    } else WpStateBlock(WpIcons.search, "Search your library",
-                        "Try an author’s last name or a line from your notes.", Modifier.fillMaxWidth(),
-                        primary = StateAction("Browse library", { model.tab("library") }, WpIcons.library))
+                    } else WpStateBlock(WpIcons.search, stringResource(Res.string.library_search_your_library),
+                        stringResource(Res.string.library_search_hint), Modifier.fillMaxWidth(),
+                        primary = StateAction(stringResource(Res.string.library_browse_library), { model.tab("library") }, WpIcons.library))
                 } else {
                     val r = f.results
                     // People come from X-Ray, which is Intelligence.
@@ -208,17 +252,18 @@ fun SearchScreen(model: AppModel) {
                         // Nothing matched: a near spelling when there is one, and Ask either way.
                         val near = r.suggestion
                         val asks = model.canAsk
-                        WpStateBlock(WpIcons.search, "No matches for “$filter”",
+                        val askAction = StateAction(stringResource(Res.string.library_search_ask_about, filter), { askAbout(model, filter) }, WpIcons.sparkles)
+                        WpStateBlock(WpIcons.search, stringResource(Res.string.library_search_no_matches_for, filter),
                             when {
-                                near != null && asks -> "Did you mean “$near”? Or ask about it, up to where you are."
-                                near != null -> "Did you mean “$near”?"
-                                asks -> "Try a shorter word, or the author's last name. Or ask about it, up to where you are."
-                                else -> "Try a shorter word, or the author's last name."
+                                near != null && asks -> stringResource(Res.string.library_search_did_you_mean_ask, near)
+                                near != null -> stringResource(Res.string.library_search_did_you_mean, near)
+                                asks -> stringResource(Res.string.library_search_shorter_ask)
+                                else -> stringResource(Res.string.library_search_shorter)
                             },
                             Modifier.fillMaxWidth(),
-                            primary = near?.let { StateAction("Search “$it”", { query.setTextAndPlaceCursorAtEnd(it) }, WpIcons.search) }
-                                ?: if (asks) StateAction("Ask about “$filter”", { askAbout(model, filter) }, WpIcons.sparkles) else null,
-                            secondary = if (near != null && asks) StateAction("Ask about “$filter”", { askAbout(model, filter) }, WpIcons.sparkles) else null)
+                            primary = near?.let { StateAction(stringResource(Res.string.library_search_for, it), { query.setTextAndPlaceCursorAtEnd(it) }, WpIcons.search) }
+                                ?: if (asks) askAction else null,
+                            secondary = if (near != null && asks) askAction else null)
                     }
                     val top = scope == "top"
                     val best = r.top ?: r.books.firstOrNull()
@@ -226,23 +271,23 @@ fun SearchScreen(model: AppModel) {
                     if (paired) item {
                         Row(Modifier.fillMaxWidth().padding(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                SectionLabel("Top result", 0.dp)
+                                SectionLabel(stringResource(Res.string.library_search_top_result), 0.dp)
                                 BookResult(model, best)
                                 if (model.canAsk) AskRow(filter, Modifier) { askAbout(model, filter) }
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                SectionLabel("In your notes", 0.dp)
+                                SectionLabel(stringResource(Res.string.library_search_in_notes), 0.dp)
                                 for (n in f.notes.take(3)) {
                                     NoteQuote(n, Modifier, passageOf(model, n) ?: n.bookId?.let { id -> { model.open(Route.Book(id, n.bookTitle)) } })
                                 }
                             }
                         }
                     } else if (top && best != null) {
-                        item { SectionLabel("Top result", margin) }
+                        item { SectionLabel(stringResource(Res.string.library_search_top_result), margin) }
                         item { BookResult(model, best, Modifier.padding(horizontal = margin)) }
                     }
                     if ((top || scope == "people") && r.people.isNotEmpty() && model.canAsk) {
-                        item { SectionLabel("People", margin) }
+                        item { SectionLabel(stringResource(Res.string.library_people), margin) }
                         items(if (top) r.people.take(3) else r.people, key = { "p" + it.bookId + it.name }) { p ->
                             PersonRow(p, Modifier.padding(horizontal = margin)) {
                                 model.openXrayOn = p.name
@@ -251,31 +296,32 @@ fun SearchScreen(model: AppModel) {
                         }
                     }
                     if (!paired && (top || scope == "notes") && f.notes.isNotEmpty()) {
-                        item { SectionLabel("In your notes", margin) }
+                        item { SectionLabel(stringResource(Res.string.library_search_in_notes), margin) }
                         items(if (top) f.notes.take(3) else f.notes, key = { "n" + it.id }) { n ->
                             NoteQuote(n, Modifier.padding(horizontal = margin), passageOf(model, n) ?: n.bookId?.let { id -> { model.open(Route.Book(id, n.bookTitle)) } })
                         }
                     }
                     if ((top || scope == "series") && r.series.isNotEmpty()) {
-                        item { SectionLabel("Series", margin) }
+                        item { SectionLabel(stringResource(Res.string.library_series), margin) }
                         items(if (top) r.series.take(3) else r.series, key = { "s" + it.id }) { s ->
-                            ResultRow(model, s.name, listOfNotNull(s.author, s.books?.let { if (it == 1) "1 book" else "$it books" }).joinToString(", "), s.cover,
+                            ResultRow(model, s.name, listOfNotNull(s.author, s.books?.let { pluralStringResource(Res.plurals.library_book_count, it, number(it)) }).joinToString(", "), s.cover,
                                 Modifier.padding(horizontal = margin)) { model.open(Route.Shelf("series", s.id, s.name)) }
                         }
                     }
                     if ((top || scope == "authors") && r.authors.isNotEmpty()) {
-                        item { SectionLabel("Authors", margin) }
+                        item { SectionLabel(stringResource(Res.string.library_authors), margin) }
                         items(if (top) r.authors.take(3) else r.authors, key = { "a" + it.id }) { a ->
-                            ResultRow(model, a.name, listOfNotNull(a.books?.let { if (it == 1) "1 book" else "$it books" }, a.series?.takeIf { it > 0 }?.let { "$it series" }).joinToString(", "),
+                            ResultRow(model, a.name, listOfNotNull(a.books?.let { pluralStringResource(Res.plurals.library_book_count, it, number(it)) },
+                                a.series?.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.library_series_count, it, number(it)) }).joinToString(", "),
                                 a.cover, Modifier.padding(horizontal = margin)) { model.open(Route.Shelf("author", a.id, a.name)) }
                         }
                     }
                     if (top || scope == "books") {
                         val rest = r.books.filter { !top || it.id != best?.id }
                         if (rest.isNotEmpty()) {
-                            item { SectionLabel("Books", margin) }
+                            item { SectionLabel(stringResource(Res.string.library_books), margin) }
                             items(if (top) rest.take(6) else rest, key = { "b" + it.id }) { b ->
-                                ResultRow(model, b.title, listOfNotNull(b.author, b.series?.let { s -> b.number?.let { "$s, book ${formatNumber(it)}" } ?: s }, b.year?.toString()).joinToString(" · "),
+                                ResultRow(model, b.title, listOfNotNull(b.author, b.series?.let { s -> b.number?.let { stringResource(Res.string.library_search_series_book, s, formatNumber(it)) } ?: s }, b.year?.toString()).joinToString(" · "),
                                     b.id, Modifier.padding(horizontal = margin)) { model.open(Route.Book(b.id, b.title)) }
                             }
                         }
@@ -291,8 +337,9 @@ fun SearchScreen(model: AppModel) {
 /** Ask about what was searched: in the book being read when there is one, otherwise Ask picks up from there. */
 internal fun askAbout(model: AppModel, words: String) {
     val book = model.lastBook
-    if (book != null) model.ask("What does the book say about $words so far?", book.first, book.second)
-    else model.ask("What does the book say about $words so far?")
+    val question = tr(Res.string.library_search_ask_question, words)
+    if (book != null) model.ask(question, book.first, book.second)
+    else model.ask(question)
 }
 
 /** A person or place met in one of the reader's books, with how often they come up so far. */
@@ -311,8 +358,9 @@ internal fun PersonRow(p: wordperch.client.PersonResult, modifier: Modifier, ope
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             WpText(p.name, if (tv) 28f else 17f, c.text1, weight = FontWeight.Medium, maxLines = 1)
-            val times = if (p.mentions == 1) "once" else "${p.mentions} times"
-            WpText("${p.bookTitle}, from Chapter ${p.firstChapter}, $times so far", if (tv) 22f else 13f, c.text3Soft, maxLines = 1)
+            val line = if (p.mentions == 1) stringResource(Res.string.library_search_person_once, p.bookTitle, p.firstChapter)
+                else stringResource(Res.string.library_search_person_times, p.bookTitle, p.firstChapter, p.mentions)
+            WpText(line, if (tv) 22f else 13f, c.text3Soft, maxLines = 1)
         }
     }
 }
@@ -330,8 +378,8 @@ internal fun AskRow(words: String, modifier: Modifier, open: () -> Unit) {
     ) {
         WpIconView(WpIcons.sparkles, if (tv) 26f else 18f, c.text2)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            WpText("Ask about “$words”", if (tv) 26f else 16f, c.text1, weight = FontWeight.Medium, maxLines = 1)
-            WpText("Answers stop at where you are.", if (tv) 20f else 13f, c.text3, maxLines = 1)
+            WpText(stringResource(Res.string.library_search_ask_about, words), if (tv) 26f else 16f, c.text1, weight = FontWeight.Medium, maxLines = 1)
+            WpText(stringResource(Res.string.library_search_answers_stop), if (tv) 20f else 13f, c.text3, maxLines = 1)
         }
         WpIconView(WpIcons.chevronRight, if (tv) 22f else 16f, c.text4)
     }
@@ -383,7 +431,7 @@ private fun BookResult(model: AppModel, book: wordperch.client.ShelfBook, modifi
         WpCover(book.title, dimensions = DpSize(64.dp, 96.dp), radius = 6.dp, lifted = true) { CoverArt(model, book.id) }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             WpText(book.title, 24f, c.text1, weight = FontWeight.Medium, book = true, maxLines = 2)
-            val line = listOfNotNull(book.author, book.series?.let { s -> book.number?.let { "$s, book ${formatNumber(it)}" } ?: s }).joinToString(" · ")
+            val line = listOfNotNull(book.author, book.series?.let { s -> book.number?.let { stringResource(Res.string.library_search_series_book, s, formatNumber(it)) } ?: s }).joinToString(" · ")
             if (line.isNotBlank()) WpText(line, 15f, c.text3Soft, maxLines = 2)
             if (book.progressPercent > 0) WpProgressLine(book.progressPercent / 100f, statusLine(book))
         }

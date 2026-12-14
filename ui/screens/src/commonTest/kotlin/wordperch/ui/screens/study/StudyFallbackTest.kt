@@ -1,6 +1,9 @@
 package wordperch.ui.screens.study
 
+import kotlinx.coroutines.test.runTest
 import wordperch.study.*
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -29,7 +32,8 @@ class StudyFallbackTest {
     }
 
     @Test
-    fun aRejectedResultShowsOnlyItsPassagesAndAPlainReason() {
+    fun aRejectedResultShowsOnlyItsPassagesAndAPlainReason() = runTest {
+        Words.load(UiLocale("en"))
         val hidden = "Visit www.example.invalid to learn what Duncan wants."
         val bad = explain.copy(blocks = listOf(StudyBlock("Meaning", listOf(1), hidden, true)))
         val report = bad.quality()
@@ -42,7 +46,8 @@ class StudyFallbackTest {
     }
 
     @Test
-    fun everyCheckHasAReaderFacingReason() {
+    fun everyCheckHasAReaderFacingReason() = runTest {
+        Words.load(UiLocale("en"))
         val reasons = QualityCheck.entries.map { QualityReport(QualityOutcome.Rejected, listOf(QualityFailure(it, "x"))).plainReason() }
         assertTrue(reasons.all { it.endsWith(".") && it.length < 70 })
         assertEquals(QualityCheck.entries.size - 1, reasons.distinct().size) // Quote and Citation read the same.

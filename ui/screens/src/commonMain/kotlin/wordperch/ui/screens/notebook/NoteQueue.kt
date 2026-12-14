@@ -11,10 +11,14 @@ import wordperch.client.ReaderNote
 import wordperch.client.ReaderNoteInput
 import wordperch.client.WaitingNote
 import wordperch.ui.screens.QueueStorage
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.notes_not_saved
 import wordperch.ui.screens.reader.operationUuid
 
 
-internal const val noteNotSaved = "Couldn’t save this change. Check device storage and try again."
+/** Said when this device couldn't keep a change to send later. */
+internal val noteNotSaved: String get() = tr(Res.string.notes_not_saved)
 
 /** What the queue can send: the client's note calls. */
 internal interface NoteSender {
@@ -146,8 +150,9 @@ internal class NoteQueue(private val store: KeyValueStore, val owner: String? = 
         for (w in waiting) out = when (w.kind) {
             "add" -> w.input?.let { i ->
                 val known = out.firstOrNull { it.id == w.id }
-                val chapter = i.chapter?.let { "Chapter $it" }
-                val entry = DisplayNote(w.id, chapter ?: "Highlight",
+                // As the server will list it: its chapter is a value the notebook reads, not text shown in a language.
+                val chapter = i.chapter?.let { "Chapter $it" } // i18n-ignore: the server's chapter value
+                val entry = DisplayNote(w.id, chapter ?: "Highlight", // i18n-ignore: the server's title for a highlight
                     known?.bookTitle ?: out.firstOrNull { it.bookId == w.bookId }?.bookTitle.orEmpty(),
                     chapter ?: i.href, i.body, known?.createdAt ?: now, if (i.body.isBlank()) "highlight" else "note",
                     i.quote, w.bookId, "${i.href}#${i.start}", known?.revision)

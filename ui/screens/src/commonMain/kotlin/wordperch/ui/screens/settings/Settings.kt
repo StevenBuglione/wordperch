@@ -95,7 +95,7 @@ import wordperch.client.ReadingAppPassword
 import wordperch.client.ReaderSignIn
 import wordperch.client.oidcStartUrl
 import wordperch.client.readerSignIn
-import wordperch.client.signInResultMessage
+import wordperch.ui.screens.setup.signInResultMessage
 import wordperch.client.unlinkOidc
 import wordperch.client.ReaderData
 import wordperch.client.ShelfBook
@@ -153,6 +153,1097 @@ import wordperch.ui.screens.sizeLabel
 import wordperch.ui.screens.study.StudyMotion
 import wordperch.ui.tokens.Mode
 import kotlin.math.roundToInt
+import wordperch.ui.screens.resources.language_device
+import wordperch.ui.screens.resources.language_note
+import wordperch.ui.screens.resources.language_title
+import org.jetbrains.compose.resources.StringResource
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.i18n.decimal
+import wordperch.ui.screens.i18n.number
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.admin_address
+import wordperch.ui.screens.resources.common_cancel
+import wordperch.ui.screens.resources.common_done
+import wordperch.ui.screens.resources.common_loading
+import wordperch.ui.screens.resources.common_off
+import wordperch.ui.screens.resources.common_on
+import wordperch.ui.screens.resources.common_remove
+import wordperch.ui.screens.resources.common_save
+import wordperch.ui.screens.resources.common_saving
+import wordperch.ui.screens.resources.common_try_again
+import wordperch.ui.screens.resources.notes_accept
+import wordperch.ui.screens.resources.options_account_sign_in
+import wordperch.ui.screens.resources.options_ai_qr_description
+import wordperch.ui.screens.resources.options_consent_not_now
+import wordperch.ui.screens.resources.settings_accept_on_phone
+import wordperch.ui.screens.resources.settings_account
+import wordperch.ui.screens.resources.settings_account_model_changed
+import wordperch.ui.screens.resources.settings_account_summary
+import wordperch.ui.screens.resources.settings_account_unavailable
+import wordperch.ui.screens.resources.settings_accounts_unavailable
+import wordperch.ui.screens.resources.settings_activity_unavailable
+import wordperch.ui.screens.resources.settings_add
+import wordperch.ui.screens.resources.settings_add_agent
+import wordperch.ui.screens.resources.settings_add_automation
+import wordperch.ui.screens.resources.settings_add_automation_note
+import wordperch.ui.screens.resources.settings_add_automation_title
+import wordperch.ui.screens.resources.settings_add_finish
+import wordperch.ui.screens.resources.settings_add_font
+import wordperch.ui.screens.resources.settings_add_key
+import wordperch.ui.screens.resources.settings_add_reading_app
+import wordperch.ui.screens.resources.settings_add_your_key
+import wordperch.ui.screens.resources.settings_added_it
+import wordperch.ui.screens.resources.settings_adding
+import wordperch.ui.screens.resources.settings_agent_default
+import wordperch.ui.screens.resources.settings_agent_limit
+import wordperch.ui.screens.resources.settings_agent_name_hint
+import wordperch.ui.screens.resources.settings_agents
+import wordperch.ui.screens.resources.settings_agents_empty
+import wordperch.ui.screens.resources.settings_agents_group_note
+import wordperch.ui.screens.resources.settings_agents_mcp_note
+import wordperch.ui.screens.resources.settings_agents_note
+import wordperch.ui.screens.resources.settings_ago_days
+import wordperch.ui.screens.resources.settings_ago_hours
+import wordperch.ui.screens.resources.settings_ago_minutes
+import wordperch.ui.screens.resources.settings_ago_now
+import wordperch.ui.screens.resources.settings_ago_yesterday
+import wordperch.ui.screens.resources.settings_ai_accounts_note
+import wordperch.ui.screens.resources.settings_ai_accounts_note_device
+import wordperch.ui.screens.resources.settings_ai_accounts_note_tv
+import wordperch.ui.screens.resources.settings_ai_log
+import wordperch.ui.screens.resources.settings_ai_log_empty
+import wordperch.ui.screens.resources.settings_ai_log_note
+import wordperch.ui.screens.resources.settings_alerts
+import wordperch.ui.screens.resources.settings_alerts_blocked
+import wordperch.ui.screens.resources.settings_alerts_off_here
+import wordperch.ui.screens.resources.settings_alerts_on_here
+import wordperch.ui.screens.resources.settings_alerts_toggle
+import wordperch.ui.screens.resources.settings_align_justified
+import wordperch.ui.screens.resources.settings_align_left
+import wordperch.ui.screens.resources.settings_alignment
+import wordperch.ui.screens.resources.settings_all_libraries
+import wordperch.ui.screens.resources.settings_all_libraries_note
+import wordperch.ui.screens.resources.settings_allow_changes
+import wordperch.ui.screens.resources.settings_allow_changes_new
+import wordperch.ui.screens.resources.settings_allow_changes_note
+import wordperch.ui.screens.resources.settings_allowed
+import wordperch.ui.screens.resources.settings_always_available
+import wordperch.ui.screens.resources.settings_ambient_colors
+import wordperch.ui.screens.resources.settings_api_address
+import wordperch.ui.screens.resources.settings_api_address_copied
+import wordperch.ui.screens.resources.settings_api_address_note
+import wordperch.ui.screens.resources.settings_api_address_select
+import wordperch.ui.screens.resources.settings_api_key
+import wordperch.ui.screens.resources.settings_api_key_added
+import wordperch.ui.screens.resources.settings_api_key_can
+import wordperch.ui.screens.resources.settings_api_key_copied
+import wordperch.ui.screens.resources.settings_api_key_days_30
+import wordperch.ui.screens.resources.settings_api_key_days_90
+import wordperch.ui.screens.resources.settings_api_key_default_name
+import wordperch.ui.screens.resources.settings_api_key_expired
+import wordperch.ui.screens.resources.settings_api_key_for
+import wordperch.ui.screens.resources.settings_api_key_libraries_note
+import wordperch.ui.screens.resources.settings_api_key_limit
+import wordperch.ui.screens.resources.settings_api_key_name_hint
+import wordperch.ui.screens.resources.settings_api_key_no_expiry
+import wordperch.ui.screens.resources.settings_api_key_no_libraries
+import wordperch.ui.screens.resources.settings_api_key_no_scopes
+import wordperch.ui.screens.resources.settings_api_key_once
+import wordperch.ui.screens.resources.settings_api_key_revoked
+import wordperch.ui.screens.resources.settings_api_key_select
+import wordperch.ui.screens.resources.settings_api_key_year
+import wordperch.ui.screens.resources.settings_api_keys
+import wordperch.ui.screens.resources.settings_api_keys_empty
+import wordperch.ui.screens.resources.settings_api_keys_note
+import wordperch.ui.screens.resources.settings_app_theme
+import wordperch.ui.screens.resources.settings_approve_computer
+import wordperch.ui.screens.resources.settings_arrange_tabs
+import wordperch.ui.screens.resources.settings_ask
+import wordperch.ui.screens.resources.settings_ask_about_book
+import wordperch.ui.screens.resources.settings_ask_about_book_note
+import wordperch.ui.screens.resources.settings_ask_beside_resume
+import wordperch.ui.screens.resources.settings_ask_history
+import wordperch.ui.screens.resources.settings_ask_note
+import wordperch.ui.screens.resources.settings_ask_shortcut
+import wordperch.ui.screens.resources.settings_ask_spoilers_note
+import wordperch.ui.screens.resources.settings_automation_bad_folder
+import wordperch.ui.screens.resources.settings_automation_bad_other
+import wordperch.ui.screens.resources.settings_automation_bad_url
+import wordperch.ui.screens.resources.settings_automation_limit
+import wordperch.ui.screens.resources.settings_automation_name_hint
+import wordperch.ui.screens.resources.settings_automation_waiting
+import wordperch.ui.screens.resources.settings_automations
+import wordperch.ui.screens.resources.settings_automations_empty
+import wordperch.ui.screens.resources.settings_automations_group_note
+import wordperch.ui.screens.resources.settings_automations_note
+import wordperch.ui.screens.resources.settings_available_tv
+import wordperch.ui.screens.resources.settings_available_tv_note
+import wordperch.ui.screens.resources.settings_back_to_explanation
+import wordperch.ui.screens.resources.settings_before_stats
+import wordperch.ui.screens.resources.settings_bold
+import wordperch.ui.screens.resources.settings_bold_text
+import wordperch.ui.screens.resources.settings_bold_text_note
+import wordperch.ui.screens.resources.settings_books
+import wordperch.ui.screens.resources.settings_books_a_year
+import wordperch.ui.screens.resources.settings_books_note
+import wordperch.ui.screens.resources.settings_books_this_year
+import wordperch.ui.screens.resources.settings_books_title
+import wordperch.ui.screens.resources.settings_brief
+import wordperch.ui.screens.resources.settings_by_feature
+import wordperch.ui.screens.resources.settings_by_feature_note
+import wordperch.ui.screens.resources.settings_calendar
+import wordperch.ui.screens.resources.settings_cancel_request
+import wordperch.ui.screens.resources.settings_caption_approve
+import wordperch.ui.screens.resources.settings_caption_cancelled
+import wordperch.ui.screens.resources.settings_caption_check_code
+import wordperch.ui.screens.resources.settings_caption_claimed
+import wordperch.ui.screens.resources.settings_caption_completed
+import wordperch.ui.screens.resources.settings_caption_declined
+import wordperch.ui.screens.resources.settings_caption_offline
+import wordperch.ui.screens.resources.settings_caption_other
+import wordperch.ui.screens.resources.settings_caption_review
+import wordperch.ui.screens.resources.settings_caption_sent
+import wordperch.ui.screens.resources.settings_caption_simulate
+import wordperch.ui.screens.resources.settings_caption_simulated
+import wordperch.ui.screens.resources.settings_caption_waiting
+import wordperch.ui.screens.resources.settings_catalog_address
+import wordperch.ui.screens.resources.settings_catalog_address_note
+import wordperch.ui.screens.resources.settings_change
+import wordperch.ui.screens.resources.settings_change_finish
+import wordperch.ui.screens.resources.settings_change_server_body
+import wordperch.ui.screens.resources.settings_change_server_title
+import wordperch.ui.screens.resources.settings_changed_elsewhere
+import wordperch.ui.screens.resources.settings_changes_count
+import wordperch.ui.screens.resources.settings_chatgpt_connected
+import wordperch.ui.screens.resources.settings_chatgpt_connected_note
+import wordperch.ui.screens.resources.settings_chatgpt_plan
+import wordperch.ui.screens.resources.settings_chatgpt_plan_note
+import wordperch.ui.screens.resources.settings_chatgpt_plan_unconfirmed
+import wordperch.ui.screens.resources.settings_chatgpt_sample_note
+import wordperch.ui.screens.resources.settings_check_again
+import wordperch.ui.screens.resources.settings_check_connection
+import wordperch.ui.screens.resources.settings_check_failed
+import wordperch.ui.screens.resources.settings_check_failed_later
+import wordperch.ui.screens.resources.settings_check_screens
+import wordperch.ui.screens.resources.settings_check_screens_fixture
+import wordperch.ui.screens.resources.settings_check_screens_highlight
+import wordperch.ui.screens.resources.settings_check_screens_lab
+import wordperch.ui.screens.resources.settings_check_screens_other
+import wordperch.ui.screens.resources.settings_checking
+import wordperch.ui.screens.resources.settings_checking_font
+import wordperch.ui.screens.resources.settings_checking_tvs
+import wordperch.ui.screens.resources.settings_choice_save_failed
+import wordperch.ui.screens.resources.settings_choose_model
+import wordperch.ui.screens.resources.settings_choose_model_each
+import wordperch.ui.screens.resources.settings_clear
+import wordperch.ui.screens.resources.settings_clear_ask_history
+import wordperch.ui.screens.resources.settings_clear_ask_history_body
+import wordperch.ui.screens.resources.settings_clear_ask_history_title
+import wordperch.ui.screens.resources.settings_clear_note
+import wordperch.ui.screens.resources.settings_compact_controls
+import wordperch.ui.screens.resources.settings_compact_list
+import wordperch.ui.screens.resources.settings_computer_name
+import wordperch.ui.screens.resources.settings_computer_offline
+import wordperch.ui.screens.resources.settings_confirm
+import wordperch.ui.screens.resources.settings_connect
+import wordperch.ui.screens.resources.settings_connect_tv
+import wordperch.ui.screens.resources.settings_connected_to
+import wordperch.ui.screens.resources.settings_connection
+import wordperch.ui.screens.resources.settings_consent_limits
+import wordperch.ui.screens.resources.settings_consent_none
+import wordperch.ui.screens.resources.settings_consent_set_limit
+import wordperch.ui.screens.resources.settings_consent_withdrawn
+import wordperch.ui.screens.resources.settings_copied_address
+import wordperch.ui.screens.resources.settings_copied_password
+import wordperch.ui.screens.resources.settings_copied_token
+import wordperch.ui.screens.resources.settings_copied_username
+import wordperch.ui.screens.resources.settings_copy
+import wordperch.ui.screens.resources.settings_cost_unknown
+import wordperch.ui.screens.resources.settings_cost_unknown_note
+import wordperch.ui.screens.resources.settings_counting_next
+import wordperch.ui.screens.resources.settings_counting_since
+import wordperch.ui.screens.resources.settings_credential_expired
+import wordperch.ui.screens.resources.settings_credential_expired_note
+import wordperch.ui.screens.resources.settings_credential_linked
+import wordperch.ui.screens.resources.settings_credential_rejected
+import wordperch.ui.screens.resources.settings_credential_relink
+import wordperch.ui.screens.resources.settings_credential_summary
+import wordperch.ui.screens.resources.settings_date
+import wordperch.ui.screens.resources.settings_date_invalid
+import wordperch.ui.screens.resources.settings_date_note
+import wordperch.ui.screens.resources.settings_decline
+import wordperch.ui.screens.resources.settings_declined_computer
+import wordperch.ui.screens.resources.settings_default
+import wordperch.ui.screens.resources.settings_default_model
+import wordperch.ui.screens.resources.settings_delete
+import wordperch.ui.screens.resources.settings_delete_automation
+import wordperch.ui.screens.resources.settings_delete_automation_body
+import wordperch.ui.screens.resources.settings_delete_named_title
+import wordperch.ui.screens.resources.settings_delete_profile
+import wordperch.ui.screens.resources.settings_delete_profile_body
+import wordperch.ui.screens.resources.settings_delete_profile_note
+import wordperch.ui.screens.resources.settings_delete_profile_title
+import wordperch.ui.screens.resources.settings_demo_offline
+import wordperch.ui.screens.resources.settings_demo_online
+import wordperch.ui.screens.resources.settings_detail
+import wordperch.ui.screens.resources.settings_detail_note
+import wordperch.ui.screens.resources.settings_details
+import wordperch.ui.screens.resources.settings_device_browser
+import wordperch.ui.screens.resources.settings_device_phone
+import wordperch.ui.screens.resources.settings_device_tablet
+import wordperch.ui.screens.resources.settings_device_tv
+import wordperch.ui.screens.resources.settings_discard_message
+import wordperch.ui.screens.resources.settings_disconnect
+import wordperch.ui.screens.resources.settings_disconnect_body
+import wordperch.ui.screens.resources.settings_disconnect_computer_pending
+import wordperch.ui.screens.resources.settings_disconnect_computer_title
+import wordperch.ui.screens.resources.settings_disconnect_named
+import wordperch.ui.screens.resources.settings_disconnect_title
+import wordperch.ui.screens.resources.settings_disconnect_trial
+import wordperch.ui.screens.resources.settings_disconnect_trial_plan
+import wordperch.ui.screens.resources.settings_disconnect_unconfirmed
+import wordperch.ui.screens.resources.settings_display
+import wordperch.ui.screens.resources.settings_display_note
+import wordperch.ui.screens.resources.settings_downloads
+import wordperch.ui.screens.resources.settings_downloads_count
+import wordperch.ui.screens.resources.settings_downloads_latest
+import wordperch.ui.screens.resources.settings_downloads_none_note
+import wordperch.ui.screens.resources.settings_downloads_note
+import wordperch.ui.screens.resources.settings_downloads_removed
+import wordperch.ui.screens.resources.settings_downloads_used
+import wordperch.ui.screens.resources.settings_downloads_used_none
+import wordperch.ui.screens.resources.settings_ended
+import wordperch.ui.screens.resources.settings_enter_code
+import wordperch.ui.screens.resources.settings_enter_code_note
+import wordperch.ui.screens.resources.settings_entered_it
+import wordperch.ui.screens.resources.settings_event_added
+import wordperch.ui.screens.resources.settings_event_chapters
+import wordperch.ui.screens.resources.settings_event_finished
+import wordperch.ui.screens.resources.settings_event_quizzes
+import wordperch.ui.screens.resources.settings_expires
+import wordperch.ui.screens.resources.settings_explain_passage
+import wordperch.ui.screens.resources.settings_explain_sample
+import wordperch.ui.screens.resources.settings_explanation
+import wordperch.ui.screens.resources.settings_explore
+import wordperch.ui.screens.resources.settings_export
+import wordperch.ui.screens.resources.settings_export_data
+import wordperch.ui.screens.resources.settings_export_data_note
+import wordperch.ui.screens.resources.settings_export_downloading
+import wordperch.ui.screens.resources.settings_export_everything
+import wordperch.ui.screens.resources.settings_export_everything_note
+import wordperch.ui.screens.resources.settings_export_or_delete
+import wordperch.ui.screens.resources.settings_export_or_delete_tv
+import wordperch.ui.screens.resources.settings_favorites
+import wordperch.ui.screens.resources.settings_favorites_note
+import wordperch.ui.screens.resources.settings_feature_alerts
+import wordperch.ui.screens.resources.settings_feature_alerts_note
+import wordperch.ui.screens.resources.settings_feature_ask
+import wordperch.ui.screens.resources.settings_feature_before
+import wordperch.ui.screens.resources.settings_feature_before_note
+import wordperch.ui.screens.resources.settings_feature_data
+import wordperch.ui.screens.resources.settings_feature_data_note
+import wordperch.ui.screens.resources.settings_feature_define
+import wordperch.ui.screens.resources.settings_feature_define_note
+import wordperch.ui.screens.resources.settings_feature_did_you_mean
+import wordperch.ui.screens.resources.settings_feature_did_you_mean_note
+import wordperch.ui.screens.resources.settings_feature_focus
+import wordperch.ui.screens.resources.settings_feature_guide
+import wordperch.ui.screens.resources.settings_feature_guide_note
+import wordperch.ui.screens.resources.settings_feature_keep
+import wordperch.ui.screens.resources.settings_feature_keep_note
+import wordperch.ui.screens.resources.settings_feature_listen
+import wordperch.ui.screens.resources.settings_feature_lists
+import wordperch.ui.screens.resources.settings_feature_lists_note
+import wordperch.ui.screens.resources.settings_feature_notebook
+import wordperch.ui.screens.resources.settings_feature_notebook_note
+import wordperch.ui.screens.resources.settings_feature_own_server
+import wordperch.ui.screens.resources.settings_feature_own_server_note
+import wordperch.ui.screens.resources.settings_feature_search
+import wordperch.ui.screens.resources.settings_feature_tv
+import wordperch.ui.screens.resources.settings_feature_tv_note
+import wordperch.ui.screens.resources.settings_feature_up_next
+import wordperch.ui.screens.resources.settings_feature_up_next_note
+import wordperch.ui.screens.resources.settings_feature_xray
+import wordperch.ui.screens.resources.settings_features
+import wordperch.ui.screens.resources.settings_features_list
+import wordperch.ui.screens.resources.settings_features_note_add
+import wordperch.ui.screens.resources.settings_features_note_ready
+import wordperch.ui.screens.resources.settings_feedback
+import wordperch.ui.screens.resources.settings_feedback_details
+import wordperch.ui.screens.resources.settings_feedback_details_note
+import wordperch.ui.screens.resources.settings_feedback_idea
+import wordperch.ui.screens.resources.settings_feedback_idea_hint
+import wordperch.ui.screens.resources.settings_feedback_problem
+import wordperch.ui.screens.resources.settings_feedback_problem_hint
+import wordperch.ui.screens.resources.settings_feedback_sent
+import wordperch.ui.screens.resources.settings_files
+import wordperch.ui.screens.resources.settings_find_free_models
+import wordperch.ui.screens.resources.settings_find_started_book
+import wordperch.ui.screens.resources.settings_find_tv
+import wordperch.ui.screens.resources.settings_finding_started
+import wordperch.ui.screens.resources.settings_finish_exists
+import wordperch.ui.screens.resources.settings_finish_failed
+import wordperch.ui.screens.resources.settings_finish_invalid
+import wordperch.ui.screens.resources.settings_finish_no_book
+import wordperch.ui.screens.resources.settings_finished
+import wordperch.ui.screens.resources.settings_finished_note
+import wordperch.ui.screens.resources.settings_focus
+import wordperch.ui.screens.resources.settings_focus_listen
+import wordperch.ui.screens.resources.settings_focus_note
+import wordperch.ui.screens.resources.settings_focus_pause
+import wordperch.ui.screens.resources.settings_focus_pause_note
+import wordperch.ui.screens.resources.settings_focus_ring
+import wordperch.ui.screens.resources.settings_focus_ring_note
+import wordperch.ui.screens.resources.settings_folder_hint
+import wordperch.ui.screens.resources.settings_follow_voice
+import wordperch.ui.screens.resources.settings_follow_voice_note
+import wordperch.ui.screens.resources.settings_font_added
+import wordperch.ui.screens.resources.settings_font_bad_name
+import wordperch.ui.screens.resources.settings_font_collection
+import wordperch.ui.screens.resources.settings_font_failed
+import wordperch.ui.screens.resources.settings_font_limit
+import wordperch.ui.screens.resources.settings_font_not_found
+import wordperch.ui.screens.resources.settings_font_room
+import wordperch.ui.screens.resources.settings_font_room_value
+import wordperch.ui.screens.resources.settings_font_sample
+import wordperch.ui.screens.resources.settings_font_sample_han
+import wordperch.ui.screens.resources.settings_font_style_italic
+import wordperch.ui.screens.resources.settings_font_styles
+import wordperch.ui.screens.resources.settings_font_too_large
+import wordperch.ui.screens.resources.settings_font_unreadable
+import wordperch.ui.screens.resources.settings_fonts
+import wordperch.ui.screens.resources.settings_fonts_add_note
+import wordperch.ui.screens.resources.settings_fonts_elsewhere_device
+import wordperch.ui.screens.resources.settings_fonts_elsewhere_tv
+import wordperch.ui.screens.resources.settings_fonts_none
+import wordperch.ui.screens.resources.settings_fonts_note
+import wordperch.ui.screens.resources.settings_forget
+import wordperch.ui.screens.resources.settings_forget_body
+import wordperch.ui.screens.resources.settings_forget_book
+import wordperch.ui.screens.resources.settings_forget_book_note
+import wordperch.ui.screens.resources.settings_forget_intro
+import wordperch.ui.screens.resources.settings_forget_title
+import wordperch.ui.screens.resources.settings_free_model
+import wordperch.ui.screens.resources.settings_free_model_hint
+import wordperch.ui.screens.resources.settings_free_model_intro
+import wordperch.ui.screens.resources.settings_free_model_invalid
+import wordperch.ui.screens.resources.settings_free_models
+import wordperch.ui.screens.resources.settings_free_models_only
+import wordperch.ui.screens.resources.settings_free_only_off_note
+import wordperch.ui.screens.resources.settings_free_only_on_note
+import wordperch.ui.screens.resources.settings_free_terms
+import wordperch.ui.screens.resources.settings_free_terms_accepted
+import wordperch.ui.screens.resources.settings_free_terms_accepted_ago
+import wordperch.ui.screens.resources.settings_free_terms_accepted_phone
+import wordperch.ui.screens.resources.settings_free_terms_declined
+import wordperch.ui.screens.resources.settings_free_terms_not_accepted
+import wordperch.ui.screens.resources.settings_free_terms_row
+import wordperch.ui.screens.resources.settings_free_terms_save_failed
+import wordperch.ui.screens.resources.settings_free_terms_scan
+import wordperch.ui.screens.resources.settings_free_terms_title
+import wordperch.ui.screens.resources.settings_free_terms_until
+import wordperch.ui.screens.resources.settings_free_terms_withdrawn
+import wordperch.ui.screens.resources.settings_from_plugin
+import wordperch.ui.screens.resources.settings_full
+import wordperch.ui.screens.resources.settings_gestures
+import wordperch.ui.screens.resources.settings_get_key
+import wordperch.ui.screens.resources.settings_get_key_note
+import wordperch.ui.screens.resources.settings_getting_started
+import wordperch.ui.screens.resources.settings_getting_started_note
+import wordperch.ui.screens.resources.settings_goal_books
+import wordperch.ui.screens.resources.settings_goal_minutes
+import wordperch.ui.screens.resources.settings_goal_not_saved
+import wordperch.ui.screens.resources.settings_goal_unit_books
+import wordperch.ui.screens.resources.settings_goal_unit_minutes
+import wordperch.ui.screens.resources.settings_goals
+import wordperch.ui.screens.resources.settings_goals_changed
+import wordperch.ui.screens.resources.settings_goals_note
+import wordperch.ui.screens.resources.settings_goals_tv
+import wordperch.ui.screens.resources.settings_got_it
+import wordperch.ui.screens.resources.settings_help
+import wordperch.ui.screens.resources.settings_help_about
+import wordperch.ui.screens.resources.settings_help_back_menu
+import wordperch.ui.screens.resources.settings_help_close
+import wordperch.ui.screens.resources.settings_help_drag_bar
+import wordperch.ui.screens.resources.settings_help_drag_bar_note
+import wordperch.ui.screens.resources.settings_help_escape
+import wordperch.ui.screens.resources.settings_help_find_key
+import wordperch.ui.screens.resources.settings_help_find_key_note
+import wordperch.ui.screens.resources.settings_help_hold_paragraph
+import wordperch.ui.screens.resources.settings_help_hold_paragraph_note
+import wordperch.ui.screens.resources.settings_help_hold_passage
+import wordperch.ui.screens.resources.settings_help_hold_passage_note
+import wordperch.ui.screens.resources.settings_help_left_right
+import wordperch.ui.screens.resources.settings_help_left_right_note
+import wordperch.ui.screens.resources.settings_help_play_pause
+import wordperch.ui.screens.resources.settings_help_play_pause_note
+import wordperch.ui.screens.resources.settings_help_select
+import wordperch.ui.screens.resources.settings_help_select_note
+import wordperch.ui.screens.resources.settings_help_space
+import wordperch.ui.screens.resources.settings_help_space_note
+import wordperch.ui.screens.resources.settings_help_swipe_down
+import wordperch.ui.screens.resources.settings_help_swipe_down_note
+import wordperch.ui.screens.resources.settings_help_tab
+import wordperch.ui.screens.resources.settings_help_tab_note
+import wordperch.ui.screens.resources.settings_help_tap_display
+import wordperch.ui.screens.resources.settings_help_tap_display_note
+import wordperch.ui.screens.resources.settings_help_tap_page
+import wordperch.ui.screens.resources.settings_help_tap_page_note
+import wordperch.ui.screens.resources.settings_hide
+import wordperch.ui.screens.resources.settings_hide_missing_volumes
+import wordperch.ui.screens.resources.settings_hide_missing_volumes_note
+import wordperch.ui.screens.resources.settings_high_contrast
+import wordperch.ui.screens.resources.settings_highlights
+import wordperch.ui.screens.resources.settings_hold_alerts
+import wordperch.ui.screens.resources.settings_hold_alerts_note
+import wordperch.ui.screens.resources.settings_home
+import wordperch.ui.screens.resources.settings_home_rows_note_device
+import wordperch.ui.screens.resources.settings_home_rows_note_tv
+import wordperch.ui.screens.resources.settings_hyphenation
+import wordperch.ui.screens.resources.settings_hyphenation_note
+import wordperch.ui.screens.resources.settings_import
+import wordperch.ui.screens.resources.settings_import_already_here
+import wordperch.ui.screens.resources.settings_import_bookmarks
+import wordperch.ui.screens.resources.settings_import_chapters
+import wordperch.ui.screens.resources.settings_import_export
+import wordperch.ui.screens.resources.settings_import_finishes
+import wordperch.ui.screens.resources.settings_import_goals
+import wordperch.ui.screens.resources.settings_import_invalid
+import wordperch.ui.screens.resources.settings_import_marks
+import wordperch.ui.screens.resources.settings_import_missing_books
+import wordperch.ui.screens.resources.settings_import_note
+import wordperch.ui.screens.resources.settings_import_notes
+import wordperch.ui.screens.resources.settings_import_nothing
+import wordperch.ui.screens.resources.settings_import_places
+import wordperch.ui.screens.resources.settings_import_put_back
+import wordperch.ui.screens.resources.settings_import_reading_time
+import wordperch.ui.screens.resources.settings_import_shelves
+import wordperch.ui.screens.resources.settings_import_unplaced
+import wordperch.ui.screens.resources.settings_import_web_note
+import wordperch.ui.screens.resources.settings_importing
+import wordperch.ui.screens.resources.settings_in_progress
+import wordperch.ui.screens.resources.settings_in_web_app
+import wordperch.ui.screens.resources.settings_inbox
+import wordperch.ui.screens.resources.settings_inbox_new
+import wordperch.ui.screens.resources.settings_increase_contrast
+import wordperch.ui.screens.resources.settings_increase_contrast_note
+import wordperch.ui.screens.resources.settings_intelligence_conflict
+import wordperch.ui.screens.resources.settings_intelligence_save_failed
+import wordperch.ui.screens.resources.settings_intelligence_summary
+import wordperch.ui.screens.resources.settings_job_failed_note
+import wordperch.ui.screens.resources.settings_kavita_auth_key
+import wordperch.ui.screens.resources.settings_keep_30
+import wordperch.ui.screens.resources.settings_keep_7
+import wordperch.ui.screens.resources.settings_keep_90
+import wordperch.ui.screens.resources.settings_keep_ask_history
+import wordperch.ui.screens.resources.settings_keep_forever
+import wordperch.ui.screens.resources.settings_keep_writing
+import wordperch.ui.screens.resources.settings_keep_year
+import wordperch.ui.screens.resources.settings_key
+import wordperch.ui.screens.resources.settings_key_check_unavailable
+import wordperch.ui.screens.resources.settings_key_checked_unused
+import wordperch.ui.screens.resources.settings_key_checked_used
+import wordperch.ui.screens.resources.settings_key_connected
+import wordperch.ui.screens.resources.settings_key_load_failed
+import wordperch.ui.screens.resources.settings_key_not_added
+import wordperch.ui.screens.resources.settings_key_owner_off
+import wordperch.ui.screens.resources.settings_key_rejected
+import wordperch.ui.screens.resources.settings_keyboard_shortcuts
+import wordperch.ui.screens.resources.settings_larger_text
+import wordperch.ui.screens.resources.settings_last_24_hours
+import wordperch.ui.screens.resources.settings_last_30_days
+import wordperch.ui.screens.resources.settings_last_used
+import wordperch.ui.screens.resources.settings_last_used_lower
+import wordperch.ui.screens.resources.settings_last_used_title
+import wordperch.ui.screens.resources.settings_libraries
+import wordperch.ui.screens.resources.settings_library
+import wordperch.ui.screens.resources.settings_library_gone
+import wordperch.ui.screens.resources.settings_library_key_note
+import wordperch.ui.screens.resources.settings_library_link_note
+import wordperch.ui.screens.resources.settings_library_linked
+import wordperch.ui.screens.resources.settings_library_linked_as
+import wordperch.ui.screens.resources.settings_library_linked_done
+import wordperch.ui.screens.resources.settings_library_no_answer
+import wordperch.ui.screens.resources.settings_library_not_allowed
+import wordperch.ui.screens.resources.settings_library_rejected
+import wordperch.ui.screens.resources.settings_library_relink_note
+import wordperch.ui.screens.resources.settings_limits_saved
+import wordperch.ui.screens.resources.settings_link
+import wordperch.ui.screens.resources.settings_link_again
+import wordperch.ui.screens.resources.settings_link_computer
+import wordperch.ui.screens.resources.settings_link_computer_note
+import wordperch.ui.screens.resources.settings_link_expired
+import wordperch.ui.screens.resources.settings_link_library
+import wordperch.ui.screens.resources.settings_link_library_intro
+import wordperch.ui.screens.resources.settings_link_unavailable
+import wordperch.ui.screens.resources.settings_links_refresh_failed
+import wordperch.ui.screens.resources.settings_list_and
+import wordperch.ui.screens.resources.settings_listen
+import wordperch.ui.screens.resources.settings_listen_note
+import wordperch.ui.screens.resources.settings_listen_note_ask
+import wordperch.ui.screens.resources.settings_loading_plain
+import wordperch.ui.screens.resources.settings_loading_typeface
+import wordperch.ui.screens.resources.settings_make_a_key
+import wordperch.ui.screens.resources.settings_make_key
+import wordperch.ui.screens.resources.settings_make_password
+import wordperch.ui.screens.resources.settings_make_token
+import wordperch.ui.screens.resources.settings_manage_access
+import wordperch.ui.screens.resources.settings_manage_elsewhere
+import wordperch.ui.screens.resources.settings_manage_usage
+import wordperch.ui.screens.resources.settings_match_code
+import wordperch.ui.screens.resources.settings_may_run
+import wordperch.ui.screens.resources.settings_may_run_needs_sign_in
+import wordperch.ui.screens.resources.settings_may_run_not_connected
+import wordperch.ui.screens.resources.settings_may_run_note
+import wordperch.ui.screens.resources.settings_may_run_title
+import wordperch.ui.screens.resources.settings_mcp_address
+import wordperch.ui.screens.resources.settings_mic_ready
+import wordperch.ui.screens.resources.settings_minutes_a_day
+import wordperch.ui.screens.resources.settings_minutes_today
+import wordperch.ui.screens.resources.settings_mode_dark
+import wordperch.ui.screens.resources.settings_mode_paper
+import wordperch.ui.screens.resources.settings_model
+import wordperch.ui.screens.resources.settings_model_overrides
+import wordperch.ui.screens.resources.settings_model_overrides_note
+import wordperch.ui.screens.resources.settings_model_preferences
+import wordperch.ui.screens.resources.settings_models_offline
+import wordperch.ui.screens.resources.settings_models_restricted
+import wordperch.ui.screens.resources.settings_models_unavailable
+import wordperch.ui.screens.resources.settings_models_unavailable_note
+import wordperch.ui.screens.resources.settings_models_unconfigured
+import wordperch.ui.screens.resources.settings_move_tab_left
+import wordperch.ui.screens.resources.settings_move_tab_right
+import wordperch.ui.screens.resources.settings_name
+import wordperch.ui.screens.resources.settings_navigation
+import wordperch.ui.screens.resources.settings_no_alerts_note
+import wordperch.ui.screens.resources.settings_no_changes
+import wordperch.ui.screens.resources.settings_no_downloads
+import wordperch.ui.screens.resources.settings_no_fonts
+import wordperch.ui.screens.resources.settings_no_goal
+import wordperch.ui.screens.resources.settings_no_longer_offered
+import wordperch.ui.screens.resources.settings_no_matching_books
+import wordperch.ui.screens.resources.settings_no_recent_requests
+import wordperch.ui.screens.resources.settings_no_rows
+import wordperch.ui.screens.resources.settings_no_speech_input
+import wordperch.ui.screens.resources.settings_no_started_books
+import wordperch.ui.screens.resources.settings_no_tvs
+import wordperch.ui.screens.resources.settings_no_tvs_note
+import wordperch.ui.screens.resources.settings_no_verified_response
+import wordperch.ui.screens.resources.settings_none_available
+import wordperch.ui.screens.resources.settings_none_available_note
+import wordperch.ui.screens.resources.settings_none_books
+import wordperch.ui.screens.resources.settings_none_downloads
+import wordperch.ui.screens.resources.settings_none_offered
+import wordperch.ui.screens.resources.settings_none_yet
+import wordperch.ui.screens.resources.settings_not_connected
+import wordperch.ui.screens.resources.settings_not_linked
+import wordperch.ui.screens.resources.settings_not_measured
+import wordperch.ui.screens.resources.settings_not_offered
+import wordperch.ui.screens.resources.settings_not_offered_title
+import wordperch.ui.screens.resources.settings_not_set
+import wordperch.ui.screens.resources.settings_not_used_yet
+import wordperch.ui.screens.resources.settings_not_used_yet_lower
+import wordperch.ui.screens.resources.settings_not_yet
+import wordperch.ui.screens.resources.settings_notes
+import wordperch.ui.screens.resources.settings_notes_count
+import wordperch.ui.screens.resources.settings_notes_highlights
+import wordperch.ui.screens.resources.settings_nothing_running
+import wordperch.ui.screens.resources.settings_nothing_sent
+import wordperch.ui.screens.resources.settings_nothing_yet
+import wordperch.ui.screens.resources.settings_offline
+import wordperch.ui.screens.resources.settings_oidc_linked
+import wordperch.ui.screens.resources.settings_oidc_not_linked
+import wordperch.ui.screens.resources.settings_oidc_note
+import wordperch.ui.screens.resources.settings_on_all_devices
+import wordperch.ui.screens.resources.settings_on_device_status
+import wordperch.ui.screens.resources.settings_on_named_device
+import wordperch.ui.screens.resources.settings_on_server
+import wordperch.ui.screens.resources.settings_on_this_device
+import wordperch.ui.screens.resources.settings_on_this_server
+import wordperch.ui.screens.resources.settings_on_this_tv
+import wordperch.ui.screens.resources.settings_on_your_phone
+import wordperch.ui.screens.resources.settings_on_your_server
+import wordperch.ui.screens.resources.settings_opds_catalog
+import wordperch.ui.screens.resources.settings_open_chatgpt_usage
+import wordperch.ui.screens.resources.settings_open_connector_retry
+import wordperch.ui.screens.resources.settings_open_inbox
+import wordperch.ui.screens.resources.settings_open_named
+import wordperch.ui.screens.resources.settings_open_notebook
+import wordperch.ui.screens.resources.settings_open_on
+import wordperch.ui.screens.resources.settings_opencode_keys_note
+import wordperch.ui.screens.resources.settings_opencode_not_ready
+import wordperch.ui.screens.resources.settings_opencode_note
+import wordperch.ui.screens.resources.settings_opencode_note_tv
+import wordperch.ui.screens.resources.settings_opencode_off
+import wordperch.ui.screens.resources.settings_other_apps
+import wordperch.ui.screens.resources.settings_other_apps_note
+import wordperch.ui.screens.resources.settings_outcome_unknown
+import wordperch.ui.screens.resources.settings_outcome_unknown_note
+import wordperch.ui.screens.resources.settings_owner_turned_off
+import wordperch.ui.screens.resources.settings_pace
+import wordperch.ui.screens.resources.settings_page
+import wordperch.ui.screens.resources.settings_page_note
+import wordperch.ui.screens.resources.settings_pair
+import wordperch.ui.screens.resources.settings_pair_again
+import wordperch.ui.screens.resources.settings_pair_code_hint
+import wordperch.ui.screens.resources.settings_pair_intro
+import wordperch.ui.screens.resources.settings_pair_not_found
+import wordperch.ui.screens.resources.settings_pair_question
+import wordperch.ui.screens.resources.settings_paired_computer_sample
+import wordperch.ui.screens.resources.settings_paired_computer_trial
+import wordperch.ui.screens.resources.settings_paired_done
+import wordperch.ui.screens.resources.settings_paired_tv_note
+import wordperch.ui.screens.resources.settings_paired_tvs
+import wordperch.ui.screens.resources.settings_password
+import wordperch.ui.screens.resources.settings_password_for
+import wordperch.ui.screens.resources.settings_password_once
+import wordperch.ui.screens.resources.settings_paused
+import wordperch.ui.screens.resources.settings_paused_note
+import wordperch.ui.screens.resources.settings_permissions
+import wordperch.ui.screens.resources.settings_permissions_note
+import wordperch.ui.screens.resources.settings_personal_computer
+import wordperch.ui.screens.resources.settings_personal_computer_note
+import wordperch.ui.screens.resources.settings_personal_computer_practice
+import wordperch.ui.screens.resources.settings_personal_computer_sample
+import wordperch.ui.screens.resources.settings_personal_connections
+import wordperch.ui.screens.resources.settings_personalize_summary
+import wordperch.ui.screens.resources.settings_pick_up_book
+import wordperch.ui.screens.resources.settings_pick_up_book_note
+import wordperch.ui.screens.resources.settings_places_count
+import wordperch.ui.screens.resources.settings_plan_limit
+import wordperch.ui.screens.resources.settings_plan_note
+import wordperch.ui.screens.resources.settings_plan_other_account
+import wordperch.ui.screens.resources.settings_plan_sign_in_note
+import wordperch.ui.screens.resources.settings_play
+import wordperch.ui.screens.resources.settings_player
+import wordperch.ui.screens.resources.settings_player_sentence
+import wordperch.ui.screens.resources.settings_plugin_from
+import wordperch.ui.screens.resources.settings_plugin_library_read
+import wordperch.ui.screens.resources.settings_plugin_may
+import wordperch.ui.screens.resources.settings_plugin_network
+import wordperch.ui.screens.resources.settings_plugin_settings
+import wordperch.ui.screens.resources.settings_plugin_settings_note
+import wordperch.ui.screens.resources.settings_plugin_storage
+import wordperch.ui.screens.resources.settings_plugin_text_read
+import wordperch.ui.screens.resources.settings_plugins
+import wordperch.ui.screens.resources.settings_plugins_allowed
+import wordperch.ui.screens.resources.settings_plugins_allowed_note
+import wordperch.ui.screens.resources.settings_plugins_empty
+import wordperch.ui.screens.resources.settings_plugins_note
+import wordperch.ui.screens.resources.settings_practice_closed
+import wordperch.ui.screens.resources.settings_practice_computer
+import wordperch.ui.screens.resources.settings_practice_finished
+import wordperch.ui.screens.resources.settings_practice_how
+import wordperch.ui.screens.resources.settings_practice_offline
+import wordperch.ui.screens.resources.settings_practice_reader_name
+import wordperch.ui.screens.resources.settings_preparing_explanation
+import wordperch.ui.screens.resources.settings_preparing_sample
+import wordperch.ui.screens.resources.settings_preview
+import wordperch.ui.screens.resources.settings_preview_text
+import wordperch.ui.screens.resources.settings_privacy_summary
+import wordperch.ui.screens.resources.settings_privacy_unavailable
+import wordperch.ui.screens.resources.settings_privacy_unavailable_note
+import wordperch.ui.screens.resources.settings_private_books
+import wordperch.ui.screens.resources.settings_private_books_never_sent
+import wordperch.ui.screens.resources.settings_private_books_note
+import wordperch.ui.screens.resources.settings_profile_changed
+import wordperch.ui.screens.resources.settings_purpose_codex
+import wordperch.ui.screens.resources.settings_purpose_kavita
+import wordperch.ui.screens.resources.settings_purpose_openai
+import wordperch.ui.screens.resources.settings_purpose_openrouter
+import wordperch.ui.screens.resources.settings_purpose_other
+import wordperch.ui.screens.resources.settings_put_first
+import wordperch.ui.screens.resources.settings_qr_stale
+import wordperch.ui.screens.resources.settings_questions
+import wordperch.ui.screens.resources.settings_quiet
+import wordperch.ui.screens.resources.settings_quiet_hours
+import wordperch.ui.screens.resources.settings_quiet_hours_note
+import wordperch.ui.screens.resources.settings_rank_favorites
+import wordperch.ui.screens.resources.settings_rank_favorites_note
+import wordperch.ui.screens.resources.settings_read_in
+import wordperch.ui.screens.resources.settings_reading_app_default
+import wordperch.ui.screens.resources.settings_reading_app_limit
+import wordperch.ui.screens.resources.settings_reading_app_name_hint
+import wordperch.ui.screens.resources.settings_reading_apps
+import wordperch.ui.screens.resources.settings_reading_apps_empty
+import wordperch.ui.screens.resources.settings_reading_apps_note
+import wordperch.ui.screens.resources.settings_reading_font
+import wordperch.ui.screens.resources.settings_reading_history
+import wordperch.ui.screens.resources.settings_reading_log
+import wordperch.ui.screens.resources.settings_reading_now
+import wordperch.ui.screens.resources.settings_reading_reminder
+import wordperch.ui.screens.resources.settings_reading_reminder_note
+import wordperch.ui.screens.resources.settings_reading_speed
+import wordperch.ui.screens.resources.settings_reading_speed_note
+import wordperch.ui.screens.resources.settings_reading_study
+import wordperch.ui.screens.resources.settings_reading_text
+import wordperch.ui.screens.resources.settings_reading_way
+import wordperch.ui.screens.resources.settings_reading_way_note
+import wordperch.ui.screens.resources.settings_readwise_hint
+import wordperch.ui.screens.resources.settings_ready
+import wordperch.ui.screens.resources.settings_receipt_unreachable
+import wordperch.ui.screens.resources.settings_recent_activity
+import wordperch.ui.screens.resources.settings_recent_sends
+import wordperch.ui.screens.resources.settings_reconnect_computer
+import wordperch.ui.screens.resources.settings_recover_action
+import wordperch.ui.screens.resources.settings_recover_body
+import wordperch.ui.screens.resources.settings_recover_title
+import wordperch.ui.screens.resources.settings_reduce_motion
+import wordperch.ui.screens.resources.settings_reduce_motion_note
+import wordperch.ui.screens.resources.settings_reduce_motion_system
+import wordperch.ui.screens.resources.settings_reduce_transparency
+import wordperch.ui.screens.resources.settings_reduce_transparency_note
+import wordperch.ui.screens.resources.settings_related_notes
+import wordperch.ui.screens.resources.settings_release_notes
+import wordperch.ui.screens.resources.settings_release_notes_note
+import wordperch.ui.screens.resources.settings_reminder_phones
+import wordperch.ui.screens.resources.settings_remote
+import wordperch.ui.screens.resources.settings_remove_book_body
+import wordperch.ui.screens.resources.settings_remove_book_title
+import wordperch.ui.screens.resources.settings_remove_credential_body
+import wordperch.ui.screens.resources.settings_remove_credential_title
+import wordperch.ui.screens.resources.settings_remove_downloads
+import wordperch.ui.screens.resources.settings_remove_downloads_body
+import wordperch.ui.screens.resources.settings_remove_downloads_title
+import wordperch.ui.screens.resources.settings_remove_font_body
+import wordperch.ui.screens.resources.settings_remove_kavita_body
+import wordperch.ui.screens.resources.settings_remove_kavita_title
+import wordperch.ui.screens.resources.settings_remove_key
+import wordperch.ui.screens.resources.settings_remove_key_body
+import wordperch.ui.screens.resources.settings_remove_key_title
+import wordperch.ui.screens.resources.settings_remove_named_title
+import wordperch.ui.screens.resources.settings_remove_profile
+import wordperch.ui.screens.resources.settings_remove_profile_note
+import wordperch.ui.screens.resources.settings_removed
+import wordperch.ui.screens.resources.settings_removed_except
+import wordperch.ui.screens.resources.settings_rename
+import wordperch.ui.screens.resources.settings_rename_note
+import wordperch.ui.screens.resources.settings_replace
+import wordperch.ui.screens.resources.settings_replace_key
+import wordperch.ui.screens.resources.settings_replace_key_note
+import wordperch.ui.screens.resources.settings_report_book
+import wordperch.ui.screens.resources.settings_report_book_how
+import wordperch.ui.screens.resources.settings_report_book_note
+import wordperch.ui.screens.resources.settings_reported_cost
+import wordperch.ui.screens.resources.settings_reported_cost_note
+import wordperch.ui.screens.resources.settings_request_cancelled
+import wordperch.ui.screens.resources.settings_request_check_failed
+import wordperch.ui.screens.resources.settings_request_expired
+import wordperch.ui.screens.resources.settings_request_explanation
+import wordperch.ui.screens.resources.settings_request_from
+import wordperch.ui.screens.resources.settings_reset
+import wordperch.ui.screens.resources.settings_reset_models
+import wordperch.ui.screens.resources.settings_reset_models_body
+import wordperch.ui.screens.resources.settings_reset_models_title
+import wordperch.ui.screens.resources.settings_reset_personalization
+import wordperch.ui.screens.resources.settings_reset_personalization_body
+import wordperch.ui.screens.resources.settings_reset_personalization_title
+import wordperch.ui.screens.resources.settings_restore_tab_order
+import wordperch.ui.screens.resources.settings_resume_tab
+import wordperch.ui.screens.resources.settings_retry
+import wordperch.ui.screens.resources.settings_retry_failed
+import wordperch.ui.screens.resources.settings_retrying_soon
+import wordperch.ui.screens.resources.settings_review
+import wordperch.ui.screens.resources.settings_review_personal
+import wordperch.ui.screens.resources.settings_review_request
+import wordperch.ui.screens.resources.settings_review_target_request
+import wordperch.ui.screens.resources.settings_review_usage
+import wordperch.ui.screens.resources.settings_revoke
+import wordperch.ui.screens.resources.settings_revoke_api_key_body
+import wordperch.ui.screens.resources.settings_revoke_app_body
+import wordperch.ui.screens.resources.settings_revoke_key
+import wordperch.ui.screens.resources.settings_revoke_title
+import wordperch.ui.screens.resources.settings_revoke_token
+import wordperch.ui.screens.resources.settings_revoke_token_body
+import wordperch.ui.screens.resources.settings_revoked
+import wordperch.ui.screens.resources.settings_revoked_app
+import wordperch.ui.screens.resources.settings_revoked_expired
+import wordperch.ui.screens.resources.settings_revoked_expired_note
+import wordperch.ui.screens.resources.settings_revoked_group
+import wordperch.ui.screens.resources.settings_revoked_group_note
+import wordperch.ui.screens.resources.settings_row_order
+import wordperch.ui.screens.resources.settings_row_order_note
+import wordperch.ui.screens.resources.settings_runs_nothing
+import wordperch.ui.screens.resources.settings_sample_disconnected
+import wordperch.ui.screens.resources.settings_sample_explanation
+import wordperch.ui.screens.resources.settings_saved
+import wordperch.ui.screens.resources.settings_saved_books
+import wordperch.ui.screens.resources.settings_saved_books_tv
+import wordperch.ui.screens.resources.settings_saved_it
+import wordperch.ui.screens.resources.settings_saving
+import wordperch.ui.screens.resources.settings_scan_note
+import wordperch.ui.screens.resources.settings_scan_note_tv
+import wordperch.ui.screens.resources.settings_scan_to_sign_in
+import wordperch.ui.screens.resources.settings_screen_reader
+import wordperch.ui.screens.resources.settings_search_in_book
+import wordperch.ui.screens.resources.settings_search_in_book_note
+import wordperch.ui.screens.resources.settings_secret
+import wordperch.ui.screens.resources.settings_secret_copied
+import wordperch.ui.screens.resources.settings_secret_invalid
+import wordperch.ui.screens.resources.settings_secret_note
+import wordperch.ui.screens.resources.settings_secret_other_account
+import wordperch.ui.screens.resources.settings_secret_saved
+import wordperch.ui.screens.resources.settings_secret_select
+import wordperch.ui.screens.resources.settings_section_about
+import wordperch.ui.screens.resources.settings_section_accessibility
+import wordperch.ui.screens.resources.settings_section_accounts
+import wordperch.ui.screens.resources.settings_section_devices
+import wordperch.ui.screens.resources.settings_section_intelligence
+import wordperch.ui.screens.resources.settings_section_library
+import wordperch.ui.screens.resources.settings_section_notes
+import wordperch.ui.screens.resources.settings_section_notifications
+import wordperch.ui.screens.resources.settings_section_personalize
+import wordperch.ui.screens.resources.settings_section_privacy
+import wordperch.ui.screens.resources.settings_section_reading
+import wordperch.ui.screens.resources.settings_section_voice
+import wordperch.ui.screens.resources.settings_section_voice_ask
+import wordperch.ui.screens.resources.settings_section_xray
+import wordperch.ui.screens.resources.settings_section_your_reading
+import wordperch.ui.screens.resources.settings_seeing_motion
+import wordperch.ui.screens.resources.settings_select_address
+import wordperch.ui.screens.resources.settings_select_password
+import wordperch.ui.screens.resources.settings_select_token
+import wordperch.ui.screens.resources.settings_select_username
+import wordperch.ui.screens.resources.settings_send
+import wordperch.ui.screens.resources.settings_send_now
+import wordperch.ui.screens.resources.settings_send_sent
+import wordperch.ui.screens.resources.settings_send_skipped
+import wordperch.ui.screens.resources.settings_send_stopped
+import wordperch.ui.screens.resources.settings_send_test
+import wordperch.ui.screens.resources.settings_send_test_note
+import wordperch.ui.screens.resources.settings_sending_text
+import wordperch.ui.screens.resources.settings_sent_ago
+import wordperch.ui.screens.resources.settings_sentence_paused
+import wordperch.ui.screens.resources.settings_series
+import wordperch.ui.screens.resources.settings_series_authors_tabs
+import wordperch.ui.screens.resources.settings_server
+import wordperch.ui.screens.resources.settings_server_address
+import wordperch.ui.screens.resources.settings_server_address_note
+import wordperch.ui.screens.resources.settings_server_admin
+import wordperch.ui.screens.resources.settings_server_admin_note
+import wordperch.ui.screens.resources.settings_server_ai
+import wordperch.ui.screens.resources.settings_server_models
+import wordperch.ui.screens.resources.settings_server_models_note
+import wordperch.ui.screens.resources.settings_server_work
+import wordperch.ui.screens.resources.settings_server_work_note
+import wordperch.ui.screens.resources.settings_servers_choice
+import wordperch.ui.screens.resources.settings_services_failed
+import wordperch.ui.screens.resources.settings_set_up
+import wordperch.ui.screens.resources.settings_show
+import wordperch.ui.screens.resources.settings_show_cover
+import wordperch.ui.screens.resources.settings_show_labels
+import wordperch.ui.screens.resources.settings_show_other_library
+import wordperch.ui.screens.resources.settings_show_other_library_note
+import wordperch.ui.screens.resources.settings_show_qr
+import wordperch.ui.screens.resources.settings_shown_here
+import wordperch.ui.screens.resources.settings_sign_in
+import wordperch.ui.screens.resources.settings_sign_in_again
+import wordperch.ui.screens.resources.settings_sign_in_to
+import wordperch.ui.screens.resources.settings_sign_in_with
+import wordperch.ui.screens.resources.settings_sign_out
+import wordperch.ui.screens.resources.settings_sign_out_of
+import wordperch.ui.screens.resources.settings_sign_out_title
+import wordperch.ui.screens.resources.settings_signed_in_kavita
+import wordperch.ui.screens.resources.settings_signing_secret_for
+import wordperch.ui.screens.resources.settings_signing_secret_note
+import wordperch.ui.screens.resources.settings_since_this_year
+import wordperch.ui.screens.resources.settings_since_years
+import wordperch.ui.screens.resources.settings_size_large
+import wordperch.ui.screens.resources.settings_size_larger
+import wordperch.ui.screens.resources.settings_size_medium
+import wordperch.ui.screens.resources.settings_size_small
+import wordperch.ui.screens.resources.settings_skipped_ago
+import wordperch.ui.screens.resources.settings_sort_by
+import wordperch.ui.screens.resources.settings_sources_only
+import wordperch.ui.screens.resources.settings_sources_only_note
+import wordperch.ui.screens.resources.settings_speak_question
+import wordperch.ui.screens.resources.settings_speak_question_note
+import wordperch.ui.screens.resources.settings_speech_unavailable
+import wordperch.ui.screens.resources.settings_speech_unavailable_note
+import wordperch.ui.screens.resources.settings_speed
+import wordperch.ui.screens.resources.settings_speed_normal
+import wordperch.ui.screens.resources.settings_spoilers
+import wordperch.ui.screens.resources.settings_spoilers_note
+import wordperch.ui.screens.resources.settings_standard
+import wordperch.ui.screens.resources.settings_start_1
+import wordperch.ui.screens.resources.settings_start_1_note
+import wordperch.ui.screens.resources.settings_start_2
+import wordperch.ui.screens.resources.settings_start_2_note
+import wordperch.ui.screens.resources.settings_start_3
+import wordperch.ui.screens.resources.settings_start_3_note
+import wordperch.ui.screens.resources.settings_start_4
+import wordperch.ui.screens.resources.settings_start_4_ask
+import wordperch.ui.screens.resources.settings_start_4_ask_note
+import wordperch.ui.screens.resources.settings_start_4_note
+import wordperch.ui.screens.resources.settings_start_5
+import wordperch.ui.screens.resources.settings_start_5_note
+import wordperch.ui.screens.resources.settings_started
+import wordperch.ui.screens.resources.settings_stats_failed
+import wordperch.ui.screens.resources.settings_status
+import wordperch.ui.screens.resources.settings_still_unconfirmed
+import wordperch.ui.screens.resources.settings_stop
+import wordperch.ui.screens.resources.settings_stopped_ago
+import wordperch.ui.screens.resources.settings_streak
+import wordperch.ui.screens.resources.settings_streak_summary
+import wordperch.ui.screens.resources.settings_study_passage
+import wordperch.ui.screens.resources.settings_study_passage_note
+import wordperch.ui.screens.resources.settings_study_requests
+import wordperch.ui.screens.resources.settings_study_requests_note
+import wordperch.ui.screens.resources.settings_subscription_sign_in
+import wordperch.ui.screens.resources.settings_subscriptions
+import wordperch.ui.screens.resources.settings_subscriptions_none
+import wordperch.ui.screens.resources.settings_subscriptions_note
+import wordperch.ui.screens.resources.settings_tab_order
+import wordperch.ui.screens.resources.settings_tab_order_drag
+import wordperch.ui.screens.resources.settings_tab_order_note
+import wordperch.ui.screens.resources.settings_take_it_with_you
+import wordperch.ui.screens.resources.settings_target_markdown
+import wordperch.ui.screens.resources.settings_target_markdown_note
+import wordperch.ui.screens.resources.settings_target_plugin
+import wordperch.ui.screens.resources.settings_target_plugin_note
+import wordperch.ui.screens.resources.settings_target_readwise_note
+import wordperch.ui.screens.resources.settings_target_webhook
+import wordperch.ui.screens.resources.settings_target_webhook_note
+import wordperch.ui.screens.resources.settings_tell_admin
+import wordperch.ui.screens.resources.settings_tell_admin_note
+import wordperch.ui.screens.resources.settings_test
+import wordperch.ui.screens.resources.settings_test_alert
+import wordperch.ui.screens.resources.settings_test_alert_failed
+import wordperch.ui.screens.resources.settings_test_alert_note
+import wordperch.ui.screens.resources.settings_test_alert_sent
+import wordperch.ui.screens.resources.settings_test_failed
+import wordperch.ui.screens.resources.settings_test_worked
+import wordperch.ui.screens.resources.settings_text
+import wordperch.ui.screens.resources.settings_text_size
+import wordperch.ui.screens.resources.settings_text_size_note
+import wordperch.ui.screens.resources.settings_the_page
+import wordperch.ui.screens.resources.settings_things_ask_note
+import wordperch.ui.screens.resources.settings_things_to_try
+import wordperch.ui.screens.resources.settings_this_browser
+import wordperch.ui.screens.resources.settings_this_month
+import wordperch.ui.screens.resources.settings_this_phone
+import wordperch.ui.screens.resources.settings_this_tablet
+import wordperch.ui.screens.resources.settings_this_tv
+import wordperch.ui.screens.resources.settings_this_tv_note
+import wordperch.ui.screens.resources.settings_this_tv_phrase
+import wordperch.ui.screens.resources.settings_this_week
+import wordperch.ui.screens.resources.settings_this_week_summary
+import wordperch.ui.screens.resources.settings_this_year
+import wordperch.ui.screens.resources.settings_time_reading
+import wordperch.ui.screens.resources.settings_title
+import wordperch.ui.screens.resources.settings_to_check
+import wordperch.ui.screens.resources.settings_token
+import wordperch.ui.screens.resources.settings_token_for
+import wordperch.ui.screens.resources.settings_token_once
+import wordperch.ui.screens.resources.settings_token_summary
+import wordperch.ui.screens.resources.settings_token_summary_revoked
+import wordperch.ui.screens.resources.settings_top_speed
+import wordperch.ui.screens.resources.settings_top_speed_note
+import wordperch.ui.screens.resources.settings_trial_chatgpt
+import wordperch.ui.screens.resources.settings_trial_ended
+import wordperch.ui.screens.resources.settings_trial_ended_note
+import wordperch.ui.screens.resources.settings_trial_expired
+import wordperch.ui.screens.resources.settings_trial_practice
+import wordperch.ui.screens.resources.settings_try_connector
+import wordperch.ui.screens.resources.settings_try_sample
+import wordperch.ui.screens.resources.settings_tv_no_alerts
+import wordperch.ui.screens.resources.settings_tv_no_alerts_note
+import wordperch.ui.screens.resources.settings_tv_paired
+import wordperch.ui.screens.resources.settings_tv_reader
+import wordperch.ui.screens.resources.settings_tv_reader_note
+import wordperch.ui.screens.resources.settings_tv_version
+import wordperch.ui.screens.resources.settings_type_instead
+import wordperch.ui.screens.resources.settings_typeface
+import wordperch.ui.screens.resources.settings_typeface_default_device
+import wordperch.ui.screens.resources.settings_typeface_default_tv
+import wordperch.ui.screens.resources.settings_typeface_name
+import wordperch.ui.screens.resources.settings_typeface_removed
+import wordperch.ui.screens.resources.settings_typefaces
+import wordperch.ui.screens.resources.settings_typefaces_count
+import wordperch.ui.screens.resources.settings_unassigned_changes
+import wordperch.ui.screens.resources.settings_unassigned_note
+import wordperch.ui.screens.resources.settings_unavailable
+import wordperch.ui.screens.resources.settings_unavailable_favorite
+import wordperch.ui.screens.resources.settings_unavailable_favorite_note
+import wordperch.ui.screens.resources.settings_unlink
+import wordperch.ui.screens.resources.settings_unlink_library_body
+import wordperch.ui.screens.resources.settings_unlink_library_title
+import wordperch.ui.screens.resources.settings_unlinked_library
+import wordperch.ui.screens.resources.settings_unpair
+import wordperch.ui.screens.resources.settings_unpair_body
+import wordperch.ui.screens.resources.settings_unpair_title
+import wordperch.ui.screens.resources.settings_up_to_chapter
+import wordperch.ui.screens.resources.settings_usage
+import wordperch.ui.screens.resources.settings_usage_limited
+import wordperch.ui.screens.resources.settings_usage_note
+import wordperch.ui.screens.resources.settings_usage_plan
+import wordperch.ui.screens.resources.settings_usage_plan_unknown
+import wordperch.ui.screens.resources.settings_use
+import wordperch.ui.screens.resources.settings_use_default
+import wordperch.ui.screens.resources.settings_use_for_all
+import wordperch.ui.screens.resources.settings_use_for_every_feature
+import wordperch.ui.screens.resources.settings_use_other_server
+import wordperch.ui.screens.resources.settings_use_other_server_note
+import wordperch.ui.screens.resources.settings_use_servers_choice
+import wordperch.ui.screens.resources.settings_use_this_model
+import wordperch.ui.screens.resources.settings_used_days
+import wordperch.ui.screens.resources.settings_used_hours
+import wordperch.ui.screens.resources.settings_used_minutes
+import wordperch.ui.screens.resources.settings_used_now
+import wordperch.ui.screens.resources.settings_used_yesterday
+import wordperch.ui.screens.resources.settings_username
+import wordperch.ui.screens.resources.settings_usual_order
+import wordperch.ui.screens.resources.settings_vault_note
+import wordperch.ui.screens.resources.settings_vault_note_ai
+import wordperch.ui.screens.resources.settings_version
+import wordperch.ui.screens.resources.settings_voice_sample
+import wordperch.ui.screens.resources.settings_voice_sample_text
+import wordperch.ui.screens.resources.settings_waiting
+import wordperch.ui.screens.resources.settings_waiting_computer
+import wordperch.ui.screens.resources.settings_waiting_computer_note
+import wordperch.ui.screens.resources.settings_waiting_to_send
+import wordperch.ui.screens.resources.settings_webhook_hint
+import wordperch.ui.screens.resources.settings_what_it_receives
+import wordperch.ui.screens.resources.settings_what_it_uses
+import wordperch.ui.screens.resources.settings_what_reaches_you
+import wordperch.ui.screens.resources.settings_what_reaches_you_note
+import wordperch.ui.screens.resources.settings_what_to_send
+import wordperch.ui.screens.resources.settings_who_pays
+import wordperch.ui.screens.resources.settings_withdraw
+import wordperch.ui.screens.resources.settings_words_a_minute
+import wordperch.ui.screens.resources.settings_words_at_a_time
+import wordperch.ui.screens.resources.settings_working
+import wordperch.ui.screens.resources.settings_xray
+import wordperch.ui.screens.resources.settings_xray_note
+import wordperch.ui.screens.resources.settings_your_agents
+import wordperch.ui.screens.resources.settings_your_agents_list
+import wordperch.ui.screens.resources.settings_your_ai_accounts
+import wordperch.ui.screens.resources.settings_your_automations
+import wordperch.ui.screens.resources.settings_your_fonts
+import wordperch.ui.screens.resources.settings_your_kavita_account
+import wordperch.ui.screens.resources.settings_your_key
+import wordperch.ui.screens.resources.settings_your_keys
+import wordperch.ui.screens.resources.settings_your_libraries
+import wordperch.ui.screens.resources.settings_your_libraries_note
+import wordperch.ui.screens.resources.settings_your_plugins
+import wordperch.ui.screens.resources.settings_your_rating
+import wordperch.ui.screens.resources.settings_your_reading_apps
+import wordperch.ui.screens.resources.settings_your_reading_apps_note
+import wordperch.ui.screens.resources.settings_your_remote
+import wordperch.ui.screens.resources.settings_your_scripts
+import wordperch.ui.screens.resources.settings_your_scripts_note
+import wordperch.ui.screens.resources.settings_your_server
+import wordperch.ui.screens.resources.settings_your_server_note
+import wordperch.ui.screens.resources.settings_your_typeface
+import wordperch.ui.screens.resources.settings_zero_retention
+import wordperch.ui.screens.resources.study_open
+import wordperch.ui.screens.resources.settings_player_progress
+import wordperch.ui.screens.resources.settings_player_progress_note
+import wordperch.ui.screens.resources.settings_player_progress_note_tv
 
 /*
  * Settings, as the prototype lays them out: the same sections in the same order on every device (a sidebar
@@ -162,11 +1253,18 @@ import kotlin.math.roundToInt
  */
 
 private const val SCALE_KEY = "reader.textScale"
-private val textSizes = listOf("Small" to 0.92f, "Medium" to 1f, "Large" to 1.2f, "Larger" to 1.35f)
-private val modes = listOf(Mode.DARK to "Dark", Mode.PAPER to "Paper", Mode.CONTRAST to "High contrast")
-private val keepDays = listOf("7" to "7 days", "30" to "30 days", "90" to "90 days", "365" to "A year", "0" to "Until I clear it")
+private val textSizes = listOf(Res.string.settings_size_small to 0.92f, Res.string.settings_size_medium to 1f, Res.string.settings_size_large to 1.2f, Res.string.settings_size_larger to 1.35f)
+private val modes = listOf(Mode.DARK to Res.string.settings_mode_dark, Mode.PAPER to Res.string.settings_mode_paper, Mode.CONTRAST to Res.string.settings_high_contrast)
+private fun keepDays() = listOf(
+    "7" to tr(Res.string.settings_keep_7), "30" to tr(Res.string.settings_keep_30), "90" to tr(Res.string.settings_keep_90),
+    "365" to tr(Res.string.settings_keep_year), "0" to tr(Res.string.settings_keep_forever),
+)
 
-private class Category(val name: String, val icon: WpIcon, val summary: String?, val heading: String = name, val content: @Composable ColumnScope.() -> Unit)
+/** A section of Settings: [id] is its English name, which web addresses and tours match; [name] is shown. */
+private class Category(
+    val id: String, val name: String, val icon: WpIcon, val summary: String?, val heading: String = name,
+    val content: @Composable ColumnScope.() -> Unit,
+)
 
 /** A page inside a section, such as the AI log, opened from one of its rows. */
 private class Page(val title: String, val parent: Page? = null, val content: @Composable ColumnScope.() -> Unit)
@@ -292,110 +1390,121 @@ fun SettingsScreen(model: AppModel) {
     val look = remember { ReaderLook(store) }
     fun setScale(v: Float) { scale = v; store.put(SCALE_KEY, v.toString()); look.scale(v) }
     val data = server.data
-    val askKeep = keepDays.firstOrNull { it.first == server["ask.keepDays", "90"] }?.second ?: "90 days"
+    val askKeep = keepDays().firstOrNull { it.first == server["ask.keepDays", "90"] }?.second ?: tr(Res.string.settings_keep_90)
 
     val categories = buildList {
-        add(Category("Reading", WpIcons.bookOpen, "${look.pace} words a minute") {
+        add(Category("Reading", stringResource(Res.string.settings_section_reading), WpIcons.bookOpen, stringResource(Res.string.settings_words_a_minute, look.pace)) {
             Preview(look, scale)
-            Group("Display", "Defaults on this device. A book with its own display settings keeps them.") {
-                Option("App theme", Trailing.None) { WpSegmented(modes.map { it.second }, modes.indexOfFirst { it.first == model.mode }, { model.setTheme(modes[it].first) }) }
-                Option("Text size", Trailing.None, "How large book text is in the reader.") {
-                    WpSegmented(textSizes.map { it.first }, textSizes.indexOf(size), { setScale(textSizes[it].second) })
+            Group(stringResource(Res.string.settings_display), stringResource(Res.string.settings_display_note)) {
+                Option(stringResource(Res.string.settings_app_theme), Trailing.None) { WpSegmented(modes.map { stringResource(it.second) }, modes.indexOfFirst { it.first == model.mode }, { model.setTheme(modes[it].first) }) }
+                Option(stringResource(Res.string.settings_text_size), Trailing.None, stringResource(Res.string.settings_text_size_note)) {
+                    WpSegmented(textSizes.map { stringResource(it.first) }, textSizes.indexOf(size), { setScale(textSizes[it].second) })
                 }
                 // One pace for every "min left" and "h left" on this device; Focus and Listen keep their own (#181).
-                Option("Reading speed", Trailing.Next("${model.readingSpeed} words a minute") {
-                    ui.pick = Pick("Reading speed", wordperch.ui.screens.reader.ReadingSpeed.choices.map { "$it" to "$it words a minute" },
+                Option(stringResource(Res.string.settings_reading_speed), Trailing.Next(stringResource(Res.string.settings_words_a_minute, model.readingSpeed)) {
+                    ui.pick = Pick(tr(Res.string.settings_reading_speed), wordperch.ui.screens.reader.ReadingSpeed.choices.map { "$it" to tr(Res.string.settings_words_a_minute, it) },
                         "${model.readingSpeed}") { model.readingSpeed(it.toInt()) }
-                }, "How fast you usually read. Time left in Page, Home, the book page and Contents follows it.")
+                }, stringResource(Res.string.settings_reading_speed_note))
                 // The bar is the line alone by default; its numbers are a tap away and in Contents (#73).
-                Option("Show progress in the player", Trailing.Toggle(model.style.value.playerProgress) {
+                Option(stringResource(Res.string.settings_player_progress), Trailing.Toggle(model.style.value.playerProgress) {
                     model.style.apply(model.style.value.copy(playerProgress = it))
-                }, if (wp.isTv) "Adds the chapter's share and time left beside the progress line. Press down to it for the chapter and the book."
-                    else "Adds the chapter's share and time left beside the progress line. Tap the line for the chapter and the book.")
+                }, stringResource(if (wp.isTv) Res.string.settings_player_progress_note_tv else Res.string.settings_player_progress_note))
                 if (!wp.isTv) {
                     var way by remember { mutableStateOf(ReadingWay.of(model)) }
-                    Option("How you like to read", Trailing.None, "Page opens for reading. Focus and Listen wait for Play.") {
+                    Option(stringResource(Res.string.settings_reading_way), Trailing.None, stringResource(Res.string.settings_reading_way_note)) {
                         WpSegmented(ReadingWay.ways.map { it.second }, ReadingWay.ways.indexOfFirst { it.first == way }, {
                             way = ReadingWay.ways[it].first; store.put(ReadingWay.KEY, way)
                         })
                     }
                 }
             }
-            Group("The page") {
-                Option("Page", Trailing.None, "The reader's page colour, also in its Display sheet.") {
+            Group(stringResource(Res.string.settings_the_page)) {
+                Option(stringResource(Res.string.settings_page), Trailing.None, stringResource(Res.string.settings_page_note)) {
                     WpSegmented(pageThemes.map { it.label }, pageThemes.indexOf(look.theme), { look.theme(pageThemes[it]) })
                 }
                 TypefaceOption(look, ui)
                 // Book keeps how the book is set; each control changes only itself. Display in a book has a custom value too (#144).
                 for (control in PageLayout.all) LayoutOption(look, control, ui)
-                Option("Alignment", Trailing.None) { WpSegmented(listOf("Left", "Justified"), if (look.justify) 1 else 0, { look.justify(it == 1) }) }
-                if (model.platform.hyphenation) Option("Hyphenation", Trailing.Toggle(look.hyphens) { look.hyphens(it) }, "Breaks long words at line ends.")
+                Option(stringResource(Res.string.settings_alignment), Trailing.None) { WpSegmented(listOf(stringResource(Res.string.settings_align_left), stringResource(Res.string.settings_align_justified)), if (look.justify) 1 else 0, { look.justify(it == 1) }) }
+                if (model.platform.hyphenation) Option(stringResource(Res.string.settings_hyphenation), Trailing.Toggle(look.hyphens) { look.hyphens(it) }, stringResource(Res.string.settings_hyphenation_note))
             }
-            Group("Fonts", "Read in typefaces of your own, on every device you use.") {
+            Group(stringResource(Res.string.settings_fonts), stringResource(Res.string.settings_fonts_note)) {
                 val fonts = ReaderTypefaces.fonts
                 LaunchedEffect(client) { ReaderTypefaces.refresh(model, tvSession != null) }
-                Option("Your fonts", Trailing.Next(fonts?.let { fontCount(it) } ?: "") { ui.page = Page("Your fonts") { YourFonts(model, ui, look) } })
+                val fontsLabel by produceState("", fonts, wordperch.ui.screens.i18n.LocalUiLocale.current) { value = fonts?.let { fontCount(it) }.orEmpty() }
+                Option(stringResource(Res.string.settings_your_fonts), Trailing.Next(fontsLabel) { ui.page = Page(tr(Res.string.settings_your_fonts)) { YourFonts(model, ui, look) } })
             }
-            Group("Home", "Only on this ${if (wp.isTv) "TV" else "device"}. A row with nothing in it stays out of the way on its own.") {
+            Group(stringResource(Res.string.settings_home), stringResource(if (wp.isTv) Res.string.settings_home_rows_note_tv else Res.string.settings_home_rows_note_device)) {
                 for (row in model.homeRows) Option(row.label, Trailing.Toggle(row.shown) { on ->
                     model.arrangeHome(model.homeRows.map { if (it.id == row.id) it.copy(shown = on) else it })
                 })
             }
-            Group(null, "Choose a row to put it first. Do it again to build the order you want.") {
-                Option("Order of rows", Trailing.Next(model.homeRows.filter { it.shown }.joinToString(", ") { it.label }.ifEmpty { "No rows" }) {
-                    ui.pick = Pick("Put first", model.homeRows.map { it.id to it.label }, model.homeRows.first().id) { id ->
+            Group(null, stringResource(Res.string.settings_row_order_note)) {
+                Option(stringResource(Res.string.settings_row_order), Trailing.Next(model.homeRows.filter { it.shown }.joinToString(", ") { it.label }.ifEmpty { stringResource(Res.string.settings_no_rows) }) {
+                    ui.pick = Pick(tr(Res.string.settings_put_first), model.homeRows.map { it.id to it.label }, model.homeRows.first().id) { id ->
                         val chosen = model.homeRows.first { it.id == id }
                         model.arrangeHome(listOf(chosen) + model.homeRows.filter { it.id != id })
                     }
                 })
-                Option("Back to the usual order", Trailing.Action("Reset", run = { model.arrangeHome(HomeRow.read(null)) }))
+                Option(stringResource(Res.string.settings_usual_order), Trailing.Action(stringResource(Res.string.settings_reset), run = { model.arrangeHome(HomeRow.read(null)) }))
             }
-            Group("Focus", "Focus shows the book a few words at a time, from where you are.") {
-                Option("Pace", Trailing.Next("${look.pace} words a minute") {
-                    ui.pick = Pick("Pace", look.speeds.map { "$it" to "$it words a minute" }, "${look.pace}") { look.pace(it.toInt()) }
+            Group(stringResource(Res.string.settings_focus), stringResource(Res.string.settings_focus_note)) {
+                Option(stringResource(Res.string.settings_pace), Trailing.Next(stringResource(Res.string.settings_words_a_minute, look.pace)) {
+                    ui.pick = Pick(tr(Res.string.settings_pace), look.speeds.map { "$it" to tr(Res.string.settings_words_a_minute, it) }, "${look.pace}") { look.pace(it.toInt()) }
                 })
-                Option("Words at a time", Trailing.None) { WpSegmented(listOf("1", "2", "3"), look.focusWords - 1, { look.focusWords(it + 1) }) }
-                Option("Pause at punctuation", Trailing.Toggle(look.focusPause) { look.focusPause(it) }, "Lingers at commas and the ends of sentences.")
+                Option(stringResource(Res.string.settings_words_at_a_time), Trailing.None) { WpSegmented(listOf("1", "2", "3"), look.focusWords - 1, { look.focusWords(it + 1) }) }
+                Option(stringResource(Res.string.settings_focus_pause), Trailing.Toggle(look.focusPause) { look.focusPause(it) }, stringResource(Res.string.settings_focus_pause_note))
             }
         })
-        add(Category("Personalize", WpIcons.layoutGrid, "Navigation, player and notes") {
+        add(Category("Personalize", stringResource(Res.string.settings_section_personalize), WpIcons.layoutGrid, stringResource(Res.string.settings_personalize_summary)) {
             val style = model.style.value
             val change = model.style::apply
-            val startOptions = listOf("home" to "Home", "library" to "Library", "notebook" to "Notes")
+            val startOptions = listOf("home" to stringResource(Res.string.settings_home), "library" to stringResource(Res.string.settings_library), "notebook" to stringResource(Res.string.settings_notes))
             TabPreview(style, model.hasChats)
-            Group("Navigation") {
-                Option("Open on", Trailing.Next(startOptions.firstOrNull { it.first == style.start }?.second ?: "Home") {
-                    ui.pick = Pick("Open on", startOptions, style.start) { change(style.copy(start = it)) }
+            // The interface's language (#139): each language named in itself; books and notes keep their own.
+            val deviceLanguage = wordperch.ui.screens.i18n.stringResource(wordperch.ui.screens.resources.Res.string.language_device)
+            val languageTitle = wordperch.ui.screens.i18n.stringResource(wordperch.ui.screens.resources.Res.string.language_title)
+            val languages = listOf("device" to deviceLanguage) + wordperch.ui.screens.i18n.uiLanguages
+                .filter { !it.pseudo || wordperch.ui.screens.AppBuild == 0 }.map { it.tag to it.name }
+            val chosenLanguage = model.language ?: "device"
+            Group(languageTitle, wordperch.ui.screens.i18n.stringResource(wordperch.ui.screens.resources.Res.string.language_note)) {
+                Option(languageTitle, Trailing.Next(languages.firstOrNull { it.first == chosenLanguage }?.second ?: deviceLanguage) {
+                    ui.pick = Pick(languageTitle, languages, chosenLanguage) { model.chooseLanguage(it.takeIf { tag -> tag != "device" }) }
                 })
-                Option("Show labels", Trailing.Toggle(style.labels) { change(style.copy(labels = it)) })
-                Option("Arrange tabs", Trailing.Next { ui.page = Page("Arrange tabs") { ArrangeTabs(model) } })
+            }
+            Group(stringResource(Res.string.settings_navigation)) {
+                Option(stringResource(Res.string.settings_open_on), Trailing.Next(startOptions.firstOrNull { it.first == style.start }?.second ?: stringResource(Res.string.settings_home)) {
+                    ui.pick = Pick(tr(Res.string.settings_open_on), startOptions, style.start) { change(style.copy(start = it)) }
+                })
+                Option(stringResource(Res.string.settings_show_labels), Trailing.Toggle(style.labels) { change(style.copy(labels = it)) })
+                Option(stringResource(Res.string.settings_arrange_tabs), Trailing.Next { ui.page = Page(tr(Res.string.settings_arrange_tabs)) { ArrangeTabs(model) } })
                 if (wp.isPhone) {
-                    Option("Resume in the tab bar", Trailing.Toggle(style.resume) { change(style.copy(resume = it)) })
-                    if (style.resume && model.canAsk) Option("Ask beside Resume", Trailing.Toggle(style.ask) { change(style.copy(ask = it)) })
+                    Option(stringResource(Res.string.settings_resume_tab), Trailing.Toggle(style.resume) { change(style.copy(resume = it)) })
+                    if (style.resume && model.canAsk) Option(stringResource(Res.string.settings_ask_beside_resume), Trailing.Toggle(style.ask) { change(style.copy(ask = it)) })
                 } else {
-                    Option("Series and Authors", Trailing.Toggle(style.libraryTabs) { change(style.copy(libraryTabs = it)) })
-                    if (model.canAsk) Option("Ask shortcut", Trailing.Toggle(style.ask) { change(style.copy(ask = it)) })
+                    Option(stringResource(Res.string.settings_series_authors_tabs), Trailing.Toggle(style.libraryTabs) { change(style.copy(libraryTabs = it)) })
+                    if (model.canAsk) Option(stringResource(Res.string.settings_ask_shortcut), Trailing.Toggle(style.ask) { change(style.copy(ask = it)) })
                 }
             }
-            Group("Player") {
+            Group(stringResource(Res.string.settings_player)) {
                 PlayerPreview(style)
-                Option("Compact controls", Trailing.Toggle(style.compactPlayer) { change(style.copy(compactPlayer = it)) })
-                if (!style.compactPlayer) Option("Show cover", Trailing.Toggle(style.playerArt) { change(style.copy(playerArt = it)) })
-                Option("Sentence when paused", Trailing.Toggle(style.sentence) { change(style.copy(sentence = it)) })
-                Option("Ambient cover colors", Trailing.Toggle(style.ambient) { change(style.copy(ambient = it)) })
+                Option(stringResource(Res.string.settings_compact_controls), Trailing.Toggle(style.compactPlayer) { change(style.copy(compactPlayer = it)) })
+                if (!style.compactPlayer) Option(stringResource(Res.string.settings_show_cover), Trailing.Toggle(style.playerArt) { change(style.copy(playerArt = it)) })
+                Option(stringResource(Res.string.settings_sentence_paused), Trailing.Toggle(style.sentence) { change(style.copy(sentence = it)) })
+                Option(stringResource(Res.string.settings_ambient_colors), Trailing.Toggle(style.ambient) { change(style.copy(ambient = it)) })
             }
-            Group("Notes") {
-                Option("Sort by", Trailing.Next(style.noteOrder.label) {
-                    ui.pick = Pick("Sort by", NoteOrder.entries.map { it.name to it.label }, style.noteOrder.name) {
+            Group(stringResource(Res.string.settings_notes)) {
+                Option(stringResource(Res.string.settings_sort_by), Trailing.Next(style.noteOrder.label) {
+                    ui.pick = Pick(tr(Res.string.settings_sort_by), NoteOrder.entries.map { it.name to it.label }, style.noteOrder.name) {
                         change(style.copy(noteOrder = NoteOrder.valueOf(it)))
                     }
                 })
-                Option("Compact list", Trailing.Toggle(style.compactNotes) { change(style.copy(compactNotes = it)) })
-                Option("Related notes", Trailing.Toggle(style.connections) { change(style.copy(connections = it)) })
+                Option(stringResource(Res.string.settings_compact_list), Trailing.Toggle(style.compactNotes) { change(style.copy(compactNotes = it)) })
+                Option(stringResource(Res.string.settings_related_notes), Trailing.Toggle(style.connections) { change(style.copy(connections = it)) })
             }
-            Group("On this device") {
-                Option("Reset personalization", Trailing.Next {
-                    ui.confirm = Confirm("Reset personalization?", "Restore navigation, player and note layout defaults on this device. Your notes and pins stay.", "Reset") {
+            Group(stringResource(Res.string.settings_on_this_device)) {
+                Option(stringResource(Res.string.settings_reset_personalization), Trailing.Next {
+                    ui.confirm = Confirm(tr(Res.string.settings_reset_personalization_title), tr(Res.string.settings_reset_personalization_body), tr(Res.string.settings_reset)) {
                         change(Appearance())
                     }
                 })
@@ -403,96 +1512,96 @@ fun SettingsScreen(model: AppModel) {
         })
         // Intelligence, Ask and X-Ray settings only matter while the owner lets this reader use them.
         val asks = model.canAsk
-        if (asks) add(Category("Intelligence", WpIcons.sparkles, if (tvSession != null) "On this server" else "Models and privacy") {
+        if (asks) add(Category("Intelligence", stringResource(Res.string.settings_section_intelligence), WpIcons.sparkles, if (tvSession != null) stringResource(Res.string.settings_on_this_server) else stringResource(Res.string.settings_intelligence_summary)) {
             intelligence()
         })
-        add(Category(if (asks) "Voice and Ask" else "Voice", WpIcons.mic, null) {
+        add(Category(if (asks) "Voice and Ask" else "Voice", stringResource(if (asks) Res.string.settings_section_voice_ask else Res.string.settings_section_voice), WpIcons.mic, null) {
             var rate by remember { mutableStateOf(store.get("listen.rate")?.toFloatOrNull()?.takeIf { it in listenRates } ?: 1.0f) }
             val speaker = model.platform.speaker
             var speaking by remember { mutableStateOf(false) }
             var failed by remember { mutableStateOf(false) }
             DisposableEffect(speaker) { onDispose { if (speaking) speaker?.stop() } }
-            Group("Listen", if (asks) "Choose a voice in Listen. You can always type a question in Ask." else "Choose a voice in Listen.") {
+            Group(stringResource(Res.string.settings_listen), if (asks) stringResource(Res.string.settings_listen_note_ask) else stringResource(Res.string.settings_listen_note)) {
                 if (speaker == null || speaker.unavailable || failed)
-                    Option("Speech unavailable", Trailing.None, "Check that a voice is installed on this device.")
-                else Option("Voice sample", Trailing.Action(if (speaking) "Stop" else "Play") {
+                    Option(stringResource(Res.string.settings_speech_unavailable), Trailing.None, stringResource(Res.string.settings_speech_unavailable_note))
+                else Option(stringResource(Res.string.settings_voice_sample), Trailing.Action(if (speaking) stringResource(Res.string.settings_stop) else stringResource(Res.string.settings_play)) {
                     if (speaking) { speaking = false; speaker.stop() }
                     else {
                         speaking = true
-                        speaker.speak("The quiet hour before anyone else was awake was the best time to read.",
+                        speaker.speak(tr(Res.string.settings_voice_sample_text),
                             rate, store.get("listen.voice"), deviceOnly = false, onWord = { _, _ -> }) { complete ->
                             failed = speaking && !complete
                             speaking = false
                         }
                     }
                 })
-                Option("Speed", Trailing.Next(speedLabel(rate)) {
-                    ui.pick = Pick("Speed", listenRates.map { "$it" to speedLabel(it) }, "$rate") { store.put("listen.rate", it); rate = it.toFloat() }
+                Option(stringResource(Res.string.settings_speed), Trailing.Next(speedLabel(rate)) {
+                    ui.pick = Pick(tr(Res.string.settings_speed), listenRates.map { "$it" to speedLabel(it) }, "$rate") { store.put("listen.rate", it); rate = it.toFloat() }
                 })
             }
-            if (asks) Group("Ask", "Answers use only the chapters you have read. The answers themselves are never kept.") {
-                Option("Speak a question", Trailing.Value(if (model.platform.canListen) "Mic ready" else "Type instead"),
-                    if (model.platform.canListen) "Tap the mic anywhere to ask out loud." else "This device has no speech input.")
-                Option("Keep Ask history for", Trailing.Next(askKeep) {
-                    ui.pick = Pick("Keep Ask history for", keepDays, server["ask.keepDays", "90"]) { server.set("ask.keepDays", it) }
+            if (asks) Group(stringResource(Res.string.settings_ask), stringResource(Res.string.settings_ask_note)) {
+                Option(stringResource(Res.string.settings_speak_question), Trailing.Value(if (model.platform.canListen) stringResource(Res.string.settings_mic_ready) else stringResource(Res.string.settings_type_instead)),
+                    if (model.platform.canListen) stringResource(Res.string.settings_speak_question_note) else stringResource(Res.string.settings_no_speech_input))
+                Option(stringResource(Res.string.settings_keep_ask_history), Trailing.Next(askKeep) {
+                    ui.pick = Pick(tr(Res.string.settings_keep_ask_history), keepDays(), server["ask.keepDays", "90"]) { server.set("ask.keepDays", it) }
                 })
-                if (reader != null) Option("Clear Ask history", Trailing.Next(data?.let { plural(it.asks, "question") }) {
-                    ui.confirm = Confirm("Clear Ask history?", "This removes your questions and completed model activity from your server. Your notes stay.", "Clear") {
+                if (reader != null) Option(stringResource(Res.string.settings_clear_ask_history), Trailing.Next(data?.let { pluralStringResource(Res.plurals.settings_questions, it.asks, count(it.asks)) }) {
+                    ui.confirm = Confirm(tr(Res.string.settings_clear_ask_history_title), tr(Res.string.settings_clear_ask_history_body), tr(Res.string.settings_clear)) {
                         client?.clearAskHistory(); server.refresh()
                     }
                 })
             }
         })
-        add(Category("Notes and export", WpIcons.notebookPen, data?.let { count(it.notes + it.highlights) }) {
-            Group("On ${model.serverName}") {
-                Option("Notes", Trailing.Value(data?.notes?.let(::count) ?: "…"))
-                Option("Highlights", Trailing.Value(data?.highlights?.let(::count) ?: "…"))
-                Option("Open your Notebook", Trailing.Next { model.tab("notebook") })
+        add(Category("Notes and export", stringResource(Res.string.settings_section_notes), WpIcons.notebookPen, data?.let { count(it.notes + it.highlights) }) {
+            Group(stringResource(Res.string.settings_on_server, model.serverName)) {
+                Option(stringResource(Res.string.settings_notes), Trailing.Value(data?.notes?.let(::count) ?: "…"))
+                Option(stringResource(Res.string.settings_highlights), Trailing.Value(data?.highlights?.let(::count) ?: "…"))
+                Option(stringResource(Res.string.settings_open_notebook), Trailing.Next { model.tab("notebook") })
             }
-            if (reader != null) Group("Take it with you") {
+            if (reader != null) Group(stringResource(Res.string.settings_take_it_with_you)) {
                 ExportOption(model, client, ui, scope)
-                if (model.platform.canPickFiles && model.permissions.upload) Option("Import a WordPerch export", Trailing.Action("Import") { importAll(model, client, ui, scope) },
-                    "Puts back notes, bookmarks, places and marks. Nothing already here changes.")
+                if (model.platform.canPickFiles && model.permissions.upload) Option(stringResource(Res.string.settings_import_export), Trailing.Action(stringResource(Res.string.settings_import)) { importAll(model, client, ui, scope) },
+                    stringResource(Res.string.settings_import_note))
             }
         })
-        if (asks) add(Category("X-Ray and spoilers", WpIcons.scanText, null) {
-            Group("Spoilers", "WordPerch never shows what comes after your place in a book.") {
-                Option("X-Ray", Trailing.Value("Up to your chapter"), "People, places and recaps appear once you reach them.")
-                Option("Ask", Trailing.Value("Up to your chapter"), "Answers draw only on the pages you have read.")
+        if (asks) add(Category("X-Ray and spoilers", stringResource(Res.string.settings_section_xray), WpIcons.scanText, null) {
+            Group(stringResource(Res.string.settings_spoilers), stringResource(Res.string.settings_spoilers_note)) {
+                Option(stringResource(Res.string.settings_xray), Trailing.Value(stringResource(Res.string.settings_up_to_chapter)), stringResource(Res.string.settings_xray_note))
+                Option(stringResource(Res.string.settings_ask), Trailing.Value(stringResource(Res.string.settings_up_to_chapter)), stringResource(Res.string.settings_ask_spoilers_note))
             }
-            Group("Your server's AI") {
-                Option("What your server's AI read", Trailing.Next { ui.page = Page("What your server's AI read") { AiLog(model, client, tvSession != null) } })
+            Group(stringResource(Res.string.settings_server_ai)) {
+                Option(stringResource(Res.string.settings_ai_log), Trailing.Next { ui.page = Page(tr(Res.string.settings_ai_log)) { AiLog(model, client, tvSession != null) } })
             }
         })
         when (val session = model.session) {
-            is Session.Display -> add(Category("This TV", WpIcons.tv, "Paired") {
-                Group("This TV") {
-                    Option(session.device.name, Trailing.Action("Unpair") { model.signOut() }, "Paired with a reader's account. Unpairing removes this TV's access.")
+            is Session.Display -> add(Category("This TV", stringResource(Res.string.settings_this_tv), WpIcons.tv, stringResource(Res.string.settings_tv_paired)) {
+                Group(stringResource(Res.string.settings_this_tv)) {
+                    Option(session.device.name, Trailing.Action(stringResource(Res.string.settings_unpair)) { model.signOut() }, stringResource(Res.string.settings_this_tv_note))
                 }
             })
-            is Session.Reader -> add(Category("Devices", WpIcons.monitorSmartphone, devices?.size?.toString()) {
-                Group("Paired TVs") {
+            is Session.Reader -> add(Category("Devices", stringResource(Res.string.settings_section_devices), WpIcons.monitorSmartphone, devices?.size?.toString()) {
+                Group(stringResource(Res.string.settings_paired_tvs)) {
                     val list = devices
                     when {
-                        list == null -> Option("Checking your TVs…", Trailing.None)
-                        list.isEmpty() -> Option("No TVs yet", Trailing.None, "Pair one below to show your library on the big screen.")
+                        list == null -> Option(stringResource(Res.string.settings_checking_tvs), Trailing.None)
+                        list.isEmpty() -> Option(stringResource(Res.string.settings_no_tvs), Trailing.None, stringResource(Res.string.settings_no_tvs_note))
                         else -> list.forEach { device ->
-                            Option(device.name, Trailing.Next("Remote") { model.open(Route.Remote(device.id, device.name)) },
-                                "Paired  ·  Control playback, turn pages or save a note.")
+                            Option(device.name, Trailing.Next(stringResource(Res.string.settings_remote)) { model.open(Route.Remote(device.id, device.name)) },
+                                stringResource(Res.string.settings_paired_tv_note))
                         }
                     }
                 }
-                if (!devices.isNullOrEmpty()) Group("Manage access") {
+                if (!devices.isNullOrEmpty()) Group(stringResource(Res.string.settings_manage_access)) {
                     devices.orEmpty().forEach { device ->
-                        Option(device.name, Trailing.Action("Unpair", ButtonKind.DIMMED) {
-                            ui.confirm = Confirm("Unpair ${device.name}?", "This TV will lose access to your library until you pair it again.", "Unpair") {
+                        Option(device.name, Trailing.Action(stringResource(Res.string.settings_unpair), ButtonKind.DIMMED) {
+                            ui.confirm = Confirm(tr(Res.string.settings_unpair_title, device.name), tr(Res.string.settings_unpair_body), tr(Res.string.settings_unpair)) {
                                 checkNotNull(client).removeDevice(device.id)
                                 devices = devices?.filterNot { it.id == device.id }
                             }
                         })
                     }
                 }
-                Group("Connect a TV") {
+                Group(stringResource(Res.string.settings_connect_tv)) {
                     // The TV joins the list once it has collected its approval, a moment after this; look again until it's there.
                     ApprovePairing(model) {
                         client?.let { c ->
@@ -510,17 +1619,18 @@ fun SettingsScreen(model: AppModel) {
             })
             null -> Unit
         }
-        add(Category("Notifications", WpIcons.bell, "Inbox") {
+        add(Category("Notifications", stringResource(Res.string.settings_section_notifications), WpIcons.bell, stringResource(Res.string.settings_inbox)) {
             val alerts = model.alerts
             val here = deviceWord()
+            val thisHere = thisDevice()
             val delivery = when {
-                !model.platform.canAlert || !alerts.enabled -> "Alerts are off on this $here. Check your Inbox for updates."
-                else -> "Alerts are on for this $here and follow your delivery and quiet hours choices."
+                !model.platform.canAlert || !alerts.enabled -> stringResource(Res.string.settings_alerts_off_here, thisHere)
+                else -> stringResource(Res.string.settings_alerts_on_here, thisHere)
             }
-            Group("Inbox") {
-                Option("Open your Inbox", Trailing.Next(model.inboxUnread.takeIf { it > 0 }?.let { "$it new" }) { model.tab("inbox") }, delivery)
+            Group(stringResource(Res.string.settings_inbox)) {
+                Option(stringResource(Res.string.settings_open_inbox), Trailing.Next(model.inboxUnread.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.settings_inbox_new, it, it) }) { model.tab("inbox") }, delivery)
             }
-            Group("What reaches you", "Inbox only keeps news without an alert. Off doesn't keep it at all. The app icon never shows a count.") {
+            Group(stringResource(Res.string.settings_what_reaches_you), stringResource(Res.string.settings_what_reaches_you_note)) {
                 for ((kind, label, _) in alerts.kinds) {
                     val key = "notify.$kind"
                     val value = server[key, "inbox"]
@@ -529,194 +1639,194 @@ fun SettingsScreen(model: AppModel) {
                     })
                 }
                 val reminder = server["notify.reminder", "off"]
-                Option("Reading reminder", Trailing.Next(alerts.reminderChoices.first { it.first == reminder }.second.let {
-                    if (reminder == "off") it else "$it, phones and tablets"
+                Option(stringResource(Res.string.settings_reading_reminder), Trailing.Next(alerts.reminderChoices.first { it.first == reminder }.second.let {
+                    if (reminder == "off") it else stringResource(Res.string.settings_reminder_phones, it)
                 }) {
-                    ui.pick = Pick("Reading reminder", alerts.reminderChoices, reminder) { server.set("notify.reminder", it) }
-                }, "A nudge each day on your phones and tablets, skipped on days you've already read.")
+                    ui.pick = Pick(tr(Res.string.settings_reading_reminder), alerts.reminderChoices, reminder) { server.set("notify.reminder", it) }
+                }, stringResource(Res.string.settings_reading_reminder_note))
             }
-            Group("Quiet") {
+            Group(stringResource(Res.string.settings_quiet)) {
                 val quiet = server["notify.quiet", "22-7"]
-                Option("Quiet hours", Trailing.Next(alerts.quietChoices.first { it.first == quiet }.second) {
-                    ui.pick = Pick("Quiet hours", alerts.quietChoices, quiet) { server.set("notify.quiet", it) }
-                }, "By each device's own clock. Everything waits in your Inbox until they end.")
-                Option("Hold alerts while I'm reading", Trailing.Toggle(server["notify.whileReading", "hold"] == "hold") { on ->
+                Option(stringResource(Res.string.settings_quiet_hours), Trailing.Next(alerts.quietChoices.first { it.first == quiet }.second) {
+                    ui.pick = Pick(tr(Res.string.settings_quiet_hours), alerts.quietChoices, quiet) { server.set("notify.quiet", it) }
+                }, stringResource(Res.string.settings_quiet_hours_note))
+                Option(stringResource(Res.string.settings_hold_alerts), Trailing.Toggle(server["notify.whileReading", "hold"] == "hold") { on ->
                     server.set("notify.whileReading", if (on) "hold" else "alert")
-                }, "Nothing interrupts a session, on any device. It waits until you stop.")
+                }, stringResource(Res.string.settings_hold_alerts_note))
             }
-            if (model.platform.canAlert) Group("On this device", alerts.closedLine(here)) {
-                Option("Alerts on this $here", Trailing.Toggle(alerts.enabled) { on ->
+            if (model.platform.canAlert) Group(stringResource(Res.string.settings_on_this_device), alerts.closedLine(here)) {
+                Option(stringResource(Res.string.settings_alerts_toggle, thisHere), Trailing.Toggle(alerts.enabled) { on ->
                     scope.launch {
-                        if (!alerts.enable(on)) ui.note = "Alerts are off for WordPerch in this $here's settings. Turn them on there first."
+                        if (!alerts.enable(on)) ui.note = tr(Res.string.settings_alerts_blocked, thisHere)
                         else model.client?.let { alerts.sync(it) }
                     }
                 })
-                if (alerts.closed == "on") Option("Send a test alert", Trailing.Next(null) {
+                if (alerts.closed == "on") Option(stringResource(Res.string.settings_test_alert), Trailing.Next(null) {
                     scope.launch {
                         val sent = model.client?.let { alerts.test(it) } == true
-                        ui.note = if (sent) "Sent. It should arrive in a moment, even if you close WordPerch."
-                            else "Your server couldn't send it. Alerts still work while WordPerch is open."
+                        ui.note = if (sent) tr(Res.string.settings_test_alert_sent)
+                            else tr(Res.string.settings_test_alert_failed)
                     }
-                }, "Checks that news reaches this $here while WordPerch is closed.")
-            } else Group("On this device") {
-                Option(if (wp.isTv) "This TV doesn't alert" else "Alerts", Trailing.None,
-                    if (wp.isTv) "Nothing interrupts what's on the screen. News waits in your Inbox." else "This device can't show alerts. News waits in your Inbox.")
+                }, stringResource(Res.string.settings_test_alert_note, thisHere))
+            } else Group(stringResource(Res.string.settings_on_this_device)) {
+                Option(if (wp.isTv) stringResource(Res.string.settings_tv_no_alerts) else stringResource(Res.string.settings_alerts), Trailing.None,
+                    if (wp.isTv) stringResource(Res.string.settings_tv_no_alerts_note) else stringResource(Res.string.settings_no_alerts_note))
             }
         })
-        add(Category("Accessibility", WpIcons.accessibility, listOfNotNull(
-            "High contrast".takeIf { model.mode == Mode.CONTRAST }, "Larger text".takeIf { scale > 1.01f }, "Bold text".takeIf { model.boldText },
+        add(Category("Accessibility", stringResource(Res.string.settings_section_accessibility), WpIcons.accessibility, listOfNotNull(
+            stringResource(Res.string.settings_high_contrast).takeIf { model.mode == Mode.CONTRAST }, stringResource(Res.string.settings_larger_text).takeIf { scale > 1.01f }, stringResource(Res.string.settings_bold_text).takeIf { model.boldText },
         ).joinToString(", ").ifEmpty { null }) {
             Preview(look, scale)
-            Group("Text") {
-                Option("Text size", Trailing.None) { WpSegmented(textSizes.map { it.first }, textSizes.indexOf(size), { setScale(textSizes[it].second) }) }
-                Option("Bold text", Trailing.Toggle(model.boldText) { model.boldText(it) }, "Every word on screen a step heavier.")
+            Group(stringResource(Res.string.settings_text)) {
+                Option(stringResource(Res.string.settings_text_size), Trailing.None) { WpSegmented(textSizes.map { stringResource(it.first) }, textSizes.indexOf(size), { setScale(textSizes[it].second) }) }
+                Option(stringResource(Res.string.settings_bold_text), Trailing.Toggle(model.boldText) { model.boldText(it) }, stringResource(Res.string.settings_bold_text_note))
             }
-            Group("Reading text") {
-                TypefaceOption(look, ui, "Reading font")
+            Group(stringResource(Res.string.settings_reading_text)) {
+                TypefaceOption(look, ui, stringResource(Res.string.settings_reading_font))
                 LayoutOption(look, PageLayout.lineSpacing, ui)
                 LayoutOption(look, PageLayout.letters, ui)
                 LayoutOption(look, PageLayout.words, ui)
             }
-            Group("Seeing and motion") {
-                Option("Increase contrast", Trailing.Toggle(model.mode == Mode.CONTRAST) { model.setTheme(if (it) Mode.CONTRAST else Mode.DARK) },
-                    "Pure black and white, with stronger outlines.")
-                Option("Reduce transparency", Trailing.Toggle(model.access.solid) { model.access(model.access.copy(solid = it)) },
-                    "Bars, menus and the dimming behind sheets are solid.")
-                Option("Focus ring", Trailing.None, "The outline around what the keyboard or remote is on.") {
-                    WpSegmented(listOf("Standard", "Bold"), if (model.access.boldRing) 1 else 0, { model.access(model.access.copy(boldRing = it == 1)) })
+            Group(stringResource(Res.string.settings_seeing_motion)) {
+                Option(stringResource(Res.string.settings_increase_contrast), Trailing.Toggle(model.mode == Mode.CONTRAST) { model.setTheme(if (it) Mode.CONTRAST else Mode.DARK) },
+                    stringResource(Res.string.settings_increase_contrast_note))
+                Option(stringResource(Res.string.settings_reduce_transparency), Trailing.Toggle(model.access.solid) { model.access(model.access.copy(solid = it)) },
+                    stringResource(Res.string.settings_reduce_transparency_note))
+                Option(stringResource(Res.string.settings_focus_ring), Trailing.None, stringResource(Res.string.settings_focus_ring_note)) {
+                    WpSegmented(listOf(stringResource(Res.string.settings_standard), stringResource(Res.string.settings_bold)), if (model.access.boldRing) 1 else 0, { model.access(model.access.copy(boldRing = it == 1)) })
                 }
-                if (model.systemReduceMotion) Option("Reduce motion", Trailing.Value("On"),
-                    "Your device is reducing motion. Your WordPerch preference is saved.")
-                else Option("Reduce motion", Trailing.Toggle(model.reduceMotion) { model.reduceMotion(it) },
-                    "Buttons and loading rows stay still.")
+                if (model.systemReduceMotion) Option(stringResource(Res.string.settings_reduce_motion), Trailing.Value(stringResource(Res.string.common_on)),
+                    stringResource(Res.string.settings_reduce_motion_system))
+                else Option(stringResource(Res.string.settings_reduce_motion), Trailing.Toggle(model.reduceMotion) { model.reduceMotion(it) },
+                    stringResource(Res.string.settings_reduce_motion_note))
             }
-            Group("Focus and Listen") {
-                Option("Words at a time", Trailing.None) { WpSegmented(listOf("1", "2", "3"), look.focusWords - 1, { look.focusWords(it + 1) }) }
-                Option("Top speed", Trailing.Next("${look.top} words a minute") {
-                    ui.pick = Pick("Top speed", focusSpeeds.map { "$it" to "$it words a minute" }, "${look.top}") { look.top(it.toInt()) }
-                }, "Focus never goes faster than this.")
-                Option("Words follow the voice", Trailing.Toggle(model.followVoice) { model.followVoice(it) },
-                    "When Listen reads, each word is marked as it's said.")
+            Group(stringResource(Res.string.settings_focus_listen)) {
+                Option(stringResource(Res.string.settings_words_at_a_time), Trailing.None) { WpSegmented(listOf("1", "2", "3"), look.focusWords - 1, { look.focusWords(it + 1) }) }
+                Option(stringResource(Res.string.settings_top_speed), Trailing.Next(stringResource(Res.string.settings_words_a_minute, look.top)) {
+                    ui.pick = Pick(tr(Res.string.settings_top_speed), focusSpeeds.map { "$it" to tr(Res.string.settings_words_a_minute, it) }, "${look.top}") { look.top(it.toInt()) }
+                }, stringResource(Res.string.settings_top_speed_note))
+                Option(stringResource(Res.string.settings_follow_voice), Trailing.Toggle(model.followVoice) { model.followVoice(it) },
+                    stringResource(Res.string.settings_follow_voice_note))
             }
-            Group("Screen reader") {
-                Option("Detail", Trailing.None, "Full reads out the words you highlighted, not just that a paragraph has one.") {
-                    WpSegmented(listOf("Brief", "Full"), if (model.access.fullDetail) 1 else 0, { model.access(model.access.copy(fullDetail = it == 1)) })
+            Group(stringResource(Res.string.settings_screen_reader)) {
+                Option(stringResource(Res.string.settings_detail), Trailing.None, stringResource(Res.string.settings_detail_note)) {
+                    WpSegmented(listOf(stringResource(Res.string.settings_brief), stringResource(Res.string.settings_full)), if (model.access.fullDetail) 1 else 0, { model.access(model.access.copy(fullDetail = it == 1)) })
                 }
             }
         })
-        add(Category("Library and server", WpIcons.server, model.serverName) {
-            Group("Server") {
-                Option("Your server", Trailing.Value(model.serverName), "WordPerch on your own server, reading from your Kavita library. At $host.")
+        add(Category("Library and server", stringResource(Res.string.settings_section_library), WpIcons.server, model.serverName) {
+            Group(stringResource(Res.string.settings_server)) {
+                Option(stringResource(Res.string.settings_your_server), Trailing.Value(model.serverName), stringResource(Res.string.settings_your_server_note, host))
                 // Server admin lives in the browser; its owner signs in there with the server's recovery code.
-                if (model.platform.canAdminister) Option("Server admin", Trailing.Next { model.open(Route.Admin()) },
-                    "For your server's owner: readers, libraries, plugins and AI.")
+                if (model.platform.canAdminister) Option(stringResource(Res.string.settings_server_admin), Trailing.Next { model.open(Route.Admin()) },
+                    stringResource(Res.string.settings_server_admin_note))
             }
             SavedHere(model, ui)
             // Libraries beside the server's own where each reader links their own account (#186). Not on a TV.
             if (reader != null && !wp.isTv) YourLibraries(model, ui)
             // A series shows the volumes the reader's library lacks (#136), unless they'd rather not see them. On every device.
-            Group("Series") {
-                Option("Hide missing volumes", Trailing.Toggle(server["library.missingVolumes", "show"] == "hide") { on ->
+            Group(stringResource(Res.string.settings_series)) {
+                Option(stringResource(Res.string.settings_hide_missing_volumes), Trailing.Toggle(server["library.missingVolumes", "show"] == "hide") { on ->
                     server.set("library.missingVolumes", if (on) "hide" else "show")
-                }, "Leave out the books in a series that your library doesn't have, and stop saying which ones reading on skips.")
+                }, stringResource(Res.string.settings_hide_missing_volumes_note))
             }
             // Other e-reader apps read this reader's library over OPDS (#129). Made from a reader's own sign-in, never on a TV.
-            if (reader != null && !wp.isTv) Group("Other reading apps", "Other apps don't sync your place with WordPerch.") {
-                Option("Reading apps", Trailing.Next { ui.page = Page("Reading apps") { ReadingApps(model, ui) } },
-                    "Browse and download your books in another e-reader app with its own password.")
+            if (reader != null && !wp.isTv) Group(stringResource(Res.string.settings_other_apps), stringResource(Res.string.settings_other_apps_note)) {
+                Option(stringResource(Res.string.settings_reading_apps), Trailing.Next { ui.page = Page(tr(Res.string.settings_reading_apps)) { ReadingApps(model, ui) } },
+                    stringResource(Res.string.settings_reading_apps_note))
             }
             // Plugins the owner approved from a registry run for a reader only once they turn them on (#95). Not on a TV.
-            if (reader != null && !wp.isTv) Group("Your plugins") {
-                Option("Plugins", Trailing.Next { ui.page = Page("Plugins") { ReaderPlugins(model, ui) } },
-                    "Turn on, just for you, the plugins your server's owner allowed.")
+            if (reader != null && !wp.isTv) Group(stringResource(Res.string.settings_your_plugins)) {
+                Option(stringResource(Res.string.settings_plugins), Trailing.Next { ui.page = Page(tr(Res.string.settings_plugins)) { ReaderPlugins(model, ui) } },
+                    stringResource(Res.string.settings_plugins_note))
             }
             // Each plugin with a settings view gets its own page here (#107), drawn from the plugin's data with the kit.
             PluginPages(model, ui)
             // The reader's automations send what they do to their notes app, Readwise, a webhook or a plugin (#108). Not on a TV.
-            if (reader != null && !wp.isTv) Group("Your automations", "Only what you choose is sent, and never text from books you keep private.") {
-                Option("Automations", Trailing.Next { ui.page = Page("Automations") { Automations(model, ui) } },
-                    "Send highlights, notes and finished books to an Obsidian folder, Readwise, a webhook or a plugin.")
+            if (reader != null && !wp.isTv) Group(stringResource(Res.string.settings_your_automations), stringResource(Res.string.settings_automations_group_note)) {
+                Option(stringResource(Res.string.settings_automations), Trailing.Next { ui.page = Page(tr(Res.string.settings_automations)) { Automations(model, ui) } },
+                    stringResource(Res.string.settings_automations_note))
             }
             // The reader's own AI agents reach the library over MCP (#109), each with a token. Never made on a TV.
-            if (reader != null && !wp.isTv && model.permissions.intelligence) Group("Your AI agents", "Agents read only what you can, and quote only what you've read.") {
-                Option("AI agents", Trailing.Next { ui.page = Page("AI agents") { AgentTokens(model, ui) } },
-                    "Let an AI app you use, such as Claude Desktop, look up your books, notes and reading.")
+            if (reader != null && !wp.isTv && model.permissions.intelligence) Group(stringResource(Res.string.settings_your_agents), stringResource(Res.string.settings_agents_group_note)) {
+                Option(stringResource(Res.string.settings_agents), Trailing.Next { ui.page = Page(tr(Res.string.settings_agents)) { AgentTokens(model, ui) } },
+                    stringResource(Res.string.settings_agents_note))
             }
             // The reader's own scripts reach the library over the API with a scoped key (#149). Never made on a TV.
-            if (reader != null && !wp.isTv) Group("Your scripts", "A key reaches only what you choose, and every request is logged.") {
-                Option("API keys", Trailing.Next { ui.page = Page("API keys") { ApiKeys(model, ui) } },
-                    "Let your own scripts read your library, notes and progress, or add notes.")
+            if (reader != null && !wp.isTv) Group(stringResource(Res.string.settings_your_scripts), stringResource(Res.string.settings_your_scripts_note)) {
+                Option(stringResource(Res.string.settings_api_keys), Trailing.Next { ui.page = Page(tr(Res.string.settings_api_keys)) { ApiKeys(model, ui) } },
+                    stringResource(Res.string.settings_api_keys_note))
             }
-            Group("Connection") {
-                Option("Use a different server", Trailing.Action("Change", ButtonKind.DIMMED) {
+            Group(stringResource(Res.string.settings_connection)) {
+                Option(stringResource(Res.string.settings_use_other_server), Trailing.Action(stringResource(Res.string.settings_change), ButtonKind.DIMMED) {
                     ui.beforeLeaving(model, Departure.CHANGE_SERVER) {
-                        ui.confirm = Confirm("Change server?", "This signs you out of ${model.serverName} on this device. Your library stays on that server.", "Change") {
+                        ui.confirm = Confirm(tr(Res.string.settings_change_server_title), tr(Res.string.settings_change_server_body, model.serverName), tr(Res.string.settings_change)) {
                             model.forgetServer()
                         }
                     }
-                }, "Signs this device out of the current server.")
+                }, stringResource(Res.string.settings_use_other_server_note))
             }
         })
-        add(Category("Privacy", WpIcons.shieldCheck, "What the AI read") {
+        add(Category("Privacy", stringResource(Res.string.settings_section_privacy), WpIcons.shieldCheck, stringResource(Res.string.settings_privacy_summary)) {
             YourData(model, client, data, askKeep, server, ui, scope, reader != null)
         })
-        add(Category("Connected accounts", WpIcons.link, "Kavita") {
+        add(Category("Connected accounts", stringResource(Res.string.settings_section_accounts), WpIcons.link, "Kavita") {
             ServerAccounts(model, ui)
         })
-        if (reader != null) add(Category("Account", WpIcons.user, null) {
-            Group("Account") {
-                Option(reader.profile.name, Trailing.Action("Sign out", ButtonKind.SECONDARY) {
+        if (reader != null) add(Category("Account", stringResource(Res.string.settings_account), WpIcons.user, null) {
+            Group(stringResource(Res.string.settings_account)) {
+                Option(reader.profile.name, Trailing.Action(stringResource(Res.string.settings_sign_out), ButtonKind.SECONDARY) {
                     ui.beforeLeaving(model, Departure.SIGN_OUT) { model.signOut() }
-                }, "Signed in with your Kavita account.")
+                }, stringResource(Res.string.settings_signed_in_kavita))
             }
             if (model.platform.canBrowserSignIn) ProviderSignIn(model, client)
-            Group("Remove profile", "Deletion removes your WordPerch notes and reading history across devices. Your Kavita account and books stay.") {
-                Option("Delete my profile", Trailing.Next { deleteProfile(model, client, ui) }, "Review what will be deleted.", danger = true)
+            Group(stringResource(Res.string.settings_remove_profile), stringResource(Res.string.settings_remove_profile_note)) {
+                Option(stringResource(Res.string.settings_delete_profile), Trailing.Next { deleteProfile(model, client, ui) }, stringResource(Res.string.settings_delete_profile_note), danger = true)
             }
         })
         // A TV holds no reader sign-in of its own: its Account says whose library it shows, and how to change that.
-        if (reader == null && model.session is Session.Display) add(Category("Account", WpIcons.user, null) {
-            Group("Account") {
-                Option(model.readerName?.takeIf { it.isNotBlank() } ?: "The reader who paired this TV",
-                    Trailing.Value("Shown here"), "This TV shows this reader's library, place and notes. It can't change them.")
-                Option("Show someone else's library", Trailing.Action("Pair again", ButtonKind.SECONDARY) { model.signOut() },
-                    "Unpairs this TV, then shows a new code for another reader to approve from their phone.")
+        if (reader == null && model.session is Session.Display) add(Category("Account", stringResource(Res.string.settings_account), WpIcons.user, null) {
+            Group(stringResource(Res.string.settings_account)) {
+                Option(model.readerName?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.settings_tv_reader),
+                    Trailing.Value(stringResource(Res.string.settings_shown_here)), stringResource(Res.string.settings_tv_reader_note))
+                Option(stringResource(Res.string.settings_show_other_library), Trailing.Action(stringResource(Res.string.settings_pair_again), ButtonKind.SECONDARY) { model.signOut() },
+                    stringResource(Res.string.settings_show_other_library_note))
             }
         })
-        add(Category("About", WpIcons.circleQuestionMark, AppVersion, heading = "Help and about") {
-            Group("Explore WordPerch") {
-                Option("Ask about your book", Trailing.Next { ui.page = Page("Explore WordPerch") { NewFeatures(model) } }, "Answers stop at your chapter.")
+        add(Category("About", stringResource(Res.string.settings_section_about), WpIcons.circleQuestionMark, AppVersion, heading = stringResource(Res.string.settings_help_about)) {
+            Group(stringResource(Res.string.settings_explore)) {
+                Option(stringResource(Res.string.settings_ask_about_book), Trailing.Next { ui.page = Page(tr(Res.string.settings_explore)) { NewFeatures(model) } }, stringResource(Res.string.settings_ask_about_book_note))
                 // Search in book is on phone, tablet and web; a remote has no good way to type a search.
-                if (!wp.isTv) Option("Search in book", Trailing.Next { ui.page = Page("Explore WordPerch") { FeatureGuide() } }, "Find any words in the book you're reading.")
-                Option("Feature guide", Trailing.Next { ui.page = Page("Feature guide") { FeatureGuide() } }, "Reading and study tools at a glance.")
+                if (!wp.isTv) Option(stringResource(Res.string.settings_search_in_book), Trailing.Next { ui.page = Page(tr(Res.string.settings_explore)) { FeatureGuide() } }, stringResource(Res.string.settings_search_in_book_note))
+                Option(stringResource(Res.string.settings_feature_guide), Trailing.Next { ui.page = Page(tr(Res.string.settings_feature_guide)) { FeatureGuide() } }, stringResource(Res.string.settings_feature_guide_note))
             }
-            Group("Help") {
-                Option("Getting started", Trailing.Next { ui.page = Page("Getting started") { GettingStarted(model) } }, "About 5 minutes.")
+            Group(stringResource(Res.string.settings_help)) {
+                Option(stringResource(Res.string.settings_getting_started), Trailing.Next { ui.page = Page(tr(Res.string.settings_getting_started)) { GettingStarted(model) } }, stringResource(Res.string.settings_getting_started_note))
                 when {
-                    wp.isTv -> Option("Your remote", Trailing.Next { ui.page = Page("Your remote") { HowTo(remoteHelp) } })
-                    wp.device == wordperch.ui.tokens.Device.WEB -> Option("Keyboard shortcuts", Trailing.Next { ui.page = Page("Keyboard shortcuts") { HowTo(keyHelp) } })
-                    else -> Option("Gestures", Trailing.Next { ui.page = Page("Gestures") { HowTo(touchHelp) } })
+                    wp.isTv -> Option(stringResource(Res.string.settings_your_remote), Trailing.Next { ui.page = Page(tr(Res.string.settings_your_remote)) { HowTo(remoteHelp) } })
+                    wp.device == wordperch.ui.tokens.Device.WEB -> Option(stringResource(Res.string.settings_keyboard_shortcuts), Trailing.Next { ui.page = Page(tr(Res.string.settings_keyboard_shortcuts)) { HowTo(keyHelp) } })
+                    else -> Option(stringResource(Res.string.settings_gestures), Trailing.Next { ui.page = Page(tr(Res.string.settings_gestures)) { HowTo(touchHelp) } })
                 }
             }
-            Group("Feedback") {
-                Option("Tell your server's admin", Trailing.Next { ui.feedback = "idea" }, "Requests, problems and ideas. Only your admin sees it.")
-                Option("Report a problem with a book", Trailing.Next { ui.note = "Open the book, choose More, then Report a problem with this book." },
-                    "Wrong cover, missing pages, a bad match.")
+            Group(stringResource(Res.string.settings_feedback)) {
+                Option(stringResource(Res.string.settings_tell_admin), Trailing.Next { ui.feedback = "idea" }, stringResource(Res.string.settings_tell_admin_note))
+                Option(stringResource(Res.string.settings_report_book), Trailing.Next { ui.note = tr(Res.string.settings_report_book_how) },
+                    stringResource(Res.string.settings_report_book_note))
             }
             Group("WordPerch") {
                 val release = key(client) { rememberLoad { client?.release() } }
                 val line = versionLine(AppBuild, AppVersion, (release.state as? Load.Ready)?.value, wp.device)
-                Option("Version", Trailing.Value(line.value), line.detail)
+                Option(stringResource(Res.string.settings_version), Trailing.Value(line.value), line.detail)
                 // A TV has no browser to open the page in.
-                if (!wp.isTv && client != null) Option("Release notes", Trailing.Next {
+                if (!wp.isTv && client != null) Option(stringResource(Res.string.settings_release_notes), Trailing.Next {
                     model.platform.openUrl(client.releaseNotesUrl())
-                }, "What changed in each release.")
-                Option("Connected to", Trailing.Value(host))
+                }, stringResource(Res.string.settings_release_notes_note))
+                Option(stringResource(Res.string.settings_connected_to), Trailing.Value(host))
             }
             // Long-running work on the server (#150), read-only: the owner steers it from the admin in a browser.
-            Group("On your server") { ServerWork(model) }
+            Group(stringResource(Res.string.settings_on_your_server)) { ServerWork(model) }
         })
-        if (reader != null || tvSession != null) add(Category(YOUR_READING, WpIcons.history, reading.summary(), heading = "Your reading") {
+        if (reader != null || tvSession != null) add(Category(YOUR_READING, stringResource(Res.string.settings_section_your_reading), WpIcons.history, reading.summary()) {
             YourReading(model, client, reading, ui)
         })
     }
@@ -724,7 +1834,7 @@ fun SettingsScreen(model: AppModel) {
     val fromExplanation = model.fromExplanation
     var chosen by remember(fromExplanation) {
         mutableStateOf(when {
-            fromExplanation -> categories.indexOfFirst { it.name == "Intelligence" }.takeIf { it >= 0 }
+            fromExplanation -> categories.indexOfFirst { it.id == "Intelligence" }.takeIf { it >= 0 }
             phone -> null
             else -> 0
         })
@@ -744,7 +1854,7 @@ fun SettingsScreen(model: AppModel) {
         model.backStepWants = { ui.page != null || phone && chosen != null && !fromExplanation }
         onDispose { model.backStep = null; model.backStepWants = null }
     }
-    LaunchedEffect(chosen) { model.settingsSection = chosen?.let { categories.getOrNull(it)?.name } }
+    LaunchedEffect(chosen) { model.settingsSection = chosen?.let { categories.getOrNull(it)?.id } }
     DisposableEffect(Unit) { onDispose { model.settingsSection = null } }
     LaunchedEffect(model.requestedSettingsSection) {
         val asked = model.requestedSettingsSection ?: return@LaunchedEffect
@@ -756,12 +1866,12 @@ fun SettingsScreen(model: AppModel) {
         // A section by its name or the start of it ("voice", "Privacy", "xray"), as web addresses and tours give it.
         fun norm(s: String) = s.lowercase().filter { it.isLetter() }
         val want = norm(when {
-            asked.equals("accounts", true) -> "connected accounts"
+            asked.equals("accounts", true) -> "connected accounts" // i18n-ignore: a section id
             asked.equals("stats", true) || asked.equals("goals", true) -> YOUR_READING
             else -> asked
         })
-        (categories.indexOfFirst { norm(it.name) == want }.takeIf { it >= 0 }
-            ?: categories.indexOfFirst { norm(it.name).startsWith(want) }.takeIf { it >= 0 })?.let(choose)
+        (categories.indexOfFirst { norm(it.id) == want }.takeIf { it >= 0 }
+            ?: categories.indexOfFirst { norm(it.id).startsWith(want) }.takeIf { it >= 0 })?.let(choose)
     }
     val review = ui.review
     val surface = Modifier.presentOnChange(chosen, ui.page, review, review?.items, review?.selected, ui.confirm)
@@ -790,9 +1900,9 @@ val LocalVoicePreview = androidx.compose.runtime.staticCompositionLocalOf<(@Comp
 /* The accounts and keys the reader keeps on their server (#91): one row per secret, never its value or handle. */
 
 internal fun CredentialStatus.stateLabel() = when (state) {
-    "needs_relink" -> "Needs relinking"
-    "expired" -> "Expired"
-    else -> "Linked"
+    "needs_relink" -> tr(Res.string.settings_credential_relink)
+    "expired" -> tr(Res.string.settings_credential_expired)
+    else -> tr(Res.string.settings_credential_linked)
 }
 
 @OptIn(kotlin.time.ExperimentalTime::class)
@@ -803,25 +1913,25 @@ internal fun usedAgo(at: Long?, now: Long = nowSeconds()): String? {
     if (at == null) return null
     val s = (now - at).coerceAtLeast(0)
     return when {
-        s < 60 -> "just now"
-        s < 3600 -> "${s / 60} min ago"
-        s < 86_400 -> "${s / 3600} h ago"
-        s < 2 * 86_400 -> "yesterday"
-        else -> "${s / 86_400} days ago"
+        s < 60 -> tr(Res.string.settings_used_now)
+        s < 3600 -> tr(Res.string.settings_used_minutes, s / 60)
+        s < 86_400 -> tr(Res.string.settings_used_hours, s / 3600)
+        s < 2 * 86_400 -> tr(Res.string.settings_used_yesterday)
+        else -> tr(Res.string.settings_used_days, s / 86_400)
     }
 }
 
 /** A row's second line: "Linked · Last used 5 min ago". */
 internal fun CredentialStatus.summary(now: Long = nowSeconds()) =
-    "${stateLabel()} · ${usedAgo(lastUsedAt, now)?.let { "Last used $it" } ?: "Not used yet"}"
+    tr(Res.string.settings_credential_summary, stateLabel(), usedAgo(lastUsedAt, now)?.let { tr(Res.string.settings_last_used, it) } ?: tr(Res.string.settings_not_used_yet))
 
 /** What the reader is told a secret is for, on its page and when they type it in. */
 private fun CredentialSlot.purpose() = when (provider) {
-    "kavita" -> "WordPerch reads your library as you with your Kavita Auth Key. You'll find it in Kavita under Settings, Account."
-    "openrouter" -> "WordPerch uses your OpenRouter key only for your own requests. Create one in your OpenRouter account."
-    "openai" -> "WordPerch uses your OpenAI API key only for your own requests. Create one in your OpenAI account."
-    "codex" -> "Codex's own sign-in keeps this for you. To change it, sign in to Codex again under Intelligence."
-    else -> "WordPerch uses this only on your behalf."
+    "kavita" -> tr(Res.string.settings_purpose_kavita)
+    "openrouter" -> tr(Res.string.settings_purpose_openrouter)
+    "openai" -> tr(Res.string.settings_purpose_openai)
+    "codex" -> tr(Res.string.settings_purpose_codex)
+    else -> tr(Res.string.settings_purpose_other)
 }
 
 private fun CredentialStatus.slot() = CredentialSlot(kind, provider, method, title)
@@ -847,14 +1957,14 @@ private fun ConsentRow(client: WordPerchClient, ui: SettingsUi, provider: String
     val given = terms?.consent
     val detail = when {
         terms == null -> null
-        given == null -> "WordPerch sends nothing with this key until you allow it."
+        given == null -> stringResource(Res.string.settings_consent_none)
         given.perTask != null && given.daily != null ->
-            "Up to ${wordperch.study.spendText(given.perTask!!, given.currency)} a request, ${wordperch.study.spendText(given.daily!!, given.currency)} a day."
-        else -> "Set a spending limit on your ${terms.label} account."
+            stringResource(Res.string.settings_consent_limits, wordperch.study.spendText(given.perTask!!, given.currency), wordperch.study.spendText(given.daily!!, given.currency))
+        else -> stringResource(Res.string.settings_consent_set_limit, terms.label)
     }
     Group(null) {
-        Option("Sending your text", if (terms == null) Trailing.None
-            else Trailing.Next { ui.consentFor = provider }, detail ?: if (loaded.state is Load.Failed) "Couldn't check. Try again later." else "Checking…")
+        Option(stringResource(Res.string.settings_sending_text), if (terms == null) Trailing.None
+            else Trailing.Next { ui.consentFor = provider }, detail ?: if (loaded.state is Load.Failed) stringResource(Res.string.settings_check_failed_later) else stringResource(Res.string.settings_checking))
     }
 }
 
@@ -871,10 +1981,10 @@ private fun ConsentOverlay(model: AppModel, client: WordPerchClient, ui: Setting
                 busy = true
                 scope.launch {
                     runCatching { client.allowProvider(provider, change) }
-                        .onSuccess { ui.consentFor = null; ui.vault++; ui.note = if (state.value.consent == null) "Allowed." else "Limits saved." }
+                        .onSuccess { ui.consentFor = null; ui.vault++; ui.note = if (state.value.consent == null) tr(Res.string.settings_allowed) else tr(Res.string.settings_limits_saved) }
                         .onFailure { e ->
                             message = when ((e as? ApiException)?.code) {
-                                "intelligence_conflict" -> "This changed on another device. Close this and open it again."
+                                "intelligence_conflict" -> tr(Res.string.settings_changed_elsewhere)
                                 else -> failure(e).message
                             }
                         }
@@ -885,17 +1995,17 @@ private fun ConsentOverlay(model: AppModel, client: WordPerchClient, ui: Setting
                 busy = true
                 scope.launch {
                     runCatching { client.withdrawProvider(provider) }
-                        .onSuccess { ui.consentFor = null; ui.vault++; ui.note = "WordPerch won't send anything with this key." }
+                        .onSuccess { ui.consentFor = null; ui.vault++; ui.note = tr(Res.string.settings_consent_withdrawn) }
                         .onFailure { e -> message = failure(e).message }
                     busy = false
                 }
             },
             onDismiss = close, openUrl = { model.platform.openUrl(it) }, modifier = modifier)
-        is Load.Failed -> WpSheet("Couldn't check", modifier, onDismiss = close) {
+        is Load.Failed -> WpSheet(stringResource(Res.string.settings_check_failed), modifier, onDismiss = close) {
             WpText(state.message, if (wp.isTv) 22f else 15f, wp.colors.text2, Modifier.fillMaxWidth())
-            WpButton("Try again", { loaded.retry() }, Modifier.fillMaxWidth())
+            WpButton(stringResource(Res.string.common_try_again), { loaded.retry() }, Modifier.fillMaxWidth())
         }
-        is Load.Loading -> WpSheet("Checking…", modifier, onDismiss = close) { wordperch.ui.kit.WpSkeleton(Modifier.fillMaxWidth().height(120.dp)) }
+        is Load.Loading -> WpSheet(stringResource(Res.string.settings_checking), modifier, onDismiss = close) { wordperch.ui.kit.WpSkeleton(Modifier.fillMaxWidth().height(120.dp)) }
     }
 }
 
@@ -909,14 +2019,14 @@ private fun ServerAccounts(model: AppModel, ui: SettingsUi) {
     // keeps Kavita's.
     fun shown(kind: String, provider: String) = kind == "library" && !provider.startsWith("member-")
     val footer = when {
-        tv -> "Manage on your phone or the web."
-        model.canAsk -> "Your server keeps these encrypted and never shows them again, to you or its owner. AI accounts are under Intelligence."
-        else -> "Your server keeps these encrypted and never shows them again, to you or its owner."
+        tv -> stringResource(Res.string.settings_manage_elsewhere)
+        model.canAsk -> stringResource(Res.string.settings_vault_note_ai)
+        else -> stringResource(Res.string.settings_vault_note)
     }
-    Group("On your server", footer) {
+    Group(stringResource(Res.string.settings_on_your_server), footer) {
         when (val state = loaded.state) {
-            is Load.Loading -> Option("Loading…", Trailing.None)
-            is Load.Failed -> Option(state.message, if (tv) Trailing.None else Trailing.Action("Try again") { loaded.retry() })
+            is Load.Loading -> Option(stringResource(Res.string.common_loading), Trailing.None)
+            is Load.Failed -> Option(state.message, if (tv) Trailing.None else Trailing.Action(stringResource(Res.string.common_try_again)) { loaded.retry() })
             is Load.Ready -> {
                 val list = state.value
                 list.credentials.filter { shown(it.kind, it.provider) }.forEach { secret ->
@@ -930,7 +2040,7 @@ private fun ServerAccounts(model: AppModel, ui: SettingsUi) {
                     }, detail)
                 }
                 if (!tv) list.slots.filter { slot -> shown(slot.kind, slot.provider) && list.credentials.none { it.kind == slot.kind && it.provider == slot.provider } }
-                    .forEach { slot -> Option(slot.title, Trailing.Action("Link") { ui.secretFor = slot }, "Not linked") }
+                    .forEach { slot -> Option(slot.title, Trailing.Action(stringResource(Res.string.settings_link)) { ui.secretFor = slot }, stringResource(Res.string.settings_not_linked)) }
             }
         }
     }
@@ -948,14 +2058,14 @@ private fun YourLibraries(model: AppModel, ui: SettingsUi) {
     }
     val list = (loaded.state as? Load.Ready)?.value.orEmpty()
     if (list.isEmpty()) return
-    Group("Your libraries", "Books from these libraries show only for you, as your account there allows.") {
+    Group(stringResource(Res.string.settings_your_libraries), stringResource(Res.string.settings_your_libraries_note)) {
         list.forEach { library ->
             when (library.state) {
                 "linked" -> Option(library.name, Trailing.Next { ui.page = Page(library.name) { LibraryAccountPage(model, ui, library) } },
-                    library.account?.let { "Linked as $it" } ?: "Linked")
-                "needs_relink" -> Option(library.name, Trailing.Action("Link again") { ui.libraryLink = library },
-                    "${library.name} stopped accepting your key. Its books are hidden until you link it again.")
-                else -> Option(library.name, Trailing.Action("Link") { ui.libraryLink = library }, "Link your account there to see its books.")
+                    library.account?.let { stringResource(Res.string.settings_library_linked_as, it) } ?: stringResource(Res.string.settings_library_linked))
+                "needs_relink" -> Option(library.name, Trailing.Action(stringResource(Res.string.settings_link_again)) { ui.libraryLink = library },
+                    stringResource(Res.string.settings_library_relink_note, library.name))
+                else -> Option(library.name, Trailing.Action(stringResource(Res.string.settings_link)) { ui.libraryLink = library }, stringResource(Res.string.settings_library_link_note))
             }
         }
     }
@@ -964,20 +2074,20 @@ private fun YourLibraries(model: AppModel, ui: SettingsUi) {
 @Composable
 private fun LibraryAccountPage(model: AppModel, ui: SettingsUi, library: LibraryAccount) {
     val client = model.client ?: return
-    Group(null, "Your server keeps your key encrypted and uses it only to show you ${library.name}'s books.") {
-        Option("Status", Trailing.Value("Linked"))
-        library.account?.let { Option("Account", Trailing.Value(it)) }
-        usedAgo(library.linkedAt)?.let { Option("Linked", Trailing.Value(it.replaceFirstChar(Char::uppercase))) }
+    Group(null, stringResource(Res.string.settings_library_key_note, library.name)) {
+        Option(stringResource(Res.string.settings_status), Trailing.Value(stringResource(Res.string.settings_library_linked)))
+        library.account?.let { Option(stringResource(Res.string.settings_account), Trailing.Value(it)) }
+        usedAgo(library.linkedAt)?.let { Option(stringResource(Res.string.settings_library_linked), Trailing.Value(it.replaceFirstChar(Char::uppercase))) }
     }
     Group(null) {
-        Option("Replace key", Trailing.Next { ui.libraryLink = library })
-        Option("Unlink", Trailing.Next {
-            ui.confirm = Confirm("Unlink ${library.name}?",
-                "Its books leave your library. Your places and notes in them stay, and come back if you link it again.", "Unlink") {
+        Option(stringResource(Res.string.settings_replace_key), Trailing.Next { ui.libraryLink = library })
+        Option(stringResource(Res.string.settings_unlink), Trailing.Next {
+            ui.confirm = Confirm(tr(Res.string.settings_unlink_library_title, library.name),
+                tr(Res.string.settings_unlink_library_body), tr(Res.string.settings_unlink)) {
                 client.unlinkLibraryAccount(library.id)
                 ui.page = null
                 ui.libraries++
-                ui.note = "Unlinked ${library.name}."
+                ui.note = tr(Res.string.settings_unlinked_library, library.name)
             }
         }, danger = true)
     }
@@ -989,32 +2099,32 @@ private fun CredentialPage(model: AppModel, ui: SettingsUi, secret: CredentialSt
     val kavita = secret.provider == "kavita"
     val footer = when {
         note != null -> note
-        replaceable && secret.state == "needs_relink" -> "${secret.title.substringBefore(' ')} stopped accepting this. Replace it to keep using it."
-        replaceable && secret.state == "expired" -> "This has expired. Replace it to keep using it."
+        replaceable && secret.state == "needs_relink" -> stringResource(Res.string.settings_credential_rejected, secret.title.substringBefore(' '))
+        replaceable && secret.state == "expired" -> stringResource(Res.string.settings_credential_expired_note)
         else -> secret.slot().purpose()
     }
     Group(null, footer) {
-        Option("Status", Trailing.Value(secret.stateLabel()))
-        Option("Last used", Trailing.Value(usedAgo(secret.lastUsedAt)?.replaceFirstChar(Char::uppercase) ?: "Not yet"))
-        secret.label?.let { Option("Name", Trailing.Value(it)) }
+        Option(stringResource(Res.string.settings_status), Trailing.Value(secret.stateLabel()))
+        Option(stringResource(Res.string.settings_last_used_title), Trailing.Value(usedAgo(secret.lastUsedAt)?.replaceFirstChar(Char::uppercase) ?: stringResource(Res.string.settings_not_yet)))
+        secret.label?.let { Option(stringResource(Res.string.settings_name), Trailing.Value(it)) }
     }
     if (replaceable && secret.provider in CONSENT_PROVIDERS) ConsentRow(client, ui, secret.provider)
     Group(null) {
-        if (replaceable) Option("Replace", Trailing.Next { ui.secretFor = secret.slot() })
-        Option("Remove", Trailing.Next {
-            ui.confirm = if (kavita) Confirm("Remove your Kavita account?",
-                "WordPerch can't reach your library without it, so you'll be signed out on every device. Sign in with Kavita to link it again.",
-                "Remove") {
+        if (replaceable) Option(stringResource(Res.string.settings_replace), Trailing.Next { ui.secretFor = secret.slot() })
+        Option(stringResource(Res.string.common_remove), Trailing.Next {
+            ui.confirm = if (kavita) Confirm(tr(Res.string.settings_remove_kavita_title),
+                tr(Res.string.settings_remove_kavita_body),
+                tr(Res.string.common_remove)) {
                 client.removeCredential(secret.handle)
                 ui.page = null
                 model.signOut()
-            } else Confirm("Remove your ${secret.title}?",
-                "WordPerch stops using it right away. This doesn't cancel it at ${secret.title.substringBefore(' ')}; do that there if you no longer need it.",
-                "Remove") {
+            } else Confirm(tr(Res.string.settings_remove_credential_title, secret.title),
+                tr(Res.string.settings_remove_credential_body, secret.title.substringBefore(' ')),
+                tr(Res.string.common_remove)) {
                 client.removeCredential(secret.handle)
                 ui.page = null
                 ui.vault++
-                ui.note = "Removed."
+                ui.note = tr(Res.string.settings_removed)
             }
         }, danger = true)
     }
@@ -1073,7 +2183,7 @@ private fun AiAccountsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiOv
         model.pendingAiHandoff = null
         if (tv) return@LaunchedEffect
         val connection = state.connections.connections.firstOrNull { it.provider == provider }
-        if (connection == null) ui.note = "That QR code is for an AI account your server no longer offers."
+        if (connection == null) ui.note = tr(Res.string.settings_qr_stale)
         else ui.ai = AiSheetRequest(connection, reference = reference, reader = reader?.name)
     }
     // A TV's free-models QR code, scanned here: OpenCode → OpenRouter, with the disclosure open (#207).
@@ -1082,7 +2192,7 @@ private fun AiAccountsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiOv
         model.pendingFreeTerms = false
         if (tv) return@LaunchedEffect
         val router = overview.connections.connections.firstOrNull { it.provider == "openrouter" && it.harness == OPENCODE }
-        if (router == null) { ui.note = "Your server’s owner turned OpenCode off."; return@LaunchedEffect }
+        if (router == null) { ui.note = tr(Res.string.settings_opencode_off); return@LaunchedEffect }
         val parent = openCodePage(model, ui)
         ui.page = Page(router.label, parent = parent) { KeyAccount(model, ui, router.provider) }
         ui.freeTermsAsked = true
@@ -1125,24 +2235,24 @@ private fun AiAccountsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiOv
     val now = remember(overview) { kotlin.time.Clock.System.now().epochSeconds }
     val none = overview != null && overview.connections.connections.isEmpty() && overview.leftover().isEmpty() &&
         routes.isEmpty() && !(pairing && !tv)
-    Group("Your AI accounts", when {
+    Group(stringResource(Res.string.settings_your_ai_accounts), when {
         none -> null
-        tv -> "Sign in from your phone or the web. Your sign-in stays on your server, never on this TV."
-        routes.isNotEmpty() -> "Sign-ins and keys stay on your server. Accounts marked On this device stay on this device until your server runs them."
-        else -> "Sign in with your own account. Sign-ins and keys stay on your server, never on this device."
+        tv -> stringResource(Res.string.settings_ai_accounts_note_tv)
+        routes.isNotEmpty() -> stringResource(Res.string.settings_ai_accounts_note_device)
+        else -> stringResource(Res.string.settings_ai_accounts_note)
     }) {
         when (val state = load.state) {
-            is Load.Loading -> Option("Loading…", Trailing.None)
-            is Load.Failed -> Option("Accounts unavailable", if (tv) Trailing.None else Trailing.Action("Try again", run = load.retry), state.message)
+            is Load.Loading -> Option(stringResource(Res.string.common_loading), Trailing.None)
+            is Load.Failed -> Option(stringResource(Res.string.settings_accounts_unavailable), if (tv) Trailing.None else Trailing.Action(stringResource(Res.string.common_try_again), run = load.retry), state.message)
             is Load.Ready -> {
                 val view = state.value
                 // Services OpenCode runs (#207) are one row: OpenCode, with each service on its page.
                 val openCode = view.connections.connections.filter { it.harness == OPENCODE }
                 if (openCode.isNotEmpty()) {
                     val connected = openCode.filter { it.state == "connected" }
-                    Option("OpenCode", Trailing.Next(if (connected.isEmpty()) "Not connected" else connected.joinToString { it.label }) {
+                    Option("OpenCode", Trailing.Next(if (connected.isEmpty()) stringResource(Res.string.settings_not_connected) else connected.joinToString { it.label }) {
                         ui.page = openCodePage(model, ui)
-                    }, if (tv) "Connect a service from your phone or the web." else "Runs your requests with a service you connect, such as your own OpenRouter key.")
+                    }, stringResource(if (tv) Res.string.settings_opencode_note_tv else Res.string.settings_opencode_note))
                 }
                 for (connection in view.connections.connections) {
                     if (connection.harness == OPENCODE) continue
@@ -1159,40 +2269,35 @@ private fun AiAccountsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiOv
                         // Listed so the reader knows it exists, with nothing to tap until it can serve them (#170).
                         connection.state == "not_for_you" -> Trailing.None
                         // A key has one page: adding it, its check, spending limits, features and Remove (#207).
-                        !tv && key -> Trailing.Next(when (connection.state) {
-                            "connected" -> "Connected"
-                            "needs_sign_in" -> "Replace key"
-                            "unavailable" -> "Unavailable"
-                            else -> "Add your key"
-                        }) { ui.page = Page(connection.label) { KeyAccount(model, ui, connection.provider) } }
-                        tv -> Trailing.Action("Show QR") { ui.ai = AiSheetRequest(connection, qrOnly = true) }
-                        connection.state == "connected" -> Trailing.Action("Disconnect", ButtonKind.DIMMED) { confirmDisconnect(client, ui, connection) }
-                        connection.state == "unavailable" -> Trailing.Action("Retry", run = load.retry)
-                        connection.state == "needs_sign_in" -> Trailing.Action(if (key) "Replace key" else "Sign in again", ButtonKind.PRIMARY) {
+                        !tv && key -> Trailing.Next(stringResource(keyState(connection.state))) { ui.page = Page(connection.label) { KeyAccount(model, ui, connection.provider) } }
+                        tv -> Trailing.Action(stringResource(Res.string.settings_show_qr)) { ui.ai = AiSheetRequest(connection, qrOnly = true) }
+                        connection.state == "connected" -> Trailing.Action(stringResource(Res.string.settings_disconnect), ButtonKind.DIMMED) { confirmDisconnect(client, ui, connection) }
+                        connection.state == "unavailable" -> Trailing.Action(stringResource(Res.string.settings_retry), run = load.retry)
+                        connection.state == "needs_sign_in" -> Trailing.Action(if (key) stringResource(Res.string.settings_replace_key) else stringResource(Res.string.settings_sign_in_again), ButtonKind.PRIMARY) {
                             ui.ai = AiSheetRequest(connection)
                         }
-                        else -> Trailing.Action(if (key) "Add key" else "Connect", ButtonKind.PRIMARY) { ui.ai = AiSheetRequest(connection) }
+                        else -> Trailing.Action(if (key) stringResource(Res.string.settings_add_key) else stringResource(Res.string.settings_connect), ButtonKind.PRIMARY) { ui.ai = AiSheetRequest(connection) }
                     }
                     Option(connection.label, trailing, aiRowNote(connection, now, tv))
                 }
                 for (secret in view.leftover()) {
-                    val note = "${secret.summary()} · Not offered by your server"
+                    val note = stringResource(Res.string.settings_not_offered, secret.summary())
                     if (tv) Option(secret.title, Trailing.None, note)
                     else Option(secret.title, Trailing.Next {
                         ui.page = Page(secret.title) {
                             CredentialPage(model, ui, secret, replaceable = false,
-                                note = "Your server no longer offers ${secret.title.substringBefore(' ')}, so nothing uses this. Remove it if you don’t need it.")
+                                note = stringResource(Res.string.settings_no_longer_offered, secret.title.substringBefore(' ')))
                         }
                     }, note)
                 }
                 if (device != null && reader != null) for (provider in routes) key(provider) { DeviceAccount(model, ui, provider, device, reader.id) }
                 if (pairing && !tv) {
-                    val title = if (planTrial) "Personal connections" else "Try the connector"
+                    val title = if (planTrial) stringResource(Res.string.settings_personal_connections) else stringResource(Res.string.settings_try_connector)
                     Option(title, Trailing.Next {
                         ui.page = Page(title) { key(client, model.session) { PersonalConnections(model, client, ui, planTrial) } }
-                    }, "Paired computer · " + if (planTrial) "One-time ChatGPT trial" else "A private sample with no account or charges")
+                    }, stringResource(if (planTrial) Res.string.settings_paired_computer_trial else Res.string.settings_paired_computer_sample))
                 }
-                if (none) Option("None available", Trailing.None, "Your server’s owner hasn’t turned on any AI accounts.")
+                if (none) Option(stringResource(Res.string.settings_none_available), Trailing.None, stringResource(Res.string.settings_none_available_note))
             }
         }
     }
@@ -1214,54 +2319,53 @@ private fun AiAccountPage(model: AppModel, ui: SettingsUi, provider: String) {
     if (connection == null) {
         Group(null) {
             when (load.state) {
-                is Load.Loading -> Option("Loading…", Trailing.None)
-                is Load.Failed -> Option("Account unavailable", if (tv) Trailing.None else Trailing.Action("Try again", run = load.retry))
-                else -> Option("Not offered", Trailing.None, "Your server’s owner turned this off.")
+                is Load.Loading -> Option(stringResource(Res.string.common_loading), Trailing.None)
+                is Load.Failed -> Option(stringResource(Res.string.settings_account_unavailable), if (tv) Trailing.None else Trailing.Action(stringResource(Res.string.common_try_again), run = load.retry))
+                else -> Option(stringResource(Res.string.settings_not_offered_title), Trailing.None, stringResource(Res.string.settings_owner_turned_off))
             }
         }
         return
     }
     val signedIn = connection.state in setOf("connected", "other_account")
-    Group(null, if (tv) "Sign in from your phone or the web. Your sign-in stays on your server, never on this TV."
-        else "Your sign-in stays on your server. WordPerch shows what kind of account it is, never your email.") {
-        Option("Account", Trailing.Value(aiAccountCategory(connection)),
-            if (connection.state == "other_account") "Sign out, then sign in with the account that has your ${connection.label} plan." else null)
+    Group(null, stringResource(if (tv) Res.string.settings_ai_accounts_note_tv else Res.string.settings_plan_note)) {
+        Option(stringResource(Res.string.settings_account), Trailing.Value(aiAccountCategory(connection)),
+            if (connection.state == "other_account") stringResource(Res.string.settings_plan_other_account, connection.label) else null)
         if (!tv) {
-            if (signedIn) Option("Sign out of ${connection.label}", Trailing.Action("Sign out", ButtonKind.DIMMED) {
+            if (signedIn) Option(stringResource(Res.string.settings_sign_out_of, connection.label), Trailing.Action(stringResource(Res.string.settings_sign_out), ButtonKind.DIMMED) {
                 confirmDisconnect(client, ui, connection)
-            }, "On all your devices.")
-            else Option("Sign in to ${connection.label}", Trailing.Action("Sign in", ButtonKind.PRIMARY) {
+            }, stringResource(Res.string.settings_on_all_devices))
+            else Option(stringResource(Res.string.settings_sign_in_to, connection.label), Trailing.Action(stringResource(Res.string.options_account_sign_in), ButtonKind.PRIMARY) {
                 ui.ai = AiSheetRequest(connection, reader = reader)
-            }, "You sign in at ${connection.domain} and paste its code here once.")
+            }, stringResource(Res.string.settings_plan_sign_in_note, connection.domain))
         }
-        if (!signedIn) Option("Scan to sign in", Trailing.Next { ui.ai = AiSheetRequest(connection, qrOnly = true) },
-            if (tv) "Sign in on your phone with a QR code." else "Sign in on another phone or tablet with a QR code.")
-        if (!tv) Option("Open ${connection.label}", Trailing.Action("Open") { model.platform.openUrl("https://${connection.domain}") },
-            connection.domain)
+        if (!signedIn) Option(stringResource(Res.string.settings_scan_to_sign_in), Trailing.Next { ui.ai = AiSheetRequest(connection, qrOnly = true) },
+            stringResource(if (tv) Res.string.settings_scan_note_tv else Res.string.settings_scan_note))
+        if (!tv) Option(stringResource(Res.string.settings_open_named, connection.label), Trailing.Action(stringResource(Res.string.study_open)) {
+            model.platform.openUrl("https://${connection.domain}") // i18n-ignore: a web address
+        }, connection.domain)
     }
-    if (connection.cost != null || connection.dataHandling != null) Group("What it uses") {
-        connection.cost?.let { Option("Who pays", Trailing.None, it) }
-        connection.dataHandling?.let { Option("What it receives", Trailing.None, it) }
+    if (connection.cost != null || connection.dataHandling != null) Group(stringResource(Res.string.settings_what_it_uses)) {
+        connection.cost?.let { Option(stringResource(Res.string.settings_who_pays), Trailing.None, it) }
+        connection.dataHandling?.let { Option(stringResource(Res.string.settings_what_it_receives), Trailing.None, it) }
     }
 }
 
 private fun confirmDisconnect(client: WordPerchClient, ui: SettingsUi, connection: AiConnection) {
     if (connection.method == "api_key") {
-        ui.confirm = Confirm("Remove your ${connection.label} key?",
-            "Your server deletes it, on all your devices, and nothing uses ${connection.label} until you add a key again. " +
-                "To stop the key itself, delete it at ${connection.domain}.", "Remove") {
+        ui.confirm = Confirm(tr(Res.string.settings_remove_key_title, connection.label),
+            tr(Res.string.settings_remove_key_body, connection.label, connection.domain), tr(Res.string.common_remove)) {
             client.disconnectAi(connection.provider)
             ui.aiReload++
         }
         return
     }
     val plan = connection.method == "paste_code"
-    ui.confirm = Confirm(if (plan) "Sign out of ${connection.label}?" else "Disconnect ${connection.label}?",
-        "This removes your ${connection.label} sign-in from your server, on all your devices. " +
-            "To end it at ${connection.domain} too, sign out there.", if (plan) "Sign out" else "Disconnect") {
+    ui.confirm = Confirm(tr(if (plan) Res.string.settings_sign_out_title else Res.string.settings_disconnect_title, connection.label),
+        tr(Res.string.settings_disconnect_body, connection.label, connection.domain),
+        tr(if (plan) Res.string.settings_sign_out else Res.string.settings_disconnect)) {
         val gone = client.disconnectAi(connection.provider)
         ui.aiReload++
-        if (!gone.removed) ui.note = "Couldn’t confirm sign-out at ${connection.domain}. Sign out there to finish."
+        if (!gone.removed) ui.note = tr(Res.string.settings_disconnect_unconfirmed, connection.domain)
     }
 }
 
@@ -1277,7 +2381,7 @@ private fun DeviceAccount(model: AppModel, ui: SettingsUi, provider: Provider, a
             key(reader, accounts) { ProviderDetail(model, provider, accounts, slot) { ui.planInfo = true } }
         }
         ui.page = Page(provider.title) { detail() }
-    }, "On this device · " + (summary?.label ?: "Checking…"))
+    }, stringResource(Res.string.settings_on_device_status, summary?.label ?: stringResource(Res.string.settings_checking)))
 }
 
 /**
@@ -1291,8 +2395,8 @@ private fun PermissionsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiO
         // An account that isn't for this reader (#170) may run nothing for them, so it has no permissions to show.
         .filter { it.tasks.isNotEmpty() && it.state != "not_for_you" }
     if (offered.isEmpty() && byFeature == null) return
-    Group("Permissions", "Private books never go to an AI account. Disconnecting an account stops it on every device.") {
-        byFeature?.let { (value, open) -> Option("By feature", Trailing.Next(value, open), "Which model each feature uses.") }
+    Group(stringResource(Res.string.settings_permissions), stringResource(Res.string.settings_permissions_note)) {
+        byFeature?.let { (value, open) -> Option(stringResource(Res.string.settings_by_feature), Trailing.Next(value, open), stringResource(Res.string.settings_by_feature_note)) }
         for (connection in offered) {
             val note = permissionNote(connection)
             if (tv) Option(connection.label, Trailing.None, note)
@@ -1309,14 +2413,15 @@ private fun PermissionsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiO
 internal fun permissionNote(connection: AiConnection): String {
     val tasks = connection.tasks.map(::taskName)
     val list = when (tasks.size) {
-        0 -> "nothing yet"
+        0 -> tr(Res.string.settings_runs_nothing)
         1 -> tasks[0]
-        else -> tasks.dropLast(1).joinToString(", ") + " and " + tasks.last()
+        else -> tr(Res.string.settings_list_and, tasks.dropLast(1).joinToString(", "), tasks.last())
     }
-    return "May run $list" + when (connection.state) {
-        "connected" -> ""
-        "needs_sign_in" -> " · Needs sign-in again"
-        else -> " · Not connected"
+    val runs = tr(Res.string.settings_may_run, list)
+    return when (connection.state) {
+        "connected" -> runs
+        "needs_sign_in" -> tr(Res.string.settings_may_run_needs_sign_in, runs)
+        else -> tr(Res.string.settings_may_run_not_connected, runs)
     }
 }
 
@@ -1324,6 +2429,14 @@ internal fun permissionNote(connection: AiConnection): String {
 private const val OPENCODE = "opencode"
 
 private fun openCodePage(model: AppModel, ui: SettingsUi): Page = Page("OpenCode") { OpenCodeAccounts(model, ui) }
+
+/** What a key's row offers in each of its states (#207). */
+private fun keyState(state: String): StringResource = when (state) {
+    "connected" -> Res.string.settings_key_connected
+    "needs_sign_in" -> Res.string.settings_replace_key
+    "unavailable" -> Res.string.settings_unavailable
+    else -> Res.string.settings_add_your_key
+}
 
 /**
  * OpenCode (#207): it runs the reader's requests on their server with a service they connect. A service is a
@@ -1343,34 +2456,29 @@ private fun OpenCodeAccounts(model: AppModel, ui: SettingsUi) {
                 ?.value?.settings?.let { it.openRouterFreeOnly && it.openRouterFreeAcceptedAt == null }
         }
     }
-    Group("API keys", "OpenCode runs on your server. It sends a service only what a request needs, and never your private books.") {
+    Group(stringResource(Res.string.settings_api_keys), stringResource(Res.string.settings_opencode_keys_note)) {
         when (load.state) {
-            is Load.Loading -> Option("Loading…", Trailing.None)
-            is Load.Failed -> Option("Couldn’t load your services", if (tv) Trailing.None else Trailing.Action("Try again", run = load.retry))
-            else -> if (services.isEmpty()) Option("None offered", Trailing.None, "Your server’s owner turned OpenCode off.")
+            is Load.Loading -> Option(stringResource(Res.string.common_loading), Trailing.None)
+            is Load.Failed -> Option(stringResource(Res.string.settings_services_failed), if (tv) Trailing.None else Trailing.Action(stringResource(Res.string.common_try_again), run = load.retry))
+            else -> if (services.isEmpty()) Option(stringResource(Res.string.settings_none_offered), Trailing.None, stringResource(Res.string.settings_opencode_off))
         }
         for (connection in services.filter { it.method == "api_key" }) {
             val trailing = when {
                 tv && connection.state == "connected" && connection.provider == "openrouter" && termsNeeded == true ->
-                    Trailing.Action("Accept on phone", ButtonKind.PRIMARY) { ui.freeTerms = true }
+                    Trailing.Action(stringResource(Res.string.settings_accept_on_phone), ButtonKind.PRIMARY) { ui.freeTerms = true }
                 tv && connection.state == "connected" -> Trailing.None
-                tv -> Trailing.Action("Show QR") { ui.ai = AiSheetRequest(connection, qrOnly = true) }
-                else -> Trailing.Next(when (connection.state) {
-                    "connected" -> "Connected"
-                    "needs_sign_in" -> "Replace key"
-                    "unavailable" -> "Unavailable"
-                    else -> "Add your key"
-                }) { ui.page = Page(connection.label, parent = ui.page) { KeyAccount(model, ui, connection.provider) } }
+                tv -> Trailing.Action(stringResource(Res.string.settings_show_qr)) { ui.ai = AiSheetRequest(connection, qrOnly = true) }
+                else -> Trailing.Next(stringResource(keyState(connection.state))) { ui.page = Page(connection.label, parent = ui.page) { KeyAccount(model, ui, connection.provider) } }
             }
             Option(connection.label, trailing, aiRowNote(connection, now, tv))
         }
     }
-    Group("Subscriptions", "Subscriptions OpenCode supports appear here when your server offers them.") {
+    Group(stringResource(Res.string.settings_subscriptions), stringResource(Res.string.settings_subscriptions_note)) {
         val plans = services.filter { it.method != "api_key" }
-        if (plans.isEmpty()) Option("Sign in to a subscription", Trailing.None, "None offered by your server yet.")
+        if (plans.isEmpty()) Option(stringResource(Res.string.settings_subscription_sign_in), Trailing.None, stringResource(Res.string.settings_subscriptions_none))
         for (connection in plans) Option(connection.label,
-            if (tv) Trailing.Action("Show QR") { ui.ai = AiSheetRequest(connection, qrOnly = true) }
-            else Trailing.Action(if (connection.state == "connected") "Disconnect" else "Sign in", ButtonKind.SECONDARY) {
+            if (tv) Trailing.Action(stringResource(Res.string.settings_show_qr)) { ui.ai = AiSheetRequest(connection, qrOnly = true) }
+            else Trailing.Action(stringResource(if (connection.state == "connected") Res.string.settings_disconnect else Res.string.options_account_sign_in), ButtonKind.SECONDARY) {
                 if (connection.state == "connected") confirmDisconnect(model.client ?: return@Action, ui, connection)
                 else ui.ai = AiSheetRequest(connection)
             }, aiRowNote(connection, now, tv))
@@ -1378,11 +2486,10 @@ private fun OpenCodeAccounts(model: AppModel, ui: SettingsUi) {
 }
 
 /** What a reader's OpenRouter key uses with Free models only off (#207). */
-internal const val ZERO_RETENTION = "With Free models only off, OpenCode uses zero-retention models, billed to your own OpenRouter key."
+internal val ZERO_RETENTION: String get() = tr(Res.string.settings_zero_retention)
 
 /** The disclosure a reader accepts before OpenRouter's free models read anything (#207). */
-internal const val FREE_TERMS = "OpenRouter’s free models may keep and use the text you send, including book passages. " +
-    "Turn off Free models only to use zero-retention models, billed to your own key."
+internal val FREE_TERMS: String get() = tr(Res.string.settings_free_terms)
 
 /** Where the TV's QR code takes the phone: this disclosure, on the reader's own phone (#207). */
 internal fun freeTermsLink(server: String) = "${server.trimEnd('/')}/reader/?terms=openrouter"
@@ -1405,27 +2512,27 @@ private fun FreeTermsSheet(model: AppModel, client: WordPerchClient, ui: Setting
             kotlinx.coroutines.delay(3000)
             val now = runCatching { client.intelligence(false, null, readerId).settings }.getOrNull() ?: continue
             if (now.openRouterFreeAcceptedAt != null || !now.openRouterFreeOnly) {
-                ui.freeTerms = false; ui.aiReload++; ui.note = "Accepted on your phone."
+                ui.freeTerms = false; ui.aiReload++; ui.note = tr(Res.string.settings_free_terms_accepted_phone)
                 return@LaunchedEffect
             }
         }
     }
-    WpSheet("Free models on OpenRouter", modifier) {
+    WpSheet(stringResource(Res.string.settings_free_terms_title), modifier) {
         WpText(FREE_TERMS, if (tv) 24f else 16f, c.text1, Modifier.fillMaxWidth(), lineHeight = 1.45f)
         if (tv) {
-            WpText("Scan with your phone to accept or turn off Free models only there. Nothing to type here.", 20f, c.text2,
+            WpText(stringResource(Res.string.settings_free_terms_scan), 20f, c.text2,
                 Modifier.fillMaxWidth(), lineHeight = 1.4f)
             Box(Modifier.size(300.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFFF5F5F7)).padding(24.dp).align(Alignment.CenterHorizontally),
                 contentAlignment = Alignment.Center) {
-                wordperch.ui.kit.WpQrCode(freeTermsLink(model.server.orEmpty()), "Code to scan with your phone's camera", Modifier.fillMaxSize())
+                wordperch.ui.kit.WpQrCode(freeTermsLink(model.server.orEmpty()), stringResource(Res.string.options_ai_qr_description), Modifier.fillMaxSize())
             }
-            WpButton("Not now", { ui.freeTerms = false }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
+            WpButton(stringResource(Res.string.options_consent_not_now), { ui.freeTerms = false }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
             return@WpSheet
         }
-        WpText("Until you accept, OpenRouter isn’t used. You can withdraw this in Settings at any time.", 14f, c.text2,
+        WpText(stringResource(Res.string.settings_free_terms_until), 14f, c.text2,
             Modifier.fillMaxWidth(), lineHeight = 1.4f)
         problem?.let { WpText(it, 14f, c.error, Modifier.fillMaxWidth()) }
-        WpButton(if (saving) "Saving…" else "Accept", {
+        WpButton(stringResource(if (saving) Res.string.common_saving else Res.string.notes_accept), {
             if (saving) return@WpButton
             saving = true
             scope.launch {
@@ -1433,17 +2540,17 @@ private fun FreeTermsSheet(model: AppModel, client: WordPerchClient, ui: Setting
                     val state = client.intelligence(false, null, readerId)
                     client.changeIntelligence(IntelligenceChange(state.revision,
                         state.settings.copy(openRouterFreeAcceptedAt = kotlin.time.Clock.System.now().epochSeconds)), readerId)
-                    ui.freeTerms = false; ui.aiReload++; ui.note = "Accepted. Free models can answer with your key."
+                    ui.freeTerms = false; ui.aiReload++; ui.note = tr(Res.string.settings_free_terms_accepted)
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (_: Throwable) {
-                    problem = "Couldn’t save that. Check your connection and try again."
+                    problem = tr(Res.string.settings_free_terms_save_failed)
                 } finally { saving = false }
             }
         }, Modifier.fillMaxWidth(), enabled = !saving)
-        WpButton("Not now", {
+        WpButton(stringResource(Res.string.options_consent_not_now), {
             ui.freeTerms = false
-            ui.note = "OpenRouter stays off until you accept, or turn off Free models only."
+            ui.note = tr(Res.string.settings_free_terms_declined)
         }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
     }
 }
@@ -1461,34 +2568,37 @@ private fun KeyAccount(model: AppModel, ui: SettingsUi, provider: String) {
     if (connection == null) {
         Group(null) {
             when (load.state) {
-                is Load.Loading -> Option("Loading…", Trailing.None)
-                is Load.Failed -> Option("Couldn’t load your key", Trailing.Action("Try again", run = load.retry), "Check your connection.")
-                else -> Option("Not offered", Trailing.None, "Your server’s owner turned this off. Any key you added stays on your server.")
+                is Load.Loading -> Option(stringResource(Res.string.common_loading), Trailing.None)
+                is Load.Failed -> Option(stringResource(Res.string.settings_key_load_failed), Trailing.Action(stringResource(Res.string.common_try_again), run = load.retry),
+                    stringResource(Res.string.settings_check_connection))
+                else -> Option(stringResource(Res.string.settings_not_offered_title), Trailing.None, stringResource(Res.string.settings_key_owner_off))
             }
         }
         return
     }
     val now = remember(load.state) { kotlin.time.Clock.System.now().epochSeconds }
-    Group("Your key", if (connection.state == "signed_out") keyHelp(connection, adding = false) else null) {
+    Group(stringResource(Res.string.settings_your_key), if (connection.state == "signed_out") keyHelp(connection, adding = false) else null) {
         when (connection.state) {
             "connected" -> {
-                Option("Key", Trailing.Action("Remove", ButtonKind.DIMMED) { confirmDisconnect(client, ui, connection) },
-                    "Checked by ${connection.label}: it works and has a credit limit." +
-                        (connection.lastUsedAt?.let { " Last used ${ago(it, now)}." } ?: " Not used yet."))
-                Option("Replace key", Trailing.Action("Replace") { ui.ai = AiSheetRequest(connection) }, "Paste a new key. The old one is deleted.")
+                Option(stringResource(Res.string.settings_key), Trailing.Action(stringResource(Res.string.common_remove), ButtonKind.DIMMED) { confirmDisconnect(client, ui, connection) },
+                    connection.lastUsedAt?.let { stringResource(Res.string.settings_key_checked_used, connection.label, ago(it, now)) }
+                        ?: stringResource(Res.string.settings_key_checked_unused, connection.label))
+                Option(stringResource(Res.string.settings_replace_key), Trailing.Action(stringResource(Res.string.settings_replace)) { ui.ai = AiSheetRequest(connection) },
+                    stringResource(Res.string.settings_replace_key_note))
             }
             "needs_sign_in" -> {
-                Option("Key", Trailing.Action("Replace key", ButtonKind.PRIMARY) { ui.ai = AiSheetRequest(connection) },
-                    "${connection.label} stopped accepting this key. Add a new one to keep using it.")
-                Option("Remove key", Trailing.Action("Remove", ButtonKind.DIMMED) { confirmDisconnect(client, ui, connection) })
+                Option(stringResource(Res.string.settings_key), Trailing.Action(stringResource(Res.string.settings_replace_key), ButtonKind.PRIMARY) { ui.ai = AiSheetRequest(connection) },
+                    stringResource(Res.string.settings_key_rejected, connection.label))
+                Option(stringResource(Res.string.settings_remove_key), Trailing.Action(stringResource(Res.string.common_remove), ButtonKind.DIMMED) { confirmDisconnect(client, ui, connection) })
             }
-            "unavailable" -> Option("Key", Trailing.Action("Try again", run = load.retry), "Couldn’t check your key right now.")
+            "unavailable" -> Option(stringResource(Res.string.settings_key), Trailing.Action(stringResource(Res.string.common_try_again), run = load.retry),
+                stringResource(Res.string.settings_key_check_unavailable))
             else -> {
-                Option("Key", Trailing.Action("Add your key", ButtonKind.PRIMARY) { ui.ai = AiSheetRequest(connection) },
-                    "Not added yet.")
+                Option(stringResource(Res.string.settings_key), Trailing.Action(stringResource(Res.string.settings_add_your_key), ButtonKind.PRIMARY) { ui.ai = AiSheetRequest(connection) },
+                    stringResource(Res.string.settings_key_not_added))
                 if (connection.provider == "openrouter")
-                    Option("Get a key", Trailing.Action("openrouter.ai") { model.platform.openUrl(OPENROUTER_KEYS) },
-                        "Make one with a credit limit.")
+                    Option(stringResource(Res.string.settings_get_key), Trailing.Action("openrouter.ai") { model.platform.openUrl(OPENROUTER_KEYS) }, // i18n-ignore: a web address
+                        stringResource(Res.string.settings_get_key_note))
             }
         }
     }
@@ -1498,9 +2608,9 @@ private fun KeyAccount(model: AppModel, ui: SettingsUi, provider: String) {
         ConsentRow(client, ui, connection.provider)
     AccountFeatures(model, ui, connection)
     Group(null) {
-        connection.cost?.let { Option("Who pays", Trailing.None, it) }
-        connection.dataHandling?.let { Option("What it receives", Trailing.None, it) }
-        Option("Private books", Trailing.None, "Never sent to ${connection.label}, or to any other AI account.")
+        connection.cost?.let { Option(stringResource(Res.string.settings_who_pays), Trailing.None, it) }
+        connection.dataHandling?.let { Option(stringResource(Res.string.settings_what_it_receives), Trailing.None, it) }
+        Option(stringResource(Res.string.settings_private_books), Trailing.None, stringResource(Res.string.settings_private_books_never_sent, connection.label))
     }
 }
 
@@ -1526,7 +2636,7 @@ private fun AccountFeatures(model: AppModel, ui: SettingsUi, connection: AiConne
                 throw e
             } catch (_: Throwable) {
                 load.retry()
-                ui.note = "Couldn’t save your choice. Check your connection and try again."
+                ui.note = tr(Res.string.settings_choice_save_failed)
             } finally { saving = false }
         }
     }
@@ -1541,26 +2651,26 @@ private fun AccountFeatures(model: AppModel, ui: SettingsUi, connection: AiConne
                 ui.freeTerms = true
             }
         }
-        Group("Free models", if (free) wordperch.ui.screens.setup.FREE_TRADE_OFF else ZERO_RETENTION) {
-            Option("Free models only", Trailing.Toggle(free) { on ->
+        Group(stringResource(Res.string.settings_free_models), if (free) wordperch.ui.screens.setup.FREE_TRADE_OFF else ZERO_RETENTION) {
+            Option(stringResource(Res.string.settings_free_models_only), Trailing.Toggle(free) { on ->
                 save(state.settings.copy(openRouterFreeOnly = on))
                 // Off, the key may spend: it waits for the reader's approval and limits, asked for here (#17).
                 if (!on) scope.launch {
                     if (runCatching { client.consentTerms("openrouter").consent == null }.getOrDefault(false)) ui.consentFor = "openrouter"
                 }
             },
-                if (free) "Never a paid model, whatever credit your key has." else "Zero-retention models only, billed to your own key.")
+                stringResource(if (free) Res.string.settings_free_only_on_note else Res.string.settings_free_only_off_note))
             if (free) {
-                Option("Free models’ terms", if (accepted != null)
-                    Trailing.Action(if (saving) "Saving…" else "Withdraw", ButtonKind.DIMMED) {
-                        save(state.settings.copy(openRouterFreeAcceptedAt = null), "Withdrawn. OpenRouter won’t be used until you accept again.")
-                    } else Trailing.Action("Review", ButtonKind.PRIMARY) { ui.freeTerms = true },
-                    if (accepted != null) "Accepted ${ago(accepted, kotlin.time.Clock.System.now().epochSeconds)}. Free models may keep what you send."
-                    else "Not accepted. OpenRouter can’t be used until you accept, or turn off Free models only.")
-                Option("Free model", Trailing.Next(state.settings.openRouterFreeModel ?: "Server’s choice") {
+                Option(stringResource(Res.string.settings_free_terms_row), if (accepted != null)
+                    Trailing.Action(stringResource(if (saving) Res.string.common_saving else Res.string.settings_withdraw), ButtonKind.DIMMED) {
+                        save(state.settings.copy(openRouterFreeAcceptedAt = null), tr(Res.string.settings_free_terms_withdrawn))
+                    } else Trailing.Action(stringResource(Res.string.settings_review), ButtonKind.PRIMARY) { ui.freeTerms = true },
+                    if (accepted != null) stringResource(Res.string.settings_free_terms_accepted_ago, ago(accepted, kotlin.time.Clock.System.now().epochSeconds))
+                    else stringResource(Res.string.settings_free_terms_not_accepted))
+                Option(stringResource(Res.string.settings_free_model), Trailing.Next(state.settings.openRouterFreeModel ?: stringResource(Res.string.settings_servers_choice)) {
                     val back = ui.page
-                    ui.page = Page("Free model", parent = back) { FreeModelPage(model, ui, state.settings.openRouterFreeModel) { chosen ->
-                        save(state.settings.copy(openRouterFreeModel = chosen), "Saved.")
+                    ui.page = Page(tr(Res.string.settings_free_model), parent = back) { FreeModelPage(model, ui, state.settings.openRouterFreeModel) { chosen ->
+                        save(state.settings.copy(openRouterFreeModel = chosen), tr(Res.string.settings_saved))
                         ui.page = back
                     } }
                 })
@@ -1572,8 +2682,8 @@ private fun AccountFeatures(model: AppModel, ui: SettingsUi, connection: AiConne
     // A service OpenCode runs has features once the server can answer with it (#157); until then, the key waits.
     val option = state.models.firstOrNull { it.id == choice }
     if (option == null) {
-        if (connection.harness == OPENCODE) Group("Features") {
-            Option("Not yet", Trailing.None, "Your server can’t answer with OpenCode yet. Your key is ready for when it can.")
+        if (connection.harness == OPENCODE) Group(stringResource(Res.string.settings_features)) {
+            Option(stringResource(Res.string.settings_not_yet), Trailing.None, stringResource(Res.string.settings_opencode_not_ready))
         }
         return
     }
@@ -1581,18 +2691,18 @@ private fun AccountFeatures(model: AppModel, ui: SettingsUi, connection: AiConne
     if (tasks.isEmpty()) return
     val ready = option.status == "ready"
     val using = tasks.filter { state.settings.tasks[it] == choice }
-    Group("Features", if (ready) "Each feature uses ${connection.label} only when you choose it here or under By feature."
-        else "Add your key, then choose the features that use it.") {
+    Group(stringResource(Res.string.settings_features), if (ready) stringResource(Res.string.settings_features_note_ready, connection.label)
+        else stringResource(Res.string.settings_features_note_add)) {
         for (task in tasks) Option(taskName(task), Trailing.Value(when {
             task in using -> connection.label
-            else -> state.settings.tasks[task]?.let(state::nameOf) ?: "Not set"
+            else -> state.settings.tasks[task]?.let(state::nameOf) ?: stringResource(Res.string.settings_not_set)
         }))
-        if (ready && using.size < tasks.size) Option("Use ${connection.label} for every feature",
-            Trailing.Action(if (saving) "Saving…" else "Use for all", ButtonKind.PRIMARY) {
+        if (ready && using.size < tasks.size) Option(stringResource(Res.string.settings_use_for_every_feature, connection.label),
+            Trailing.Action(stringResource(if (saving) Res.string.common_saving else Res.string.settings_use_for_all), ButtonKind.PRIMARY) {
                 save(state.settings.copy(tasks = state.settings.tasks + tasks.associateWith { choice }))
-            }, "${tasks.size} features: ${tasks.joinToString(", ") { taskName(it) }}.")
-        Option("By feature", Trailing.Next { ui.page = Page("By feature", parent = ui.page) { IntelligenceSettings(model, ui, features = true) } },
-            "Choose a model for each feature.")
+            }, pluralStringResource(Res.plurals.settings_features_list, tasks.size, tasks.size, tasks.joinToString(", ") { taskName(it) }))
+        Option(stringResource(Res.string.settings_by_feature), Trailing.Next { ui.page = Page(tr(Res.string.settings_by_feature), parent = ui.page) { IntelligenceSettings(model, ui, features = true) } },
+            stringResource(Res.string.settings_choose_model_each))
     }
 }
 
@@ -1607,16 +2717,15 @@ private fun FreeModelPage(model: AppModel, ui: SettingsUi, current: String?, cho
     val typed = text.text.toString().trim()
     val valid = FREE_MODEL.matches(typed)
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        WpText("Your server chooses a free model that works with WordPerch. To use another, copy its name from OpenRouter’s " +
-            "list of free models. It ends in :free.", 15f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.45f)
-        WpField(text, "Such as provider/model-name:free", Modifier.fillMaxWidth(), icon = null)
-        if (typed.isNotEmpty() && !valid) WpText("A free model’s name ends in :free.", 14f, c.error, Modifier.fillMaxWidth())
+        WpText(stringResource(Res.string.settings_free_model_intro), 15f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.45f)
+        WpField(text, stringResource(Res.string.settings_free_model_hint), Modifier.fillMaxWidth(), icon = null)
+        if (typed.isNotEmpty() && !valid) WpText(stringResource(Res.string.settings_free_model_invalid), 14f, c.error, Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            WpButton("Use this model", { choose(typed) }, enabled = valid && typed != current)
-            WpButton("Find free models", { model.platform.openUrl(wordperch.ui.screens.setup.FREE_MODELS_PAGE) },
+            WpButton(stringResource(Res.string.settings_use_this_model), { choose(typed) }, enabled = valid && typed != current)
+            WpButton(stringResource(Res.string.settings_find_free_models), { model.platform.openUrl(wordperch.ui.screens.setup.FREE_MODELS_PAGE) },
                 kind = ButtonKind.SECONDARY, icon = WpIcons.externalLink)
         }
-        if (current != null) WpButton("Use your server’s choice", { choose(null) }, kind = ButtonKind.SECONDARY)
+        if (current != null) WpButton(stringResource(Res.string.settings_use_servers_choice), { choose(null) }, kind = ButtonKind.SECONDARY)
     }
 }
 
@@ -1624,7 +2733,7 @@ private val FREE_MODEL = Regex("[a-zA-Z0-9][a-zA-Z0-9_.-]*/[a-zA-Z0-9][a-zA-Z0-9
 
 @Composable
 private fun AccountPermissions(model: AppModel, ui: SettingsUi, connection: AiConnection) {
-    Group("May run", "Choose which model each feature uses under By feature.") {
+    Group(stringResource(Res.string.settings_may_run_title), stringResource(Res.string.settings_may_run_note)) {
         for (task in connection.tasks) Option(taskName(task), Trailing.None)
     }
     // A kept key sends nothing until the reader allows it, once, with their spend limits (#17).
@@ -1632,9 +2741,9 @@ private fun AccountPermissions(model: AppModel, ui: SettingsUi, connection: AiCo
     if (client != null && connection.method == "api_key" && connection.provider in CONSENT_PROVIDERS && connection.state != "signed_out")
         ConsentRow(client, ui, connection.provider)
     Group(null) {
-        connection.cost?.let { Option("Who pays", Trailing.None, it) }
-        connection.dataHandling?.let { Option("What it receives", Trailing.None, it) }
-        Option("Private books", Trailing.None, "Never sent to ${connection.label}, or to any other AI account.")
+        connection.cost?.let { Option(stringResource(Res.string.settings_who_pays), Trailing.None, it) }
+        connection.dataHandling?.let { Option(stringResource(Res.string.settings_what_it_receives), Trailing.None, it) }
+        Option(stringResource(Res.string.settings_private_books), Trailing.None, stringResource(Res.string.settings_private_books_note, connection.label))
     }
 }
 
@@ -1651,32 +2760,32 @@ private fun UsageSection(model: AppModel, ui: SettingsUi, state: IntelligenceSta
     val planUnknown = state.recent.any { it.needsPlanReview }
     val limited = usage != null && (usage.limits.daily != null || usage.limits.monthly != null)
     val footer = when {
-        planUnknown -> "An unconfirmed request may have used your plan. Check usage before trying again."
+        planUnknown -> stringResource(Res.string.settings_usage_plan_unknown)
         usage?.limitNote() != null -> usage.limitNote()
-        limited -> "Your server owner sets these limits. A request counts once it’s sent to a model."
-        state.recent.any { it.destination == "openai" } -> "Check Recent activity for requests made with your ChatGPT plan."
-        else -> "Requests sent to a model. Questions, passages and answers aren’t kept here."
+        limited -> stringResource(Res.string.settings_usage_limited)
+        state.recent.any { it.destination == "openai" } -> stringResource(Res.string.settings_usage_plan)
+        else -> stringResource(Res.string.settings_usage_note)
     }
-    Group("Usage", footer) {
+    Group(stringResource(Res.string.settings_usage), footer) {
         if (usage != null) {
             @Composable fun window(label: String, n: Int, limit: Int?) {
                 val bar: (@Composable () -> Unit)? = limit?.let { { LimitBar(n.toFloat() / it) } }
                 Option(label, Trailing.Value(used(n, limit)), below = bar)
             }
-            window("Last 24 hours", usage.day, usage.limits.daily)
-            window("Last 30 days", usage.month, usage.limits.monthly)
-            if (usage.costs.isNotEmpty()) Option("Reported cost", Trailing.Value(usage.costs.joinToString(", ") { it.label() }),
-                "Last 30 days, as your providers reported it. Plan requests use your plan’s allowance instead.")
-            if (usage.unpriced > 0) Option("Cost unknown", Trailing.Value(count(usage.unpriced.toLong())),
-                "The provider didn’t report a cost. These may still have been charged.")
+            window(stringResource(Res.string.settings_last_24_hours), usage.day, usage.limits.daily)
+            window(stringResource(Res.string.settings_last_30_days), usage.month, usage.limits.monthly)
+            if (usage.costs.isNotEmpty()) Option(stringResource(Res.string.settings_reported_cost), Trailing.Value(usage.costs.joinToString(", ") { it.label() }),
+                stringResource(Res.string.settings_reported_cost_note))
+            if (usage.unpriced > 0) Option(stringResource(Res.string.settings_cost_unknown), Trailing.Value(count(usage.unpriced.toLong())),
+                stringResource(Res.string.settings_cost_unknown_note))
         }
-        Option("Recent activity", Trailing.Next(when {
-            planUnknown -> "Review usage"
-            unknown > 0 -> "$unknown to check"
+        Option(stringResource(Res.string.settings_recent_activity), Trailing.Next(when {
+            planUnknown -> stringResource(Res.string.settings_review_usage)
+            unknown > 0 -> stringResource(Res.string.settings_to_check, unknown)
             state.recent.isEmpty() -> null
             else -> state.recent.size.toString()
         }) {
-            ui.page = Page("Recent activity") {
+            ui.page = Page(tr(Res.string.settings_recent_activity)) {
                 key(model.client, model.session) { RecentActivity(model) }
             }
         })
@@ -1711,10 +2820,10 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
         val problem = load.state as? Load.Failed
         if (origin == null && !features && problem != null && !problem.profileChanged) rememberAiOverview(model, ui)?.let { AiAccountsSection(model, ui, it) }
         if (problem != null) Group(null) {
-            if (problem.profileChanged) Option("Profile changed", Trailing.Action("Retry", run = load.retry), problem.message)
-            else if (origin != null) Option("Privacy unavailable", Trailing.Action("Retry", run = load.retry),
-                "Check your connection and make sure you’re still signed in to the same profile.")
-            else Option("Models unavailable", Trailing.Action("Retry", run = load.retry), "Check the connection and server version. You can keep reading.")
+            if (problem.profileChanged) Option(stringResource(Res.string.settings_profile_changed), Trailing.Action(stringResource(Res.string.settings_retry), run = load.retry), problem.message)
+            else if (origin != null) Option(stringResource(Res.string.settings_privacy_unavailable), Trailing.Action(stringResource(Res.string.settings_retry), run = load.retry),
+                stringResource(Res.string.settings_privacy_unavailable_note))
+            else Option(stringResource(Res.string.settings_models_unavailable), Trailing.Action(stringResource(Res.string.settings_retry), run = load.retry), stringResource(Res.string.settings_models_unavailable_note))
         } else wordperch.ui.kit.WpSkeleton(Modifier.fillMaxWidth().height(68.dp))
         return
     }
@@ -1751,14 +2860,14 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
                 saved = null
                 load.retry()
                 ui.note = if ((e as? ApiException)?.code == "intelligence_conflict")
-                    "Another device changed these settings. Check the latest choices and try again."
-                else "Couldn’t save your choice. Check your connection and model access."
+                    tr(Res.string.settings_intelligence_conflict)
+                else tr(Res.string.settings_intelligence_save_failed)
             } finally { saving = false }
         }
     }
     fun choose(task: String? = null) {
         val prefs = current.settings
-        ui.pick = Pick(task?.let(::taskName) ?: "Default model", current.taskChoices(task),
+        ui.pick = Pick(task?.let(::taskName) ?: tr(Res.string.settings_default_model), current.taskChoices(task),
             if (task == null) prefs.defaultModel else prefs.tasks[task] ?: "inherit",
             guide = task?.let { current to it }) { id ->
             save(prefs.selectModel(task, id))
@@ -1767,9 +2876,9 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
     // The parent category leaves composition when a detail page opens. Keep the request scope
     // and current settings with the page doing the edit, including on narrow displays.
     if (features) {
-        Group("Model overrides", "Changing the default leaves these choices in place.") {
+        Group(stringResource(Res.string.settings_model_overrides), stringResource(Res.string.settings_model_overrides_note)) {
             readingTasks.forEach { task ->
-                val label = prefs.tasks[task]?.let(state::nameOf) ?: "Default"
+                val label = prefs.tasks[task]?.let(state::nameOf) ?: stringResource(Res.string.settings_default)
                 Option(taskName(task), if (saving) Trailing.Value(label) else Trailing.Next(label) { choose(task) })
             }
         }
@@ -1781,7 +2890,7 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
         prefs.defaultModel != "source" && prefs.defaultModel != "auto")
     if (state.companionPractice) key(client, model.session) {
         var show by remember { mutableStateOf(true) }
-        if (show) Group("Practice with your computer") {
+        if (show) Group(stringResource(Res.string.settings_practice_computer)) {
             CompanionPractice(model, client, display) {
                 if (model.isTv) ui.tvSection.requestFocus()
                 show = false
@@ -1791,59 +2900,59 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
     ModelOverview(summary, if (canChoose) ({ choose() }) else null)
     val accounts = rememberAiOverview(model, ui)
     if (shared) {
-        Group("Available on this TV", "Change defaults in Intelligence on your phone or computer. Accounts and activity stay private.") {
+        Group(stringResource(Res.string.settings_available_tv), stringResource(Res.string.settings_available_tv_note)) {
             for (item in state.models) Option(item.label, Trailing.Value(when {
-                readingTasks.none(item::supports) -> "Unavailable"
-                else -> "Ready"
+                readingTasks.none(item::supports) -> stringResource(Res.string.settings_unavailable)
+                else -> stringResource(Res.string.settings_ready)
             }))
-            Option("Sources only", Trailing.Value("Always available"), "View passages and practice questions directly from your book.")
+            Option(stringResource(Res.string.settings_sources_only), Trailing.Value(stringResource(Res.string.settings_always_available)), stringResource(Res.string.settings_sources_only_note))
         }
         accounts?.let { AiAccountsSection(model, ui, it) }
         accounts?.let { PermissionsSection(model, ui, it, null) }
         return
     }
     val fallback = when (state.localState) {
-        "restricted" -> "Ask the server owner for model access."
-        "offline" -> "The model is offline. You can still use sources."
-        "unconfigured" -> "Your server owner can connect a model."
+        "restricted" -> stringResource(Res.string.settings_models_restricted)
+        "offline" -> stringResource(Res.string.settings_models_offline)
+        "unconfigured" -> stringResource(Res.string.settings_models_unconfigured)
         else -> null
     }
     // A server with no model of its own says nothing about one: readers' own accounts are how it answers (#207).
-    if (fallback != null && state.localState != "unconfigured") Group(null, "Your books and questions stay on this server. AI accounts are separate.") {
-        Option("Server models", Trailing.Action("Check again") { saved = null; load.retry() }, fallback)
+    if (fallback != null && state.localState != "unconfigured") Group(null, stringResource(Res.string.settings_server_models_note)) {
+        Option(stringResource(Res.string.settings_server_models), Trailing.Action(stringResource(Res.string.settings_check_again)) { saved = null; load.retry() }, fallback)
     }
     accounts?.let { AiAccountsSection(model, ui, it, state.pairingAvailable, state.planTrialAvailable) }
     // What each task may use: one model choice per feature, and what each account may run.
     val byFeature = if (fallback == null || prefs.tasks.isNotEmpty() || state.models.any { it.id.startsWith("account:") }) ({
-        ui.page = Page("By feature") { IntelligenceSettings(model, ui, features = true) }
+        ui.page = Page(tr(Res.string.settings_by_feature)) { IntelligenceSettings(model, ui, features = true) }
     }) else null
-    accounts?.let { PermissionsSection(model, ui, it, byFeature?.let { open -> (if (prefs.tasks.isEmpty()) "Use default" else prefs.tasks.size.toString()) to open }) }
+    accounts?.let { PermissionsSection(model, ui, it, byFeature?.let { open -> (if (prefs.tasks.isEmpty()) stringResource(Res.string.settings_use_default) else prefs.tasks.size.toString()) to open }) }
     // Personal totals only for the reader themself, never on a shared screen.
     if (model.session is Session.Reader) UsageSection(model, ui, state)
     val missing = state.missingFavorites()
-    if (missing.isNotEmpty() || state.models.any { it.id in prefs.favorites || readingTasks.any(it::supports) }) Group("Favorites", "Favorites appear first, in the order you add them.") {
+    if (missing.isNotEmpty() || state.models.any { it.id in prefs.favorites || readingTasks.any(it::supports) }) Group(stringResource(Res.string.settings_favorites), stringResource(Res.string.settings_favorites_note)) {
         if (state.automaticModelId != null && state.models.size > 1) {
-            Option("Use favorites for Automatic", Trailing.Toggle(prefs.rankFavorites) {
+            Option(stringResource(Res.string.settings_rank_favorites), Trailing.Toggle(prefs.rankFavorites) {
                 save(prefs.copy(rankFavorites = it))
-            }, "Start with your first authorized favorite. Choices for a specific task still apply.")
+            }, stringResource(Res.string.settings_rank_favorites_note))
         }
         for (id in missing) {
-            Option("Unavailable favorite ${prefs.rank(id) + 1}", Trailing.Action("Remove") {
+            Option(stringResource(Res.string.settings_unavailable_favorite, prefs.rank(id) + 1), Trailing.Action(stringResource(Res.string.common_remove)) {
                 if (!saving) save(prefs.copy(favorites = prefs.favorites - id))
-            }, "Restore access to the same model to use it again. Your other choices stay in place.")
+            }, stringResource(Res.string.settings_unavailable_favorite_note))
         }
         for (item in state.models.sortedBy { prefs.rank(it.id) }) {
             val on = item.id in prefs.favorites
             if (!on && readingTasks.none(item::supports)) continue
             Option(item.label, Trailing.Toggle(on) {
                 save(prefs.copy(favorites = if (it) prefs.favorites + item.id else prefs.favorites - item.id))
-            }, if (item.status == "ready") null else "Offline")
+            }, if (item.status == "ready") null else stringResource(Res.string.settings_offline))
         }
     }
     if (prefs.tasks.isNotEmpty() || prefs.favorites.isNotEmpty() || prefs.rankFavorites ||
-        prefs.defaultModel !in setOf("auto", "source")) Group("Model preferences") {
-        Option("Reset model choices", if (saving) Trailing.Value("Saving") else Trailing.Action("Reset") {
-            ui.confirm = Confirm("Reset model choices?", "Use sources only for every feature and clear your favorites. Connected accounts and saved work stay in place.", "Reset") {
+        prefs.defaultModel !in setOf("auto", "source")) Group(stringResource(Res.string.settings_model_preferences)) {
+        Option(stringResource(Res.string.settings_reset_models), if (saving) Trailing.Value(stringResource(Res.string.settings_saving)) else Trailing.Action(stringResource(Res.string.settings_reset)) {
+            ui.confirm = Confirm(tr(Res.string.settings_reset_models_title), tr(Res.string.settings_reset_models_body), tr(Res.string.settings_reset)) {
                 save(sourceSettings)
             }
         })
@@ -1869,7 +2978,7 @@ private fun RecentActivity(model: AppModel) {
     when (val load = usage.state) {
         Load.Loading -> wordperch.ui.kit.WpSkeleton(Modifier.fillMaxWidth().height(68.dp))
         is Load.Failed -> Group(null) {
-            Option("Activity unavailable", Trailing.Action("Retry", run = usage.retry), load.message)
+            Option(stringResource(Res.string.settings_activity_unavailable), Trailing.Action(stringResource(Res.string.settings_retry), run = usage.retry), load.message)
         }
         is Load.Ready -> {
             val receipts = load.value
@@ -1889,9 +2998,9 @@ private fun RecentActivity(model: AppModel) {
                     note = try {
                         val after = work()
                         usage.refresh()
-                        if (after.uncertain) "Still unconfirmed. Check with ${after.providerLabel()} before trying again." else null
+                        if (after.uncertain) tr(Res.string.settings_still_unconfirmed, after.providerLabel()) else null
                     } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                    catch (_: Throwable) { "Couldn’t reach your server. Nothing was sent to a model." }
+                    catch (_: Throwable) { tr(Res.string.settings_receipt_unreachable) }
                     finally { busy = null }
                 }
             }
@@ -1900,23 +3009,23 @@ private fun RecentActivity(model: AppModel) {
                 { r, notCharged -> act(r) { client.resolveReceipt(r.id, notCharged, reader) } }, busy)
             val (review, recent) = receipts.partition { it.needsPlanReview }
             if (receipts.any { it.destination == "openai" }) {
-                Group(if (review.isEmpty()) "ChatGPT plan" else "ChatGPT plan · Unconfirmed",
-                    if (review.isEmpty()) null else "WordPerch won’t retry automatically. The last 20 unconfirmed requests stay here for up to 30 days.") {
+                Group(if (review.isEmpty()) stringResource(Res.string.settings_chatgpt_plan) else stringResource(Res.string.settings_chatgpt_plan_unconfirmed),
+                    if (review.isEmpty()) null else stringResource(Res.string.settings_chatgpt_plan_note)) {
                     PlanActivity(review, actions) { model.platform.openUrl("https://chatgpt.com/settings/usage") }
                 }
             }
             if (recent.isNotEmpty() || receipts.isEmpty()) {
                 val local = recent.all { it.destination == "local" }
-                Group(if (local) "On this server" else "Study requests",
-                    "Up to 20 requests from the last 30 days. Book text and answers are omitted.") {
-                    if (recent.isEmpty()) Option("No recent requests", Trailing.None)
+                Group(if (local) stringResource(Res.string.settings_on_this_server) else stringResource(Res.string.settings_study_requests),
+                    stringResource(Res.string.settings_study_requests_note)) {
+                    if (recent.isEmpty()) Option(stringResource(Res.string.settings_no_recent_requests), Trailing.None)
                     else ActivityRows(recent, actions = actions)
                 }
             }
             note?.let { Group(null) { Option(it, Trailing.None) } }
             if (recent.any { it.state == "unknown" && it.charge == "none" }) Group(null) {
-                Option("Outcome unknown", Trailing.None,
-                    "The model may have run. WordPerch won’t retry automatically.")
+                Option(stringResource(Res.string.settings_outcome_unknown), Trailing.None,
+                    stringResource(Res.string.settings_outcome_unknown_note))
             }
         }
     }
@@ -1942,7 +3051,7 @@ private fun PersonalConnections(model: AppModel, client: WordPerchClient, ui: Se
         scope.launch {
             try { work() }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: Throwable) { error = "Link unavailable. Check your computer and try again." }
+            catch (_: Throwable) { error = tr(Res.string.settings_link_unavailable) }
             finally { busy = false }
         }
     }
@@ -1958,11 +3067,11 @@ private fun PersonalConnections(model: AppModel, client: WordPerchClient, ui: Se
                 if (!busy && devices == before) {
                     devices = updated
                     checked = true
-                    if (error == "Couldn’t refresh linked computers. Check your connection.") error = null
+                    if (error == tr(Res.string.settings_links_refresh_failed)) error = null
                 }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (_: Throwable) {
-                error = "Couldn’t refresh linked computers. Check your connection."
+                error = tr(Res.string.settings_links_refresh_failed)
                 devices = emptyList()
             }
             kotlinx.coroutines.delay(when {
@@ -1985,7 +3094,7 @@ private fun PersonalConnections(model: AppModel, client: WordPerchClient, ui: Se
             catch (_: Throwable) {
                 if (busy || link?.code != code) continue
                 link = null
-                error = "The link expired or your computer disconnected. Start a new link."
+                error = tr(Res.string.settings_link_expired)
             }
         }
     }
@@ -1999,7 +3108,7 @@ private fun PersonalConnections(model: AppModel, client: WordPerchClient, ui: Se
                 if (update.status !in setOf("pending", "claimed")) return@LaunchedEffect
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (_: Throwable) {
-                error = "Couldn’t check the request. No new request was sent."
+                error = tr(Res.string.settings_request_check_failed)
                 return@LaunchedEffect
             }
         }
@@ -2013,7 +3122,7 @@ private fun PersonalConnections(model: AppModel, client: WordPerchClient, ui: Se
     } }
     if (managed && !checked && error == null) wordperch.ui.kit.WpSkeleton(Modifier.fillMaxWidth().height(122.dp))
     if (managed && checked && personal.isEmpty() && error == null) WpText(
-        "This device is no longer connected. Close the sample and open WordPerch Personal again.", 15f, wp.colors.text2)
+        stringResource(Res.string.settings_sample_disconnected), 15f, wp.colors.text2)
     for (device in personal) key(device.id) {
         val active = device.trial
         val simulation = device.kind == "chatgpt-fixture"
@@ -2021,31 +3130,31 @@ private fun PersonalConnections(model: AppModel, client: WordPerchClient, ui: Se
         var selection by remember { mutableStateOf<TrialChoice?>(null) }
         val selected = selection?.takeIf { it in device.choices } ?: device.choices.firstOrNull()
         val progress = active?.status in setOf("pending", "claimed")
-        val group = if (simulation) "Practice • No account or charges" else "ChatGPT • One-time connection"
+        val group = if (simulation) stringResource(Res.string.settings_trial_practice) else stringResource(Res.string.settings_trial_chatgpt)
         Group(group) {
             if (active == null && selected != null) {
-                Option("Model", Trailing.Next(selected.label) {
-                    ui.pick = Pick("Choose a model", device.choices.map { it.id to it.label }, selected.id) { chosen ->
+                Option(stringResource(Res.string.settings_model), Trailing.Next(selected.label) {
+                    ui.pick = Pick(tr(Res.string.settings_choose_model), device.choices.map { it.id to it.label }, selected.id) { chosen ->
                         selection = device.choices.firstOrNull { it.id == chosen }
                     }
                 })
             }
             when {
                 active == null && selected == null ->
-                    Option(if (device.closed) "Trial ended" else "Waiting for your computer", Trailing.None,
-                        if (device.closed) "Disconnect and link again for a new trial." else "Finish the connection on your computer. Keep the connector open.")
+                    Option(if (device.closed) stringResource(Res.string.settings_trial_ended) else stringResource(Res.string.settings_waiting_computer), Trailing.None,
+                        if (device.closed) stringResource(Res.string.settings_trial_ended_note) else stringResource(Res.string.settings_waiting_computer_note))
                 else -> Option(when (active?.status) {
-                    "completed" -> if (simulation && active.answer == null) "Practice finished" else "Explanation"
-                    "pending" -> if (managed) "Review in WordPerch Personal" else "Approve on your computer"
-                    "claimed" -> "Preparing your explanation…"
-                    "declined" -> "Declined on your computer"
-                    "cancelled" -> "Request cancelled"
-                    "changed" -> "Account or model changed"
-                    "limit" -> "Plan limit reached"
-                    "failed" -> "No verified response"
-                    "offline" -> "Computer offline"
-                    null -> if (offer == null) "Explain a passage" else "Request from ${offer.target}"
-                    else -> "Trial expired"
+                    "completed" -> if (simulation && active.answer == null) stringResource(Res.string.settings_practice_finished) else stringResource(Res.string.settings_explanation)
+                    "pending" -> if (managed) stringResource(Res.string.settings_review_personal) else stringResource(Res.string.settings_approve_computer)
+                    "claimed" -> stringResource(Res.string.settings_preparing_explanation)
+                    "declined" -> stringResource(Res.string.settings_declined_computer)
+                    "cancelled" -> stringResource(Res.string.settings_request_cancelled)
+                    "changed" -> stringResource(Res.string.settings_account_model_changed)
+                    "limit" -> stringResource(Res.string.settings_plan_limit)
+                    "failed" -> stringResource(Res.string.settings_no_verified_response)
+                    "offline" -> stringResource(Res.string.settings_computer_offline)
+                    null -> if (offer == null) stringResource(Res.string.settings_explain_passage) else stringResource(Res.string.settings_request_from, offer.target)
+                    else -> stringResource(Res.string.settings_trial_expired)
                 }, Trailing.None) {
                     val colors = wp.colors
                     val waiting = active?.status == "pending"
@@ -2054,25 +3163,25 @@ private fun PersonalConnections(model: AppModel, client: WordPerchClient, ui: Se
                         Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                             verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             if (offer != null && (active == null || progress))
-                                WpText("Match ${offer.target} ${offer.code}", 23f, colors.position, weight = FontWeight.SemiBold)
+                                WpText(stringResource(Res.string.settings_match_code, offer.target, offer.code), 23f, colors.position, weight = FontWeight.SemiBold)
                             WpText("“$companionPassage”",
                                 if (explanation == null) 23f else 17f,
                                 if (explanation == null) colors.text1 else colors.text2, book = true, lineHeight = 1.3f)
                             if (explanation != null) WpText(explanation, 21f, colors.text1, book = true, lineHeight = 1.32f)
                             val caption = when {
-                                offer != null && active == null -> "Check the code on the other screen. Only that screen will receive this free sample."
-                                offer != null && active?.status == "completed" -> "Sent to the requesting screen."
-                                active == null && simulation -> "Your computer will simulate the request. No book or note is included."
-                                active == null && managed -> "Review this sample before sending it to OpenAI. Uses your ChatGPT plan or credits."
-                                active == null -> "Only this fictional passage goes to OpenAI after you approve on your computer. Uses your ChatGPT plan or credits. The answer returns here through this server."
-                                waiting -> "Check the model and passage on your computer. This request expires in 90 seconds."
-                                active.status == "declined" -> "Nothing was sent to a model."
-                                simulation && active.status == "cancelled" -> "No sample was shared."
-                                simulation && active.status == "offline" -> "The connection ended. No sample was shared."
-                                simulation -> "Simulated on your computer"
-                                active.status == "completed" -> "Using ChatGPT plan • Check the answer against the passage."
-                                active.status == "claimed" -> "Using ChatGPT plan • Cancelling may still use allowance."
-                                else -> "No automatic retry. A sent request may have used plan allowance."
+                                offer != null && active == null -> stringResource(Res.string.settings_caption_check_code)
+                                offer != null && active?.status == "completed" -> stringResource(Res.string.settings_caption_sent)
+                                active == null && simulation -> stringResource(Res.string.settings_caption_simulate)
+                                active == null && managed -> stringResource(Res.string.settings_caption_review)
+                                active == null -> stringResource(Res.string.settings_caption_approve)
+                                waiting -> stringResource(Res.string.settings_caption_waiting)
+                                active.status == "declined" -> stringResource(Res.string.settings_caption_declined)
+                                simulation && active.status == "cancelled" -> stringResource(Res.string.settings_caption_cancelled)
+                                simulation && active.status == "offline" -> stringResource(Res.string.settings_caption_offline)
+                                simulation -> stringResource(Res.string.settings_caption_simulated)
+                                active.status == "completed" -> stringResource(Res.string.settings_caption_completed)
+                                active.status == "claimed" -> stringResource(Res.string.settings_caption_claimed)
+                                else -> stringResource(Res.string.settings_caption_other)
                             }
                             WpText(listOfNotNull(active?.model, caption).joinToString("  ·  "), 15f, colors.text2, lineHeight = 1.35f)
                             if (offer != null && active == null && selected != null) key(offer.operation) {
@@ -2080,20 +3189,20 @@ private fun PersonalConnections(model: AppModel, client: WordPerchClient, ui: Se
                                     client.reviewCompanion(CompanionReview(offer.operation, offer.code, choice?.id))
                                     devices = client.linkedDevices()
                                 }
-                                WpButton("Review ${offer.target} request", { respond(selected) },
+                                WpButton(stringResource(Res.string.settings_review_target_request, offer.target), { respond(selected) },
                                     Modifier.fillMaxWidth(), enabled = !busy, icon = WpIcons.shieldCheck)
-                                WpButton("Decline", { respond(null) }, Modifier.fillMaxWidth(), enabled = !busy,
+                                WpButton(stringResource(Res.string.settings_decline), { respond(null) }, Modifier.fillMaxWidth(), enabled = !busy,
                                     kind = ButtonKind.SECONDARY)
                             } else if (active == null && selected != null) {
-                                WpButton(if (managed) "Review request" else "Request explanation", {
+                                WpButton(if (managed) stringResource(Res.string.settings_review_request) else stringResource(Res.string.settings_request_explanation), {
                                     perform {
                                         val response = client.planTrial(TrialRequest(device.id, operationUuid(), selected.id, device.kind))
-                                        if (response.status == "offline") error = "Reconnect your computer to continue."
+                                        if (response.status == "offline") error = tr(Res.string.settings_reconnect_computer)
                                         else devices = devices.map { if (it.id == device.id) it.copy(trial = response) else it }
                                     }
                                 }, Modifier.fillMaxWidth(), enabled = !busy, icon = WpIcons.sparkles)
                             } else if (progress && active != null) {
-                                WpButton("Cancel request", {
+                                WpButton(stringResource(Res.string.settings_cancel_request), {
                                     perform {
                                         val update = client.cancelDemo(active.operation)
                                         devices = devices.map { if (it.id == device.id) it.copy(trial = update) else it }
@@ -2104,13 +3213,13 @@ private fun PersonalConnections(model: AppModel, client: WordPerchClient, ui: Se
                     }
                 }
             }
-            if (!simulation) Option("Manage usage", Trailing.Next {
+            if (!simulation) Option(stringResource(Res.string.settings_manage_usage), Trailing.Next {
                 runCatching { model.platform.openUrl("https://chatgpt.com/settings/usage") }
-                    .onFailure { ui.note = "Open ChatGPT settings to review usage." }
+                    .onFailure { ui.note = tr(Res.string.settings_open_chatgpt_usage) }
             })
-            if (!managed) Option("Disconnect", Trailing.Next {
-                val removal = "Removes this link and the trial result."
-                ui.confirm = Confirm("Disconnect computer?", if (simulation) removal else "$removal A sent request can still use plan allowance.", "Disconnect") {
+            if (!managed) Option(stringResource(Res.string.settings_disconnect), Trailing.Next {
+                ui.confirm = Confirm(tr(Res.string.settings_disconnect_computer_title),
+                    tr(if (simulation) Res.string.settings_disconnect_trial else Res.string.settings_disconnect_trial_plan), tr(Res.string.settings_disconnect)) {
                     client.removeLink(device.id)
                     devices = devices.filterNot { it.id == device.id }
                 }
@@ -2120,63 +3229,63 @@ private fun PersonalConnections(model: AppModel, client: WordPerchClient, ui: Se
     val highlights = devices.filter { it.kind == "highlight-practice" }
     val practiceOnly = highlights.isNotEmpty() && devices.size == highlights.size && !trials
     if (!managed && (personal.isEmpty() || highlights.isNotEmpty() || devices.any { it.kind == "demo" } || link != null))
-    Group("Personal computer", when {
+    Group(stringResource(Res.string.settings_personal_computer), when {
         highlights.isNotEmpty() || link?.kind == "highlight-practice" ->
-            "Notes practice sends one selected passage to the linked computer. The answer is simulated. Your note stays private."
-        !trials -> "This trial uses a sample passage and a simulated answer. No account, book data or charges."
-        else -> "Use the connector on this computer. Only the fictional sample is available. A ChatGPT trial requires separate approval before it uses your plan."
+            stringResource(Res.string.settings_personal_computer_practice)
+        !trials -> stringResource(Res.string.settings_personal_computer_sample)
+        else -> stringResource(Res.string.settings_personal_computer_note)
     }) {
         val active = link
         when {
             active == null && practiceOnly -> Unit
-            active == null -> Option("Link a computer", Trailing.Next {
+            active == null -> Option(stringResource(Res.string.settings_link_computer), Trailing.Next {
                 perform { link = client.createLink() }
-            }, "Open the WordPerch connector on your computer.")
-            active.confirmation == null -> Option("Enter this code", Trailing.Action("Cancel") { cancel(active) },
-                "Enter it in the connector within two minutes.") {
+            }, stringResource(Res.string.settings_link_computer_note))
+            active.confirmation == null -> Option(stringResource(Res.string.settings_enter_code), Trailing.Action(stringResource(Res.string.common_cancel)) { cancel(active) },
+                stringResource(Res.string.settings_enter_code_note)) {
                 WpText(active.code.chunked(4).joinToString("  "), 26f, wp.colors.text1, weight = FontWeight.SemiBold)
             }
-            else -> Option("Check both screens", Trailing.None, when (active.kind) {
-                "chatgpt-lab" -> "ChatGPT plan trial. Confirm only on your own computer if both codes match."
-                "chatgpt-fixture" -> "Practice only. Confirm if both codes match."
-                "highlight-practice" -> "Practice with a highlight on your computer. Confirm only if both codes match."
-                else -> "Only confirm if the codes match."
+            else -> Option(stringResource(Res.string.settings_check_screens), Trailing.None, when (active.kind) {
+                "chatgpt-lab" -> stringResource(Res.string.settings_check_screens_lab)
+                "chatgpt-fixture" -> stringResource(Res.string.settings_check_screens_fixture)
+                "highlight-practice" -> stringResource(Res.string.settings_check_screens_highlight)
+                else -> stringResource(Res.string.settings_check_screens_other)
             }) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     WpText(active.confirmation.orEmpty(), 25f, wp.colors.text1, weight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        WpButton("Confirm", {
+                        WpButton(stringResource(Res.string.settings_confirm), {
                             perform {
                                 val device = client.confirmLink(LinkConfirmation(active.code, active.confirmation.orEmpty()))
                                 devices = devices + device
                                 link = null
                             }
                         }, enabled = !busy)
-                        WpButton("Cancel", { cancel(active) }, enabled = !busy, kind = ButtonKind.SECONDARY)
+                        WpButton(stringResource(Res.string.common_cancel), { cancel(active) }, enabled = !busy, kind = ButtonKind.SECONDARY)
                     }
                 }
             }
         }
         for (device in devices.filter { it.kind == "demo" || it.kind == "highlight-practice" }) {
             val practice = device.kind == "highlight-practice"
-            val name = (if (practice) "Practice reader " else "Computer ") + device.id.takeLast(4)
+            val name = stringResource(if (practice) Res.string.settings_practice_reader_name else Res.string.settings_computer_name, device.id.takeLast(4))
             Option(name, when {
-                practice && device.closed -> Trailing.Value("Ended")
-                !device.online -> Trailing.Value("Offline")
-                practice -> Trailing.Value(if (device.trial?.status == "pending") "Waiting" else "Linked")
+                practice && device.closed -> Trailing.Value(stringResource(Res.string.settings_ended))
+                !device.online -> Trailing.Value(stringResource(Res.string.settings_offline))
+                practice -> Trailing.Value(if (device.trial?.status == "pending") stringResource(Res.string.settings_waiting) else stringResource(Res.string.settings_credential_linked))
                 busy || pending != null -> Trailing.None
-                else -> Trailing.Action("Try sample") {
+                else -> Trailing.Action(stringResource(Res.string.settings_try_sample)) {
                     perform { result = client.demo(DemoRequest(device.id, operationUuid())) }
                 }
             }, when {
-                practice && device.closed -> "Open WordPerch Notes Practice again for another sample."
-                practice && !device.online -> "Reopen WordPerch Notes Practice on your computer."
-                practice -> "In Notes, choose Explain, then My computer. No account or charges."
-                device.online -> "Approve once on the linked computer."
-                else -> "Keep the connector open on your computer. If you closed it, link again."
+                practice && device.closed -> stringResource(Res.string.settings_practice_closed)
+                practice && !device.online -> stringResource(Res.string.settings_practice_offline)
+                practice -> stringResource(Res.string.settings_practice_how)
+                device.online -> stringResource(Res.string.settings_demo_online)
+                else -> stringResource(Res.string.settings_demo_offline)
             })
-            Option("Disconnect $name", Trailing.Next {
-                ui.confirm = Confirm("Disconnect computer?", "Pending requests will stop.", "Disconnect") {
+            Option(stringResource(Res.string.settings_disconnect_named, name), Trailing.Next {
+                ui.confirm = Confirm(tr(Res.string.settings_disconnect_computer_title), tr(Res.string.settings_disconnect_computer_pending), tr(Res.string.settings_disconnect)) {
                     client.removeLink(device.id)
                     devices = devices.filterNot { it.id == device.id }
                     result = null
@@ -2186,96 +3295,101 @@ private fun PersonalConnections(model: AppModel, client: WordPerchClient, ui: Se
     }
     if (error != null) WpText(error.orEmpty(), 15f, wp.colors.error, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     val sample = result ?: return
-    Group("Explain a sample") {
+    Group(stringResource(Res.string.settings_explain_sample)) {
         val status = when (sample.status) {
-            "completed" -> "Sample explanation"
-            "declined" -> "Declined on your computer"
-            "cancelled" -> "Request cancelled"
-            "offline" -> "Open the connector and try again"
-            "pending" -> "Approve on your computer"
-            "claimed" -> "Preparing your sample…"
-            else -> "The request expired"
+            "completed" -> stringResource(Res.string.settings_sample_explanation)
+            "declined" -> stringResource(Res.string.settings_declined_computer)
+            "cancelled" -> stringResource(Res.string.settings_request_cancelled)
+            "offline" -> stringResource(Res.string.settings_open_connector_retry)
+            "pending" -> stringResource(Res.string.settings_approve_computer)
+            "claimed" -> stringResource(Res.string.settings_preparing_sample)
+            else -> stringResource(Res.string.settings_request_expired)
         }
-        Option(status, if (pending != null) Trailing.Action("Cancel") {
+        Option(status, if (pending != null) Trailing.Action(stringResource(Res.string.common_cancel)) {
             perform { result = client.cancelDemo(sample.operation) }
-        } else Trailing.None, sample.answer ?: "Mara left the old iron key with Jory by the river.")
+        } else Trailing.None, sample.answer ?: "Mara left the old iron key with Jory by the river.") // i18n-ignore: the sample's fixed answer about its English passage
     }
 }
 
 /** "phone", "tablet", "browser": what this device is called in a sentence. */
 @Composable
-private fun deviceWord() = when { wp.isPhone -> "phone"; wp.device == wordperch.ui.tokens.Device.WEB -> "browser"; wp.isTv -> "TV"; else -> "tablet" }
+private fun deviceWord() = stringResource(when { wp.isPhone -> Res.string.settings_device_phone; wp.device == wordperch.ui.tokens.Device.WEB -> Res.string.settings_device_browser; wp.isTv -> Res.string.settings_device_tv; else -> Res.string.settings_device_tablet })
+
+/** "this phone", "this tablet", "this browser": this device named in a sentence. */
+@Composable
+private fun thisDevice() = stringResource(when { wp.isPhone -> Res.string.settings_this_phone; wp.device == wordperch.ui.tokens.Device.WEB -> Res.string.settings_this_browser; wp.isTv -> Res.string.settings_this_tv_phrase; else -> Res.string.settings_this_tablet })
 
 /** What this device keeps to read without the server (downloads per device). */
 @Composable
 private fun SavedHere(model: AppModel, ui: SettingsUi) {
     val saved = model.saved
     if (wp.isTv) {
-        Group("On this TV") { Option("Saved books", Trailing.Value("None"), "A TV reads from your server and keeps no books of its own.") }
+        Group(stringResource(Res.string.settings_on_this_tv)) { Option(stringResource(Res.string.settings_saved_books), Trailing.Value(stringResource(Res.string.settings_none_books)), stringResource(Res.string.settings_saved_books_tv)) }
         return
     }
     val kept = saved.kept
     val current = saved.entries.firstOrNull { it.automatic }
-    val here = deviceWord()
-    Group("On this ${deviceWord()}", if (saved.entries.isEmpty()) "Turn on Keep on this device in a book's Details to read it without your server." else
-        "The book you're reading keeps its current and next chapter here automatically.") {
+    val thisHere = thisDevice()
+    Group(stringResource(Res.string.settings_on_named_device, thisHere), if (saved.entries.isEmpty()) stringResource(Res.string.settings_downloads_none_note) else
+        stringResource(Res.string.settings_downloads_note)) {
         // The storage line: everything kept here, the reader's books and the one being read (#93).
-        if (saved.entries.isEmpty()) Option("Downloads", Trailing.Value("None"))
-        else Option("Downloads", Trailing.Action("Remove downloads", ButtonKind.DIMMED) {
-            ui.confirm = Confirm("Remove downloads from this $here?",
-                "Books stay on your server and in your library, with your places and notes. A place read here that hasn't reached your server yet stays until it's sent.",
-                "Remove") {
+        if (saved.entries.isEmpty()) Option(stringResource(Res.string.settings_downloads), Trailing.Value(stringResource(Res.string.settings_none_downloads)))
+        else Option(stringResource(Res.string.settings_downloads), Trailing.Action(stringResource(Res.string.settings_remove_downloads), ButtonKind.DIMMED) {
+            ui.confirm = Confirm(tr(Res.string.settings_remove_downloads_title, thisHere),
+                tr(Res.string.settings_remove_downloads_body),
+                tr(Res.string.common_remove)) {
                 val stayed = saved.removeAll()
-                ui.note = if (stayed == 0) "Removed. Books still open from your server." else
-                    "Removed, apart from ${plural(stayed, "book")} with a place waiting to go to your server."
+                ui.note = if (stayed == 0) tr(Res.string.settings_downloads_removed) else
+                    wordperch.ui.screens.i18n.plural(Res.plurals.settings_removed_except, stayed, count(stayed))
             }
-        }, "${sizeLabel(saved.bytes)} used. " + if (kept.isEmpty()) "No books kept." else "${plural(kept.size, "book")} available offline.")
+        }, if (kept.isEmpty()) stringResource(Res.string.settings_downloads_used_none, sizeLabel(saved.bytes))
+            else pluralStringResource(Res.plurals.settings_downloads_used, kept.size, sizeLabel(saved.bytes), count(kept.size)))
         // What was made here without the server and hasn't reached it yet.
         val queue = model.waitingNotes
         val legacy = model.unassignedNotes
         val reader = (model.session as? Session.Reader)?.profile
         if (reader != null && queue.owner != null && legacy.waiting.isNotEmpty()) {
-            Option("Unassigned changes", Trailing.Action("Review", ButtonKind.SECONDARY) {
-                ui.confirm = Confirm("Recover changes for ${reader.name}?",
-                    "An older version saved notes on this device without recording who wrote them. Recover only your own changes. This will send new notes and removals to this account. Compare edits in each book.",
-                    "Recover my changes") {
+            Option(stringResource(Res.string.settings_unassigned_changes), Trailing.Action(stringResource(Res.string.settings_review), ButtonKind.SECONDARY) {
+                ui.confirm = Confirm(tr(Res.string.settings_recover_title, reader.name),
+                    tr(Res.string.settings_recover_body),
+                    tr(Res.string.settings_recover_action)) {
                     if (queue === model.waitingNotes && reader.id == model.client?.me()?.id) {
                         if (queue.recoverFrom(legacy)) model.sendWaitingNotes()
                         else ui.note = noteNotSaved
                     }
                 }
-            }, "These changes stay on this device until you choose to recover them.")
+            }, stringResource(Res.string.settings_unassigned_note))
         }
         val notes = queue.waiting.size
         val places = saved.unsentPlaces().size
-        if (notes + places > 0) Option("Waiting to go to your server", Trailing.Action("Send now", ButtonKind.SECONDARY) { model.sendWaitingNotes() },
-            listOfNotNull(notes.takeIf { it > 0 }?.let { plural(it, "note") }, places.takeIf { it > 0 }?.let { plural(it, "reading place") }).joinToString(", "))
-        for (e in kept.sortedByDescending { it.savedAt }) Option(e.title, Trailing.Action("Remove", ButtonKind.DIMMED) {
-            ui.confirm = Confirm("Remove ${e.title} from this device?", "It stays on your server and in your library. Your place and notes are kept.", "Remove") {
+        if (notes + places > 0) Option(stringResource(Res.string.settings_waiting_to_send), Trailing.Action(stringResource(Res.string.settings_send_now), ButtonKind.SECONDARY) { model.sendWaitingNotes() },
+            listOfNotNull(notes.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.settings_notes_count, it, count(it)) }, places.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.settings_places_count, it, count(it)) }).joinToString(", "))
+        for (e in kept.sortedByDescending { it.savedAt }) Option(e.title, Trailing.Action(stringResource(Res.string.common_remove), ButtonKind.DIMMED) {
+            ui.confirm = Confirm(tr(Res.string.settings_remove_book_title, e.title), tr(Res.string.settings_remove_book_body), tr(Res.string.common_remove)) {
                 if (!saved.remove(e.bookId)) ui.note = wordperch.ui.screens.library.unsentPlace
             }
         }, listOfNotNull(e.author, sizeLabel(e.bytes)).joinToString(", "))
-        current?.let { e -> Option(e.title, Trailing.Value(sizeLabel(e.bytes)), "Reading now. This chapter and the next are kept automatically.") }
+        current?.let { e -> Option(e.title, Trailing.Value(sizeLabel(e.bytes)), stringResource(Res.string.settings_reading_now)) }
     }
 }
 
-private fun speedLabel(rate: Float) = if (rate == 1.0f) "Normal" else "${rate}×"
-private fun count(n: Int) = n.toString().reversed().chunked(3).joinToString(",").reversed()
-private fun plural(n: Int, word: String) = "${count(n)} $word${if (n == 1) "" else "s"}"
+private fun speedLabel(rate: Float) = if (rate == 1.0f) tr(Res.string.settings_speed_normal) else "${rate}×"
+/** [n] grouped as the interface's language writes it. */
+private fun count(n: Int) = (Words.locale ?: UiLocale("en")).number(n)
 
 @Composable
 private fun ExportOption(model: AppModel, client: WordPerchClient?, ui: SettingsUi, scope: CoroutineScope) {
-    if (wp.isTv) Option("Export everything", Trailing.Action("Export") { exportAll(model, client, ui, scope) },
-        "Download your notes, reading and Ask history in one ZIP.")
-    else Option("Export your data", Trailing.Next { model.open(Route.Export()) },
-        "Download everything in one ZIP or choose a format and what to include.")
+    if (wp.isTv) Option(stringResource(Res.string.settings_export_everything), Trailing.Action(stringResource(Res.string.settings_export)) { exportAll(model, client, ui, scope) },
+        stringResource(Res.string.settings_export_everything_note))
+    else Option(stringResource(Res.string.settings_export_data), Trailing.Next { model.open(Route.Export()) },
+        stringResource(Res.string.settings_export_data_note))
 }
 
 private fun exportAll(model: AppModel, client: WordPerchClient?, ui: SettingsUi, scope: CoroutineScope) {
     val c = client ?: return
     scope.launch {
         ui.note = runCatching { model.platform.openUrl(c.exportLink()) }
-            .fold({ "Your export is downloading: notes, reading and Ask history in one ZIP." }, { failure(it).message })
+            .fold({ tr(Res.string.settings_export_downloading) }, { failure(it).message })
     }
 }
 
@@ -2284,29 +3398,30 @@ private fun importAll(model: AppModel, client: WordPerchClient?, ui: SettingsUi,
     val c = client ?: return
     scope.launch {
         val file = model.platform.pickFile(".json,.zip,application/json,application/zip") ?: return@launch
-        ui.note = "Putting back your notes and places\u2026"
-        ui.note = runCatching { c.importArchive(file) }.fold(::importSummary) { e ->
-            if (e is wordperch.client.ApiException && e.code == "invalid_archive") "That isn't a WordPerch export. Choose wordperch.json or the ZIP you exported."
+        ui.note = tr(Res.string.settings_importing)
+        ui.note = runCatching { c.importArchive(file) }.fold({ importSummary(it) }) { e ->
+            if (e is wordperch.client.ApiException && e.code == "invalid_archive") tr(Res.string.settings_import_invalid)
             else failure(e).message
         }
     }
 }
 
-/** One line for what an import did, in the reader's words. */
-internal fun importSummary(r: wordperch.client.ImportReport): String {
-    fun n(count: Int, one: String, many: String) = if (count == 1) "1 $one" else "$count $many"
+/** One line for what an import did, in the reader's words. Suspends while it picks each count's plural form. */
+internal suspend fun importSummary(r: wordperch.client.ImportReport): String {
+    suspend fun n(resource: org.jetbrains.compose.resources.PluralStringResource, n: Int, vararg more: Any) =
+        wordperch.ui.screens.i18n.plural(resource, n, count(n), *more)
     val put = listOfNotNull(
-        r.notes.takeIf { it > 0 }?.let { n(it, "note", "notes") }, r.bookmarks.takeIf { it > 0 }?.let { n(it, "bookmark", "bookmarks") },
-        r.places.takeIf { it > 0 }?.let { n(it, "place", "places") }, (r.marks + r.ratings).takeIf { it > 0 }?.let { n(it, "mark", "marks") },
-        r.chapters.takeIf { it > 0 }?.let { n(it, "completed chapter", "completed chapters") },
-        r.finishes.takeIf { it > 0 }?.let { n(it, "finish date", "finish dates") },
-        "your reading time".takeIf { r.readingTime > 0 }, "your goals".takeIf { r.goals > 0 },
-        r.shelves.takeIf { it > 0 }?.let { n(it, "shelf", "shelves") },
+        r.notes.takeIf { it > 0 }?.let { n(Res.plurals.settings_import_notes, it) }, r.bookmarks.takeIf { it > 0 }?.let { n(Res.plurals.settings_import_bookmarks, it) },
+        r.places.takeIf { it > 0 }?.let { n(Res.plurals.settings_import_places, it) }, (r.marks + r.ratings).takeIf { it > 0 }?.let { n(Res.plurals.settings_import_marks, it) },
+        r.chapters.takeIf { it > 0 }?.let { n(Res.plurals.settings_import_chapters, it) },
+        r.finishes.takeIf { it > 0 }?.let { n(Res.plurals.settings_import_finishes, it) },
+        tr(Res.string.settings_import_reading_time).takeIf { r.readingTime > 0 }, tr(Res.string.settings_import_goals).takeIf { r.goals > 0 },
+        r.shelves.takeIf { it > 0 }?.let { n(Res.plurals.settings_import_shelves, it) },
     )
-    val lines = mutableListOf(if (put.isEmpty()) "Nothing new to put back." else "Put back " + put.joinToString(", ") + ".")
-    if (r.alreadyHere > 0) lines += "${r.alreadyHere} already here, left as they were."
-    if (r.unplaced.isNotEmpty()) lines += n(r.unplaced.size, "note's passage isn't", "notes' passages aren't") + " in the book as it is now."
-    if (r.missingBooks.isNotEmpty()) lines += n(r.missingBooks.size, "book isn't", "books aren't") + " in your library here: " + r.missingBooks.take(3).joinToString(", ") + "."
+    val lines = mutableListOf(if (put.isEmpty()) tr(Res.string.settings_import_nothing) else tr(Res.string.settings_import_put_back, put.joinToString(", ")))
+    if (r.alreadyHere > 0) lines += n(Res.plurals.settings_import_already_here, r.alreadyHere)
+    if (r.unplaced.isNotEmpty()) lines += n(Res.plurals.settings_import_unplaced, r.unplaced.size)
+    if (r.missingBooks.isNotEmpty()) lines += n(Res.plurals.settings_import_missing_books, r.missingBooks.size, r.missingBooks.take(3).joinToString(", "))
     return lines.joinToString(" ")
 }
 
@@ -2329,25 +3444,24 @@ private fun ProviderSignIn(model: AppModel, client: WordPerchClient?) {
         model.signInResult = null
         refresh++
     }
-    Group("Sign-in", problem ?: "Use your $provider account to sign in to WordPerch on this server. Kavita sign-in keeps working.") {
-        if (current.linked == null) Option("Sign in with $provider", Trailing.Action("Link") {
+    Group(stringResource(Res.string.settings_sign_in), problem ?: stringResource(Res.string.settings_oidc_note, provider)) {
+        if (current.linked == null) Option(stringResource(Res.string.settings_sign_in_with, provider), Trailing.Action(stringResource(Res.string.settings_link)) {
             client?.let { model.platform.navigate(it.oidcStartUrl(link = true)) }
-        }, "Not linked yet. You'll confirm it on $provider's own page.")
-        else Option("Sign in with $provider", Trailing.Action("Unlink") {
+        }, stringResource(Res.string.settings_oidc_not_linked, provider))
+        else Option(stringResource(Res.string.settings_sign_in_with, provider), Trailing.Action(stringResource(Res.string.settings_unlink)) {
             scope.launch {
                 problem = try { client?.unlinkOidc(); refresh++; null } catch (e: Throwable) { failure(e).message }
             }
-        }, "Linked. Unlinking keeps you signed in here.")
+        }, stringResource(Res.string.settings_oidc_linked))
     }
 }
 
 private fun deleteProfile(model: AppModel, client: WordPerchClient?, ui: SettingsUi) {
     ui.beforeLeaving(model, Departure.DELETE_PROFILE) {
         ui.confirm = Confirm(
-            "Delete your profile?",
-            "Your notes, reading history, private summaries, schedules and paired TVs are removed. You’re signed out everywhere. " +
-                "Your Kavita account and every book stay as they are.",
-            "Delete",
+            tr(Res.string.settings_delete_profile_title),
+            tr(Res.string.settings_delete_profile_body),
+            tr(Res.string.settings_delete),
         ) { client?.deleteProfile(); model.signOut() }
     }
 }
@@ -2358,31 +3472,31 @@ private fun deleteProfile(model: AppModel, client: WordPerchClient?, ui: Setting
 private fun YourData(
     model: AppModel, client: WordPerchClient?, data: ReaderData?, askKeep: String, server: ServerSide, ui: SettingsUi, scope: CoroutineScope, own: Boolean,
 ) {
-    val since = data?.since?.let { year -> val years = currentYear() - year + 1; if (years <= 1) "this year" else "$years years" }
-    Group("On ${model.serverName}") {
-        Option("Reading history", Trailing.Value(data?.let { listOfNotNull(plural(it.books, "book"), since).joinToString(", ") } ?: "…"))
-        Option("Notes and highlights", Trailing.Value(data?.let { count(it.notes + it.highlights) } ?: "…"))
-        Option("Ask history", Trailing.Value(data?.let { plural(it.asks, "question") } ?: "…"))
+    val since = data?.since?.let { year -> val years = currentYear() - year + 1; if (years <= 1) stringResource(Res.string.settings_since_this_year) else stringResource(Res.string.settings_since_years, years) }
+    Group(stringResource(Res.string.settings_on_server, model.serverName)) {
+        Option(stringResource(Res.string.settings_reading_history), Trailing.Value(data?.let { listOfNotNull(pluralStringResource(Res.plurals.settings_books, it.books, count(it.books)), since).joinToString(", ") } ?: "…"))
+        Option(stringResource(Res.string.settings_notes_highlights), Trailing.Value(data?.let { count(it.notes + it.highlights) } ?: "…"))
+        Option(stringResource(Res.string.settings_ask_history), Trailing.Value(data?.let { pluralStringResource(Res.plurals.settings_questions, it.asks, count(it.asks)) } ?: "…"))
     }
-    if (own) Group("Take it with you") {
+    if (own) Group(stringResource(Res.string.settings_take_it_with_you)) {
         ExportOption(model, client, ui, scope)
-        if (model.platform.canPickFiles) Option("Import a WordPerch export", Trailing.Action("Import") { importAll(model, client, ui, scope) },
-            "Puts back notes, bookmarks, places and marks. Nothing already here changes.")
-        else Option("Import a WordPerch export", Trailing.Value("In the web app"), "Choose the file in a browser signed in to ${model.serverName}.")
+        if (model.platform.canPickFiles) Option(stringResource(Res.string.settings_import_export), Trailing.Action(stringResource(Res.string.settings_import)) { importAll(model, client, ui, scope) },
+            stringResource(Res.string.settings_import_note))
+        else Option(stringResource(Res.string.settings_import_export), Trailing.Value(stringResource(Res.string.settings_in_web_app)), stringResource(Res.string.settings_import_web_note, model.serverName))
     }
-    Group("Clear", "Everything lives on your server. WordPerch keeps no copy anywhere else.") {
-        Option("Keep Ask history for", Trailing.Next(askKeep) {
-            ui.pick = Pick("Keep Ask history for", keepDays, server["ask.keepDays", "90"]) { server.set("ask.keepDays", it) }
+    Group(stringResource(Res.string.settings_clear), stringResource(Res.string.settings_clear_note)) {
+        Option(stringResource(Res.string.settings_keep_ask_history), Trailing.Next(askKeep) {
+            ui.pick = Pick(tr(Res.string.settings_keep_ask_history), keepDays(), server["ask.keepDays", "90"]) { server.set("ask.keepDays", it) }
         })
         if (own) {
-            Option("Forget a book", Trailing.Next { ui.page = Page("Forget a book") { ForgetABook(client, server, ui) } }, "Its position, notes and history.")
-            Option("Delete my profile", Trailing.Next { deleteProfile(model, client, ui) }, "Review what will be deleted.", danger = true)
+            Option(stringResource(Res.string.settings_forget_book), Trailing.Next { ui.page = Page(tr(Res.string.settings_forget_book)) { ForgetABook(client, server, ui) } }, stringResource(Res.string.settings_forget_book_note))
+            Option(stringResource(Res.string.settings_delete_profile), Trailing.Next { deleteProfile(model, client, ui) }, stringResource(Res.string.settings_delete_profile_note), danger = true)
         } else {
-            Option("Export or delete", Trailing.Value("On your phone"), "A shared TV can't take your data away or remove it.")
+            Option(stringResource(Res.string.settings_export_or_delete), Trailing.Value(stringResource(Res.string.settings_on_your_phone)), stringResource(Res.string.settings_export_or_delete_tv))
         }
     }
-    Group("Your server's AI") {
-        Option("What your server's AI read", Trailing.Next { ui.page = Page("What your server's AI read") { AiLog(model, client, !own) } })
+    Group(stringResource(Res.string.settings_server_ai)) {
+        Option(stringResource(Res.string.settings_ai_log), Trailing.Next { ui.page = Page(tr(Res.string.settings_ai_log)) { AiLog(model, client, !own) } })
     }
 }
 
@@ -2393,15 +3507,15 @@ private fun ForgetABook(client: WordPerchClient?, server: ServerSide, ui: Settin
     val search = rememberTextFieldState()
     val term = search.text.toString().trim()
     val list = books?.filter { it.title.contains(term, ignoreCase = true) || it.author.orEmpty().contains(term, ignoreCase = true) }
-    WpText("Forgetting a book removes your place, highlights, notes and questions. Kavita keeps its own progress.", 16f, wp.colors.text2)
-    WpField(search, "Find a started book", Modifier.fillMaxWidth())
-    Group("In progress") {
+    WpText(stringResource(Res.string.settings_forget_intro), 16f, wp.colors.text2)
+    WpField(search, stringResource(Res.string.settings_find_started_book), Modifier.fillMaxWidth())
+    Group(stringResource(Res.string.settings_in_progress)) {
         when {
-            list == null -> Option("Finding the books you've started…", Trailing.None)
-            list.isEmpty() -> Option(if (term.isEmpty()) "No books started yet" else "No matching books", Trailing.None)
+            list == null -> Option(stringResource(Res.string.settings_finding_started), Trailing.None)
+            list.isEmpty() -> Option(if (term.isEmpty()) stringResource(Res.string.settings_no_started_books) else stringResource(Res.string.settings_no_matching_books), Trailing.None)
             else -> list.forEach { book ->
                 Option(book.title, Trailing.Next {
-                    ui.confirm = Confirm("Forget ${book.title}?", "This clears your place, highlights, notes, questions and private summaries. It stops scheduled work for this book. The book stays in your library.", "Forget") {
+                    ui.confirm = Confirm(tr(Res.string.settings_forget_title, book.title), tr(Res.string.settings_forget_body), tr(Res.string.settings_forget)) {
                         client?.forgetBook(book.id)
                         books = books?.filterNot { it.id == book.id }
                         server.refresh()
@@ -2417,10 +3531,10 @@ private fun AiLog(model: AppModel, client: WordPerchClient?, display: Boolean) {
     var entries by remember { mutableStateOf<List<AiReadEntry>?>(null) }
     LaunchedEffect(client) { entries = runCatching { client?.aiLog(display)?.entries }.getOrNull() ?: emptyList() }
     val list = entries
-    Group(null, "Your server's AI runs on your server. Nothing it reads leaves it.") {
+    Group(null, stringResource(Res.string.settings_ai_log_note)) {
         when {
-            list == null -> Option("Reading the log…", Trailing.None)
-            list.isEmpty() -> Option("Nothing yet", Trailing.None, "When you Ask about a book or your admin builds an X-Ray guide, it shows here.")
+            list == null -> Option(stringResource(Res.string.settings_reading_log), Trailing.None)
+            list.isEmpty() -> Option(stringResource(Res.string.settings_nothing_yet), Trailing.None, stringResource(Res.string.settings_ai_log_empty))
             else -> list.take(100).forEach { e ->
                 val name = e.feature.replace('_', ' ').replaceFirstChar { it.uppercase() }
                 val book = e.bookId
@@ -2433,37 +3547,37 @@ private fun AiLog(model: AppModel, client: WordPerchClient?, display: Boolean) {
 
 @Composable
 private fun FeatureGuide() {
-    Group("Reading and study") {
-        for ((title, body) in featureNotes) Option(title, Trailing.None, body)
+    Group(stringResource(Res.string.settings_reading_study)) {
+        for ((title, body) in featureNotes) Option(stringResource(title), Trailing.None, stringResource(body))
     }
 }
 
 private val featureNotes = listOf(
-    "Ask" to "Ask about a book by voice or text. Answers stop at your chapter.",
-    "Define and translate" to "Hold a word to see what it means, translate it, or find it elsewhere in the book.",
-    "X-Ray" to "People and places on this page, in this chapter or the book so far, each with their own page. Never past where you are.",
-    "Search in book" to "On your phone, tablet and the web: find any words in the book you're reading, and go straight there.",
-    "Did you mean" to "Search offers the nearest spelling when nothing matches.",
-    "Reading lists" to "Your Kavita reading lists, on every device. Add a book from its More menu.",
-    "Up next and Finished" to "Queue what you'll read next and put it in order, and mark a book finished with a rating only you see.",
-    "Keep on this device" to "In a book's Details, keep it on your phone, tablet or browser and read it without your server.",
-    "Alerts on each device" to "Choose which devices alert you to new books, X-Ray guides and replies, with quiet hours.",
-    "Before you begin" to "How long a book takes at your pace, before you start it.",
-    "Listen" to "Hear any book in this device's voice, word by word, from your place.",
-    "Notebook" to "Every highlight and note, by book, on every device.",
-    "Your TV" to "Pair a TV to read, listen and ask from the couch.",
-    "Your data" to "See what your server keeps, export it, or clear it.",
-    "Reading on your own server" to "Your Kavita library in the browser and on a paired TV, with your place kept on your server.",
-    "Focus" to "Read a word or a few at a time at the pace you set.",
+    Res.string.settings_ask to Res.string.settings_feature_ask,
+    Res.string.settings_feature_define to Res.string.settings_feature_define_note,
+    Res.string.settings_xray to Res.string.settings_feature_xray,
+    Res.string.settings_search_in_book to Res.string.settings_feature_search,
+    Res.string.settings_feature_did_you_mean to Res.string.settings_feature_did_you_mean_note,
+    Res.string.settings_feature_lists to Res.string.settings_feature_lists_note,
+    Res.string.settings_feature_up_next to Res.string.settings_feature_up_next_note,
+    Res.string.settings_feature_keep to Res.string.settings_feature_keep_note,
+    Res.string.settings_feature_alerts to Res.string.settings_feature_alerts_note,
+    Res.string.settings_feature_before to Res.string.settings_feature_before_note,
+    Res.string.settings_listen to Res.string.settings_feature_listen,
+    Res.string.settings_feature_notebook to Res.string.settings_feature_notebook_note,
+    Res.string.settings_feature_tv to Res.string.settings_feature_tv_note,
+    Res.string.settings_feature_data to Res.string.settings_feature_data_note,
+    Res.string.settings_feature_own_server to Res.string.settings_feature_own_server_note,
+    Res.string.settings_focus to Res.string.settings_feature_focus,
 )
 
 /** The first things to know, in order. */
 @Composable
 private fun NewFeatures(model: AppModel) {
-    Group("Things to try") {
-        if (model.canAsk) Option("Ask about your book", Trailing.Next { model.voice() }, "Answers stay within your chapter.")
-        Option("Study a passage", Trailing.Next { model.tab("notebook") }, "Review saved passages and make flashcards from explanations.")
-        Option("Pick up a book", Trailing.Next { model.tab("library") }, "Change between Page, Focus and Listen without losing your place.")
+    Group(stringResource(Res.string.settings_things_to_try)) {
+        if (model.canAsk) Option(stringResource(Res.string.settings_ask_about_book), Trailing.Next { model.voice() }, stringResource(Res.string.settings_things_ask_note))
+        Option(stringResource(Res.string.settings_study_passage), Trailing.Next { model.tab("notebook") }, stringResource(Res.string.settings_study_passage_note))
+        Option(stringResource(Res.string.settings_pick_up_book), Trailing.Next { model.tab("library") }, stringResource(Res.string.settings_pick_up_book_note))
     }
 }
 
@@ -2471,12 +3585,12 @@ private fun NewFeatures(model: AppModel) {
 private fun GettingStarted(model: AppModel) {
     Group(null) {
         for ((title, body) in listOf(
-            "1. Pick a book" to "Open Library to find any book on your server.",
-            "2. Read your way" to "Turn pages or scroll. Open Display to adjust the theme, size, typeface and spacing.",
-            "3. Keep what matters" to "Hold a passage to highlight it or add a note. Notebook gathers them by book.",
-            if (model.canAsk) "4. Ask, listen, look up" to "Ask about the book, hear it read aloud, or open X-Ray. None of it goes past your place."
-            else "4. Listen" to "Hear the book read aloud from your place.",
-            "5. Pick up anywhere" to "Your place follows you to your phone, tablet, TV and the web.",
+            stringResource(Res.string.settings_start_1) to stringResource(Res.string.settings_start_1_note),
+            stringResource(Res.string.settings_start_2) to stringResource(Res.string.settings_start_2_note),
+            stringResource(Res.string.settings_start_3) to stringResource(Res.string.settings_start_3_note),
+            if (model.canAsk) stringResource(Res.string.settings_start_4_ask) to stringResource(Res.string.settings_start_4_ask_note)
+            else stringResource(Res.string.settings_start_4) to stringResource(Res.string.settings_start_4_note),
+            stringResource(Res.string.settings_start_5) to stringResource(Res.string.settings_start_5_note),
         )) Option(title, when (title.first()) {
             '1' -> Trailing.Next { model.tab("library") }
             '2' -> model.lastBook?.let { (id, name) -> Trailing.Next { model.open(Route.Reader(id, name)) } } ?: Trailing.None
@@ -2488,30 +3602,30 @@ private fun GettingStarted(model: AppModel) {
 }
 
 private val touchHelp = listOf(
-    "Tap the page" to "Show or hide the reader's controls.",
-    "Hold a passage" to "Highlight it or write a note.",
-    "Drag the bar at the bottom" to "Jump through the book.",
-    "Swipe down on a panel" to "Close Display, Contents or a menu. Scroll to the top first.",
-    "Tap Display" to "Change the theme, size, typeface and spacing.",
+    Res.string.settings_help_tap_page to Res.string.settings_help_tap_page_note,
+    Res.string.settings_help_hold_passage to Res.string.settings_help_hold_passage_note,
+    Res.string.settings_help_drag_bar to Res.string.settings_help_drag_bar_note,
+    Res.string.settings_help_swipe_down to Res.string.settings_help_swipe_down_note,
+    Res.string.settings_help_tap_display to Res.string.settings_help_tap_display_note,
 )
 private val keyHelp = listOf(
-    "Ctrl+F or Cmd+F" to "Search in the book you're reading.",
-    "Escape" to "Close what's open, then go back a screen.",
-    "Space, Page Down" to "Move down the page; Shift+Space or Page Up moves back.",
-    "Tab" to "Move between controls; Enter chooses.",
-    "Hold a paragraph" to "Highlight it or write a note. Drag across words to select and copy them.",
+    Res.string.settings_help_find_key to Res.string.settings_help_find_key_note,
+    Res.string.settings_help_escape to Res.string.settings_help_close,
+    Res.string.settings_help_space to Res.string.settings_help_space_note,
+    Res.string.settings_help_tab to Res.string.settings_help_tab_note,
+    Res.string.settings_help_hold_paragraph to Res.string.settings_help_hold_paragraph_note,
 )
 private val remoteHelp = listOf(
-    "Select" to "Choose, or show the reader's controls.",
-    "Left and right" to "Turn the page.",
-    "Back or Menu" to "Close what's open, then go back a screen.",
-    "Play/Pause" to "In Focus, pause or carry on.",
+    Res.string.settings_help_select to Res.string.settings_help_select_note,
+    Res.string.settings_help_left_right to Res.string.settings_help_left_right_note,
+    Res.string.settings_help_back_menu to Res.string.settings_help_close,
+    Res.string.settings_help_play_pause to Res.string.settings_help_play_pause_note,
 )
 
 /** A short list of how to do things on this device. */
 @Composable
-private fun HowTo(items: List<Pair<String, String>>) {
-    Group(null) { for ((title, body) in items) Option(title, Trailing.None, body) }
+private fun HowTo(items: List<Pair<StringResource, StringResource>>) {
+    Group(null) { for ((title, body) in items) Option(stringResource(title), Trailing.None, stringResource(body)) }
 }
 
 @Composable
@@ -2520,9 +3634,9 @@ private fun Preview(look: ReaderLook, scale: Float) {
     val tv = wp.isTv
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(if (tv) 24.dp else 18.dp)).background(Color.White.copy(alpha = 0.06f))
         .padding(horizontal = if (tv) 28.dp else 18.dp, vertical = if (tv) 24.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        WpText("Preview", if (tv) 20f else 12f, c.text3, weight = FontWeight.SemiBold)
+        WpText(stringResource(Res.string.settings_preview), if (tv) 20f else 12f, c.text3, weight = FontWeight.SemiBold)
         val setting = look.setting()
-        WpText("The harbour lamps came on one by one, and the boats rocked at their ropes.", (if (tv) 30f else 19f) * scale, c.reading,
+        WpText(stringResource(Res.string.settings_preview_text), (if (tv) 30f else 19f) * scale, c.reading,
             book = look.serif, lineHeight = 1.4f * setting.lineFactor, family = look.ownFont?.let { ReaderTypefaces.family(it) },
             letterSpacing = setting.letterEm * (if (tv) 30f else 19f) * scale, wordSpacing = setting.wordEm * (if (tv) 30f else 19f) * scale,
             indent = setting.indentEm)
@@ -2602,7 +3716,7 @@ private fun Option(label: String, trailing: Trailing, description: String? = nul
                     trailing.value?.let { WpText(it, if (tv) 24f else 15f, dim, maxLines = 1) }
                     WpIconView(WpIcons.chevronRight, if (tv) 22f else 16f, if (lit) dim else c.text4)
                 }
-                is Trailing.Toggle -> if (tv) WpText(if (trailing.on) "On" else "Off", 24f, dim) else WpSwitch(trailing.on)
+                is Trailing.Toggle -> if (tv) WpText(if (trailing.on) stringResource(Res.string.common_on) else stringResource(Res.string.common_off), 24f, dim) else WpSwitch(trailing.on)
                 Trailing.None -> Unit
             }
         }
@@ -2675,11 +3789,11 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
                     }, { ui.aiReload++; linked = request.connection.method == "api_key" })
             }
         }
-        if (ui.planInfo) WpSheet("ChatGPT connected", sheet) {
-            WpText(if (ui.planSample) "The sample uses your ChatGPT plan or credits only after you choose Allow once in WordPerch Personal. You can manage usage in ChatGPT settings."
-                else "Eligible requests use your ChatGPT plan or credits. You can manage usage in ChatGPT settings. This preview only connects your account.",
+        if (ui.planInfo) WpSheet(stringResource(Res.string.settings_chatgpt_connected), sheet) {
+            WpText(if (ui.planSample) stringResource(Res.string.settings_chatgpt_sample_note)
+                else stringResource(Res.string.settings_chatgpt_connected_note),
                 15f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.45f)
-            WpButton("Got it", close, Modifier.fillMaxWidth())
+            WpButton(stringResource(Res.string.settings_got_it), close, Modifier.fillMaxWidth())
         }
         ui.pick?.let { pick ->
             WpSheet(pick.title, sheet) {
@@ -2700,7 +3814,7 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
                         }
                     }
                 }
-                if (!tv) WpButton("Cancel", { ui.pick = null }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
+                if (!tv) WpButton(stringResource(Res.string.common_cancel), { ui.pick = null }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
             }
         }
         ui.confirm?.let { q ->
@@ -2712,8 +3826,8 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
                     error?.let { WpText(it, if (tv) 22f else 14f, c.error, Modifier.fillMaxWidth()) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton("Cancel", { ui.confirm = null }, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
-                    WpButton(if (busy) "Working…" else q.action, {
+                    WpButton(stringResource(Res.string.common_cancel), { ui.confirm = null }, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
+                    WpButton(if (busy) stringResource(Res.string.settings_working) else q.action, {
                         busy = true
                         scope.launch {
                             runCatching { q.run() }.onSuccess { ui.confirm = null }.onFailure { error = failure(it).message }
@@ -2734,14 +3848,14 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
                 Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     WpText(slot.purpose(), if (tv) 24f else 15f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.45f)
-                    WpField(text, if (slot.provider == "kavita") "Kavita Auth Key" else "API key", Modifier.fillMaxWidth(), icon = null,
+                    WpField(text, if (slot.provider == "kavita") stringResource(Res.string.settings_kavita_auth_key) else stringResource(Res.string.settings_api_key), Modifier.fillMaxWidth(), icon = null,
                         secret = true, autoFocus = true)
-                    WpText("Your server keeps it encrypted. WordPerch won't show it again.", if (tv) 20f else 13f, c.text3, Modifier.fillMaxWidth())
+                    WpText(stringResource(Res.string.settings_secret_note), if (tv) 20f else 13f, c.text3, Modifier.fillMaxWidth())
                     error?.let { WpText(it, if (tv) 22f else 14f, c.error, Modifier.fillMaxWidth()) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton("Cancel", { done() }, Modifier.weight(1f), kind = ButtonKind.SECONDARY, enabled = !busy)
-                    WpButton(if (busy) "Checking…" else "Save", {
+                    WpButton(stringResource(Res.string.common_cancel), { done() }, Modifier.weight(1f), kind = ButtonKind.SECONDARY, enabled = !busy)
+                    WpButton(if (busy) stringResource(Res.string.settings_checking) else stringResource(Res.string.common_save), {
                         busy = true
                         scope.launch {
                             runCatching { client?.linkCredential(slot.kind, slot.provider, text.text.toString().trim()) }
@@ -2750,12 +3864,12 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
                                     // A new key sends nothing until the reader allows it, once (#17).
                                     val ask = client != null &&
                                         needsKeyApproval(client, slot.provider, (model.session as? Session.Reader)?.profile?.id)
-                                    if (ask) ui.consentFor = slot.provider else ui.note = "Saved. WordPerch won't show it again."
+                                    if (ask) ui.consentFor = slot.provider else ui.note = tr(Res.string.settings_secret_saved)
                                 }
                                 .onFailure { e ->
                                     error = when ((e as? ApiException)?.code) {
-                                        "invalid_credential" -> "That wasn't accepted. Check it and try again."
-                                        "upstream_identity_changed" -> "That key belongs to another Kavita account. Use the one for the account you signed in with."
+                                        "invalid_credential" -> tr(Res.string.settings_secret_invalid)
+                                        "upstream_identity_changed" -> tr(Res.string.settings_secret_other_account)
                                         else -> failure(e).message
                                     }
                                 }
@@ -2770,30 +3884,30 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
             var busy by remember(library) { mutableStateOf(false) }
             var error by remember(library) { mutableStateOf<String?>(null) }
             fun done() { text.edit { replace(0, length, "") }; ui.libraryLink = null }
-            WpSheet("Link ${library.name}", sheet, onDismiss = { if (!busy) done() }, editing = shortTyping()) {
+            WpSheet(stringResource(Res.string.settings_link_library, library.name), sheet, onDismiss = { if (!busy) done() }, editing = shortTyping()) {
                 Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    WpText("Your account on ${library.name} decides which of its books you see. Only you see them.",
+                    WpText(stringResource(Res.string.settings_link_library_intro, library.name),
                         if (tv) 24f else 15f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.45f)
                     WpField(text, library.credential, Modifier.fillMaxWidth(), icon = null, secret = true, autoFocus = true)
-                    WpText("Your server keeps it encrypted. WordPerch won't show it again.", if (tv) 20f else 13f, c.text3, Modifier.fillMaxWidth())
+                    WpText(stringResource(Res.string.settings_secret_note), if (tv) 20f else 13f, c.text3, Modifier.fillMaxWidth())
                     error?.let { WpText(it, if (tv) 22f else 14f, c.error, Modifier.fillMaxWidth()) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton("Cancel", { done() }, Modifier.weight(1f), kind = ButtonKind.SECONDARY, enabled = !busy)
-                    WpButton(if (busy) "Checking…" else "Link", {
+                    WpButton(stringResource(Res.string.common_cancel), { done() }, Modifier.weight(1f), kind = ButtonKind.SECONDARY, enabled = !busy)
+                    WpButton(stringResource(if (busy) Res.string.settings_checking else Res.string.settings_link), {
                         busy = true
                         scope.launch {
                             runCatching { client?.linkLibraryAccount(library.id, text.text.toString().trim()) }
                                 .onSuccess {
                                     done(); ui.page = null; ui.libraries++
-                                    ui.note = "Linked. Books from ${library.name} will appear in your library shortly."
+                                    ui.note = tr(Res.string.settings_library_linked_done, library.name)
                                 }
                                 .onFailure { e ->
                                     error = when ((e as? ApiException)?.code) {
-                                        "invalid_credential" -> "${library.name} didn't accept that. Check it and try again."
-                                        "library_unreachable" -> "${library.name} didn't answer. Try again later."
-                                        "library_not_found" -> "Your server's owner no longer lets readers link ${library.name}."
+                                        "invalid_credential" -> tr(Res.string.settings_library_rejected, library.name)
+                                        "library_unreachable" -> tr(Res.string.settings_library_no_answer, library.name)
+                                        "library_not_found" -> tr(Res.string.settings_library_not_allowed, library.name)
                                         else -> failure(e).message
                                     }
                                 }
@@ -2809,30 +3923,30 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
             var error by remember { mutableStateOf<String?>(null) }
             // A written message is never lost to a stray tap or swipe.
             val draft = rememberDraftGuard(text.text.isNotBlank())
-            WpSheet("Tell your server's admin", sheet, editing = shortTyping() && !draft.asking) {
-                DraftPrompt(draft, "Discard your message?", "Keep writing") { ui.feedback = null }
+            WpSheet(stringResource(Res.string.settings_tell_admin), sheet, editing = shortTyping() && !draft.asking) {
+                DraftPrompt(draft, stringResource(Res.string.settings_discard_message), stringResource(Res.string.settings_keep_writing)) { ui.feedback = null }
                 Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (!shortTyping()) WpSegmented(listOf("An idea", "A problem"), if (kind == "problem") 1 else 0, { ui.feedback = if (it == 1) "problem" else "idea" }, Modifier.fillMaxWidth())
-                    WpField(text, if (kind == "problem") "What happened?" else "What would make WordPerch better?", Modifier.fillMaxWidth(), icon = null, lines = 5)
+                    if (!shortTyping()) WpSegmented(listOf(stringResource(Res.string.settings_feedback_idea), stringResource(Res.string.settings_feedback_problem)), if (kind == "problem") 1 else 0, { ui.feedback = if (it == 1) "problem" else "idea" }, Modifier.fillMaxWidth())
+                    WpField(text, if (kind == "problem") stringResource(Res.string.settings_feedback_problem_hint) else stringResource(Res.string.settings_feedback_idea_hint), Modifier.fillMaxWidth(), icon = null, lines = 5)
                     val i = rememberInteraction()
                     Row(Modifier.fillMaxWidth().wpTap(i, { share = !share }).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) {
-                            WpText("Include device details", if (tv) 24f else 16f, c.text1, weight = FontWeight.Medium)
-                            WpText("The app version and the kind of device. Never your books or notes.", if (tv) 20f else 13f, c.text3)
+                            WpText(stringResource(Res.string.settings_feedback_details), if (tv) 24f else 16f, c.text1, weight = FontWeight.Medium)
+                            WpText(stringResource(Res.string.settings_feedback_details_note), if (tv) 20f else 13f, c.text3)
                         }
                         WpSwitch(share)
                     }
                     error?.let { WpText(it, if (tv) 22f else 14f, c.error, Modifier.fillMaxWidth()) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton("Cancel", { ui.feedback = null }, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
-                    WpButton("Send", {
+                    WpButton(stringResource(Res.string.common_cancel), { ui.feedback = null }, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
+                    WpButton(stringResource(Res.string.settings_send), {
                         scope.launch {
-                            val details = if (share) "WordPerch $AppVersion, ${model.platform.device.name.lowercase()}, ${model.platform.deviceName}" else null
+                            val details = if (share) "WordPerch $AppVersion, ${model.platform.device.name.lowercase()}, ${model.platform.deviceName}" else null // i18n-ignore: diagnostics for the admin
                             runCatching { client?.sendFeedback(FeedbackInput(kind, text.text.toString().trim(), diagnostics = details), display) }
-                                .onSuccess { ui.feedback = null; ui.note = "Sent. Your server's admin will see it." }
+                                .onSuccess { ui.feedback = null; ui.note = tr(Res.string.settings_feedback_sent) }
                                 .onFailure { error = failure(it).message }
                         }
                     }, Modifier.weight(1f), enabled = text.text.isNotBlank())
@@ -2863,18 +3977,18 @@ private fun PhoneSettings(categories: List<Category>, chosen: Int?, choose: (Int
             val page = ui.page
             when {
                 page != null -> BackLink(page.parent?.title ?: open.name) { ui.page = page.parent }
-                explanation != null -> BackLink("Back to explanation", explanation)
-                else -> BackLink("Settings") { choose(null) }
+                explanation != null -> BackLink(stringResource(Res.string.settings_back_to_explanation), explanation)
+                else -> BackLink(stringResource(Res.string.settings_title)) { choose(null) }
             }
             WpText(page?.title ?: open.heading, 34f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Bold, letterSpacing = -0.5f, lineHeight = 1.15f)
             if (page != null) page.content(this) else open.content(this)
             return@Column
         }
         Column {
-            BackLink("Home", home)
-            WpText("Settings", 34f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Bold, letterSpacing = -0.5f)
+            BackLink(stringResource(Res.string.settings_home), home)
+            WpText(stringResource(Res.string.settings_title), 34f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Bold, letterSpacing = -0.5f)
         }
-        val account = categories.indexOfFirst { it.name == "Account" }
+        val account = categories.indexOfFirst { it.id == "Account" }
         if (name.isNotBlank()) {
             val i = rememberInteraction()
             Row(
@@ -2885,16 +3999,16 @@ private fun PhoneSettings(categories: List<Category>, chosen: Int?, choose: (Int
                 Initials(name, 52f, 20f)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     WpText(name.substringBefore(" "), 22f, c.text1, weight = FontWeight.Medium, book = true)
-                    WpText("Account, sign out, delete profile", 13f, c.text3)
+                    WpText(stringResource(Res.string.settings_account_summary), 13f, c.text3)
                 }
                 WpIconView(WpIcons.chevronRight, 18f, c.text4)
             }
         }
-        val yours = categories.indexOfFirst { it.name == YOUR_READING }
+        val yours = categories.indexOfFirst { it.id == YOUR_READING }
         if (yours >= 0) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.06f))) {
             CategoryRow(categories[yours], last = true) { choose(yours) }
         }
-        val rest = categories.withIndex().filter { it.value.name != "Account" && it.value.name != YOUR_READING }
+        val rest = categories.withIndex().filter { it.value.id != "Account" && it.value.id != YOUR_READING }
         listOf(rest.take(4), rest.drop(4)).filter { it.isNotEmpty() }.forEach { group ->
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.06f))) {
                 group.forEachIndexed { n, (index, category) ->
@@ -2948,11 +4062,11 @@ private fun Initials(name: String, size: Float, text: Float) {
 
 /* Tablet: a sidebar of categories beside the chosen one's options. */
 
-private const val YOUR_READING = "Your reading"
+private const val YOUR_READING = "Your reading" // i18n-ignore: the section's id
 
 /** The sidebar's order: Your reading first, under the reader's name, then the rest as listed. */
 private fun sidebarOrder(categories: List<Category>): List<IndexedValue<Category>> =
-    categories.withIndex().sortedBy { if (it.value.name == YOUR_READING) -1 else it.index }
+    categories.withIndex().sortedBy { if (it.value.id == YOUR_READING) -1 else it.index }
 
 @Composable
 private fun TabletSettings(categories: List<Category>, chosen: Int, choose: (Int) -> Unit, name: String,
@@ -2966,7 +4080,7 @@ private fun TabletSettings(categories: List<Category>, chosen: Int, choose: (Int
                     Initials(name, 44f, 17f)
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         WpText(name.substringBefore(' '), 17f, c.text1, weight = FontWeight.SemiBold)
-                        WpText("Your Kavita account", 12f, c.text3)
+                        WpText(stringResource(Res.string.settings_your_kavita_account), 12f, c.text3)
                     }
                 }
             }
@@ -2990,7 +4104,7 @@ private fun TabletSettings(categories: List<Category>, chosen: Int, choose: (Int
             val open = categories[chosen.coerceIn(categories.indices)]
             val page = ui.page
             if (page != null) BackLink(page.parent?.title ?: open.name) { ui.page = page.parent }
-            else if (explanation != null) BackLink("Back to explanation", explanation)
+            else if (explanation != null) BackLink(stringResource(Res.string.settings_back_to_explanation), explanation)
             WpText(page?.title ?: open.heading, 30f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
             if (page != null) page.content(this) else open.content(this)
         }
@@ -3006,7 +4120,7 @@ private fun TvSettings(categories: List<Category>, chosen: Int, choose: (Int) ->
     val start = ui.tvSection
     LaunchedEffect(Unit) { runCatching { kotlinx.coroutines.delay(60); start.requestFocus() } }
     Box(Modifier.fillMaxSize()) {
-        WpText("Settings", 56f, c.text1, Modifier.padding(start = 90.dp, top = 70.dp).semantics { heading() }, weight = FontWeight.Bold, letterSpacing = -1f)
+        WpText(stringResource(Res.string.settings_title), 56f, c.text1, Modifier.padding(start = 90.dp, top = 70.dp).semantics { heading() }, weight = FontWeight.Bold, letterSpacing = -1f)
         Column(Modifier.padding(start = 90.dp, top = 170.dp).width(560.dp).height(800.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(2.dp)) {
             sidebarOrder(categories).forEach { (n, category) ->
@@ -3027,7 +4141,7 @@ private fun TvSettings(categories: List<Category>, chosen: Int, choose: (Int) ->
                 }
             }
         }
-        WpText("WordPerch $AppVersion, connected to $serverName", 24f, c.text3, Modifier.padding(start = 90.dp, top = 1000.dp))
+        WpText(stringResource(Res.string.settings_tv_version, AppVersion, serverName), 24f, c.text3, Modifier.padding(start = 90.dp, top = 1000.dp))
         Box(Modifier.padding(start = 720.dp, top = 170.dp).width(1.dp).height(830.dp).background(Color.White.copy(alpha = 0.08f)))
         Column(Modifier.padding(start = 790.dp, top = 170.dp).width(1040.dp).fillMaxHeight()
             .verticalScroll(key(chosen, ui.page?.title) { rememberScrollState() }).padding(bottom = 60.dp),
@@ -3058,29 +4172,29 @@ private fun ReadingApps(model: AppModel, ui: SettingsUi) {
         try { apps = client.readingApps().passwords } catch (e: Throwable) { message = failure(e).message }
     }
     LaunchedEffect(client) { reload() }
-    fun copy(what: String, text: String) {
+    fun copy(copied: StringResource, select: StringResource, text: String) {
         ui.note = when (model.platform.share(text)) {
-            wordperch.ui.screens.Shared.COPIED -> "$what copied."
+            wordperch.ui.screens.Shared.COPIED -> tr(copied)
             wordperch.ui.screens.Shared.SHARED -> null
-            wordperch.ui.screens.Shared.NONE -> "Select the $what to copy it."
+            wordperch.ui.screens.Shared.NONE -> tr(select)
         }
     }
     val catalog = client.opdsCatalog
-    Group("Catalog address", "Add this as an OPDS catalog in your reading app, then sign in with a username and password made below.") {
-        Option("OPDS catalog", Trailing.Action("Copy", ButtonKind.SECONDARY) { copy("address", catalog) }, catalog)
+    Group(stringResource(Res.string.settings_catalog_address), stringResource(Res.string.settings_catalog_address_note)) {
+        Option(stringResource(Res.string.settings_opds_catalog), Trailing.Action(stringResource(Res.string.settings_copy), ButtonKind.SECONDARY) { copy(Res.string.settings_copied_address, Res.string.settings_select_address, catalog) }, catalog)
     }
     made?.let { created ->
-        Group("Password for ${created.password.label}", "Shown this once. Enter it in your reading app now: WordPerch keeps only a fingerprint of it.") {
-            Option("Username", Trailing.Action("Copy", ButtonKind.SECONDARY) { copy("username", created.password.login) }, created.password.login)
-            Option("Password", Trailing.Action("Copy", ButtonKind.SECONDARY) { copy("password", created.secret) }, created.secret)
-            Option("I've entered it", Trailing.Action("Done", ButtonKind.DIMMED) { made = null })
+        Group(stringResource(Res.string.settings_password_for, created.password.label), stringResource(Res.string.settings_password_once)) {
+            Option(stringResource(Res.string.settings_username), Trailing.Action(stringResource(Res.string.settings_copy), ButtonKind.SECONDARY) { copy(Res.string.settings_copied_username, Res.string.settings_select_username, created.password.login) }, created.password.login)
+            Option(stringResource(Res.string.settings_password), Trailing.Action(stringResource(Res.string.settings_copy), ButtonKind.SECONDARY) { copy(Res.string.settings_copied_password, Res.string.settings_select_password, created.secret) }, created.secret)
+            Option(stringResource(Res.string.settings_entered_it), Trailing.Action(stringResource(Res.string.common_done), ButtonKind.DIMMED) { made = null })
         }
     }
-    Group("Add a reading app") {
+    Group(stringResource(Res.string.settings_add_reading_app)) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             fun add() {
                 // A name is only for telling apps apart later; without one the password is still made.
-                val name = label.text.toString().trim().ifEmpty { "Reading app" }.take(60)
+                val name = label.text.toString().trim().ifEmpty { tr(Res.string.settings_reading_app_default) }.take(60)
                 scope.launch {
                     message = try {
                         made = client.createReadingApp(name)
@@ -3088,33 +4202,34 @@ private fun ReadingApps(model: AppModel, ui: SettingsUi) {
                         reload()
                         null
                     } catch (e: ApiException) {
-                        if (e.code == "reading_app_limit") "You have 20 reading apps. Revoke one you no longer use first." else failure(e).message
+                        if (e.code == "reading_app_limit") tr(Res.string.settings_reading_app_limit) else failure(e).message
                     } catch (e: Throwable) {
                         failure(e).message
                     }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                WpField(label, "Name, such as Kitchen tablet", Modifier.weight(1f), icon = null, onDone = { add() })
-                WpButton("Make password", { add() }, kind = ButtonKind.SECONDARY)
+                WpField(label, stringResource(Res.string.settings_reading_app_name_hint), Modifier.weight(1f), icon = null, onDone = { add() })
+                WpButton(stringResource(Res.string.settings_make_password), { add() }, kind = ButtonKind.SECONDARY)
             }
             message?.let { WpText(it, 13f, wp.colors.text3, lineHeight = 18f / 13f) }
         }
     }
     val list = apps
-    Group("Your reading apps", "Revoking a password stops that app at its next request. Its downloads stay listed here.") {
+    Group(stringResource(Res.string.settings_your_reading_apps), stringResource(Res.string.settings_your_reading_apps_note)) {
         when {
-            list == null -> Option("Loading", Trailing.None)
-            list.isEmpty() -> Option("None yet", Trailing.None, "Each app you add appears here with what it downloaded.")
+            list == null -> Option(stringResource(Res.string.settings_loading_plain), Trailing.None)
+            list.isEmpty() -> Option(stringResource(Res.string.settings_none_yet), Trailing.None, stringResource(Res.string.settings_reading_apps_empty))
             else -> for (app in list) {
                 val now = readingAppNow()
-                val used = app.lastUsedAt?.let { "Last used ${readingAppAgo(it, now).lowercase()}" } ?: "Not used yet"
-                val books = when (app.downloads) { 0 -> "no downloads"; 1 -> "1 download"; else -> "${app.downloads} downloads" }
-                val latest = app.recent.firstOrNull()?.let { ", latest: ${it.title}" }.orEmpty()
-                val about = "${app.login} · $used · $books$latest"
-                if (app.revokedAt != null) Option(app.label, Trailing.Value("Revoked"), about)
-                else Option(app.label, Trailing.Action("Revoke", ButtonKind.DIMMED) {
-                    ui.confirm = Confirm("Revoke ${app.label}?", "That app can't browse or download your books after this. You can make a new password any time.", "Revoke") {
+                val used = app.lastUsedAt?.let { stringResource(Res.string.settings_last_used, readingAppAgo(it, now).lowercase()) } ?: stringResource(Res.string.settings_not_used_yet)
+                val books = if (app.downloads == 0) stringResource(Res.string.settings_no_downloads)
+                    else pluralStringResource(Res.plurals.settings_downloads_count, app.downloads, count(app.downloads))
+                val shown = app.recent.firstOrNull()?.let { stringResource(Res.string.settings_downloads_latest, books, it.title) } ?: books
+                val about = "${app.login} · $used · $shown"
+                if (app.revokedAt != null) Option(app.label, Trailing.Value(stringResource(Res.string.settings_revoked_app)), about)
+                else Option(app.label, Trailing.Action(stringResource(Res.string.settings_revoke), ButtonKind.DIMMED) {
+                    ui.confirm = Confirm(tr(Res.string.settings_revoke_title, app.label), tr(Res.string.settings_revoke_app_body), tr(Res.string.settings_revoke)) {
                         client.revokeReadingApp(app.id)
                         reload()
                     }
@@ -3138,14 +4253,14 @@ private fun ReaderPlugins(model: AppModel, ui: SettingsUi) {
         try { plugins = client.readerPlugins().plugins } catch (e: Throwable) { problem = failure(e).message }
     }
     val list = plugins
-    Group("Plugins your server allows", "A plugin runs for you only while it's on. Turning one off stops it at once; what it stored stays on your server.") {
+    Group(stringResource(Res.string.settings_plugins_allowed), stringResource(Res.string.settings_plugins_allowed_note)) {
         when {
-            list == null -> Option(problem ?: "Loading", Trailing.None)
-            list.isEmpty() -> Option("None yet", Trailing.None, "When your server's owner allows a plugin, it appears here for you to turn on.")
+            list == null -> Option(problem ?: stringResource(Res.string.settings_loading_plain), Trailing.None)
+            list.isEmpty() -> Option(stringResource(Res.string.settings_none_yet), Trailing.None, stringResource(Res.string.settings_plugins_empty))
             else -> for (plugin in list) {
                 val may = plugin.permissions.map(::pluginAccess)
-                val about = listOfNotNull(plugin.description.takeIf { it.isNotBlank() }, "From ${plugin.publisher}.",
-                    may.takeIf { it.isNotEmpty() }?.joinToString("; ", "It may: ", "."))
+                val about = listOfNotNull(plugin.description.takeIf { it.isNotBlank() }, stringResource(Res.string.settings_plugin_from, plugin.publisher),
+                    may.takeIf { it.isNotEmpty() }?.let { stringResource(Res.string.settings_plugin_may, it.joinToString("; ")) })
                 Option(plugin.name, Trailing.Toggle(plugin.on) { on ->
                     scope.launch {
                         try {
@@ -3163,10 +4278,10 @@ private fun ReaderPlugins(model: AppModel, ui: SettingsUi) {
 
 /** What a plugin's permission lets it do, in a reader's words. */
 private fun pluginAccess(permission: String): String = when {
-    permission == "library:read" -> "read book titles and details in the library"
-    permission == "storage" -> "keep its own data on your server"
-    permission == "text:read" -> "read passages, only as far as you've read"
-    permission.startsWith("network:") -> "send requests to ${permission.removePrefix("network:")}"
+    permission == "library:read" -> tr(Res.string.settings_plugin_library_read)
+    permission == "storage" -> tr(Res.string.settings_plugin_storage)
+    permission == "text:read" -> tr(Res.string.settings_plugin_text_read)
+    permission.startsWith("network:") -> tr(Res.string.settings_plugin_network, permission.removePrefix("network:"))
     else -> permission
 }
 
@@ -3188,28 +4303,28 @@ private fun AgentTokens(model: AppModel, ui: SettingsUi) {
         try { tokens = client.agentTokens().tokens } catch (e: Throwable) { message = failure(e).message }
     }
     LaunchedEffect(client) { reload() }
-    fun copy(what: String, text: String) {
+    fun copy(copied: StringResource, select: StringResource, text: String) {
         ui.note = when (model.platform.share(text)) {
-            wordperch.ui.screens.Shared.COPIED -> "$what copied."
+            wordperch.ui.screens.Shared.COPIED -> tr(copied)
             wordperch.ui.screens.Shared.SHARED -> null
-            wordperch.ui.screens.Shared.NONE -> "Select the $what to copy it."
+            wordperch.ui.screens.Shared.NONE -> tr(select)
         }
     }
     val endpoint = client.mcpEndpoint
-    Group("Server address", "Add this as a remote MCP server in your AI app, and send the token made below as a Bearer token.") {
-        Option("MCP address", Trailing.Action("Copy", ButtonKind.SECONDARY) { copy("address", endpoint) }, endpoint)
+    Group(stringResource(Res.string.settings_server_address), stringResource(Res.string.settings_server_address_note)) {
+        Option(stringResource(Res.string.settings_mcp_address), Trailing.Action(stringResource(Res.string.settings_copy), ButtonKind.SECONDARY) { copy(Res.string.settings_copied_address, Res.string.settings_select_address, endpoint) }, endpoint)
     }
     made?.let { created ->
-        Group("Token for ${created.token.label}", "Shown this once. Add it to your AI app now: WordPerch keeps only a fingerprint of it.") {
-            Option("Token", Trailing.Action("Copy", ButtonKind.SECONDARY) { copy("token", created.secret) }, created.secret)
-            Option("I've added it", Trailing.Action("Done", ButtonKind.DIMMED) { made = null })
+        Group(stringResource(Res.string.settings_token_for, created.token.label), stringResource(Res.string.settings_token_once)) {
+            Option(stringResource(Res.string.settings_token), Trailing.Action(stringResource(Res.string.settings_copy), ButtonKind.SECONDARY) { copy(Res.string.settings_copied_token, Res.string.settings_select_token, created.secret) }, created.secret)
+            Option(stringResource(Res.string.settings_added_it), Trailing.Action(stringResource(Res.string.common_done), ButtonKind.DIMMED) { made = null })
         }
     }
-    Group("Add an agent") {
+    Group(stringResource(Res.string.settings_add_agent)) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             fun add() {
                 // A name is only for telling agents apart later; without one the token is still made.
-                val name = label.text.toString().trim().ifEmpty { "AI agent" }.take(60)
+                val name = label.text.toString().trim().ifEmpty { tr(Res.string.settings_agent_default) }.take(60)
                 scope.launch {
                     message = try {
                         made = client.createAgentToken(name, allowNew)
@@ -3218,31 +4333,31 @@ private fun AgentTokens(model: AppModel, ui: SettingsUi) {
                         reload()
                         null
                     } catch (e: ApiException) {
-                        if (e.code == "agent_token_limit") "You have 10 agent tokens. Revoke one you no longer use first." else failure(e).message
+                        if (e.code == "agent_token_limit") tr(Res.string.settings_agent_limit) else failure(e).message
                     } catch (e: Throwable) {
                         failure(e).message
                     }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                WpField(label, "Name, such as Desk assistant", Modifier.weight(1f), icon = null, onDone = { add() })
-                WpButton("Make token", { add() }, kind = ButtonKind.SECONDARY)
+                WpField(label, stringResource(Res.string.settings_agent_name_hint), Modifier.weight(1f), icon = null, onDone = { add() })
+                WpButton(stringResource(Res.string.settings_make_token), { add() }, kind = ButtonKind.SECONDARY)
             }
             message?.let { WpText(it, 13f, wp.colors.text3, lineHeight = 18f / 13f) }
         }
-        Option("Allow changes", Trailing.Toggle(allowNew) { allowNew = it }, "Lets the new agent add notes and bookmarks. Off, it can only read.")
+        Option(stringResource(Res.string.settings_allow_changes), Trailing.Toggle(allowNew) { allowNew = it }, stringResource(Res.string.settings_allow_changes_new))
     }
     val list = tokens
     when {
-        list == null -> Group("Your agents") { Option("Loading", Trailing.None) }
-        list.isEmpty() -> Group("Your agents") { Option("None yet", Trailing.None, "Each agent you add appears here with what it quoted and changed.") }
+        list == null -> Group(stringResource(Res.string.settings_your_agents_list)) { Option(stringResource(Res.string.settings_loading_plain), Trailing.None) }
+        list.isEmpty() -> Group(stringResource(Res.string.settings_your_agents_list)) { Option(stringResource(Res.string.settings_none_yet), Trailing.None, stringResource(Res.string.settings_agents_empty)) }
         else -> {
             val now = readingAppNow()
             for (token in list.filter { it.revokedAt == null }) {
-                val used = token.lastUsedAt?.let { "last used ${readingAppAgo(it, now).lowercase()}" } ?: "not used yet"
-                val changes = when (token.changes) { 0 -> "no changes"; 1 -> "1 change"; else -> "${token.changes} changes" }
-                Group(token.label, "Token ending ${token.hint} · $used · $changes") {
-                    Option("Allow changes", Trailing.Toggle(token.allowChanges) { allow ->
+                val used = token.lastUsedAt?.let { stringResource(Res.string.settings_last_used_lower, readingAppAgo(it, now).lowercase()) } ?: stringResource(Res.string.settings_not_used_yet_lower)
+                val changes = if (token.changes == 0) stringResource(Res.string.settings_no_changes) else pluralStringResource(Res.plurals.settings_changes_count, token.changes, count(token.changes))
+                Group(token.label, stringResource(Res.string.settings_token_summary, token.hint, used, changes)) {
+                    Option(stringResource(Res.string.settings_allow_changes), Trailing.Toggle(token.allowChanges) { allow ->
                         scope.launch {
                             try {
                                 val changed = client.allowAgentChanges(token.id, allow)
@@ -3251,10 +4366,10 @@ private fun AgentTokens(model: AppModel, ui: SettingsUi) {
                                 ui.note = failure(e).message
                             }
                         }
-                    }, "Adds notes and bookmarks to your books. Off, it can only read.")
+                    }, stringResource(Res.string.settings_allow_changes_note))
                     for (activity in token.recent.take(3)) Option(activity.summary, Trailing.Value(readingAppAgo(activity.at, now)))
-                    Option("Revoke token", Trailing.Action("Revoke", ButtonKind.DIMMED) {
-                        ui.confirm = Confirm("Revoke ${token.label}?", "That agent can't reach your library after this. You can make a new token any time.", "Revoke") {
+                    Option(stringResource(Res.string.settings_revoke_token), Trailing.Action(stringResource(Res.string.settings_revoke), ButtonKind.DIMMED) {
+                        ui.confirm = Confirm(tr(Res.string.settings_revoke_title, token.label), tr(Res.string.settings_revoke_token_body), tr(Res.string.settings_revoke)) {
                             client.revokeAgentToken(token.id)
                             reload()
                         }
@@ -3262,10 +4377,10 @@ private fun AgentTokens(model: AppModel, ui: SettingsUi) {
                 }
             }
             val revoked = list.filter { it.revokedAt != null }
-            if (revoked.isNotEmpty()) Group("Revoked", "What these agents did stays listed.") {
+            if (revoked.isNotEmpty()) Group(stringResource(Res.string.settings_revoked_group), stringResource(Res.string.settings_revoked_group_note)) {
                 for (token in revoked) {
-                    val changes = when (token.changes) { 0 -> "no changes"; 1 -> "1 change"; else -> "${token.changes} changes" }
-                    Option(token.label, Trailing.Value("Revoked"), "Token ending ${token.hint} · $changes")
+                    val changes = if (token.changes == 0) stringResource(Res.string.settings_no_changes) else pluralStringResource(Res.plurals.settings_changes_count, token.changes, count(token.changes))
+                    Option(token.label, Trailing.Value(stringResource(Res.string.settings_revoked)), stringResource(Res.string.settings_token_summary_revoked, token.hint, changes))
                 }
             }
         }
@@ -3273,7 +4388,8 @@ private fun AgentTokens(model: AppModel, ui: SettingsUi) {
 }
 
 /** How long a reader's new key lasts, in days; "never" for none. */
-private val apiKeyLifetimes = listOf("30" to "30 days", "90" to "90 days", "365" to "1 year", "never" to "No expiry")
+private fun apiKeyLifetimes() = listOf("30" to tr(Res.string.settings_api_key_days_30), "90" to tr(Res.string.settings_api_key_days_90),
+    "365" to tr(Res.string.settings_api_key_year), "never" to tr(Res.string.settings_api_key_no_expiry))
 
 /**
  * Settings → API keys (#149): keys for the reader's own scripts. Each holds chosen scopes and, if the reader likes, only
@@ -3296,31 +4412,36 @@ private fun ApiKeys(model: AppModel, ui: SettingsUi) {
         try { list = client.apiKeys() } catch (e: Throwable) { message = failure(e).message }
     }
     LaunchedEffect(client) { reload() }
-    fun copy(what: String, text: String) {
+    /** Copies [text], saying so with [copied], or asks the reader to select it with [select] where nothing can copy. */
+    fun copy(copied: StringResource, select: StringResource, text: String) {
         ui.note = when (model.platform.share(text)) {
-            wordperch.ui.screens.Shared.COPIED -> "$what copied."
+            wordperch.ui.screens.Shared.COPIED -> tr(copied)
             wordperch.ui.screens.Shared.SHARED -> null
-            wordperch.ui.screens.Shared.NONE -> "Select the $what to copy it."
+            wordperch.ui.screens.Shared.NONE -> tr(select)
         }
     }
     val endpoint = client.apiEndpoint
-    Group("API address", "Send requests here with the key made below as a Bearer token.") {
-        Option("Address", Trailing.Action("Copy", ButtonKind.SECONDARY) { copy("address", endpoint) }, endpoint)
+    Group(stringResource(Res.string.settings_api_address), stringResource(Res.string.settings_api_address_note)) {
+        Option(stringResource(Res.string.admin_address), Trailing.Action(stringResource(Res.string.settings_copy), ButtonKind.SECONDARY) {
+            copy(Res.string.settings_api_address_copied, Res.string.settings_api_address_select, endpoint)
+        }, endpoint)
     }
     made?.let { created ->
-        Group("Key for ${created.key.label}", "Shown this once. Add it to your script now: WordPerch keeps only a fingerprint of it.") {
-            Option("Key", Trailing.Action("Copy", ButtonKind.SECONDARY) { copy("key", created.secret) }, created.secret)
-            Option("I've added it", Trailing.Action("Done", ButtonKind.DIMMED) { made = null })
+        Group(stringResource(Res.string.settings_api_key_for, created.key.label), stringResource(Res.string.settings_api_key_once)) {
+            Option(stringResource(Res.string.settings_key), Trailing.Action(stringResource(Res.string.settings_copy), ButtonKind.SECONDARY) {
+                copy(Res.string.settings_api_key_copied, Res.string.settings_api_key_select, created.secret)
+            }, created.secret)
+            Option(stringResource(Res.string.settings_api_key_added), Trailing.Action(stringResource(Res.string.common_done), ButtonKind.DIMMED) { made = null })
         }
     }
     val choices = list?.libraries.orEmpty()
-    Group("Make a key") {
+    Group(stringResource(Res.string.settings_make_a_key)) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             fun add() {
-                val name = label.text.toString().trim().ifEmpty { "Script" }.take(60)
+                val name = label.text.toString().trim().ifEmpty { tr(Res.string.settings_api_key_default_name) }.take(60)
                 val chosen = if (allLibraries) null else libraries.toList()
-                if (scopes.isEmpty()) { message = "Choose at least one thing the key may do."; return }
-                if (chosen != null && chosen.isEmpty()) { message = "Choose at least one library, or turn on All libraries."; return }
+                if (scopes.isEmpty()) { message = tr(Res.string.settings_api_key_no_scopes); return }
+                if (chosen != null && chosen.isEmpty()) { message = tr(Res.string.settings_api_key_no_libraries); return }
                 scope.launch {
                     message = try {
                         made = client.createApiKey(wordperch.client.ApiKeyInput(name, wordperch.ui.screens.setup.apiKeyScopes.map { it.first }.filter { it in scopes },
@@ -3329,27 +4450,27 @@ private fun ApiKeys(model: AppModel, ui: SettingsUi) {
                         reload()
                         null
                     } catch (e: ApiException) {
-                        if (e.code == "api_key_limit") "You have 20 live keys. Revoke one you no longer use first." else failure(e).message
+                        if (e.code == "api_key_limit") tr(Res.string.settings_api_key_limit) else failure(e).message
                     } catch (e: Throwable) {
                         failure(e).message
                     }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                WpField(label, "Name, such as Journal sync", Modifier.weight(1f), icon = null, onDone = { add() })
-                WpButton("Make key", { add() }, kind = ButtonKind.SECONDARY)
+                WpField(label, stringResource(Res.string.settings_api_key_name_hint), Modifier.weight(1f), icon = null, onDone = { add() })
+                WpButton(stringResource(Res.string.settings_make_key), { add() }, kind = ButtonKind.SECONDARY)
             }
             message?.let { WpText(it, 13f, wp.colors.text3, lineHeight = 18f / 13f) }
         }
         for ((id, words) in wordperch.ui.screens.setup.apiKeyScopes) Option(words, Trailing.Toggle(id in scopes) { on ->
             scopes = if (on) scopes + id else scopes - id
         })
-        Option("Expires", Trailing.Next(apiKeyLifetimes.first { it.first == lifetime }.second) {
-            ui.pick = Pick("Expires", apiKeyLifetimes, lifetime) { lifetime = it }
+        Option(stringResource(Res.string.settings_expires), Trailing.Next(apiKeyLifetimes().first { it.first == lifetime }.second) {
+            ui.pick = Pick(tr(Res.string.settings_expires), apiKeyLifetimes(), lifetime) { lifetime = it }
         })
     }
-    if (choices.size > 1) Group("Libraries", "A key limited to some libraries sees nothing in the others.") {
-        Option("All libraries", Trailing.Toggle(allLibraries) { allLibraries = it }, "Includes libraries you're given later.")
+    if (choices.size > 1) Group(stringResource(Res.string.settings_libraries), stringResource(Res.string.settings_api_key_libraries_note)) {
+        Option(stringResource(Res.string.settings_all_libraries), Trailing.Toggle(allLibraries) { allLibraries = it }, stringResource(Res.string.settings_all_libraries_note))
         if (!allLibraries) for (library in choices) Option(library.name, Trailing.Toggle(library.id in libraries) { on ->
             libraries = if (on) libraries + library.id else libraries - library.id
         })
@@ -3357,19 +4478,20 @@ private fun ApiKeys(model: AppModel, ui: SettingsUi) {
     val keys = list?.keys
     val date: (Long) -> String = { wordperch.ui.screens.setup.dateOf(it) }
     when {
-        keys == null -> Group("Your keys") { Option("Loading", Trailing.None) }
-        keys.none { it.revokedAt == null && !it.expired } -> Group("Your keys") {
-            Option("None yet", Trailing.None, "Each key you make appears here with its latest requests.")
+        keys == null -> Group(stringResource(Res.string.settings_your_keys)) { Option(stringResource(Res.string.settings_loading_plain), Trailing.None) }
+        keys.none { it.revokedAt == null && !it.expired } -> Group(stringResource(Res.string.settings_your_keys)) {
+            Option(stringResource(Res.string.settings_none_yet), Trailing.None, stringResource(Res.string.settings_api_keys_empty))
         }
         else -> for (key in keys.filter { it.revokedAt == null && !it.expired }) {
             Group(key.label, wordperch.ui.screens.setup.apiKeyLine(key, date)) {
-                Option("Can", Trailing.Value(""), wordperch.ui.screens.setup.apiKeyScopeWords(key.scopes))
+                Option(stringResource(Res.string.settings_api_key_can), Trailing.Value(""), wordperch.ui.screens.setup.apiKeyScopeWords(key.scopes))
                 key.libraries?.let { ids ->
-                    Option("Libraries", Trailing.Value(""), ids.joinToString(", ") { id -> choices.firstOrNull { it.id == id }?.name ?: "A library you no longer see" })
+                    val gone = stringResource(Res.string.settings_library_gone)
+                    Option(stringResource(Res.string.settings_libraries), Trailing.Value(""), ids.joinToString(", ") { id -> choices.firstOrNull { it.id == id }?.name ?: gone })
                 }
                 for (use in key.recent.take(3)) Option("${use.method} ${use.path}", Trailing.Value("${use.status} · ${date(use.at)}"))
-                Option("Revoke key", Trailing.Action("Revoke", ButtonKind.DIMMED) {
-                    ui.confirm = Confirm("Revoke ${key.label}?", "Scripts using this key are refused from their next request. You can make a new key any time.", "Revoke") {
+                Option(stringResource(Res.string.settings_revoke_key), Trailing.Action(stringResource(Res.string.settings_revoke), ButtonKind.DIMMED) {
+                    ui.confirm = Confirm(tr(Res.string.settings_revoke_title, key.label), tr(Res.string.settings_revoke_api_key_body), tr(Res.string.settings_revoke)) {
                         client.revokeApiKey(key.id)
                         reload()
                     }
@@ -3378,11 +4500,12 @@ private fun ApiKeys(model: AppModel, ui: SettingsUi) {
         }
     }
     val ended = keys.orEmpty().filter { it.revokedAt != null || it.expired }
-    if (ended.isNotEmpty()) Group("Revoked and expired", "Their requests stay listed for 90 days.") {
-        for (key in ended) Option(key.label, Trailing.Value(if (key.revokedAt != null) "Revoked" else "Expired"), wordperch.ui.screens.setup.apiKeyLine(key, date))
+    if (ended.isNotEmpty()) Group(stringResource(Res.string.settings_revoked_expired), stringResource(Res.string.settings_revoked_expired_note)) {
+        for (key in ended) Option(key.label, Trailing.Value(stringResource(if (key.revokedAt != null) Res.string.settings_api_key_revoked else Res.string.settings_api_key_expired)),
+            wordperch.ui.screens.setup.apiKeyLine(key, date))
     }
-    if (model.permissions.intelligence) Group("AI agents", "AI apps connect over MCP with their own tokens.") {
-        Option("AI agents", Trailing.Next { ui.page = Page("AI agents") { AgentTokens(model, ui) } })
+    if (model.permissions.intelligence) Group(stringResource(Res.string.settings_agents), stringResource(Res.string.settings_agents_mcp_note)) {
+        Option(stringResource(Res.string.settings_agents), Trailing.Next { ui.page = Page(tr(Res.string.settings_agents)) { AgentTokens(model, ui) } })
     }
 }
 
@@ -3396,34 +4519,37 @@ private fun PluginPages(model: AppModel, ui: SettingsUi) {
     val views = wordperch.ui.screens.rememberLoad("settings", client) { client.pluginViews("settings") }
     val ready = (views.state as? wordperch.ui.screens.Load.Ready)?.value
     if (ready.isNullOrEmpty()) return
-    Group("Plugin settings", "Each page comes from a plugin your server runs. What you change there is kept on your server.") {
+    Group(stringResource(Res.string.settings_plugin_settings), stringResource(Res.string.settings_plugin_settings_note)) {
         for (view in ready) {
             val title = (view.node as? wordperch.client.ViewNode.Section)?.title ?: view.pluginName
             Option(title, Trailing.Next { ui.page = Page(title) { PluginView(model, view, "settings", Modifier.fillMaxWidth(), card = false) } },
-                if (title != view.pluginName) "From ${view.pluginName}" else null)
+                if (title != view.pluginName) stringResource(Res.string.settings_from_plugin, view.pluginName) else null)
         }
     }
 }
 
 /** What each event is called in Settings → Automations (#108). */
 private val automationEvents = linkedMapOf(
-    "highlight.created" to "Highlights", "note.created" to "Notes", "book.finished" to "Finished books",
-    "chapter.completed" to "Completed chapters", "quiz.completed" to "Finished quizzes", "book.added" to "New books in your library",
+    "highlight.created" to Res.string.settings_highlights, "note.created" to Res.string.settings_notes, "book.finished" to Res.string.settings_event_finished,
+    "chapter.completed" to Res.string.settings_event_chapters, "quiz.completed" to Res.string.settings_event_quizzes, "book.added" to Res.string.settings_event_added,
 )
 
+/** What [kind] is called, or [kind] itself for an event this app doesn't know yet. */
+private fun automationEvent(kind: String) = automationEvents[kind]?.let { tr(it) } ?: kind
+
 private fun automationTarget(target: String) = when (target) {
-    "markdown" -> "Markdown folder"
-    "webhook" -> "Webhook"
+    "markdown" -> tr(Res.string.settings_target_markdown)
+    "webhook" -> tr(Res.string.settings_target_webhook)
     "readwise" -> "Readwise"
-    else -> "Plugin"
+    else -> tr(Res.string.settings_target_plugin)
 }
 
 private fun automationState(result: AutomationResult?, now: Long): String = when (result?.state) {
-    null -> "Nothing sent yet"
-    "delivered" -> "Sent ${readingAppAgo(result.at, now).lowercase()}"
-    "skipped" -> "Skipped ${readingAppAgo(result.at, now).lowercase()}"
-    "retrying" -> "Trying again soon"
-    else -> "Stopped ${readingAppAgo(result.at, now).lowercase()}"
+    null -> tr(Res.string.settings_nothing_sent)
+    "delivered" -> tr(Res.string.settings_sent_ago, readingAppAgo(result.at, now).lowercase())
+    "skipped" -> tr(Res.string.settings_skipped_ago, readingAppAgo(result.at, now).lowercase())
+    "retrying" -> tr(Res.string.settings_retrying_soon)
+    else -> tr(Res.string.settings_stopped_ago, readingAppAgo(result.at, now).lowercase())
 }
 
 /**
@@ -3450,54 +4576,54 @@ private fun Automations(model: AppModel, ui: SettingsUi) {
     LaunchedEffect(client) { reload() }
     made?.let { created ->
         val secret = created.secret
-        if (secret != null) Group("Signing secret for ${created.automation.label}", "Shown this once. Your receiver checks each request's X-WordPerch-Signature with it.") {
-            Option("Secret", Trailing.Action("Copy", ButtonKind.SECONDARY) {
+        if (secret != null) Group(stringResource(Res.string.settings_signing_secret_for, created.automation.label), stringResource(Res.string.settings_signing_secret_note)) {
+            Option(stringResource(Res.string.settings_secret), Trailing.Action(stringResource(Res.string.settings_copy), ButtonKind.SECONDARY) {
                 ui.note = when (model.platform.share(secret)) {
-                    wordperch.ui.screens.Shared.COPIED -> "Secret copied."
+                    wordperch.ui.screens.Shared.COPIED -> tr(Res.string.settings_secret_copied)
                     wordperch.ui.screens.Shared.SHARED -> null
-                    wordperch.ui.screens.Shared.NONE -> "Select the secret to copy it."
+                    wordperch.ui.screens.Shared.NONE -> tr(Res.string.settings_secret_select)
                 }
             }, secret)
-            Option("I've saved it", Trailing.Action("Done", ButtonKind.DIMMED) { made = null })
+            Option(stringResource(Res.string.settings_saved_it), Trailing.Action(stringResource(Res.string.common_done), ButtonKind.DIMMED) { made = null })
         }
     }
     val current = list
-    if (current == null) { Group("Automations") { Option(message ?: "Loading", Trailing.None) }; return }
-    Group("Add an automation", "Choose where to send, then what.") {
+    if (current == null) { Group(stringResource(Res.string.settings_automations)) { Option(message ?: stringResource(Res.string.settings_loading_plain), Trailing.None) }; return }
+    Group(stringResource(Res.string.settings_add_automation_title), stringResource(Res.string.settings_add_automation_note)) {
         for (target in current.targets) {
             val key = target.target + (target.hook?.let { ":${target.plugin}:$it" } ?: "")
             val selected = chosen?.let { it.target + (it.hook?.let { h -> ":${it.plugin}:$h" } ?: "") } == key
             Option(target.label, when {
-                !target.available -> Trailing.Value("Off")
-                selected -> Trailing.Action("Cancel", ButtonKind.DIMMED) { chosen = null }
-                else -> Trailing.Action("Set up", ButtonKind.SECONDARY) {
+                !target.available -> Trailing.Value(stringResource(Res.string.common_off))
+                selected -> Trailing.Action(stringResource(Res.string.common_cancel), ButtonKind.DIMMED) { chosen = null }
+                else -> Trailing.Action(stringResource(Res.string.settings_set_up), ButtonKind.SECONDARY) {
                     chosen = target
                     events = events.filter { it in target.events }.toSet().ifEmpty { setOf(target.events.first()) }
                     detail.edit { replace(0, length, "") }
                 }
             }, target.reason ?: when (target.target) {
-                "markdown" -> "A file for each book, with its highlights and notes, in a folder on this server."
-                "webhook" -> "Each event as signed JSON to an address you choose."
-                "readwise" -> "Each highlight and note to your Readwise library."
-                else -> "From the plugin ${target.plugin}."
+                "markdown" -> stringResource(Res.string.settings_target_markdown_note)
+                "webhook" -> stringResource(Res.string.settings_target_webhook_note)
+                "readwise" -> stringResource(Res.string.settings_target_readwise_note)
+                else -> stringResource(Res.string.settings_target_plugin_note, target.plugin.toString())
             })
         }
     }
     chosen?.let { target ->
-        Group("What to send") {
-            for (kind in target.events) Option(automationEvents[kind] ?: kind, Trailing.Toggle(kind in events) { on ->
+        Group(stringResource(Res.string.settings_what_to_send)) {
+            for (kind in target.events) Option(automationEvent(kind), Trailing.Toggle(kind in events) { on ->
                 events = if (on) events + kind else (events - kind).ifEmpty { events }
             })
         }
-        Group("Details") {
+        Group(stringResource(Res.string.settings_details)) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                WpField(name, "Name, such as Book club", icon = null)
+                WpField(name, stringResource(Res.string.settings_automation_name_hint), icon = null)
                 when (target.target) {
-                    "webhook" -> WpField(detail, "https:// address", icon = null, keyboard = androidx.compose.ui.text.input.KeyboardType.Uri)
-                    "markdown" -> WpField(detail, "Folder, such as Reading", icon = null)
-                    "readwise" -> WpField(detail, "Readwise access token", icon = null, secret = true)
+                    "webhook" -> WpField(detail, stringResource(Res.string.settings_webhook_hint), icon = null, keyboard = androidx.compose.ui.text.input.KeyboardType.Uri)
+                    "markdown" -> WpField(detail, stringResource(Res.string.settings_folder_hint), icon = null)
+                    "readwise" -> WpField(detail, stringResource(Res.string.settings_readwise_hint), icon = null, secret = true)
                 }
-                WpButton("Add automation", {
+                WpButton(stringResource(Res.string.settings_add_automation), {
                     scope.launch {
                         val text = detail.text.toString().trim()
                         val input = AutomationInput(target.target, name.text.toString().trim().ifEmpty { target.label }.take(60), events.toList(),
@@ -3513,11 +4639,11 @@ private fun Automations(model: AppModel, ui: SettingsUi) {
                         } catch (e: ApiException) {
                             when (e.code) {
                                 "invalid_automation" -> when (target.target) {
-                                    "webhook" -> "Use an https:// address."
-                                    "markdown" -> "Use a folder name of letters, numbers, spaces and dashes."
-                                    else -> "Check the details and try again."
+                                    "webhook" -> tr(Res.string.settings_automation_bad_url)
+                                    "markdown" -> tr(Res.string.settings_automation_bad_folder)
+                                    else -> tr(Res.string.settings_automation_bad_other)
                                 }
-                                "automation_limit" -> "You have 20 automations. Delete one you no longer use first."
+                                "automation_limit" -> tr(Res.string.settings_automation_limit)
                                 else -> failure(e).message
                             }
                         } catch (e: Throwable) {
@@ -3530,35 +4656,35 @@ private fun Automations(model: AppModel, ui: SettingsUi) {
         }
     }
     if (current.automations.isEmpty()) {
-        Group("Your automations") { Option("None yet", Trailing.None, "Each automation you add appears here with what it last sent.") }
+        Group(stringResource(Res.string.settings_your_automations)) { Option(stringResource(Res.string.settings_none_yet), Trailing.None, stringResource(Res.string.settings_automations_empty)) }
         return
     }
     val now = readingAppNow()
     for (automation in current.automations) {
-        val what = automation.events.joinToString(", ") { (automationEvents[it] ?: it).lowercase() }.replaceFirstChar(Char::uppercase)
-        val waiting = if (automation.waiting > 0) " · ${automation.waiting} waiting" else ""
-        Group(automation.label, "${automationTarget(automation.target)} · $what · ${automationState(automation.last, now)}$waiting") {
+        val what = automation.events.joinToString(", ") { automationEvent(it).lowercase() }.replaceFirstChar(Char::uppercase)
+        val waiting = if (automation.waiting > 0) stringResource(Res.string.settings_automation_waiting, automation.waiting) else null
+        Group(automation.label, listOfNotNull(automationTarget(automation.target), what, automationState(automation.last, now), waiting).joinToString(" · ")) {
             automation.last?.detail?.let { Option(it, Trailing.None) }
-            Option("Paused", Trailing.Toggle(automation.paused) { paused ->
+            Option(stringResource(Res.string.settings_paused), Trailing.Toggle(automation.paused) { paused ->
                 scope.launch {
                     try { client.changeAutomation(automation.id, AutomationChange(paused = paused)); reload() }
                     catch (e: Throwable) { ui.note = failure(e).message }
                 }
-            }, "While paused, nothing is sent; what happens is kept and sent in order when you resume.")
-            Option("Send a test", Trailing.Action("Test", ButtonKind.SECONDARY) {
+            }, stringResource(Res.string.settings_paused_note))
+            Option(stringResource(Res.string.settings_send_test), Trailing.Action(stringResource(Res.string.settings_test), ButtonKind.SECONDARY) {
                 scope.launch {
                     ui.note = try {
                         val result = client.testAutomation(automation.id)
-                        if (result.state == "delivered") "It worked. ${result.detail.orEmpty()}".trim() else result.detail ?: "It didn't work."
+                        if (result.state == "delivered") tr(Res.string.settings_test_worked, result.detail.orEmpty()).trim() else result.detail ?: tr(Res.string.settings_test_failed)
                     } catch (e: Throwable) { failure(e).message }
                 }
-            }, "Checks it can reach where it sends, without sending your reading.")
-            if (automation.last?.state == "failed") Option("Try failed sends again", Trailing.Action("Retry", ButtonKind.SECONDARY) {
+            }, stringResource(Res.string.settings_send_test_note))
+            if (automation.last?.state == "failed") Option(stringResource(Res.string.settings_retry_failed), Trailing.Action(stringResource(Res.string.settings_retry), ButtonKind.SECONDARY) {
                 scope.launch {
                     try { client.retryAutomation(automation.id); reload() } catch (e: Throwable) { ui.note = failure(e).message }
                 }
             })
-            Option("Recent sends", Trailing.Action(if (open == automation.id) "Hide" else "Show", ButtonKind.SECONDARY) {
+            Option(stringResource(Res.string.settings_recent_sends), Trailing.Action(if (open == automation.id) stringResource(Res.string.settings_hide) else stringResource(Res.string.settings_show), ButtonKind.SECONDARY) {
                 if (open == automation.id) { open = null; sends = null } else {
                     open = automation.id; sends = null
                     scope.launch { sends = try { client.automationDeliveries(automation.id).deliveries } catch (e: Throwable) { ui.note = failure(e).message; emptyList() } }
@@ -3567,15 +4693,15 @@ private fun Automations(model: AppModel, ui: SettingsUi) {
             if (open == automation.id) {
                 val recent = sends
                 when {
-                    recent == null -> Option("Loading", Trailing.None)
-                    recent.isEmpty() -> Option("Nothing sent yet", Trailing.None)
-                    else -> for (send in recent.take(10)) Option(automationEvents[send.kind] ?: send.kind,
-                        Trailing.Value(when (send.state) { "delivered" -> "Sent"; "skipped" -> "Skipped"; "pending" -> "Waiting"; else -> "Stopped" }),
+                    recent == null -> Option(stringResource(Res.string.settings_loading_plain), Trailing.None)
+                    recent.isEmpty() -> Option(stringResource(Res.string.settings_nothing_sent), Trailing.None)
+                    else -> for (send in recent.take(10)) Option(automationEvent(send.kind),
+                        Trailing.Value(when (send.state) { "delivered" -> stringResource(Res.string.settings_send_sent); "skipped" -> stringResource(Res.string.settings_send_skipped); "pending" -> stringResource(Res.string.settings_waiting); else -> stringResource(Res.string.settings_send_stopped) }),
                         listOfNotNull(readingAppAgo(send.happenedAt, now), send.detail).joinToString(" · "))
                 }
             }
-            Option("Delete automation", Trailing.Action("Delete", ButtonKind.DIMMED) {
-                ui.confirm = Confirm("Delete ${automation.label}?", "Nothing more is sent, and what was waiting is dropped. What was already sent stays where it went.", "Delete") {
+            Option(stringResource(Res.string.settings_delete_automation), Trailing.Action(stringResource(Res.string.settings_delete), ButtonKind.DIMMED) {
+                ui.confirm = Confirm(tr(Res.string.settings_delete_named_title, automation.label), tr(Res.string.settings_delete_automation_body), tr(Res.string.settings_delete)) {
                     client.deleteAutomation(automation.id)
                     reload()
                 }
@@ -3590,11 +4716,11 @@ private fun readingAppNow(): Long = kotlin.time.Clock.System.now().epochSeconds
 private fun readingAppAgo(at: Long, now: Long): String {
     val s = (now - at).coerceAtLeast(0)
     return when {
-        s < 60 -> "Just now"
-        s < 3600 -> "${s / 60} min ago"
-        s < 86_400 -> "${s / 3600} h ago"
-        s < 2 * 86_400 -> "Yesterday"
-        else -> "${s / 86_400} days ago"
+        s < 60 -> tr(Res.string.settings_ago_now)
+        s < 3600 -> tr(Res.string.settings_ago_minutes, s / 60)
+        s < 86_400 -> tr(Res.string.settings_ago_hours, s / 3600)
+        s < 2 * 86_400 -> tr(Res.string.settings_ago_yesterday)
+        else -> tr(Res.string.settings_ago_days, s / 86_400)
     }
 }
 
@@ -3613,7 +4739,7 @@ private fun ApprovePairing(model: AppModel, paired: suspend () -> Unit) {
                 candidate = client.reviewPairing(code.text.toString())
                 null
             } catch (e: ApiException) {
-                "No TV is waiting with that code. Check it, or scan the code the TV shows now: a TV drops its old code when it makes a new one."
+                tr(Res.string.settings_pair_not_found)
             } catch (e: Throwable) {
                 failure(e).message
             }
@@ -3629,30 +4755,30 @@ private fun ApprovePairing(model: AppModel, paired: suspend () -> Unit) {
         find()
     }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        WpText("Open WordPerch on your TV and enter the code it shows, or scan it with your camera.", 13f, wp.colors.text3, lineHeight = 18f / 13f)
+        WpText(stringResource(Res.string.settings_pair_intro), 13f, wp.colors.text3, lineHeight = 18f / 13f)
         val pending = candidate
         if (pending == null) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                WpField(code, "Code from the TV", Modifier.weight(1f), icon = WpIcons.tv, onDone = { find() })
-                WpButton("Find TV", { find() }, kind = ButtonKind.SECONDARY, enabled = code.text.length >= 4)
+                WpField(code, stringResource(Res.string.settings_pair_code_hint), Modifier.weight(1f), icon = WpIcons.tv, onDone = { find() })
+                WpButton(stringResource(Res.string.settings_find_tv), { find() }, kind = ButtonKind.SECONDARY, enabled = code.text.length >= 4)
             }
         } else {
-            WpText("Pair “${pending.name}”? It will be able to show your library and reading position.", 15f, wp.colors.text1)
+            WpText(stringResource(Res.string.settings_pair_question, pending.name), 15f, wp.colors.text1)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                WpButton("Pair", {
+                WpButton(stringResource(Res.string.settings_pair), {
                     scope.launch {
                         message = try {
                             client.approvePairing(pending, code.text.toString())
                             code.edit { replace(0, length, "") }
                             paired()
-                            "Paired. ${pending.name} can now show your library."
+                            tr(Res.string.settings_paired_done, pending.name)
                         } catch (e: Throwable) {
                             failure(e).message
                         }
                         candidate = null
                     }
                 })
-                WpButton("Cancel", { candidate = null }, kind = ButtonKind.DIMMED)
+                WpButton(stringResource(Res.string.common_cancel), { candidate = null }, kind = ButtonKind.DIMMED)
             }
         }
         message?.let { WpText(it, 13f, wp.colors.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
@@ -3724,7 +4850,7 @@ private fun PlayerPreview(style: Appearance) {
     val size = if (style.compactPlayer) 18f else if (wp.isTv) 34f else 24f
     Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (style.sentence) WpText("The quiet hour before anyone else was awake…", 16f, c.text2, book = true)
+        if (style.sentence) WpText(stringResource(Res.string.settings_player_sentence), 16f, c.text2, book = true)
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
             if (!style.compactPlayer && style.playerArt) WpIconView(WpIcons.bookOpen, size, c.text2)
             WpIconView(WpIcons.rotateCcw, size, c.text2)
@@ -3745,7 +4871,7 @@ private fun ArrangeTabs(model: AppModel) {
     TabPreview(style, chats) { from, delta ->
         if (delta != 0) model.style.apply(style.moveTab(phone, from, delta, chats))
     }
-    Group(if (tv) "Tab order" else "Drag a tab above or use the arrows", "The bar updates as you go.") {
+    Group(if (tv) stringResource(Res.string.settings_tab_order) else stringResource(Res.string.settings_tab_order_drag), stringResource(Res.string.settings_tab_order_note)) {
         tabs.forEachIndexed { index, tab ->
             Row(Modifier.fillMaxWidth().padding(horizontal = if (tv) 24.dp else 14.dp, vertical = 9.dp),
                 horizontalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 10.dp),
@@ -3753,13 +4879,13 @@ private fun ArrangeTabs(model: AppModel) {
                 WpIconView(tab.icon, if (tv) 29f else 21f, c.text2)
                 WpText(tab.label, if (tv) 28f else 16f, c.text1, Modifier.weight(1f), weight = FontWeight.Medium)
                 if (index == 0) Spacer(Modifier.size(if (tv) 72.dp else 46.dp))
-                else ToolbarButton(WpIcons.arrowLeft, "Move ${tab.label} left") { model.style.apply(style.moveTab(phone, index, -1, chats)) }
+                else ToolbarButton(WpIcons.arrowLeft, stringResource(Res.string.settings_move_tab_left, tab.label)) { model.style.apply(style.moveTab(phone, index, -1, chats)) }
                 if (index == tabs.lastIndex) Spacer(Modifier.size(if (tv) 72.dp else 46.dp))
-                else ToolbarButton(WpIcons.arrowRight, "Move ${tab.label} right") { model.style.apply(style.moveTab(phone, index, 1, chats)) }
+                else ToolbarButton(WpIcons.arrowRight, stringResource(Res.string.settings_move_tab_right, tab.label)) { model.style.apply(style.moveTab(phone, index, 1, chats)) }
             }
         }
     }
-    WpButton("Restore tab order", { model.style.apply(style.copy(order = emptyList())) }, kind = ButtonKind.SECONDARY)
+    WpButton(stringResource(Res.string.settings_restore_tab_order), { model.style.apply(style.copy(order = emptyList())) }, kind = ButtonKind.SECONDARY)
 }
 
 /* Your reading (#140): statistics, goals and history, from what the reader's devices already send while reading. */
@@ -3777,12 +4903,12 @@ private class StatsHolder(private val client: WordPerchClient?, private val zone
         }
     }
     fun summary(): String? = stats?.let { s ->
-        if (s.streak.days > 1) "${s.streak.days}-day streak" else "${readingTimeText(s.week.minutes)} this week"
+        if (s.streak.days > 1) tr(Res.string.settings_streak_summary, s.streak.days) else tr(Res.string.settings_this_week_summary, readingTimeText(s.week.minutes))
     }
 }
 
-private val bookGoals = listOf("0" to "No goal") + listOf(6, 12, 20, 26, 52, 100).map { "$it" to "$it books" }
-private val minuteGoals = listOf("0" to "No goal") + listOf(10, 15, 20, 30, 45, 60, 90).map { "$it" to "$it minutes" }
+private fun bookGoals() = listOf("0" to tr(Res.string.settings_no_goal)) + listOf(6, 12, 20, 26, 52, 100).map { "$it" to tr(Res.string.settings_goal_books, it) }
+private fun minuteGoals() = listOf("0" to tr(Res.string.settings_no_goal)) + listOf(10, 15, 20, 30, 45, 60, 90).map { "$it" to tr(Res.string.settings_goal_minutes, it) }
 
 @Composable
 private fun YourReading(model: AppModel, client: WordPerchClient?, holder: StatsHolder, ui: SettingsUi) {
@@ -3791,19 +4917,19 @@ private fun YourReading(model: AppModel, client: WordPerchClient?, holder: Stats
     val scope = rememberCoroutineScope()
     val s = holder.stats
     if (s == null) {
-        if (holder.failed) Group(null, "Your reading statistics didn't load. Check your connection and open this again.") {}
+        if (holder.failed) Group(null, stringResource(Res.string.settings_stats_failed)) {}
         else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             repeat(3) { wordperch.ui.kit.WpSkeleton(Modifier.fillMaxWidth().height(if (tv) 90.dp else 64.dp)) }
         }
         return
     }
     var period by remember { mutableStateOf(0) }
-    val periods = listOf("This week" to s.week, "This month" to s.month, "This year" to s.year)
+    val periods = listOf(stringResource(Res.string.settings_this_week) to s.week, stringResource(Res.string.settings_this_month) to s.month, stringResource(Res.string.settings_this_year) to s.year)
     if (tv) {
         // The TV reads the reader's statistics and changes none of them.
-        WpText("This week", 24f, c.text3, Modifier.padding(start = 22.dp).semantics { heading() }, weight = FontWeight.Bold)
+        WpText(stringResource(Res.string.settings_this_week), 24f, c.text3, Modifier.padding(start = 22.dp).semantics { heading() }, weight = FontWeight.Bold)
         StatTiles(s.week, Modifier.padding(horizontal = 22.dp))
-        WpText("This year", 24f, c.text3, Modifier.padding(start = 22.dp, top = 12.dp).semantics { heading() }, weight = FontWeight.Bold)
+        WpText(stringResource(Res.string.settings_this_year), 24f, c.text3, Modifier.padding(start = 22.dp, top = 12.dp).semantics { heading() }, weight = FontWeight.Bold)
         StatTiles(s.year, Modifier.padding(horizontal = 22.dp))
     } else {
         WpSegmented(periods.map { it.first }, period, { period = it })
@@ -3817,38 +4943,38 @@ private fun YourReading(model: AppModel, client: WordPerchClient?, holder: Stats
                 .onSuccess { holder.load() }
                 .onFailure { e ->
                     holder.load()
-                    ui.note = if ((e as? ApiException)?.code == "reading_goals_changed") "Your goals changed on another device. Here they are now."
-                        else "Your goal wasn't saved. Try again in a moment."
+                    ui.note = if ((e as? ApiException)?.code == "reading_goals_changed") tr(Res.string.settings_goals_changed)
+                        else tr(Res.string.settings_goal_not_saved)
                 }
         }
     }
     val goals = s.goals
     val anyGoal = goals.booksPerYear != null || goals.minutesPerDay != null
-    if (anyGoal || !tv) Group("Goals", if (tv) "Change goals on your phone or the web." else
-        "Optional, and only for you. WordPerch never reminds you about them.") {
+    if (anyGoal || !tv) Group(stringResource(Res.string.settings_goals), if (tv) stringResource(Res.string.settings_goals_tv) else
+        stringResource(Res.string.settings_goals_note)) {
         if (anyGoal) Row(Modifier.fillMaxWidth().padding(vertical = if (tv) 12.dp else 18.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            goals.booksPerYear?.let { GoalRing(s.year.booksFinished, it, "books", "Books this year") }
-            goals.minutesPerDay?.let { GoalRing(s.minutesToday, it, "minutes", "Minutes today") }
+            goals.booksPerYear?.let { GoalRing(s.year.booksFinished, it, stringResource(Res.string.settings_goal_unit_books), stringResource(Res.string.settings_books_this_year)) }
+            goals.minutesPerDay?.let { GoalRing(s.minutesToday, it, stringResource(Res.string.settings_goal_unit_minutes), stringResource(Res.string.settings_minutes_today)) }
         }
         if (!tv) {
-            Option("Books a year", Trailing.Next(goals.booksPerYear?.let { "$it books" } ?: "No goal") {
-                ui.pick = Pick("Books a year", bookGoals, "${goals.booksPerYear ?: 0}") { setGoals(it.toInt().takeIf { n -> n > 0 }, goals.minutesPerDay) }
+            Option(stringResource(Res.string.settings_books_a_year), Trailing.Next(goals.booksPerYear?.let { stringResource(Res.string.settings_goal_books, it) } ?: stringResource(Res.string.settings_no_goal)) {
+                ui.pick = Pick(tr(Res.string.settings_books_a_year), bookGoals(), "${goals.booksPerYear ?: 0}") { setGoals(it.toInt().takeIf { n -> n > 0 }, goals.minutesPerDay) }
             })
-            Option("Minutes a day", Trailing.Next(goals.minutesPerDay?.let { "$it minutes" } ?: "No goal") {
-                ui.pick = Pick("Minutes a day", minuteGoals, "${goals.minutesPerDay ?: 0}") { setGoals(goals.booksPerYear, it.toInt().takeIf { n -> n > 0 }) }
+            Option(stringResource(Res.string.settings_minutes_a_day), Trailing.Next(goals.minutesPerDay?.let { stringResource(Res.string.settings_goal_minutes, it) } ?: stringResource(Res.string.settings_no_goal)) {
+                ui.pick = Pick(tr(Res.string.settings_minutes_a_day), minuteGoals(), "${goals.minutesPerDay ?: 0}") { setGoals(goals.booksPerYear, it.toInt().takeIf { n -> n > 0 }) }
             })
         }
     }
-    Group("Streak") {
+    Group(stringResource(Res.string.settings_streak)) {
         Option(streakText(s.streak), Trailing.None, streakNote(s.streak))
     }
-    Group("Pace") {
-        Option(s.wordsPerMinute?.let { "$it words a minute" } ?: "Not measured yet", Trailing.None, speedText(s.wordsPerMinute, model.readingSpeed))
+    Group(stringResource(Res.string.settings_pace)) {
+        Option(s.wordsPerMinute?.let { stringResource(Res.string.settings_words_a_minute, it) } ?: stringResource(Res.string.settings_not_measured), Trailing.None, speedText(s.wordsPerMinute, model.readingSpeed))
     }
-    Group("Calendar") {
+    Group(stringResource(Res.string.settings_calendar)) {
         Box(Modifier.padding(horizontal = if (tv) 22.dp else 16.dp, vertical = if (tv) 12.dp else 14.dp)) { HeatStrip(s) }
     }
-    if (s.books.isNotEmpty()) Group("Books", if (tv) null else "Choose a book to correct its dates or add a reread.") {
+    if (s.books.isNotEmpty()) Group(stringResource(Res.string.settings_books_title), if (tv) null else stringResource(Res.string.settings_books_note)) {
         for (book in s.books.take(if (tv) 12 else 200)) {
             val line = bookLine(book, s.today) + (ratingText(book.rating)?.let { " · $it" } ?: "")
             if (tv) Option(book.title, Trailing.None, line)
@@ -3857,9 +4983,9 @@ private fun YourReading(model: AppModel, client: WordPerchClient?, holder: Stats
             }, line)
         }
     }
-    val since = s.countingSinceDay?.let { "WordPerch has counted your reading time since ${statsDate(it, s.today)}. " }
-        ?: "WordPerch starts counting your reading time the next time you read. "
-    WpText(since + "It counts only time you spend reading in WordPerch. Only you see it, and it's in your export.",
+    val counting = s.countingSinceDay?.let { stringResource(Res.string.settings_counting_since, statsDate(it, s.today)) }
+        ?: stringResource(Res.string.settings_counting_next)
+    WpText(counting,
         if (tv) 20f else 13f, c.text3, Modifier.padding(horizontal = if (tv) 22.dp else 4.dp), lineHeight = if (tv) 28f / 20f else 18f / 13f)
 }
 
@@ -3883,40 +5009,40 @@ private fun BookFinishes(bookId: String, client: WordPerchClient?, holder: Stats
                 .onSuccess { editing = null; holder.load() }
                 .onFailure { e ->
                     error = when ((e as? ApiException)?.code) {
-                        "finish_exists" -> "There's already a finish on that date."
-                        "invalid_finish" -> "Choose a date from 1900 to today."
-                        "book_not_found" -> "This book isn't in your library any more, so a finish can't be added."
-                        else -> "That didn't save. Try again in a moment."
+                        "finish_exists" -> tr(Res.string.settings_finish_exists)
+                        "invalid_finish" -> tr(Res.string.settings_finish_invalid)
+                        "book_not_found" -> tr(Res.string.settings_finish_no_book)
+                        else -> tr(Res.string.settings_finish_failed)
                     }
                 }
             busy = false
         }
     }
     Group(null) {
-        Option("Started", Trailing.Value(book.startedDay?.let { statsDate(it, s.today) } ?: "Before statistics were kept"))
-        Option("Time reading", Trailing.Value(readingTimeText(book.minutes)))
-        ratingText(book.rating)?.let { Option("Your rating", Trailing.Value(it)) }
+        Option(stringResource(Res.string.settings_started), Trailing.Value(book.startedDay?.let { statsDate(it, s.today) } ?: stringResource(Res.string.settings_before_stats)))
+        Option(stringResource(Res.string.settings_time_reading), Trailing.Value(readingTimeText(book.minutes)))
+        ratingText(book.rating)?.let { Option(stringResource(Res.string.settings_your_rating), Trailing.Value(it)) }
     }
-    Group("Finished", "Correct a date, remove one, or add a reread or a read from before WordPerch. The book's Finished mark in your library stays as it is.") {
+    Group(stringResource(Res.string.settings_finished), stringResource(Res.string.settings_finished_note)) {
         book.finishes.zip(book.finishDays).forEach { (at, day) ->
-            Option(statsDate(day, s.today), Trailing.Action("Change") { start(at, day) })
+            Option(statsDate(day, s.today), Trailing.Action(stringResource(Res.string.settings_change)) { start(at, day) })
         }
-        Option("Add a finish", Trailing.Action("Add") { start(-1L, s.today) })
+        Option(stringResource(Res.string.settings_add_finish), Trailing.Action(stringResource(Res.string.settings_add)) { start(-1L, s.today) })
     }
     val at = editing ?: return
     val adding = at == -1L
-    Group(if (adding) "Add a finish" else "Change this finish") {
-        Option("Date", Trailing.None, "Year, month and day, such as ${isoDate(s.today)}.", below = {
+    Group(if (adding) stringResource(Res.string.settings_add_finish) else stringResource(Res.string.settings_change_finish)) {
+        Option(stringResource(Res.string.settings_date), Trailing.None, stringResource(Res.string.settings_date_note, isoDate(s.today)), below = {
             WpField(field, isoDate(s.today), Modifier.fillMaxWidth(), icon = null, keyboard = androidx.compose.ui.text.input.KeyboardType.Number)
         })
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            WpButton("Save", {
+            WpButton(stringResource(Res.string.common_save), {
                 val day = parseStatsDate(field.text.toString())
-                if (day == null || day > s.today) error = "Choose a date from 1900 to today, as year-month-day."
+                if (day == null || day > s.today) error = tr(Res.string.settings_date_invalid)
                 else send(wordperch.reader.FinishChange(bookId, at.takeIf { !adding }, wordperch.reader.finishAtNoon(day)))
             }, enabled = !busy, compact = true)
-            if (!adding) WpButton("Remove", { send(wordperch.reader.FinishChange(bookId, at, null)) }, kind = ButtonKind.SECONDARY, enabled = !busy, compact = true)
-            WpButton("Cancel", { editing = null; error = null }, kind = ButtonKind.SECONDARY, compact = true)
+            if (!adding) WpButton(stringResource(Res.string.common_remove), { send(wordperch.reader.FinishChange(bookId, at, null)) }, kind = ButtonKind.SECONDARY, enabled = !busy, compact = true)
+            WpButton(stringResource(Res.string.common_cancel), { editing = null; error = null }, kind = ButtonKind.SECONDARY, compact = true)
         }
         error?.let {
             WpText(it, 13f, c.error, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp).semantics { liveRegion = LiveRegionMode.Polite })
@@ -3926,34 +5052,37 @@ private fun BookFinishes(bookId: String, client: WordPerchClient?, holder: Stats
 
 /* Your fonts (#144). */
 
-/** "3 fonts" and how much room they take, for the row that opens them. */
-internal fun fontCount(f: wordperch.reader.ReaderFonts): String {
+/** "3 typefaces", for the row that opens them. Suspends while it picks the count's plural form. */
+internal suspend fun fontCount(f: wordperch.reader.ReaderFonts): String {
     val n = f.families.size
-    return when (n) { 0 -> "None yet"; 1 -> "1 typeface"; else -> "$n typefaces" }
+    return if (n == 0) tr(Res.string.settings_fonts_none) else wordperch.ui.screens.i18n.plural(Res.plurals.settings_typefaces_count, n, count(n))
 }
 
 /** A size in bytes as a reader reads it: "840 KB", "12.4 MB". */
 internal fun fontSize(bytes: Long): String = when {
-    bytes < 1024 * 1024 -> "${((bytes + 1023) / 1024).coerceAtLeast(1)} KB"
-    else -> ((bytes * 10 / (1024 * 1024)) / 10.0).toString().removeSuffix(".0") + " MB"
+    bytes < 1024 * 1024 -> "${((bytes + 1023) / 1024).coerceAtLeast(1)} KB" // i18n-ignore: a unit symbol
+    else -> (bytes * 10 / (1024 * 1024)).let { tenths ->
+        val locale = Words.locale ?: UiLocale("en")
+        if (tenths % 10 == 0L) locale.number(tenths / 10) else locale.decimal(tenths / 10.0)
+    } + " MB" // i18n-ignore: a unit symbol
 }
 
 /** What went wrong with a font, in words that say what to do. */
 internal fun fontProblem(code: String?): String = when (code) {
-    "font_too_large" -> "That file is over 10 MB. For a large font, such as one for Chinese, Japanese or Korean, upload it as WOFF2 or a subset."
-    "font_unreadable" -> "That file isn't a font WordPerch can read. It may be damaged, or another kind of file."
-    "font_collection" -> "That's a font collection (.ttc). Upload one font from it as TTF or OTF."
-    "font_limit" -> "You've reached 40 fonts or 200 MB. Remove one to add another."
-    "font_not_found" -> "That font is gone. It may have been removed on another device."
-    "invalid_font_name" -> "Give the typeface a name of up to 80 characters."
-    else -> "That didn't work. Try again in a moment."
+    "font_too_large" -> tr(Res.string.settings_font_too_large)
+    "font_unreadable" -> tr(Res.string.settings_font_unreadable)
+    "font_collection" -> tr(Res.string.settings_font_collection)
+    "font_limit" -> tr(Res.string.settings_font_limit)
+    "font_not_found" -> tr(Res.string.settings_font_not_found)
+    "invalid_font_name" -> tr(Res.string.settings_font_bad_name)
+    else -> tr(Res.string.settings_font_failed)
 }
 
 @Composable
-private fun TypefaceOption(look: ReaderLook, ui: SettingsUi, label: String = "Typeface") {
+private fun TypefaceOption(look: ReaderLook, ui: SettingsUi, label: String = stringResource(Res.string.settings_typeface)) {
     val own = ReaderTypefaces.fonts?.families?.keys.orEmpty()
-    val faces = listOf("newsreader" to "Newsreader", "inter" to "Inter") + own.map { "font:$it" to it }
-    Option(label, Trailing.Next(faces.firstOrNull { it.first == look.font }?.second ?: "Newsreader") {
+    val faces = listOf("newsreader" to "Newsreader", "inter" to "Inter") + own.map { "font:$it" to it } // i18n-ignore: typeface names
+    Option(label, Trailing.Next(faces.firstOrNull { it.first == look.font }?.second ?: "Newsreader") { // i18n-ignore: a typeface's name
         ui.pick = Pick(label, faces, look.font) { look.typeface(it) }
     })
 }
@@ -3982,32 +5111,32 @@ private fun ColumnScope.YourFonts(model: AppModel, ui: SettingsUi, look: ReaderL
             val file = model.platform.pickFile(".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2") ?: return@launch
             if (file.size > wordperch.reader.ReaderFonts.MAX_FILE_BYTES) { ui.note = fontProblem("font_too_large"); return@launch }
             busy = true
-            ui.note = "Checking the font\u2026"
+            ui.note = tr(Res.string.settings_checking_font)
             ui.note = runCatching { api.addFont("", file) }.fold({ f ->
                 ReaderTypefaces.refresh(model, display)
-                "Added ${f.family} ${f.style}. Choose it in Typeface, here or in a book's Display."
+                tr(Res.string.settings_font_added, f.family, f.style)
             }) { e -> fontProblem((e as? ApiException)?.code) }
             busy = false
         }
     }
     val canAdd = !wp.isTv && !display && model.platform.canPickFiles && client != null
-    Group(null, if (canAdd) "TTF, OTF, WOFF or WOFF2, up to 10 MB each. Only add fonts you have the right to use. They're kept on your server for you alone: no other reader, nor the owner, sees them, and they're never shared or exported."
-        else "Add fonts on your phone, tablet or the web. This ${if (wp.isTv) "TV" else "device"} reads in them.") {
-        if (canAdd) Option("Add a font", Trailing.Action(if (busy) "Adding\u2026" else "Add") { if (!busy) add() })
+    Group(null, if (canAdd) stringResource(Res.string.settings_fonts_add_note)
+        else stringResource(if (wp.isTv) Res.string.settings_fonts_elsewhere_tv else Res.string.settings_fonts_elsewhere_device)) {
+        if (canAdd) Option(stringResource(Res.string.settings_add_font), Trailing.Action(if (busy) stringResource(Res.string.settings_adding) else stringResource(Res.string.settings_add)) { if (!busy) add() })
         fonts?.let { f ->
             val used = f.fonts.sumOf { it.size }
-            Option("Room", Trailing.Value("${f.fonts.size} of ${f.maxFonts} files, ${fontSize(used)} of ${fontSize(f.maxTotalBytes)}"))
+            Option(stringResource(Res.string.settings_font_room), Trailing.Value(stringResource(Res.string.settings_font_room_value, f.fonts.size, f.maxFonts, fontSize(used), fontSize(f.maxTotalBytes))))
         }
     }
     val families = fonts?.families.orEmpty()
     if (fonts != null && families.isEmpty()) {
-        WpText("No fonts yet.", 15f, c.text3, Modifier.padding(16.dp))
+        WpText(stringResource(Res.string.settings_no_fonts), 15f, c.text3, Modifier.padding(16.dp))
         return
     }
-    if (families.isNotEmpty()) Group("Typefaces") {
+    if (families.isNotEmpty()) Group(stringResource(Res.string.settings_typefaces)) {
         for ((name, files) in families) {
             val scripts = files.flatMap { it.scripts }.distinct()
-            val detail = listOf(if (files.size == 1) files[0].style else "${files.size} styles") + scripts.take(2)
+            val detail = listOf(if (files.size == 1) files[0].style else stringResource(Res.string.settings_font_styles, files.size)) + scripts.take(2)
             Option(name, Trailing.Next(detail.joinToString(", ")) { ui.page = Page(name) { FontFamilyPage(model, ui, look, name) } })
         }
     }
@@ -4024,29 +5153,29 @@ private fun ColumnScope.FontFamilyPage(model: AppModel, ui: SettingsUi, look: Re
     val files = ReaderTypefaces.fonts?.families?.get(name)
     LaunchedEffect(name) { ReaderTypefaces.load(model, display, name) }
     if (files == null) {
-        WpText("This typeface was removed.", 15f, c.text3, Modifier.padding(16.dp))
+        WpText(stringResource(Res.string.settings_typeface_removed), 15f, c.text3, Modifier.padding(16.dp))
         return
     }
     val family = ReaderTypefaces.family(name)
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.06f)).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        WpText("Sample", 12f, c.text3, weight = FontWeight.SemiBold)
-        WpText(if (files.any { "Han" in it.scripts }) "文漢 The harbour lamps came on one by one." else "The harbour lamps came on one by one, and the boats rocked at their ropes.",
+        WpText(stringResource(Res.string.settings_font_sample), 12f, c.text3, weight = FontWeight.SemiBold)
+        WpText(if (files.any { "Han" in it.scripts }) stringResource(Res.string.settings_font_sample_han) else stringResource(Res.string.settings_preview_text), // i18n-ignore: a script code
             19f, c.reading, lineHeight = 1.4f, family = family ?: wp.book)
-        if (family == null) WpText("Loading the typeface\u2026", 12f, c.text3)
+        if (family == null) WpText(stringResource(Res.string.settings_loading_typeface), 12f, c.text3)
     }
     val editable = !wp.isTv && !display && client != null
     Group(null) {
         val chosen = look.font == "font:$name"
-        Option(if (chosen) "Your reading typeface" else "Read in $name", if (chosen) Trailing.Value("On this device") else Trailing.Action("Use") { look.typeface("font:$name") },
-            "Sets the default for books on this ${if (wp.isTv) "TV" else "device"}. A book's Display can choose another.")
+        Option(if (chosen) stringResource(Res.string.settings_your_typeface) else stringResource(Res.string.settings_read_in, name), if (chosen) Trailing.Value(stringResource(Res.string.settings_on_this_device)) else Trailing.Action(stringResource(Res.string.settings_use)) { look.typeface("font:$name") },
+            stringResource(if (wp.isTv) Res.string.settings_typeface_default_tv else Res.string.settings_typeface_default_device))
     }
-    Group("Files") {
+    Group(stringResource(Res.string.settings_files)) {
         for (f in files) {
             val about = listOf(f.format.uppercase(), fontSize(f.size)) + listOfNotNull("variable".takeIf { f.variable })
-            Option("${f.style}${if (f.italic && "italic" !in f.style.lowercase()) " italic" else ""}",
-                if (editable) Trailing.Action("Remove") {
-                    ui.confirm = Confirm("Remove ${f.style}?", "${name}'s ${f.style} file goes from your server and every device you read on. Books set in it fall back to Newsreader.", "Remove") {
+            Option(if (f.italic && "italic" !in f.style.lowercase()) stringResource(Res.string.settings_font_style_italic, f.style) else f.style,
+                if (editable) Trailing.Action(stringResource(Res.string.common_remove)) {
+                    ui.confirm = Confirm(tr(Res.string.settings_remove_named_title, f.style), tr(Res.string.settings_remove_font_body, name, f.style), tr(Res.string.common_remove)) {
                         runCatching { client!!.removeFont(f.id) }.onFailure { ui.note = fontProblem((it as? ApiException)?.code) }
                         ReaderTypefaces.refresh(model, display)
                     }
@@ -4057,12 +5186,12 @@ private fun ColumnScope.FontFamilyPage(model: AppModel, ui: SettingsUi, look: Re
     if (!editable) return
     val field = rememberTextFieldState(name)
     var error by remember { mutableStateOf<String?>(null) }
-    Group("Name", "Renaming changes what the typeface is called in every list. The files stay as they are.") {
-        Option("Typeface name", Trailing.None, below = {
+    Group(stringResource(Res.string.settings_name), stringResource(Res.string.settings_rename_note)) {
+        Option(stringResource(Res.string.settings_typeface_name), Trailing.None, below = {
             WpField(field, name, Modifier.fillMaxWidth(), icon = null)
         })
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            WpButton("Rename", {
+            WpButton(stringResource(Res.string.settings_rename), {
                 val to = field.text.toString().trim()
                 if (to == name) return@WpButton
                 scope.launch {
@@ -4101,11 +5230,12 @@ private fun ServerWork(model: AppModel) {
     }
     val shown = jobs.orEmpty()
     if (shown.isEmpty()) {
-        Option("Server work", Trailing.Value(if (jobs == null) "…" else "Nothing running"), "Library syncs, PDF pages and backups show here while they run.")
+        Option(stringResource(Res.string.settings_server_work), Trailing.Value(if (jobs == null) "…" else stringResource(Res.string.settings_nothing_running)),
+            stringResource(Res.string.settings_server_work_note))
         return
     }
     shown.forEach { job ->
-        val detail = if (job.state == "failed") "Your server's admin can see why and try it again." else wordperch.ui.screens.setup.jobProgress(job)
+        val detail = if (job.state == "failed") stringResource(Res.string.settings_job_failed_note) else wordperch.ui.screens.setup.jobProgress(job)
         Option(job.title, Trailing.Value(wordperch.ui.screens.setup.jobState(job)), detail)
     }
 }

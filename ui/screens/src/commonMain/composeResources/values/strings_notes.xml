@@ -1,0 +1,487 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notes: the notebook, a note, suggestions, history and export (#139). English is the source; see docs/contributing/translations.md. The reader's own notes, highlights and quotes are never translated. -->
+<resources>
+    <!-- Shared across the notebook -->
+    <string name="notes_chapter">Chapter %1$d</string>
+    <string name="notes_quoted">“%1$s”</string>
+    <string name="notes_highlight_only">Highlight only</string>
+    <string name="notes_read_passage">Read passage</string>
+    <string name="notes_open_book">Open book</string>
+    <string name="notes_back_to_notes">Back to Notes</string>
+    <string name="notes_related">Related notes</string>
+    <string name="notes_new_note">New note</string>
+    <string name="notes_note_options">Note options</string>
+    <string name="notes_edit_note">Edit note</string>
+    <string name="notes_all_books">All books</string>
+    <string name="notes_all_types">All types</string>
+    <string name="notes_pinned">Pinned</string>
+    <string name="notes_review">Review</string>
+    <string name="notes_review_notes">Review notes</string>
+    <string name="notes_suggest_changes">Suggest changes</string>
+    <string name="notes_save_note">Save note</string>
+    <string name="notes_saved_offline">Saved on this device. It goes to your server once it's back.</string>
+    <string name="notes_not_saved">Couldn’t save this change. Check device storage and try again.</string>
+    <string name="notes_reveal_answer">Reveal answer</string>
+    <string name="notes_flashcard_saved">Flashcard saved</string>
+    <string name="notes_saved_to_notes">Saved to Notes</string>
+    <string name="notes_using_plan">Using ChatGPT plan</string>
+    <string name="notes_manage_usage">Manage usage</string>
+    <plurals name="notes_entries_count">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+
+    <!-- Kinds of entry, one and many -->
+    <string name="notes_kind_note">Note</string>
+    <string name="notes_kind_notes">Notes</string>
+    <string name="notes_kind_highlight">Highlight</string>
+    <string name="notes_kind_highlights">Highlights</string>
+    <string name="notes_kind_question">Question</string>
+    <string name="notes_kind_questions">Questions</string>
+    <string name="notes_kind_quote">Quote</string>
+    <string name="notes_kind_quotes">Quotes</string>
+    <string name="notes_saved_explanation_title">Explanation</string>
+    <string name="notes_saved_explanation_shortcut">Saved explanation</string>
+    <string name="notes_saved_recap_title">Recap</string>
+    <string name="notes_saved_recap_shortcut">Saved recap</string>
+
+    <!-- The notebook -->
+    <string name="notes_title">Notes</string>
+    <string name="notes_saved_note_gone">That saved note changed or is no longer available.</string>
+    <string name="notes_original_gone">The original note changed or is no longer available.</string>
+    <string name="notes_search">Search notes, books or #tags</string>
+    <string name="notes_clear_search">Clear search</string>
+    <plurals name="notes_due_count">
+        <item quantity="one">%1$d due</item>
+        <item quantity="other">%1$d due</item>
+    </plurals>
+    <string name="notes_review_due">Review  ·  %1$d</string>
+    <string name="notes_review_due_description">Review due flashcards</string>
+    <string name="notes_suggest_for">Suggest for %1$d</string>
+    <string name="notes_stop_selecting">Stop selecting</string>
+    <string name="notes_select">Select notes</string>
+    <string name="notes_choose_to_suggest">Choose notes to suggest changes for</string>
+    <plurals name="notes_selected_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="notes_recent_entries">Recent entries</string>
+    <plurals name="notes_entries_shown">
+        <item quantity="one">%1$d of %2$d entry</item>
+        <item quantity="other">%1$d of %2$d entries</item>
+    </plurals>
+    <string name="notes_order_latest_first">Latest first</string>
+    <string name="notes_order_by_book">By book</string>
+    <string name="notes_order_by_chapter">By chapter</string>
+    <string name="notes_show_all">Show all</string>
+    <string name="notes_show_pinned">Show pinned notes</string>
+    <plurals name="notes_results_count">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d results</item>
+    </plurals>
+    <string name="notes_none_pinned">No pinned notes here</string>
+    <string name="notes_none_matching">No matching notes</string>
+    <string name="notes_none_matching_detail">Try another word or show all your notes.</string>
+    <string name="notes_only_own">Only your own notes and highlights can be changed here.</string>
+    <plurals name="notes_reviews_waiting">
+        <item quantity="one">%1$d review waiting to sync</item>
+        <item quantity="other">%1$d reviews waiting to sync</item>
+    </plurals>
+    <plurals name="notes_notes_waiting">
+        <item quantity="one">%1$d note waiting to sync</item>
+        <item quantity="other">%1$d notes waiting to sync</item>
+    </plurals>
+    <string name="notes_empty_title">Keep a passage</string>
+    <string name="notes_empty_write">Write at your place, or hold a passage while reading to highlight it.</string>
+    <string name="notes_empty_tv">Save a highlight or note while you read. You can revisit it here on your TV.</string>
+    <string name="notes_choose_book">Choose a book</string>
+    <string name="notes_browse_library">Browse library</string>
+
+    <!-- A note -->
+    <string name="notes_tab_note">Note</string>
+    <string name="notes_tab_explain">Explain</string>
+    <string name="notes_tab_practice">Practice</string>
+    <string name="notes_changed_elsewhere">Changed elsewhere. Edit to compare</string>
+    <string name="notes_waiting_to_sync">Waiting to sync</string>
+    <string name="notes_unpin">Unpin note</string>
+    <string name="notes_pin">Pin note</string>
+    <string name="notes_history">Note history</string>
+    <string name="notes_back_to_list">Back to notes</string>
+    <string name="notes_ask_question">Ask this question</string>
+    <string name="notes_ask">Ask</string>
+    <string name="notes_on_passage">On this passage</string>
+    <string name="notes_pinned_from_ask">Pinned from Ask on this device</string>
+
+    <!-- Explain and practise a note -->
+    <string name="notes_reading_passage">Reading your passage…</string>
+    <string name="notes_explain_unsupported">This server doesn’t support passage explanations yet.</string>
+    <string name="notes_plain_language">In plain language</string>
+    <string name="notes_authors_words">In the author’s words</string>
+    <string name="notes_source_only">Only the source passage is available for this note.</string>
+    <string name="notes_card_front">What does this passage mean?\n“%1$s”</string>
+    <string name="notes_make_flashcard">Make flashcard</string>
+    <string name="notes_fill_in">Fill in the missing word</string>
+    <string name="notes_from_memory">From memory</string>
+    <string name="notes_result_expired">This result has expired or changed. Reopen the passage to save a new answer.</string>
+    <string name="notes_model_gone">This model is no longer available. Your existing notes are safe.</string>
+    <string name="notes_recall_fallback">What did you save here?</string>
+
+    <!-- Explaining a highlight with a connected model -->
+    <string name="notes_open_usage">Open ChatGPT settings to review usage.</string>
+    <string name="notes_practice_title">Notes practice</string>
+    <string name="notes_connection_failed">Couldn’t check this connection.</string>
+    <string name="notes_connection_checking">Checking your connection…</string>
+    <string name="notes_connection_ended">This one-time request has ended. You can close the preview or return to your notes.</string>
+    <string name="notes_connection_unavailable">This connection isn’t available. End this session and open a new preview.</string>
+    <string name="notes_connection_live">Choose Explain in the sample note, then ChatGPT. Review the model and passage before using your plan.</string>
+    <string name="notes_connection_practice">Choose Explain in the sample note, then Practice models. The answer is simulated.</string>
+    <string name="notes_open_sample">Open sample note</string>
+    <string name="notes_check_again">Check again</string>
+    <string name="notes_explain_unavailable">Explanation unavailable</string>
+    <string name="notes_explain_checking">Checking your explanation…</string>
+    <string name="notes_plan_limit">Plan limit reached</string>
+    <string name="notes_request_declined">Request declined</string>
+    <string name="notes_connection_changed">Connection changed</string>
+    <string name="notes_request_ended">Request ended</string>
+    <string name="notes_waiting_approval">Waiting for approval</string>
+    <string name="notes_detail_to_notice">A detail to notice</string>
+    <string name="notes_your_explanation">Your explanation</string>
+    <string name="notes_original_passage">Original passage</string>
+    <string name="notes_choose_model">Choose a model</string>
+    <string name="notes_explain_highlight">Explain this highlight?</string>
+    <string name="notes_library_unavailable">Your library is temporarily unavailable. You can reopen this answer without asking a model.</string>
+    <string name="notes_answer_expired">This answer expired or couldn’t be verified. No new request was sent to a model.</string>
+    <string name="notes_checking_access">Checking access to your previous answer.</string>
+    <string name="notes_nothing_sent">Nothing was sent to the model.</string>
+    <string name="notes_limit_detail">Check your ChatGPT usage before trying again. No other account was used.</string>
+    <string name="notes_changed_detail">The account or model changed. Check your connection before trying again.</string>
+    <string name="notes_failed_live">No verified explanation came back. A sent request may have used plan allowance. WordPerch won’t retry.</string>
+    <string name="notes_failed">The request was declined, expired or couldn’t be verified. No other model was used.</string>
+    <string name="notes_pending_personal">%1$s · Account %2$d. Review this passage in WordPerch Personal. Stopping after approval may still use your plan.</string>
+    <string name="notes_pending_live">Approve once in WordPerch Personal. After dispatch, stopping may still use your ChatGPT plan or credits.</string>
+    <string name="notes_pending">Check this passage in WordPerch Personal. Choose Allow once or Cancel.</string>
+    <string name="notes_unsupported_answer">The passage didn’t support the returned explanation.</string>
+    <string name="notes_supporting_passage">Supporting passage  ·  Chapter %1$d</string>
+    <string name="notes_model_using_plan">%1$s  ·  Using ChatGPT plan</string>
+    <string name="notes_model_simulated">%1$s  ·  Simulated answer</string>
+    <string name="notes_live_intro">Only this fictional passage goes to OpenAI after approval. This uses your ChatGPT plan or credits. Your note stays private.</string>
+    <string name="notes_practice_intro">Try an explanation with a simulated model. Your note stays private. No account or credits needed.</string>
+    <string name="notes_practice_reader">Practice reader · No charge</string>
+    <string name="notes_computer_intro">Only this passage goes to the practice reader on your computer. Your note stays private. No account or credits needed.</string>
+    <string name="notes_plan_model">ChatGPT plan  ·  %1$s</string>
+    <string name="notes_my_computer">My computer</string>
+    <string name="notes_stop">Stop</string>
+    <string name="notes_send_for_approval">Send for approval</string>
+    <string name="notes_restore_explanation">Restore explanation</string>
+    <string name="notes_chapter_short">Ch. %1$d</string>
+    <string name="notes_read_in_chapter">Read passage in chapter %1$d</string>
+    <string name="notes_save_to_notes">Save to Notes</string>
+    <string name="notes_manage_connection">Manage connection</string>
+    <string name="notes_practice_settings">Practice settings</string>
+
+    <!-- Finishing a note started on the TV -->
+    <string name="notes_finish_title">Finish your note</string>
+    <string name="notes_finish_gone">This note was finished or let go already. Notes you save are in your notebook.</string>
+    <string name="notes_finish_started_on">Started on %1$s</string>
+    <string name="notes_finish_started_elsewhere">Started on another device</string>
+    <string name="notes_finish_passage">The passage</string>
+    <string name="notes_finish_write">Write your note</string>
+    <string name="notes_finish_yours">Your note</string>
+    <string name="notes_finish_let_go">Let it go</string>
+    <string name="notes_finish_let_go_done">Let go. Nothing was saved.</string>
+    <string name="notes_finish_let_go_failed">Couldn't let it go. %1$s</string>
+    <string name="notes_finish_saved">Saved to your notebook.</string>
+    <string name="notes_finish_save_failed">Couldn't save your note. %1$s</string>
+    <string name="notes_finish_read_there">Read there</string>
+
+    <!-- Two versions of a note -->
+    <string name="notes_compare_title">Compare edits</string>
+    <string name="notes_compare_later">Decide later</string>
+    <string name="notes_compare_intro">This note changed elsewhere. Choose which version to keep.</string>
+    <string name="notes_compare_mine">My version</string>
+    <string name="notes_compare_synced">Synced version</string>
+    <string name="notes_compare_keep_mine">Keep mine</string>
+    <string name="notes_compare_keep_synced">Keep synced</string>
+
+    <!-- Writing and reviewing notes -->
+    <string name="notes_panel_flashcards">Flashcards</string>
+    <string name="notes_panel_sources">Filter by book</string>
+    <string name="notes_panel_types">Types and tags</string>
+    <string name="notes_tags_everywhere">Tags in all books</string>
+    <string name="notes_sort_by">Sort by</string>
+    <string name="notes_order_recent">Recent</string>
+    <string name="notes_order_book">Book</string>
+    <string name="notes_order_chapter">Chapter</string>
+    <string name="notes_list_size">List size</string>
+    <string name="notes_roomy">Roomy</string>
+    <string name="notes_compact">Compact</string>
+    <string name="notes_show">Show</string>
+    <string name="notes_hide">Hide</string>
+    <string name="notes_practice_all">Practice all</string>
+    <string name="notes_refresh">Refresh notes</string>
+    <string name="notes_export_all">Export all books</string>
+    <string name="notes_export_book">Export this book</string>
+    <string name="notes_unavailable">Note unavailable</string>
+    <string name="notes_unavailable_detail">This entry may have changed on another device.</string>
+    <string name="notes_return">Return to notes</string>
+    <string name="notes_choose_book_intro">Choose a book to write at your reading position.</string>
+    <string name="notes_find_book">Find a book</string>
+    <string name="notes_no_books">No books found.</string>
+    <string name="notes_change_book">Change book</string>
+    <string name="notes_choose_passage">Choose a passage</string>
+    <string name="notes_no_text_here">There’s no text at this position. Hold a passage in the book to write there.</string>
+    <string name="notes_resolve_failed">Couldn’t resolve this version. Check the latest note.</string>
+    <string name="notes_save_flashcard">Save flashcard</string>
+    <string name="notes_save_reflection">Save reflection</string>
+    <string name="notes_save_highlight">Save highlight</string>
+    <string name="notes_keep_highlight_only">Keep highlight only</string>
+    <string name="notes_save_changes">Save changes</string>
+    <string name="notes_review_complete">Review complete</string>
+    <plurals name="notes_review_revisited">
+        <item quantity="one">You revisited %1$d saved entry.</item>
+        <item quantity="other">You revisited %1$d saved entries.</item>
+    </plurals>
+    <string name="notes_review_progress">%1$d of %2$d</string>
+    <string name="notes_reveal_word">Reveal word</string>
+    <string name="notes_reveal_passage">Reveal passage</string>
+    <string name="notes_got_it">Got it</string>
+    <string name="notes_again">Again</string>
+    <string name="notes_open_note">Open note</string>
+
+    <!-- Suggested changes from WordPerch -->
+    <plurals name="notes_suggestions_count">
+        <item quantity="one">%1$d suggested change</item>
+        <item quantity="other">%1$d suggested changes</item>
+    </plurals>
+    <string name="notes_suggestions_about">Merges, tags and filing WordPerch noticed in your notes.</string>
+    <string name="notes_suggestion_merge">Merge two notes</string>
+    <string name="notes_suggestion_tag">Add a tag</string>
+    <string name="notes_suggestion_file">File under a chapter</string>
+    <string name="notes_not_filed">Not filed under a chapter</string>
+    <plurals name="notes_suggestions_changed">
+        <item quantity="one">%1$d note changed.</item>
+        <item quantity="other">%1$d notes changed.</item>
+    </plurals>
+    <plurals name="notes_suggestions_stale">
+        <item quantity="one">%1$d no longer applied, because the note changed.</item>
+        <item quantity="other">%1$d no longer applied, because the note changed.</item>
+    </plurals>
+    <string name="notes_suggestions_failed">Couldn't change your notes. %1$s</string>
+    <string name="notes_suggestions_title">Suggested changes</string>
+    <string name="notes_suggestions_intro">Suggested by WordPerch from your notes. Nothing changes until you accept, and every change can be undone from a note's history.</string>
+    <string name="notes_suggestions_none">Nothing to suggest right now.</string>
+    <string name="notes_suggestions_accept_all">Accept all %1$d</string>
+    <string name="notes_before">Before</string>
+    <string name="notes_and">And</string>
+    <string name="notes_after_one">After, one note</string>
+    <string name="notes_after">After</string>
+    <string name="notes_added_tag">Added  #%1$s</string>
+    <string name="notes_no_chapter">No chapter</string>
+    <string name="notes_move_to_chapter">%1$s  →  Chapter %2$s</string>
+    <string name="notes_accept">Accept</string>
+    <string name="notes_skip">Skip</string>
+    <string name="notes_skip_failed">Couldn't skip it. %1$s</string>
+
+    <!-- A note's history -->
+    <string name="notes_reason_made">Made</string>
+    <string name="notes_reason_edited">Edited</string>
+    <string name="notes_reason_restored">Restored an earlier version</string>
+    <string name="notes_reason_merged">Merged with another note</string>
+    <string name="notes_reason_tagged">Tag added</string>
+    <string name="notes_reason_filed_in">Filed under Chapter %1$d</string>
+    <string name="notes_reason_filed">Filed under a chapter</string>
+    <string name="notes_reason_moved">Moved to the new file</string>
+    <string name="notes_reason_changed">Changed</string>
+    <string name="notes_history_now">Now</string>
+    <string name="notes_history_version">Version %1$d</string>
+    <string name="notes_history_line">%1$s, %2$s</string>
+    <string name="notes_history_just_now">just now</string>
+    <plurals name="notes_history_minutes">
+        <item quantity="one">%1$d min ago</item>
+        <item quantity="other">%1$d min ago</item>
+    </plurals>
+    <plurals name="notes_history_hours">
+        <item quantity="one">%1$d h ago</item>
+        <item quantity="other">%1$d h ago</item>
+    </plurals>
+    <string name="notes_history_yesterday">yesterday</string>
+    <plurals name="notes_history_days">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <string name="notes_history_took_in">Took in: “%1$s”</string>
+    <string name="notes_history_restore">Restore this version</string>
+    <string name="notes_history_restored">Restored. The note's history keeps every version.</string>
+    <string name="notes_history_changed">This note changed on another device. Here is its history now.</string>
+    <string name="notes_history_restore_failed">Couldn't restore it. %1$s</string>
+
+    <!-- Export -->
+    <string name="notes_export_this_book">This book</string>
+    <string name="notes_export_every_book">Every book</string>
+    <string name="notes_export_summary">%1$s  ·  %2$s</string>
+    <string name="notes_export_download">Download</string>
+    <string name="notes_export_started">Your export is downloading.</string>
+    <string name="notes_export_failed">Couldn't export. %1$s</string>
+    <string name="notes_export_title">Export</string>
+    <string name="notes_export_intro">Everything comes from %1$s. WordPerch keeps no copy anywhere else.</string>
+    <string name="notes_export_format">Format</string>
+    <string name="notes_export_zip">Everything, in one ZIP</string>
+    <string name="notes_export_zip_about">Notes as Markdown, reading as CSV, Ask as JSON, and wordperch.json to put it back.</string>
+    <string name="notes_export_markdown">Markdown files</string>
+    <string name="notes_export_markdown_about">A file per note, with its WordPerch id and version, for Obsidian or any editor.</string>
+    <string name="notes_export_archive">WordPerch archive</string>
+    <string name="notes_export_archive_about">wordperch.json alone, to import on another WordPerch server.</string>
+    <string name="notes_export_folder">Folder</string>
+    <string name="notes_export_folder_name">Folder name</string>
+    <string name="notes_export_vault">Unzip it into your vault: each book gets a folder of notes and a page listing them.</string>
+    <string name="notes_export_contents">What goes in</string>
+    <string name="notes_export_notes">Notes and highlights</string>
+    <string name="notes_export_notes_about">notes.md, by book, with each passage.</string>
+    <string name="notes_export_reading">Reading</string>
+    <string name="notes_export_reading_about">Where you are in each book, and a Goodreads file.</string>
+    <string name="notes_export_ask">Ask history</string>
+    <string name="notes_export_ask_about">Your questions and how far each answer could read.</string>
+    <string name="notes_export_books">Books</string>
+    <string name="notes_export_only">Only %1$s</string>
+    <string name="notes_export_only_this">Only this book</string>
+    <string name="notes_export_only_about">Just this book's notes and reading.</string>
+    <string name="notes_export_every_about">Everything you've read and kept.</string>
+
+    <!-- Sharing a quote -->
+    <string name="notes_quote_style_cover">Cover</string>
+    <string name="notes_quote_style_night">Night</string>
+    <string name="notes_quote_style_paper">Paper</string>
+    <string name="notes_quote_text">“%1$s”\n— %2$s</string>
+    <string name="notes_share_picture_copied">Picture copied.</string>
+    <string name="notes_share_quote_copied">Quote copied.</string>
+    <string name="notes_share_unavailable">This device can't share from here.</string>
+    <string name="notes_share_title">Share quote</string>
+    <string name="notes_share_card">Quote card: %1$s</string>
+    <string name="notes_share_image">Share image</string>
+    <string name="notes_share_picture_failed">Couldn't make the picture. Share it as text instead.</string>
+    <string name="notes_share_text">Share text</string>
+
+    <!-- Suggest changes from selected notes -->
+    <string name="notes_block_link">Link two notes</string>
+    <string name="notes_block_title">Add a title</string>
+    <string name="notes_block_tag">Add a tag</string>
+    <string name="notes_block_summary">Save a summary</string>
+    <string name="notes_block_flashcard">Make a flashcard</string>
+    <string name="notes_part_link">Link</string>
+    <string name="notes_part_title">Title</string>
+    <string name="notes_part_tag">Tag</string>
+    <string name="notes_part_summary">Summary</string>
+    <string name="notes_part_flashcard">Flashcard</string>
+    <string name="notes_part_layout">Layout</string>
+    <plurals name="notes_selection_notes">
+        <item quantity="one">%1$d note</item>
+        <item quantity="other">%1$d notes</item>
+    </plurals>
+    <plurals name="notes_selection_books">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
+    <string name="notes_selection_chapters_two">Chapters %1$d and %2$d</string>
+    <string name="notes_selection_chapters_many">Chapters %1$s and %2$d</string>
+    <string name="notes_change_link">Link “%1$s” and “%2$s” with #%3$s.</string>
+    <string name="notes_change_title">Title “%1$s” as “%2$s”.</string>
+    <string name="notes_change_tag">Tag “%1$s” #%2$s.</string>
+    <string name="notes_change_summary">Save a summary on the passage of “%1$s”: %2$s</string>
+    <string name="notes_change_flashcard">Make a flashcard. Question: %1$s Answer: %2$s</string>
+    <string name="notes_reject_unreadable">WordPerch couldn’t read this suggestion, so it shows none of it.</string>
+    <string name="notes_reject_unknown">WordPerch has no way to show this kind of change.</string>
+    <string name="notes_reject_unselected">It refers to a note you didn’t select.</string>
+    <string name="notes_reject_cites_unselected">It cites a note you didn’t select.</string>
+    <string name="notes_reject_saved">Saved explanations, recaps and cards keep their own form.</string>
+    <string name="notes_reject_title_shape">The title isn’t one short line.</string>
+    <string name="notes_reject_has_title">The note already starts with this title.</string>
+    <string name="notes_reject_tag_shape">“%1$s” isn’t a tag you could type.</string>
+    <string name="notes_reject_links_unselected">It links to a note you didn’t select.</string>
+    <string name="notes_reject_self_link">A note can’t be linked to itself.</string>
+    <string name="notes_reject_share_tag">These notes already share #%1$s.</string>
+    <string name="notes_reject_has_tag">The note already has #%1$s.</string>
+    <string name="notes_reject_no_passage">This note has no passage to keep it on.</string>
+    <string name="notes_reject_no_sources">It doesn’t say which of your notes it comes from.</string>
+    <string name="notes_reject_summary_length">The summary is too short or too long to keep.</string>
+    <string name="notes_reject_card_length">The question or answer is missing or too long.</string>
+    <string name="notes_reject_answer">Its answer isn’t in the notes it cites.</string>
+    <string name="notes_reject_repeat">It repeats another suggestion.</string>
+    <plurals name="notes_disclose_external_made">
+        <item quantity="one">%2$s read the selected note, their passages and nothing else.</item>
+        <item quantity="other">%2$s read the %1$d selected notes, their passages and nothing else.</item>
+    </plurals>
+    <plurals name="notes_disclose_external">
+        <item quantity="one">Suggest changes sends the selected note and their passages to %2$s. Nothing else leaves your server.</item>
+        <item quantity="other">Suggest changes sends the %1$d selected notes and their passages to %2$s. Nothing else leaves your server.</item>
+    </plurals>
+    <plurals name="notes_disclose_local_made">
+        <item quantity="one">Made on this device from the selected note. Nothing was sent to a model or another server.</item>
+        <item quantity="other">Made on this device from the %1$d selected notes. Nothing was sent to a model or another server.</item>
+    </plurals>
+    <plurals name="notes_disclose_local">
+        <item quantity="one">Suggest changes reads only the selected note, on this device. Nothing is sent to a model.</item>
+        <item quantity="other">Suggest changes reads only the %1$d selected notes, on this device. Nothing is sent to a model.</item>
+    </plurals>
+    <string name="notes_proposal_text_title">Suggested changes for %1$s</string>
+    <string name="notes_proposal_text_selected">Selected:</string>
+    <string name="notes_proposal_text_changes">Changes:</string>
+    <string name="notes_proposal_text_not_shown">Not shown:</string>
+    <string name="notes_proposal_rejected_line">%1$s: %2$s</string>
+    <string name="notes_apply_deleted">This note was deleted elsewhere.</string>
+    <string name="notes_apply_anchor_deleted">The note it goes with was deleted elsewhere.</string>
+    <string name="notes_apply_offline">Couldn’t reach your server. Nothing else changed.</string>
+    <string name="notes_apply_refused">Your server refused this change.</string>
+    <string name="notes_undo_blocked">A note changed after this. Open its history to go back.</string>
+    <string name="notes_undo_new_changed">The new note changed after this. Delete it from Notes if you no longer want it.</string>
+    <string name="notes_undo_offline">Couldn’t reach your server to undo this.</string>
+    <string name="notes_undo_refused">Your server refused the undo.</string>
+    <string name="notes_local_proposer">WordPerch on this device</string>
+
+    <!-- The Suggest changes screen -->
+    <string name="notes_proposal_reselect">Select notes in Notes again to suggest changes for them.</string>
+    <string name="notes_proposal_unreachable">Couldn’t reach %1$s. Nothing changed.</string>
+    <string name="notes_proposal_none_this_time">No suggestion this time. Nothing changed.</string>
+    <string name="notes_proposal_waiting">Couldn’t reach your server. Changes not applied yet are kept here to try again.</string>
+    <string name="notes_proposal_conflict">A note changed since you selected it. Choose how to go on.</string>
+    <plurals name="notes_proposal_applied">
+        <item quantity="one">%1$d change applied.</item>
+        <item quantity="other">%1$d changes applied.</item>
+    </plurals>
+    <string name="notes_proposal_added_newer">Added to the newer version.</string>
+    <string name="notes_proposal_left">Left as it was.</string>
+    <string name="notes_proposal_undone">Undone. Your notes are as they were.</string>
+    <string name="notes_proposal_suggesting">Suggesting…</string>
+    <string name="notes_proposal_reject">Reject</string>
+    <string name="notes_proposal_nothing_changed">Nothing changed.</string>
+    <plurals name="notes_proposal_apply">
+        <item quantity="one">Apply %1$d change</item>
+        <item quantity="other">Apply %1$d changes</item>
+    </plurals>
+    <string name="notes_proposal_undo_all">Undo all</string>
+    <string name="notes_proposal_nothing">Nothing to suggest for these notes.</string>
+    <string name="notes_proposal_by">Suggested by %1$s</string>
+    <string name="notes_proposal_show_changes">Show changes</string>
+    <string name="notes_proposal_show_text">Show as text</string>
+    <string name="notes_proposal_until_applied">Nothing changes until you include a change and apply it.</string>
+    <string name="notes_proposal_not_shown">Not shown</string>
+    <string name="notes_proposal_selected">Selected  ·  %1$s</string>
+    <string name="notes_proposal_included">Included</string>
+    <string name="notes_proposal_not_included">Not included</string>
+    <string name="notes_proposal_before_at">Before  ·  %1$s</string>
+    <string name="notes_proposal_new_note">New note on the passage of “%1$s”</string>
+    <string name="notes_proposal_question">Question: %1$s</string>
+    <string name="notes_proposal_answer">Answer: %1$s</string>
+    <string name="notes_proposal_from">From your notes in %1$s</string>
+    <string name="notes_proposal_conflict_title">This note changed after you selected it.</string>
+    <string name="notes_proposal_now">Now</string>
+    <string name="notes_proposal_with_change">With this change</string>
+    <string name="notes_proposal_add_newer">Add to the newer version</string>
+    <string name="notes_proposal_keep">Keep it as it is</string>
+    <string name="notes_proposal_undo">Undo</string>
+    <string name="notes_status_applied">Applied</string>
+    <string name="notes_status_conflict">Needs a choice</string>
+    <string name="notes_status_waiting">Not applied yet</string>
+    <string name="notes_status_refused">Not applied</string>
+    <string name="notes_status_undone">Undone</string>
+    <string name="notes_status_kept">Left as it was</string>
+</resources>

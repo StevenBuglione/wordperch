@@ -41,22 +41,59 @@ import wordperch.ui.screens.study.StudyReturn
 import wordperch.ui.screens.tv.TvNow
 import wordperch.ui.tokens.Device
 import wordperch.ui.tokens.Mode
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.app_back
+import wordperch.ui.screens.resources.app_card_changed_elsewhere
+import wordperch.ui.screens.resources.app_connect_enter_address
+import wordperch.ui.screens.resources.app_connect_not_wordperch
+import wordperch.ui.screens.resources.app_connect_unreachable
+import wordperch.ui.screens.resources.app_intelligence_off
+import wordperch.ui.screens.resources.app_note_changed_elsewhere
+import wordperch.ui.screens.resources.app_notes_refused
+import wordperch.ui.screens.resources.app_reviews_waiting_storage
+import wordperch.ui.screens.resources.app_row_also
+import wordperch.ui.screens.resources.app_row_authors
+import wordperch.ui.screens.resources.app_row_because
+import wordperch.ui.screens.resources.app_row_borrowed
+import wordperch.ui.screens.resources.app_row_catchup
+import wordperch.ui.screens.resources.app_row_recent
+import wordperch.ui.screens.resources.app_row_season
+import wordperch.ui.screens.resources.app_row_series
+import wordperch.ui.screens.resources.app_row_shelf
+import wordperch.ui.screens.resources.app_row_short
+import wordperch.ui.screens.resources.app_row_upnext
+import wordperch.ui.screens.resources.app_save_needs_server
+import wordperch.ui.screens.resources.app_settings
+import wordperch.ui.screens.resources.app_start_over_failed
+import wordperch.ui.screens.resources.app_tab_authors
+import wordperch.ui.screens.resources.app_tab_home
+import wordperch.ui.screens.resources.app_tab_inbox
+import wordperch.ui.screens.resources.app_tab_library
+import wordperch.ui.screens.resources.app_tab_notes
+import wordperch.ui.screens.resources.app_tab_search
+import wordperch.ui.screens.resources.app_tab_series
+import wordperch.ui.screens.resources.app_tab_top
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.i18n.plural
+import wordperch.ui.screens.resources.app_back_notebook
 
 enum class Shared { SHARED, COPIED, NONE }
 
 /** One of Home's rows below the book being read, and whether this device shows it. */
 data class HomeRow(val id: String, val shown: Boolean = true) {
-    val label: String get() = labels[id] ?: id
+    val label: String get() = labels[id]?.let { tr(it) } ?: id
     companion object {
         const val KEY = "home.rows"
+        /** Each row's id and its name, in the order Home shows them by default. */
         val labels = linkedMapOf(
             // Borrowed books (#100) come before Recently added: a loan has a due date.
-            "catchup" to "Catch up", "also" to "Also reading", "upnext" to "Up next", "borrowed" to "Borrowed", "recent" to "Recently added",
+            "catchup" to Res.string.app_row_catchup, "also" to Res.string.app_row_also, "upnext" to Res.string.app_row_upnext,
+            "borrowed" to Res.string.app_row_borrowed, "recent" to Res.string.app_row_recent,
             // Curated from the reader's own library (#99); each shows only when the server has three books for it.
-            "series" to "Next in your series", "authors" to "Unread from authors you finish", "short" to "Short reads for tonight",
-            "shelf" to "Back on your shelf", "because" to "Because you read",
+            "series" to Res.string.app_row_series, "authors" to Res.string.app_row_authors, "short" to Res.string.app_row_short,
+            "shelf" to Res.string.app_row_shelf, "because" to Res.string.app_row_because,
             // The household edition's themed rows: holidays, seasons and the owner's dates, together.
-            "season" to "Seasonal and themed",
+            "season" to Res.string.app_row_season,
         )
         /** "upnext,-also,catchup": the saved order, hidden rows marked; rows added in later versions join at the end. */
         fun read(saved: String?): List<HomeRow> {
@@ -72,7 +109,7 @@ data class HomeRow(val id: String, val shown: Boolean = true) {
 interface Platform {
     val device: Device
     /** The device's time zone as an IANA name, such as `Europe/Paris`, so reading days are the reader's own. */
-    val timeZone: String get() = "UTC"
+    val timeZone: String get() = "UTC" // i18n-ignore: time zone id
     /** One of the reader's own font files (#144) as a face Compose can draw with, or null where that can't be done. */
     fun font(id: String, data: ByteArray, weight: Int, italic: Boolean): androidx.compose.ui.text.font.Font? = null
     /** Whether text here can break words with hyphens at line ends. */
@@ -162,7 +199,7 @@ interface Platform {
     /** Minutes this device's clock is ahead of UTC, for quiet hours. */
     fun utcOffsetMinutes(): Int = 0
     /** The device's time zone by its IANA name, for work the server schedules in local time. */
-    fun zoneId(): String = "UTC"
+    fun zoneId(): String = "UTC" // i18n-ignore: time zone id
     /** Whether this device can schedule its own alerts for later, for the reading reminder. */
     val remindsLocally: Boolean get() = false
     /** How late this system may deliver a scheduled reminder, in seconds. */
@@ -308,11 +345,11 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
                 try {
                     queue.send(::active) { api.gradeCard(actor is Session.Display, it, expected) }
                 } catch (_: QueueUnavailable) {
-                    if (active()) notice = "Reviews are waiting for access to device storage."
+                    if (active()) notice = tr(Res.string.app_reviews_waiting_storage)
                     break
                 }
                 if (active() && conflicts != queue.conflicts)
-                    notice = "A card changed on another device. We kept the latest version."
+                    notice = tr(Res.string.app_card_changed_elsewhere)
                 if (queue.waiting.isEmpty()) break
                 kotlinx.coroutines.delay(wait)
                 wait = (wait * 2).coerceAtMost(30_000L)
@@ -349,8 +386,8 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
                 if (!active()) return@launch
                 val openBook = (route as? Route.Reader)?.id
                 if (queue.waiting.any { it.conflict && it !in prior && it.bookId != openBook })
-                    notice = "A note changed elsewhere. Open it in your notebook or its book to compare edits."
-                if (refused > 0) notice = if (refused == 1) "Your server turned down a note saved on this device." else "Your server turned down $refused notes saved on this device."
+                    notice = tr(Res.string.app_note_changed_elsewhere)
+                if (refused > 0) notice = plural(Res.plurals.app_notes_refused, refused, refused)
             }
             runCatching { saved.sendPlaces(c, reader, platform.deviceName) }
         }
@@ -462,7 +499,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     fun startOver(id: String, title: String, href: String?) {
         scope.launch {
             val done = runCatching { client?.startOver(id, display = isTv) ?: error("no server") }.isSuccess
-            if (done) open(Route.Reader(id, title, href)) else notice = "Couldn't start over. Check the connection and try again."
+            if (done) open(Route.Reader(id, title, href)) else notice = tr(Res.string.app_start_over_failed)
         }
     }
     /** Set by a tab that opens the library on its books in progress, read once by the library. */
@@ -662,14 +699,14 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
 
     /** Checks the address answers as a WordPerch server and remembers it. */
     suspend fun connect(address: String): String? {
-        val normalized = normalize(address) ?: return "Enter your server's address, like https://books.example.com."
+        val normalized = normalize(address) ?: return tr(Res.string.app_connect_enter_address)
         val candidate = clientFor(normalized)
         val status = try {
             candidate.setupStatus()
         } catch (e: ApiException) {
-            return "That address answered, but not as a WordPerch server."
+            return tr(Res.string.app_connect_not_wordperch)
         } catch (e: Throwable) {
-            return "Can't reach $normalized. Check the address and that this device is on the same network."
+            return tr(Res.string.app_connect_unreachable, normalized)
         }
         // A server with no owner or no library is set up in a browser, never from a device (#76).
         val library = status.state != "claim_required" && runCatching { candidate.capabilities().libraryConfigured }.getOrDefault(true)
@@ -928,7 +965,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
      */
     internal fun openAiSettings() {
         if (isTv) return
-        requestedSettingsSection = "Intelligence"
+        requestedSettingsSection = "Intelligence" // i18n-ignore: a settings section id
         open(Route.Home("settings"))
     }
 
@@ -1002,7 +1039,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
                 reset(Route.Home(when (parts[1]) { "author" -> "authors"; "series" -> "series"; "upnext" -> "home"; else -> "library" }))
                 // The ID is percent-encoded, since a library's own IDs may hold ":" or "/".
                 val id = if (parts[1] == "upnext") "" else runCatching { parts[2].decodeURLPart() }.getOrDefault(parts[2])
-                open(Route.Shelf(parts[1], id, parts.getOrElse(3) { "" }.ifEmpty { if (parts[1] == "upnext") "Up next" else "" }))
+                open(Route.Shelf(parts[1], id, parts.getOrElse(3) { "" }.ifEmpty { if (parts[1] == "upnext") tr(Res.string.app_row_upnext) else "" }))
             }
             // "search:dune" opens Search already asking.
             "search" -> { heard = parts.getOrNull(1); tab("search") }
@@ -1037,7 +1074,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
      * A comic's pages are kept drawn for a screen [screenPixels] wide.
      */
     fun saveBook(bookId: String, title: String, screenPixels: Float = 1080f, done: (String?) -> Unit = {}) {
-        val c = client ?: return done("Connect to your server to save a book.")
+        val c = client ?: return done(tr(Res.string.app_save_needs_server))
         scope.launch { done(saved.save(c, bookId, title, null, kotlin.time.Clock.System.now().epochSeconds, screenPixels)) }
     }
 
@@ -1064,7 +1101,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
             tabAnnouncement = tabName(tab)
         } else {
             tabTops.tryEmit(tab)
-            tabAnnouncement = "${tabName(tab)}, top"
+            tabAnnouncement = tr(Res.string.app_tab_top, tabName(tab))
         }
     }
 
@@ -1079,7 +1116,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         }
     }
 
-    private fun tabName(tab: String) = when (tab) { "notebook" -> "Notes"; else -> tab.replaceFirstChar { it.uppercase() } }
+    private fun tabName(tab: String) = tabLabel(tab) ?: tab.replaceFirstChar { it.uppercase() }
 
     /** Keeps the tab showing as it is, then shows [id] as [screens]. */
     private fun switchTab(id: String, screens: List<Route>) {
@@ -1141,12 +1178,33 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     /** The result code the server sent the browser back with after an identity-provider sign-in (`?signin=`). */
     var signInResult by mutableStateOf<String?>(null)
 
+    /** The interface language the reader chose, such as "es", or null to follow the device (#139). */
+    var language: String? by mutableStateOf(platform.store.get("ui.language")?.takeIf { it != "device" })
+        private set
+
+    /** The interface's language now, for text made outside composition. */
+    val locale: wordperch.ui.screens.i18n.UiLocale get() = wordperch.ui.screens.i18n.UiLocale.of(language)
+
+    /** Shows the interface in [tag], or the device's language for null, here at once and on the reader's other devices. */
+    fun chooseLanguage(tag: String?) {
+        languageFromServer(tag ?: "device")
+        val client = client ?: return
+        val display = session is Session.Display
+        scope.launch { runCatching { client.changePreferences(mapOf("ui.language" to (tag ?: "device")), display) } }
+    }
+
+    /** The reader's language as their server keeps it ("device", "es"), at start and after signing in. */
+    fun languageFromServer(value: String) {
+        val tag = value.takeIf { it != "device" && it.isNotBlank() }
+        language = tag
+        if (tag == null) platform.store.remove("ui.language") else platform.store.put("ui.language", tag)
+    }
+
     /**
      * A TV's pairing code from its scanned QR code (`?pair=`), found in Settings → Devices once the reader is signed in
      * (#138). Kept for ten minutes so it survives the identity provider's sign-in, which reloads the page.
      */
     var pendingPair by mutableStateOf<String?>(null)
-
     /** Takes [code] from a scanned QR code, or the one kept before a provider sign-in when there's none. */
     fun pairFromLink(code: String?, now: Long) {
         val store = platform.store
@@ -1158,22 +1216,21 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         pendingPair = chosen
         tour = "settings:Devices"
     }
-
     /** The scanned code was looked up; it isn't offered again. */
     fun pairTaken() {
         pendingPair = null
         platform.store.remove("pair.pending")
     }
-
     /** What Ctrl+F (Cmd+F) does on the screen showing: in a book, search in it. Null where it does nothing. */
     var onFind: (() -> Unit)? = null
 
     /** Goes back one screen. Returns false at the root, so the platform can leave the app. */
     /** Where Back goes, in words, for a Back button's label: "Library", "Search", or a book's title. */
     val backLabel: String get() = when (val before = stack.getOrNull(stack.size - 2)) {
-        is Route.Home -> when (before.tab) { "home" -> "Home"; "inbox" -> "Inbox"; else -> before.tab.replaceFirstChar { it.uppercase() } }
-        null -> "Home"
-        else -> "Back"
+        is Route.Home -> if (before.tab == "notebook") tr(Res.string.app_back_notebook)
+            else tabLabel(before.tab) ?: before.tab.replaceFirstChar { it.uppercase() }
+        null -> tr(Res.string.app_tab_home)
+        else -> tr(Res.string.app_back)
     }
 
     /** On a TV: what it shows now, for the reader's phone, and what the phone asks of it. */
@@ -1245,7 +1302,20 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
 }
 
 /** Said when something reaches Ask or Talk anyway, such as a shortcut, while the owner has Intelligence off. */
-internal const val INTELLIGENCE_OFF = "The server's owner has turned off Intelligence for your account."
+internal val INTELLIGENCE_OFF: String get() = tr(Res.string.app_intelligence_off)
+
+/** A tab's name by its id, in the interface's language, or null for a tab without one here. */
+internal fun tabLabel(tab: String): String? = when (tab) {
+    "home" -> tr(Res.string.app_tab_home)
+    "library" -> tr(Res.string.app_tab_library)
+    "series" -> tr(Res.string.app_tab_series)
+    "authors" -> tr(Res.string.app_tab_authors)
+    "notebook" -> tr(Res.string.app_tab_notes)
+    "search" -> tr(Res.string.app_tab_search)
+    "settings" -> tr(Res.string.app_settings)
+    "inbox" -> tr(Res.string.app_tab_inbox)
+    else -> null
+}
 
 /** The same book page, or the same book's reader with no particular place to go to: a repeated open. */
 private fun Route.repeats(current: Route): Boolean = when (this) {

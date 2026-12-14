@@ -1,6 +1,5 @@
 package wordperch.ui.screens.reader
 
-import wordperch.reader.SeriesVolumes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -86,6 +85,40 @@ import wordperch.ui.screens.Session
 import wordperch.ui.screens.Skeletons
 import wordperch.ui.screens.failure
 import wordperch.ui.screens.rememberLoad
+import wordperch.ui.screens.i18n.LocalUiLocale
+import wordperch.ui.screens.i18n.number
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_close
+import wordperch.ui.screens.resources.reader_comic_bookmark_page
+import wordperch.ui.screens.resources.reader_comic_bookmarks
+import wordperch.ui.screens.resources.reader_comic_direction
+import wordperch.ui.screens.resources.reader_comic_display
+import wordperch.ui.screens.resources.reader_comic_end
+import wordperch.ui.screens.resources.reader_comic_kept_book_device
+import wordperch.ui.screens.resources.reader_comic_kept_book_phone
+import wordperch.ui.screens.resources.reader_comic_kept_series_device
+import wordperch.ui.screens.resources.reader_comic_kept_series_phone
+import wordperch.ui.screens.resources.reader_comic_last_issue
+import wordperch.ui.screens.resources.reader_comic_layout
+import wordperch.ui.screens.resources.reader_comic_ltr
+import wordperch.ui.screens.resources.reader_comic_mark_failed
+import wordperch.ui.screens.resources.reader_comic_marked
+import wordperch.ui.screens.resources.reader_comic_next_issue
+import wordperch.ui.screens.resources.reader_comic_page_of
+import wordperch.ui.screens.resources.reader_comic_pages_of
+import wordperch.ui.screens.resources.reader_comic_read_next
+import wordperch.ui.screens.resources.reader_comic_remove_bookmark
+import wordperch.ui.screens.resources.reader_comic_rtl
+import wordperch.ui.screens.resources.reader_comic_scroll
+import wordperch.ui.screens.resources.reader_comic_single
+import wordperch.ui.screens.resources.reader_comic_two
+import wordperch.ui.screens.resources.reader_comic_unmark_failed
+import wordperch.ui.screens.resources.reader_comic_unmarked
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.resources.reader_comic_skipped_one
+import wordperch.ui.screens.resources.reader_comic_skipped_run
+import wordperch.ui.screens.resources.reader_comic_skipped_list
 
 /*
  * Comics and manga (#125). The server draws each page of the archive at one of a few widths, as it does a PDF's.
@@ -200,7 +233,7 @@ private fun ComicPages(model: AppModel, client: WordPerchClient, bookId: String,
     var skipped by remember(bookId) { mutableStateOf<String?>(null) }
     LaunchedEffect(bookId) {
         runCatching { client.nextIssue(bookId) }
-            .onSuccess { next = it.book; skipped = SeriesVolumes.skippedText(it.skipped, "Issue") }
+            .onSuccess { next = it.book; skipped = issuesSkipped(it.skipped) }
             // Without the server, the next issue as it stood when the comic was kept here.
             .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; next = model.saved.book(bookId)?.next }
     }
@@ -233,17 +266,18 @@ private fun ComicPages(model: AppModel, client: WordPerchClient, bookId: String,
         val mode = prefs.layout(wide)
         val views = remember(layout, mode) { comicViews(layout.pages, mode == "two") }
         val here = marks.bookmarks.filter { it.href == layout.pages.getOrNull(page)?.href }
+        val locale = LocalUiLocale.current
         fun toggleMark() = scope.launch {
             if (here.isNotEmpty()) {
                 for (m in here) runCatching { client.deleteBookmark(m.id) }.onSuccess { marks.bookmarks.remove(m) }
-                    .onFailure { e -> model.notice = "Couldn't remove the bookmark. ${failure(e).message}"; return@launch }
-                model.notice = "Bookmark removed."
+                    .onFailure { e -> model.notice = tr(Res.string.reader_comic_unmark_failed, failure(e).message.toString()); return@launch }
+                model.notice = tr(Res.string.reader_comic_unmarked)
                 return@launch
             }
             val (at, excerpt) = bookmarkHere(layout, page, null, 0f)
             runCatching { client.addBookmark(bookId, ReaderBookmarkInput(at.first, at.second, excerpt)) }
-                .onSuccess { m -> if (marks.bookmarks.none { it.id == m.id }) marks.bookmarks.add(m); model.notice = "Bookmarked page ${page + 1}." }
-                .onFailure { e -> model.notice = "Couldn't save the bookmark. ${failure(e).message}" }
+                .onSuccess { m -> if (marks.bookmarks.none { it.id == m.id }) marks.bookmarks.add(m); model.notice = tr(Res.string.reader_comic_marked, locale.number(page + 1)) }
+                .onFailure { e -> model.notice = tr(Res.string.reader_comic_mark_failed, failure(e).message.toString()) }
         }
         key(mode) {
             if (mode == "scroll") ComicScroll(images, layout, page, next, title, { page = it; atEnd = false }, { atEnd = true }, goTo, { goTo = null },
@@ -255,26 +289,26 @@ private fun ComicPages(model: AppModel, client: WordPerchClient, bookId: String,
         if (chrome || mode == "scroll") Box(Modifier.align(Alignment.TopCenter)) {
             val shown = views.getOrNull(viewOf(views, page)).orEmpty()
             val where = when {
-                atEnd -> "End of issue"
-                mode != "scroll" && shown.size == 2 -> "Pages ${shown[0] + 1}–${shown[1] + 1} of ${layout.pages.size}"
-                else -> "Page ${page + 1} of ${layout.pages.size}"
+                atEnd -> stringResource(Res.string.reader_comic_end)
+                mode != "scroll" && shown.size == 2 -> stringResource(Res.string.reader_comic_pages_of, number(shown[0] + 1), number(shown[1] + 1), number(layout.pages.size))
+                else -> stringResource(Res.string.reader_comic_page_of, number(page + 1), number(layout.pages.size))
             }
             ReaderTopBar(model, title, where, panel = false,
                 onType = { panel = if (panel == "display") null else "display" }, extra = {
-                    Tool(WpIcons.list, "Bookmarks", { panel = if (panel == "bookmarks") null else "bookmarks" })
-                    Tool(WpIcons.bookmark, if (here.isNotEmpty()) "Remove bookmark" else "Bookmark this page", { toggleMark() }, on = here.isNotEmpty())
+                    Tool(WpIcons.list, stringResource(Res.string.reader_comic_bookmarks), { panel = if (panel == "bookmarks") null else "bookmarks" })
+                    Tool(WpIcons.bookmark, stringResource(if (here.isNotEmpty()) Res.string.reader_comic_remove_bookmark else Res.string.reader_comic_bookmark_page), { toggleMark() }, on = here.isNotEmpty())
                 })
         }
         if (!phone && panel != null) Box(Modifier.align(Alignment.TopEnd).padding(top = 56.dp, end = 24.dp)) {
-            WpSheet(if (panel == "display") "Display" else "Bookmarks", Modifier.width(400.dp).heightIn(max = 680.dp), onDismiss = { panel = null }) {
+            WpSheet(stringResource(if (panel == "display") Res.string.reader_comic_display else Res.string.reader_comic_bookmarks), Modifier.width(400.dp).heightIn(max = 680.dp), onDismiss = { panel = null }) {
                 if (panel == "display") ComicOptions(prefs, look, model, wide, layout)
                 else BookmarkList(marks, layout) { p -> panel = null; goTo = p }
             }
         }
     }
     if (phone) {
-        PageDrawer("Display", panel == "display", { panel = null }) { ComicOptions(prefs, look, model, false, layout) }
-        PageDrawer("Bookmarks", panel == "bookmarks", { panel = null }) { BookmarkList(marks, layout) { p -> panel = null; goTo = p } }
+        PageDrawer(stringResource(Res.string.reader_comic_display), panel == "display", { panel = null }) { ComicOptions(prefs, look, model, false, layout) }
+        PageDrawer(stringResource(Res.string.reader_comic_bookmarks), panel == "bookmarks", { panel = null }) { BookmarkList(marks, layout) { p -> panel = null; goTo = p } }
     }
 }
 
@@ -282,14 +316,21 @@ private fun ComicPages(model: AppModel, client: WordPerchClient, bookId: String,
 @Composable
 internal fun ColumnScope.ComicOptions(prefs: ComicPrefs, look: ReaderLook, model: AppModel, wide: Boolean, layout: PdfLayout) {
     val c = wp.colors
-    Choice("Reading direction", listOf("ltr" to "Left to right", "rtl" to "Right to left"), prefs.direction, prefs::direction)
+    Choice(stringResource(Res.string.reader_comic_direction), listOf("ltr" to stringResource(Res.string.reader_comic_ltr),
+        "rtl" to stringResource(Res.string.reader_comic_rtl)), prefs.direction, prefs::direction)
     Spacer(Modifier.height(4.dp))
-    val choices = if (wp.isPhone) listOf("single" to "Single page", "scroll" to "Scroll")
-        else listOf("single" to "Single page", "two" to "Two pages", "scroll" to "Scroll")
-    Choice("Layout", choices, prefs.layout(wide).let { if (wp.isPhone && it == "two") "single" else it }, prefs::layout)
+    val single = "single" to stringResource(Res.string.reader_comic_single)
+    val scroll = "scroll" to stringResource(Res.string.reader_comic_scroll)
+    val choices = if (wp.isPhone) listOf(single, scroll)
+        else listOf(single, "two" to stringResource(Res.string.reader_comic_two), scroll)
+    Choice(stringResource(Res.string.reader_comic_layout), choices, prefs.layout(wide).let { if (wp.isPhone && it == "two") "single" else it }, prefs::layout)
     val series = layout.series
-    WpText(if (series != null) "Kept for $series on this ${if (wp.isPhone) "phone" else "device"}. A wide page always shows alone."
-        else "Kept for this book on this ${if (wp.isPhone) "phone" else "device"}. A wide page always shows alone.",
+    WpText(when {
+        series != null && wp.isPhone -> stringResource(Res.string.reader_comic_kept_series_phone, series)
+        series != null -> stringResource(Res.string.reader_comic_kept_series_device, series)
+        wp.isPhone -> stringResource(Res.string.reader_comic_kept_book_phone)
+        else -> stringResource(Res.string.reader_comic_kept_book_device)
+    },
         13f, c.text3, Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), lineHeight = 1.4f)
     DeviceOptions(look, model.platform)
 }
@@ -416,23 +457,35 @@ internal fun ComicEnd(title: String, next: ShelfBook?, onNext: (ShelfBook) -> Un
     val c = wp.colors
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 420.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            WpText("End of issue", 13f, c.text3, weight = FontWeight.SemiBold)
+            WpText(stringResource(Res.string.reader_comic_end), 13f, c.text3, weight = FontWeight.SemiBold)
             WpText(title, 22f, c.text1, weight = FontWeight.SemiBold, maxLines = 2)
             Spacer(Modifier.height(14.dp))
             if (next != null) {
                 Column(Modifier.fillMaxWidth().background(c.raised, RoundedCornerShape(18.dp)).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    WpText("Next issue", 13f, c.text3, weight = FontWeight.SemiBold)
+                    WpText(stringResource(Res.string.reader_comic_next_issue), 13f, c.text3, weight = FontWeight.SemiBold)
                     WpText(next.title, 18f, c.text1, weight = FontWeight.Medium, maxLines = 2)
                     skipped?.let { WpText(it, 14f, c.text3, maxLines = 2) }
                     Spacer(Modifier.height(8.dp))
-                    WpButton("Read next issue", { onNext(next) }, icon = WpIcons.arrowRight, modifier = Modifier.fillMaxWidth())
+                    WpButton(stringResource(Res.string.reader_comic_read_next), { onNext(next) }, icon = WpIcons.arrowRight, modifier = Modifier.fillMaxWidth())
                 }
             } else {
-                WpText("That's the last issue in your library for now.", 15f, c.text2, lineHeight = 1.4f)
+                WpText(stringResource(Res.string.reader_comic_last_issue), 15f, c.text2, lineHeight = 1.4f)
                 Spacer(Modifier.height(8.dp))
-                WpButton("Close", onClose, kind = ButtonKind.SECONDARY)
+                WpButton(stringResource(Res.string.common_close), onClose, kind = ButtonKind.SECONDARY)
             }
         }
+    }
+}
+
+/** "Issue 4 isn't in your library", "Issues 4 and 5 aren't…" or "Issues 4 to 7 aren't…": what reading on skips (#136); null for none. */
+internal fun issuesSkipped(numbers: List<Int>): String? {
+    if (numbers.isEmpty()) return null
+    val sorted = numbers.sorted()
+    return when {
+        sorted.size == 1 -> tr(Res.string.reader_comic_skipped_one, sorted.single())
+        sorted.size > 2 && sorted.last() - sorted.first() == sorted.size - 1 ->
+            tr(Res.string.reader_comic_skipped_run, sorted.first(), sorted.last())
+        else -> tr(Res.string.reader_comic_skipped_list, sorted.dropLast(1).joinToString(", "), sorted.last())
     }
 }

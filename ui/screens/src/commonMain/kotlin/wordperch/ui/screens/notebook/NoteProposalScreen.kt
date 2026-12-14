@@ -15,11 +15,68 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.stringResource
 import wordperch.client.DisplayNote
 import wordperch.ui.kit.*
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Route
 import wordperch.ui.screens.Session
+import wordperch.ui.screens.i18n.LocalUiLocale
+import wordperch.ui.screens.i18n.plural
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_cancel
+import wordperch.ui.screens.resources.common_done
+import wordperch.ui.screens.resources.common_try_again
+import wordperch.ui.screens.resources.notes_after
+import wordperch.ui.screens.resources.notes_back_to_notes
+import wordperch.ui.screens.resources.notes_before
+import wordperch.ui.screens.resources.notes_highlight_only
+import wordperch.ui.screens.resources.notes_proposal_add_newer
+import wordperch.ui.screens.resources.notes_proposal_added_newer
+import wordperch.ui.screens.resources.notes_proposal_answer
+import wordperch.ui.screens.resources.notes_proposal_applied
+import wordperch.ui.screens.resources.notes_proposal_apply
+import wordperch.ui.screens.resources.notes_proposal_before_at
+import wordperch.ui.screens.resources.notes_proposal_by
+import wordperch.ui.screens.resources.notes_proposal_conflict
+import wordperch.ui.screens.resources.notes_proposal_conflict_title
+import wordperch.ui.screens.resources.notes_proposal_from
+import wordperch.ui.screens.resources.notes_proposal_included
+import wordperch.ui.screens.resources.notes_proposal_keep
+import wordperch.ui.screens.resources.notes_proposal_left
+import wordperch.ui.screens.resources.notes_proposal_new_note
+import wordperch.ui.screens.resources.notes_proposal_none_this_time
+import wordperch.ui.screens.resources.notes_proposal_not_included
+import wordperch.ui.screens.resources.notes_proposal_not_shown
+import wordperch.ui.screens.resources.notes_proposal_nothing
+import wordperch.ui.screens.resources.notes_proposal_nothing_changed
+import wordperch.ui.screens.resources.notes_proposal_now
+import wordperch.ui.screens.resources.notes_proposal_question
+import wordperch.ui.screens.resources.notes_proposal_reject
+import wordperch.ui.screens.resources.notes_proposal_rejected_line
+import wordperch.ui.screens.resources.notes_proposal_reselect
+import wordperch.ui.screens.resources.notes_proposal_selected
+import wordperch.ui.screens.resources.notes_proposal_show_changes
+import wordperch.ui.screens.resources.notes_proposal_show_text
+import wordperch.ui.screens.resources.notes_proposal_suggesting
+import wordperch.ui.screens.resources.notes_proposal_undo
+import wordperch.ui.screens.resources.notes_proposal_undo_all
+import wordperch.ui.screens.resources.notes_proposal_undone
+import wordperch.ui.screens.resources.notes_proposal_unreachable
+import wordperch.ui.screens.resources.notes_proposal_until_applied
+import wordperch.ui.screens.resources.notes_proposal_waiting
+import wordperch.ui.screens.resources.notes_proposal_with_change
+import wordperch.ui.screens.resources.notes_read_passage
+import wordperch.ui.screens.resources.notes_status_applied
+import wordperch.ui.screens.resources.notes_status_conflict
+import wordperch.ui.screens.resources.notes_status_kept
+import wordperch.ui.screens.resources.notes_status_refused
+import wordperch.ui.screens.resources.notes_status_undone
+import wordperch.ui.screens.resources.notes_status_waiting
+import wordperch.ui.screens.resources.notes_suggest_changes
 import wordperch.ui.screens.presentOnChange
 import wordperch.ui.screens.reader.operationUuid
 
@@ -38,9 +95,9 @@ internal fun NoteProposalScreen(model: AppModel, route: Route.NoteProposal) {
     val client = model.client
     if (selection == null || client == null || reader == null) {
         Page(model) {
-            WpText("Suggest changes", if (phone) 30f else 28f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Bold)
-            WpText("Select notes in Notes again to suggest changes for them.", 16f, c.text2, lineHeight = 1.45f)
-            WpButton("Back to Notes", { model.back() }, compact = true)
+            WpText(stringResource(Res.string.notes_suggest_changes), if (phone) 30f else 28f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Bold)
+            WpText(stringResource(Res.string.notes_proposal_reselect), 16f, c.text2, lineHeight = 1.45f)
+            WpButton(stringResource(Res.string.notes_back_to_notes), { model.back() }, compact = true)
         }
         return
     }
@@ -66,7 +123,7 @@ internal fun NoteProposalScreen(model: AppModel, route: Route.NoteProposal) {
         scope.launch {
             runCatching { proposer.propose(selection) }
                 .onSuccess { checked = checkProposal(it, selection) }
-                .onFailure { failure = if (worthRetrying(it)) "Couldn’t reach ${proposer.origin.label}. Nothing changed." else "No suggestion this time. Nothing changed." }
+                .onFailure { failure = if (worthRetrying(it)) tr(Res.string.notes_proposal_unreachable, proposer.origin.label) else tr(Res.string.notes_proposal_none_this_time) }
             asking = false
         }
     }
@@ -82,9 +139,9 @@ internal fun NoteProposalScreen(model: AppModel, route: Route.NoteProposal) {
             }
             val all = runs.values
             status = when {
-                all.any { it.status == ChangeStatus.Waiting } -> "Couldn’t reach your server. Changes not applied yet are kept here to try again."
-                all.any { it.status == ChangeStatus.Conflict } -> "A note changed since you selected it. Choose how to go on."
-                else -> all.count { it.status == ChangeStatus.Applied }.let { if (it == 1) "1 change applied." else "$it changes applied." }
+                all.any { it.status == ChangeStatus.Waiting } -> tr(Res.string.notes_proposal_waiting)
+                all.any { it.status == ChangeStatus.Conflict } -> tr(Res.string.notes_proposal_conflict)
+                else -> all.count { it.status == ChangeStatus.Applied }.let { plural(Res.plurals.notes_proposal_applied, it, it) }
             }
             busy = false
         }
@@ -95,8 +152,8 @@ internal fun NoteProposalScreen(model: AppModel, route: Route.NoteProposal) {
         scope.launch {
             runs[key] = resolveConflict(run, useNewer, api, newId)
             status = when (runs[key]?.status) {
-                ChangeStatus.Applied -> "Added to the newer version."
-                ChangeStatus.Kept -> "Left as it was."
+                ChangeStatus.Applied -> tr(Res.string.notes_proposal_added_newer)
+                ChangeStatus.Kept -> tr(Res.string.notes_proposal_left)
                 else -> runs[key]?.message
             }
             busy = false
@@ -107,7 +164,7 @@ internal fun NoteProposalScreen(model: AppModel, route: Route.NoteProposal) {
         scope.launch {
             for (key in keys) runs[key]?.let { runs[key] = undoChange(it, api) }
             val left = keys.mapNotNull { runs[it] }.filter { it.status != ChangeStatus.Undone }
-            status = if (left.isEmpty()) "Undone. Your notes are as they were." else left.first().message
+            status = if (left.isEmpty()) tr(Res.string.notes_proposal_undone) else left.first().message
             busy = false
         }
     }
@@ -122,50 +179,53 @@ internal fun NoteProposalScreen(model: AppModel, route: Route.NoteProposal) {
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when {
                 proposal == null -> {
-                    WpButton("Cancel", { model.back() }, kind = ButtonKind.SECONDARY, enabled = !asking)
-                    WpButton(if (asking) "Suggesting…" else "Suggest changes", ::ask, icon = WpIcons.sparkles, enabled = !asking)
+                    WpButton(stringResource(Res.string.common_cancel), { model.back() }, kind = ButtonKind.SECONDARY, enabled = !asking)
+                    WpButton(stringResource(if (asking) Res.string.notes_proposal_suggesting else Res.string.notes_suggest_changes), ::ask,
+                        icon = WpIcons.sparkles, enabled = !asking)
                 }
                 !started -> {
-                    WpButton("Reject", {
-                        model.notice = "Nothing changed."
+                    WpButton(stringResource(Res.string.notes_proposal_reject), {
+                        model.notice = tr(Res.string.notes_proposal_nothing_changed)
                         model.back()
                     }, kind = ButtonKind.SECONDARY, enabled = !busy)
                     val n = included.size
-                    WpButton(if (n == 1) "Apply 1 change" else "Apply $n changes", ::apply, icon = WpIcons.check, enabled = !busy && n > 0)
+                    WpButton(pluralStringResource(Res.plurals.notes_proposal_apply, n, n), ::apply, icon = WpIcons.check, enabled = !busy && n > 0)
                 }
                 else -> {
-                    if (applied.size > 1) WpButton("Undo all", { undo(applied) }, kind = ButtonKind.SECONDARY, icon = WpIcons.rotateCcw, enabled = !busy)
-                    if (waiting) WpButton("Try again", ::apply, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw, enabled = !busy)
-                    WpButton("Done", { model.back() }, enabled = !busy)
+                    if (applied.size > 1) WpButton(stringResource(Res.string.notes_proposal_undo_all), { undo(applied) }, kind = ButtonKind.SECONDARY, icon = WpIcons.rotateCcw, enabled = !busy)
+                    if (waiting) WpButton(stringResource(Res.string.common_try_again), ::apply, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw, enabled = !busy)
+                    WpButton(stringResource(Res.string.common_done), { model.back() }, enabled = !busy)
                 }
             }
         }
     }) {
-        WpText("Suggest changes", if (phone) 30f else 28f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Bold)
+        WpText(stringResource(Res.string.notes_suggest_changes), if (phone) 30f else 28f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Bold)
         Selected(model, selection)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
             WpIconView(if (proposer.origin.external) WpIcons.externalLink else WpIcons.shieldCheck, 18f, c.text2)
-            WpText(disclosure(proposal?.origin ?: proposer.origin, selection, made = proposal != null), 15f, c.text2,
+            val origin = proposal?.origin ?: proposer.origin
+            val made = proposal != null
+            WpText(said(origin, selection, made) { disclosure(origin, selection, made) }, 15f, c.text2,
                 Modifier.weight(1f), lineHeight = 1.4f)
         }
         failure?.let { WpText(it, 15f, c.text1, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         if (proposal == null) return@Page
         if (proposal.changes.isEmpty() && proposal.rejected.isEmpty()) {
-            WpText("Nothing to suggest for these notes.", 17f, c.text2)
+            WpText(stringResource(Res.string.notes_proposal_nothing), 17f, c.text2)
             return@Page
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            WpText("Suggested by ${proposal.origin.label}", 16f, c.text1, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.SemiBold)
-            WpButton(if (asText) "Show changes" else "Show as text", { asText = !asText }, kind = ButtonKind.SECONDARY,
+            WpText(stringResource(Res.string.notes_proposal_by, proposal.origin.label), 16f, c.text1, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.SemiBold)
+            WpButton(stringResource(if (asText) Res.string.notes_proposal_show_changes else Res.string.notes_proposal_show_text), { asText = !asText }, kind = ButtonKind.SECONDARY,
                 icon = WpIcons.textQuote, compact = true)
         }
         status?.let { WpText(it, 15f, c.text1, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.4f) }
         if (asText) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(wp.sizes.radiusCard.dp)).background(c.fill1).padding(20.dp)) {
-                SelectionContainer { WpText(proposalText(selection, proposal), 16f, c.text1, lineHeight = 1.5f) }
+                SelectionContainer { WpText(said(selection, proposal) { proposalText(selection, proposal) }, 16f, c.text1, lineHeight = 1.5f) }
             }
         } else {
-            if (!started && proposal.changes.isNotEmpty()) WpText("Nothing changes until you include a change and apply it.", 15f, c.text2)
+            if (!started && proposal.changes.isNotEmpty()) WpText(stringResource(Res.string.notes_proposal_until_applied), 15f, c.text2)
             for (change in proposal.changes) key(change.key) {
                 val run = runs[change.key]
                 ChangeCard(change, run, included = change.key in included, locked = started || busy,
@@ -174,10 +234,10 @@ internal fun NoteProposalScreen(model: AppModel, route: Route.NoteProposal) {
             }
         }
         if (proposal.rejected.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            WpText("Not shown", 15f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+            WpText(stringResource(Res.string.notes_proposal_not_shown), 15f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
             for (r in proposal.rejected) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 WpIconView(WpIcons.circleAlert, 16f, c.text3)
-                WpText("${r.kind}: ${r.reason}", 14f, c.text2, Modifier.weight(1f), lineHeight = 1.35f)
+                WpText(stringResource(Res.string.notes_proposal_rejected_line, partName(r.kind), r.reason), 14f, c.text2, Modifier.weight(1f), lineHeight = 1.35f)
             }
         }
     }
@@ -188,14 +248,14 @@ internal fun NoteProposalScreen(model: AppModel, route: Route.NoteProposal) {
 private fun Selected(model: AppModel, selection: NoteSelection) {
     val c = wp.colors
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        WpText("Selected  ·  ${selection.describe()}", 15f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+        WpText(said(selection) { tr(Res.string.notes_proposal_selected, selection.describe()) }, 15f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
         for (n in selection.notes) key(n.id) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.fill1).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 WpText(listOfNotNull(n.location, n.category.one).joinToString("  ·  "), 13f, c.text3, weight = FontWeight.Medium)
                 if (n.prose.isNotBlank()) WpText(n.prose, 16f, c.text1, maxLines = 4, lineHeight = 1.4f)
                 n.quote?.takeIf { it.isNotBlank() }?.let { WpText(it, 15f, c.text2, book = true, italic = true, maxLines = 3, lineHeight = 1.4f) }
-                passageOf(model, n)?.let { WpButton("Read passage", it, kind = ButtonKind.SECONDARY, icon = WpIcons.bookOpen, compact = true) }
+                passageOf(model, n)?.let { WpButton(stringResource(Res.string.notes_read_passage), it, kind = ButtonKind.SECONDARY, icon = WpIcons.bookOpen, compact = true) }
             }
         }
     }
@@ -212,6 +272,7 @@ private fun ChangeCard(
     val i = rememberInteraction()
     val shape = RoundedCornerShape(wp.sizes.radiusCard.dp)
     // The whole card shows keyboard focus on its choice, as the kit's cards do.
+    val choice = stringResource(if (included) Res.string.notes_proposal_included else Res.string.notes_proposal_not_included)
     Column(Modifier.fillMaxWidth().clip(shape).background(if (included) c.fill2 else c.fill1)
         .then(if (i.focused) Modifier.border(3.dp, c.focusRing, shape) else Modifier).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -219,7 +280,7 @@ private fun ChangeCard(
         Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
             if (status == null) {
                 toggleableState = ToggleableState(included)
-                stateDescription = if (included) "Included" else "Not included"
+                stateDescription = choice
             }
         }.then(if (locked) Modifier else Modifier.wpTap(i, toggle, role = Role.Checkbox)),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -228,19 +289,19 @@ private fun ChangeCard(
                 WpText(change.plain, 13f, c.text3, maxLines = 3)
             }
             if (status == null) WpSwitch(included)
-            else WpText(statusLabel(status), 14f, c.text2, weight = FontWeight.Medium)
+            else WpText(stringResource(statusLabel(status)), 14f, c.text2, weight = FontWeight.Medium)
         }
         for (edit in change.edits) {
             val added = addedRange(change, edit.after)
             val before: @Composable (Modifier) -> Unit = { area ->
                 Column(area, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    WpText(edit.note.location?.let { "Before  ·  $it" } ?: "Before", 13f, c.text3, weight = FontWeight.Medium)
-                    WpText(edit.note.body.ifBlank { "Highlight only" }, 16f, c.text3, maxLines = 6, lineHeight = 1.4f)
+                    WpText(edit.note.location?.let { stringResource(Res.string.notes_proposal_before_at, it) } ?: stringResource(Res.string.notes_before), 13f, c.text3, weight = FontWeight.Medium)
+                    WpText(edit.note.body.ifBlank { stringResource(Res.string.notes_highlight_only) }, 16f, c.text3, maxLines = 6, lineHeight = 1.4f)
                 }
             }
             val after: @Composable (Modifier) -> Unit = { area ->
                 Column(area, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    WpText("After", 13f, c.text3, weight = FontWeight.Medium)
+                    WpText(stringResource(Res.string.notes_after), 13f, c.text3, weight = FontWeight.Medium)
                     WpText(edit.after, 16f, c.text1, maxLines = 8, lineHeight = 1.4f, marks = listOfNotNull(added), mark = c.selected)
                 }
             }
@@ -257,46 +318,56 @@ private fun ChangeCard(
         }
         change.anchor?.let { anchor ->
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                WpText("New note on the passage of “${anchor.headline.take(60)}”", 13f, c.text3, weight = FontWeight.Medium)
+                WpText(stringResource(Res.string.notes_proposal_new_note, anchor.headline.take(60)), 13f, c.text3, weight = FontWeight.Medium)
                 if (change.block == ProposalBlock.Flashcard) {
-                    WpText("Question: ${change.value}", 16f, c.text1, lineHeight = 1.4f)
-                    WpText("Answer: ${change.answer}", 16f, c.text1, lineHeight = 1.4f)
+                    WpText(stringResource(Res.string.notes_proposal_question, change.value), 16f, c.text1, lineHeight = 1.4f)
+                    WpText(stringResource(Res.string.notes_proposal_answer, change.answer.toString()), 16f, c.text1, lineHeight = 1.4f)
                 } else WpText(change.value, 16f, c.text1, lineHeight = 1.4f)
             }
         }
         if (change.sources.isNotEmpty()) {
             val from = change.sources.joinToString(", ") { it.location ?: it.bookTitle }
-            WpText("From your notes in $from", 13f, c.text3)
+            WpText(stringResource(Res.string.notes_proposal_from, from), 13f, c.text3)
         }
         run?.message?.let { WpText(it, 14f, c.text1, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         run?.conflict?.let { now ->
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.raised).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                WpText("This note changed after you selected it.", 15f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
-                WpText("Now", 13f, c.text3, weight = FontWeight.Medium)
-                WpText(now.body.ifBlank { "Highlight only" }, 16f, c.text2, lineHeight = 1.4f)
+                WpText(stringResource(Res.string.notes_proposal_conflict_title), 15f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+                WpText(stringResource(Res.string.notes_proposal_now), 13f, c.text3, weight = FontWeight.Medium)
+                WpText(now.body.ifBlank { stringResource(Res.string.notes_highlight_only) }, 16f, c.text2, lineHeight = 1.4f)
                 val rebased = withChange(change.block, change.value, now.body)
-                WpText("With this change", 13f, c.text3, weight = FontWeight.Medium)
+                WpText(stringResource(Res.string.notes_proposal_with_change), 13f, c.text3, weight = FontWeight.Medium)
                 WpText(rebased, 16f, c.text1, lineHeight = 1.4f, marks = listOfNotNull(addedRange(change, rebased)), mark = c.selected)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton("Add to the newer version", { resolve(true) }, enabled = !busy, compact = true)
-                    WpButton("Keep it as it is", { resolve(false) }, kind = ButtonKind.SECONDARY, enabled = !busy, compact = true)
+                    WpButton(stringResource(Res.string.notes_proposal_add_newer), { resolve(true) }, enabled = !busy, compact = true)
+                    WpButton(stringResource(Res.string.notes_proposal_keep), { resolve(false) }, kind = ButtonKind.SECONDARY, enabled = !busy, compact = true)
                 }
             }
         }
         if (status == ChangeStatus.Applied && (run.done.isNotEmpty() || run.created != null))
-            WpButton("Undo", undo, kind = ButtonKind.SECONDARY, icon = WpIcons.rotateCcw, enabled = !busy, compact = true)
+            WpButton(stringResource(Res.string.notes_proposal_undo), undo, kind = ButtonKind.SECONDARY, icon = WpIcons.rotateCcw, enabled = !busy, compact = true)
     }
 }
 
-private fun statusLabel(s: ChangeStatus) = when (s) {
-    ChangeStatus.Chosen -> "Included"
-    ChangeStatus.Applied -> "Applied"
-    ChangeStatus.Conflict -> "Needs a choice"
-    ChangeStatus.Waiting -> "Not applied yet"
-    ChangeStatus.Refused -> "Not applied"
-    ChangeStatus.Undone -> "Undone"
-    ChangeStatus.Kept -> "Left as it was"
+private fun statusLabel(s: ChangeStatus): StringResource = when (s) {
+    ChangeStatus.Chosen -> Res.string.notes_proposal_included
+    ChangeStatus.Applied -> Res.string.notes_status_applied
+    ChangeStatus.Conflict -> Res.string.notes_status_conflict
+    ChangeStatus.Waiting -> Res.string.notes_status_waiting
+    ChangeStatus.Refused -> Res.string.notes_status_refused
+    ChangeStatus.Undone -> Res.string.notes_status_undone
+    ChangeStatus.Kept -> Res.string.notes_status_kept
+}
+
+/**
+ * Text a suspend function words, such as one that counts with plural(), shown once it's ready. It's ready within a
+ * frame: every string is already loaded.
+ */
+@Composable
+private fun said(vararg keys: Any?, words: suspend () -> String): String {
+    val locale = LocalUiLocale.current
+    return produceState("", locale, *keys) { value = words() }.value
 }
 
 /** Where the added words sit in [after]: a title at the start, a tag at the end. */

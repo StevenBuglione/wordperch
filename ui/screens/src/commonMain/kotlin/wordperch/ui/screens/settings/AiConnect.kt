@@ -63,6 +63,93 @@ import wordperch.ui.kit.WpQrCode
 import wordperch.ui.kit.WpSheet
 import wordperch.ui.kit.WpText
 import wordperch.ui.kit.wp
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_cancel
+import wordperch.ui.screens.resources.common_close
+import wordperch.ui.screens.resources.common_done
+import wordperch.ui.screens.resources.common_saving
+import wordperch.ui.screens.resources.common_try_again
+import wordperch.ui.screens.resources.options_ai_cancelled
+import wordperch.ui.screens.resources.options_ai_category_not_for_you
+import wordperch.ui.screens.resources.options_ai_category_other
+import wordperch.ui.screens.resources.options_ai_category_plan
+import wordperch.ui.screens.resources.options_ai_category_sign_in
+import wordperch.ui.screens.resources.options_ai_category_signed_out
+import wordperch.ui.screens.resources.options_ai_category_unavailable
+import wordperch.ui.screens.resources.options_ai_check_save
+import wordperch.ui.screens.resources.options_ai_code_failed
+import wordperch.ui.screens.resources.options_ai_code_spoken
+import wordperch.ui.screens.resources.options_ai_connect
+import wordperch.ui.screens.resources.options_ai_connect_button
+import wordperch.ui.screens.resources.options_ai_connected
+import wordperch.ui.screens.resources.options_ai_connecting
+import wordperch.ui.screens.resources.options_ai_continue
+import wordperch.ui.screens.resources.options_ai_copied
+import wordperch.ui.screens.resources.options_ai_copy_code
+import wordperch.ui.screens.resources.options_ai_done
+import wordperch.ui.screens.resources.options_ai_enter_code
+import wordperch.ui.screens.resources.options_ai_expired
+import wordperch.ui.screens.resources.options_ai_get_key
+import wordperch.ui.screens.resources.options_ai_handoff_check
+import wordperch.ui.screens.resources.options_ai_handoff_check_reader
+import wordperch.ui.screens.resources.options_ai_key_check_failed
+import wordperch.ui.screens.resources.options_ai_key_done
+import wordperch.ui.screens.resources.options_ai_key_failed
+import wordperch.ui.screens.resources.options_ai_key_field
+import wordperch.ui.screens.resources.options_ai_key_help_openrouter
+import wordperch.ui.screens.resources.options_ai_key_help_openrouter_free
+import wordperch.ui.screens.resources.options_ai_key_intro
+import wordperch.ui.screens.resources.options_ai_new_code
+import wordperch.ui.screens.resources.options_ai_open_page
+import wordperch.ui.screens.resources.options_ai_paste_field
+import wordperch.ui.screens.resources.options_ai_paste_intro
+import wordperch.ui.screens.resources.options_ai_problem_busy
+import wordperch.ui.screens.resources.options_ai_problem_code_failed
+import wordperch.ui.screens.resources.options_ai_problem_codex_setting
+import wordperch.ui.screens.resources.options_ai_problem_format
+import wordperch.ui.screens.resources.options_ai_problem_handoff
+import wordperch.ui.screens.resources.options_ai_problem_invalid
+import wordperch.ui.screens.resources.options_ai_problem_openrouter_account
+import wordperch.ui.screens.resources.options_ai_problem_openrouter_credit
+import wordperch.ui.screens.resources.options_ai_problem_openrouter_format
+import wordperch.ui.screens.resources.options_ai_problem_openrouter_rejected
+import wordperch.ui.screens.resources.options_ai_problem_openrouter_unreachable
+import wordperch.ui.screens.resources.options_ai_problem_operator_only
+import wordperch.ui.screens.resources.options_ai_problem_other_reader
+import wordperch.ui.screens.resources.options_ai_problem_provider_off
+import wordperch.ui.screens.resources.options_ai_problem_setting
+import wordperch.ui.screens.resources.options_ai_qr_description
+import wordperch.ui.screens.resources.options_ai_qr_other
+import wordperch.ui.screens.resources.options_ai_qr_tv
+import wordperch.ui.screens.resources.options_ai_refused
+import wordperch.ui.screens.resources.options_ai_row_connected_unused
+import wordperch.ui.screens.resources.options_ai_row_connected_used
+import wordperch.ui.screens.resources.options_ai_row_key
+import wordperch.ui.screens.resources.options_ai_row_new_key
+import wordperch.ui.screens.resources.options_ai_row_not_for_you
+import wordperch.ui.screens.resources.options_ai_row_other_account
+import wordperch.ui.screens.resources.options_ai_row_sign_in
+import wordperch.ui.screens.resources.options_ai_row_sign_in_again
+import wordperch.ui.screens.resources.options_ai_row_tv
+import wordperch.ui.screens.resources.options_ai_row_unavailable
+import wordperch.ui.screens.resources.options_ai_save_key
+import wordperch.ui.screens.resources.options_ai_scan_other
+import wordperch.ui.screens.resources.options_ai_scan_title
+import wordperch.ui.screens.resources.options_ai_sign_in_to
+import wordperch.ui.screens.resources.options_ai_start_again
+import wordperch.ui.screens.resources.options_ai_starting
+import wordperch.ui.screens.resources.options_ai_unreachable
+import wordperch.ui.screens.resources.options_ai_used_days
+import wordperch.ui.screens.resources.options_ai_used_months
+import wordperch.ui.screens.resources.options_ai_used_today
+import wordperch.ui.screens.resources.options_ai_used_weeks
+import wordperch.ui.screens.resources.options_ai_used_yesterday
+import wordperch.ui.screens.resources.options_ai_waiting
+import wordperch.ui.screens.resources.options_ai_waiting_other
+import wordperch.ui.screens.resources.options_ai_waiting_phone
+import wordperch.ui.screens.resources.options_checking
 
 /**
  * The Connect sheet for one AI provider (#101). [qrOnly] shows only the QR code, which the reader's phone scans to sign
@@ -79,18 +166,19 @@ internal enum class AiStep { STARTING, CONFIRM, CODE, PASTE, KEY, QR, DONE, EXPI
 
 /** What a sign-in account is, by category only, never an email or a name (#155). */
 internal fun aiAccountCategory(connection: AiConnection): String = when (connection.state) {
-    "connected" -> if (connection.method == "paste_code") "${connection.label} plan" else "Connected"
-    "other_account" -> "Another kind of ${connection.label} account"
-    "needs_sign_in" -> "Needs sign-in again"
-    "unavailable" -> "Can’t check right now"
-    "not_for_you" -> "Not available for your account yet"
-    else -> "Not signed in"
+    "connected" -> if (connection.method == "paste_code") tr(Res.string.options_ai_category_plan, connection.label)
+        else tr(Res.string.options_ai_connected)
+    "other_account" -> tr(Res.string.options_ai_category_other, connection.label)
+    "needs_sign_in" -> tr(Res.string.options_ai_category_sign_in)
+    "unavailable" -> tr(Res.string.options_ai_category_unavailable)
+    "not_for_you" -> tr(Res.string.options_ai_category_not_for_you)
+    else -> tr(Res.string.options_ai_category_signed_out)
 }
 
 /** What the phone says before it continues a QR sign-in: the reader, the provider and where they sign in (#155). */
 internal fun aiHandoffCheck(connection: AiConnection, reader: String?): String =
-    (if (reader != null) "You’re signing in to ${connection.label} as $reader" else "You’re signing in to ${connection.label}") +
-        ", at ${connection.domain}. Continue only if you scanned this code yourself, on your own screen."
+    if (reader != null) tr(Res.string.options_ai_handoff_check_reader, connection.label, reader, connection.domain)
+    else tr(Res.string.options_ai_handoff_check, connection.label, connection.domain)
 
 
 /** The sign-in surface the server is told about: where the reader is. A TV never signs in. */
@@ -102,35 +190,38 @@ internal fun aiSurface(phone: Boolean, tablet: Boolean): String = when {
 
 /** "Connected · last used today", or what the row says in each other state. */
 internal fun aiRowNote(connection: AiConnection, now: Long, tv: Boolean): String = when (connection.state) {
-    "connected" -> "Connected · " + (connection.lastUsedAt?.let { "last used " + ago(it, now) } ?: "not used yet")
-    "needs_sign_in" -> if (connection.method == "api_key") "Needs a new key. ${connection.domain} stopped accepting the one you added."
-        else "Needs sign-in again. ${connection.domain} stopped accepting your sign-in."
-    "other_account" -> "Signed in with a different account at ${connection.domain}."
-    "unavailable" -> "Can’t check right now. Try again in a moment."
-    "not_for_you" -> connection.reason ?: "Not available for your account yet."
-    else -> if (tv) "Connect from your phone or the web." else when (connection.method) {
-        "api_key" -> "Not connected. Uses your own API key."
-        else -> "Not connected. You sign in at ${connection.domain}."
+    "connected" -> connection.lastUsedAt?.let { tr(Res.string.options_ai_row_connected_used, ago(it, now)) }
+        ?: tr(Res.string.options_ai_row_connected_unused)
+    "needs_sign_in" -> if (connection.method == "api_key") tr(Res.string.options_ai_row_new_key, connection.domain)
+        else tr(Res.string.options_ai_row_sign_in_again, connection.domain)
+    "other_account" -> tr(Res.string.options_ai_row_other_account, connection.domain)
+    "unavailable" -> tr(Res.string.options_ai_row_unavailable)
+    // The server's own reason, in the words it sends.
+    "not_for_you" -> connection.reason ?: tr(Res.string.options_ai_row_not_for_you)
+    else -> if (tv) tr(Res.string.options_ai_row_tv) else when (connection.method) {
+        "api_key" -> tr(Res.string.options_ai_row_key)
+        else -> tr(Res.string.options_ai_row_sign_in, connection.domain)
     }
 }
 
 internal fun ago(at: Long, now: Long): String {
     val days = ((now - at).coerceAtLeast(0) / 86_400).toInt()
     return when (days) {
-        0 -> "today"
-        1 -> "yesterday"
-        in 2..13 -> "$days days ago"
-        in 14..59 -> "${days / 7} weeks ago"
-        else -> "${days / 30} months ago"
+        0 -> tr(Res.string.options_ai_used_today)
+        1 -> tr(Res.string.options_ai_used_yesterday)
+        // Each count here is 2 or more, as the English and Spanish words say.
+        in 2..13 -> tr(Res.string.options_ai_used_days, days)
+        in 14..59 -> tr(Res.string.options_ai_used_weeks, days / 7)
+        else -> tr(Res.string.options_ai_used_months, days / 30)
     }
 }
 
 /** The words for a step that ended without connecting, and the button that starts over. */
 internal fun aiEnding(step: AiStep, domain: String): Pair<String, String> = when (step) {
-    AiStep.EXPIRED -> "The code expired before the sign-in finished. Nothing was saved." to "Get a new code"
-    AiStep.REFUSED -> "$domain didn’t allow the sign-in. Nothing was saved." to "Try again"
-    AiStep.CANCELLED -> "The sign-in was cancelled. Nothing was saved." to "Start again"
-    else -> "Couldn’t reach your server. Check your connection." to "Try again"
+    AiStep.EXPIRED -> tr(Res.string.options_ai_expired) to tr(Res.string.options_ai_new_code)
+    AiStep.REFUSED -> tr(Res.string.options_ai_refused, domain) to tr(Res.string.common_try_again)
+    AiStep.CANCELLED -> tr(Res.string.options_ai_cancelled) to tr(Res.string.options_ai_start_again)
+    else -> tr(Res.string.options_ai_unreachable) to tr(Res.string.common_try_again)
 }
 
 private fun nowSeconds(): Long = kotlin.time.Clock.System.now().epochSeconds
@@ -139,11 +230,11 @@ internal const val OPENROUTER_KEYS = "https://openrouter.ai/settings/keys"
 
 /** What a reader needs to know before pasting a key. */
 /** What to do with a key. As a key is [adding], OpenRouter's also says once what free models cost instead of money. */
-internal fun keyHelp(connection: AiConnection, adding: Boolean = true): String = if (connection.provider == "openrouter")
-    "Make a key at openrouter.ai with a credit limit, then paste it here. OpenRouter checks it before your server keeps it, " +
-        "sealed and never shown again. Only your requests use it." + (if (!adding) "" else " Free models only is on: " +
-        wordperch.ui.screens.setup.FREE_TRADE_OFF.replaceFirstChar { it.lowercase() })
-else "Your key is sealed on your server and never shown again. Only your requests use it."
+internal fun keyHelp(connection: AiConnection, adding: Boolean = true): String = when {
+    connection.provider != "openrouter" -> tr(Res.string.options_ai_key_intro)
+    !adding -> tr(Res.string.options_ai_key_help_openrouter)
+    else -> tr(Res.string.options_ai_key_help_openrouter_free, wordperch.ui.screens.setup.FREE_TRADE_OFF.replaceFirstChar { it.lowercase() })
+}
 
 /**
  * The sheet itself, in the standard [WpSheet]. [scope] outlives the sheet, so closing it still cancels a sign-in under
@@ -173,7 +264,7 @@ internal fun AiConnectSheet(
 
     suspend fun showQr() {
         val handoff = client.aiHandoff(connection.provider, if (tv) "tv" else surface)
-        qr = "${server.trimEnd('/')}/reader/?connect=${connection.provider}&handoff=${handoff.reference}"
+        qr = "${server.trimEnd('/')}/reader/?connect=${connection.provider}&handoff=${handoff.reference}" // i18n-ignore: a web address
         qrExpires = handoff.expiresAt
         step = AiStep.QR
     }
@@ -248,9 +339,10 @@ internal fun AiConnectSheet(
     }
 
     val title = when (step) {
-        AiStep.DONE -> "Connected"
-        AiStep.QR -> if (tv) "Connect ${connection.label}" else "Scan to sign in"
-        else -> if (connection.method == "paste_code") "Sign in to ${connection.label}" else "Connect ${connection.label}"
+        AiStep.DONE -> stringResource(Res.string.options_ai_connected)
+        AiStep.QR -> if (tv) stringResource(Res.string.options_ai_connect, connection.label) else stringResource(Res.string.options_ai_scan_title)
+        else -> if (connection.method == "paste_code") stringResource(Res.string.options_ai_sign_in_to, connection.label)
+            else stringResource(Res.string.options_ai_connect, connection.label)
     }
     // Leaves this sign-in for a QR code another device scans.
     fun scanInstead() {
@@ -267,39 +359,39 @@ internal fun AiConnectSheet(
         Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(wp.metrics.sheetGap.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         when (step) {
-            AiStep.STARTING -> Waiting("Starting sign-in…")
+            AiStep.STARTING -> Waiting(stringResource(Res.string.options_ai_starting))
             AiStep.CONFIRM -> {
                 WpText(aiHandoffCheck(connection, request.reader), body, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.45f)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton("Cancel", close, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
-                    WpButton("Continue", { confirmed = true }, Modifier.weight(1f))
+                    WpButton(stringResource(Res.string.common_cancel), close, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
+                    WpButton(stringResource(Res.string.options_ai_continue), { confirmed = true }, Modifier.weight(1f))
                 }
             }
             AiStep.CODE -> {
                 val flow = started
-                WpText("Enter this code at ${flow?.domain ?: connection.domain} to connect your account.", body, c.text2,
+                WpText(stringResource(Res.string.options_ai_enter_code, flow?.domain ?: connection.domain), body, c.text2,
                     Modifier.fillMaxWidth(), lineHeight = 1.45f)
                 Code(flow?.userCode.orEmpty())
-                if (!tv) WpButton(if (copied) "Copied" else "Copy code", {
+                if (!tv) WpButton(stringResource(if (copied) Res.string.options_ai_copied else Res.string.options_ai_copy_code), {
                     flow?.userCode?.let(copy); copied = true
                 }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = if (copied) WpIcons.check else WpIcons.copy)
-                WpButton("Open sign-in page", { flow?.authorizeUrl?.let(open) }, Modifier.fillMaxWidth(), icon = WpIcons.externalLink)
-                Waiting("Waiting for you to finish signing in…")
+                WpButton(stringResource(Res.string.options_ai_open_page), { flow?.authorizeUrl?.let(open) }, Modifier.fillMaxWidth(), icon = WpIcons.externalLink)
+                Waiting(stringResource(Res.string.options_ai_waiting))
                 Disclosure(connection)
-                WpButton("Scan to sign in on another device", ::scanInstead, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY,
+                WpButton(stringResource(Res.string.options_ai_scan_other), ::scanInstead, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY,
                     icon = WpIcons.smartphone)
             }
             AiStep.PASTE -> {
                 val flow = started
                 val code = rememberTextFieldState()
                 var sending by remember { mutableStateOf(false) }
-                WpText("Sign in at ${flow?.domain ?: connection.domain}, then paste the code it shows you here.", body, c.text2,
+                WpText(stringResource(Res.string.options_ai_paste_intro, flow?.domain ?: connection.domain), body, c.text2,
                     Modifier.fillMaxWidth(), lineHeight = 1.45f)
-                WpButton("Open sign-in page", { flow?.authorizeUrl?.let(open) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY,
+                WpButton(stringResource(Res.string.options_ai_open_page), { flow?.authorizeUrl?.let(open) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY,
                     icon = WpIcons.externalLink)
-                WpField(code, "Paste the code from ${flow?.domain ?: connection.domain}", Modifier.fillMaxWidth(), icon = null, secret = true)
+                WpField(code, stringResource(Res.string.options_ai_paste_field, flow?.domain ?: connection.domain), Modifier.fillMaxWidth(), icon = null, secret = true)
                 problem?.let { WpText(it, if (tv) 22f else 14f, c.error, Modifier.fillMaxWidth()) }
-                WpButton(if (sending) "Connecting…" else "Connect", {
+                WpButton(stringResource(if (sending) Res.string.options_ai_connecting else Res.string.options_ai_connect_button), {
                     val f = flow ?: return@WpButton
                     sending = true
                     scope.launch {
@@ -307,29 +399,29 @@ internal fun AiConnectSheet(
                             client.completeAiSignIn(connection.provider, f.flow, code.text.toString().trim(), surface)
                             step = AiStep.DONE
                         } catch (e: Throwable) {
-                            problem = (e as? ApiException)?.code?.let(::aiProblem) ?: "Couldn’t connect. Check the code and try again."
+                            problem = (e as? ApiException)?.code?.let(::aiProblem) ?: tr(Res.string.options_ai_code_failed)
                         } finally { sending = false }
                     }
                 }, Modifier.fillMaxWidth(), enabled = !sending && code.text.isNotBlank())
                 Disclosure(connection)
-                WpButton("Scan to sign in on another device", ::scanInstead, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY,
+                WpButton(stringResource(Res.string.options_ai_scan_other), ::scanInstead, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY,
                     icon = WpIcons.smartphone)
             }
             AiStep.KEY -> {
                 val key = rememberTextFieldState()
                 var sending by remember { mutableStateOf(false) }
                 WpText(keyHelp(connection), body, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.45f)
-                if (connection.provider == "openrouter") WpButton("Get a key at openrouter.ai", { open(OPENROUTER_KEYS) },
+                if (connection.provider == "openrouter") WpButton(stringResource(Res.string.options_ai_get_key), { open(OPENROUTER_KEYS) },
                     Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = WpIcons.externalLink)
-                WpField(key, "Paste your API key", Modifier.fillMaxWidth(), icon = null, secret = true)
+                WpField(key, stringResource(Res.string.options_ai_key_field), Modifier.fillMaxWidth(), icon = null, secret = true)
                 Disclosure(connection)
                 problem?.let {
                     WpText(it, if (tv) 22f else 14f, c.error, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                         lineHeight = 1.4f)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton("Cancel", close, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
-                    WpButton(if (sending) "Checking…" else "Check and save", {
+                    WpButton(stringResource(Res.string.common_cancel), close, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
+                    WpButton(stringResource(if (sending) Res.string.options_checking else Res.string.options_ai_check_save), {
                         sending = true
                         problem = null
                         scope.launch {
@@ -345,29 +437,27 @@ internal fun AiConnectSheet(
                                 throw e
                             } catch (e: Throwable) {
                                 started?.let { gone -> started = null; runCatching { client.cancelAiSignIn(connection.provider, gone.flow) } }
-                                problem = (e as? ApiException)?.code?.let(::aiProblem) ?: "Couldn’t check the key. Check your connection and try again."
+                                problem = (e as? ApiException)?.code?.let(::aiProblem) ?: tr(Res.string.options_ai_key_check_failed)
                             } finally { sending = false }
                         }
                     }, Modifier.weight(1f), enabled = !sending && key.text.isNotBlank())
                 }
             }
             AiStep.QR -> {
-                WpText(if (tv) "Scan with your phone’s camera and sign in to ${connection.domain} there. This TV shows it once you’re done."
-                    else "Scan with another phone or tablet and sign in to ${connection.domain} there. It connects on all your devices.", body, c.text2,
+                WpText(stringResource(if (tv) Res.string.options_ai_qr_tv else Res.string.options_ai_qr_other, connection.domain), body, c.text2,
                     Modifier.fillMaxWidth(), lineHeight = 1.45f, align = TextAlign.Center)
                 Box(Modifier.size(if (tv) 360.dp else 220.dp).clip(RoundedCornerShape(if (tv) 24.dp else 18.dp))
                     .background(Color(0xFFF5F5F7)).padding(if (tv) 28.dp else 18.dp), contentAlignment = Alignment.Center) {
-                    qr?.let { WpQrCode(it, "Code to scan with your phone's camera", Modifier.fillMaxSize()) }
+                    qr?.let { WpQrCode(it, stringResource(Res.string.options_ai_qr_description), Modifier.fillMaxSize()) }
                 }
-                Waiting(if (tv) "Waiting for you to finish on your phone…" else "Waiting for you to finish on the other device…")
-                WpButton(if (tv) "Done" else "Cancel", close, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
+                Waiting(stringResource(if (tv) Res.string.options_ai_waiting_phone else Res.string.options_ai_waiting_other))
+                WpButton(stringResource(if (tv) Res.string.common_done else Res.string.common_cancel), close, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
             }
             AiStep.DONE -> {
                 Box(Modifier.size(if (tv) 88.dp else 64.dp).clip(CircleShape).background(c.selected), contentAlignment = Alignment.Center) {
                     WpIconView(WpIcons.check, if (tv) 44f else 32f, c.text1)
                 }
-                WpText(if (connection.method == "api_key") "${connection.label} checked your key: it works and has a credit limit. " +
-                    "It’s sealed on your server." else "${connection.label} is connected. Your sign-in stays on your server.", body, c.text2,
+                WpText(stringResource(if (connection.method == "api_key") Res.string.options_ai_key_done else Res.string.options_ai_done, connection.label), body, c.text2,
                     Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, align = TextAlign.Center, lineHeight = 1.45f)
             }
             AiStep.EXPIRED, AiStep.REFUSED, AiStep.CANCELLED, AiStep.FAILED -> {
@@ -377,7 +467,7 @@ internal fun AiConnectSheet(
                     WpText(problem ?: words, body, c.text2, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.45f)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton("Close", close, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
+                    WpButton(stringResource(Res.string.common_close), close, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
                     WpButton(again, { started = null; qr = null; step = AiStep.STARTING; attempt++ }, Modifier.weight(1f))
                 }
             }
@@ -388,28 +478,25 @@ internal fun AiConnectSheet(
 
 /** What the server's refusal means for the reader, or null to use the step's own words. */
 internal fun aiProblem(code: String): String? = when {
-    code == "openrouter_sign_in_failed" -> "OpenRouter didn’t accept this key. Check you copied all of it, or make a new one at openrouter.ai."
-    code == "openrouter_sign_in_code_format" -> "That doesn’t look like an OpenRouter key. Keys start with sk-or-."
-    code == "openrouter_credit" -> "This key has no credit limit, or its limit is used up. Set a limit on the key at openrouter.ai, then try again."
-    code == "openrouter_account" -> "That’s a management or organization key. Make a key of your own at openrouter.ai and paste that."
-    code == "openrouter_unavailable" -> "Couldn’t reach OpenRouter to check the key. Try again in a moment."
-    code.endsWith("_sign_in_busy") -> "Too many sign-ins at once. Wait a minute, then try again."
-    code.endsWith("_sign_in_code_format") -> "That doesn’t look like the code. Copy it again and paste it here."
-    code.endsWith("_sign_in_invalid") -> "That sign-in ended. Start again to get a new one."
-    code.endsWith("_handoff_invalid") -> "That QR code was already used or has expired. Show a new one and scan again."
-    code.endsWith("_handoff_other_reader") -> "That QR code is for someone else. Sign in to WordPerch as them on this phone, or show a new code from your own screen."
-    code.endsWith("_sign_in_failed") -> "That code didn’t work. Nothing was saved. Start again to get a new one."
-    code == "ai_provider_not_found" -> "Your server’s owner turned this provider off."
+    code == "openrouter_sign_in_failed" -> Res.string.options_ai_problem_openrouter_rejected
+    code == "openrouter_sign_in_code_format" -> Res.string.options_ai_problem_openrouter_format
+    code == "openrouter_credit" -> Res.string.options_ai_problem_openrouter_credit
+    code == "openrouter_account" -> Res.string.options_ai_problem_openrouter_account
+    code == "openrouter_unavailable" -> Res.string.options_ai_problem_openrouter_unreachable
+    code.endsWith("_sign_in_busy") -> Res.string.options_ai_problem_busy
+    code.endsWith("_sign_in_code_format") -> Res.string.options_ai_problem_format
+    code.endsWith("_sign_in_invalid") -> Res.string.options_ai_problem_invalid
+    code.endsWith("_handoff_invalid") -> Res.string.options_ai_problem_handoff
+    code.endsWith("_handoff_other_reader") -> Res.string.options_ai_problem_other_reader
+    code.endsWith("_sign_in_failed") -> Res.string.options_ai_problem_code_failed
+    code == "ai_provider_not_found" -> Res.string.options_ai_problem_provider_off
     // #170: ChatGPT through Codex needs device code sign-in, which each ChatGPT account or workspace turns on itself.
-    code == "codex_sign_in_setting" -> "Device code sign-in is off for your ChatGPT account. In ChatGPT, open Settings, " +
-        "then Security, and turn on device code login. For a work or school account, ask your workspace admin to allow " +
-        "it in the workspace’s permissions. Then get a new code."
-    code.endsWith("_sign_in_setting") -> "Your account needs sign-in from other devices turned on in its security " +
-        "settings first. Turn it on there, then get a new code."
-    code.endsWith("_operator_only") -> "Only the person who runs this server can connect this account for now."
-    code.startsWith("credential_") -> "Couldn’t save the key. Check it and try again."
+    code == "codex_sign_in_setting" -> Res.string.options_ai_problem_codex_setting
+    code.endsWith("_sign_in_setting") -> Res.string.options_ai_problem_setting
+    code.endsWith("_operator_only") -> Res.string.options_ai_problem_operator_only
+    code.startsWith("credential_") -> Res.string.options_ai_key_failed
     else -> null
-}
+}?.let { tr(it) }
 
 /**
  * What the provider declared for consent (#27): who pays and what it receives and keeps, shown before the reader
@@ -428,9 +515,10 @@ private fun Code(code: String) {
     val c = wp.colors
     val tv = wp.isTv
     val cell = if (tv) 54.dp else 36.dp
+    val spoken = stringResource(Res.string.options_ai_code_spoken, code.toList().joinToString(" "))
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (tv) 20.dp else 14.dp)).background(c.control)
         .padding(vertical = if (tv) 22.dp else 16.dp).semantics(mergeDescendants = true) {
-            contentDescription = "Code " + code.toList().joinToString(" ")
+            contentDescription = spoken
         }, horizontalArrangement = Arrangement.Center) {
         for (ch in code) Box(Modifier.width(if (ch == '-') cell / 2 else cell), contentAlignment = Alignment.Center) {
             WpText(ch.toString(), if (tv) 48f else 32f, if (ch == '-') c.text3 else c.text1, weight = FontWeight.SemiBold)

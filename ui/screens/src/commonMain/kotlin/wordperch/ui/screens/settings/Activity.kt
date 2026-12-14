@@ -13,31 +13,54 @@ import wordperch.study.ModelReceipt
 import wordperch.study.providers.Provider
 import wordperch.ui.kit.*
 import wordperch.ui.screens.setup.startedAgo
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.options_check_again
+import wordperch.ui.screens.resources.options_checking
+import wordperch.ui.screens.resources.options_manage_usage
+import wordperch.ui.screens.resources.options_outcome_cancelled
+import wordperch.ui.screens.resources.options_outcome_completed
+import wordperch.ui.screens.resources.options_outcome_failed
+import wordperch.ui.screens.resources.options_outcome_incomplete
+import wordperch.ui.screens.resources.options_outcome_refused
+import wordperch.ui.screens.resources.options_outcome_started
+import wordperch.ui.screens.resources.options_outcome_unknown
+import wordperch.ui.screens.resources.options_plan_activity_check
+import wordperch.ui.screens.resources.options_plan_activity_review
+import wordperch.ui.screens.resources.options_processing_local
+import wordperch.ui.screens.resources.options_processing_plan
+import wordperch.ui.screens.resources.options_processing_practice
+import wordperch.ui.screens.resources.options_processing_unverified
+import wordperch.ui.screens.resources.options_receipt_mark_not_charged
+import wordperch.ui.screens.resources.options_receipt_undo
+import wordperch.ui.screens.resources.options_sources_only
+import wordperch.ui.screens.resources.options_uncertain
 
 internal val ModelReceipt.needsPlanReview get() = destination == "openai" && state == "unknown" && resolution == null
 
-internal fun ModelReceipt.processingLabel() = when (destination) {
-    "openai" -> "ChatGPT plan"
-    "notes-sample", "companion-practice" -> "Practice"
-    "local" -> "On this server"
-    else -> "Service unverified"
-}
+internal fun ModelReceipt.processingLabel() = tr(when (destination) {
+    "openai" -> Res.string.options_processing_plan
+    "notes-sample", "companion-practice" -> Res.string.options_processing_practice
+    "local" -> Res.string.options_processing_local
+    else -> Res.string.options_processing_unverified
+})
 
-internal fun ModelReceipt.outcome() = when (state) {
-    "completed" -> "Completed"
-    "started" -> "In progress"
-    "cancelled" -> "Cancelled"
-    "sources" -> "Sources only"
-    "unknown" -> "Outcome unknown"
-    "failed" -> "Failed"
-    "refused" -> "Not sent"
-    else -> "Incomplete"
-}
+internal fun ModelReceipt.outcome() = tr(when (state) {
+    "completed" -> Res.string.options_outcome_completed
+    "started" -> Res.string.options_outcome_started
+    "cancelled" -> Res.string.options_outcome_cancelled
+    "sources" -> Res.string.options_sources_only
+    "unknown" -> Res.string.options_outcome_unknown
+    "failed" -> Res.string.options_outcome_failed
+    "refused" -> Res.string.options_outcome_refused
+    else -> Res.string.options_outcome_incomplete
+})
 
 // Use a stable time zone when matching a plan receipt across devices.
 internal fun ModelReceipt.planTime(): String {
     val iso = kotlin.time.Instant.fromEpochSeconds(time).toString()
-    return iso.substringBeforeLast(':').replace('T', ' ') + " UTC"
+    return iso.substringBeforeLast(':').replace('T', ' ') + " UTC" // i18n-ignore: a time zone, matched with ChatGPT's own records
 }
 
 @Composable
@@ -50,9 +73,9 @@ internal fun PlanActivity(review: List<ModelReceipt>, actions: ReceiptActions? =
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Brand(Provider.CHATGPT)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            WpText("Manage usage", 16f, c.text1, weight = FontWeight.SemiBold)
-            WpText(if (review.isEmpty()) "Check your allowance and charges in ChatGPT."
-                else "Your plan may have been used. Check ChatGPT before trying again.",
+            WpText(stringResource(Res.string.options_manage_usage), 16f, c.text1, weight = FontWeight.SemiBold)
+            WpText(stringResource(if (review.isEmpty()) Res.string.options_plan_activity_check
+                else Res.string.options_plan_activity_review),
                 14f, c.text2, lineHeight = 1.32f)
         }
         WpIconView(WpIcons.externalLink, 18f, c.text2)
@@ -90,18 +113,18 @@ internal fun ActivityRows(receipts: List<ModelReceipt>, reviewing: Boolean = fal
                     }
                     WpText(r.receiptLine(mixed && !reviewing), 14f, c.text2, lineHeight = 1.32f)
                     comparisonLink(r, receipts)?.let { WpText(it, 14f, c.text2, lineHeight = 1.32f) }
-                    if (r.uncertain && actions != null) WpText(UNCERTAIN, 14f, c.text1, lineHeight = 1.32f)
+                    if (r.uncertain && actions != null) WpText(stringResource(Res.string.options_uncertain), 14f, c.text1, lineHeight = 1.32f)
                 }
             }
             if (actions != null && (r.uncertain || r.resolution == "not_charged")) Row(Modifier.padding(start = 32.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val busy = actions.busy == r.id
                 if (r.uncertain) {
-                    WpButton(if (busy) "Checking…" else "Check again", { actions.check(r) }, kind = ButtonKind.SECONDARY,
+                    WpButton(stringResource(if (busy) Res.string.options_checking else Res.string.options_check_again), { actions.check(r) }, kind = ButtonKind.SECONDARY,
                         compact = true, enabled = !busy)
-                    WpButton("Mark as not charged", { actions.resolve(r, true) }, kind = ButtonKind.SECONDARY,
+                    WpButton(stringResource(Res.string.options_receipt_mark_not_charged), { actions.resolve(r, true) }, kind = ButtonKind.SECONDARY,
                         compact = true, enabled = !busy)
-                } else WpButton("Undo", { actions.resolve(r, false) }, kind = ButtonKind.SECONDARY, compact = true, enabled = !busy)
+                } else WpButton(stringResource(Res.string.options_receipt_undo), { actions.resolve(r, false) }, kind = ButtonKind.SECONDARY, compact = true, enabled = !busy)
             }
         }
     }

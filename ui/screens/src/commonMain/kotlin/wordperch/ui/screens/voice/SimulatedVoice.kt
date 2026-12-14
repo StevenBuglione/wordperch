@@ -10,13 +10,13 @@ import kotlinx.coroutines.launch
  * provider. Each switch rehearses one way a live session can go wrong.
  */
 data class VoiceScript(
-    val account: String = "Sample account",
-    val audioDestination: String = "This device's speaker",
+    val account: String = "Sample account", // i18n-ignore: a stand-in for the transport's own account name
+    val audioDestination: String = "This device's speaker", // i18n-ignore: a stand-in for the transport's own text
     val canHear: Boolean = true,
     /** What the synthetic listener "hears" for each listening window, in turn; the last repeats. */
-    val questions: List<String> = listOf("Who is Mara waiting for?", "Why the river?"),
+    val questions: List<String> = listOf("Who is Mara waiting for?", "Why the river?"), // i18n-ignore: the synthetic reader's questions
     /** The scripted answer to a question, delivered in pieces. */
-    val answer: (String) -> List<String> = { listOf("Mara is waiting for Jory. ", "She left the iron key with him by the river.") },
+    val answer: (String) -> List<String> = { listOf("Mara is waiting for Jory. ", "She left the iron key with him by the river.") }, // i18n-ignore: a scripted stand-in for an AI answer
     val denyMicrophone: Boolean = false,
     val denyAccount: Boolean = false,
     /** A listening window hears nothing, so the conversation times out. */
@@ -52,7 +52,7 @@ class SimulatedVoice(private val scope: CoroutineScope, var script: VoiceScript 
 
     override fun open(passage: VoicePassage, replies: VoiceReplies, events: (VoiceEvent) -> Unit): VoiceLink {
         opened++
-        log.add("open ${passage.bookId}@${passage.href}#${passage.offset} $replies")
+        log.add("open ${passage.bookId}@${passage.href}#${passage.offset} $replies") // i18n-ignore: the test log
         return Link(replies, events)
     }
 
@@ -65,7 +65,7 @@ class SimulatedVoice(private val scope: CoroutineScope, var script: VoiceScript 
         private fun lateOnce() {
             if (!s.lateAudio || late) return
             late = true
-            scope.launch { delay(s.stepMillis); audible = true; log.add("late audio"); events(VoiceEvent.AudioStarted) }
+            scope.launch { delay(s.stepMillis); audible = true; log.add("late audio"); events(VoiceEvent.AudioStarted) } // i18n-ignore: the test log
         }
         private val s get() = script
 

@@ -4,11 +4,15 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
 import wordperch.client.ApiException
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
 
 /** A PDF the server can't open says why, on every device, without offering to try again (#124). */
 class PdfProblemTest {
-    @Test fun eachPdfRefusalHasItsOwnTitle() {
+    @Test fun eachPdfRefusalHasItsOwnTitle() = runTest {
+        Words.load(UiLocale("en"))
         assertEquals(
             listOf("This PDF is locked", "This PDF can't be opened", "This PDF is too long to read here"),
             listOf("unsupported_pdf_encryption", "invalid_pdf", "pdf_text_limit").map { failure(ApiException(422, it)).book?.title },

@@ -1,5 +1,11 @@
 package wordperch.ui.kit
 
+import org.jetbrains.compose.resources.stringResource
+import wordperch.ui.kit.resources.Res
+import wordperch.ui.kit.resources.kit_selected
+import wordperch.ui.kit.resources.kit_not_selected
+import wordperch.ui.kit.resources.kit_on
+import wordperch.ui.kit.resources.kit_off
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -134,14 +140,15 @@ fun WpChip(
     val i = rememberInteraction()
     val lit = wp.isTv && i.focused
     val shape = RoundedCornerShape(m.chipRadius.dp)
+    val state = stringResource(if (selected) Res.string.kit_selected else Res.string.kit_not_selected)
     if (fullTouch && !wp.isTv) {
-        Box(modifier.semantics { stateDescription = if (selected) "Selected" else "Not selected" }
+        Box(modifier.semantics { stateDescription = state }
             .wpTap(i, onClick, role = Role.Tab).heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
             ChipFace(label, selected, count, Modifier, i, lit, shape)
         }
         return
     }
-    ChipFace(label, selected, count, modifier.semantics { stateDescription = if (selected) "Selected" else "Not selected" }
+    ChipFace(label, selected, count, modifier.semantics { stateDescription = state }
         .wpTap(i, onClick, role = Role.Tab), i, lit, shape)
 }
 
@@ -188,7 +195,7 @@ fun WpTag(label: String, modifier: Modifier = Modifier) {
 fun WpSwitch(checked: Boolean, modifier: Modifier = Modifier) {
     val c = wp.colors
     if (wp.isTv) {
-        WpText(if (checked) "On" else "Off", wp.sizes.typeLabelSize, c.text2, modifier)
+        WpText(stringResource(if (checked) Res.string.kit_on else Res.string.kit_off), wp.sizes.typeLabelSize, c.text2, modifier)
         return
     }
     val m = wp.metrics
@@ -221,10 +228,11 @@ fun WpSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, m
         val i = rememberInteraction()
         val on = index == selected
         val lit = wp.isTv && i.focused
+        val state = stringResource(if (on) Res.string.kit_selected else Res.string.kit_not_selected)
         Box(
             modifier = Modifier
                 .focusRequester(requesters[index])
-                .semantics { stateDescription = if (on) "Selected" else "Not selected" }
+                .semantics { stateDescription = state }
                 .wpTap(i, { onSelect(index) }, role = Role.Tab)
                 .height(m.segmentHeight.dp)
                 .clip(RoundedCornerShape(m.segmentRadius.dp))

@@ -45,6 +45,22 @@ import wordperch.ui.screens.Skeletons
 import wordperch.ui.screens.failure
 import wordperch.ui.screens.notebook.Page
 import wordperch.ui.screens.notebook.noteOwner
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_save
+import wordperch.ui.screens.resources.study_ask
+import wordperch.ui.screens.resources.study_chapter
+import wordperch.ui.screens.resources.study_chapter_complete
+import wordperch.ui.screens.resources.study_chapter_complete_n
+import wordperch.ui.screens.resources.study_debrief_met
+import wordperch.ui.screens.resources.study_debrief_save_failed
+import wordperch.ui.screens.resources.study_debrief_saved
+import wordperch.ui.screens.resources.study_keep_reading
+import wordperch.ui.screens.resources.study_quiz
+import wordperch.ui.screens.resources.study_read_it
+import wordperch.ui.screens.resources.study_recap
+import wordperch.ui.screens.resources.study_saved
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.tr
 
 /**
  * The chapter debrief (F-17): moments from the chapter just read, each with Save and Ask, then Quiz me or Keep
@@ -77,18 +93,19 @@ fun DebriefScreen(model: AppModel, route: Route.Debrief) {
             runCatching { saves.save(client, id, route.bookId, input, display = tv) }
                 .onSuccess {
                     if (it || id in saves.saved) saved += key(m)
-                    if (it) model.notice = "Saved to your notebook."
+                    if (it) model.notice = tr(Res.string.study_debrief_saved)
                 }
-                .onFailure { model.notice = "Couldn't save it. ${failure(it).message}" }
+                .onFailure { model.notice = tr(Res.string.study_debrief_save_failed, failure(it).message) }
         }
     }
     val keepReading = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(debrief != null) { if (tv && debrief != null) runCatching { keepReading.requestFocus() } }
     // Recap, Quiz and Ask are Intelligence: the review keeps only saving and reading when it's off.
     val study: @Composable () -> Unit = {
-        if (model.canAsk) WpButton("Recap", { model.ask("Recap chapter ${route.chapter}", route.bookId, route.title) },
+        // The request is matched by studyIntent in English, whatever the interface's language.
+        if (model.canAsk) WpButton(stringResource(Res.string.study_recap), { model.ask("Recap chapter ${route.chapter}", route.bookId, route.title) }, // i18n-ignore: matched by studyIntent
             kind = ButtonKind.SECONDARY, compact = !tv)
-        if (model.canAsk) WpButton("Quiz", { model.ask("Quiz me on chapter ${route.chapter}", route.bookId, route.title) },
+        if (model.canAsk) WpButton(stringResource(Res.string.study_quiz), { model.ask("Quiz me on chapter ${route.chapter}", route.bookId, route.title) }, // i18n-ignore: matched by studyIntent
             kind = ButtonKind.SECONDARY, compact = !tv)
     }
     val ready = debrief
@@ -97,28 +114,28 @@ fun DebriefScreen(model: AppModel, route: Route.Debrief) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(if (tv) 32.dp else 18.dp, Alignment.CenterVertically)) {
             if (route.title.isNotBlank()) WpText(route.title, if (tv) 26f else 16f, c.text2)
-            WpText("Chapter ${route.chapter} complete", if (tv) 64f else if (phone) 30f else 42f,
+            WpText(stringResource(Res.string.study_chapter_complete_n, route.chapter), if (tv) 64f else if (phone) 30f else 42f,
                 c.text1, Modifier.semantics { heading() }, book = true)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { study() }
-            WpButton("Keep reading", { model.back() }, Modifier.focusRequester(keepReading))
+            WpButton(stringResource(Res.string.study_keep_reading), { model.back() }, Modifier.focusRequester(keepReading))
         }
         return
     }
     DebriefFrame(model, tv, footer = {
         if (ready != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
             study()
-            WpButton("Keep reading", { model.back() }, compact = phone)
+            WpButton(stringResource(Res.string.study_keep_reading), { model.back() }, compact = phone)
         }
     }) {
-        WpText("Chapter ${route.chapter}", if (tv) 48f else if (phone) 30f else 28f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Bold)
+        WpText(stringResource(Res.string.study_chapter, route.chapter), if (tv) 48f else if (phone) 30f else 28f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.Bold)
         if (route.title.isNotBlank()) WpText(route.title, 16f, c.text2, book = true)
         val d = debrief
         when {
             failed != null && d == null -> Failed(model, failed!!, { tries++ })
             d == null -> Skeletons(3)
             else -> {
-                if (d.met.isNotEmpty()) WpText("Met in this chapter: ${d.met.joinToString(", ")}.", if (tv) 24f else 16f, c.text2, lineHeight = 1.45f)
-                if (d.moments.isEmpty()) WpText("Chapter complete", if (tv) 40f else 24f, c.text1, book = true)
+                if (d.met.isNotEmpty()) WpText(stringResource(Res.string.study_debrief_met, d.met.joinToString(", ")), if (tv) 24f else 16f, c.text2, lineHeight = 1.45f)
+                if (d.moments.isEmpty()) WpText(stringResource(Res.string.study_chapter_complete), if (tv) 40f else 24f, c.text1, book = true)
                 for (m in d.moments) Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(wp.sizes.radiusCard.dp)).background(c.fill1).padding(if (tv) 32.dp else 20.dp),
                     verticalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 12.dp),
@@ -128,21 +145,21 @@ fun DebriefScreen(model: AppModel, route: Route.Debrief) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (m.kind != "note") {
                             val done = key(m) in saved
-                            WpButton(if (done) "Saved" else "Save", { if (!done) save(m) }, kind = ButtonKind.SECONDARY,
+                            WpButton(if (done) stringResource(Res.string.study_saved) else stringResource(Res.string.common_save), { if (!done) save(m) }, kind = ButtonKind.SECONDARY,
                                 icon = WpIcons.notebookPen, compact = !tv, enabled = !done)
                         }
-                        if (model.canAsk) WpButton("Ask", {
-                            val who = m.names.take(3).joinToString(" and ")
-                            model.ask(if (who.isNotEmpty()) "What's happening with $who in Chapter ${route.chapter}?"
-                                else "What does this passage in Chapter ${route.chapter} mean: “${m.quote.take(160)}”", route.bookId, route.title)
+                        if (model.canAsk) WpButton(stringResource(Res.string.study_ask), {
+                            val who = m.names.take(3).joinToString(" and ") // i18n-ignore: sent to the model
+                            model.ask(if (who.isNotEmpty()) "What's happening with $who in Chapter ${route.chapter}?" // i18n-ignore: sent to the model
+                                else "What does this passage in Chapter ${route.chapter} mean: “${m.quote.take(160)}”", route.bookId, route.title) // i18n-ignore: sent to the model
                         }, kind = ButtonKind.SECONDARY, compact = !tv)
-                        WpButton("Read it", { model.openPassage(route.bookId, route.title, "${m.href}#${m.start}", m.quote, m.end) },
+                        WpButton(stringResource(Res.string.study_read_it), { model.openPassage(route.bookId, route.title, "${m.href}#${m.start}", m.quote, m.end) },
                             kind = ButtonKind.DIMMED, compact = !tv)
                     }
                 }
                 if (tv) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     study()
-                    WpButton("Keep reading", { model.back() }, Modifier.focusRequester(keepReading))
+                    WpButton(stringResource(Res.string.study_keep_reading), { model.back() }, Modifier.focusRequester(keepReading))
                 }
             }
         }

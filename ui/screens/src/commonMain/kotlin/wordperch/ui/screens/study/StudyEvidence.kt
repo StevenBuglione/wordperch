@@ -22,6 +22,24 @@ import wordperch.ui.kit.*
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.presentOnChange
 import wordperch.ui.screens.LocalShortPhone
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.study_chapter
+import wordperch.ui.screens.resources.study_chapter_original
+import wordperch.ui.screens.resources.study_chapter_your_highlight
+import wordperch.ui.screens.resources.study_earlier_passage
+import wordperch.ui.screens.resources.study_evidence_highlighted
+import wordperch.ui.screens.resources.study_evidence_own_words
+import wordperch.ui.screens.resources.study_later_passage
+import wordperch.ui.screens.resources.study_moment_n_of_m
+import wordperch.ui.screens.resources.study_named_together
+import wordperch.ui.screens.resources.study_passage
+import wordperch.ui.screens.resources.study_passage_n_of_m
+import wordperch.ui.screens.resources.study_passages
+import wordperch.ui.screens.resources.study_read_passage
+import wordperch.ui.screens.resources.study_show_all
+import wordperch.ui.screens.resources.study_source
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.pluralStringResource
 
 /** The OpenUI layer can select passages. Only the reader can open one. */
 @Composable
@@ -33,16 +51,16 @@ internal fun StudyEvidence(
     val k = if (wp.isTv) 1.55f else 1f
     if (state.tabs.isNotEmpty()) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        WpChip(if (showSource) "Source" else "Passage", state.kind == null, { state.select(null) })
-        state.tabs.forEach { tab -> WpChip(tab.label, state.kind == tab, { state.select(tab) }) }
+        WpChip(if (showSource) stringResource(Res.string.study_source) else stringResource(Res.string.study_passage), state.kind == null, { state.select(null) })
+        state.tabs.forEach { tab -> WpChip(stringResource(tab.label), state.kind == tab, { state.select(tab) }) }
     }
     val item = state.position?.let { page.sources[it.source] } ?: current
     val person = state.name
     if (!showSource && state.kind == null) {
         val caption = when {
-            page.preparing -> "Chapter ${current.chapter} · Original passage"
-            page.blocks.any { it.kind == "Detail" } -> "The highlighted words come directly from your passage."
-            else -> "Showing the book’s own words."
+            page.preparing -> stringResource(Res.string.study_chapter_original, current.chapter)
+            page.blocks.any { it.kind == "Detail" } -> stringResource(Res.string.study_evidence_highlighted)
+            else -> stringResource(Res.string.study_evidence_own_words)
         }
         WpText(caption, 15f * k, c.text2)
         return
@@ -59,27 +77,27 @@ internal fun StudyEvidence(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                WpText("Chapter ${item.chapter}" + if (item.highlighted) "  ·  Your highlight" else "",
+                WpText(if (item.highlighted) stringResource(Res.string.study_chapter_your_highlight, item.chapter) else stringResource(Res.string.study_chapter, item.chapter),
                     14f * k, c.text2, weight = FontWeight.SemiBold, lineHeight = 1.28f)
                 if (size > 1) {
-                    val label = if (person == null) "Moment" else "Passage"
-                    WpText("$label ${index + 1} of $size", 14f * k, c.text2,
+                    val label = if (person == null) Res.string.study_moment_n_of_m else Res.string.study_passage_n_of_m
+                    WpText(stringResource(label, index + 1, size), 14f * k, c.text2,
                         Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
             }
             if (size > 1) Row(Modifier.background(c.control, CircleShape)) {
-                StudySteps(index, size, "Earlier passage", "Later passage", state::move)
+                StudySteps(index, size, stringResource(Res.string.study_earlier_passage), stringResource(Res.string.study_later_passage), state::move)
             }
         }
         if (state.kind == EvidenceKind.Connections && item.names.size >= 2) {
-            WpText("Named together in this passage", 14f * k, c.text3)
+            WpText(stringResource(Res.string.study_named_together), 14f * k, c.text3)
             WpText(item.names.distinct().joinToString("  ·  "), 16f * k, c.text1, weight = FontWeight.SemiBold)
         }
         StudyMotion(model, state.position ?: item) {
             WpText(item.quote, 18f * k, c.text1, book = true, italic = true, lineHeight = 1.36f,
                 marks = person?.let { nameRanges(item.quote, it) }.orEmpty(), mark = c.position.copy(alpha = 0.32f))
         }
-        if (state.kind != null) WpButton("Read passage", { read(item) }, Modifier.focusRequester(action),
+        if (state.kind != null) WpButton(stringResource(Res.string.study_read_passage), { read(item) }, Modifier.focusRequester(action),
             kind = ButtonKind.SECONDARY, icon = WpIcons.bookOpen, compact = true)
     }
     // A compact layout can place the newly selected passage entirely below
@@ -108,9 +126,10 @@ private fun EvidenceNames(state: StudyEvidenceState, selectedName: String) {
             val active = selectedName == name
             val interaction = rememberInteraction()
             val count = state.count(index)
+            val passages = pluralStringResource(Res.plurals.study_passages, count, count)
             Column(Modifier.semantics {
                 selected = active
-                stateDescription = if (count == 1) "1 passage" else "$count passages"
+                stateDescription = passages
             }.wpTap(interaction, { state.select(EvidenceKind.Characters, index) }, role = Role.Tab)
                 .clip(RoundedCornerShape(12.dp))
                 .background(when {
@@ -129,7 +148,7 @@ private fun EvidenceNames(state: StudyEvidenceState, selectedName: String) {
                     .background(if (active) c.position else Color.Transparent, CircleShape))
             }
         }
-        if (state.names.size > choices.size) WpButton("Show all ${state.names.size}", { expanded = true },
+        if (state.names.size > choices.size) WpButton(stringResource(Res.string.study_show_all, state.names.size), { expanded = true },
             compact = true, kind = ButtonKind.SECONDARY)
     }
 }

@@ -110,8 +110,16 @@ import wordperch.ui.tokens.Motion
 @Composable
 fun WordPerchApp(model: AppModel) {
     DisposableEffect(model) { onDispose(model.watchMotion()) }
-    CompositionLocalProvider(wordperch.ui.kit.LocalSheetDismiss provides { model.back() }, wordperch.ui.kit.LocalBackLayers provides model.layers) {
-        TvCanvas(model.platform.device == Device.TV) { App(model) }
+    // The reader's language, kept by their server so it follows them to each device (#139).
+    LaunchedEffect(model.client, model.session) {
+        val client = model.client ?: return@LaunchedEffect
+        val session = model.session ?: return@LaunchedEffect
+        runCatching { client.preferences(session is Session.Display) }.getOrNull()?.get("ui.language")?.let(model::languageFromServer)
+    }
+    wordperch.ui.screens.i18n.ProvideLanguage(model.language) {
+        CompositionLocalProvider(wordperch.ui.kit.LocalSheetDismiss provides { model.back() }, wordperch.ui.kit.LocalBackLayers provides model.layers) {
+            TvCanvas(model.platform.device == Device.TV) { App(model) }
+        }
     }
 }
 

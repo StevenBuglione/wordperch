@@ -6,6 +6,12 @@ import androidx.compose.runtime.setValue
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import wordperch.client.KeyValueStore
+import org.jetbrains.compose.resources.StringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.options_note_order_book
+import wordperch.ui.screens.resources.options_note_order_chapter
+import wordperch.ui.screens.resources.options_note_order_recent
 
 /** Device preferences only. Never put account data, note ids or reading history here. */
 @Serializable
@@ -27,7 +33,12 @@ internal data class Appearance(
     val start: String = "home",
 )
 
-internal enum class NoteOrder(val label: String) { RECENT("Recent"), BOOK("Book"), CHAPTER("Chapter") }
+internal enum class NoteOrder(private val text: StringResource) {
+    RECENT(Res.string.options_note_order_recent), BOOK(Res.string.options_note_order_book), CHAPTER(Res.string.options_note_order_chapter);
+
+    /** The order's name in the interface's language. */
+    val label: String get() = tr(text)
+}
 
 internal class Personalization(private val store: KeyValueStore) {
     private val json = Json { ignoreUnknownKeys = true }

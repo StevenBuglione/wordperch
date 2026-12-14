@@ -1,5 +1,9 @@
 package wordperch.ui.kit
 
+import org.jetbrains.compose.resources.stringResource
+import wordperch.ui.kit.resources.Res
+import wordperch.ui.kit.resources.kit_on
+import wordperch.ui.kit.resources.kit_off
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -157,7 +161,7 @@ fun WpSettingsRow(
                 }
                 is SettingTrailing.Value -> WpText(trailing.value, wp.sizes.typeLabelSize, quiet, maxLines = 1)
                 is SettingTrailing.Switch -> if (wp.isTv) {
-                    WpText(if (trailing.checked) "On" else "Off", wp.sizes.typeLabelSize, quiet)
+                    WpText(stringResource(if (trailing.checked) Res.string.kit_on else Res.string.kit_off), wp.sizes.typeLabelSize, quiet)
                 } else WpSwitch(trailing.checked)
                 is SettingTrailing.Action -> WpButton(trailing.label, trailing.onClick, kind = trailing.kind)
             }

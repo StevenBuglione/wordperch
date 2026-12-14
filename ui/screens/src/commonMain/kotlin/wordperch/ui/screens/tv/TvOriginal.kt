@@ -54,6 +54,12 @@ import wordperch.ui.screens.reader.nextZoom
 import wordperch.ui.screens.reader.pageOf
 import wordperch.ui.screens.reader.pageWidth
 import wordperch.ui.screens.rememberLoad
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.tv_hint_zoom
+import wordperch.ui.screens.resources.tv_hint_zoomed
+import wordperch.ui.screens.resources.tv_where_page
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.number
 
 /**
  * A PDF's pages on the TV (#124), each whole on the screen. Left and right turn the page. Select zooms in a step at a
@@ -155,8 +161,8 @@ private fun TvPdfPages(model: AppModel, client: WordPerchClient, bookId: String,
             }.focusable(!display),
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = wp.sizes.spaceMarginX.dp, vertical = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-                WpText("${open.title}, page ${page + 1} of ${layout.pages.size}", wp.sizes.typeSmallSize, c.text3, Modifier.weight(1f), maxLines = 1)
-                if (!display) WpText(if (zoom > 1f) "Arrows to move · Back for the whole page" else "Select to zoom · Down for Display",
+                WpText(stringResource(Res.string.tv_where_page, open.title, number(page + 1), number(layout.pages.size)), wp.sizes.typeSmallSize, c.text3, Modifier.weight(1f), maxLines = 1)
+                if (!display) WpText(stringResource(if (zoom > 1f) Res.string.tv_hint_zoomed else Res.string.tv_hint_zoom),
                     wp.sizes.typeFootnoteSize, c.text4, maxLines = 1)
             }
             // The zoomed page stays under the title line.

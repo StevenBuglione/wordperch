@@ -83,6 +83,60 @@ import wordperch.ui.screens.reader.operationUuid
 import wordperch.ui.screens.rememberCover
 import wordperch.ui.screens.rememberLoad
 import wordperch.ui.screens.settings.ModelPicker
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_close
+import wordperch.ui.screens.resources.common_try_again
+import wordperch.ui.screens.resources.study_ai_answer_from
+import wordperch.ui.screens.resources.study_ask
+import wordperch.ui.screens.resources.study_ask_about
+import wordperch.ui.screens.resources.study_ask_about_this_book
+import wordperch.ui.screens.resources.study_ask_book_words
+import wordperch.ui.screens.resources.study_ask_by_voice
+import wordperch.ui.screens.resources.study_ask_failed
+import wordperch.ui.screens.resources.study_ask_follow_up
+import wordperch.ui.screens.resources.study_ask_open_book
+import wordperch.ui.screens.resources.study_ask_open_book_detail
+import wordperch.ui.screens.resources.study_ask_stopped
+import wordperch.ui.screens.resources.study_ask_unreachable
+import wordperch.ui.screens.resources.study_ask_within_pages
+import wordperch.ui.screens.resources.study_catch_me_up
+import wordperch.ui.screens.resources.study_ch_abbrev
+import wordperch.ui.screens.resources.study_dock
+import wordperch.ui.screens.resources.study_explore_characters
+import wordperch.ui.screens.resources.study_explore_glossary
+import wordperch.ui.screens.resources.study_explore_mentions
+import wordperch.ui.screens.resources.study_explore_my_notes
+import wordperch.ui.screens.resources.study_explore_this_book
+import wordperch.ui.screens.resources.study_explore_timeline
+import wordperch.ui.screens.resources.study_finding_passages
+import wordperch.ui.screens.resources.study_float
+import wordperch.ui.screens.resources.study_from_chapters
+import wordperch.ui.screens.resources.study_from_chapters_note
+import wordperch.ui.screens.resources.study_go_to_library
+import wordperch.ui.screens.resources.study_last_scene
+import wordperch.ui.screens.resources.study_minimize
+import wordperch.ui.screens.resources.study_next_question
+import wordperch.ui.screens.resources.study_note_asked
+import wordperch.ui.screens.resources.study_pinned
+import wordperch.ui.screens.resources.study_quiz_me
+import wordperch.ui.screens.resources.study_read_her_last_scene
+import wordperch.ui.screens.resources.study_read_his_last_scene
+import wordperch.ui.screens.resources.study_read_the_last_scene
+import wordperch.ui.screens.resources.study_save_to_notebook
+import wordperch.ui.screens.resources.study_saved_to_notebook
+import wordperch.ui.screens.resources.study_send_question
+import wordperch.ui.screens.resources.study_stop
+import wordperch.ui.screens.resources.study_try
+import wordperch.ui.screens.resources.study_where_chapter_review
+import wordperch.ui.screens.resources.study_where_reading_so_far
+import wordperch.ui.screens.resources.study_where_title
+import wordperch.ui.screens.resources.study_where_title_short
+import wordperch.ui.screens.resources.study_where_up_to
+import wordperch.ui.screens.resources.study_your_note
+import wordperch.ui.screens.resources.study_your_note_chapter
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.tr
 
 /** Set when Ask sits beside the book (F-16): how to close it and how it's placed. */
 internal class AskPaneHost(val close: () -> Unit, val mode: String, val setMode: (String) -> Unit, val canDock: Boolean)
@@ -113,14 +167,14 @@ internal fun AskScreen(model: AppModel, route: Route.Ask) {
     when (val state = book.state) {
         Load.Loading -> AskFrame(model, null, null) { AskLoading() }
         is Load.Failed -> AskFrame(model, null, null) {
-            WpStateBlock(WpIcons.circleAlert, "Couldn't reach your server", state.message, primary = StateAction("Try again", book.retry))
+            WpStateBlock(WpIcons.circleAlert, stringResource(Res.string.study_ask_unreachable), state.message, primary = StateAction(stringResource(Res.string.common_try_again), book.retry))
         }
         is Load.Ready -> {
             val b = state.value
             if (b == null) AskFrame(model, null, null) {
-                WpStateBlock(WpIcons.bookOpen, "Open a book to ask about it",
-                    "Ask answers questions about the book you're reading, from the pages you've read.",
-                    primary = StateAction("Go to your library", { model.tab("library") }, WpIcons.library))
+                WpStateBlock(WpIcons.bookOpen, stringResource(Res.string.study_ask_open_book),
+                    stringResource(Res.string.study_ask_open_book_detail),
+                    primary = StateAction(stringResource(Res.string.study_go_to_library), { model.tab("library") }, WpIcons.library))
             } else AskBookScreen(model, b, route.question)
         }
     }
@@ -186,19 +240,20 @@ private fun AskConversation(model: AppModel, book: AskBook, first: String?) {
     val layout = remember(ready) { ready?.let(::answerLayout).orEmpty() }
     var revealed by remember(ready) { mutableStateOf(AnswerBlock.Recall !in layout) }
     AskFrame(model, book.title.ifBlank { ready?.bookTitle.orEmpty() }, ready?.upTo, onAsk = ::ask, followUps = if (revealed) ready?.followUps.orEmpty() else emptyList(),
-        scrollKey = question, prompt = if (question == null) "Ask about ${book.title.ifBlank { "this book" }}" else null) { short ->
+        scrollKey = question, prompt = if (question != null) null else if (book.title.isBlank()) stringResource(Res.string.study_ask_about_this_book)
+            else stringResource(Res.string.study_ask_about, book.title)) { short ->
         when (val state = answer.state) {
             Load.Loading -> {
                 if (question != null) AskQuestion(question!!)
                 AskLoading(onStop = if (question == null) null else {
-                    { stopped = true; model.notice = "Stopped. Your server may still finish the work, but nothing will be shown." }
+                    { stopped = true; model.notice = tr(Res.string.study_ask_stopped) }
                 })
             }
-            is Load.Failed -> WpStateBlock(WpIcons.circleAlert, "Couldn't answer that", state.message,
-                primary = StateAction("Try again", answer.retry), announce = true)
+            is Load.Failed -> WpStateBlock(WpIcons.circleAlert, stringResource(Res.string.study_ask_failed), state.message,
+                primary = StateAction(stringResource(Res.string.common_try_again), answer.retry), announce = true)
             is Load.Ready -> {
                 val a = state.value
-                if (a != null) WpText("Next question", if (wp.isTv) 22f else 14f, wp.colors.text2)
+                if (a != null) WpText(stringResource(Res.string.study_next_question), if (wp.isTv) 22f else 14f, wp.colors.text2)
                 ModelPicker(model, "ask", choice, { choice = it })
                 if (a == null) AskStart(model, book, short, ::ask)
                 else AskAnswerView(model, book, a, ::ask, layout, revealed) { revealed = true }
@@ -222,11 +277,11 @@ private fun AskFrame(
     val scroll = rememberScrollState()
     LaunchedEffect(scrollKey) { scroll.scrollTo(0) }
     val where = when {
-        studyBook != null -> if (upTo == null) "Your reading so far" else "Chapter review"
-        title.isNullOrBlank() -> if (upTo != null) "Up to Chapter $upTo" else ""
-        upTo == null -> "Ask"
-        phone -> "$title, up to Chapter $upTo"
-        else -> "Asking about $title, up to Chapter $upTo"
+        studyBook != null -> if (upTo == null) stringResource(Res.string.study_where_reading_so_far) else stringResource(Res.string.study_where_chapter_review)
+        title.isNullOrBlank() -> if (upTo != null) stringResource(Res.string.study_where_up_to, upTo) else ""
+        upTo == null -> stringResource(Res.string.study_ask)
+        phone -> stringResource(Res.string.study_where_title_short, title, upTo)
+        else -> stringResource(Res.string.study_where_title, title, upTo)
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(c.canvas), contentAlignment = Alignment.TopCenter) {
         val short = maxHeight < 510.dp
@@ -251,9 +306,9 @@ private fun AskFrame(
                     WpText(where, if (tv) 22f else 13f, c.text3, Modifier.weight(1f), maxLines = 1)
                     // Beside the book, Ask can float over the page, dock beside it, or shrink to a bar.
                     if (pane != null) {
-                        if (pane.canDock) WpButton(if (pane.mode == "floating") "Dock" else "Float",
+                        if (pane.canDock) WpButton(if (pane.mode == "floating") stringResource(Res.string.study_dock) else stringResource(Res.string.study_float),
                             { pane.setMode(if (pane.mode == "floating") "docked" else "floating") }, kind = ButtonKind.DIMMED, compact = true)
-                        WpButton("Minimize", { pane.setMode("bar") }, kind = ButtonKind.DIMMED, compact = true)
+                        WpButton(stringResource(Res.string.study_minimize), { pane.setMode("bar") }, kind = ButtonKind.DIMMED, compact = true)
                     }
                 }
                 content(short)
@@ -269,8 +324,9 @@ private fun AskFrame(
 private fun CloseButton(onClick: () -> Unit) {
     val c = wp.colors
     val i = rememberInteraction()
+    val close = stringResource(Res.string.common_close)
     Box(
-        Modifier.semantics { contentDescription = "Close" }.wpTap(i, onClick).size(44.dp).clip(CircleShape).background(if (i.focused || i.hovered) c.selected else c.glassControl),
+        Modifier.semantics { contentDescription = close }.wpTap(i, onClick).size(44.dp).clip(CircleShape).background(if (i.focused || i.hovered) c.selected else c.glassControl),
         contentAlignment = Alignment.Center,
     ) { WpIconView(WpIcons.x, 18f, c.text1) }
 }
@@ -286,9 +342,9 @@ private fun AskLoading(onStop: (() -> Unit)? = null) {
     val stop = remember { androidx.compose.ui.focus.FocusRequester() }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            WpText("Finding passages…", if (wp.isTv) 22f else 14f, wp.colors.text2,
+            WpText(stringResource(Res.string.study_finding_passages), if (wp.isTv) 22f else 14f, wp.colors.text2,
                 Modifier.weight(1f, fill = false).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
-            if (onStop != null) WpButton("Stop", onStop, Modifier.focusRequester(stop), kind = ButtonKind.SECONDARY, compact = !wp.isTv)
+            if (onStop != null) WpButton(stringResource(Res.string.study_stop), onStop, Modifier.focusRequester(stop), kind = ButtonKind.SECONDARY, compact = !wp.isTv)
         }
         // On TV the remote needs somewhere to be while the answer comes: on Stop. This runs after the
         // button's own effects, so the button is already listening and draws its focus.
@@ -309,12 +365,13 @@ private fun AskStart(model: AppModel, book: AskBook, short: Boolean, onAsk: (Str
     val first = remember { FocusRequester() }
     val choices = remember {
         listOf(
-            Triple(WpIcons.users, "Characters", "Who are the characters so far?"),
-            Triple(WpIcons.history, "Timeline", "Chapter by chapter"),
-            Triple(WpIcons.bookOpen, "Glossary", "Make me a glossary"),
-            Triple(WpIcons.audioLines, "Mentions", "Chart the most mentioned people"),
-            Triple(WpIcons.circleQuestionMark, "Quiz me", "Quiz me"),
-            Triple(WpIcons.notebookPen, "My notes", "My notes"),
+            // The questions are asked as they are: the server and studyIntent recognize them in English.
+            Triple(WpIcons.users, Res.string.study_explore_characters, "Who are the characters so far?"), // i18n-ignore: sent to the server
+            Triple(WpIcons.history, Res.string.study_explore_timeline, "Chapter by chapter"), // i18n-ignore: sent to the server
+            Triple(WpIcons.bookOpen, Res.string.study_explore_glossary, "Make me a glossary"), // i18n-ignore: sent to the server
+            Triple(WpIcons.audioLines, Res.string.study_explore_mentions, "Chart the most mentioned people"), // i18n-ignore: sent to the server
+            Triple(WpIcons.circleQuestionMark, Res.string.study_quiz_me, "Quiz me"), // i18n-ignore: matched by studyIntent
+            Triple(WpIcons.notebookPen, Res.string.study_explore_my_notes, "My notes"), // i18n-ignore: sent to the server
         )
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -334,12 +391,12 @@ private fun AskStart(model: AppModel, book: AskBook, short: Boolean, onAsk: (Str
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(gap)) {
                     WpText(book.title, if (short) 21f else if (tv) 52f else if (wide) 37f else 23f, c.text1,
                         Modifier.semantics { heading() }, book = true, maxLines = if (short) 1 else 3)
-                    WpText("Answers stay within the pages you’ve read.", if (tv) 25f else if (wide && !short) 17f else 14f,
+                    WpText(stringResource(Res.string.study_ask_within_pages), if (tv) 25f else if (wide && !short) 17f else 14f,
                         c.text2, lineHeight = 1.35f)
                 }
             }
-            WpButton("Catch me up", { onAsk(CatchUpAsk.RECAP) }, icon = WpIcons.sparkles, compact = short)
-            if (!short) WpText("Explore this book", if (tv) 32f else 20f, c.text1, Modifier.padding(vertical = gap)
+            WpButton(stringResource(Res.string.study_catch_me_up), { onAsk(CatchUpAsk.RECAP) }, icon = WpIcons.sparkles, compact = short)
+            if (!short) WpText(stringResource(Res.string.study_explore_this_book), if (tv) 32f else 20f, c.text1, Modifier.padding(vertical = gap)
                 .semantics { heading() }, weight = FontWeight.SemiBold)
             choices.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -355,7 +412,7 @@ private fun AskStart(model: AppModel, book: AskBook, short: Boolean, onAsk: (Str
                             horizontalArrangement = Arrangement.spacedBy(if (tv) 20.dp else 12.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             WpIconView(icon, if (tv) 32f else 21f, ink)
-                            WpText(label, if (short) 15f else if (tv) 28f else 17f, ink, Modifier.weight(1f), weight = FontWeight.Medium)
+                            WpText(stringResource(label), if (short) 15f else if (tv) 28f else 17f, ink, Modifier.weight(1f), weight = FontWeight.Medium)
                             WpIconView(WpIcons.chevronRight, if (tv) 22f else 16f, ink.copy(alpha = 0.65f))
                         }
                     }
@@ -367,7 +424,7 @@ private fun AskStart(model: AppModel, book: AskBook, short: Boolean, onAsk: (Str
     if (!tv) {
         val pins = remember(book.id) { PinnedParts(model.platform.store, model.noteOwner() + "." + book.id) }
         if (pins.parts.isNotEmpty()) {
-            WpText("Pinned", 14f, c.text1, Modifier.padding(top = 8.dp).semantics { heading() }, weight = FontWeight.SemiBold)
+            WpText(stringResource(Res.string.study_pinned), 14f, c.text1, Modifier.padding(top = 8.dp).semantics { heading() }, weight = FontWeight.SemiBold)
             PinnedWorkspace(pins)
         }
     }
@@ -427,7 +484,7 @@ internal fun AnswerFacts(a: AskAnswer, model: AppModel? = null) {
     a.because?.let { WpText(it, if (wp.isTv) 26f else 17f, c.text2, Modifier.padding(top = 4.dp), book = true, italic = true, lineHeight = 1.45f) }
     // Without a model the answer is the book's own lines, chapter by chapter.
     if (!a.written && a.facts.isEmpty()) {
-        val words = "From the book’s own words. Connect an AI account for written answers."
+        val words = stringResource(Res.string.study_ask_book_words)
         if (model != null) wordperch.ui.screens.settings.ConnectAccountNote(model, words, Modifier.padding(top = 4.dp))
         else WpText(words, if (wp.isTv) 20f else 13f, c.text3, lineHeight = 1.4f)
     }
@@ -450,7 +507,7 @@ private fun Moments(model: AppModel, book: AskBook, a: AskAnswer) {
         ) {
             val ink = if (lit) c.textOnPrimary else c.text1
             Box(Modifier.size(if (tv) 8.dp else 5.dp).clip(CircleShape).background(ink))
-            WpText("Ch ${m.chapter}", if (tv) 20f else 13f, if (lit) c.textOnPrimary else c.text3, Modifier.width(if (tv) 56.dp else 36.dp))
+            WpText(stringResource(Res.string.study_ch_abbrev, m.chapter), if (tv) 20f else 13f, if (lit) c.textOnPrimary else c.text3, Modifier.width(if (tv) 56.dp else 36.dp))
             WpText(m.label, if (tv) 24f else 15f, ink, maxLines = 2)
         }
     }
@@ -463,7 +520,7 @@ private fun NoteBlock(chapter: Int?, body: String) {
     Row(Modifier.padding(top = 8.dp).height(IntrinsicSize.Min)) {
         Box(Modifier.width(2.dp).fillMaxHeight().background(c.text3.copy(alpha = 0.6f)))
         Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            WpText(chapter?.let { "Your note, Chapter $it" } ?: "Your note", if (tv) 20f else 13f, c.text3)
+            WpText(chapter?.let { stringResource(Res.string.study_your_note_chapter, it) } ?: stringResource(Res.string.study_your_note), if (tv) 20f else 13f, c.text3)
             WpText(body, if (tv) 22f else 15f, c.text2, book = true, italic = true, maxLines = 4, lineHeight = 1.4f)
         }
     }
@@ -474,22 +531,23 @@ private fun NoteBlock(chapter: Int?, body: String) {
 private fun AnswerActions(model: AppModel, book: AskBook, a: AskAnswer) {
     val last = a.moments.lastOrNull() ?: return
     val lastLabel = when {
-        a.momentsLabel.startsWith("His") -> "Read his last scene"
-        a.momentsLabel.startsWith("Her") -> "Read her last scene"
-        wp.isPhone -> "Last scene"
-        else -> "Read the last scene"
+        a.momentsLabel.startsWith("His") -> stringResource(Res.string.study_read_his_last_scene)
+        a.momentsLabel.startsWith("Her") -> stringResource(Res.string.study_read_her_last_scene)
+        wp.isPhone -> stringResource(Res.string.study_last_scene)
+        else -> stringResource(Res.string.study_read_the_last_scene)
     }
     FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // A TV has no notebook of its own to write to; it reads the reader's notes but doesn't keep new ones.
         if (!model.isTv) {
+            val asked = stringResource(Res.string.study_note_asked, a.question, a.title)
             val body = buildString {
-                append("Asked: ${a.question}\n\n${a.title}")
+                append(asked)
                 a.subtitle?.let { append(", $it") }
                 a.because?.let { append("\n$it") }
                 a.facts.forEach { append("\n· $it") }
             }
             SaveNoteButton(model, book.id, ReaderNoteInput(last.href, last.start, last.end, last.quote.removeSuffix("…"), body, last.chapter),
-                "Save to notebook", "Saved to notebook", WpIcons.bookmark, kind = ButtonKind.PRIMARY, compact = false)
+                stringResource(Res.string.study_save_to_notebook), stringResource(Res.string.study_saved_to_notebook), WpIcons.bookmark, kind = ButtonKind.PRIMARY, compact = false)
         }
         if (!model.isTv && a.written) SaveStudyCard(model, book.id, a, a.question)
         WpButton(lastLabel, { readAt(model, book, last) }, kind = if (model.isTv) ButtonKind.PRIMARY else ButtonKind.SECONDARY, icon = WpIcons.bookOpen)
@@ -500,8 +558,9 @@ private fun AnswerActions(model: AppModel, book: AskBook, a: AskAnswer) {
 internal fun Sources(a: AskAnswer) {
     if (a.chapters.isEmpty()) return
     val chapters = a.chapters.joinToString(", ")
-    val from = "From Chapter${if (a.chapters.size == 1) "" else "s"} $chapters${if (a.usedNote) " and your note" else ""}"
-    WpText(if (a.written) "AI answer  ·  $from" else from, if (wp.isTv) 20f else 13f, wp.colors.text3)
+    val from = pluralStringResource(if (a.usedNote) Res.plurals.study_from_chapters_note else Res.plurals.study_from_chapters,
+        a.chapters.size, chapters)
+    WpText(if (a.written) stringResource(Res.string.study_ai_answer_from, from) else from, if (wp.isTv) 20f else 13f, wp.colors.text3)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -509,7 +568,7 @@ internal fun Sources(a: AskAnswer) {
 private fun TryChips(followUps: List<String>, onAsk: (String) -> Unit) {
     FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
         itemVerticalAlignment = Alignment.CenterVertically) {
-        WpText("Try", if (wp.isTv) 23f else 15f, wp.colors.text2, weight = FontWeight.SemiBold)
+        WpText(stringResource(Res.string.study_try), if (wp.isTv) 23f else 15f, wp.colors.text2, weight = FontWeight.SemiBold)
         for (f in followUps) WpChip(f, false, { onAsk(f) })
     }
 }
@@ -529,7 +588,7 @@ private fun FollowUpBar(model: AppModel, onAsk: (String) -> Unit, prompt: String
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            WpField(field, prompt ?: "Ask a follow-up", Modifier.weight(1f).focusRequester(typing), icon = null,
+            WpField(field, prompt ?: stringResource(Res.string.study_ask_follow_up), Modifier.weight(1f).focusRequester(typing), icon = null,
                 onDone = {
                     val q = field.text.toString().trim()
                     if (q.length >= 2) { field.clearText(); onAsk(q) }
@@ -537,9 +596,9 @@ private fun FollowUpBar(model: AppModel, onAsk: (String) -> Unit, prompt: String
                 // With a keyboard at hand (the web), typing goes straight into the question.
                 autoFocus = wp.device == wordperch.ui.tokens.Device.WEB)
             val draft = field.text.toString().trim()
-            if (draft.isNotEmpty()) ToolbarButton(WpIcons.arrowRight, "Send question", primary = true) {
+            if (draft.isNotEmpty()) ToolbarButton(WpIcons.arrowRight, stringResource(Res.string.study_send_question), primary = true) {
                 if (draft.length >= 2) { field.clearText(); onAsk(draft) }
-            } else if (model.platform.canListen) ToolbarButton(WpIcons.mic, "Ask by voice") {
+            } else if (model.platform.canListen) ToolbarButton(WpIcons.mic, stringResource(Res.string.study_ask_by_voice)) {
                 scope.launch { model.platform.listen()?.let(onAsk) }
             }
         }

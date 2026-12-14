@@ -91,6 +91,37 @@ import wordperch.ui.screens.Speaker
 import wordperch.ui.screens.SpeechVoice
 import wordperch.ui.screens.say
 import wordperch.ui.screens.sentencesOf
+import wordperch.ui.screens.i18n.number
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_done
+import wordperch.ui.screens.resources.common_off
+import wordperch.ui.screens.resources.reader_listen_book_end
+import wordperch.ui.screens.resources.reader_listen_chosen
+import wordperch.ui.screens.resources.reader_listen_default_voice
+import wordperch.ui.screens.resources.reader_listen_default_voice_detail
+import wordperch.ui.screens.resources.reader_listen_device_voice
+import wordperch.ui.screens.resources.reader_listen_end_of_book
+import wordperch.ui.screens.resources.reader_listen_end_of_chapter
+import wordperch.ui.screens.resources.reader_listen_hours
+import wordperch.ui.screens.resources.reader_listen_min
+import wordperch.ui.screens.resources.reader_listen_minutes
+import wordperch.ui.screens.resources.reader_listen_no_voice
+import wordperch.ui.screens.resources.reader_listen_read_by
+import wordperch.ui.screens.resources.reader_listen_sample
+import wordperch.ui.screens.resources.reader_listen_sleep_chapter_end
+import wordperch.ui.screens.resources.reader_listen_sleep_in
+import wordperch.ui.screens.resources.reader_listen_sleep_off
+import wordperch.ui.screens.resources.reader_listen_sleep_timer
+import wordperch.ui.screens.resources.reader_listen_speed
+import wordperch.ui.screens.resources.reader_listen_stops_chapter_end
+import wordperch.ui.screens.resources.reader_listen_stops_in
+import wordperch.ui.screens.resources.reader_listen_tv_no_voice
+import wordperch.ui.screens.resources.reader_listen_voice
+import wordperch.ui.screens.resources.reader_listen_voices_here
+import wordperch.ui.screens.resources.reader_listen_voices_note
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.stringResource
 import wordperch.ui.tokens.Motion
 
 /** What Listen reads: one chapter's paragraphs, and the paragraph to start at. [key] changes with the chapter. */
@@ -100,7 +131,12 @@ internal val listenRates = listOf(0.8f, 1.0f, 1.2f, 1.5f, 1.8f)
 private const val WORDS_A_MINUTE = 170.0
 
 private fun rateLabel(r: Float) = (if (r % 1f == 0f) "${r.toInt()}.0" else r.toString()) + "×"
-private fun sleepLabel(m: Int) = when (m) { 0 -> "Sleep timer off"; -1 -> "Sleep at the end of the chapter"; else -> "Sleep in $m minutes" }
+@Composable
+private fun sleepLabel(m: Int) = when (m) {
+    0 -> stringResource(Res.string.reader_listen_sleep_off)
+    -1 -> stringResource(Res.string.reader_listen_sleep_chapter_end)
+    else -> pluralStringResource(Res.plurals.reader_listen_sleep_in, m, number(m))
+}
 private fun wordCount(s: String) = s.split(Regex("\\s+")).count { it.isNotBlank() }
 private fun clock(minutes: Double): String {
     val s = (minutes * 60).toInt().coerceAtLeast(0)
@@ -235,7 +271,7 @@ internal fun ListenPlayer(
         left = chapterLine(done.toFloat() / total, ((total - done) / wpm).toInt()), book = bookLabel,
         brief = chapterBrief(done.toFloat() / total, ((total - done) / wpm).toInt()),
         rate = rate, sleep = sleep, ended = ended,
-        voiceName = speaker?.let { sp -> voice?.let { v -> sp.voices.firstOrNull { it.id == v }?.name } } ?: "your device's voice",
+        voiceName = speaker?.let { sp -> voice?.let { v -> sp.voices.firstOrNull { it.id == v }?.name } } ?: stringResource(Res.string.reader_listen_device_voice),
         canSpeak = speaker != null && !speaker.unavailable,
     )
     LaunchedEffect(playing) { onPlaying(playing) }
@@ -309,7 +345,7 @@ internal fun ListenPlayer(
     Box(Modifier.fillMaxSize().readerKeyboard().background(c.canvas)) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(safe)) {
         if (countdown) {
-            NextChapter(model, bookId, title, chapter?.chapter?.removePrefix("Chapter ")?.toIntOrNull(),
+            NextChapter(model, bookId, title, chapter?.chapter?.let { Regex("\\d+").find(it)?.value?.toIntOrNull() }, // The number in "Chapter 7", in any language.
                 onNext = { scope.launch { playing = advance(); countdown = false } },
                 onStay = { countdown = false; skip(false) }, onComplete = { chapterEnded() })
             return@Box
@@ -345,10 +381,11 @@ private class ListenControls(
     val display: List<MenuRow> = emptyList(),
 )
 
+@Composable
 private fun status(st: ListenState) = when {
-    !st.canSpeak -> "This device has no text-to-speech voice. Add one in the system's settings."
-    st.ended -> "The end of the book"
-    else -> "Read by ${st.voiceName}"
+    !st.canSpeak -> stringResource(Res.string.reader_listen_no_voice)
+    st.ended -> stringResource(Res.string.reader_listen_book_end)
+    else -> stringResource(Res.string.reader_listen_read_by, st.voiceName)
 }
 
 /** A paragraph as Listen shows it: dim around the one being read, and that one's current word in gold. */
@@ -461,10 +498,11 @@ private fun TouchListen(model: AppModel, st: ListenState, ctl: ListenControls) {
     }
 }
 
+@Composable
 private fun listenMenu(st: ListenState, ctl: ListenControls) = listOfNotNull(
-    if (st.canSpeak) MenuRow("Voice", st.voiceName, onClick = ctl.voices) else null,
-    MenuRow("Speed", rateLabel(st.rate), choices = { listenRates.map { r -> MenuChoice(rateLabel(r), r == st.rate) { ctl.setRate(r) } } }),
-    MenuRow("Sleep timer", if (st.sleep == 0) "Off" else sleepLabel(st.sleep), onClick = ctl.sleep),
+    if (st.canSpeak) MenuRow(stringResource(Res.string.reader_listen_voice), st.voiceName, onClick = ctl.voices) else null,
+    MenuRow(stringResource(Res.string.reader_listen_speed), rateLabel(st.rate), choices = { listenRates.map { r -> MenuChoice(rateLabel(r), r == st.rate) { ctl.setRate(r) } } }),
+    MenuRow(stringResource(Res.string.reader_listen_sleep_timer), if (st.sleep == 0) stringResource(Res.string.common_off) else sleepLabel(st.sleep), onClick = ctl.sleep),
 )
 
 @Composable
@@ -495,8 +533,8 @@ private fun TvListen(model: AppModel, st: ListenState, ctl: ListenControls) {
         .padding(horizontal = 240.dp).padding(top = 170.dp, bottom = 340.dp)
         .graphicsLayer { translationY = shift.toPx() }, contentAlignment = Alignment.Center) {
         when {
-            !st.canSpeak -> WpText("Add a voice in TV settings to listen.", 44f, c.text2, book = true)
-            st.ended -> WpText("End of book", 54f, c.text1, book = true)
+            !st.canSpeak -> WpText(stringResource(Res.string.reader_listen_tv_no_voice), 44f, c.text2, book = true)
+            st.ended -> WpText(stringResource(Res.string.reader_listen_end_of_book), 54f, c.text1, book = true)
             else -> ListenText(text, true, st.word?.let { (it.first - at)..(it.last - at) },
                 when { text.length > 360 -> 36f; text.length > 190 -> 46f; else -> 58f }, 1.35f)
         }
@@ -545,29 +583,35 @@ private fun SleepSheet(chosen: Int, endsAt: Long, chapterLeft: Int, onPick: (Int
     var now by remember { mutableStateOf(sleepNow()) }
     LaunchedEffect(endsAt) { while (endsAt > 0) { now = sleepNow(); delay(15_000) } }
     val status = when {
-        chosen == -1 -> "Stops at the end of the chapter"
-        chosen > 0 && endsAt > 0 -> "Stops in ${((endsAt - now + 59) / 60).coerceAtLeast(1)} min"
+        chosen == -1 -> stringResource(Res.string.reader_listen_stops_chapter_end)
+        chosen > 0 && endsAt > 0 -> ((endsAt - now + 59) / 60).coerceAtLeast(1).toInt().let {
+            pluralStringResource(Res.plurals.reader_listen_stops_in, it, number(it))
+        }
         else -> null
     }
     // The Listen screen's Back step closes it (closeOverlay), so the modal adds no layer of its own.
     WpModal(null) {
-        WpSheet("Sleep timer", sheetFrame()) {
+        WpSheet(stringResource(Res.string.reader_listen_sleep_timer), sheetFrame()) {
             status?.let { WpText(it, if (tv) 20f else 13f, c.text3, Modifier.fillMaxWidth(), maxLines = 1) }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.fill1)) {
-                listOf(0 to "Off", -1 to "End of chapter", 15 to "15 minutes", 30 to "30 minutes", 60 to "1 hour").forEachIndexed { index, (m, label) ->
+                val chosenLabel = stringResource(Res.string.reader_listen_chosen)
+                listOf(0 to stringResource(Res.string.common_off), -1 to stringResource(Res.string.reader_listen_end_of_chapter),
+                    15 to pluralStringResource(Res.plurals.reader_listen_minutes, 15, number(15)),
+                    30 to pluralStringResource(Res.plurals.reader_listen_minutes, 30, number(30)),
+                    60 to pluralStringResource(Res.plurals.reader_listen_hours, 1, number(1))).forEachIndexed { index, (m, label) ->
                     val on = m == chosen
                     val i = rememberInteraction()
                     Row(Modifier.fillMaxWidth().then(if (index == 0) Modifier.focusRequester(first) else Modifier).wpTap(i, { onPick(m) })
                         .background(if (i.focused) c.selected else if (on) c.fill2 else c.fill1).padding(horizontal = 18.dp, vertical = if (tv) 18.dp else 14.dp)
-                        .semantics { stateDescription = if (on) "Chosen" else "" },
+                        .semantics { stateDescription = if (on) chosenLabel else "" },
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         WpText(label, if (tv) 26f else 17f, c.text1, Modifier.weight(1f), maxLines = 1)
-                        if (m == -1) WpText("$chapterLeft min", if (tv) 20f else 13f, c.text3)
+                        if (m == -1) WpText(pluralStringResource(Res.plurals.reader_listen_min, chapterLeft, number(chapterLeft)), if (tv) 20f else 13f, c.text3)
                         if (on) WpIconView(WpIcons.check, if (tv) 24f else 18f, c.text1)
                     }
                 }
             }
-            if (!tv) WpButton("Done", onClose, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
+            if (!tv) WpButton(stringResource(Res.string.common_done), onClose, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
         }
     }
 }
@@ -580,8 +624,9 @@ private fun VoiceSheet(speaker: Speaker, chosen: String?, rate: Float, title: St
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (tv) runCatching { first.requestFocus() } }
     WpModal(null) {
-        WpSheet("Voice", sheetFrame().heightIn(max = if (tv) 900.dp else 640.dp)) {
-            WpText("Voices on this device", if (tv) 20f else 13f, c.text3)
+        WpSheet(stringResource(Res.string.reader_listen_voice), sheetFrame().heightIn(max = if (tv) 900.dp else 640.dp)) {
+            val chosenLabel = stringResource(Res.string.reader_listen_chosen)
+            WpText(stringResource(Res.string.reader_listen_voices_here), if (tv) 20f else 13f, c.text3)
             LazyColumn(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(18.dp)).background(c.fill1)) {
                 val rows = listOf<SpeechVoice?>(null) + all
                 itemsIndexed(rows) { index, v ->
@@ -589,20 +634,20 @@ private fun VoiceSheet(speaker: Speaker, chosen: String?, rate: Float, title: St
                     val i = rememberInteraction()
                     Row(Modifier.fillMaxWidth().then(if (index == 0) Modifier.focusRequester(first) else Modifier).wpTap(i, {
                         onVoice(v?.id)
-                        speaker.speak("This is how I'll read $title.", rate, v?.id, deviceOnly = false, onWord = { _, _ -> }, onDone = {})
+                        speaker.speak(tr(Res.string.reader_listen_sample, title), rate, v?.id, deviceOnly = false, onWord = { _, _ -> }, onDone = {})
                     }).background(if (i.focused) c.selected else if (on) c.fill2 else c.fill1).padding(horizontal = 18.dp, vertical = 14.dp)
-                        .semantics { stateDescription = if (on) "Chosen" else "" },
+                        .semantics { stateDescription = if (on) chosenLabel else "" },
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         WpIconView(WpIcons.play, if (tv) 22f else 16f, c.text2)
                         Column(Modifier.weight(1f)) {
-                            WpText(v?.name ?: "The device's default", if (tv) 24f else 17f, c.text1, maxLines = 1)
-                            WpText(v?.language ?: "Whatever voice the system is set to", if (tv) 18f else 13f, c.text3, maxLines = 1)
+                            WpText(v?.name ?: stringResource(Res.string.reader_listen_default_voice), if (tv) 24f else 17f, c.text1, maxLines = 1)
+                            WpText(v?.language ?: stringResource(Res.string.reader_listen_default_voice_detail), if (tv) 18f else 13f, c.text3, maxLines = 1)
                         }
                         if (on) WpIconView(WpIcons.check, if (tv) 24f else 18f, c.text1)
                     }
                 }
             }
-            WpText("Speed", if (tv) 20f else 13f, c.text3)
+            WpText(stringResource(Res.string.reader_listen_speed), if (tv) 20f else 13f, c.text3)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (r in listenRates) {
                     // One white focus on TV: the chosen pace shows a check there rather than a second white pill.
@@ -611,8 +656,8 @@ private fun VoiceSheet(speaker: Speaker, chosen: String?, rate: Float, title: St
                         icon = if (chosen && tv) WpIcons.check else null)
                 }
             }
-            WpText("Voices come from this device. Voices on your server and audiobook narrators are not available yet.", if (tv) 18f else 12f, c.text4)
-            WpButton("Done", onClose, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
+            WpText(stringResource(Res.string.reader_listen_voices_note), if (tv) 18f else 12f, c.text4)
+            WpButton(stringResource(Res.string.common_done), onClose, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
         }
     }
 }

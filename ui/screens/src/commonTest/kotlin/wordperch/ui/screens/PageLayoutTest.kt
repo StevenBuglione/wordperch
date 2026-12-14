@@ -1,8 +1,11 @@
 package wordperch.ui.screens
 
+import kotlinx.coroutines.test.runTest
 import wordperch.client.KeyValueStore
 import wordperch.reader.ReaderFont
 import wordperch.reader.ReaderFonts
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
 import wordperch.ui.screens.reader.LayoutControl
 import wordperch.ui.screens.reader.PageLayout
 import wordperch.ui.screens.reader.PageSetting
@@ -25,7 +28,8 @@ class PageLayoutTest {
         override fun remove(key: String) { map.remove(key) }
     }
 
-    @Test fun everyControlStartsAtTheBookAsItIsSet() {
+    @Test fun everyControlStartsAtTheBookAsItIsSet() = runTest {
+        Words.load(UiLocale("en"))
         val look = ReaderLook(Memory())
         assertEquals(PageSetting.Book, look.setting(hyphenation = true))
         for (control in PageLayout.all) assertEquals(control.default, control.choice(look.stored(control)), control.title)
@@ -34,7 +38,8 @@ class PageLayoutTest {
         assertEquals(1.5f, look.lineHeight(1.5f))
     }
 
-    @Test fun presetsAndCustomValuesSetThePage() {
+    @Test fun presetsAndCustomValuesSetThePage() = runTest {
+        Words.load(UiLocale("en"))
         val store = Memory()
         val look = ReaderLook(store)
         look.set(PageLayout.lineSpacing, "relaxed")
@@ -71,7 +76,8 @@ class PageLayoutTest {
         assertEquals(0f, look.setting().wordEm)
     }
 
-    @Test fun customStepsStayInRangeAndRound() {
+    @Test fun customStepsStayInRangeAndRound() = runTest {
+        Words.load(UiLocale("en"))
         val c = PageLayout.lineSpacing
         assertEquals(1.02f, c.nudge(1f, 1))
         assertEquals(0.8f, c.nudge(0.8f, -1))
@@ -99,7 +105,8 @@ class PageLayoutTest {
         assertNull(book.ownFont)
     }
 
-    @Test fun wordsForTheReadersFonts() {
+    @Test fun wordsForTheReadersFonts() = runTest {
+        Words.load(UiLocale("en"))
         fun font(family: String, size: Long) = ReaderFont("f-$family-$size", family, "Regular", format = "ttf", fileName = "x.ttf", size = size, sha256 = "a", createdAt = 0)
         assertEquals("None yet", fontCount(ReaderFonts()))
         assertEquals("1 typeface", fontCount(ReaderFonts(listOf(font("Harbor", 1), font("Harbor", 2)))))

@@ -143,6 +143,86 @@ import wordperch.ui.screens.reader.xrayLine
 import wordperch.ui.screens.rememberLoad
 import wordperch.ui.screens.setup.ReadingWay
 import wordperch.ui.tokens.Mode
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.tv_reader_about_book
+import wordperch.ui.screens.resources.tv_reader_add_bookmark
+import wordperch.ui.screens.resources.tv_reader_alignment
+import wordperch.ui.screens.resources.tv_reader_ask
+import wordperch.ui.screens.resources.tv_reader_book_so_far
+import wordperch.ui.screens.resources.tv_reader_bookmark
+import wordperch.ui.screens.resources.tv_reader_bookmark_count
+import wordperch.ui.screens.resources.tv_reader_bookmark_failed
+import wordperch.ui.screens.resources.tv_reader_bookmarks
+import wordperch.ui.screens.resources.tv_reader_bookmarks_empty
+import wordperch.ui.screens.resources.tv_reader_chapter
+import wordperch.ui.screens.resources.tv_reader_chapter_count
+import wordperch.ui.screens.resources.tv_reader_chapter_of
+import wordperch.ui.screens.resources.tv_reader_citation_changed
+import wordperch.ui.screens.resources.tv_reader_cited
+import wordperch.ui.screens.resources.tv_reader_comic_kept
+import wordperch.ui.screens.resources.tv_reader_complete_failed
+import wordperch.ui.screens.resources.tv_reader_completed
+import wordperch.ui.screens.resources.tv_reader_contents
+import wordperch.ui.screens.resources.tv_reader_describe_uses
+import wordperch.ui.screens.resources.tv_reader_direction
+import wordperch.ui.screens.resources.tv_reader_display
+import wordperch.ui.screens.resources.tv_reader_display_note
+import wordperch.ui.screens.resources.tv_reader_font
+import wordperch.ui.screens.resources.tv_reader_further
+import wordperch.ui.screens.resources.tv_reader_justified
+import wordperch.ui.screens.resources.tv_reader_left
+import wordperch.ui.screens.resources.tv_reader_ltr
+import wordperch.ui.screens.resources.tv_reader_minutes
+import wordperch.ui.screens.resources.tv_reader_moment
+import wordperch.ui.screens.resources.tv_reader_nobody_in_book
+import wordperch.ui.screens.resources.tv_reader_nobody_in_chapter
+import wordperch.ui.screens.resources.tv_reader_nobody_on_page
+import wordperch.ui.screens.resources.tv_reader_nobody_yet
+import wordperch.ui.screens.resources.tv_reader_not_read_through
+import wordperch.ui.screens.resources.tv_reader_note
+import wordperch.ui.screens.resources.tv_reader_one_page
+import wordperch.ui.screens.resources.tv_reader_original
+import wordperch.ui.screens.resources.tv_reader_own_look
+import wordperch.ui.screens.resources.tv_reader_pages
+import wordperch.ui.screens.resources.tv_reader_pdf_pages
+import wordperch.ui.screens.resources.tv_reader_pdf_scanned
+import wordperch.ui.screens.resources.tv_reader_percent_of_chapter
+import wordperch.ui.screens.resources.tv_reader_percent_of_chapter_n
+import wordperch.ui.screens.resources.tv_reader_person
+import wordperch.ui.screens.resources.tv_reader_place
+import wordperch.ui.screens.resources.tv_reader_preparing
+import wordperch.ui.screens.resources.tv_reader_remove_bookmark
+import wordperch.ui.screens.resources.tv_reader_rtl
+import wordperch.ui.screens.resources.tv_reader_section_failed
+import wordperch.ui.screens.resources.tv_reader_select_for_controls
+import wordperch.ui.screens.resources.tv_reader_shared_look
+import wordperch.ui.screens.resources.tv_reader_show
+import wordperch.ui.screens.resources.tv_reader_speak_note
+import wordperch.ui.screens.resources.tv_reader_start_reading_first
+import wordperch.ui.screens.resources.tv_reader_talk_title
+import wordperch.ui.screens.resources.tv_reader_text
+import wordperch.ui.screens.resources.tv_reader_text_size
+import wordperch.ui.screens.resources.tv_reader_theme
+import wordperch.ui.screens.resources.tv_reader_this_chapter
+import wordperch.ui.screens.resources.tv_reader_this_page
+import wordperch.ui.screens.resources.tv_reader_title_chapter
+import wordperch.ui.screens.resources.tv_reader_two_pages
+import wordperch.ui.screens.resources.tv_reader_up_to_chapter
+import wordperch.ui.screens.resources.tv_reader_use_default
+import wordperch.ui.screens.resources.tv_reader_use_for_every_book
+import wordperch.ui.screens.resources.tv_reader_what_is
+import wordperch.ui.screens.resources.tv_reader_who_is
+import wordperch.ui.screens.resources.tv_reader_wpm
+import wordperch.ui.screens.resources.tv_reader_xray
+import wordperch.ui.screens.resources.tv_reader_xray_failed
+import wordperch.ui.screens.resources.tv_reader_xray_fills_in
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.i18n.number
+import wordperch.ui.screens.resources.tv_reader_talk
+import wordperch.ui.screens.resources.tv_reader_percent_of_named
+import wordperch.ui.screens.resources.tv_reader_ask_page
 
 /** A paragraph of a TV section: where it starts in the section text, and its words. */
 private class Para(val offset: Int, val text: String, val citation: IntRange?)
@@ -197,7 +277,7 @@ internal fun TvReader(model: AppModel, route: Route.Reader) {
             is Load.Ready -> {
                 if (route.citation != null && st.value.citation == null) {
                     LaunchedEffect(st.value) {
-                        if (model.route == route) model.notice = "This passage has changed since it was saved, so it isn’t highlighted."
+                        if (model.route == route) model.notice = tr(Res.string.tv_reader_citation_changed)
                     }
                 }
                 // A scanned PDF is read only as its pages; a text PDF as its pages when the reader chose Original (#124).
@@ -228,7 +308,11 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
     // Chapter numbers come from the book's detail, which counts only real chapters, as the other devices do.
     val numbers = remember(book) { book.detail?.sections.orEmpty().mapNotNull { s -> s.chapter?.let { s.href to it } }.toMap() }
     fun numberOf(i: Int): Int = open.sections.getOrNull(i)?.let { numbers[it.href] ?: it.chapter } ?: (open.sections.take(i + 1).count { it.length > 0 }).coerceAtLeast(1)
-    val chapter = "Chapter ${numberOf(index)}"
+    val chapterNumber = numberOf(index)
+    val chapterShown = number(chapterNumber)
+    val chapter = stringResource(Res.string.tv_reader_chapter, chapterShown)
+    // The Talk action is also found again by its label, when Back returns from Talk to the controls.
+    val talkLabel = stringResource(Res.string.tv_reader_talk)
     var busy by remember { mutableStateOf(false) }
     // Which panel is open over the page: controls, contents, type (Display), focus or xray.
     var panel by remember { mutableStateOf(model.initialPanel(bookId, passage) ?: model.openXrayOn?.takeIf { model.canAsk }?.let { "xray" }) }
@@ -414,7 +498,7 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
             persist()
         }.onFailure {
             if (it is kotlinx.coroutines.CancellationException) throw it
-            model.notice = "Couldn’t open this section. Please try again."
+            model.notice = tr(Res.string.tv_reader_section_failed)
         }
         busy = false
     }
@@ -432,8 +516,8 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
         runCatching { client.completeChapter(open.editionId, at, "tv", display = true) }
             .onSuccess { r -> completed = r.chapters.map { it.href }.toSet() }
             .onFailure { e ->
-                if (said) model.notice = if ((e as? wordperch.client.ApiException)?.code == "chapter_not_read")
-                    "Not marked complete: part of this chapter hasn't been read." else "Couldn't mark this chapter complete."
+                if (said) model.notice = tr(if ((e as? wordperch.client.ApiException)?.code == "chapter_not_read")
+                    Res.string.tv_reader_not_read_through else Res.string.tv_reader_complete_failed)
             }
     }
 
@@ -540,13 +624,13 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
             }.focusable(panel == null),
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = wp.sizes.spaceMarginX.dp, vertical = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-                WpText("${open.title}, $chapter", wp.sizes.typeSmallSize, c.text3, Modifier.weight(1f), maxLines = 1)
+                WpText(stringResource(Res.string.tv_reader_title_chapter, open.title, chapter), wp.sizes.typeSmallSize, c.text3, Modifier.weight(1f), maxLines = 1)
                 val ahead = further
                 if (panel == null && ahead != null) WpText(
-                    "Further on another device: Chapter ${numberOf(open.sections.indexOfFirst { it.href == ahead.href }.coerceAtLeast(0))}. Select to go there, Back to stay.",
+                    stringResource(Res.string.tv_reader_further, number(numberOf(open.sections.indexOfFirst { it.href == ahead.href }.coerceAtLeast(0)))),
                     wp.sizes.typeSmallSize, c.text1, Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
                     weight = FontWeight.Medium, maxLines = 1)
-                else if (panel == null) WpText("Select for controls", wp.sizes.typeFootnoteSize, c.text4)
+                else if (panel == null) WpText(stringResource(Res.string.tv_reader_select_for_controls), wp.sizes.typeFootnoteSize, c.text4)
             }
             LazyColumn(
                 state = list,
@@ -562,13 +646,14 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                     val set = remember(p.offset, marks, size, look.dropCaps) {
                         setting(p.offset, p.offset + p.text.length, p.text, marks, size, c.text1.copy(alpha = 0.72f), look.dropCaps)
                     }
+                    val cited = stringResource(Res.string.tv_reader_cited)
                     androidx.compose.foundation.layout.Column(Modifier.widthIn(max = measure)) {
                         for (figure in set.figures) BookPicture(client, open.editionId, figure, max = 560.dp, display = true)
                         WpText(p.text, set.heading?.let { headingSize(it, size) } ?: if (set.epigraph) epigraphSize(size) else size,
                             if (set.epigraph) c.text1.copy(alpha = 0.82f) else c.text1,
                             Modifier.fillMaxWidth().then(if (set.heading != null || p.citation != null) Modifier.semantics {
                                 if (set.heading != null) heading()
-                                if (p.citation != null) stateDescription = "Cited passage"
+                                if (p.citation != null) stateDescription = cited
                             } else Modifier),
                             book = look.serif, lineHeight = if (set.heading != null) 1.25f else look.lineHeight(wp.sizes.typeReadingLineHeight),
                             weight = if (set.heading != null) FontWeight.SemiBold else FontWeight.Normal,
@@ -596,7 +681,7 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                     progress, chapterLine(progress, left), bookLabel, brief = chapterBrief(progress, left),
                     // The scrubber covers this chapter only.
                     target = if (count == 0) null else SeekTarget(
-                        label = { f -> percent(f) + " of " + chapter },
+                        label = { f -> tr(Res.string.tv_reader_percent_of_chapter_n, percent(f), chapterShown) },
                         move = { f ->
                             val dest = (f * count).toInt().coerceIn(0, count - 1)
                             val i = paras.indexOfLast { it.offset <= dest }.coerceAtLeast(0)
@@ -606,11 +691,11 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                     display = pageMenu(look) { panel = "type" },
                     // Ask, X-Ray and Talk are Intelligence: gone when the owner turned it off for this reader.
                     actions = listOfNotNull(
-                        PageAction(WpIcons.list, "Contents") { panel = "contents" },
+                        PageAction(WpIcons.list, stringResource(Res.string.tv_reader_contents)) { panel = "contents" },
                         // A TV has no selection: its Ask is about the page on screen, in a chat kept in Chats (#211).
-                        if (model.canAsk) PageAction(WpIcons.messageCircle, "Ask about this page") { panel = null; model.ask(bookId = bookId, title = open.title) } else null,
-                        if (model.canAsk) PageAction(WpIcons.sparkles, "X-Ray") { panel = "xray" } else null,
-                    ) + listOfNotNull(talk?.takeIf { model.canAsk }?.let { voice -> PageAction(WpIcons.audioLines, "Talk") {
+                        if (model.canAsk) PageAction(WpIcons.messageCircle, stringResource(Res.string.tv_reader_ask_page)) { panel = null; model.ask(bookId = bookId, title = open.title) } else null,
+                        if (model.canAsk) PageAction(WpIcons.sparkles, stringResource(Res.string.tv_reader_xray)) { panel = "xray" } else null,
+                    ) + listOfNotNull(talk?.takeIf { model.canAsk }?.let { voice -> PageAction(WpIcons.audioLines, talkLabel) {
                         val from = list.firstVisibleItemIndex.coerceAtLeast(0)
                         val p = paras.drop(from).take(4).firstOrNull { it.text.trim().length >= 40 } ?: paras.getOrNull(from)
                         if (p != null && talker != null) {
@@ -620,11 +705,11 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                             panel = "talk"
                         }
                     } }),
-                    focusAction = if (fromTalk && talk != null) "Talk" else null,
+                    focusAction = if (fromTalk && talk != null) talkLabel else null,
                     more = listOf(
-                        MenuRow("Bookmarks", icon = WpIcons.bookmark) { panel = "bookmarks" },
-                        MenuRow(if (model.platform.canListen) "Speak a note" else "Note", icon = WpIcons.notebookPen) { panel = "note" },
-                        MenuRow("About the book", icon = WpIcons.book) { panel = null; model.open(Route.Book(bookId, open.title)) },
+                        MenuRow(stringResource(Res.string.tv_reader_bookmarks), icon = WpIcons.bookmark) { panel = "bookmarks" },
+                        MenuRow(stringResource(if (model.platform.canListen) Res.string.tv_reader_speak_note else Res.string.tv_reader_note), icon = WpIcons.notebookPen) { panel = "note" },
+                        MenuRow(stringResource(Res.string.tv_reader_about_book), icon = WpIcons.book) { panel = null; model.open(Route.Book(bookId, open.title)) },
                     ) + readerViews.map { view ->
                         MenuRow((view.node as? wordperch.client.ViewNode.Section)?.title ?: view.pluginName, icon = WpIcons.puzzle) {
                             pluginView = view; panel = "plugin"
@@ -673,7 +758,7 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                             else if (top != null) runCatching {
                                 client.addBookmark(bookId, ReaderBookmarkInput(href, top.offset, top.text.replace(Regex("\\s+"), " ").take(140).ifBlank { chapter }), display = true)
                             }.onSuccess { saved -> marks.removeAll { it.id == saved.id }; marks.add(saved) }
-                                .onFailure { model.notice = "Couldn't add the bookmark. ${failure(it).message}" }
+                                .onFailure { model.notice = tr(Res.string.tv_reader_bookmark_failed, failure(it).message) }
                         }
                     }) { b -> panel = null; scope.launch { go(b.href, offset = b.offset) } }
             }
@@ -683,7 +768,7 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                 Column(Modifier.align(Alignment.BottomStart).padding(start = wp.sizes.spaceMarginX.dp, bottom = 60.dp).width(1100.dp)
                     .clip(RoundedCornerShape(wp.sizes.radiusSheet.dp)).background(c.raised).padding(36.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    WpText("Talk about this passage", 34f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+                    WpText(stringResource(Res.string.tv_reader_talk_title), 34f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
                     VoicePanel(voice, Modifier.fillMaxWidth()) { fromTalk = true; panel = "controls" }
                 }
             }
@@ -701,7 +786,7 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
             "xray" -> {
                 val shown = list.layoutInfo.visibleItemsInfo.mapNotNull { paras.getOrNull(it.index) }
                 val place = XrayPlace(href, shown.minOfOrNull { it.offset }, shown.maxOfOrNull { it.offset + it.text.length })
-                TvXray(model, client, bookId, open.title, place, book.detail?.enrichments.orEmpty(), chapter, xrayName, { xrayName = it },
+                TvXray(model, client, bookId, open.title, place, book.detail?.enrichments.orEmpty(), chapterNumber, xrayName, { xrayName = it },
                     Modifier.align(Alignment.BottomStart)) { target, offset ->
                     panel = null; xrayName = null
                     scope.launch { go(target, offset = offset) }
@@ -741,19 +826,19 @@ private fun TvBookmarks(marks: List<ReaderBookmark>, marked: Boolean, modifier: 
     Column(modifier.padding(start = wp.sizes.spaceMarginX.dp, top = 60.dp, bottom = 60.dp).width(720.dp)
         .clip(RoundedCornerShape(wp.sizes.radiusSheet.dp)).background(c.raised).padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            WpText("Bookmarks", 34f, c.text1, Modifier.weight(1f), weight = FontWeight.SemiBold)
-            WpText(if (marks.size == 1) "1 bookmark" else "${marks.size} bookmarks", wp.sizes.typeSmallSize, c.text3)
+            WpText(stringResource(Res.string.tv_reader_bookmarks), 34f, c.text1, Modifier.weight(1f), weight = FontWeight.SemiBold)
+            WpText(pluralStringResource(Res.plurals.tv_reader_bookmark_count, marks.size, number(marks.size)), wp.sizes.typeSmallSize, c.text3)
         }
-        WpButton(if (marked) "Remove this page's bookmark" else "Bookmark this page", onToggle, Modifier.focusRequester(first),
+        WpButton(stringResource(if (marked) Res.string.tv_reader_remove_bookmark else Res.string.tv_reader_add_bookmark), onToggle, Modifier.focusRequester(first),
             kind = ButtonKind.SECONDARY, icon = WpIcons.bookmark)
-        if (marks.isEmpty()) WpText("Bookmarks you add here, on your phone or on the web show up in every copy of this book.", 24f, c.text3, lineHeight = 34f / 24f)
+        if (marks.isEmpty()) WpText(stringResource(Res.string.tv_reader_bookmarks_empty), 24f, c.text3, lineHeight = 34f / 24f)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(marks, key = { it.id }) { b ->
                 val f = rememberInteraction()
                 Column(Modifier.fillMaxWidth().wpTap(f, { onPick(b) }).clip(RoundedCornerShape(wp.sizes.radiusRow.dp))
                     .background(if (f.focused) c.primary else Color.Transparent).padding(horizontal = 20.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    WpText(b.chapter?.let { "Chapter $it" } ?: "Bookmark", 26f, if (f.focused) c.textOnPrimary else c.text1, weight = FontWeight.Medium, maxLines = 1)
+                    WpText(b.chapter?.let { stringResource(Res.string.tv_reader_chapter, number(it)) } ?: stringResource(Res.string.tv_reader_bookmark), 26f, if (f.focused) c.textOnPrimary else c.text1, weight = FontWeight.Medium, maxLines = 1)
                     WpText(b.excerpt, 22f, if (f.focused) c.textOnPrimary else c.text3, book = true, maxLines = 2)
                 }
             }
@@ -773,8 +858,9 @@ private fun TvContents(open: DisplayBookOpen, href: String, completed: Set<Strin
     Column(modifier.padding(start = wp.sizes.spaceMarginX.dp, top = 60.dp, bottom = 60.dp).width(620.dp)
         .clip(RoundedCornerShape(wp.sizes.radiusSheet.dp)).background(c.raised).padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            WpText("Contents", 34f, c.text1, Modifier.weight(1f), weight = FontWeight.SemiBold)
-            WpText("${open.sections.count { it.length > 0 }} chapters", wp.sizes.typeSmallSize, c.text3)
+            WpText(stringResource(Res.string.tv_reader_contents), 34f, c.text1, Modifier.weight(1f), weight = FontWeight.SemiBold)
+            val sections = open.sections.count { it.length > 0 }
+            WpText(pluralStringResource(Res.plurals.tv_reader_chapter_count, sections, number(sections)), wp.sizes.typeSmallSize, c.text3)
         }
         // The player bar is the line alone; the chapter's and the book's numbers live here (#73).
         wordperch.ui.screens.reader.ProgressSummary(progress.first, progress.second, tv = true)
@@ -790,11 +876,12 @@ private fun TvContents(open: DisplayBookOpen, href: String, completed: Set<Strin
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val ink = if (f.focused) c.textOnPrimary else c.text1
+                    val done = stringResource(Res.string.tv_reader_completed)
                     if (on) Box(Modifier.padding(end = 14.dp).size(10.dp).clip(CircleShape).background(c.position))
-                    WpText("Chapter ${numberOf(i)}", 26f, ink, Modifier.weight(1f), weight = FontWeight.Medium, maxLines = 1)
+                    WpText(stringResource(Res.string.tv_reader_chapter, number(numberOf(i))), 26f, ink, Modifier.weight(1f), weight = FontWeight.Medium, maxLines = 1)
                     if (s.href in completed) wordperch.ui.kit.WpIconView(WpIcons.check, 24f, if (f.focused) c.textOnPrimary else c.text3,
-                        Modifier.padding(end = 16.dp).semantics { contentDescription = "Completed" })
-                    minutesOf(s.href).takeIf { it > 0 }?.let { m -> WpText("$m min", 20f, if (f.focused) c.textOnPrimary else c.text3, maxLines = 1) }
+                        Modifier.padding(end = 16.dp).semantics { contentDescription = done })
+                    minutesOf(s.href).takeIf { it > 0 }?.let { m -> WpText(stringResource(Res.string.tv_reader_minutes, number(m)), 20f, if (f.focused) c.textOnPrimary else c.text3, maxLines = 1) }
                 }
             }
         }
@@ -815,37 +902,36 @@ internal fun TvDisplay(look: ReaderLook, title: String, modifier: Modifier, pdf:
     Column(modifier.padding(end = wp.sizes.spaceMarginX.dp, top = 90.dp).width(640.dp)
         .clip(RoundedCornerShape(wp.sizes.radiusSheet.dp)).background(c.raised).padding(24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.padding(start = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            WpText("Display", 32f, c.text1, Modifier.weight(1f), weight = FontWeight.SemiBold)
-            WpText("Changes show on the page", 20f, c.text3)
+            WpText(stringResource(Res.string.tv_reader_display), 32f, c.text1, Modifier.weight(1f), weight = FontWeight.SemiBold)
+            WpText(stringResource(Res.string.tv_reader_display_note), 20f, c.text3)
         }
         // A text PDF reads as text, or as its pages in their original layout (#124).
-        if (pdf) DisplayRow("Show", if (pages) "Original" else "Text", Modifier.focusRequester(first)) { look.original(!pages) }
+        if (pdf) DisplayRow(stringResource(Res.string.tv_reader_show), stringResource(if (pages) Res.string.tv_reader_original else Res.string.tv_reader_text), Modifier.focusRequester(first)) { look.original(!pages) }
         // A comic reads one way or the other, a page or two at a time, kept for its series on this TV (#125).
         if (comic != null) {
-            DisplayRow("Reading direction", if (comic.rtl) "Right to left" else "Left to right", Modifier.focusRequester(first)) {
+            DisplayRow(stringResource(Res.string.tv_reader_direction), stringResource(if (comic.rtl) Res.string.tv_reader_rtl else Res.string.tv_reader_ltr), Modifier.focusRequester(first)) {
                 comic.direction(if (comic.rtl) "ltr" else "rtl")
             }
             val two = comic.layout(wide = true) != "single"
-            DisplayRow("Pages", if (two) "Two side by side" else "One at a time") { comic.layout(if (two) "single" else "two") }
-            WpText("Kept for this series on this TV. A wide page always shows alone.", 18f, c.text3,
+            DisplayRow(stringResource(Res.string.tv_reader_pages), stringResource(if (two) Res.string.tv_reader_two_pages else Res.string.tv_reader_one_page)) { comic.layout(if (two) "single" else "two") }
+            WpText(stringResource(Res.string.tv_reader_comic_kept), 18f, c.text3,
                 Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp), lineHeight = 1.4f)
             LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
             return@Column
         }
         if (pages) {
-            WpText(if (pdf) "Pages show as printed. Text sets the book with your theme and size."
-                else "This PDF is scanned, so its pages show as they are, with no text to set.", 18f, c.text3,
+            WpText(stringResource(if (pdf) Res.string.tv_reader_pdf_pages else Res.string.tv_reader_pdf_scanned), 18f, c.text3,
                 Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp), lineHeight = 1.4f)
             LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
             return@Column
         }
         val theme = pageThemes.indexOf(look.theme).coerceAtLeast(0)
-        DisplayRow("Theme", look.theme.label, if (pdf) Modifier else Modifier.focusRequester(first)) { d -> look.theme(pageThemes[(theme + d).mod(pageThemes.size)]) }
+        DisplayRow(stringResource(Res.string.tv_reader_theme), look.theme.label, if (pdf) Modifier else Modifier.focusRequester(first)) { d -> look.theme(pageThemes[(theme + d).mod(pageThemes.size)]) }
         val scale = tvScales.indexOfFirst { it >= look.scale - 0.01f }.takeIf { it >= 0 } ?: 2
-        DisplayRow("Text size", null, dots = scale to tvScales.size) { d -> look.scale(tvScales[(scale + d).coerceIn(0, tvScales.size - 1)]) }
-        val faces = listOf("newsreader" to "Newsreader", "inter" to "Inter") + typefaces.map { "font:$it" to it }
+        DisplayRow(stringResource(Res.string.tv_reader_text_size), null, dots = scale to tvScales.size) { d -> look.scale(tvScales[(scale + d).coerceIn(0, tvScales.size - 1)]) }
+        val faces = listOf("newsreader" to "Newsreader", "inter" to "Inter") + typefaces.map { "font:$it" to it } // i18n-ignore: typeface names
         val face = faces.indexOfFirst { it.first == look.font }.coerceAtLeast(0)
-        DisplayRow("Font", faces[face].second) { d -> look.typeface(faces[(face + d).mod(faces.size)].first) }
+        DisplayRow(stringResource(Res.string.tv_reader_font), faces[face].second) { d -> look.typeface(faces[(face + d).mod(faces.size)].first) }
         // A remote steps through each control's presets; a custom value set on this TV's look stays until one is picked.
         for (control in PageLayout.all) {
             val stored = look.stored(control)
@@ -855,13 +941,12 @@ internal fun TvDisplay(look: ReaderLook, title: String, modifier: Modifier, pdf:
                 look.set(control, control.presets[(from + d).coerceIn(0, control.presets.size - 1)].first)
             }
         }
-        DisplayRow("Alignment", if (look.justify) "Justified" else "Left") { look.justify(!look.justify) }
-        WpText(if (look.ownLook) "$title has its own look on this TV. Your phone and tablet keep their own."
-            else "Changes apply to $title on this TV. Reading in Settings sets every other book.", 18f, c.text3,
+        DisplayRow(stringResource(Res.string.tv_reader_alignment), stringResource(if (look.justify) Res.string.tv_reader_justified else Res.string.tv_reader_left)) { look.justify(!look.justify) }
+        WpText(stringResource(if (look.ownLook) Res.string.tv_reader_own_look else Res.string.tv_reader_shared_look, title), 18f, c.text3,
             Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp), lineHeight = 1.4f)
         if (look.ownLook) Row(Modifier.padding(start = 12.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            WpButton("Use for every book", look::useForEveryBook, kind = ButtonKind.SECONDARY)
-            WpButton("Use default", look::useDefault, kind = ButtonKind.SECONDARY)
+            WpButton(stringResource(Res.string.tv_reader_use_for_every_book), look::useForEveryBook, kind = ButtonKind.SECONDARY)
+            WpButton(stringResource(Res.string.tv_reader_use_default), look::useDefault, kind = ButtonKind.SECONDARY)
         }
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
@@ -905,7 +990,7 @@ private fun DisplayRow(label: String, value: String?, modifier: Modifier = Modif
  */
 @Composable
 private fun TvXray(
-    model: AppModel, client: WordPerchClient, bookId: String, title: String, place: XrayPlace, guide: List<Enrichment>, chapter: String,
+    model: AppModel, client: WordPerchClient, bookId: String, title: String, place: XrayPlace, guide: List<Enrichment>, chapter: Int,
     person: String?, onPerson: (String?) -> Unit, modifier: Modifier, onJump: (String, Int) -> Unit,
 ) {
     val c = wp.colors
@@ -917,15 +1002,15 @@ private fun TvXray(
     Column(modifier.fillMaxWidth().padding(start = wp.sizes.spaceMarginX.dp, end = wp.sizes.spaceMarginX.dp, bottom = 70.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             WpIconView(WpIcons.sparkles, 28f, c.text1)
-            WpText(person ?: "X-Ray", 32f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
-            if (person == null) listOf("page" to "This page", "chapter" to "This chapter", "book" to "Book so far").forEach { (k, label) ->
-                WpChip(label, which == k, { which = k })
+            WpText(person ?: stringResource(Res.string.tv_reader_xray), 32f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+            if (person == null) listOf("page" to Res.string.tv_reader_this_page, "chapter" to Res.string.tv_reader_this_chapter, "book" to Res.string.tv_reader_book_so_far).forEach { (k, label) ->
+                WpChip(stringResource(label), which == k, { which = k })
             }
             Spacer(Modifier.weight(1f))
             Row(Modifier.clip(RoundedCornerShape(50)).background(c.fill2).padding(horizontal = 18.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WpIconView(WpIcons.shieldCheck, 18f, c.text2)
-                WpText(index?.upTo?.let { "Up to Chapter $it" } ?: "Up to $chapter", 20f, c.text1, weight = FontWeight.SemiBold)
+                WpText(stringResource(Res.string.tv_reader_up_to_chapter, number(index?.upTo ?: chapter)), 20f, c.text1, weight = FontWeight.SemiBold)
             }
         }
         if (person != null) {
@@ -938,14 +1023,14 @@ private fun TvXray(
         when {
             x == null -> Skeletons(1)
             entries.isEmpty() && (which != "book" || guide.isEmpty()) -> Box(Modifier.focusRequester(first).focusable()) {
-                WpStateBlock(WpIcons.sparkles, if (x.upTo == null) "Start reading first" else "Nobody here yet",
-                    if (x.upTo == null) "X-Ray fills in as you read." else when (which) {
-                        "page" -> "No one you've met comes up on this page."; "chapter" -> "No one you've met comes up in this chapter so far."
-                        else -> "People and places show here once they've come up a few times in what you've read." })
+                WpStateBlock(WpIcons.sparkles, stringResource(if (x.upTo == null) Res.string.tv_reader_start_reading_first else Res.string.tv_reader_nobody_yet),
+                    stringResource(if (x.upTo == null) Res.string.tv_reader_xray_fills_in else when (which) {
+                        "page" -> Res.string.tv_reader_nobody_on_page; "chapter" -> Res.string.tv_reader_nobody_in_chapter
+                        else -> Res.string.tv_reader_nobody_in_book }))
             }
             else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 itemsIndexed(entries, key = { _, e -> e.kind + e.name }) { i, e ->
-                    TvXrayCard(e.name, if (e.kind == "place") "Place" else "Person", xrayLine(e, which),
+                    TvXrayCard(e.name, stringResource(if (e.kind == "place") Res.string.tv_reader_place else Res.string.tv_reader_person), xrayLine(e, which),
                         if (i == 0) Modifier.focusRequester(first) else Modifier) { onPerson(e.name) }
                 }
                 if (which == "book") itemsIndexed(guide, key = { _, e -> "g" + e.fieldKey }) { i, e ->
@@ -966,7 +1051,7 @@ private fun TvXrayPerson(model: AppModel, client: WordPerchClient, bookId: Strin
     val first = remember { FocusRequester() }
     val selection = wordperch.ui.screens.reader.rememberXraySelection(model, client, bookId, name)
     val person = selection.person ?: run {
-        if (selection.error == null) Skeletons(1) else WpText("Couldn’t load $name. ${selection.error}", 22f, c.text2, Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
+        if (selection.error == null) Skeletons(1) else WpText(stringResource(Res.string.tv_reader_xray_failed, name, selection.error.orEmpty()), 22f, c.text2, Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
         return
     }
     Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
@@ -976,9 +1061,9 @@ private fun TvXrayPerson(model: AppModel, client: WordPerchClient, bookId: Strin
             val about = selection.result?.about
             val message = when {
                 about != null -> about.because ?: about.facts.firstOrNull()
-                selection.request != null -> "Preparing a description…"
+                selection.request != null -> stringResource(Res.string.tv_reader_preparing)
                 selection.notice != null -> selection.notice
-                person.offer != null -> "Describe uses ${person.offer?.model} on your server and the passages you’ve read."
+                person.offer != null -> stringResource(Res.string.tv_reader_describe_uses, person.offer?.model.orEmpty())
                 else -> null
             }
             // The wait, a Stop, a refusal and the description are each read out as they change (#31).
@@ -986,14 +1071,14 @@ private fun TvXrayPerson(model: AppModel, client: WordPerchClient, bookId: Strin
                 Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }, book = about != null, lineHeight = 1.45f, maxLines = 5)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 WpButton(selection.action, {
-                    selection.activate { model.ask(if (person.kind == "place") "What is $name?" else "Who is $name?", bookId, title) }
+                    selection.activate { model.ask(tr(if (person.kind == "place") Res.string.tv_reader_what_is else Res.string.tv_reader_who_is, name), bookId, title) }
                 }, Modifier.focusRequester(first), kind = ButtonKind.SECONDARY, icon = if (selection.request == null) WpIcons.sparkles else null)
                 person.connections.take(3).forEach { link -> WpChip(link.name, false, { onOpen(link.name) }) }
             }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             itemsIndexed(person.moments, key = { i, _ -> i }) { _, m ->
-                TvXrayCard("Chapter ${m.chapter}", "Moment", m.quote, Modifier) { onJump(m.href, m.start) }
+                TvXrayCard(stringResource(Res.string.tv_reader_chapter, number(m.chapter)), stringResource(Res.string.tv_reader_moment), m.quote, Modifier) { onJump(m.href, m.start) }
             }
         }
     }
@@ -1101,7 +1186,7 @@ private fun TvFocus(
             else -> false
         }
     }.focusable(playing)) {
-        if (paceShown && playing) WpText("$wpm wpm", 25f, c.text2, Modifier.align(Alignment.TopCenter).padding(top = 70.dp))
+        if (paceShown && playing) WpText(stringResource(Res.string.tv_reader_wpm, number(wpm)), 25f, c.text2, Modifier.align(Alignment.TopCenter).padding(top = 70.dp))
         if (sentences) WpText(peek ?: current, 44f, c.text1, Modifier.align(Alignment.Center).padding(horizontal = 160.dp).fillMaxWidth()
             .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }, book = true, align = TextAlign.Center, lineHeight = 1.4f)
         // The word on its fixed point: ticks, slot and ticks are fixed heights, so nothing that changes can move it.
@@ -1122,7 +1207,7 @@ private fun TvFocus(
             Box(Modifier.fillMaxWidth(shown).height(4.dp).background(c.position))
         }
     }
-    if (countdown) NextChapter(model, bookId, title, chapter.removePrefix("Chapter ").toIntOrNull(),
+    if (countdown) NextChapter(model, bookId, title, chapter.filter { it.isDigit() }.toIntOrNull(),
         onNext = { scope.launch { playing = onNext(); countdown = false } }, onStay = { countdown = false }, onComplete = onChapterEnd)
     else androidx.compose.animation.AnimatedVisibility(!playing, enter = androidx.compose.animation.EnterTransition.None,
         exit = if (wp.reduceMotion) androidx.compose.animation.ExitTransition.None else
@@ -1130,9 +1215,9 @@ private fun TvFocus(
         CompositionLocalProvider(LocalGlass provides glass) {
             RemotePlayer(model, ReadMode.FOCUS, title, chapter, choose, shown, chapterLine(shown, minutes),
                 bookLabel, focusDisplay(look), Transport(false, { playing = true }, ::back, ::ahead),
-                "$wpm wpm", { look.pace(look.speeds.getOrElse(look.speeds.indexOf(wpm) + 1) { look.speeds.first() }) },
+                stringResource(Res.string.tv_reader_wpm, number(wpm)), { look.pace(look.speeds.getOrElse(look.speeds.indexOf(wpm) + 1) { look.speeds.first() }) },
                 target = if (count <= 0) null else SeekTarget(
-                    label = { percent(it) + " of " + chapter },
+                    label = { tr(Res.string.tv_reader_percent_of_named, percent(it), chapter) },
                     move = { f ->
                         val (i, n) = destination(f)
                         at = i

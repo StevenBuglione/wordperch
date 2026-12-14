@@ -63,6 +63,29 @@ import wordperch.ui.screens.library.rememberSearch
 import wordperch.ui.screens.library.statusLine
 import wordperch.ui.screens.notebook.passageOf
 import wordperch.ui.screens.rememberLoad
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.tv_search
+import wordperch.ui.screens.resources.tv_search_authors
+import wordperch.ui.screens.resources.tv_search_body
+import wordperch.ui.screens.resources.tv_search_book_count
+import wordperch.ui.screens.resources.tv_search_books
+import wordperch.ui.screens.resources.tv_search_clear
+import wordperch.ui.screens.resources.tv_search_delete
+import wordperch.ui.screens.resources.tv_search_did_you_mean
+import wordperch.ui.screens.resources.tv_search_hint
+import wordperch.ui.screens.resources.tv_search_no_matches
+import wordperch.ui.screens.resources.tv_search_notes
+import wordperch.ui.screens.resources.tv_search_people
+import wordperch.ui.screens.resources.tv_search_series
+import wordperch.ui.screens.resources.tv_search_space
+import wordperch.ui.screens.resources.tv_search_title
+import wordperch.ui.screens.resources.tv_search_top
+import wordperch.ui.screens.resources.tv_search_try_shorter
+import wordperch.ui.screens.resources.tv_search_voice
+import wordperch.ui.screens.resources.tv_search_your_note_in
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.number
 
 /*
  * Search on TV: a letter grid the remote moves over, suggestions drawn from the library, and the
@@ -102,8 +125,8 @@ fun TvSearchScreen(model: AppModel) {
                 is Load.Ready -> {
                     val home = st.value
                     if (home == null) {
-                        WpText("Search your library", 34f, wp.colors.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
-                        WpText("Type a title, a series, an author, or a word from your notes.", 26f, wp.colors.text3)
+                        WpText(stringResource(Res.string.tv_search_title), 34f, wp.colors.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+                        WpText(stringResource(Res.string.tv_search_body), 26f, wp.colors.text3)
                     } else Results(model, home, filter) { query = it }
                 }
             }
@@ -114,17 +137,18 @@ fun TvSearchScreen(model: AppModel) {
 @Composable
 private fun QueryField(query: String, set: (String) -> Unit) {
     val c = wp.colors
+    val label = stringResource(Res.string.tv_search)
     Row(
         Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(22.dp)).background(Color.White.copy(alpha = 0.08f))
             .semantics {
-                contentDescription = "Search"
+                contentDescription = label
                 setText { set(it.text); true }
             }
             .padding(horizontal = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         WpIconView(WpIcons.search, 30f, c.text3)
-        if (query.isEmpty()) WpText("Books, authors and notes", 30f, c.text4, maxLines = 1)
+        if (query.isEmpty()) WpText(stringResource(Res.string.tv_search_hint), 30f, c.text4, maxLines = 1)
         else WpText(query, 34f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
         // Where the next letter goes.
         Box(Modifier.offset(x = (-10).dp).width(3.dp).height(38.dp).background(Color.White.copy(alpha = 0.25f)))
@@ -138,10 +162,10 @@ private fun Keyboard(query: String, listen: (() -> Unit)?, set: (String) -> Unit
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FunctionKey("Space", WpIcons.minus, Modifier.weight(1f)) { if (query.isNotEmpty() && !query.endsWith(' ')) set("$query ") }
-            FunctionKey("Delete", WpIcons.arrowLeft, Modifier.width(170.dp)) { set(query.dropLast(1)) }
-            FunctionKey("Clear", WpIcons.x, Modifier.width(150.dp)) { set("") }
-            listen?.let { FunctionKey("Voice", WpIcons.mic, Modifier.width(150.dp), it) }
+            FunctionKey(stringResource(Res.string.tv_search_space), WpIcons.minus, Modifier.weight(1f)) { if (query.isNotEmpty() && !query.endsWith(' ')) set("$query ") }
+            FunctionKey(stringResource(Res.string.tv_search_delete), WpIcons.arrowLeft, Modifier.width(170.dp)) { set(query.dropLast(1)) }
+            FunctionKey(stringResource(Res.string.tv_search_clear), WpIcons.x, Modifier.width(150.dp)) { set("") }
+            listen?.let { FunctionKey(stringResource(Res.string.tv_search_voice), WpIcons.mic, Modifier.width(150.dp), it) }
         }
         (if (numbers) digits else letters).forEachIndexed { r, row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -218,16 +242,17 @@ private fun Results(model: AppModel, found: Found, query: String, onSuggest: (St
     val c = wp.colors
     val r = found.results
     var scope by remember { mutableStateOf("top") }
-    val scopes = listOf("top" to "Top results", "books" to "Books", "people" to "People", "series" to "Series", "authors" to "Authors", "notes" to "Notes")
+    val scopes = listOf("top" to Res.string.tv_search_top, "books" to Res.string.tv_search_books, "people" to Res.string.tv_search_people,
+        "series" to Res.string.tv_search_series, "authors" to Res.string.tv_search_authors, "notes" to Res.string.tv_search_notes)
         .filter { (k, _) -> when (k) { "books" -> r.books.isNotEmpty(); "people" -> r.people.isNotEmpty() && model.canAsk; "series" -> r.series.isNotEmpty(); "authors" -> r.authors.isNotEmpty(); "notes" -> found.notes.isNotEmpty(); else -> true } }
     Row(Modifier.height(88.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        scopes.forEach { (k, label) -> WpChip(label, scope == k, { scope = k }) }
+        scopes.forEach { (k, label) -> WpChip(stringResource(label), scope == k, { scope = k }) }
     }
     // People come from X-Ray and Ask is Intelligence: neither shows when the owner turned it off.
     if (r.books.isEmpty() && r.series.isEmpty() && r.authors.isEmpty() && (r.people.isEmpty() || !model.canAsk) && found.notes.isEmpty()) {
-        WpText("No matches for “$query”", 34f, c.text1, weight = FontWeight.SemiBold)
-        r.suggestion?.let { near -> WpChip("Did you mean \u201C$near\u201D?", false, { onSuggest(near) }) }
-            ?: WpText("Try a shorter word, or the author's last name.", 26f, c.text3)
+        WpText(stringResource(Res.string.tv_search_no_matches, query), 34f, c.text1, weight = FontWeight.SemiBold)
+        r.suggestion?.let { near -> WpChip(stringResource(Res.string.tv_search_did_you_mean, near), false, { onSuggest(near) }) }
+            ?: WpText(stringResource(Res.string.tv_search_try_shorter), 26f, c.text3)
         if (model.canAsk) AskRow(query, Modifier.width(720.dp)) { askAbout(model, query) }
         return
     }
@@ -240,24 +265,24 @@ private fun Results(model: AppModel, found: Found, query: String, onSuggest: (St
     }
     if (top || scope == "series" || scope == "authors") Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
         if ((top || scope == "series") && r.series.isNotEmpty()) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            WpText("Series", 24f, c.text3, weight = FontWeight.SemiBold)
+            WpText(stringResource(Res.string.tv_search_series), 24f, c.text3, weight = FontWeight.SemiBold)
             r.series.take(if (top) 3 else 6).forEach { s ->
-                ResultRow(model, s.name, listOfNotNull(s.author, s.books?.let { if (it == 1) "1 book" else "$it books" }).joinToString(", "), s.cover) {
+                ResultRow(model, s.name, listOfNotNull(s.author, s.books?.let { pluralStringResource(Res.plurals.tv_search_book_count, it, number(it)) }).joinToString(", "), s.cover) {
                     model.open(Route.Shelf("series", s.id, s.name))
                 }
             }
         }
         if ((top || scope == "authors") && r.authors.isNotEmpty()) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            WpText("Authors", 24f, c.text3, weight = FontWeight.SemiBold)
+            WpText(stringResource(Res.string.tv_search_authors), 24f, c.text3, weight = FontWeight.SemiBold)
             r.authors.take(if (top) 3 else 6).forEach { a ->
-                ResultRow(model, a.name, a.books?.let { if (it == 1) "1 book" else "$it books" }.orEmpty(), a.cover) {
+                ResultRow(model, a.name, a.books?.let { pluralStringResource(Res.plurals.tv_search_book_count, it, number(it)) }.orEmpty(), a.cover) {
                     model.open(Route.Shelf("author", a.id, a.name))
                 }
             }
         }
     }
     if ((top || scope == "people") && r.people.isNotEmpty() && model.canAsk) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        WpText("People", 24f, c.text3, weight = FontWeight.SemiBold)
+        WpText(stringResource(Res.string.tv_search_people), 24f, c.text3, weight = FontWeight.SemiBold)
         r.people.take(if (top) 2 else 6).forEach { p ->
             PersonRow(p, Modifier) { model.openXrayOn = p.name; model.open(Route.Reader(p.bookId, p.bookTitle)) }
         }
@@ -287,7 +312,7 @@ private fun NoteResult(model: AppModel, note: DisplayNote, modifier: Modifier) {
     val lit = i.focused
     Column(modifier.then(if (open != null) Modifier.wpTap(i, open) else Modifier).clip(RoundedCornerShape(16.dp))
         .background(if (lit) Color(0xFFF5F5F7) else Color(0xFF1C1C1E)).padding(28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        WpText("Your note in ${note.bookTitle}", 24f, if (lit) Color(0xFF0B0B0C) else c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+        WpText(stringResource(Res.string.tv_search_your_note_in, note.bookTitle), 24f, if (lit) Color(0xFF0B0B0C) else c.text1, weight = FontWeight.SemiBold, maxLines = 1)
         note.quote?.let { WpText(it, 26f, if (lit) Color(0xFF3A3A3C) else c.text2, book = true, italic = true, lineHeight = 36f / 26f, maxLines = 3) }
         if (note.body.isNotBlank()) WpText(note.body, 28f, if (lit) Color(0xFF0B0B0C) else Color(0xFFE5E5EA), book = true, lineHeight = 38f / 28f, maxLines = 4)
         note.chapter.takeIf { it.isNotBlank() && '/' !in it && ".htm" !in it }?.let { WpText(it, 24f, c.text3) }

@@ -158,7 +158,7 @@ fun qrMatrix(text: String): QrMatrix {
     gfReady()
     val bytes = text.encodeToByteArray()
     val spec = versions.firstOrNull { 4 + (if (it.version <= 9) 8 else 16) + bytes.size * 8 <= it.dataCodewords * 8 }
-        ?: throw IllegalArgumentException("QR payload too long (${bytes.size} bytes)")
+        ?: throw IllegalArgumentException("QR payload too long (${bytes.size} bytes)") // i18n-ignore: developer error
     val size = 17 + 4 * spec.version
     val words = codewords(bytes, spec)
     val base = BooleanArray(size * size)

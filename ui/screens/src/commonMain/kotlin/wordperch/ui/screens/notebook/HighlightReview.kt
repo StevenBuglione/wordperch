@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import wordperch.ui.screens.i18n.stringResource
 import wordperch.study.*
 import wordperch.study.providers.InferencePath
 import wordperch.client.PersonalModel
@@ -18,6 +19,64 @@ import wordperch.ui.kit.*
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Load
 import wordperch.ui.screens.LocalShortPhone
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_cancel
+import wordperch.ui.screens.resources.common_done
+import wordperch.ui.screens.resources.notes_answer_expired
+import wordperch.ui.screens.resources.notes_back_to_notes
+import wordperch.ui.screens.resources.notes_changed_detail
+import wordperch.ui.screens.resources.notes_chapter_short
+import wordperch.ui.screens.resources.notes_check_again
+import wordperch.ui.screens.resources.notes_checking_access
+import wordperch.ui.screens.resources.notes_choose_model
+import wordperch.ui.screens.resources.notes_computer_intro
+import wordperch.ui.screens.resources.notes_connection_changed
+import wordperch.ui.screens.resources.notes_connection_checking
+import wordperch.ui.screens.resources.notes_connection_ended
+import wordperch.ui.screens.resources.notes_connection_failed
+import wordperch.ui.screens.resources.notes_connection_live
+import wordperch.ui.screens.resources.notes_connection_practice
+import wordperch.ui.screens.resources.notes_connection_unavailable
+import wordperch.ui.screens.resources.notes_detail_to_notice
+import wordperch.ui.screens.resources.notes_explain_checking
+import wordperch.ui.screens.resources.notes_explain_highlight
+import wordperch.ui.screens.resources.notes_explain_unavailable
+import wordperch.ui.screens.resources.notes_failed
+import wordperch.ui.screens.resources.notes_failed_live
+import wordperch.ui.screens.resources.notes_library_unavailable
+import wordperch.ui.screens.resources.notes_limit_detail
+import wordperch.ui.screens.resources.notes_live_intro
+import wordperch.ui.screens.resources.notes_manage_connection
+import wordperch.ui.screens.resources.notes_manage_usage
+import wordperch.ui.screens.resources.notes_model_simulated
+import wordperch.ui.screens.resources.notes_model_using_plan
+import wordperch.ui.screens.resources.notes_my_computer
+import wordperch.ui.screens.resources.notes_nothing_sent
+import wordperch.ui.screens.resources.notes_open_sample
+import wordperch.ui.screens.resources.notes_open_usage
+import wordperch.ui.screens.resources.notes_original_passage
+import wordperch.ui.screens.resources.notes_pending
+import wordperch.ui.screens.resources.notes_pending_live
+import wordperch.ui.screens.resources.notes_pending_personal
+import wordperch.ui.screens.resources.notes_plan_limit
+import wordperch.ui.screens.resources.notes_plan_model
+import wordperch.ui.screens.resources.notes_practice_intro
+import wordperch.ui.screens.resources.notes_practice_reader
+import wordperch.ui.screens.resources.notes_practice_settings
+import wordperch.ui.screens.resources.notes_practice_title
+import wordperch.ui.screens.resources.notes_read_in_chapter
+import wordperch.ui.screens.resources.notes_request_declined
+import wordperch.ui.screens.resources.notes_request_ended
+import wordperch.ui.screens.resources.notes_restore_explanation
+import wordperch.ui.screens.resources.notes_save_to_notes
+import wordperch.ui.screens.resources.notes_send_for_approval
+import wordperch.ui.screens.resources.notes_stop
+import wordperch.ui.screens.resources.notes_supporting_passage
+import wordperch.ui.screens.resources.notes_unsupported_answer
+import wordperch.ui.screens.resources.notes_using_plan
+import wordperch.ui.screens.resources.notes_waiting_approval
+import wordperch.ui.screens.resources.notes_your_explanation
 import wordperch.ui.screens.reader.operationUuid
 import wordperch.ui.screens.rememberLoad
 import wordperch.ui.screens.study.AskBook
@@ -27,7 +86,7 @@ import wordperch.ui.screens.study.temporaryStudyOutage
 
 private fun AppModel.managePlanUsage() {
     runCatching { platform.openUrl("https://chatgpt.com/settings/usage") }
-        .onFailure { notice = "Open ChatGPT settings to review usage." }
+        .onFailure { notice = tr(Res.string.notes_open_usage) }
 }
 
 @Composable
@@ -40,20 +99,20 @@ internal fun NotesConnection(model: AppModel, live: Boolean) {
     val ready = link?.online == true && !link.closed && link.choices.isNotEmpty()
     val c = wp.colors
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        WpText(if (live) "Using ChatGPT plan" else "Notes practice", 21f, c.text1, weight = FontWeight.SemiBold)
-        WpText(when {
-            request.state is Load.Failed -> "Couldn’t check this connection."
-            request.state !is Load.Ready -> "Checking your connection…"
-            link?.closed == true -> "This one-time request has ended. You can close the preview or return to your notes."
-            !ready -> "This connection isn’t available. End this session and open a new preview."
-            live -> "Choose Explain in the sample note, then ChatGPT. Review the model and passage before using your plan."
-            else -> "Choose Explain in the sample note, then Practice models. The answer is simulated."
-        }, 16f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.35f)
+        WpText(stringResource(if (live) Res.string.notes_using_plan else Res.string.notes_practice_title), 21f, c.text1, weight = FontWeight.SemiBold)
+        WpText(stringResource(when {
+            request.state is Load.Failed -> Res.string.notes_connection_failed
+            request.state !is Load.Ready -> Res.string.notes_connection_checking
+            link?.closed == true -> Res.string.notes_connection_ended
+            !ready -> Res.string.notes_connection_unavailable
+            live -> Res.string.notes_connection_live
+            else -> Res.string.notes_connection_practice
+        }), 16f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.35f)
         if (!model.fromExplanation && (ready || link?.closed == true))
-            WpButton(if (ready) "Open sample note" else "Back to Notes", { model.tab("notebook") },
+            WpButton(stringResource(if (ready) Res.string.notes_open_sample else Res.string.notes_back_to_notes), { model.tab("notebook") },
                 Modifier.fillMaxWidth(), icon = WpIcons.notebookPen)
-        if (request.state is Load.Failed) WpButton("Check again", request.retry, kind = ButtonKind.SECONDARY)
-        if (live) WpButton("Manage usage", { model.managePlanUsage() }, kind = ButtonKind.SECONDARY, compact = true)
+        if (request.state is Load.Failed) WpButton(stringResource(Res.string.notes_check_again), request.retry, kind = ButtonKind.SECONDARY)
+        if (live) WpButton(stringResource(Res.string.notes_manage_usage), { model.managePlanUsage() }, kind = ButtonKind.SECONDARY, compact = true)
     }
 }
 
@@ -81,7 +140,7 @@ internal fun HighlightReview(
     var checkAgain by remember { mutableStateOf(false) }
     val id = operation
     val answer = result
-    val point = answer?.blocks?.withIndex()?.firstOrNull { it.value.ai && it.value.kind in setOf("Meaning", "Detail") }
+    val point = answer?.blocks?.withIndex()?.firstOrNull { it.value.ai && it.value.kind in setOf("Meaning", "Detail") } // i18n-ignore: block kinds
     val pending = id != null && answer == null && !failed
     val manage = { settings(plan.takeIf { answer != null }) }
     val focus = remember { FocusRequester() }
@@ -107,39 +166,40 @@ internal fun HighlightReview(
         }
         resetScroll()
     }
-    val heading = when {
-        restored != null && failed -> "Explanation unavailable"
-        restored != null && pending -> "Checking your explanation…"
-        outcome == "limit" && live -> "Plan limit reached"
-        outcome == "declined" -> "Request declined"
-        outcome == "changed" -> "Connection changed"
-        failed -> "Request ended"
-        pending -> "Waiting for approval"
-        point?.value?.kind == "Detail" -> "A detail to notice"
-        point != null -> "Your explanation"
-        answer != null -> "Original passage"
-        picking -> "Choose a model"
-        else -> "Explain this highlight?"
-    }
+    val heading = stringResource(when {
+        restored != null && failed -> Res.string.notes_explain_unavailable
+        restored != null && pending -> Res.string.notes_explain_checking
+        outcome == "limit" && live -> Res.string.notes_plan_limit
+        outcome == "declined" -> Res.string.notes_request_declined
+        outcome == "changed" -> Res.string.notes_connection_changed
+        failed -> Res.string.notes_request_ended
+        pending -> Res.string.notes_waiting_approval
+        point?.value?.kind == "Detail" -> Res.string.notes_detail_to_notice
+        point != null -> Res.string.notes_your_explanation
+        answer != null -> Res.string.notes_original_passage
+        picking -> Res.string.notes_choose_model
+        else -> Res.string.notes_explain_highlight
+    })
     val detail = when {
-        checkAgain -> "Your library is temporarily unavailable. You can reopen this answer without asking a model."
-        restored != null && failed -> "This answer expired or couldn’t be verified. No new request was sent to a model."
-        restored != null && pending -> "Checking access to your previous answer."
-        outcome == "declined" -> "Nothing was sent to the model."
-        outcome == "limit" && live -> "Check your ChatGPT usage before trying again. No other account was used."
-        outcome == "changed" -> "The account or model changed. Check your connection before trying again."
-        failed && live -> "No verified explanation came back. A sent request may have used plan allowance. WordPerch won’t retry."
-        failed -> "The request was declined, expired or couldn’t be verified. No other model was used."
-        pending && personal != null -> "${personal.title} · Account ${personal.slot + 1}. Review this passage in WordPerch Personal. Stopping after approval may still use your plan."
-        pending && live -> "Approve once in WordPerch Personal. After dispatch, stopping may still use your ChatGPT plan or credits."
-        pending -> "Check this passage in WordPerch Personal. Choose Allow once or Cancel."
-        answer != null && point == null -> "The passage didn’t support the returned explanation."
-        answer != null && target == HighlightTarget.PERSONAL -> "Supporting passage  ·  Chapter ${source.chapter}"
-        answer != null && notes -> requireNotNull(selected).label + if (live) "  ·  Using ChatGPT plan" else "  ·  Simulated answer"
-        live -> "Only this fictional passage goes to OpenAI after approval. This uses your ChatGPT plan or credits. Your note stays private."
-        notes -> "Try an explanation with a simulated model. Your note stays private. No account or credits needed."
-        answer != null -> "Practice reader · No charge"
-        else -> "Only this passage goes to the practice reader on your computer. Your note stays private. No account or credits needed."
+        checkAgain -> stringResource(Res.string.notes_library_unavailable)
+        restored != null && failed -> stringResource(Res.string.notes_answer_expired)
+        restored != null && pending -> stringResource(Res.string.notes_checking_access)
+        outcome == "declined" -> stringResource(Res.string.notes_nothing_sent)
+        outcome == "limit" && live -> stringResource(Res.string.notes_limit_detail)
+        outcome == "changed" -> stringResource(Res.string.notes_changed_detail)
+        failed && live -> stringResource(Res.string.notes_failed_live)
+        failed -> stringResource(Res.string.notes_failed)
+        pending && personal != null -> stringResource(Res.string.notes_pending_personal, personal.title, personal.slot + 1)
+        pending && live -> stringResource(Res.string.notes_pending_live)
+        pending -> stringResource(Res.string.notes_pending)
+        answer != null && point == null -> stringResource(Res.string.notes_unsupported_answer)
+        answer != null && target == HighlightTarget.PERSONAL -> stringResource(Res.string.notes_supporting_passage, source.chapter)
+        answer != null && notes -> stringResource(if (live) Res.string.notes_model_using_plan else Res.string.notes_model_simulated,
+            requireNotNull(selected).label)
+        live -> stringResource(Res.string.notes_live_intro)
+        notes -> stringResource(Res.string.notes_practice_intro)
+        answer != null -> stringResource(Res.string.notes_practice_reader)
+        else -> stringResource(Res.string.notes_computer_intro)
     }
     val title: @Composable () -> Unit = {
         WpText(heading, if (short) 22f else 25f, c.text1,
@@ -153,10 +213,10 @@ internal fun HighlightReview(
                 if (point != null) WpText(detail, 15f, c.text2)
             } else if (target == HighlightTarget.PERSONAL) {
                 WpIconView(ProviderIcons.openai, 20f, c.text1)
-                WpText("ChatGPT plan  ·  ${selected?.label ?: personal?.title.orEmpty()}", 15f, c.text2,
+                WpText(stringResource(Res.string.notes_plan_model, selected?.label ?: personal?.title.orEmpty()), 15f, c.text2,
                     Modifier.weight(1f), weight = FontWeight.Medium)
-            } else WpText(if (live) "Using ChatGPT plan" else "My computer", 15f, c.text2, Modifier.weight(1f), weight = FontWeight.Medium)
-            WpButton(if (pending) "Stop" else if (id == null) "Cancel" else "Done", { dismiss() },
+            } else WpText(stringResource(if (live) Res.string.notes_using_plan else Res.string.notes_my_computer), 15f, c.text2, Modifier.weight(1f), weight = FontWeight.Medium)
+            WpButton(stringResource(if (pending) Res.string.notes_stop else if (id == null) Res.string.common_cancel else Res.string.common_done), { dismiss() },
                 Modifier.focusRequester(focus), kind = ButtonKind.SECONDARY, icon = WpIcons.x, compact = true)
         }
         if (!short) title()
@@ -169,7 +229,7 @@ internal fun HighlightReview(
         }
         WpText(source.quote, if (point == null) 19f else 17f, if (point == null) c.text1 else c.text2, book = true,
             lineHeight = 1.35f, marks = listOfNotNull(mark), mark = c.selected)
-        if (id == null && live && short) WpText("Using ChatGPT plan", 15f, c.text2)
+        if (id == null && live && short) WpText(stringResource(Res.string.notes_using_plan), 15f, c.text2)
         if (!pending) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(if (short) 7.dp else 14.dp)) {
             if (id == null && notes) {
@@ -182,21 +242,22 @@ internal fun HighlightReview(
                 } else WpButton(requireNotNull(selected).label, { picking = true }, kind = ButtonKind.SECONDARY,
                     compact = true, icon = WpIcons.chevronRight)
             }
-            if (id == null && !picking) WpButton("Send for approval", {
+            if (id == null && !picking) WpButton(stringResource(Res.string.notes_send_for_approval), {
                 if (operation == null) { operation = operationUuid(); resetScroll() }
             }, if (short && notes) Modifier else Modifier.fillMaxWidth(), icon = WpIcons.arrowRight)
             if (id != null) {
-                if (checkAgain && restored != null) WpButton("Restore explanation", {
+                if (checkAgain && restored != null) WpButton(stringResource(Res.string.notes_restore_explanation), {
                     checkAgain = false
                     failed = false
                     restoreAttempt++
                 }, compact = true)
-                WpButton("Ch. ${source.chapter}", {
+                val readIn = stringResource(Res.string.notes_read_in_chapter, source.chapter)
+                WpButton(stringResource(Res.string.notes_chapter_short, source.chapter), {
                     read(source, plan.takeIf { answer != null })
-                }, Modifier.semantics { contentDescription = "Read passage in chapter ${source.chapter}" },
+                }, Modifier.semantics { contentDescription = readIn },
                     kind = ButtonKind.SECONDARY, icon = WpIcons.bookOpen, compact = true)
                 if (point != null && point.value.canSave("explain"))
-                    SaveParagraphButton(model, book.id, StudySave(id, point.index, "note"), "Save to Notes", refresh)
+                    SaveParagraphButton(model, book.id, StudySave(id, point.index, "note"), stringResource(Res.string.notes_save_to_notes), refresh)
             }
             // Keep the primary action in reach above the home indicator on a landscape phone.
             if (notes && short) ConnectionActions(model, live, outcome == "limit", manage)
@@ -211,7 +272,7 @@ internal fun HighlightReview(
 
 @Composable
 private fun ConnectionActions(model: AppModel, live: Boolean, limited: Boolean, manage: () -> Unit) {
-    if (live) WpButton("Manage usage", { model.managePlanUsage() },
+    if (live) WpButton(stringResource(Res.string.notes_manage_usage), { model.managePlanUsage() },
         kind = if (limited) ButtonKind.PRIMARY else ButtonKind.SECONDARY, compact = true)
-    WpButton(if (live) "Manage connection" else "Practice settings", manage, kind = ButtonKind.SECONDARY, compact = true)
+    WpButton(stringResource(if (live) Res.string.notes_manage_connection else Res.string.notes_practice_settings), manage, kind = ButtonKind.SECONDARY, compact = true)
 }

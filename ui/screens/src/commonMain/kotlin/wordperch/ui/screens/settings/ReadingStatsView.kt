@@ -24,30 +24,66 @@ import wordperch.reader.StatsPeriod
 import wordperch.reader.civilDate
 import wordperch.reader.weekday
 import wordperch.ui.kit.*
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.i18n.dayMonth
+import wordperch.ui.screens.i18n.dayMonthYear
+import wordperch.ui.screens.i18n.number
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.options_book_before
+import wordperch.ui.screens.resources.options_book_finished
+import wordperch.ui.screens.resources.options_book_finished_times
+import wordperch.ui.screens.resources.options_book_started
+import wordperch.ui.screens.resources.options_goal_of
+import wordperch.ui.screens.resources.options_goal_spoken
+import wordperch.ui.screens.resources.options_heat_less
+import wordperch.ui.screens.resources.options_heat_more
+import wordperch.ui.screens.resources.options_heat_spoken
+import wordperch.ui.screens.resources.options_rating_liked
+import wordperch.ui.screens.resources.options_rating_loved
+import wordperch.ui.screens.resources.options_rating_not
+import wordperch.ui.screens.resources.options_speed_about
+import wordperch.ui.screens.resources.options_speed_faster
+import wordperch.ui.screens.resources.options_speed_slower
+import wordperch.ui.screens.resources.options_speed_unknown
+import wordperch.ui.screens.resources.options_streak_days
+import wordperch.ui.screens.resources.options_streak_forgiving
+import wordperch.ui.screens.resources.options_streak_keep_going
+import wordperch.ui.screens.resources.options_streak_longest
+import wordperch.ui.screens.resources.options_streak_none
+import wordperch.ui.screens.resources.options_tile_books
+import wordperch.ui.screens.resources.options_tile_days
+import wordperch.ui.screens.resources.options_tile_pages
+import wordperch.ui.screens.resources.options_tile_read
+import wordperch.ui.screens.resources.options_time_hours
+import wordperch.ui.screens.resources.options_time_hours_minutes
+import wordperch.ui.screens.resources.options_time_minutes
+import wordperch.ui.screens.resources.options_today
+import wordperch.ui.screens.resources.options_yesterday
 
 /*
  * Reading statistics (#140): what the reader's Your reading page draws. The words are worked out here, apart from
  * the drawing, so tests can read them.
  */
 
-private val monthNames = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-
 /** "0 min", "45 min", "3 h 20 min", "52 h". */
 internal fun readingTimeText(minutes: Int): String = when {
-    minutes < 60 -> "$minutes min"
-    minutes >= 600 || minutes % 60 == 0 -> "${grouped(minutes / 60L)} h"
-    else -> "${minutes / 60} h ${minutes % 60} min"
+    minutes < 60 -> tr(Res.string.options_time_minutes, minutes)
+    minutes >= 600 || minutes % 60 == 0 -> tr(Res.string.options_time_hours, count(minutes / 60L))
+    else -> tr(Res.string.options_time_hours_minutes, minutes / 60, minutes % 60)
 }
 
 /** 2336 as "2,336". */
 internal fun grouped(n: Long): String = n.toString().reversed().chunked(3).joinToString(",").reversed().replace("-,", "-")
 
 /** "Today", "Yesterday", "Mar 3" this year, "Mar 3, 2025" before it. */
+@Composable
 internal fun statsDate(day: Long, today: Long): String {
-    if (day == today) return "Today"
-    if (day == today - 1) return "Yesterday"
+    if (day == today) return stringResource(Res.string.options_today)
+    if (day == today - 1) return stringResource(Res.string.options_yesterday)
     val (y, m, d) = civilDate(day)
-    return if (y == civilDate(today).first) "${monthNames[m - 1]} $d" else "${monthNames[m - 1]} $d, $y"
+    return if (y == civilDate(today).first) dayMonth(m, d) else dayMonthYear(y, m, d)
 }
 
 /** The date a reader types, as "2026-12-14", into an epoch day; null when it isn't a real date. */
@@ -74,43 +110,44 @@ internal fun isoDate(day: Long): String {
     return "$y-${m.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}"
 }
 
-internal fun streakText(streak: ReadingStreak): String = when {
-    streak.days == 0 -> "No streak yet"
-    streak.days == 1 -> "1 day"
-    else -> "${streak.days} days"
-}
+@Composable
+internal fun streakText(streak: ReadingStreak): String =
+    if (streak.days == 0) stringResource(Res.string.options_streak_none)
+    else pluralStringResource(Res.plurals.options_streak_days, streak.days, streak.days)
 
-internal fun streakNote(streak: ReadingStreak): String = buildString {
-    append(if (streak.days > 0 && !streak.readToday) "Read today to keep it going. " else "")
-    append("One missed day doesn't break it.")
-    if (streak.longest > streak.days) append(" Your longest is ${streak.longest} days.")
-}
+internal fun streakNote(streak: ReadingStreak): String = listOfNotNull(
+    tr(Res.string.options_streak_keep_going).takeIf { streak.days > 0 && !streak.readToday },
+    tr(Res.string.options_streak_forgiving),
+    tr(Res.string.options_streak_longest, streak.longest).takeIf { streak.longest > streak.days },
+).joinToString(" ")
 
 /** How the reader's pace compares with the one they set. */
 internal fun speedText(measured: Int?, set: Int): String = when {
-    measured == null -> "Not enough reading yet to tell. You set $set words a minute."
-    kotlin.math.abs(measured - set) <= set / 20 -> "About the $set words a minute you set."
-    measured > set -> "Faster than the $set words a minute you set. Time left would be shorter at your pace."
-    else -> "Slower than the $set words a minute you set. Time left would be longer at your pace."
+    measured == null -> tr(Res.string.options_speed_unknown, set)
+    kotlin.math.abs(measured - set) <= set / 20 -> tr(Res.string.options_speed_about, set)
+    measured > set -> tr(Res.string.options_speed_faster, set)
+    else -> tr(Res.string.options_speed_slower, set)
 }
 
 /** One line under a book in the history: started, each finish, the time in it. */
+@Composable
 internal fun bookLine(book: BookHistory, today: Long): String = buildList {
-    book.startedDay?.let { add("Started ${statsDate(it, today)}") }
+    book.startedDay?.let { add(stringResource(Res.string.options_book_started, statsDate(it, today))) }
     when (book.finishDays.size) {
         0 -> {}
-        1 -> add("Finished ${statsDate(book.finishDays[0], today)}")
-        else -> add("Finished ${book.finishDays.size} times, last ${statsDate(book.finishDays.last(), today)}")
+        1 -> add(stringResource(Res.string.options_book_finished, statsDate(book.finishDays[0], today)))
+        // Two or more, as the English and Spanish words say.
+        else -> add(stringResource(Res.string.options_book_finished_times, book.finishDays.size, statsDate(book.finishDays.last(), today)))
     }
     if (book.minutes > 0) add(readingTimeText(book.minutes))
-}.joinToString(" · ").ifEmpty { "Before statistics were kept" }
+}.joinToString(" · ").ifEmpty { stringResource(Res.string.options_book_before) }
 
 internal fun ratingText(rating: String?) = when (rating) {
-    "loved" -> "Loved"
-    "liked" -> "Liked"
-    "not" -> "Not for me"
+    "loved" -> Res.string.options_rating_loved
+    "liked" -> Res.string.options_rating_liked
+    "not" -> Res.string.options_rating_not
     else -> null
-}
+}?.let { tr(it) }
 
 /** How deep a day's square is: none, a little, some, a good while, an hour or more. */
 internal fun heatLevel(minutes: Int, chapters: Int): Int = when {
@@ -125,11 +162,12 @@ internal fun heatLevel(minutes: Int, chapters: Int): Int = when {
 @Composable
 internal fun StatTiles(period: StatsPeriod, modifier: Modifier = Modifier) {
     val tv = wp.isTv
+    val pages = period.pages.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
     val tiles = listOf(
-        readingTimeText(period.minutes) to "read",
-        grouped(period.pages) to if (period.pages == 1L) "page’s worth" else "pages’ worth",
-        "${period.booksFinished}" to if (period.booksFinished == 1) "book finished" else "books finished",
-        "${period.activeDays}" to if (period.activeDays == 1) "day with reading" else "days with reading",
+        readingTimeText(period.minutes) to stringResource(Res.string.options_tile_read),
+        number(period.pages) to pluralStringResource(Res.plurals.options_tile_pages, pages),
+        number(period.booksFinished) to pluralStringResource(Res.plurals.options_tile_books, period.booksFinished),
+        number(period.activeDays) to pluralStringResource(Res.plurals.options_tile_days, period.activeDays),
     )
     val columns = if (wp.isPhone) 2 else 4
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (tv) 14.dp else 10.dp)) {
@@ -168,7 +206,8 @@ internal fun GoalRing(done: Int, goal: Int, unit: String, caption: String, modif
     val share = if (goal <= 0) 0f else (done.toFloat() / goal).coerceIn(0f, 1f)
     val track = Color.White.copy(alpha = 0.10f)
     val ink = c.text1.copy(alpha = 0.85f)
-    Column(modifier.semantics(mergeDescendants = true) { contentDescription = "$caption: $done of $goal $unit" },
+    val spoken = stringResource(Res.string.options_goal_spoken, caption, done, goal, unit)
+    Column(modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 8.dp)) {
         Box(Modifier.size(size), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
@@ -179,8 +218,8 @@ internal fun GoalRing(done: Int, goal: Int, unit: String, caption: String, modif
                 if (share > 0f) drawArc(ink, -90f, 360f * share, false, Offset(inset, inset), arc, style = Stroke(w, cap = StrokeCap.Round))
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                WpText("$done", if (tv) 40f else 24f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
-                WpText("of $goal", if (tv) 18f else 12f, c.text3, maxLines = 1)
+                WpText(number(done), if (tv) 40f else 24f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                WpText(stringResource(Res.string.options_goal_of, goal), if (tv) 18f else 12f, c.text3, maxLines = 1)
             }
         }
         WpText(caption, if (tv) 20f else 13f, c.text2, maxLines = 2, align = androidx.compose.ui.text.style.TextAlign.Center)
@@ -204,8 +243,9 @@ internal fun HeatStrip(stats: ReadingStats, modifier: Modifier = Modifier) {
         val lastMonday = stats.today - weekday(stats.today)
         val first = lastMonday - (weeks - 1) * 7L
         val read = stats.days.count { it.day >= first && it.minutes + it.chapters > 0 }
+        val spoken = stringResource(Res.string.options_heat_spoken, weeks, read)
         Column(Modifier.semantics(mergeDescendants = true) {
-            contentDescription = "Reading by day for the last $weeks weeks: $read days with reading"
+            contentDescription = spoken
         }, verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                 for (w in 0 until weeks) Column(verticalArrangement = Arrangement.spacedBy(gap)) {
@@ -220,9 +260,9 @@ internal fun HeatStrip(stats: ReadingStats, modifier: Modifier = Modifier) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 WpText(statsDate(first, stats.today), if (tv) 18f else 12f, c.text3)
                 Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
-                    WpText("Less", if (tv) 18f else 12f, c.text3)
+                    WpText(stringResource(Res.string.options_heat_less), if (tv) 18f else 12f, c.text3)
                     shades.forEach { Box(Modifier.size(cell).clip(RoundedCornerShape(if (tv) 4.dp else 2.5.dp)).background(it)) }
-                    WpText("More", if (tv) 18f else 12f, c.text3)
+                    WpText(stringResource(Res.string.options_heat_more), if (tv) 18f else 12f, c.text3)
                 }
             }
         }

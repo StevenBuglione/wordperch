@@ -22,6 +22,33 @@ import wordperch.ui.kit.WpButton
 import wordperch.ui.kit.WpIcons
 import wordperch.ui.kit.WpText
 import wordperch.ui.kit.wp
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.reader_chapter_book_share
+import wordperch.ui.screens.resources.reader_chapter_book_share_time_left
+import wordperch.ui.screens.resources.reader_chapter_complete
+import wordperch.ui.screens.resources.reader_chapter_completed
+import wordperch.ui.screens.resources.reader_chapter_continue
+import wordperch.ui.screens.resources.reader_chapter_end_of_named
+import wordperch.ui.screens.resources.reader_chapter_end_of_number
+import wordperch.ui.screens.resources.reader_chapter_end_of_number_titled
+import wordperch.ui.screens.resources.reader_chapter_end_of_section
+import wordperch.ui.screens.resources.reader_chapter_finish
+import wordperch.ui.screens.resources.reader_chapter_finish_book
+import wordperch.ui.screens.resources.reader_chapter_look_back
+import wordperch.ui.screens.resources.reader_chapter_next
+import wordperch.ui.screens.resources.reader_chapter_share
+import wordperch.ui.screens.resources.reader_chapter_share_minutes_left
+import wordperch.ui.screens.resources.reader_chapter_share_under_a_minute
+import wordperch.ui.screens.resources.reader_duration_hours
+import wordperch.ui.screens.resources.reader_duration_hours_minutes
+import wordperch.ui.screens.resources.reader_duration_minutes
+import wordperch.ui.screens.resources.reader_chapter_brief_minutes_left
+import wordperch.ui.screens.resources.reader_chapter_brief_under_a_minute
+import wordperch.ui.screens.resources.reader_chapter_line
+import wordperch.ui.screens.resources.reader_chapter_line_minutes_left
+import wordperch.ui.screens.resources.reader_chapter_line_under_a_minute
 
 /*
  * Each reading mode keeps to one chapter (#181). Page ends every chapter with this step: Complete chapter marks it
@@ -59,34 +86,37 @@ internal fun seekInChapter(blocks: List<BlockDescriptor>, range: IntRange, fract
 
 /** "45 min", "6 h" or "6 h 40 m". */
 internal fun duration(minutes: Int): String = when {
-    minutes < 60 -> "$minutes min"
-    minutes % 60 == 0 -> "${minutes / 60} h"
-    else -> "${minutes / 60} h ${minutes % 60} m"
+    minutes < 60 -> tr(Res.string.reader_duration_minutes, minutes)
+    minutes % 60 == 0 -> tr(Res.string.reader_duration_hours, minutes / 60)
+    else -> tr(Res.string.reader_duration_hours_minutes, minutes / 60, minutes % 60)
 }
 
 /** The chapter's share read and the time left in it, as the progress popover and Contents say it (#73). */
 internal fun chapterLine(fraction: Float, minutesLeft: Int?): String {
-    val share = "Chapter ${(fraction.coerceIn(0f, 1f) * 100).toInt()}%"
+    val share = (fraction.coerceIn(0f, 1f) * 100).toInt()
     return when {
-        minutesLeft == null -> share
-        minutesLeft < 1 -> "$share · Under a minute left"
-        else -> "$share · $minutesLeft min left"
+        minutesLeft == null -> tr(Res.string.reader_chapter_line, share)
+        minutesLeft < 1 -> tr(Res.string.reader_chapter_line_under_a_minute, share)
+        else -> tr(Res.string.reader_chapter_line_minutes_left, share, minutesLeft)
     }
 }
 
 /** The player's optional label, "42% · 6 min": the chapter only, short enough never to crowd the bar (#73). */
 internal fun chapterBrief(fraction: Float, minutesLeft: Int?): String {
-    val share = "${(fraction.coerceIn(0f, 1f) * 100).toInt()}%"
+    val share = (fraction.coerceIn(0f, 1f) * 100).toInt()
     return when {
-        minutesLeft == null -> share
-        minutesLeft < 1 -> "$share · <1 min"
-        else -> "$share · $minutesLeft min"
+        minutesLeft == null -> tr(Res.string.reader_chapter_share, share)
+        minutesLeft < 1 -> tr(Res.string.reader_chapter_brief_under_a_minute, share)
+        else -> tr(Res.string.reader_chapter_brief_minutes_left, share, minutesLeft)
     }
 }
 
 /** The book's share read and the time left in it. */
 internal fun bookLine(fraction: Float, minutesLeft: Int?): String =
-    "Book ${(fraction.coerceIn(0f, 1f) * 100).toInt()}%" + (minutesLeft?.takeIf { it > 0 }?.let { " · " + duration(it) } ?: "")
+    (fraction.coerceIn(0f, 1f) * 100).toInt().let { share ->
+        minutesLeft?.takeIf { it > 0 }?.let { tr(Res.string.reader_chapter_book_share_time_left, share, duration(it)) }
+            ?: tr(Res.string.reader_chapter_book_share, share)
+    }
 
 /** The chapter's own title, from its first heading, unless it only repeats "Chapter 7". */
 internal fun chapterTitle(blocks: List<BlockDescriptor>, range: IntRange, marks: List<ReadingMark>?, texts: Map<String, String>): String? {
@@ -100,9 +130,9 @@ internal fun chapterTitle(blocks: List<BlockDescriptor>, range: IntRange, marks:
 
 /** "End of Chapter 7 · The Ferry", or "End of this section" for front and back matter. */
 internal fun chapterEndLabel(number: Int?, title: String?): String = when {
-    number == null -> "End of " + (title ?: "this section")
-    title == null -> "End of Chapter $number"
-    else -> "End of Chapter $number · $title"
+    number == null -> title?.let { tr(Res.string.reader_chapter_end_of_named, it) } ?: tr(Res.string.reader_chapter_end_of_section)
+    title == null -> tr(Res.string.reader_chapter_end_of_number, number)
+    else -> tr(Res.string.reader_chapter_end_of_number_titled, number, title)
 }
 
 /**
@@ -122,12 +152,13 @@ internal fun ChapterEndStep(
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tv) 28.dp else 18.dp)) {
         WpText(chapterEndLabel(number, title), if (tv) 40f else if (wp.isPhone) 17f else 19f, c.text1, Modifier.semantics { heading() },
             book = true, weight = FontWeight.Medium, align = TextAlign.Center)
-        if (done && number != null) WpText("You completed this chapter.", if (tv) 26f else 14f, c.text3, align = TextAlign.Center)
+        if (done && number != null) WpText(stringResource(Res.string.reader_chapter_completed), if (tv) 26f else 14f, c.text3, align = TextAlign.Center)
         val label = when {
-            number == null -> if (last) "Finish" else "Continue"
-            done -> if (last) "Finish the book" else "Next chapter"
-            else -> "Complete chapter"
+            number == null -> stringResource(if (last) Res.string.reader_chapter_finish else Res.string.reader_chapter_continue)
+            done -> stringResource(if (last) Res.string.reader_chapter_finish_book else Res.string.reader_chapter_next)
+            else -> stringResource(Res.string.reader_chapter_complete)
         }
+        val lookBack = stringResource(Res.string.reader_chapter_look_back)
         val primary: @Composable (Modifier) -> Unit = { m ->
             WpButton(label, onComplete, m.then(focus?.let { Modifier.focusRequester(it) } ?: Modifier),
                 icon = if (number != null && !done) WpIcons.check else null, enabled = !busy, lifted = true)
@@ -135,10 +166,10 @@ internal fun ChapterEndStep(
         // A phone's column is too narrow for both side by side: Look back goes under.
         if (wp.isPhone) Column(Modifier.widthIn(max = 320.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             primary(Modifier.fillMaxWidth())
-            onLookBack?.let { WpButton("Look back", it, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY) }
+            onLookBack?.let { WpButton(lookBack, it, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY) }
         } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             primary(Modifier)
-            onLookBack?.let { WpButton("Look back", it, kind = ButtonKind.SECONDARY) }
+            onLookBack?.let { WpButton(lookBack, it, kind = ButtonKind.SECONDARY) }
         }
     }
 }

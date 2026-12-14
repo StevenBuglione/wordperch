@@ -10,6 +10,10 @@ import wordperch.ui.screens.library.hoursOf
 import wordperch.ui.screens.library.hoursText
 import wordperch.ui.screens.library.rulesSummary
 import wordperch.ui.screens.library.shelfMeta
+import kotlinx.coroutines.test.runTest
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -17,6 +21,9 @@ import kotlin.test.assertTrue
 
 /** The words and values of collections and smart shelves (#135): the rule editor, its summaries and Home's rows. */
 class ShelvesTextTest {
+    /** These words are read outside composition, from the strings loaded for the language shown (#139). */
+    @BeforeTest fun english() = runTest { Words.load(UiLocale("en")) }
+
     @Test fun theEditorSavesOnlyTheRulesChosenInTheirShownOrder() {
         val draft = ShelfDraft(ReaderShelf.SMART, name = "  Short mysteries ", genres = listOf("Mystery"), formats = setOf("comic", "epub"),
             states = setOf("finished", "unread"), ratings = setOf("unrated", "loved"), addedWithinDays = 30, minHours = "", maxHours = "4,5",
@@ -57,7 +64,7 @@ class ShelvesTextTest {
         assertEquals("Under two hours", draft.input().description)
     }
 
-    @Test fun rulesReadAsOneLine() {
+    @Test fun rulesReadAsOneLine() = runTest {
         val libraries = listOf(ShelfLibrary("1", "Books"), ShelfLibrary("2", "Comics"))
         assertEquals("Every book", rulesSummary(ShelfRules()))
         assertEquals("Mystery or Fantasy · 2 authors · EPUB · Not started · Loved it · Last month · Under 4 hours · Comics",

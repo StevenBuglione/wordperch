@@ -65,6 +65,13 @@ import wordperch.client.ReadingMark
 import wordperch.client.WordPerchClient
 import wordperch.ui.kit.WpText
 import wordperch.ui.kit.wp
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.number
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.reader_paged_open_note
+import wordperch.ui.screens.resources.reader_paged_page_of
+import wordperch.ui.screens.resources.reader_paged_pages_of
 
 /*
  * Pages (F-07, web and tablet): a chapter laid out a page at a time, whole lines only, and on a wide screen two pages
@@ -302,7 +309,8 @@ internal fun PagedView(
             }
             if (pages.isNotEmpty()) {
                 val shown = page / perSpread + 1
-                WpText(if (columns == 2) "Pages ${page + 1}–${minOf(page + 2, pages.size)} of ${pages.size} in this chapter" else "Page $shown of $spreads in this chapter",
+                WpText(if (columns == 2) stringResource(Res.string.reader_paged_pages_of, number(page + 1), number(minOf(page + 2, pages.size)), number(pages.size))
+                    else stringResource(Res.string.reader_paged_page_of, number(shown), number(spreads)),
                     13f, c.text3, Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp))
             }
         }
@@ -343,7 +351,7 @@ private fun PieceView(
         .semantics {
             text = AnnotatedString(words)
             if (notesHere.isNotEmpty()) customActions = notesHere.map { (r, n) ->
-                androidx.compose.ui.semantics.CustomAccessibilityAction("Open note ${para.passage.text.substring(r.first, (r.last + 1).coerceAtMost(para.passage.text.length))}") {
+                androidx.compose.ui.semantics.CustomAccessibilityAction(tr(Res.string.reader_paged_open_note, para.passage.text.substring(r.first, (r.last + 1).coerceAtMost(para.passage.text.length)))) {
                     onNote(OpenNote(n, placed[0]?.localToRoot(Offset.Zero)?.y ?: 0f, back)); true
                 }
             }

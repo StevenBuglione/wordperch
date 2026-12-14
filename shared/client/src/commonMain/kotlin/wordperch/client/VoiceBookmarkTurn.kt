@@ -159,16 +159,16 @@ class VoiceBookmarkTurn(
         // formatting controls, substitutions or additional words.
         private val words = Regex("[a-zA-Z ,.!'’\\n\u00a0\u202f\u2013\u2014-]{1,160}")
         private val separators = Regex("[^a-z]+")
-        private const val INTRO = "(?:(?:done|sure|okay|ok|great|perfect|absolutely|all set|adding it now|got it|alright|there you go) ){0,3}"
-        private const val SUBJECT = "(?:i ve |i have |i |we ve |we have )?"
-        private const val MARK = "(?:(?:the|your|a) )?book ?mark"
+        private const val INTRO = "(?:(?:done|sure|okay|ok|great|perfect|absolutely|all set|adding it now|got it|alright|there you go) ){0,3}" // i18n-ignore: a pattern matched against the assistant's English reply
+        private const val SUBJECT = "(?:i ve |i have |i |we ve |we have )?" // i18n-ignore: a pattern matched against the assistant's English reply
+        private const val MARK = "(?:(?:the|your|a) )?book ?mark" // i18n-ignore: a pattern matched against the assistant's English reply
         private const val VERB = "(?:saved|added|placed|set|created)"
-        private const val HERE = "(?: (?:right )?here| for you| at (?:this|your current) (?:spot|place|position|location)| on this page)?"
-        private const val PLACE = "(?:your (?:place|spot|position|reading position)|this (?:spot|place|position))"
+        private const val HERE = "(?: (?:right )?here| for you| at (?:this|your current) (?:spot|place|position|location)| on this page)?" // i18n-ignore: a pattern matched against the assistant's English reply
+        private const val PLACE = "(?:your (?:place|spot|position|reading position)|this (?:spot|place|position))" // i18n-ignore: a pattern matched against the assistant's English reply
         private val positive = Regex(
-            "${INTRO}(?:${SUBJECT}${VERB} ${MARK}|${MARK} (?:s |is |was |has been )?(?:now )?${VERB}|" +
-                "${SUBJECT}bookmarked (?:it|this|this page|${PLACE})|${SUBJECT}saved ${PLACE}|" +
-                "${PLACE} (?:s |is |was |has been )?(?:now )?saved|${SUBJECT}saved(?: it)? (?:right )?here)${HERE}"
+            "${INTRO}(?:${SUBJECT}${VERB} ${MARK}|${MARK} (?:s |is |was |has been )?(?:now )?${VERB}|" + // i18n-ignore: a pattern matched against the assistant's English reply
+                "${SUBJECT}bookmarked (?:it|this|this page|${PLACE})|${SUBJECT}saved ${PLACE}|" + // i18n-ignore: a pattern matched against the assistant's English reply
+                "${PLACE} (?:s |is |was |has been )?(?:now )?saved|${SUBJECT}saved(?: it)? (?:right )?here)${HERE}" // i18n-ignore: a pattern matched against the assistant's English reply
         )
 
         fun command(text: String): Boolean = text.length <= 160 && request.matches(text.trim().lowercase())

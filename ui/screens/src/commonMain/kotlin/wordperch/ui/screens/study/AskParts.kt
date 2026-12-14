@@ -50,6 +50,31 @@ import wordperch.ui.kit.rememberInteraction
 import wordperch.ui.kit.wp
 import wordperch.ui.kit.wpTap
 import wordperch.ui.screens.ToolbarButton
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_cancel
+import wordperch.ui.screens.resources.common_remove
+import wordperch.ui.screens.resources.study_ask
+import wordperch.ui.screens.resources.study_chapter
+import wordperch.ui.screens.resources.study_duplicate
+import wordperch.ui.screens.resources.study_earlier
+import wordperch.ui.screens.resources.study_later
+import wordperch.ui.screens.resources.study_part_not_quite
+import wordperch.ui.screens.resources.study_part_of
+import wordperch.ui.screens.resources.study_part_right
+import wordperch.ui.screens.resources.study_part_score
+import wordperch.ui.screens.resources.study_part_unsupported
+import wordperch.ui.screens.resources.study_pin_view
+import wordperch.ui.screens.resources.study_refine
+import wordperch.ui.screens.resources.study_refine_chapter
+import wordperch.ui.screens.resources.study_refine_people
+import wordperch.ui.screens.resources.study_refine_placeholder
+import wordperch.ui.screens.resources.study_refine_places
+import wordperch.ui.screens.resources.study_refine_top
+import wordperch.ui.screens.resources.study_restore_views
+import wordperch.ui.screens.resources.study_sort_by
+import wordperch.ui.screens.resources.study_unpin_view
+import wordperch.ui.screens.resources.study_view_options
+import wordperch.ui.screens.i18n.stringResource
 
 /*
  * Ask's built views (F-16). Every part comes from a closed catalog; one this app doesn't know shows its title and
@@ -82,7 +107,7 @@ internal fun AskParts(parts: List<AskPart>, pins: PinnedParts?, onAsk: ((String)
             })
     }
     if (shown.isEmpty() && parts.isNotEmpty()) {
-        WpButton("Restore views", { shown = parts.mapIndexed { i, part -> i.toString() to part } },
+        WpButton(stringResource(Res.string.study_restore_views), { shown = parts.mapIndexed { i, part -> i.toString() to part } },
             kind = ButtonKind.SECONDARY, icon = WpIcons.rotateCcw, compact = true)
     }
 }
@@ -104,7 +129,7 @@ internal fun AskPartCard(part: AskPart, pins: PinnedParts?, onRemove: (() -> Uni
             if (!tv && pins != null) {
                 val on = pins.pinned(part)
                 ToolbarButton(if (on) WpIcons.bookmark else WpIcons.bookmarkPlus,
-                    if (on) "Unpin view" else "Pin to this book on this device", primary = on) {
+                    if (on) stringResource(Res.string.study_unpin_view) else stringResource(Res.string.study_pin_view), primary = on) {
                     if (on) pins.unpin(part) else pins.pin(part)
                 }
             }
@@ -115,29 +140,29 @@ internal fun AskPartCard(part: AskPart, pins: PinnedParts?, onRemove: (() -> Uni
             "chart" -> PartChart(part)
             "notes" -> for (n in part.notes) Column(Modifier.padding(vertical = 4.dp)) {
                 WpText("“${n.quote.trim().trim('"', '“', '”')}”", if (tv) 20f else 15f, c.text1, book = true, lineHeight = 1.4f, maxLines = 4)
-                WpText(listOfNotNull(n.chapter?.let { "Chapter $it" }, n.body.takeIf { it.isNotBlank() && it != n.quote }).joinToString(". "), if (tv) 18f else 13f, c.text2)
+                WpText(listOfNotNull(n.chapter?.let { stringResource(Res.string.study_chapter, it) }, n.body.takeIf { it.isNotBlank() && it != n.quote }).joinToString(". "), if (tv) 18f else 13f, c.text2)
             }
             "quiz" -> PartQuiz(part)
             // A part this app doesn't know falls back to its words.
-            else -> WpText("This part can't be shown here.", 14f, c.text3)
+            else -> WpText(stringResource(Res.string.study_part_unsupported), 14f, c.text3)
         }
         if (refining && onRefine != null) RefineRow(part, onRefine) { refining = false }
         if (!tv && (onDuplicate != null || onRemove != null || onRefine != null)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                if (onRefine != null) WpButton(if (refining) "Cancel" else "Refine", {
+                if (onRefine != null) WpButton(if (refining) stringResource(Res.string.common_cancel) else stringResource(Res.string.study_refine), {
                     refining = !refining
                     more = false
                 }, icon = if (refining) WpIcons.x else WpIcons.sparkles, kind = ButtonKind.SECONDARY, compact = true)
                 Box(Modifier.weight(1f))
-                if (onDuplicate != null || onRemove != null) ToolbarButton(WpIcons.ellipsis, "View options", primary = more) {
+                if (onDuplicate != null || onRemove != null) ToolbarButton(WpIcons.ellipsis, stringResource(Res.string.study_view_options), primary = more) {
                     more = !more
                     refining = false
                 }
             }
             if (more) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                onDuplicate?.let { WpButton("Duplicate", { more = false; it() }, kind = ButtonKind.DIMMED, compact = true) }
-                onRemove?.let { WpButton("Remove", it, kind = ButtonKind.DIMMED, compact = true) }
+                onDuplicate?.let { WpButton(stringResource(Res.string.study_duplicate), { more = false; it() }, kind = ButtonKind.DIMMED, compact = true) }
+                onRemove?.let { WpButton(stringResource(Res.string.common_remove), it, kind = ButtonKind.DIMMED, compact = true) }
             }
         }
     }
@@ -159,10 +184,11 @@ private fun PartTable(part: AskPart) {
     Row(Modifier.fillMaxWidth()) {
         part.columns.forEachIndexed { i, name ->
             val tap = rememberInteraction()
+            val sortBy = stringResource(Res.string.study_sort_by, name)
             Box(Modifier.weight(if (i == 0) 1.6f else 1f).wpTap(tap, { if (by == i) down = !down else { by = i; down = numeric(i) } }, role = Role.Button)
                 .heightIn(min = if (tv) 62.dp else 44.dp).clip(RoundedCornerShape(10.dp))
                 .background(when { tap.focused -> c.primary; tap.hovered -> c.selected; else -> c.raised })
-                .semantics { contentDescription = "Sort by $name" }, contentAlignment = Alignment.CenterStart) {
+                .semantics { contentDescription = sortBy }, contentAlignment = Alignment.CenterStart) {
                 WpText(name + if (by == i) (if (down) " ↓" else " ↑") else "", if (tv) 21f else 13f,
                     if (tap.focused) c.textOnPrimary else if (by == i) c.text1 else c.text2, weight = FontWeight.SemiBold)
             }
@@ -216,7 +242,8 @@ private fun PartChapters(part: AskPart) {
     WpText(e.detail, if (wp.isTv) 24f else 17f, c.text2, lineHeight = 1.4f)
     if (entries.size == 1) return
     val fraction = at / (entries.size - 1f)
-    BoxWithConstraints(Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "${e.term} of ${entries.size}" }
+    val place = stringResource(Res.string.study_part_of, e.term, entries.size)
+    BoxWithConstraints(Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = place }
         .pointerInput(entries.size) {
             detectTapGestures { p -> at = chapterIndex(p.x, size.width, entries.size) }
         }
@@ -228,8 +255,8 @@ private fun PartChapters(part: AskPart) {
         Box(Modifier.offset(x = (maxWidth - 18.dp) * fraction).size(18.dp).clip(CircleShape).background(c.text1))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        WpButton("Earlier", { if (at > 0) at-- }, kind = ButtonKind.DIMMED, compact = true, enabled = at > 0)
-        WpButton("Later", { if (at < entries.lastIndex) at++ }, kind = ButtonKind.DIMMED, compact = true, enabled = at < entries.lastIndex)
+        WpButton(stringResource(Res.string.study_earlier), { if (at > 0) at-- }, kind = ButtonKind.DIMMED, compact = true, enabled = at > 0)
+        WpButton(stringResource(Res.string.study_later), { if (at < entries.lastIndex) at++ }, kind = ButtonKind.DIMMED, compact = true, enabled = at < entries.lastIndex)
     }
 }
 
@@ -244,11 +271,11 @@ private fun PartQuiz(part: AskPart) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item.choices.forEachIndexed { ci, choice -> WpChip(choice, picked[qi] == ci, { picked[qi] = ci }) }
             }
-            picked[qi]?.let { WpText((if (it == item.answer) "Right. " else "Not quite. ") + item.explain, if (wp.isTv) 18f else 13f, c.text2) }
+            picked[qi]?.let { WpText(stringResource(if (it == item.answer) Res.string.study_part_right else Res.string.study_part_not_quite, item.explain), if (wp.isTv) 18f else 13f, c.text2) }
         }
     }
     if (picked.size == part.quiz.size && part.quiz.isNotEmpty())
-        WpText("${part.quiz.indices.count { picked[it] == part.quiz[it].answer }} of ${part.quiz.size} right.", if (wp.isTv) 20f else 15f, c.text1, weight = FontWeight.SemiBold)
+        WpText(stringResource(Res.string.study_part_score, part.quiz.indices.count { picked[it] == part.quiz[it].answer }, part.quiz.size), if (wp.isTv) 20f else 15f, c.text1, weight = FontWeight.SemiBold)
 }
 
 /** The parts pinned for a book, laid out as a workspace: side by side where the screen is wide enough. */
@@ -272,19 +299,23 @@ internal fun PinnedWorkspace(pins: PinnedParts) {
 @Composable
 private fun RefineRow(part: AskPart, onRefine: (String) -> Unit, done: () -> Unit) {
     val upTo = part.caption?.let { Regex("""Chapter (\d+)""").find(it)?.groupValues?.get(1)?.toIntOrNull() }
-    val choices = buildList {
-        when (part.kind) {
-            "table", "chart" -> { add("top 5"); upTo?.let { add("only Chapter $it") } }
-            "glossary" -> { add("only people"); add("only places"); upTo?.let { add("only Chapter $it") } }
-        }
+    // Each choice is sent as the server's built views understand it, in English; the chip shows it translated.
+    val top = "top 5" to stringResource(Res.string.study_refine_top) // i18n-ignore: sent to the server
+    val people = "only people" to stringResource(Res.string.study_refine_people) // i18n-ignore: sent to the server
+    val places = "only places" to stringResource(Res.string.study_refine_places) // i18n-ignore: sent to the server
+    val chapter = upTo?.let { "only Chapter $it" to stringResource(Res.string.study_refine_chapter, it) } // i18n-ignore: sent to the server
+    val choices = when (part.kind) {
+        "table", "chart" -> listOfNotNull(top, chapter)
+        "glossary" -> listOfNotNull(people, places, chapter)
+        else -> emptyList()
     }
     val text = androidx.compose.foundation.text.input.rememberTextFieldState()
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (choice in choices) WpChip(choice.replaceFirstChar { it.uppercase() }, false, { done(); onRefine(choice) })
+        for ((choice, label) in choices) WpChip(label, false, { done(); onRefine(choice) })
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        wordperch.ui.kit.WpField(text, "How should it change?", Modifier.weight(1f), icon = null)
-        WpButton("Ask", { val how = text.text.toString().trim(); if (how.length >= 2) { done(); onRefine(how) } },
+        wordperch.ui.kit.WpField(text, stringResource(Res.string.study_refine_placeholder), Modifier.weight(1f), icon = null)
+        WpButton(stringResource(Res.string.study_ask), { val how = text.text.toString().trim(); if (how.length >= 2) { done(); onRefine(how) } },
             enabled = text.text.isNotBlank(), compact = true)
     }
 }

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Machine-drafted Spanish; needs review by a native speaker (docs/contributing/translations.md). -->
+<resources>
+    <string name="common_cancel">Cancelar</string>
+    <string name="common_close">Cerrar</string>
+    <string name="common_save">Guardar</string>
+    <string name="common_saving">Guardando…</string>
+    <string name="common_done">Listo</string>
+    <string name="common_back">Atrás</string>
+    <string name="common_remove">Quitar</string>
+    <string name="common_loading">Cargando…</string>
+    <string name="common_try_again">Reintentar</string>
+    <string name="common_on">Activado</string>
+    <string name="common_off">Desactivado</string>
+    <string name="common_discard">Descartar</string>
+    <string name="common_keep_editing">Seguir editando</string>
+    <string name="common_discard_changes">¿Descartar los cambios?</string>
+
+    <string name="language_title">Idioma</string>
+    <string name="language_device">Idioma del dispositivo</string>
+    <string name="language_device_detail">Sigue a este dispositivo: %1$s</string>
+    <string name="language_note">Tus libros, notas y respuestas de IA se quedan en su propio idioma.</string>
+
+    <string-array name="months_short">
+        <item>ene</item><item>feb</item><item>mar</item><item>abr</item><item>may</item><item>jun</item>
+        <item>jul</item><item>ago</item><item>sept</item><item>oct</item><item>nov</item><item>dic</item>
+    </string-array>
+    <string-array name="months_long">
+        <item>enero</item><item>febrero</item><item>marzo</item><item>abril</item><item>mayo</item><item>junio</item>
+        <item>julio</item><item>agosto</item><item>septiembre</item><item>octubre</item><item>noviembre</item><item>diciembre</item>
+    </string-array>
+    <string-array name="weekdays_short">
+        <item>lun</item><item>mar</item><item>mié</item><item>jue</item><item>vie</item><item>sáb</item><item>dom</item>
+    </string-array>
+    <string name="date_day_month">%2$d %1$s</string>
+    <string name="date_day_month_year">%2$d %1$s %3$d</string>
+
+    <string name="ago_now">Ahora mismo</string>
+    <string name="ago_yesterday">Ayer</string>
+    <plurals name="ago_minutes">
+        <item quantity="one">hace %1$d min</item>
+        <item quantity="other">hace %1$d min</item>
+    </plurals>
+    <plurals name="ago_hours">
+        <item quantity="one">hace %1$d hora</item>
+        <item quantity="other">hace %1$d horas</item>
+    </plurals>
+    <plurals name="ago_days">
+        <item quantity="one">hace %1$d día</item>
+        <item quantity="other">hace %1$d días</item>
+    </plurals>
+</resources>

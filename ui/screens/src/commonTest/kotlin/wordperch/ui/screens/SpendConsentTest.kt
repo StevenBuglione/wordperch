@@ -4,9 +4,13 @@ import wordperch.study.SpendBounds
 import wordperch.study.UsageSpend
 import wordperch.study.UsageSummary
 import wordperch.study.spendText
+import kotlinx.coroutines.test.runTest
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
 import wordperch.ui.screens.settings.DAY_BOUNDS
 import wordperch.ui.screens.settings.TASK_BOUNDS
 import wordperch.ui.screens.settings.limitMessage
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -14,6 +18,9 @@ import kotlin.test.assertTrue
 
 /** The reader's own spend bounds for a key they pay with (#17): what they're offered, and what a stop says. */
 class SpendConsentTest {
+    /** These words are read outside composition, from the strings loaded for the language shown (#139). */
+    @BeforeTest fun english() = runTest { Words.load(UiLocale("en")) }
+
     @Test fun everyOfferedBoundIsValidAndReadsAsMoney() {
         for (task in TASK_BOUNDS) for (day in DAY_BOUNDS) assertTrue(SpendBounds(task, day).valid, "$task a request, $day a day")
         assertEquals(listOf("$0.01", "$0.02", "$0.05", "$0.10"), TASK_BOUNDS.map { spendText(it, "USD") })

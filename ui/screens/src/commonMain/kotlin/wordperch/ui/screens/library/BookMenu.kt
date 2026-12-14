@@ -66,6 +66,73 @@ import wordperch.ui.screens.failure
 import wordperch.ui.screens.reader.MenuRow
 import wordperch.ui.screens.settings.BookPrivacyControl
 import wordperch.ui.screens.shortTyping
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_back
+import wordperch.ui.screens.resources.common_cancel
+import wordperch.ui.screens.resources.common_done
+import wordperch.ui.screens.resources.common_try_again
+import wordperch.ui.screens.resources.library_details
+import wordperch.ui.screens.resources.library_keep_on_device
+import wordperch.ui.screens.resources.library_menu_add
+import wordperch.ui.screens.resources.library_menu_add_to_list
+import wordperch.ui.screens.resources.library_menu_add_up_next
+import wordperch.ui.screens.resources.library_menu_added_up_next
+import wordperch.ui.screens.resources.library_menu_ask_back
+import wordperch.ui.screens.resources.library_menu_asked_back
+import wordperch.ui.screens.resources.library_menu_back_in_continue
+import wordperch.ui.screens.resources.library_menu_back_on_home
+import wordperch.ui.screens.resources.library_menu_borrowed
+import wordperch.ui.screens.resources.library_menu_borrowed_from
+import wordperch.ui.screens.resources.library_menu_borrowed_note
+import wordperch.ui.screens.resources.library_menu_borrower_has_book
+import wordperch.ui.screens.resources.library_menu_discard_report
+import wordperch.ui.screens.resources.library_menu_give_back
+import wordperch.ui.screens.resources.library_menu_given_back
+import wordperch.ui.screens.resources.library_menu_hidden_home
+import wordperch.ui.screens.resources.library_menu_hide_home
+import wordperch.ui.screens.resources.library_menu_keep_writing
+import wordperch.ui.screens.resources.library_menu_keeping
+import wordperch.ui.screens.resources.library_menu_lend
+import wordperch.ui.screens.resources.library_menu_lend_note
+import wordperch.ui.screens.resources.library_menu_lend_to
+import wordperch.ui.screens.resources.library_menu_lending_off
+import wordperch.ui.screens.resources.library_menu_lent_to
+import wordperch.ui.screens.resources.library_menu_lent_until
+import wordperch.ui.screens.resources.library_menu_list_added
+import wordperch.ui.screens.resources.library_menu_list_removed
+import wordperch.ui.screens.resources.library_menu_list_shared
+import wordperch.ui.screens.resources.library_menu_lists_note
+import wordperch.ui.screens.resources.library_menu_loan_age_limit
+import wordperch.ui.screens.resources.library_menu_mark_finished
+import wordperch.ui.screens.resources.library_menu_mark_unfinished
+import wordperch.ui.screens.resources.library_menu_new_list
+import wordperch.ui.screens.resources.library_menu_no_lists
+import wordperch.ui.screens.resources.library_menu_no_one
+import wordperch.ui.screens.resources.library_menu_read_on
+import wordperch.ui.screens.resources.library_menu_remove_device
+import wordperch.ui.screens.resources.library_menu_remove_up_next
+import wordperch.ui.screens.resources.library_menu_removed_up_next
+import wordperch.ui.screens.resources.library_menu_renew
+import wordperch.ui.screens.resources.library_menu_renewed
+import wordperch.ui.screens.resources.library_menu_renewed_once
+import wordperch.ui.screens.resources.library_menu_report_book
+import wordperch.ui.screens.resources.library_menu_report_note
+import wordperch.ui.screens.resources.library_menu_report_sent
+import wordperch.ui.screens.resources.library_menu_report_title
+import wordperch.ui.screens.resources.library_menu_saved
+import wordperch.ui.screens.resources.library_menu_saving
+import wordperch.ui.screens.resources.library_menu_send
+import wordperch.ui.screens.resources.library_menu_show_home
+import wordperch.ui.screens.resources.library_menu_start_over
+import wordperch.ui.screens.resources.library_menu_start_over_note
+import wordperch.ui.screens.resources.library_menu_start_over_title
+import wordperch.ui.screens.resources.library_menu_starting_over
+import wordperch.ui.screens.resources.library_menu_tv_off
+import wordperch.ui.screens.resources.library_menu_whats_wrong
+import wordperch.ui.screens.resources.library_removed_from_device
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.library_menu_add_to_collection
 
 /*
  * A book's menu: queue it up next, mark it finished, hide it from Home, or tell the server's admin something is
@@ -103,9 +170,9 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
                 .onSuccess { note = done; changed() }
                 .onFailure { e ->
                     note = when ((e as? ApiException)?.code) {
-                        "borrower_has_book" -> "They can already open it."
-                        "loan_age_limit" -> "It's outside their age limit."
-                        "lending_off" -> "Your server's owner has turned lending off."
+                        "borrower_has_book" -> tr(Res.string.library_menu_borrower_has_book)
+                        "loan_age_limit" -> tr(Res.string.library_menu_loan_age_limit)
+                        "lending_off" -> tr(Res.string.library_menu_lending_off)
                         else -> failure(e).message
                     }
                 }
@@ -145,7 +212,7 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
     BackLayer(active = reporting) { reporting = false }
     val draft = rememberDraftGuard(reporting && report.text.isNotBlank())
     Box(frame) {
-        WpSheet(when { reporting -> "Report a problem"; page == "lists" -> "Add to list"; page == "collections" -> "Add to collection"; page == "over" -> "Start over?"; page == "lend" -> if (borrowed != null) "Borrowed" else "Lend"; else -> title }, Modifier.fillMaxWidth().then(if (tv) Modifier.fillMaxHeight() else Modifier), editing = shortTyping()) {
+        WpSheet(when { reporting -> stringResource(Res.string.library_menu_report_title); page == "lists" -> stringResource(Res.string.library_menu_add_to_list); page == "collections" -> stringResource(Res.string.library_menu_add_to_collection); page == "over" -> stringResource(Res.string.library_menu_start_over_title); page == "lend" -> if (borrowed != null) stringResource(Res.string.library_menu_borrowed) else stringResource(Res.string.library_menu_lend); else -> title }, Modifier.fillMaxWidth().then(if (tv) Modifier.fillMaxHeight() else Modifier), editing = shortTyping()) {
             val scroll = rememberScrollState()
             LaunchedEffect(page, reporting) { scroll.scrollTo(0) }
             Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll),
@@ -153,147 +220,147 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
                 val m = marks
                 if (reporting) {
                     val text = report
-                    DraftPrompt(draft, "Discard your report?", "Keep writing") { reporting = false }
-                    if (!shortTyping()) WpText("Only your server's admin sees this. Tell them what's wrong with this book: its cover, its details, missing pages, or text that doesn't read right.",
+                    DraftPrompt(draft, stringResource(Res.string.library_menu_discard_report), stringResource(Res.string.library_menu_keep_writing)) { reporting = false }
+                    if (!shortTyping()) WpText(stringResource(Res.string.library_menu_report_note),
                         if (tv) 22f else 14f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.4f)
-                    WpField(text, "What's wrong?", Modifier.fillMaxWidth(), icon = null, lines = 4)
+                    WpField(text, stringResource(Res.string.library_menu_whats_wrong), Modifier.fillMaxWidth(), icon = null, lines = 4)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        WpButton("Cancel", { reporting = false }, Modifier.weight(1f).focusRequester(first), kind = ButtonKind.SECONDARY)
-                        WpButton("Send", {
+                        WpButton(stringResource(Res.string.common_cancel), { reporting = false }, Modifier.weight(1f).focusRequester(first), kind = ButtonKind.SECONDARY)
+                        WpButton(stringResource(Res.string.library_menu_send), {
                             scope.launch {
                                 runCatching { client.sendFeedback(FeedbackInput("book", text.text.toString().trim(), bookId), display) }
-                                    .onSuccess { reporting = false; note = "Sent. Your server's admin will see it." }
+                                    .onSuccess { reporting = false; note = tr(Res.string.library_menu_report_sent) }
                                     .onFailure { note = failure(it).message }
                             }
                         }, Modifier.weight(1f), enabled = text.text.isNotBlank())
                     }
                 } else if (page == "lists") {
                     val all = lists
-                    WpText("Your reading lists are kept in Kavita, so its own reader shows them too.", if (tv) 22f else 13f, c.text3, Modifier.fillMaxWidth())
+                    WpText(stringResource(Res.string.library_menu_lists_note), if (tv) 22f else 13f, c.text3, Modifier.fillMaxWidth())
                     if (all == null) WpText("\u2026", 16f, c.text3)
                     else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         all.forEachIndexed { i, l ->
-                            MenuRow(if (l.has) WpIcons.check else WpIcons.list, l.title + if (l.promoted) " (shared)" else "", if (i == 0) Modifier.focusRequester(first) else Modifier) {
+                            MenuRow(if (l.has) WpIcons.check else WpIcons.list, if (l.promoted) stringResource(Res.string.library_menu_list_shared, l.title) else l.title, if (i == 0) Modifier.focusRequester(first) else Modifier) {
                                 scope.launch {
                                     runCatching { if (l.has) client.removeFromList(bookId, l.id) else client.addToList(bookId, listId = l.id) }
-                                        .onSuccess { lists = it; note = if (l.has) "Taken off ${l.title}." else "Added to ${l.title}." }
+                                        .onSuccess { lists = it; note = if (l.has) tr(Res.string.library_menu_list_removed, l.title) else tr(Res.string.library_menu_list_added, l.title) }
                                         .onFailure { note = failure(it).message }
                                 }
                             }
                         }
-                        if (all.isEmpty()) WpText("You have no lists yet. Name one to start it.", 15f, c.text2)
+                        if (all.isEmpty()) WpText(stringResource(Res.string.library_menu_no_lists), 15f, c.text2)
                     }
                     val name = rememberTextFieldState()
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        WpField(name, "New list", Modifier.weight(1f), icon = null)
-                        WpButton("Add", {
+                        WpField(name, stringResource(Res.string.library_menu_new_list), Modifier.weight(1f), icon = null)
+                        WpButton(stringResource(Res.string.library_menu_add), {
                             val t = name.text.toString().trim()
                             scope.launch {
                                 runCatching { client.addToList(bookId, title = t) }
-                                    .onSuccess { lists = it; note = "Added to $t."; name.edit { replace(0, length, "") } }
+                                    .onSuccess { lists = it; note = tr(Res.string.library_menu_list_added, t); name.edit { replace(0, length, "") } }
                                     .onFailure { note = failure(it).message }
                             }
                         }, enabled = name.text.isNotBlank(), compact = true)
                     }
-                    WpButton("Back", { page = null; note = null }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
+                    WpButton(stringResource(Res.string.common_back), { page = null; note = null }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
                 } else if (page == "collections") {
                     CollectionsMenu(model, bookId, { note = it }) { icon, label, isFirst, go ->
                         MenuRow(icon, label, if (isFirst) Modifier.focusRequester(first) else Modifier, go)
                     }
-                    WpButton("Back", { page = null; note = null }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
+                    WpButton(stringResource(Res.string.common_back), { page = null; note = null }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
                 } else if (page == "lend") {
                     val l = loans
                     val body = if (tv) 22f else 15f
                     if (l?.borrowed != null) {
                         val loan = l.borrowed!!
-                        WpText("${loan.lender} lent you this book until ${dateOf(loan.dueAt)}. Your place, notes and highlights stay yours after you give it back.",
+                        WpText(stringResource(Res.string.library_menu_borrowed_note, loan.lender, dateOf(loan.dueAt)),
                             body, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.4f)
-                        if (loan.canRenew) MenuRow(WpIcons.refreshCw, "Renew for 21 more days", Modifier.focusRequester(first)) {
-                            lending("Renewed until ${dateOf(loan.dueAt + LOAN_SECONDS)}.") {
+                        if (loan.canRenew) MenuRow(WpIcons.refreshCw, stringResource(Res.string.library_menu_renew), Modifier.focusRequester(first)) {
+                            lending(tr(Res.string.library_menu_renewed, dateOf(loan.dueAt + LOAN_SECONDS))) {
                                 val renewed = client.renewLoan(loan.id); loans = l.copy(borrowed = renewed)
                             }
-                        } else WpText("You've renewed it once already.", 13f, c.text3, Modifier.fillMaxWidth())
-                        MenuRow(WpIcons.rotateCcw, "Give it back to ${loan.lender}", if (loan.canRenew) Modifier else Modifier.focusRequester(first)) {
-                            lending("Given back.") { client.endLoan(loan.id); loans = l.copy(borrowed = null); page = null; onClose(); if ((model.stack.lastOrNull() as? Route.Book)?.id == bookId) model.back() }
+                        } else WpText(stringResource(Res.string.library_menu_renewed_once), 13f, c.text3, Modifier.fillMaxWidth())
+                        MenuRow(WpIcons.rotateCcw, stringResource(Res.string.library_menu_give_back, loan.lender), if (loan.canRenew) Modifier else Modifier.focusRequester(first)) {
+                            lending(tr(Res.string.library_menu_given_back)) { client.endLoan(loan.id); loans = l.copy(borrowed = null); page = null; onClose(); if ((model.stack.lastOrNull() as? Route.Book)?.id == bookId) model.back() }
                         }
                     } else if (l != null) {
-                        WpText(if (l.enabled) "Lend it to someone in your household for 21 days. They read it here and can't download it. They can renew once and keep their own notes. You can ask for it back at any time."
-                            else "Your server's owner has turned lending off.", body, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.4f)
+                        WpText(if (l.enabled) stringResource(Res.string.library_menu_lend_note)
+                            else stringResource(Res.string.library_menu_lending_off), body, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.4f)
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             l.lent.forEachIndexed { i, loan ->
-                                MenuRow(WpIcons.user, "Ask ${loan.borrower} for it back, due ${dateOf(loan.dueAt)}", if (i == 0) Modifier.focusRequester(first) else Modifier) {
-                                    lending("Asked ${loan.borrower} for it back.") { client.endLoan(loan.id); loans = client.bookLoans(bookId) }
+                                MenuRow(WpIcons.user, stringResource(Res.string.library_menu_ask_back, loan.borrower, dateOf(loan.dueAt)), if (i == 0) Modifier.focusRequester(first) else Modifier) {
+                                    lending(tr(Res.string.library_menu_asked_back, loan.borrower)) { client.endLoan(loan.id); loans = client.bookLoans(bookId) }
                                 }
                             }
                             l.candidates.forEachIndexed { i, who ->
-                                MenuRow(WpIcons.users, "Lend to ${who.name}", if (i == 0 && l.lent.isEmpty()) Modifier.focusRequester(first) else Modifier) {
-                                    lending("Lent to ${who.name} until ${dateOf(nowSeconds() + LOAN_SECONDS)}.") { loans = client.lend(bookId, who.id) }
+                                MenuRow(WpIcons.users, stringResource(Res.string.library_menu_lend_to, who.name), if (i == 0 && l.lent.isEmpty()) Modifier.focusRequester(first) else Modifier) {
+                                    lending(tr(Res.string.library_menu_lent_until, who.name, dateOf(nowSeconds() + LOAN_SECONDS))) { loans = client.lend(bookId, who.id) }
                                 }
                             }
-                            if (l.enabled && l.candidates.isEmpty() && l.lent.isEmpty()) WpText("There's no one else in your household to lend it to.", 15f, c.text3)
+                            if (l.enabled && l.candidates.isEmpty() && l.lent.isEmpty()) WpText(stringResource(Res.string.library_menu_no_one), 15f, c.text3)
                         }
                     } else WpText("\u2026", 16f, c.text3)
-                    WpButton("Back", { page = null; note = null }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
+                    WpButton(stringResource(Res.string.common_back), { page = null; note = null }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
                 } else if (page == "over") {
-                    WpText("Reset your reading position on all WordPerch devices? Your notes, highlights, history and Kavita position will stay intact.",
+                    WpText(stringResource(Res.string.library_menu_start_over_note),
                         if (tv) 22f else 15f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.4f)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        WpButton("Cancel", { page = null }, Modifier.weight(1f).focusRequester(first), kind = ButtonKind.SECONDARY)
-                        WpButton("Start over", {
+                        WpButton(stringResource(Res.string.common_cancel), { page = null }, Modifier.weight(1f).focusRequester(first), kind = ButtonKind.SECONDARY)
+                        WpButton(stringResource(Res.string.library_menu_start_over), {
                             scope.launch {
                                 runCatching { client.startOver(bookId, display) }
-                                    .onSuccess { page = null; note = "Starting from the beginning."; changed() }
+                                    .onSuccess { page = null; note = tr(Res.string.library_menu_starting_over); changed() }
                                     .onFailure { note = failure(it).message }
                             }
                         }, Modifier.weight(1f), icon = WpIcons.rotateCcw)
                     }
                 } else if (m == null && loadFailed != null) {
                     WpText(loadFailed.orEmpty(), if (tv) 22f else 15f, c.text2, Modifier.fillMaxWidth())
-                    WpButton("Try again", { loadFailed = null; attempt++ }, Modifier.fillMaxWidth().focusRequester(first))
+                    WpButton(stringResource(Res.string.common_try_again), { loadFailed = null; attempt++ }, Modifier.fillMaxWidth().focusRequester(first))
                 } else if (m == null) {
                     WpText("…", if (tv) 24f else 16f, c.text3)
                 } else {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (tv) 6.dp else 2.dp)) {
-                        MenuRow(WpIcons.bookmark, if (m.next) "Remove from Up next" else "Add to Up next", Modifier.focusRequester(first)) {
-                            change(next = !m.next, done = if (m.next) "Removed from Up next." else "Added to Up next on Home.")
+                        MenuRow(WpIcons.bookmark, if (m.next) stringResource(Res.string.library_menu_remove_up_next) else stringResource(Res.string.library_menu_add_up_next), Modifier.focusRequester(first)) {
+                            change(next = !m.next, done = if (m.next) tr(Res.string.library_menu_removed_up_next) else tr(Res.string.library_menu_added_up_next))
                         }
-                        MenuRow(WpIcons.check, if (m.finished) "Mark as not finished" else "Mark as finished") {
-                            if (m.finished) change(finished = false, done = "Back in Continue reading.")
+                        MenuRow(WpIcons.check, if (m.finished) stringResource(Res.string.library_menu_mark_unfinished) else stringResource(Res.string.library_menu_mark_finished)) {
+                            if (m.finished) change(finished = false, done = tr(Res.string.library_menu_back_in_continue))
                             else model.open(Route.Finished(bookId, title))
                         }
-                        MenuRow(WpIcons.eye, if (m.hidden) "Show on Home" else "Hide from Home") {
-                            change(hidden = !m.hidden, done = if (m.hidden) "Back on Home." else "Hidden from Home. It stays in your library.")
+                        MenuRow(WpIcons.eye, if (m.hidden) stringResource(Res.string.library_menu_show_home) else stringResource(Res.string.library_menu_hide_home)) {
+                            change(hidden = !m.hidden, done = if (m.hidden) tr(Res.string.library_menu_back_on_home) else tr(Res.string.library_menu_hidden_home))
                         }
                         // Kavita's lists change only from the reader's own devices, not a shared TV.
-                        if (!display) MenuRow(WpIcons.list, "Add to list") { note = null; page = "lists" }
+                        if (!display) MenuRow(WpIcons.list, stringResource(Res.string.library_menu_add_to_list)) { note = null; page = "lists" }
                         // Collections (#135) change only from the reader's own devices too.
-                        if (!display) MenuRow(WpIcons.libraryBig, "Add to collection") { note = null; page = "collections" }
+                        if (!display) MenuRow(WpIcons.libraryBig, stringResource(Res.string.library_menu_add_to_collection)) { note = null; page = "collections" }
                         loans?.let { l ->
-                            if (l.borrowed != null) MenuRow(WpIcons.users, "Borrowed from ${l.borrowed!!.lender}") { note = null; page = "lend" }
-                            else if (l.enabled || l.lent.isNotEmpty()) MenuRow(WpIcons.users, if (l.lent.isEmpty()) "Lend" else "Lent to ${l.lent.joinToString { it.borrower }}") { note = null; page = "lend" }
+                            if (l.borrowed != null) MenuRow(WpIcons.users, stringResource(Res.string.library_menu_borrowed_from, l.borrowed!!.lender)) { note = null; page = "lend" }
+                            else if (l.enabled || l.lent.isNotEmpty()) MenuRow(WpIcons.users, if (l.lent.isEmpty()) stringResource(Res.string.library_menu_lend) else stringResource(Res.string.library_menu_lent_to, l.lent.joinToString { it.borrower })) { note = null; page = "lend" }
                         }
                         // Downloads per device: a TV reads from the server and keeps nothing.
                         if (!display && borrowed == null) {
                             val saving = model.saved.saving[bookId]
                             when {
-                                saving != null -> MenuRow(WpIcons.download, "Keeping on this device, ${(saving * 100).toInt()}%") {}
-                                model.saved.has(bookId) -> MenuRow(WpIcons.download, "Remove from this device") {
-                                    note = if (model.saved.remove(bookId)) "Removed from this device. It's still on your server." else unsentPlace
+                                saving != null -> MenuRow(WpIcons.download, stringResource(Res.string.library_menu_keeping, (saving * 100).toInt())) {}
+                                model.saved.has(bookId) -> MenuRow(WpIcons.download, stringResource(Res.string.library_menu_remove_device)) {
+                                    note = if (model.saved.remove(bookId)) tr(Res.string.library_removed_from_device) else unsentPlace
                                 }
                                 // Saving a copy is a download; it's gone when the owner turned downloads off.
-                                model.permissions.download -> MenuRow(WpIcons.download, "Keep on this device") {
-                                    note = "Saving. You can close this menu."
-                                    model.saveBook(bookId, title, screen) { why -> note = why ?: "Saved. You can read it here without your server." }
+                                model.permissions.download -> MenuRow(WpIcons.download, stringResource(Res.string.library_keep_on_device)) {
+                                    note = tr(Res.string.library_menu_saving)
+                                    model.saveBook(bookId, title, screen) { why -> note = why ?: tr(Res.string.library_menu_saved) }
                                 }
                             }
                         }
                         tvsOn.forEach { t ->
-                            MenuRow(WpIcons.tv, "Read on ${t.device}") {
+                            MenuRow(WpIcons.tv, stringResource(Res.string.library_menu_read_on, t.device)) {
                                 scope.launch {
                                     runCatching { client.remoteCommand(t.deviceId, "open:$bookId") }
                                         .onSuccess { onClose(); model.open(Route.Remote(t.deviceId, t.device)) }
                                         .onFailure { e ->
-                                            note = if (e is ApiException && e.code == "display_not_on") "${t.device} is off or asleep. Open WordPerch on it first."
+                                            note = if (e is ApiException && e.code == "display_not_on") tr(Res.string.library_menu_tv_off, t.device)
                                                 else failure(e).message
                                         }
                                 }
@@ -302,15 +369,15 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
                         if (readerId != null && model.canAsk) privacy?.let { policy ->
                             BookPrivacyControl(client, readerId, bookId, policy) { privacy = it }
                         }
-                        MenuRow(WpIcons.rotateCcw, "Start over") { note = null; page = "over" }
-                        if (model.stack.lastOrNull() !is Route.Book) MenuRow(WpIcons.info, "Details") { onClose(); model.open(Route.Book(bookId, title)) }
-                        MenuRow(WpIcons.messageCircle, "Report a problem with this book") { reporting = true }
+                        MenuRow(WpIcons.rotateCcw, stringResource(Res.string.library_menu_start_over)) { note = null; page = "over" }
+                        if (model.stack.lastOrNull() !is Route.Book) MenuRow(WpIcons.info, stringResource(Res.string.library_details)) { onClose(); model.open(Route.Book(bookId, title)) }
+                        MenuRow(WpIcons.messageCircle, stringResource(Res.string.library_menu_report_book)) { reporting = true }
                     }
                 }
                 note?.let { WpText(it, if (tv) 22f else 14f, c.text2, Modifier.fillMaxWidth()) }
             }
             if (!tv && !reporting && page == null) {
-                WpButton("Done", onClose, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
+                WpButton(stringResource(Res.string.common_done), onClose, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
             }
         }
     } }

@@ -1,5 +1,8 @@
 package wordperch.ui.kit
 
+import org.jetbrains.compose.resources.stringResource
+import wordperch.ui.kit.resources.Res
+import wordperch.ui.kit.resources.kit_back_to
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -101,8 +104,9 @@ fun WpLargeTitle(title: String, modifier: Modifier = Modifier, back: String? = n
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (back != null && onBack != null) {
             val i = rememberInteraction()
+            val backLabel = stringResource(Res.string.kit_back_to, back)
             Row(
-                modifier = Modifier.semantics { contentDescription = "Back to $back" }.wpTap(i, onBack).height(44.dp)
+                modifier = Modifier.semantics { contentDescription = backLabel }.wpTap(i, onBack).height(44.dp)
                     .clip(CircleShape).background(if (i.focused) c.selected else Color.Transparent).padding(end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),

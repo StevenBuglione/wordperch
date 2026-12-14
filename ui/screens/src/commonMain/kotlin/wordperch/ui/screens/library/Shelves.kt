@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -69,6 +70,125 @@ import wordperch.ui.screens.Route
 import wordperch.ui.screens.Skeletons
 import wordperch.ui.screens.failure
 import wordperch.ui.screens.reader.ReadingSpeed
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.pluralStringResource
+import org.jetbrains.compose.resources.StringResource
+import wordperch.ui.screens.i18n.LocalUiLocale
+import wordperch.ui.screens.i18n.number
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.i18n.plural
+import wordperch.ui.screens.resources.common_discard_changes
+import wordperch.ui.screens.resources.common_keep_editing
+import wordperch.ui.screens.resources.common_save
+import wordperch.ui.screens.resources.library_authors
+import wordperch.ui.screens.resources.library_book_count
+import wordperch.ui.screens.resources.library_book_fact_genres
+import wordperch.ui.screens.resources.library_filter_finished
+import wordperch.ui.screens.resources.library_filter_reading
+import wordperch.ui.screens.resources.library_filter_unread
+import wordperch.ui.screens.resources.library_finished_liked
+import wordperch.ui.screens.resources.library_finished_loved
+import wordperch.ui.screens.resources.library_finished_not_for_me
+import wordperch.ui.screens.resources.library_home_edit
+import wordperch.ui.screens.resources.library_library
+import wordperch.ui.screens.resources.library_load_more_failed
+import wordperch.ui.screens.resources.library_menu_add
+import wordperch.ui.screens.resources.library_menu_list_added
+import wordperch.ui.screens.resources.library_menu_list_shared
+import wordperch.ui.screens.resources.library_menu_show_home
+import wordperch.ui.screens.resources.library_no_books
+import wordperch.ui.screens.resources.library_recently_added
+import wordperch.ui.screens.resources.library_series
+import wordperch.ui.screens.resources.library_shelf_add_genre
+import wordperch.ui.screens.resources.library_shelf_added_any
+import wordperch.ui.screens.resources.library_shelf_added_month
+import wordperch.ui.screens.resources.library_shelf_added_three_months
+import wordperch.ui.screens.resources.library_shelf_added_week
+import wordperch.ui.screens.resources.library_shelf_added_year
+import wordperch.ui.screens.resources.library_shelf_arrange
+import wordperch.ui.screens.resources.library_shelf_arrange_note
+import wordperch.ui.screens.resources.library_shelf_arrange_shelves
+import wordperch.ui.screens.resources.library_shelf_arrange_shelves_note
+import wordperch.ui.screens.resources.library_shelf_collection
+import wordperch.ui.screens.resources.library_shelf_collections_note
+import wordperch.ui.screens.resources.library_shelf_counting
+import wordperch.ui.screens.resources.library_shelf_delete
+import wordperch.ui.screens.resources.library_shelf_delete_collection
+import wordperch.ui.screens.resources.library_shelf_delete_smart
+import wordperch.ui.screens.resources.library_shelf_deleted
+import wordperch.ui.screens.resources.library_shelf_description
+import wordperch.ui.screens.resources.library_shelf_edit_rules
+import wordperch.ui.screens.resources.library_shelf_edit_title
+import wordperch.ui.screens.resources.library_shelf_empty_note
+import wordperch.ui.screens.resources.library_shelf_empty_tv
+import wordperch.ui.screens.resources.library_shelf_every_book
+import wordperch.ui.screens.resources.library_shelf_find_author
+import wordperch.ui.screens.resources.library_shelf_find_series
+import wordperch.ui.screens.resources.library_shelf_format_comics
+import wordperch.ui.screens.resources.library_shelf_format_epub
+import wordperch.ui.screens.resources.library_shelf_format_pdf
+import wordperch.ui.screens.resources.library_shelf_full
+import wordperch.ui.screens.resources.library_shelf_home_note
+import wordperch.ui.screens.resources.library_shelf_hours_least
+import wordperch.ui.screens.resources.library_shelf_hours_most
+import wordperch.ui.screens.resources.library_shelf_keep
+import wordperch.ui.screens.resources.library_shelf_limit
+import wordperch.ui.screens.resources.library_shelf_make_collection
+import wordperch.ui.screens.resources.library_shelf_make_smart
+import wordperch.ui.screens.resources.library_shelf_matching
+import wordperch.ui.screens.resources.library_shelf_name_collection
+import wordperch.ui.screens.resources.library_shelf_name_smart
+import wordperch.ui.screens.resources.library_shelf_new_collection
+import wordperch.ui.screens.resources.library_shelf_new_smart
+import wordperch.ui.screens.resources.library_shelf_no_collections
+import wordperch.ui.screens.resources.library_shelf_no_match
+import wordperch.ui.screens.resources.library_shelf_no_match_note
+import wordperch.ui.screens.resources.library_shelf_none
+import wordperch.ui.screens.resources.library_shelf_none_note
+import wordperch.ui.screens.resources.library_shelf_none_to_open
+import wordperch.ui.screens.resources.library_shelf_none_to_open_note
+import wordperch.ui.screens.resources.library_shelf_none_tv
+import wordperch.ui.screens.resources.library_shelf_not_rated
+import wordperch.ui.screens.resources.library_shelf_on_home
+import wordperch.ui.screens.resources.library_shelf_order
+import wordperch.ui.screens.resources.library_shelf_problem_description
+import wordperch.ui.screens.resources.library_shelf_problem_hours
+import wordperch.ui.screens.resources.library_shelf_problem_hours_order
+import wordperch.ui.screens.resources.library_shelf_problem_name
+import wordperch.ui.screens.resources.library_shelf_problem_name_long
+import wordperch.ui.screens.resources.library_shelf_problem_too_many
+import wordperch.ui.screens.resources.library_shelf_reading_speed
+import wordperch.ui.screens.resources.library_shelf_rule_added
+import wordperch.ui.screens.resources.library_shelf_rule_added_days
+import wordperch.ui.screens.resources.library_shelf_rule_authors
+import wordperch.ui.screens.resources.library_shelf_rule_format
+import wordperch.ui.screens.resources.library_shelf_rule_hours_between
+import wordperch.ui.screens.resources.library_shelf_rule_hours_over
+import wordperch.ui.screens.resources.library_shelf_rule_hours_under
+import wordperch.ui.screens.resources.library_shelf_rule_length
+import wordperch.ui.screens.resources.library_shelf_rule_or
+import wordperch.ui.screens.resources.library_shelf_rule_rating
+import wordperch.ui.screens.resources.library_shelf_rule_series
+import wordperch.ui.screens.resources.library_shelf_rule_state
+import wordperch.ui.screens.resources.library_shelf_rules_note
+import wordperch.ui.screens.resources.library_shelf_share
+import wordperch.ui.screens.resources.library_shelf_share_note
+import wordperch.ui.screens.resources.library_shelf_shared_by
+import wordperch.ui.screens.resources.library_shelf_shared_household
+import wordperch.ui.screens.resources.library_shelf_shared_with_you
+import wordperch.ui.screens.resources.library_shelf_smart
+import wordperch.ui.screens.resources.library_shelf_smart_meta
+import wordperch.ui.screens.resources.library_shelf_sort_manual
+import wordperch.ui.screens.resources.library_shelf_take_out
+import wordperch.ui.screens.resources.library_shelf_taken_out
+import wordperch.ui.screens.resources.library_shelf_unknown
+import wordperch.ui.screens.resources.library_show_more
+import wordperch.ui.screens.resources.library_sort_author
+import wordperch.ui.screens.resources.library_sort_title
+import wordperch.ui.screens.resources.library_up_next_failed_order
+import wordperch.ui.screens.resources.library_up_next_move_down
+import wordperch.ui.screens.resources.library_up_next_move_up
 
 /*
  * Collections and smart shelves (#135). A collection is the reader's own books in their own order, which they may share
@@ -77,11 +197,30 @@ import wordperch.ui.screens.reader.ReadingSpeed
  */
 
 /** The read states, ratings, formats and "added within" choices a smart shelf offers, as the editor names them. */
-internal val shelfStates = listOf("unread" to "Not started", "reading" to "Reading", "finished" to "Finished")
-internal val shelfRatings = listOf("loved" to "Loved it", "liked" to "Liked it", "not" to "Not for me", "unrated" to "Not rated")
-internal val shelfFormats = listOf("epub" to "EPUB", "pdf" to "PDF", "comic" to "Comics")
-internal val shelfAdded = listOf(null to "Any time", 7 to "Last week", 30 to "Last month", 90 to "Last 3 months", 365 to "Last year")
-internal val shelfSorts = listOf("added" to "Recently added", "title" to "Title", "author" to "Author")
+internal val shelfStates = listOf("unread" to Res.string.library_filter_unread, "reading" to Res.string.library_filter_reading,
+    "finished" to Res.string.library_filter_finished)
+internal val shelfRatings = listOf("loved" to Res.string.library_finished_loved, "liked" to Res.string.library_finished_liked,
+    "not" to Res.string.library_finished_not_for_me, "unrated" to Res.string.library_shelf_not_rated)
+internal val shelfFormats = listOf("epub" to Res.string.library_shelf_format_epub, "pdf" to Res.string.library_shelf_format_pdf,
+    "comic" to Res.string.library_shelf_format_comics)
+internal val shelfAdded = listOf(null to Res.string.library_shelf_added_any, 7 to Res.string.library_shelf_added_week,
+    30 to Res.string.library_shelf_added_month, 90 to Res.string.library_shelf_added_three_months, 365 to Res.string.library_shelf_added_year)
+internal val shelfSorts = listOf("added" to Res.string.library_recently_added, "title" to Res.string.library_sort_title,
+    "author" to Res.string.library_sort_author)
+
+/** A list of choices with their names in the interface's language. */
+@Composable
+private fun <T> List<Pair<T, StringResource>>.named(): List<Pair<T, String>> = map { it.first to stringResource(it.second) }
+
+/**
+ * Text a suspend function words, such as one that counts with plural(), shown once it's ready. It's ready within a
+ * frame: every string is already loaded.
+ */
+@Composable
+private fun worded(vararg keys: Any?, words: suspend () -> String): String {
+    val locale = LocalUiLocale.current
+    return produceState("", locale, *keys) { value = words() }.value
+}
 
 /** Hours as the editor writes them: 2, 1.5. */
 internal fun hoursText(hours: Double?): String = when {
@@ -130,12 +269,12 @@ internal data class ShelfDraft(
 
     /** What stops it being saved, in the reader's words; null when it can be. */
     fun problem(): String? = when {
-        name.isBlank() -> "Give it a name."
-        name.trim().length > 80 -> "Use a name of 80 characters or fewer."
-        description.length > 500 -> "Keep the description to 500 characters."
-        !hoursValid(minHours) || !hoursValid(maxHours) -> "Write a length in hours, such as 2 or 1.5."
-        hoursOf(minHours) != null && hoursOf(maxHours) != null && hoursOf(minHours)!! > hoursOf(maxHours)!! -> "The shortest length is longer than the longest."
-        listOf(authors, series, genres).any { it.size > ShelfRules.MAX_VALUES } -> "Choose up to ${ShelfRules.MAX_VALUES} of each."
+        name.isBlank() -> tr(Res.string.library_shelf_problem_name)
+        name.trim().length > 80 -> tr(Res.string.library_shelf_problem_name_long)
+        description.length > 500 -> tr(Res.string.library_shelf_problem_description)
+        !hoursValid(minHours) || !hoursValid(maxHours) -> tr(Res.string.library_shelf_problem_hours)
+        hoursOf(minHours) != null && hoursOf(maxHours) != null && hoursOf(minHours)!! > hoursOf(maxHours)!! -> tr(Res.string.library_shelf_problem_hours_order)
+        listOf(authors, series, genres).any { it.size > ShelfRules.MAX_VALUES } -> tr(Res.string.library_shelf_problem_too_many, ShelfRules.MAX_VALUES)
         else -> null
     }
 
@@ -152,37 +291,41 @@ internal data class ShelfDraft(
     }
 }
 
-/** A smart shelf's rules in a line, for its row and page: "Mystery · Not started · Under 4 hours". */
-internal fun rulesSummary(rules: ShelfRules, libraries: List<ShelfLibrary> = emptyList()): String {
-    fun names(values: List<String>, all: List<Pair<String, String>>) = all.filter { it.first in values }.joinToString(" or ") { it.second }
-    fun count(n: Int, one: String, many: String) = if (n == 1) "1 $one" else "$n $many"
+/**
+ * A smart shelf's rules in a line, for its row and page: "Mystery · Not started · Under 4 hours". Suspends while it
+ * picks each count's plural form.
+ */
+internal suspend fun rulesSummary(rules: ShelfRules, libraries: List<ShelfLibrary> = emptyList()): String {
+    fun either(values: List<String>) = values.reduceOrNull { a, b -> tr(Res.string.library_shelf_rule_or, a, b) }
+    fun names(values: List<String>, all: List<Pair<String, StringResource>>) = either(all.filter { it.first in values }.map { tr(it.second) })
     val hours = when {
-        rules.minHours != null && rules.maxHours != null -> "${hoursText(rules.minHours)} to ${hoursText(rules.maxHours)} hours"
-        rules.maxHours != null -> "Under ${hoursText(rules.maxHours)} hours"
-        rules.minHours != null -> "Over ${hoursText(rules.minHours)} hours"
+        rules.minHours != null && rules.maxHours != null ->
+            tr(Res.string.library_shelf_rule_hours_between, hoursText(rules.minHours), hoursText(rules.maxHours))
+        rules.maxHours != null -> tr(Res.string.library_shelf_rule_hours_under, hoursText(rules.maxHours))
+        rules.minHours != null -> tr(Res.string.library_shelf_rule_hours_over, hoursText(rules.minHours))
         else -> null
     }
     val parts = listOfNotNull(
-        rules.genres.takeIf { it.isNotEmpty() }?.joinToString(" or "),
-        rules.authors.takeIf { it.isNotEmpty() }?.let { count(it.size, "author", "authors") },
-        rules.series.takeIf { it.isNotEmpty() }?.let { count(it.size, "series", "series") },
-        names(rules.formats, shelfFormats).ifEmpty { null },
-        names(rules.states, shelfStates).ifEmpty { null },
-        names(rules.ratings, shelfRatings).ifEmpty { null },
-        shelfAdded.firstOrNull { it.first != null && it.first == rules.addedWithinDays }?.second
-            ?: rules.addedWithinDays?.let { "Added in the last $it days" },
+        either(rules.genres),
+        rules.authors.takeIf { it.isNotEmpty() }?.let { plural(Res.plurals.library_shelf_rule_authors, it.size, it.size) },
+        rules.series.takeIf { it.isNotEmpty() }?.let { plural(Res.plurals.library_shelf_rule_series, it.size, it.size) },
+        names(rules.formats, shelfFormats),
+        names(rules.states, shelfStates),
+        names(rules.ratings, shelfRatings),
+        shelfAdded.firstOrNull { it.first != null && it.first == rules.addedWithinDays }?.second?.let { tr(it) }
+            ?: rules.addedWithinDays?.let { plural(Res.plurals.library_shelf_rule_added_days, it, it) },
         hours,
-        libraries.filter { it.id in rules.libraries }.joinToString(" or ") { it.name }.ifEmpty { null },
+        either(libraries.filter { it.id in rules.libraries }.map { it.name }),
     )
-    return parts.joinToString(" · ").ifEmpty { "Every book" }
+    return parts.joinToString(" · ").ifEmpty { tr(Res.string.library_shelf_every_book) }
 }
 
-/** What a shelf's row says under its name. */
-internal fun shelfMeta(shelf: ReaderShelf, libraries: List<ShelfLibrary> = emptyList()): String = when {
-    shelf.smart -> "Smart shelf · " + rulesSummary(shelf.rules ?: ShelfRules(), libraries)
+/** What a shelf's row says under its name. Suspends while it picks each count's plural form. */
+internal suspend fun shelfMeta(shelf: ReaderShelf, libraries: List<ShelfLibrary> = emptyList()): String = when {
+    shelf.smart -> tr(Res.string.library_shelf_smart_meta, rulesSummary(shelf.rules ?: ShelfRules(), libraries))
     else -> listOfNotNull(
-        shelf.books?.let { if (it == 1) "1 book" else "$it books" },
-        shelf.owner?.let { "Shared by $it" } ?: "Shared with your household".takeIf { shelf.shared },
+        shelf.books?.let { plural(Res.plurals.library_book_count, it, it) },
+        shelf.owner?.let { tr(Res.string.library_shelf_shared_by, it) } ?: tr(Res.string.library_shelf_shared_household).takeIf { shelf.shared },
     ).joinToString(" · ")
 }
 
@@ -194,31 +337,34 @@ internal fun LazyGridScope.shelfRows(model: AppModel, shelves: ReaderShelves?, t
     }
     if (!tv) item(span = { GridItemSpan(maxLineSpan) }) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            WpButton("New collection", { model.open(Route.Shelf("shelf-new", ReaderShelf.COLLECTION, "New collection")) }, icon = WpIcons.plus, compact = true)
-            WpButton("New smart shelf", { model.open(Route.Shelf("shelf-new", ReaderShelf.SMART, "New smart shelf")) },
+            val collection = stringResource(Res.string.library_shelf_new_collection)
+            val smart = stringResource(Res.string.library_shelf_new_smart)
+            val arrange = stringResource(Res.string.library_shelf_arrange_shelves)
+            WpButton(collection, { model.open(Route.Shelf("shelf-new", ReaderShelf.COLLECTION, collection)) }, icon = WpIcons.plus, compact = true)
+            WpButton(smart, { model.open(Route.Shelf("shelf-new", ReaderShelf.SMART, smart)) },
                 kind = ButtonKind.SECONDARY, icon = WpIcons.sparkles, compact = true)
             // Their order is Library's and Home's.
-            if (shelves.mine.size > 1) WpButton("Arrange", { model.open(Route.Shelf("shelves-arrange", "", "Arrange shelves")) },
+            if (shelves.mine.size > 1) WpButton(stringResource(Res.string.library_shelf_arrange), { model.open(Route.Shelf("shelves-arrange", "", arrange)) },
                 kind = ButtonKind.DIMMED, icon = WpIcons.gripVertical, compact = true)
         }
     }
     if (shelves.mine.isEmpty() && shelves.shared.isEmpty()) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            WpStateBlock(WpIcons.libraryBig, "No shelves yet",
-                if (tv) "Make collections and smart shelves on your phone, tablet or browser. They show here too."
-                else "A collection holds the books you choose, in your order. A smart shelf fills itself from rules, such as unread mysteries under four hours.")
+            WpStateBlock(WpIcons.libraryBig, stringResource(Res.string.library_shelf_none),
+                if (tv) stringResource(Res.string.library_shelf_none_tv)
+                else stringResource(Res.string.library_shelf_none_note))
         }
         return
     }
     items(shelves.mine, key = { "shelf-${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { s ->
-        WpListRow(s.name, shelfMeta(s, shelves.libraries), { model.open(Route.Shelf("shelf", s.id, s.name)) }, Modifier.fillMaxWidth())
+        WpListRow(s.name, worded(s, shelves.libraries) { shelfMeta(s, shelves.libraries) }, { model.open(Route.Shelf("shelf", s.id, s.name)) }, Modifier.fillMaxWidth())
     }
     if (shelves.shared.isNotEmpty()) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            WpText("Shared with you", if (tv) 26f else 15f, wp.colors.text2, Modifier.padding(top = if (tv) 24.dp else 14.dp), weight = FontWeight.SemiBold)
+            WpText(stringResource(Res.string.library_shelf_shared_with_you), if (tv) 26f else 15f, wp.colors.text2, Modifier.padding(top = if (tv) 24.dp else 14.dp), weight = FontWeight.SemiBold)
         }
         items(shelves.shared, key = { "shared-${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { s ->
-            WpListRow(s.name, shelfMeta(s, shelves.libraries), { model.open(Route.Shelf("shelf", s.id, s.name)) }, Modifier.fillMaxWidth())
+            WpListRow(s.name, worded(s, shelves.libraries) { shelfMeta(s, shelves.libraries) }, { model.open(Route.Shelf("shelf", s.id, s.name)) }, Modifier.fillMaxWidth())
         }
     }
 }
@@ -259,29 +405,31 @@ internal fun ReaderShelfPage(model: AppModel, route: Route.Shelf) {
     val pageState = state
     val shelf = info
     ShelfGrid(g, header = {
-        WpLargeTitle(shelf?.name ?: route.name, back = "Library", onBack = { model.back() })
+        WpLargeTitle(shelf?.name ?: route.name, back = stringResource(Res.string.library_library), onBack = { model.back() })
         shelf?.let { s ->
+            val rules = worded(s.rules) { rulesSummary(s.rules ?: ShelfRules()) }
             val line = listOfNotNull(
-                total?.let { if (it == 1) "1 book" else "$it books" },
-                if (s.smart) rulesSummary(s.rules ?: ShelfRules()) else s.owner?.let { "Shared by $it" } ?: "Shared with your household".takeIf { s.shared },
+                total?.let { pluralStringResource(Res.plurals.library_book_count, it, number(it)) },
+                if (s.smart) rules else s.owner?.let { stringResource(Res.string.library_shelf_shared_by, it) }
+                    ?: stringResource(Res.string.library_shelf_shared_household).takeIf { s.shared },
             ).joinToString(" · ")
             WpText(line, if (tv) 22f else 14f, wp.colors.text3, Modifier.padding(top = 6.dp))
             s.description?.let { WpText(it, if (tv) 22f else 15f, wp.colors.text2, Modifier.padding(top = 4.dp).widthIn(max = 760.dp)) }
             if (s.mine && !tv) Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                WpButton("Edit", { model.open(Route.Shelf("shelf-edit", s.id, s.name)) }, kind = ButtonKind.SECONDARY, icon = WpIcons.penLine, compact = true)
-                if (!s.smart && (s.books ?: 0) > 1) WpButton("Arrange", { model.open(Route.Shelf("shelf-arrange", s.id, s.name)) },
+                WpButton(stringResource(Res.string.library_home_edit), { model.open(Route.Shelf("shelf-edit", s.id, s.name)) }, kind = ButtonKind.SECONDARY, icon = WpIcons.penLine, compact = true)
+                if (!s.smart && (s.books ?: 0) > 1) WpButton(stringResource(Res.string.library_shelf_arrange), { model.open(Route.Shelf("shelf-arrange", s.id, s.name)) },
                     kind = ButtonKind.SECONDARY, icon = WpIcons.gripVertical, compact = true)
-                WpButton("Delete", { confirmDelete = true }, kind = ButtonKind.DIMMED, icon = WpIcons.trash2, compact = true)
+                WpButton(stringResource(Res.string.library_shelf_delete), { confirmDelete = true }, kind = ButtonKind.DIMMED, icon = WpIcons.trash2, compact = true)
             }
             if (confirmDelete) Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                WpText(if (s.smart) "Delete this smart shelf? Its books stay in your library." else "Delete this collection? Its books stay in your library.",
+                WpText(if (s.smart) stringResource(Res.string.library_shelf_delete_smart) else stringResource(Res.string.library_shelf_delete_collection),
                     15f, wp.colors.text1)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton("Keep it", { confirmDelete = false }, kind = ButtonKind.SECONDARY, compact = true)
-                    WpButton("Delete", {
+                    WpButton(stringResource(Res.string.library_shelf_keep), { confirmDelete = false }, kind = ButtonKind.SECONDARY, compact = true)
+                    WpButton(stringResource(Res.string.library_shelf_delete), {
                         scope.launch {
                             runCatching { client.removeShelf(s.id) }
-                                .onSuccess { model.notice = "Deleted ${s.name}."; model.back() }
+                                .onSuccess { model.notice = tr(Res.string.library_shelf_deleted, s.name); model.back() }
                                 .onFailure { model.notice = failure(it).message }
                         }
                     }, compact = true)
@@ -294,17 +442,18 @@ internal fun ReaderShelfPage(model: AppModel, route: Route.Shelf) {
             is Load.Failed -> item(span = { GridItemSpan(maxLineSpan) }) { Failed(model, s, { attempt++ }) }
             is Load.Ready -> if (books.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                 when {
-                    shelf?.smart == true -> WpStateBlock(WpIcons.sparkles, "Nothing matches yet", "Books that match these rules show here as your library and reading change.",
-                        primary = if (shelf.mine && !tv) StateAction("Edit rules", { model.open(Route.Shelf("shelf-edit", shelf.id, shelf.name)) }, WpIcons.penLine) else null)
-                    shelf?.mine == false -> WpStateBlock(WpIcons.libraryBig, "Nothing here you can open", "This collection holds books from libraries you can't see.")
-                    else -> WpStateBlock(WpIcons.libraryBig, "No books yet", if (tv) "Add books on your phone, tablet or browser." else "Choose Add to collection from a book's menu.")
+                    shelf?.smart == true -> WpStateBlock(WpIcons.sparkles, stringResource(Res.string.library_shelf_no_match), stringResource(Res.string.library_shelf_no_match_note),
+                        primary = if (shelf.mine && !tv) StateAction(stringResource(Res.string.library_shelf_edit_rules), { model.open(Route.Shelf("shelf-edit", shelf.id, shelf.name)) }, WpIcons.penLine) else null)
+                    shelf?.mine == false -> WpStateBlock(WpIcons.libraryBig, stringResource(Res.string.library_shelf_none_to_open), stringResource(Res.string.library_shelf_none_to_open_note))
+                    else -> WpStateBlock(WpIcons.libraryBig, stringResource(Res.string.library_no_books),
+                        if (tv) stringResource(Res.string.library_shelf_empty_tv) else stringResource(Res.string.library_shelf_empty_note))
                 }
             }
         }
         items(books, key = { it.id }) { b -> LibraryTile(model, b, g) {} }
         if (cursor != null) item(span = { GridItemSpan(maxLineSpan) }) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                WpButton("Show more", { scope.launch { runCatching { load(cursor) }.onFailure { model.notice = "Couldn’t load more books. Try again." } } },
+                WpButton(stringResource(Res.string.library_show_more), { scope.launch { runCatching { load(cursor) }.onFailure { model.notice = tr(Res.string.library_load_more_failed) } } },
                     kind = ButtonKind.SECONDARY)
             }
         }
@@ -367,8 +516,9 @@ internal fun ShelfEditorPage(model: AppModel, route: Route.Shelf) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = margin, end = margin, top = pageTop(), bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            WpLargeTitle(if (editing) "Edit ${route.name}" else route.name, back = if (editing) route.name else "Library", onBack = { model.back() })
-            wordperch.ui.kit.DraftPrompt(guard, "Discard your changes?", "Keep editing") { model.back() }
+            WpLargeTitle(if (editing) stringResource(Res.string.library_shelf_edit_title, route.name) else route.name,
+                back = if (editing) route.name else stringResource(Res.string.library_library), onBack = { model.back() })
+            wordperch.ui.kit.DraftPrompt(guard, stringResource(Res.string.common_discard_changes), stringResource(Res.string.common_keep_editing)) { model.back() }
         }
         when {
             loadFailed != null -> item { Failed(model, loadFailed!!, { attempt++ }) }
@@ -376,52 +526,54 @@ internal fun ShelfEditorPage(model: AppModel, route: Route.Shelf) {
             else -> {
                 item {
                     Column(Modifier.widthIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        WpField(name, if (d.smart) "Name, such as Short mysteries" else "Name, such as Summer reading", Modifier.fillMaxWidth(), icon = null)
-                        WpField(about, "Description (optional)", Modifier.fillMaxWidth(), icon = null, lines = 3)
+                        WpField(name, if (d.smart) stringResource(Res.string.library_shelf_name_smart) else stringResource(Res.string.library_shelf_name_collection),
+                            Modifier.fillMaxWidth(), icon = null)
+                        WpField(about, stringResource(Res.string.library_shelf_description), Modifier.fillMaxWidth(), icon = null, lines = 3)
                     }
                 }
                 if (d.smart) {
-                    item { RuleChips("Read state", shelfStates, d.states) { draft = d.copy(states = d.states.toggle(it)) } }
-                    item { RuleChips("Your rating", shelfRatings, d.ratings) { draft = d.copy(ratings = d.ratings.toggle(it)) } }
-                    item { RuleChips("Format", shelfFormats, d.formats) { draft = d.copy(formats = d.formats.toggle(it)) } }
+                    item { RuleChips(stringResource(Res.string.library_shelf_rule_state), shelfStates.named(), d.states) { draft = d.copy(states = d.states.toggle(it)) } }
+                    item { RuleChips(stringResource(Res.string.library_shelf_rule_rating), shelfRatings.named(), d.ratings) { draft = d.copy(ratings = d.ratings.toggle(it)) } }
+                    item { RuleChips(stringResource(Res.string.library_shelf_rule_format), shelfFormats.named(), d.formats) { draft = d.copy(formats = d.formats.toggle(it)) } }
                     item {
-                        RuleSection("Added to your library") {
-                            for ((days, label) in shelfAdded) WpChip(label, d.addedWithinDays == days, { draft = d.copy(addedWithinDays = days) })
+                        RuleSection(stringResource(Res.string.library_shelf_rule_added)) {
+                            for ((days, label) in shelfAdded.named()) WpChip(label, d.addedWithinDays == days, { draft = d.copy(addedWithinDays = days) })
                         }
                     }
                     item { LengthRule(d, wpm) { lo, hi -> draft = draft?.copy(minHours = lo, maxHours = hi) } }
                     item { GenreRule(d) { draft = it } }
-                    item { PickRule("Authors", "Find an author", authors, d.authors, d.names) { ids, names -> draft = d.copy(authors = ids, names = d.names + names) } }
-                    item { PickRule("Series", "Find a series", series, d.series, d.names) { ids, names -> draft = d.copy(series = ids, names = d.names + names) } }
+                    item { PickRule(stringResource(Res.string.library_authors), stringResource(Res.string.library_shelf_find_author), authors, d.authors, d.names) { ids, names -> draft = d.copy(authors = ids, names = d.names + names) } }
+                    item { PickRule(stringResource(Res.string.library_series), stringResource(Res.string.library_shelf_find_series), series, d.series, d.names) { ids, names -> draft = d.copy(series = ids, names = d.names + names) } }
                     shelves?.libraries?.takeIf { it.size > 1 }?.let { libs ->
-                        item { RuleChips("Library", libs.map { it.id to it.name }, d.libraries) { draft = d.copy(libraries = d.libraries.toggle(it)) } }
+                        item { RuleChips(stringResource(Res.string.library_library), libs.map { it.id to it.name }, d.libraries) { draft = d.copy(libraries = d.libraries.toggle(it)) } }
                     }
                     item {
                         val n = count
-                        WpText(when { n == null -> "Counting the books that match…"; n == 1 -> "1 book matches now."; else -> "$n books match now." },
+                        WpText(if (n == null) stringResource(Res.string.library_shelf_counting) else pluralStringResource(Res.plurals.library_shelf_matching, n, number(n)),
                             16f, c.text1, weight = FontWeight.SemiBold)
-                        WpText("Every rule must match. Within a rule, any choice matches. The shelf updates itself as your library and reading change.",
+                        WpText(stringResource(Res.string.library_shelf_rules_note),
                             13f, c.text3, Modifier.padding(top = 4.dp).widthIn(max = 640.dp))
                     }
                 }
                 item {
-                    RuleSection("Order") {
-                        val sorts = if (d.smart) shelfSorts else listOf("manual" to "Your order") + shelfSorts
-                        for ((id, label) in sorts) WpChip(label, d.sort == id, { draft = d.copy(sort = id) })
+                    RuleSection(stringResource(Res.string.library_shelf_order)) {
+                        val sorts = if (d.smart) shelfSorts else listOf("manual" to Res.string.library_shelf_sort_manual) + shelfSorts
+                        for ((id, label) in sorts.named()) WpChip(label, d.sort == id, { draft = d.copy(sort = id) })
                     }
                 }
                 item {
                     Column(Modifier.widthIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        WpSettingsRow("Show on Home", SettingTrailing.Switch(d.home), description = "A row of its books on your Home, after Up next.",
+                        WpSettingsRow(stringResource(Res.string.library_menu_show_home), SettingTrailing.Switch(d.home), description = stringResource(Res.string.library_shelf_home_note),
                             onClick = { draft = d.copy(home = !d.home) })
-                        if (!d.smart) WpSettingsRow("Share with your household", SettingTrailing.Switch(d.shared),
-                            description = "Others in your household can open it, but not change it. Each sees only the books they can open.",
+                        if (!d.smart) WpSettingsRow(stringResource(Res.string.library_shelf_share), SettingTrailing.Switch(d.shared),
+                            description = stringResource(Res.string.library_shelf_share_note),
                             onClick = { draft = d.copy(shared = !d.shared) })
                     }
                 }
                 item {
                     problem?.let { WpText(it, 14f, c.text2, Modifier.padding(bottom = 8.dp)) }
-                    WpButton(if (editing) "Save" else if (d.smart) "Make smart shelf" else "Make collection", {
+                    WpButton(if (editing) stringResource(Res.string.common_save) else if (d.smart) stringResource(Res.string.library_shelf_make_smart)
+                        else stringResource(Res.string.library_shelf_make_collection), {
                         val why = d.problem()
                         if (why != null) { problem = why; return@WpButton }
                         saving = true
@@ -435,7 +587,7 @@ internal fun ShelfEditorPage(model: AppModel, route: Route.Shelf) {
                                 .onFailure { e ->
                                     saving = false
                                     problem = when ((e as? wordperch.client.ApiException)?.code) {
-                                        "shelf_limit" -> "You have ${shelves?.maxShelves ?: ReaderShelves.MAX_SHELVES} shelves, the most there can be. Delete one first."
+                                        "shelf_limit" -> (shelves?.maxShelves ?: ReaderShelves.MAX_SHELVES).let { plural(Res.plurals.library_shelf_limit, it, it) }
                                         else -> failure(e).message
                                     }
                                 }
@@ -470,12 +622,12 @@ private fun LengthRule(d: ShelfDraft, wpm: Int, change: (String, String) -> Unit
         snapshotFlow { shortest.text.toString() to longest.text.toString() }.collectLatest { (lo, hi) -> change(lo, hi) }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        WpText("Length", 15f, wp.colors.text2, weight = FontWeight.SemiBold)
+        WpText(stringResource(Res.string.library_shelf_rule_length), 15f, wp.colors.text2, weight = FontWeight.SemiBold)
         Row(Modifier.widthIn(max = 640.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            WpField(shortest, "At least (hours)", Modifier.weight(1f), icon = null, keyboard = androidx.compose.ui.text.input.KeyboardType.Decimal)
-            WpField(longest, "At most (hours)", Modifier.weight(1f), icon = null, keyboard = androidx.compose.ui.text.input.KeyboardType.Decimal)
+            WpField(shortest, stringResource(Res.string.library_shelf_hours_least), Modifier.weight(1f), icon = null, keyboard = androidx.compose.ui.text.input.KeyboardType.Decimal)
+            WpField(longest, stringResource(Res.string.library_shelf_hours_most), Modifier.weight(1f), icon = null, keyboard = androidx.compose.ui.text.input.KeyboardType.Decimal)
         }
-        WpText("At your reading speed of $wpm words a minute. Change it in Settings.", 13f, wp.colors.text3)
+        WpText(pluralStringResource(Res.plurals.library_shelf_reading_speed, wpm, number(wpm)), 13f, wp.colors.text3)
     }
 }
 
@@ -489,10 +641,10 @@ private fun GenreRule(d: ShelfDraft, change: (ShelfDraft) -> Unit) {
         typed.setTextAndPlaceCursorAtEnd("")
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        WpText("Genres", 15f, wp.colors.text2, weight = FontWeight.SemiBold)
+        WpText(stringResource(Res.string.library_book_fact_genres), 15f, wp.colors.text2, weight = FontWeight.SemiBold)
         Row(Modifier.widthIn(max = 640.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            WpField(typed, "Add a genre, such as Mystery", Modifier.weight(1f), icon = null, onDone = ::add)
-            WpButton("Add", ::add, kind = ButtonKind.SECONDARY, enabled = typed.text.isNotBlank(), compact = true)
+            WpField(typed, stringResource(Res.string.library_shelf_add_genre), Modifier.weight(1f), icon = null, onDone = ::add)
+            WpButton(stringResource(Res.string.library_menu_add), ::add, kind = ButtonKind.SECONDARY, enabled = typed.text.isNotBlank(), compact = true)
         }
         if (d.genres.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (g in d.genres) WpChip("$g  ×", true, { change(d.copy(genres = d.genres - g)) })
@@ -512,7 +664,8 @@ private fun PickRule(label: String, hint: String, all: List<Pair<String, String>
         val query = typed.text.toString().trim().lowercase()
         val matches = if (query.isEmpty()) emptyList() else all.filter { it.first !in chosen && query in it.second.lowercase() }.take(8)
         if (chosen.isNotEmpty() || matches.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (id in chosen) WpChip((known[id] ?: names[id] ?: "Unknown") + "  ×", true, { change(chosen - id, emptyMap()) })
+            val unknown = stringResource(Res.string.library_shelf_unknown)
+            for (id in chosen) WpChip((known[id] ?: names[id] ?: unknown) + "  ×", true, { change(chosen - id, emptyMap()) })
             for ((id, name) in matches) WpChip(name, false, { change(chosen + id, mapOf(id to name)); typed.setTextAndPlaceCursorAtEnd("") })
         }
     }
@@ -545,7 +698,7 @@ internal fun ArrangeShelfPage(model: AppModel, route: Route.Shelf) {
         books = next
         scope.launch {
             runCatching { client.orderShelfBooks(route.id, next.map { it.id }) }
-                .onFailure { books = before; model.notice = "Couldn't change the order. ${failure(it).message}" }
+                .onFailure { books = before; model.notice = tr(Res.string.library_up_next_failed_order, failure(it).message) }
         }
     }
     val margin = wp.sizes.spaceMarginX.dp
@@ -553,8 +706,8 @@ internal fun ArrangeShelfPage(model: AppModel, route: Route.Shelf) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = margin, end = margin, top = pageTop(), bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            WpLargeTitle("Arrange", back = route.name, onBack = { model.back() })
-            WpText("The order ${route.name} shows on every device.", 14f, c.text3, Modifier.padding(top = 6.dp, bottom = 12.dp))
+            WpLargeTitle(stringResource(Res.string.library_shelf_arrange), back = route.name, onBack = { model.back() })
+            WpText(stringResource(Res.string.library_shelf_arrange_note, route.name), 14f, c.text3, Modifier.padding(top = 6.dp, bottom = 12.dp))
         }
         when {
             failed != null -> item { Failed(model, failed!!, { attempt++ }) }
@@ -569,13 +722,13 @@ internal fun ArrangeShelfPage(model: AppModel, route: Route.Shelf) {
                         WpText(b.title, 16f, c.text1, weight = FontWeight.Medium, maxLines = 1)
                         b.author?.let { WpText(it, 13f, c.text3, maxLines = 1) }
                     }
-                    WpIconButton(WpIcons.chevronDown, "Move ${b.title} up", {
+                    WpIconButton(WpIcons.chevronDown, stringResource(Res.string.library_up_next_move_up, b.title), {
                         if (i > 0) save(list.toMutableList().apply { add(i - 1, removeAt(i)) })
                     }, Modifier.graphicsLayer { rotationZ = 180f })
-                    WpIconButton(WpIcons.chevronDown, "Move ${b.title} down", {
+                    WpIconButton(WpIcons.chevronDown, stringResource(Res.string.library_up_next_move_down, b.title), {
                         if (i < list.size - 1) save(list.toMutableList().apply { add(i + 1, removeAt(i)) })
                     })
-                    WpIconButton(WpIcons.x, "Take ${b.title} out of ${route.name}", {
+                    WpIconButton(WpIcons.x, stringResource(Res.string.library_shelf_take_out, b.title, route.name), {
                         scope.launch {
                             runCatching { client.changeShelfBooks(route.id, remove = listOf(b.id)) }
                                 .onSuccess { books = list.filter { it.id != b.id } }
@@ -606,7 +759,7 @@ internal fun ArrangeShelvesPage(model: AppModel) {
         shelves = next
         scope.launch {
             runCatching { client.orderShelves(next.map { it.id }) }
-                .onFailure { shelves = before; model.notice = "Couldn't change the order. ${failure(it).message}" }
+                .onFailure { shelves = before; model.notice = tr(Res.string.library_up_next_failed_order, failure(it).message) }
         }
     }
     val margin = wp.sizes.spaceMarginX.dp
@@ -614,8 +767,8 @@ internal fun ArrangeShelvesPage(model: AppModel) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = margin, end = margin, top = pageTop(), bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            WpLargeTitle("Arrange shelves", back = "Library", onBack = { model.back() })
-            WpText("Library lists your shelves in this order, and Home shows the ones you put there in it too.", 14f, c.text3,
+            WpLargeTitle(stringResource(Res.string.library_shelf_arrange_shelves), back = stringResource(Res.string.library_library), onBack = { model.back() })
+            WpText(stringResource(Res.string.library_shelf_arrange_shelves_note), 14f, c.text3,
                 Modifier.padding(top = 6.dp, bottom = 12.dp))
         }
         when {
@@ -628,12 +781,13 @@ internal fun ArrangeShelvesPage(model: AppModel) {
                     WpText("${i + 1}", 15f, c.text3, Modifier.width(26.dp))
                     Column(Modifier.weight(1f)) {
                         WpText(s.name, 16f, c.text1, weight = FontWeight.Medium, maxLines = 1)
-                        WpText(listOfNotNull(if (s.smart) "Smart shelf" else "Collection", "On Home".takeIf { s.home }).joinToString(" · "), 13f, c.text3, maxLines = 1)
+                        WpText(listOfNotNull(stringResource(if (s.smart) Res.string.library_shelf_smart else Res.string.library_shelf_collection),
+                            stringResource(Res.string.library_shelf_on_home).takeIf { s.home }).joinToString(" · "), 13f, c.text3, maxLines = 1)
                     }
-                    WpIconButton(WpIcons.chevronDown, "Move ${s.name} up", {
+                    WpIconButton(WpIcons.chevronDown, stringResource(Res.string.library_up_next_move_up, s.name), {
                         if (i > 0) save(list.toMutableList().apply { add(i - 1, removeAt(i)) })
                     }, Modifier.graphicsLayer { rotationZ = 180f })
-                    WpIconButton(WpIcons.chevronDown, "Move ${s.name} down", {
+                    WpIconButton(WpIcons.chevronDown, stringResource(Res.string.library_up_next_move_down, s.name), {
                         if (i < list.size - 1) save(list.toMutableList().apply { add(i + 1, removeAt(i)) })
                     })
                 }
@@ -652,30 +806,30 @@ internal fun CollectionsMenu(model: AppModel, bookId: String, note: (String?) ->
     LaunchedEffect(bookId) {
         runCatching { client.shelves(book = bookId).mine.filter { !it.smart } }.onSuccess { shelves = it }.onFailure { note(failure(it).message) }
     }
-    WpText("Collections are yours, in the order you choose, on every device.", if (tv) 22f else 13f, wp.colors.text3, Modifier.fillMaxWidth())
+    WpText(stringResource(Res.string.library_shelf_collections_note), if (tv) 22f else 13f, wp.colors.text3, Modifier.fillMaxWidth())
     val all = shelves
     if (all == null) WpText("…", 16f, wp.colors.text3)
     else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         all.forEachIndexed { i, s ->
             val has = s.holds == true
-            row(if (has) WpIcons.check else WpIcons.libraryBig, s.name + if (s.shared) " (shared)" else "", i == 0) {
+            row(if (has) WpIcons.check else WpIcons.libraryBig, if (s.shared) stringResource(Res.string.library_menu_list_shared, s.name) else s.name, i == 0) {
                 scope.launch {
                     runCatching { if (has) client.changeShelfBooks(s.id, remove = listOf(bookId)) else client.changeShelfBooks(s.id, add = listOf(bookId)) }
-                        .onSuccess { changed -> shelves = all.map { if (it.id == s.id) changed.copy(holds = !has) else it }; note(if (has) "Taken out of ${s.name}." else "Added to ${s.name}.") }
-                        .onFailure { e -> note(if ((e as? wordperch.client.ApiException)?.code == "shelf_full") "${s.name} is full." else failure(e).message) }
+                        .onSuccess { changed -> shelves = all.map { if (it.id == s.id) changed.copy(holds = !has) else it }; note(if (has) tr(Res.string.library_shelf_taken_out, s.name) else tr(Res.string.library_menu_list_added, s.name)) }
+                        .onFailure { e -> note(if ((e as? wordperch.client.ApiException)?.code == "shelf_full") tr(Res.string.library_shelf_full, s.name) else failure(e).message) }
                 }
             }
         }
-        if (all.isEmpty()) WpText("You have no collections yet. Name one to start it.", 15f, wp.colors.text2)
+        if (all.isEmpty()) WpText(stringResource(Res.string.library_shelf_no_collections), 15f, wp.colors.text2)
     }
     val name = rememberTextFieldState()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        WpField(name, "New collection", Modifier.weight(1f), icon = null)
-        WpButton("Add", {
+        WpField(name, stringResource(Res.string.library_shelf_new_collection), Modifier.weight(1f), icon = null)
+        WpButton(stringResource(Res.string.library_menu_add), {
             val t = name.text.toString().trim()
             scope.launch {
                 runCatching { client.createShelf(ShelfInput(name = t)).also { client.changeShelfBooks(it.id, add = listOf(bookId)) } }
-                    .onSuccess { made -> shelves = all.orEmpty() + made.copy(books = 1, holds = true); note("Added to $t."); name.setTextAndPlaceCursorAtEnd("") }
+                    .onSuccess { made -> shelves = all.orEmpty() + made.copy(books = 1, holds = true); note(tr(Res.string.library_menu_list_added, t)); name.setTextAndPlaceCursorAtEnd("") }
                     .onFailure { note(failure(it).message) }
             }
         }, enabled = name.text.isNotBlank() && name.text.length <= 80, compact = true)

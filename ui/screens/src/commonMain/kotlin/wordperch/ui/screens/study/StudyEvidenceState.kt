@@ -4,9 +4,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import wordperch.study.StudyPage
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.study_evidence_contrast
+import wordperch.ui.screens.resources.study_evidence_highlights
+import wordperch.ui.screens.resources.study_evidence_people
+import wordperch.ui.screens.resources.study_evidence_timeline
+import wordperch.ui.screens.resources.study_evidence_together
+import org.jetbrains.compose.resources.StringResource
 
-internal enum class EvidenceKind(val label: String) {
-    Timeline("Timeline"), Contrast("Earlier"), Characters("People"), Connections("Together"), Highlights("Highlights"),
+internal enum class EvidenceKind(val label: StringResource) {
+    Timeline(Res.string.study_evidence_timeline), Contrast(Res.string.study_evidence_contrast),
+    Characters(Res.string.study_evidence_people), Connections(Res.string.study_evidence_together),
+    Highlights(Res.string.study_evidence_highlights),
 }
 
 /** One approved result only. No names, passages or reading locations go in the navigation stack. */

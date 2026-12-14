@@ -13,6 +13,10 @@ import wordperch.client.StoredCookies
 import wordperch.client.WordPerchClient
 import wordperch.ui.tokens.Device
 import kotlin.coroutines.resume
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.web_push_route
+import wordperch.ui.screens.resources.web_push_unavailable
+import wordperch.ui.screens.i18n.tr
 
 /**
  * A desktop or mobile browser, served by the WordPerch server itself (same origin as the API).
@@ -327,7 +331,7 @@ private fun storageRemove(key: String): Unit = js("{ try { localStorage.removeIt
 
 /** The browser's share sheet where there is one, else the clipboard. */
 private fun shareText(text: String): Int = js(
-    "{ try { if (navigator.share) { navigator.share({ text: text }).catch(() => {}); return 1; } if (navigator.clipboard) { navigator.clipboard.writeText(text); return 2; } } catch (e) {} return 0; }"
+    "{ try { if (navigator.share) { navigator.share({ text: text }).catch(() => {}); return 1; } if (navigator.clipboard) { navigator.clipboard.writeText(text); return 2; } } catch (e) {} return 0; }" // i18n-ignore: JavaScript
 )
 
 private fun sharePicture(base64: String, text: String): Int = js(
@@ -398,8 +402,8 @@ private fun pushUnsubscribe(done: () -> Unit): Unit = js("""{ (async () => {
 })().then(() => done(), () => done()); }""")
 
 private object WebPushChannel : PushChannel {
-    override val route = "this browser's push service"
-    override val unavailableHint = "This browser can't take pushed news here; it needs a secure (https) address."
+    override val route: String get() = tr(Res.string.web_push_route)
+    override val unavailableHint: String get() = tr(Res.string.web_push_unavailable)
     override suspend fun subscribe(config: wordperch.client.PushConfig): PushEndpoint? {
         val json = suspendCancellableCoroutine<String?> { done -> pushSubscribe(config.webPushKey) { if (done.isActive) done.resume(it) } } ?: return null
         val o = kotlinx.serialization.json.Json.parseToJsonElement(json) as? kotlinx.serialization.json.JsonObject ?: return null

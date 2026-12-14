@@ -2,6 +2,15 @@ package wordperch.ui.screens.settings
 
 import wordperch.client.ServerRelease
 import wordperch.ui.tokens.Device
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.options_update_phone
+import wordperch.ui.screens.resources.options_update_tablet
+import wordperch.ui.screens.resources.options_update_tv
+import wordperch.ui.screens.resources.options_update_web
+import wordperch.ui.screens.resources.options_version_development
+import wordperch.ui.screens.resources.options_version_newer
+import wordperch.ui.screens.resources.options_version_up_to_date
 
 /** Settings → About's quiet version line (#45): its value, and a second line when there is something to say. */
 internal data class VersionLine(val value: String, val detail: String? = null)
@@ -12,16 +21,16 @@ internal data class VersionLine(val value: String, val detail: String? = null)
  * and is never compared. [server] is null until the server answers, or when it can't.
  */
 internal fun versionLine(build: Int, label: String, server: ServerRelease?, device: Device): VersionLine = when {
-    build <= 0 -> VersionLine(label, "A development build")
+    build <= 0 -> VersionLine(label, tr(Res.string.options_version_development))
     server == null || server.build <= 0 -> VersionLine("$build", label)
-    server.build <= build -> VersionLine("$build · Up to date", label)
-    else -> VersionLine("$build", "A newer version is on your server (build ${server.build}). " + howToUpdate(device))
+    server.build <= build -> VersionLine(tr(Res.string.options_version_up_to_date, build), label)
+    else -> VersionLine("$build", tr(Res.string.options_version_newer, server.build, howToUpdate(device)))
 }
 
 /** How a reader gets the newer build on this kind of device, as the support record describes it. */
-internal fun howToUpdate(device: Device): String = when (device) {
-    Device.WEB -> "Reload this page to get it."
-    Device.TV -> "Ask your server's admin to install it on this TV."
-    Device.PHONE -> "Ask your server's admin to install it on this phone."
-    Device.TABLET -> "Ask your server's admin to install it on this tablet."
-}
+internal fun howToUpdate(device: Device): String = tr(when (device) {
+    Device.WEB -> Res.string.options_update_web
+    Device.TV -> Res.string.options_update_tv
+    Device.PHONE -> Res.string.options_update_phone
+    Device.TABLET -> Res.string.options_update_tablet
+})

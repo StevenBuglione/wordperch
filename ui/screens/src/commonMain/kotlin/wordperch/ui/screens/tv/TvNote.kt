@@ -38,6 +38,25 @@ import wordperch.ui.kit.wp
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.failure
 import wordperch.ui.screens.reader.operationUuid
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.tv_note_again
+import wordperch.ui.screens.resources.tv_note_back
+import wordperch.ui.screens.resources.tv_note_closing
+import wordperch.ui.screens.resources.tv_note_listening
+import wordperch.ui.screens.resources.tv_note_missed
+import wordperch.ui.screens.resources.tv_note_on_phone
+import wordperch.ui.screens.resources.tv_note_save
+import wordperch.ui.screens.resources.tv_note_save_failed
+import wordperch.ui.screens.resources.tv_note_saved
+import wordperch.ui.screens.resources.tv_note_send_failed
+import wordperch.ui.screens.resources.tv_note_sending
+import wordperch.ui.screens.resources.tv_note_sent
+import wordperch.ui.screens.resources.tv_note_title
+import wordperch.ui.screens.resources.tv_note_title_chapter
+import wordperch.ui.screens.resources.tv_note_typed
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.i18n.number
 
 /*
  * A spoken note on TV (F-13): the TV listens, shows what it heard under the passage it is pinned to, and offers
@@ -93,8 +112,8 @@ internal fun TvSpokenNote(
         state = "saving"; problem = null
         scope.launch {
             runCatching { client.addNote(bookId, input(words), display = true) }
-                .onSuccess { onDone("Saved to your notebook, at this passage.") }
-                .onFailure { closing = false; state = "failed"; problem = "Couldn't save it. ${failure(it).message} Select Save note to try again: it's kept once however often you try." }
+                .onSuccess { onDone(tr(Res.string.tv_note_saved)) }
+                .onFailure { closing = false; state = "failed"; problem = tr(Res.string.tv_note_save_failed, failure(it).message) }
         }
     }
     fun finishOnPhone() {
@@ -102,40 +121,40 @@ internal fun TvSpokenNote(
         state = "saving"; problem = null
         scope.launch {
             runCatching { client.addNoteDraft(bookId, input(words)) }
-                .onSuccess { onDone("Sent to your phone. Finish it from the Inbox there.") }
-                .onFailure { closing = false; state = before; problem = "Couldn't send it. ${failure(it).message}" }
+                .onSuccess { onDone(tr(Res.string.tv_note_sent)) }
+                .onFailure { closing = false; state = before; problem = tr(Res.string.tv_note_send_failed, failure(it).message) }
         }
     }
 
     Column(modifier.padding(start = wp.sizes.spaceMarginX.dp, bottom = 60.dp).width(1040.dp)
         .clip(RoundedCornerShape(wp.sizes.radiusSheet.dp)).background(c.raised).padding(36.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp)) {
-        WpText(passage.chapter?.let { "Note on this passage, Chapter $it" } ?: "Note on this passage", wp.sizes.typeSmallSize, c.text3, maxLines = 1)
+        WpText(passage.chapter?.let { stringResource(Res.string.tv_note_title_chapter, number(it)) } ?: stringResource(Res.string.tv_note_title), wp.sizes.typeSmallSize, c.text3, maxLines = 1)
         WpText(quote, 26f, c.text2, book = true, maxLines = 3, lineHeight = 38f / 26f)
         when (state) {
             "listening" -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 wordperch.ui.kit.WpIconView(WpIcons.mic, 30f, c.text1)
-                WpText("Listening. Say your note.", 32f, c.text1, weight = FontWeight.Medium)
+                WpText(stringResource(Res.string.tv_note_listening), 32f, c.text1, weight = FontWeight.Medium)
             }
-            "missed" -> WpText("Nothing was heard. Say it again, or start it here and finish it on your phone.", 30f, c.text1, lineHeight = 42f / 30f)
-            "typed" -> WpText("This TV can't take dictation. Start the note here, and finish it on your phone.", 30f, c.text1, lineHeight = 42f / 30f)
+            "missed" -> WpText(stringResource(Res.string.tv_note_missed), 30f, c.text1, lineHeight = 42f / 30f)
+            "typed" -> WpText(stringResource(Res.string.tv_note_typed), 30f, c.text1, lineHeight = 42f / 30f)
             else -> if (words.isNotBlank()) WpText(words, 32f, c.text1, maxLines = 5, lineHeight = 44f / 32f)
         }
         problem?.let { WpText(it, 24f, c.text2, lineHeight = 34f / 24f) }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             val busy = state == "saving" || state == "listening"
             val canSave = words.isNotBlank() && (state == "heard" || state == "failed")
-            if (canSave) WpButton("Save note", ::save, Modifier.focusRequester(first), icon = WpIcons.check)
-            if (canListen) WpButton("Say it again", { attempt++ }, if (canSave) Modifier else Modifier.focusRequester(first),
+            if (canSave) WpButton(stringResource(Res.string.tv_note_save), ::save, Modifier.focusRequester(first), icon = WpIcons.check)
+            if (canListen) WpButton(stringResource(Res.string.tv_note_again), { attempt++ }, if (canSave) Modifier else Modifier.focusRequester(first),
                 kind = ButtonKind.SECONDARY, icon = WpIcons.rotateCcw, enabled = !busy)
-            WpButton("Finish on my phone", ::finishOnPhone, if (canSave || canListen) Modifier else Modifier.focusRequester(first),
+            WpButton(stringResource(Res.string.tv_note_on_phone), ::finishOnPhone, if (canSave || canListen) Modifier else Modifier.focusRequester(first),
                 kind = ButtonKind.SECONDARY, icon = WpIcons.smartphone, enabled = !busy)
         }
-        WpText(when {
-            closing -> "Closes once your server has it."
-            state == "saving" -> "Sending to your server."
-            else -> "Back closes without saving."
-        }, wp.sizes.typeFootnoteSize, c.text4, Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        WpText(stringResource(when {
+            closing -> Res.string.tv_note_closing
+            state == "saving" -> Res.string.tv_note_sending
+            else -> Res.string.tv_note_back
+        }), wp.sizes.typeFootnoteSize, c.text4, Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             .focusRequester(sending).focusable(enabled = state == "saving"), maxLines = 1)
     }
 }

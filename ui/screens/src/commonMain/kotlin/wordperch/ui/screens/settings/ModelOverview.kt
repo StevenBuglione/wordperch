@@ -27,6 +27,17 @@ import androidx.compose.ui.unit.dp
 import wordperch.study.IntelligenceState
 import wordperch.study.providers.supportsDefault
 import wordperch.ui.kit.*
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.options_default_auto_local
+import wordperch.ui.screens.resources.options_default_model
+import wordperch.ui.screens.resources.options_default_no_model
+import wordperch.ui.screens.resources.options_default_source_detail
+import wordperch.ui.screens.resources.options_default_sources_available
+import wordperch.ui.screens.resources.options_model_unavailable
+import wordperch.ui.screens.resources.options_processing_local
+import wordperch.ui.screens.resources.options_sources_only
 
 /** Reflect the pinned default, even when another installed model happens to be online. */
 internal data class DefaultModel(val name: String, val detail: String, val ready: Boolean)
@@ -37,10 +48,11 @@ internal fun IntelligenceState.defaultSummary(): DefaultModel {
     val id = if (automatic) automaticModelId ?: models.firstOrNull()?.id else selection
     val available = models.singleOrNull { it.id == id && it.supportsDefault() }
     return when {
-        selection == "source" -> DefaultModel("Sources only", "Read directly from the book", false)
-        available != null -> DefaultModel(available.label, if (automatic) "Automatic · On this server" else "On this server", true)
-        automatic && models.isEmpty() -> DefaultModel("Sources only", "No model connected", false)
-        else -> DefaultModel("Model unavailable", "Sources are still available", false)
+        selection == "source" -> DefaultModel(tr(Res.string.options_sources_only), tr(Res.string.options_default_source_detail), false)
+        available != null -> DefaultModel(available.label,
+            tr(if (automatic) Res.string.options_default_auto_local else Res.string.options_processing_local), true)
+        automatic && models.isEmpty() -> DefaultModel(tr(Res.string.options_sources_only), tr(Res.string.options_default_no_model), false)
+        else -> DefaultModel(tr(Res.string.options_model_unavailable), tr(Res.string.options_default_sources_available), false)
     }
 }
 
@@ -82,7 +94,7 @@ internal fun ModelOverview(summary: DefaultModel, onChange: (() -> Unit)?) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (tv) 9.dp else 5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     WpIconView(if (summary.ready) WpIcons.sparkles else WpIcons.bookOpen, if (tv) 26f else 16f, tint)
-                    WpText("Default model", if (tv) 23f else 14f, c.text2, weight = FontWeight.Medium)
+                    WpText(stringResource(Res.string.options_default_model), if (tv) 23f else 14f, c.text2, weight = FontWeight.Medium)
                 }
                 WpText(summary.name, if (tv) 40f else 26f, c.text1, weight = FontWeight.SemiBold, maxLines = 2)
                 WpText(summary.detail, if (tv) 24f else 15f, c.text2, lineHeight = 1.32f)

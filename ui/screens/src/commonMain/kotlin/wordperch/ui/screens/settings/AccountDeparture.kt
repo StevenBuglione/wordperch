@@ -16,19 +16,38 @@ import kotlinx.coroutines.withTimeoutOrNull
 import wordperch.study.providers.*
 import wordperch.ui.kit.*
 import wordperch.ui.screens.AppModel
+import wordperch.ui.screens.i18n.stringResource
+import org.jetbrains.compose.resources.StringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.common_cancel
+import wordperch.ui.screens.resources.options_account_unchecked
+import wordperch.ui.screens.resources.options_chatgpt_account
+import wordperch.ui.screens.resources.options_departure_back
+import wordperch.ui.screens.resources.options_departure_change_server_action
+import wordperch.ui.screens.resources.options_departure_change_server_explanation
+import wordperch.ui.screens.resources.options_departure_change_server_title
+import wordperch.ui.screens.resources.options_departure_checking
+import wordperch.ui.screens.resources.options_departure_delete_action
+import wordperch.ui.screens.resources.options_departure_delete_explanation
+import wordperch.ui.screens.resources.options_departure_delete_title
+import wordperch.ui.screens.resources.options_departure_none
+import wordperch.ui.screens.resources.options_departure_sign_out_action
+import wordperch.ui.screens.resources.options_departure_sign_out_explanation
+import wordperch.ui.screens.resources.options_departure_sign_out_title
 
-internal enum class Departure(val title: String, val action: String, val explanation: String) {
-    SIGN_OUT("Before you sign out", "Sign out of WordPerch",
-        "Signing out of WordPerch leaves your AI accounts unchanged. You can disconnect them here."),
-    CHANGE_SERVER("Before you switch servers", "Continue",
-        "Your AI connections stay on this device. You may need to return to this server to manage them."),
-    DELETE_PROFILE("Before you delete your profile", "Review deletion",
-        "Deleting your profile won’t revoke AI access. Disconnect these accounts now or you may lose access to their controls."),
+internal enum class Departure(val title: StringResource, val action: StringResource, val explanation: StringResource) {
+    SIGN_OUT(Res.string.options_departure_sign_out_title, Res.string.options_departure_sign_out_action,
+        Res.string.options_departure_sign_out_explanation),
+    CHANGE_SERVER(Res.string.options_departure_change_server_title, Res.string.options_departure_change_server_action,
+        Res.string.options_departure_change_server_explanation),
+    DELETE_PROFILE(Res.string.options_departure_delete_title, Res.string.options_departure_delete_action,
+        Res.string.options_departure_delete_explanation),
 }
 
 internal data class AccountReview(val provider: Provider, val summary: AccountSummary) {
     val slot get() = summary.slot
-    val title get() = if (provider == Provider.CHATGPT) "ChatGPT · Account ${slot + 1}" else provider.title
+    val title get() = if (provider == Provider.CHATGPT) tr(Res.string.options_chatgpt_account, slot + 1) else provider.title
 }
 
 /** Read local status only. Bound the whole scan, even when the personal runtime has gone away.
@@ -39,7 +58,7 @@ internal suspend fun PersonalAccounts.reviewBeforeLeaving(): List<AccountReview>
         .flatMap { provider -> provider.accountSlots.map { provider to it } }
     val results = mutableListOf<AccountReview>()
     var checked = 0
-    val unknown = AccountSummary("Couldn’t check this device", needsReview = true)
+    val unknown = AccountSummary(tr(Res.string.options_account_unchecked), needsReview = true)
     withTimeoutOrNull(3_000L) {
         for ((provider, slot) in slots) {
             val reply = localStatus(provider, slot)
@@ -81,7 +100,7 @@ internal fun DepartureSheet(model: AppModel, review: DepartureReview, sheet: Mod
     val c = wp.colors
     // An account opened from the list is a page of this sheet: Back returns to the list.
     BackLayer(active = selected != null) { review.back() }
-    WpSheet(selected?.title ?: departure.title, sheet) {
+    WpSheet(selected?.title ?: stringResource(departure.title), sheet) {
         key(selected) {
             Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -90,10 +109,10 @@ internal fun DepartureSheet(model: AppModel, review: DepartureReview, sheet: Mod
                         AccountControls(model, selected.provider, review.accounts, welcome = {},
                             initialSlot = selected.slot, reviewOnly = true)
                     }
-                    items == null -> WpText("Checking accounts on this device…", 15f, c.text2,
+                    items == null -> WpText(stringResource(Res.string.options_departure_checking), 15f, c.text2,
                         Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     else -> {
-                        WpText(if (items.isEmpty()) "No remaining connections or reminders on this device." else departure.explanation,
+                        WpText(stringResource(if (items.isEmpty()) Res.string.options_departure_none else departure.explanation),
                             15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.4f)
                         if (items.isNotEmpty()) {
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.fill2)) {
@@ -110,18 +129,18 @@ internal fun DepartureSheet(model: AppModel, review: DepartureReview, sheet: Mod
         }
         // Keep the way out visible even on a short landscape phone with multiple accounts.
         when {
-            selected != null -> WpButton("Back to accounts", review::back, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
-            items == null -> WpButton("Cancel", close, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
+            selected != null -> WpButton(stringResource(Res.string.options_departure_back), review::back, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
+            items == null -> WpButton(stringResource(Res.string.common_cancel), close, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
             else -> BoxWithConstraints(Modifier.fillMaxWidth()) {
                 if (maxWidth >= 480.dp) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        WpButton("Cancel", close, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
-                        WpButton(departure.action, review::proceed, Modifier.weight(1.6f))
+                        WpButton(stringResource(Res.string.common_cancel), close, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
+                        WpButton(stringResource(departure.action), review::proceed, Modifier.weight(1.6f))
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        WpButton(departure.action, review::proceed, Modifier.fillMaxWidth())
-                        WpButton("Cancel", close, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
+                        WpButton(stringResource(departure.action), review::proceed, Modifier.fillMaxWidth())
+                        WpButton(stringResource(Res.string.common_cancel), close, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
                     }
                 }
             }

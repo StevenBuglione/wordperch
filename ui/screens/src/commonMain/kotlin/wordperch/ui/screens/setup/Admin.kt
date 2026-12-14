@@ -169,7 +169,6 @@ import wordperch.ui.kit.WpIconView
 import wordperch.ui.kit.WpIcons
 import wordperch.ui.kit.WpSwitch
 import wordperch.ui.kit.WpText
-import wordperch.ui.kit.grouped
 import wordperch.ui.kit.rememberInteraction
 import wordperch.ui.kit.wp
 import wordperch.ui.kit.wpTap
@@ -198,6 +197,636 @@ import wordperch.client.orderLibraries
 import wordperch.client.removeLibrary
 import wordperch.client.setReaderAccounts
 import wordperch.ui.kit.WpIconButton
+import org.jetbrains.compose.resources.StringResource
+import wordperch.ui.screens.i18n.pluralStringResource
+import wordperch.ui.screens.i18n.stringArrayResource
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.LocalUiLocale
+import wordperch.ui.screens.i18n.dayMonth
+import wordperch.ui.screens.i18n.decimal
+import wordperch.ui.screens.i18n.number
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.admin_add_a_library
+import wordperch.ui.screens.resources.admin_add_group
+import wordperch.ui.screens.resources.admin_add_library
+import wordperch.ui.screens.resources.admin_add_library_none
+import wordperch.ui.screens.resources.admin_admin_groups
+import wordperch.ui.screens.resources.admin_admin_groups_help
+import wordperch.ui.screens.resources.admin_all_libraries
+import wordperch.ui.screens.resources.admin_api_keys_subtitle
+import wordperch.ui.screens.resources.admin_back_up_now
+import wordperch.ui.screens.resources.admin_backchannel_logout
+import wordperch.ui.screens.resources.admin_backup_queued
+import wordperch.ui.screens.resources.admin_backup_queued_note
+import wordperch.ui.screens.resources.admin_claude_confirm
+import wordperch.ui.screens.resources.admin_claude_not_offered
+import wordperch.ui.screens.resources.admin_claude_question_code
+import wordperch.ui.screens.resources.admin_claude_question_plan
+import wordperch.ui.screens.resources.admin_claude_question_terms
+import wordperch.ui.screens.resources.admin_claude_question_trust
+import wordperch.ui.screens.resources.admin_claude_question_use
+import wordperch.ui.screens.resources.admin_claude_readers
+import wordperch.ui.screens.resources.admin_claude_readers_off
+import wordperch.ui.screens.resources.admin_claude_readers_on
+import wordperch.ui.screens.resources.admin_claude_readers_switch
+import wordperch.ui.screens.resources.admin_client_id
+import wordperch.ui.screens.resources.admin_client_secret
+import wordperch.ui.screens.resources.admin_client_secret_kept
+import wordperch.ui.screens.resources.admin_client_secret_public
+import wordperch.ui.screens.resources.admin_codex_needs_reader
+import wordperch.ui.screens.resources.admin_codex_not_offered
+import wordperch.ui.screens.resources.admin_codex_off
+import wordperch.ui.screens.resources.admin_codex_on
+import wordperch.ui.screens.resources.admin_codex_on_you
+import wordperch.ui.screens.resources.admin_codex_operator
+import wordperch.ui.screens.resources.admin_codex_switch
+import wordperch.ui.screens.resources.admin_codex_term_explain
+import wordperch.ui.screens.resources.admin_codex_term_only_you
+import wordperch.ui.screens.resources.admin_codex_term_plan
+import wordperch.ui.screens.resources.admin_codex_term_vault
+import wordperch.ui.screens.resources.admin_column_download
+import wordperch.ui.screens.resources.admin_column_group
+import wordperch.ui.screens.resources.admin_column_metadata
+import wordperch.ui.screens.resources.admin_column_recent_runs
+import wordperch.ui.screens.resources.admin_column_refused
+import wordperch.ui.screens.resources.admin_column_result
+import wordperch.ui.screens.resources.admin_column_upload
+import wordperch.ui.screens.resources.admin_column_why
+import wordperch.ui.screens.resources.admin_copy_key
+import wordperch.ui.screens.resources.admin_disable
+import wordperch.ui.screens.resources.admin_email_in_use
+import wordperch.ui.screens.resources.admin_enable
+import wordperch.ui.screens.resources.admin_find_free_models
+import wordperch.ui.screens.resources.admin_free_model
+import wordperch.ui.screens.resources.admin_free_model_help
+import wordperch.ui.screens.resources.admin_free_model_placeholder
+import wordperch.ui.screens.resources.admin_free_trade_off
+import wordperch.ui.screens.resources.admin_group_download
+import wordperch.ui.screens.resources.admin_group_intelligence
+import wordperch.ui.screens.resources.admin_group_libraries
+import wordperch.ui.screens.resources.admin_group_metadata
+import wordperch.ui.screens.resources.admin_group_name_placeholder
+import wordperch.ui.screens.resources.admin_group_upload
+import wordperch.ui.screens.resources.admin_groups_saved
+import wordperch.ui.screens.resources.admin_harness_image
+import wordperch.ui.screens.resources.admin_identity_provider
+import wordperch.ui.screens.resources.admin_image_recipe
+import wordperch.ui.screens.resources.admin_image_unverified
+import wordperch.ui.screens.resources.admin_invalid_email
+import wordperch.ui.screens.resources.admin_invalid_group_permissions
+import wordperch.ui.screens.resources.admin_issuer
+import wordperch.ui.screens.resources.admin_issuer_url
+import wordperch.ui.screens.resources.admin_job_for
+import wordperch.ui.screens.resources.admin_job_percent_done
+import wordperch.ui.screens.resources.admin_job_queued_at
+import wordperch.ui.screens.resources.admin_job_state_at
+import wordperch.ui.screens.resources.admin_jobs_attention
+import wordperch.ui.screens.resources.admin_jobs_finished
+import wordperch.ui.screens.resources.admin_jobs_open
+import wordperch.ui.screens.resources.admin_jobs_open_empty
+import wordperch.ui.screens.resources.admin_jobs_subtitle
+import wordperch.ui.screens.resources.admin_kavita_passwords
+import wordperch.ui.screens.resources.admin_kept_for_rollback
+import wordperch.ui.screens.resources.admin_rollback_nothing
+import wordperch.ui.screens.resources.admin_key_1_year
+import wordperch.ui.screens.resources.admin_key_30_days
+import wordperch.ui.screens.resources.admin_key_90_days
+import wordperch.ui.screens.resources.admin_key_default_name
+import wordperch.ui.screens.resources.admin_key_for
+import wordperch.ui.screens.resources.admin_key_name_placeholder
+import wordperch.ui.screens.resources.admin_key_no_expiry
+import wordperch.ui.screens.resources.admin_key_revoked_note
+import wordperch.ui.screens.resources.admin_key_shown_once
+import wordperch.ui.screens.resources.admin_keys_empty
+import wordperch.ui.screens.resources.admin_keys_ended
+import wordperch.ui.screens.resources.admin_libraries_change_failed
+import wordperch.ui.screens.resources.admin_libraries_empty
+import wordperch.ui.screens.resources.admin_libraries_order_subtitle
+import wordperch.ui.screens.resources.admin_library_already_added
+import wordperch.ui.screens.resources.admin_library_books
+import wordperch.ui.screens.resources.admin_library_connected
+import wordperch.ui.screens.resources.admin_library_disabled
+import wordperch.ui.screens.resources.admin_library_drag
+import wordperch.ui.screens.resources.admin_library_invalid
+import wordperch.ui.screens.resources.admin_library_linked_readers
+import wordperch.ui.screens.resources.admin_library_move_down
+import wordperch.ui.screens.resources.admin_library_move_up
+import wordperch.ui.screens.resources.admin_library_name_help
+import wordperch.ui.screens.resources.admin_library_name_placeholder
+import wordperch.ui.screens.resources.admin_library_remove_confirm
+import wordperch.ui.screens.resources.admin_library_remove_note
+import wordperch.ui.screens.resources.admin_library_sign_in_here
+import wordperch.ui.screens.resources.admin_library_unavailable
+import wordperch.ui.screens.resources.admin_library_unreachable
+import wordperch.ui.screens.resources.admin_library_unreachable_credential
+import wordperch.ui.screens.resources.admin_make_a_key
+import wordperch.ui.screens.resources.admin_make_key
+import wordperch.ui.screens.resources.admin_network_access
+import wordperch.ui.screens.resources.admin_not_now
+import wordperch.ui.screens.resources.admin_oidc_issuer_mismatch
+import wordperch.ui.screens.resources.admin_oidc_managed_by_environment
+import wordperch.ui.screens.resources.admin_oidc_misconfigured
+import wordperch.ui.screens.resources.admin_oidc_pkce_unsupported
+import wordperch.ui.screens.resources.admin_oidc_required
+import wordperch.ui.screens.resources.admin_oidc_secret_unavailable
+import wordperch.ui.screens.resources.admin_oidc_unavailable
+import wordperch.ui.screens.resources.admin_opencode_fixed
+import wordperch.ui.screens.resources.admin_opencode_fixed_model
+import wordperch.ui.screens.resources.admin_opencode_invalid_model
+import wordperch.ui.screens.resources.admin_opencode_note
+import wordperch.ui.screens.resources.admin_opencode_readers
+import wordperch.ui.screens.resources.admin_opencode_switch
+import wordperch.ui.screens.resources.admin_password_also
+import wordperch.ui.screens.resources.admin_password_forced
+import wordperch.ui.screens.resources.admin_password_only
+import wordperch.ui.screens.resources.admin_password_recovery
+import wordperch.ui.screens.resources.admin_password_sign_in_required
+import wordperch.ui.screens.resources.admin_permissions_by_group
+import wordperch.ui.screens.resources.admin_permissions_by_group_note
+import wordperch.ui.screens.resources.admin_place_api_keys
+import wordperch.ui.screens.resources.admin_place_jobs
+import wordperch.ui.screens.resources.admin_place_sign_in
+import wordperch.ui.screens.resources.admin_provider_button_name
+import wordperch.ui.screens.resources.admin_provider_button_placeholder
+import wordperch.ui.screens.resources.admin_provider_from_environment
+import wordperch.ui.screens.resources.admin_provider_linked
+import wordperch.ui.screens.resources.admin_provider_only
+import wordperch.ui.screens.resources.admin_provider_removed
+import wordperch.ui.screens.resources.admin_provider_saved
+import wordperch.ui.screens.resources.admin_proxy_failed
+import wordperch.ui.screens.resources.admin_proxy_failed_reason
+import wordperch.ui.screens.resources.admin_proxy_label
+import wordperch.ui.screens.resources.admin_proxy_not_running
+import wordperch.ui.screens.resources.admin_proxy_note
+import wordperch.ui.screens.resources.admin_proxy_restarted
+import wordperch.ui.screens.resources.admin_proxy_restarted_reason
+import wordperch.ui.screens.resources.admin_proxy_restarting
+import wordperch.ui.screens.resources.admin_proxy_running
+import wordperch.ui.screens.resources.admin_proxy_stopped
+import wordperch.ui.screens.resources.admin_reader_accounts
+import wordperch.ui.screens.resources.admin_reader_accounts_off
+import wordperch.ui.screens.resources.admin_reader_accounts_on
+import wordperch.ui.screens.resources.admin_reader_groups
+import wordperch.ui.screens.resources.admin_reader_groups_help
+import wordperch.ui.screens.resources.admin_redirect_uri
+import wordperch.ui.screens.resources.admin_refusal_dial
+import wordperch.ui.screens.resources.admin_refusal_dns
+import wordperch.ui.screens.resources.admin_refusal_not_a_name
+import wordperch.ui.screens.resources.admin_refusal_not_allowed
+import wordperch.ui.screens.resources.admin_refusal_not_connect
+import wordperch.ui.screens.resources.admin_refusal_private
+import wordperch.ui.screens.resources.admin_refused
+import wordperch.ui.screens.resources.admin_refused_reason
+import wordperch.ui.screens.resources.admin_register_at_provider
+import wordperch.ui.screens.resources.admin_remove_library
+import wordperch.ui.screens.resources.admin_revoke
+import wordperch.ui.screens.resources.admin_roll_back
+import wordperch.ui.screens.resources.admin_rolled_back_previous
+import wordperch.ui.screens.resources.admin_rolled_back_recipe
+import wordperch.ui.screens.resources.admin_rolled_back_version
+import wordperch.ui.screens.resources.admin_run_credentials
+import wordperch.ui.screens.resources.admin_run_discarded
+import wordperch.ui.screens.resources.admin_run_explain
+import wordperch.ui.screens.resources.admin_run_failed
+import wordperch.ui.screens.resources.admin_run_failed_reason
+import wordperch.ui.screens.resources.admin_run_finished
+import wordperch.ui.screens.resources.admin_run_finished_in
+import wordperch.ui.screens.resources.admin_run_running
+import wordperch.ui.screens.resources.admin_run_saved
+import wordperch.ui.screens.resources.admin_run_sign_in
+import wordperch.ui.screens.resources.admin_run_sign_out
+import wordperch.ui.screens.resources.admin_run_start
+import wordperch.ui.screens.resources.admin_run_status
+import wordperch.ui.screens.resources.admin_save_groups
+import wordperch.ui.screens.resources.admin_saved
+import wordperch.ui.screens.resources.admin_set_by_groups
+import wordperch.ui.screens.resources.admin_set_by_groups_none
+import wordperch.ui.screens.resources.admin_set_by_hand
+import wordperch.ui.screens.resources.admin_sign_in_email
+import wordperch.ui.screens.resources.admin_sign_in_email_note
+import wordperch.ui.screens.resources.admin_sign_in_subtitle
+import wordperch.ui.screens.resources.admin_sign_in_with_kavita
+import wordperch.ui.screens.resources.admin_this_library
+import wordperch.ui.screens.resources.admin_unknown_site
+import wordperch.ui.screens.resources.admin_unlink
+import wordperch.ui.screens.resources.admin_unlinked
+import wordperch.ui.screens.resources.admin_use_groups
+import wordperch.ui.screens.resources.admin_your_keys
+import wordperch.ui.screens.resources.admin_your_provider
+import wordperch.ui.screens.resources.admin_add_a_registry
+import wordperch.ui.screens.resources.admin_add_date
+import wordperch.ui.screens.resources.admin_adding
+import wordperch.ui.screens.resources.admin_add_registry
+import wordperch.ui.screens.resources.admin_address
+import wordperch.ui.screens.resources.admin_agent_programs
+import wordperch.ui.screens.resources.admin_ago_days
+import wordperch.ui.screens.resources.admin_ago_hours
+import wordperch.ui.screens.resources.admin_ago_minutes
+import wordperch.ui.screens.resources.admin_ago_one_hour
+import wordperch.ui.screens.resources.admin_ago_one_minute
+import wordperch.ui.screens.resources.admin_ai_running
+import wordperch.ui.screens.resources.admin_ai_subtitle
+import wordperch.ui.screens.resources.admin_ai_waiting
+import wordperch.ui.screens.resources.admin_allow_install
+import wordperch.ui.screens.resources.admin_allow_turn_on
+import wordperch.ui.screens.resources.admin_allow_update
+import wordperch.ui.screens.resources.admin_attention_connect
+import wordperch.ui.screens.resources.admin_attention_disk_detail
+import wordperch.ui.screens.resources.admin_attention_disk_full
+import wordperch.ui.screens.resources.admin_attention_invite
+import wordperch.ui.screens.resources.admin_attention_no_library
+import wordperch.ui.screens.resources.admin_attention_no_library_detail
+import wordperch.ui.screens.resources.admin_attention_no_readers
+import wordperch.ui.screens.resources.admin_attention_no_readers_detail
+import wordperch.ui.screens.resources.admin_attention_plugins_detail
+import wordperch.ui.screens.resources.admin_attention_plugins_waiting
+import wordperch.ui.screens.resources.admin_attention_review
+import wordperch.ui.screens.resources.admin_at_time
+import wordperch.ui.screens.resources.admin_back_to_reading
+import wordperch.ui.screens.resources.admin_brand
+import wordperch.ui.screens.resources.admin_browse
+import wordperch.ui.screens.resources.admin_cancelling
+import wordperch.ui.screens.resources.admin_cant_reach_server
+import wordperch.ui.screens.resources.admin_cant_reach_server_sentence
+import wordperch.ui.screens.resources.admin_cant_reach_wordperch
+import wordperch.ui.screens.resources.admin_checking
+import wordperch.ui.screens.resources.admin_choose_books
+import wordperch.ui.screens.resources.admin_clear
+import wordperch.ui.screens.resources.admin_column_ai_30_days
+import wordperch.ui.screens.resources.admin_column_books
+import wordperch.ui.screens.resources.admin_column_device
+import wordperch.ui.screens.resources.admin_column_for
+import wordperch.ui.screens.resources.admin_column_job
+import wordperch.ui.screens.resources.admin_column_kind
+import wordperch.ui.screens.resources.admin_column_may_schedule
+import wordperch.ui.screens.resources.admin_column_may_use_model
+import wordperch.ui.screens.resources.admin_column_message
+import wordperch.ui.screens.resources.admin_column_next_run
+import wordperch.ui.screens.resources.admin_column_progress
+import wordperch.ui.screens.resources.admin_column_reader
+import wordperch.ui.screens.resources.admin_column_session_ends
+import wordperch.ui.screens.resources.admin_column_shows
+import wordperch.ui.screens.resources.admin_column_sign_in
+import wordperch.ui.screens.resources.admin_column_started
+import wordperch.ui.screens.resources.admin_column_status
+import wordperch.ui.screens.resources.admin_column_theme
+import wordperch.ui.screens.resources.admin_column_tvs
+import wordperch.ui.screens.resources.admin_column_when
+import wordperch.ui.screens.resources.admin_connected
+import wordperch.ui.screens.resources.admin_connected_to_kavita
+import wordperch.ui.screens.resources.admin_connect_kavita
+import wordperch.ui.screens.resources.admin_containers
+import wordperch.ui.screens.resources.admin_containers_need_engine
+import wordperch.ui.screens.resources.admin_containers_need_engine_reason
+import wordperch.ui.screens.resources.admin_containers_no_program
+import wordperch.ui.screens.resources.admin_covers_note
+import wordperch.ui.screens.resources.admin_covers_note_count
+import wordperch.ui.screens.resources.admin_covers_toggle
+import wordperch.ui.screens.resources.admin_create_another
+import wordperch.ui.screens.resources.admin_create_invite
+import wordperch.ui.screens.resources.admin_creating
+import wordperch.ui.screens.resources.admin_date_from
+import wordperch.ui.screens.resources.admin_date_name
+import wordperch.ui.screens.resources.admin_date_to
+import wordperch.ui.screens.resources.admin_date_words
+import wordperch.ui.screens.resources.admin_delete
+import wordperch.ui.screens.resources.admin_deny
+import wordperch.ui.screens.resources.admin_deny_remove
+import wordperch.ui.screens.resources.admin_edition_calendar
+import wordperch.ui.screens.resources.admin_edition_empty
+import wordperch.ui.screens.resources.admin_edition_frozen
+import wordperch.ui.screens.resources.admin_edition_model
+import wordperch.ui.screens.resources.admin_engine_none
+import wordperch.ui.screens.resources.admin_engine_rootful
+import wordperch.ui.screens.resources.admin_engine_rootless
+import wordperch.ui.screens.resources.admin_engine_virtual_machine
+import wordperch.ui.screens.resources.admin_entry_from
+import wordperch.ui.screens.resources.admin_entry_from_signed
+import wordperch.ui.screens.resources.admin_entry_update_from
+import wordperch.ui.screens.resources.admin_entry_update_from_signed
+import wordperch.ui.screens.resources.admin_every_night
+import wordperch.ui.screens.resources.admin_every_week
+import wordperch.ui.screens.resources.admin_feedback_book
+import wordperch.ui.screens.resources.admin_feedback_done
+import wordperch.ui.screens.resources.admin_feedback_empty
+import wordperch.ui.screens.resources.admin_feedback_idea
+import wordperch.ui.screens.resources.admin_feedback_mark_done
+import wordperch.ui.screens.resources.admin_feedback_mark_read
+import wordperch.ui.screens.resources.admin_feedback_new
+import wordperch.ui.screens.resources.admin_feedback_problem
+import wordperch.ui.screens.resources.admin_feedback_read
+import wordperch.ui.screens.resources.admin_feedback_reopen
+import wordperch.ui.screens.resources.admin_feedback_replied
+import wordperch.ui.screens.resources.admin_feedback_replied_held
+import wordperch.ui.screens.resources.admin_feedback_subtitle
+import wordperch.ui.screens.resources.admin_find_book
+import wordperch.ui.screens.resources.admin_grant_model_access
+import wordperch.ui.screens.resources.admin_grant_scheduling
+import wordperch.ui.screens.resources.admin_grants_empty
+import wordperch.ui.screens.resources.admin_harness_check_failed
+import wordperch.ui.screens.resources.admin_harness_check_failed_reason
+import wordperch.ui.screens.resources.admin_harness_check_waiting
+import wordperch.ui.screens.resources.admin_harness_needs_engine
+import wordperch.ui.screens.resources.admin_harness_not_installed
+import wordperch.ui.screens.resources.admin_harness_ready
+import wordperch.ui.screens.resources.admin_harness_update_available
+import wordperch.ui.screens.resources.admin_health_cpu
+import wordperch.ui.screens.resources.admin_health_disk
+import wordperch.ui.screens.resources.admin_health_memory
+import wordperch.ui.screens.resources.admin_health_percent
+import wordperch.ui.screens.resources.admin_health_title
+import wordperch.ui.screens.resources.admin_home_ai
+import wordperch.ui.screens.resources.admin_home_ai_detail
+import wordperch.ui.screens.resources.admin_home_ai_needs_model
+import wordperch.ui.screens.resources.admin_home_date_added
+import wordperch.ui.screens.resources.admin_home_dates_empty
+import wordperch.ui.screens.resources.admin_home_freeze
+import wordperch.ui.screens.resources.admin_home_freeze_detail
+import wordperch.ui.screens.resources.admin_home_frozen
+import wordperch.ui.screens.resources.admin_home_holidays
+import wordperch.ui.screens.resources.admin_home_preview
+import wordperch.ui.screens.resources.admin_home_subtitle
+import wordperch.ui.screens.resources.admin_home_today
+import wordperch.ui.screens.resources.admin_home_tomorrow
+import wordperch.ui.screens.resources.admin_home_your_dates
+import wordperch.ui.screens.resources.admin_installed
+import wordperch.ui.screens.resources.admin_installing
+import wordperch.ui.screens.resources.admin_install_plugin
+import wordperch.ui.screens.resources.admin_invitation_for
+import wordperch.ui.screens.resources.admin_invite_failed
+import wordperch.ui.screens.resources.admin_invite_intro
+import wordperch.ui.screens.resources.admin_invite_owner_again
+import wordperch.ui.screens.resources.admin_invite_reader
+import wordperch.ui.screens.resources.admin_invite_share
+import wordperch.ui.screens.resources.admin_invite_too_many
+import wordperch.ui.screens.resources.admin_invite_username
+import wordperch.ui.screens.resources.admin_invite_username_help
+import wordperch.ui.screens.resources.admin_invite_username_placeholder
+import wordperch.ui.screens.resources.admin_job_all_readers
+import wordperch.ui.screens.resources.admin_job_cancelled
+import wordperch.ui.screens.resources.admin_job_done
+import wordperch.ui.screens.resources.admin_job_download_denied
+import wordperch.ui.screens.resources.admin_job_empty_edition
+import wordperch.ui.screens.resources.admin_job_grant_required
+import wordperch.ui.screens.resources.admin_job_kavita_unreachable
+import wordperch.ui.screens.resources.admin_job_model_unavailable
+import wordperch.ui.screens.resources.admin_job_partial
+import wordperch.ui.screens.resources.admin_job_prepare_for
+import wordperch.ui.screens.resources.admin_job_queued
+import wordperch.ui.screens.resources.admin_job_recaps_for
+import wordperch.ui.screens.resources.admin_jobs
+import wordperch.ui.screens.resources.admin_jobs_empty
+import wordperch.ui.screens.resources.admin_job_source_changed
+import wordperch.ui.screens.resources.admin_job_starting
+import wordperch.ui.screens.resources.admin_job_stopped
+import wordperch.ui.screens.resources.admin_job_stopped_reason
+import wordperch.ui.screens.resources.admin_job_waiting
+import wordperch.ui.screens.resources.admin_kavita_at
+import wordperch.ui.screens.resources.admin_kavita_connected_books
+import wordperch.ui.screens.resources.admin_keep_it
+import wordperch.ui.screens.resources.admin_lending
+import wordperch.ui.screens.resources.admin_lending_note
+import wordperch.ui.screens.resources.admin_lending_toggle
+import wordperch.ui.screens.resources.admin_libraries_subtitle
+import wordperch.ui.screens.resources.admin_limit_invalid
+import wordperch.ui.screens.resources.admin_local_model_access
+import wordperch.ui.screens.resources.admin_local_model_missing
+import wordperch.ui.screens.resources.admin_local_not_ready
+import wordperch.ui.screens.resources.admin_local_not_ready_reason
+import wordperch.ui.screens.resources.admin_local_unreachable
+import wordperch.ui.screens.resources.admin_model_offline
+import wordperch.ui.screens.resources.admin_month_apr
+import wordperch.ui.screens.resources.admin_month_aug
+import wordperch.ui.screens.resources.admin_month_dec
+import wordperch.ui.screens.resources.admin_month_feb
+import wordperch.ui.screens.resources.admin_month_jan
+import wordperch.ui.screens.resources.admin_month_jul
+import wordperch.ui.screens.resources.admin_month_jun
+import wordperch.ui.screens.resources.admin_month_mar
+import wordperch.ui.screens.resources.admin_month_may
+import wordperch.ui.screens.resources.admin_month_nov
+import wordperch.ui.screens.resources.admin_month_oct
+import wordperch.ui.screens.resources.admin_month_sep
+import wordperch.ui.screens.resources.admin_name
+import wordperch.ui.screens.resources.admin_name_help
+import wordperch.ui.screens.resources.admin_name_invalid
+import wordperch.ui.screens.resources.admin_name_placeholder
+import wordperch.ui.screens.resources.admin_needs_a_look
+import wordperch.ui.screens.resources.admin_needs_model_access
+import wordperch.ui.screens.resources.admin_no_limit
+import wordperch.ui.screens.resources.admin_no_readers
+import wordperch.ui.screens.resources.admin_not_connected
+import wordperch.ui.screens.resources.admin_nothing_needs_attention
+import wordperch.ui.screens.resources.admin_no_tvs
+import wordperch.ui.screens.resources.admin_offline_copies
+import wordperch.ui.screens.resources.admin_offline_limit
+import wordperch.ui.screens.resources.admin_offline_note
+import wordperch.ui.screens.resources.admin_overview_running
+import wordperch.ui.screens.resources.admin_overview_running_looks
+import wordperch.ui.screens.resources.admin_owner_access
+import wordperch.ui.screens.resources.admin_owner_name
+import wordperch.ui.screens.resources.admin_owner_session_ended
+import wordperch.ui.screens.resources.admin_paired_tvs
+import wordperch.ui.screens.resources.admin_pause
+import wordperch.ui.screens.resources.admin_paused
+import wordperch.ui.screens.resources.admin_permission_new
+import wordperch.ui.screens.resources.admin_permissions
+import wordperch.ui.screens.resources.admin_permissions_all_libraries
+import wordperch.ui.screens.resources.admin_permissions_all_libraries_detail
+import wordperch.ui.screens.resources.admin_permissions_allowed
+import wordperch.ui.screens.resources.admin_permissions_download
+import wordperch.ui.screens.resources.admin_permissions_download_detail
+import wordperch.ui.screens.resources.admin_permissions_each_day
+import wordperch.ui.screens.resources.admin_permissions_each_month
+import wordperch.ui.screens.resources.admin_permissions_intelligence
+import wordperch.ui.screens.resources.admin_permissions_intelligence_detail
+import wordperch.ui.screens.resources.admin_permissions_libraries
+import wordperch.ui.screens.resources.admin_permissions_libraries_unlisted
+import wordperch.ui.screens.resources.admin_permissions_limits
+import wordperch.ui.screens.resources.admin_permissions_limits_note
+import wordperch.ui.screens.resources.admin_permissions_metadata
+import wordperch.ui.screens.resources.admin_permissions_metadata_detail
+import wordperch.ui.screens.resources.admin_permissions_note
+import wordperch.ui.screens.resources.admin_permissions_owner_again
+import wordperch.ui.screens.resources.admin_permissions_upload
+import wordperch.ui.screens.resources.admin_permissions_upload_detail
+import wordperch.ui.screens.resources.admin_pin
+import wordperch.ui.screens.resources.admin_pin_named
+import wordperch.ui.screens.resources.admin_place_ai
+import wordperch.ui.screens.resources.admin_place_feedback
+import wordperch.ui.screens.resources.admin_place_home
+import wordperch.ui.screens.resources.admin_place_libraries
+import wordperch.ui.screens.resources.admin_place_overview
+import wordperch.ui.screens.resources.admin_place_plugins
+import wordperch.ui.screens.resources.admin_place_readers
+import wordperch.ui.screens.resources.admin_place_settings
+import wordperch.ui.screens.resources.admin_plugin_allowed
+import wordperch.ui.screens.resources.admin_plugin_asks_to
+import wordperch.ui.screens.resources.admin_plugin_awaiting_approval
+import wordperch.ui.screens.resources.admin_plugin_deny_confirm
+import wordperch.ui.screens.resources.admin_plugin_details
+import wordperch.ui.screens.resources.admin_plugin_disabled
+import wordperch.ui.screens.resources.admin_plugin_failed
+import wordperch.ui.screens.resources.admin_plugin_installed_review
+import wordperch.ui.screens.resources.admin_plugin_invalid
+import wordperch.ui.screens.resources.admin_plugin_may
+import wordperch.ui.screens.resources.admin_plugin_may_library_read
+import wordperch.ui.screens.resources.admin_plugin_may_network
+import wordperch.ui.screens.resources.admin_plugin_may_storage
+import wordperch.ui.screens.resources.admin_plugin_may_text_read
+import wordperch.ui.screens.resources.admin_plugin_needs_settings
+import wordperch.ui.screens.resources.admin_plugin_no_access
+import wordperch.ui.screens.resources.admin_plugin_remove_confirm
+import wordperch.ui.screens.resources.admin_plugin_removed
+import wordperch.ui.screens.resources.admin_plugin_removed_with_data
+import wordperch.ui.screens.resources.admin_plugin_running
+import wordperch.ui.screens.resources.admin_plugins_empty
+import wordperch.ui.screens.resources.admin_plugin_settings
+import wordperch.ui.screens.resources.admin_plugins_note
+import wordperch.ui.screens.resources.admin_plugins_subtitle
+import wordperch.ui.screens.resources.admin_plugin_status
+import wordperch.ui.screens.resources.admin_plugin_status_problem
+import wordperch.ui.screens.resources.admin_prepare_books
+import wordperch.ui.screens.resources.admin_prepare_count
+import wordperch.ui.screens.resources.admin_prepare_privacy
+import wordperch.ui.screens.resources.admin_prepare_scheduled
+import wordperch.ui.screens.resources.admin_prepare_sign_in
+import wordperch.ui.screens.resources.admin_prepare_started
+import wordperch.ui.screens.resources.admin_reader_removed
+import wordperch.ui.screens.resources.admin_readers
+import wordperch.ui.screens.resources.admin_readers_count
+import wordperch.ui.screens.resources.admin_reader_signed_in
+import wordperch.ui.screens.resources.admin_reader_signed_out
+import wordperch.ui.screens.resources.admin_readers_subtitle
+import wordperch.ui.screens.resources.admin_recover_note
+import wordperch.ui.screens.resources.admin_refresh
+import wordperch.ui.screens.resources.admin_registries
+import wordperch.ui.screens.resources.admin_registries_intro
+import wordperch.ui.screens.resources.admin_registry_added
+import wordperch.ui.screens.resources.admin_registry_empty
+import wordperch.ui.screens.resources.admin_registry_installed
+import wordperch.ui.screens.resources.admin_registry_key
+import wordperch.ui.screens.resources.admin_registry_name
+import wordperch.ui.screens.resources.admin_registry_removed
+import wordperch.ui.screens.resources.admin_registry_url
+import wordperch.ui.screens.resources.admin_remove_delete_data
+import wordperch.ui.screens.resources.admin_remove_named
+import wordperch.ui.screens.resources.admin_rename
+import wordperch.ui.screens.resources.admin_replace_activate
+import wordperch.ui.screens.resources.admin_replace_address
+import wordperch.ui.screens.resources.admin_replace_archives
+import wordperch.ui.screens.resources.admin_replace_changed
+import wordperch.ui.screens.resources.admin_replace_done
+import wordperch.ui.screens.resources.admin_replace_generation
+import wordperch.ui.screens.resources.admin_replace_intro
+import wordperch.ui.screens.resources.admin_replace_kavita
+import wordperch.ui.screens.resources.admin_replace_key
+import wordperch.ui.screens.resources.admin_replace_key_placeholder
+import wordperch.ui.screens.resources.admin_replace_needs_admin_key
+import wordperch.ui.screens.resources.admin_replace_new_installation
+import wordperch.ui.screens.resources.admin_replace_review
+import wordperch.ui.screens.resources.admin_replace_review_new
+import wordperch.ui.screens.resources.admin_replace_same_installation
+import wordperch.ui.screens.resources.admin_replace_summary
+import wordperch.ui.screens.resources.admin_replace_unverified
+import wordperch.ui.screens.resources.admin_reply
+import wordperch.ui.screens.resources.admin_reply_again
+import wordperch.ui.screens.resources.admin_reply_chapter
+import wordperch.ui.screens.resources.admin_reply_chapter_note
+import wordperch.ui.screens.resources.admin_reply_placeholder
+import wordperch.ui.screens.resources.admin_resume
+import wordperch.ui.screens.resources.admin_retry
+import wordperch.ui.screens.resources.admin_retrying
+import wordperch.ui.screens.resources.admin_row_leads
+import wordperch.ui.screens.resources.admin_row_pinned
+import wordperch.ui.screens.resources.admin_row_sample_more
+import wordperch.ui.screens.resources.admin_run_now
+import wordperch.ui.screens.resources.admin_save_settings
+import wordperch.ui.screens.resources.admin_schedule_count
+import wordperch.ui.screens.resources.admin_scheduled_note
+import wordperch.ui.screens.resources.admin_schedule_hint
+import wordperch.ui.screens.resources.admin_schedule_nightly
+import wordperch.ui.screens.resources.admin_schedule_weekly
+import wordperch.ui.screens.resources.admin_search
+import wordperch.ui.screens.resources.admin_secret_saved
+import wordperch.ui.screens.resources.admin_send_reply
+import wordperch.ui.screens.resources.admin_server
+import wordperch.ui.screens.resources.admin_server_admin
+import wordperch.ui.screens.resources.admin_server_running
+import wordperch.ui.screens.resources.admin_server_settings
+import wordperch.ui.screens.resources.admin_setting_required
+import wordperch.ui.screens.resources.admin_settings_saved
+import wordperch.ui.screens.resources.admin_showing
+import wordperch.ui.screens.resources.admin_show_more
+import wordperch.ui.screens.resources.admin_show_named
+import wordperch.ui.screens.resources.admin_signing_in
+import wordperch.ui.screens.resources.admin_sign_in_kavita_or_id
+import wordperch.ui.screens.resources.admin_size_b
+import wordperch.ui.screens.resources.admin_size_gb
+import wordperch.ui.screens.resources.admin_size_kb
+import wordperch.ui.screens.resources.admin_size_mb
+import wordperch.ui.screens.resources.admin_size_tb
+import wordperch.ui.screens.resources.admin_starting
+import wordperch.ui.screens.resources.admin_stat_books
+import wordperch.ui.screens.resources.admin_stat_books_uncounted
+import wordperch.ui.screens.resources.admin_stat_disk
+import wordperch.ui.screens.resources.admin_stat_plugins
+import wordperch.ui.screens.resources.admin_stat_readers
+import wordperch.ui.screens.resources.admin_stat_tvs
+import wordperch.ui.screens.resources.admin_trusted_keys
+import wordperch.ui.screens.resources.admin_turn_off
+import wordperch.ui.screens.resources.admin_turn_on
+import wordperch.ui.screens.resources.admin_tv_expires
+import wordperch.ui.screens.resources.admin_tvs_count
+import wordperch.ui.screens.resources.admin_unpair_note
+import wordperch.ui.screens.resources.admin_unpin
+import wordperch.ui.screens.resources.admin_unpin_named
+import wordperch.ui.screens.resources.admin_update
+import wordperch.ui.screens.resources.admin_updates
+import wordperch.ui.screens.resources.admin_updates_daily
+import wordperch.ui.screens.resources.admin_updates_manual
+import wordperch.ui.screens.resources.admin_uptime
+import wordperch.ui.screens.resources.admin_uptime_days
+import wordperch.ui.screens.resources.admin_uptime_hours
+import wordperch.ui.screens.resources.admin_uptime_minutes
+import wordperch.ui.screens.resources.admin_usage
+import wordperch.ui.screens.resources.admin_usage_ai
+import wordperch.ui.screens.resources.admin_usage_cost
+import wordperch.ui.screens.resources.admin_usage_cost_unknown
+import wordperch.ui.screens.resources.admin_usage_last_day
+import wordperch.ui.screens.resources.admin_usage_last_month
+import wordperch.ui.screens.resources.admin_usage_private
+import wordperch.ui.screens.resources.admin_usage_requests
+import wordperch.ui.screens.resources.admin_usage_unconfirmed
+import wordperch.ui.screens.resources.admin_usage_unconfirmed_label
+import wordperch.ui.screens.resources.admin_version
+import wordperch.ui.screens.resources.admin_waiting_for_approval
+import wordperch.ui.screens.resources.admin_while_kavita_down
+import wordperch.ui.screens.resources.admin_your_schedules
+import wordperch.ui.screens.resources.ago_now
+import wordperch.ui.screens.resources.ago_yesterday
+import wordperch.ui.screens.resources.common_cancel
+import wordperch.ui.screens.resources.common_close
+import wordperch.ui.screens.resources.common_discard_changes
+import wordperch.ui.screens.resources.common_done
+import wordperch.ui.screens.resources.common_keep_editing
+import wordperch.ui.screens.resources.common_loading
+import wordperch.ui.screens.resources.common_off
+import wordperch.ui.screens.resources.common_on
+import wordperch.ui.screens.resources.common_remove
+import wordperch.ui.screens.resources.common_save
+import wordperch.ui.screens.resources.common_saving
+import wordperch.ui.screens.resources.common_try_again
+import wordperch.ui.screens.resources.date_day_month
+import wordperch.ui.screens.resources.date_day_month_year
+import wordperch.ui.screens.resources.weekdays_short
+import wordperch.ui.screens.resources.admin_codex_voice_needs_operator
+import wordperch.ui.screens.resources.admin_codex_voice_switch
+import wordperch.ui.screens.resources.admin_codex_voice_term_allowance
+import wordperch.ui.screens.resources.admin_codex_voice_term_microphone
+import wordperch.ui.screens.resources.admin_codex_voice_term_no_audio
+import wordperch.ui.screens.resources.admin_codex_voice_term_personal
 
 /*
  * The server's own pages, for its owner, as the prototype's admin boards lay them out: a side bar of
@@ -207,24 +836,27 @@ import wordperch.ui.kit.WpIconButton
  * and TVs read; they don't administer.
  */
 
-private class AdminPlace(val id: String, val label: String, val icon: WpIcon)
+/** One of the side bar's places: [id] is its address, which stays the same in every language. */
+private class AdminPlace(val id: String, val label: StringResource, val icon: WpIcon)
 
 private val places = listOf(
-    AdminPlace("", "Overview", WpIcons.layoutGrid),
-    AdminPlace("libraries", "Libraries", WpIcons.libraryBig),
-    AdminPlace("readers", "Readers and devices", WpIcons.users),
-    AdminPlace("sign-in", "Sign-in", WpIcons.shieldCheck),
-    AdminPlace("home", "Home", WpIcons.house),
-    AdminPlace("ai", "AI and X-Ray", WpIcons.sparkles),
-    AdminPlace("plugins", "Plugins", WpIcons.puzzle),
-    AdminPlace("jobs", "Jobs", WpIcons.history),
-    AdminPlace("keys", "API keys", WpIcons.lock),
-    AdminPlace("feedback", "Feedback", WpIcons.messageCircle),
-    AdminPlace("settings", "Settings", WpIcons.settings),
+    AdminPlace("", Res.string.admin_place_overview, WpIcons.layoutGrid),
+    AdminPlace("libraries", Res.string.admin_place_libraries, WpIcons.libraryBig),
+    AdminPlace("readers", Res.string.admin_place_readers, WpIcons.users),
+    AdminPlace("sign-in", Res.string.admin_place_sign_in, WpIcons.shieldCheck),
+    AdminPlace("home", Res.string.admin_place_home, WpIcons.house),
+    AdminPlace("ai", Res.string.admin_place_ai, WpIcons.sparkles),
+    AdminPlace("plugins", Res.string.admin_place_plugins, WpIcons.puzzle),
+    AdminPlace("jobs", Res.string.admin_place_jobs, WpIcons.history),
+    AdminPlace("keys", Res.string.admin_place_api_keys, WpIcons.lock),
+    AdminPlace("feedback", Res.string.admin_place_feedback, WpIcons.messageCircle),
+    AdminPlace("settings", Res.string.admin_place_settings, WpIcons.settings),
 )
 
+private fun placeLabel(page: String): StringResource = places.firstOrNull { it.id == page }?.label ?: Res.string.admin_place_overview
+
 /** The admin page's name, for the browser's title. */
-fun adminPageTitle(page: String): String = places.firstOrNull { it.id == page }?.label ?: "Overview"
+fun adminPageTitle(page: String): String = tr(placeLabel(page))
 
 /** The admin pages' addresses, for the browser's address bar. */
 val adminPages: List<String> = places.map { it.id }
@@ -252,10 +884,10 @@ private fun <T> rememberLive(vararg keys: Any?, block: suspend () -> T): Live<T>
 
 private fun adminProblem(e: Throwable): String = when {
     e is PluginRefused -> e.detail
-    e is AgentRollbackRefused -> e.detail.trimEnd('.') + "."
-    e is ApiException && (e.status == 401 || e.status == 403) -> "Your owner session ended. Sign in as the owner again."
-    e is ApiException && e.code == "codex_operator_reader_required" -> CODEX_NEEDS_READER
-    e is ApiException && e.code == "codex_voice_operator_required" -> "Turn on the operator’s ChatGPT plan first."
+    e is AgentRollbackRefused -> e.detail?.let { it.trimEnd('.') + "." } ?: tr(Res.string.admin_rollback_nothing)
+    e is ApiException && (e.status == 401 || e.status == 403) -> tr(Res.string.admin_owner_session_ended)
+    e is ApiException && e.code == "codex_operator_reader_required" -> tr(Res.string.admin_codex_needs_reader)
+    e is ApiException && e.code == "codex_voice_operator_required" -> tr(Res.string.admin_codex_voice_needs_operator)
     else -> failure(e).message
 }
 
@@ -278,8 +910,8 @@ fun AdminScreen(model: AppModel, route: Route.Admin) {
         (LocalSafeInsets.current ?: WindowInsets.safeDrawing).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)) else Modifier
     Box(Modifier.fillMaxSize().then(safe)) {
         when {
-            state == null && gate.problem != null -> Problem(WpIcons.serverOff, "Can't reach your server", gate.problem,
-                primary = StateAction("Try again", gate.reload))
+            state == null && gate.problem != null -> Problem(WpIcons.serverOff, stringResource(Res.string.admin_cant_reach_server), gate.problem,
+                primary = StateAction(stringResource(Res.string.common_try_again), gate.reload))
             state == null -> Unit
             else -> SetupScreen(model) { round++ }
         }
@@ -300,7 +932,7 @@ private fun AdminShell(model: AppModel, page: String, state: ServerState) {
     val overview = rememberLive(client) { client.adminOverview() }
     val ui = remember { AdminUi() }
     val narrow = wp.isPhone
-    val name = state.ownerName ?: (model.session as? Session.Reader)?.profile?.name ?: "Owner"
+    val name = state.ownerName ?: (model.session as? Session.Reader)?.profile?.name ?: stringResource(Res.string.admin_owner_name)
     val go: (String) -> Unit = { model.reset(Route.Admin(it)) }
     Box(Modifier.fillMaxSize()) {
         // The prototype's warm light at the top left, behind the side bar.
@@ -360,20 +992,20 @@ private fun SideBar(page: String, overview: AdminOverview?, name: String, server
             .padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 22.dp),
     ) {
         Column(Modifier.padding(start = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            WpText("WordPerch Server", 15f, c.text1, weight = FontWeight.SemiBold)
-            WpText(overview?.let { "$serverName, running ${uptime(it.uptimeSeconds)}" } ?: serverName, 12f, c.text3, maxLines = 1)
+            WpText(stringResource(Res.string.admin_brand), 15f, c.text1, weight = FontWeight.SemiBold)
+            WpText(overview?.let { stringResource(Res.string.admin_server_running, serverName, uptime(it.uptimeSeconds)) } ?: serverName, 12f, c.text3, maxLines = 1)
         }
         places.forEach { place ->
             val waiting = if (place.id == "plugins") overview?.pluginsWaiting ?: 0 else 0
-            PlaceRow(place.label, place.icon, place.id == page, waiting.takeIf { it > 0 }) { go(place.id) }
+            PlaceRow(stringResource(place.label), place.icon, place.id == page, waiting.takeIf { it > 0 }) { go(place.id) }
         }
         Spacer(Modifier.weight(1f))
-        PlaceRow("Back to reading", WpIcons.bookOpen, false, null, back)
+        PlaceRow(stringResource(Res.string.admin_back_to_reading), WpIcons.bookOpen, false, null, back)
         Row(Modifier.padding(start = 12.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Initials(name)
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 WpText(name, 14f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
-                WpText("Server admin", 12f, c.text3)
+                WpText(stringResource(Res.string.admin_server_admin), 12f, c.text3)
             }
         }
     }
@@ -392,9 +1024,10 @@ private fun PlaceRow(label: String, icon: WpIcon, on: Boolean, count: Int?, open
         WpIconView(icon, 18f, if (on) c.text1 else c.text2)
         WpText(label, 15f, if (on) c.text1 else c.text2, Modifier.weight(1f), weight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
         count?.let {
+            val waiting = pluralStringResource(Res.plurals.admin_waiting_for_approval, it, it)
             Box(Modifier.heightIn(min = 20.dp).clip(CircleShape).background(c.control).padding(horizontal = 7.dp, vertical = 2.dp)
-                .semantics { contentDescription = "$it waiting for approval" }, contentAlignment = Alignment.Center) {
-                WpText("$it", 12f, c.text1, weight = FontWeight.SemiBold)
+                .semantics { contentDescription = waiting }, contentAlignment = Alignment.Center) {
+                WpText(number(it), 12f, c.text1, weight = FontWeight.SemiBold)
             }
         }
     }
@@ -415,18 +1048,18 @@ private fun PhonePlaces(page: String, overview: AdminOverview?, serverName: Stri
     Column(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                WpText("WordPerch Server", 15f, c.text1, weight = FontWeight.SemiBold)
-                WpText(overview?.let { "$serverName, running ${uptime(it.uptimeSeconds)}" } ?: serverName, 12f, c.text3, maxLines = 1)
+                WpText(stringResource(Res.string.admin_brand), 15f, c.text1, weight = FontWeight.SemiBold)
+                WpText(overview?.let { stringResource(Res.string.admin_server_running, serverName, uptime(it.uptimeSeconds)) } ?: serverName, 12f, c.text3, maxLines = 1)
             }
-            WpButton("Back to reading", back, kind = ButtonKind.SECONDARY, compact = true)
+            WpButton(stringResource(Res.string.admin_back_to_reading), back, kind = ButtonKind.SECONDARY, compact = true)
         }
         var expanded by remember(page) { mutableStateOf(false) }
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-            WpButton(adminPageTitle(page), { expanded = !expanded }, Modifier.fillMaxWidth(),
+            WpButton(stringResource(placeLabel(page)), { expanded = !expanded }, Modifier.fillMaxWidth(),
                 icon = if (expanded) WpIcons.x else WpIcons.chevronDown, compact = true, kind = ButtonKind.SECONDARY)
             if (expanded) Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 places.filter { it.id != page }.forEach { place ->
-                    PlaceRow(place.label, place.icon, false, null) { expanded = false; go(place.id) }
+                    PlaceRow(stringResource(place.label), place.icon, false, null) { expanded = false; go(place.id) }
                 }
             }
         }
@@ -487,12 +1120,12 @@ private fun Note(text: String?) {
 @Composable
 private fun Pending(problem: String?, retry: () -> Unit) {
     if (problem == null) {
-        WpText("Loading…", 15f, wp.colors.text3)
+        WpText(stringResource(Res.string.common_loading), 15f, wp.colors.text3)
         return
     }
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         WpText(problem, 15f, wp.colors.text2, Modifier.weight(1f, fill = false))
-        WpButton("Try again", retry, kind = ButtonKind.SECONDARY, compact = true)
+        WpButton(stringResource(Res.string.common_try_again), retry, kind = ButtonKind.SECONDARY, compact = true)
     }
 }
 
@@ -518,7 +1151,8 @@ private fun TableRow(content: @Composable RowScope.() -> Unit) {
 @Composable
 private fun Toggle(on: Boolean, label: String, enabled: Boolean = true, set: (Boolean) -> Unit) {
     val i = rememberInteraction()
-    Box(Modifier.semantics { contentDescription = label; stateDescription = if (on) "On" else "Off" }
+    val state = stringResource(if (on) Res.string.common_on else Res.string.common_off)
+    Box(Modifier.semantics { contentDescription = label; stateDescription = state }
         .wpTap(i, { set(!on) }, role = Role.Switch, enabled = enabled)) { WpSwitch(on) }
 }
 
@@ -560,37 +1194,40 @@ private fun OverviewPage(model: AppModel, overview: Live<AdminOverview>, ui: Adm
     val value = overview.value
     val looks = value?.let { v ->
         buildList {
-            if (v.kavitaOrigin == null) add(Attention("No library connected", "Connect your Kavita server so readers can sign in.", true, "Connect", "libraries"))
-            if (v.pluginsWaiting > 0) add(Attention("${plural(v.pluginsWaiting, "plugin is", "plugins are")} waiting for approval",
-                "Review what each one asks to do before it runs.", false, "Review", "plugins"))
-            if ((v.health.diskPercent ?: 0) >= 90) add(Attention("The disk is almost full",
-                "${bytes(v.health.diskUsedBytes)} of ${bytes(v.health.diskTotalBytes)} used.", true, null, null))
-            if (v.readers == 0 && v.kavitaOrigin != null) add(Attention("No readers yet", "Invite someone, or sign in to read yourself.", false, "Invite", "invite"))
+            if (v.kavitaOrigin == null) add(Attention(stringResource(Res.string.admin_attention_no_library),
+                stringResource(Res.string.admin_attention_no_library_detail), true, stringResource(Res.string.admin_attention_connect), "libraries"))
+            if (v.pluginsWaiting > 0) add(Attention(pluralStringResource(Res.plurals.admin_attention_plugins_waiting, v.pluginsWaiting, number(v.pluginsWaiting)),
+                stringResource(Res.string.admin_attention_plugins_detail), false, stringResource(Res.string.admin_attention_review), "plugins"))
+            if ((v.health.diskPercent ?: 0) >= 90) add(Attention(stringResource(Res.string.admin_attention_disk_full),
+                stringResource(Res.string.admin_attention_disk_detail, bytes(v.health.diskUsedBytes), bytes(v.health.diskTotalBytes)), true, null, null))
+            if (v.readers == 0 && v.kavitaOrigin != null) add(Attention(stringResource(Res.string.admin_attention_no_readers),
+                stringResource(Res.string.admin_attention_no_readers_detail), false, stringResource(Res.string.admin_attention_invite), "invite"))
         }
     }
-    PageHeader("Overview", when {
+    PageHeader(stringResource(Res.string.admin_place_overview), when {
         looks == null -> null
-        looks.isEmpty() -> "Everything is running."
-        else -> "Everything is running. ${plural(looks.size, "thing could", "things could")} use a look."
-    }) { WpButton("Refresh", overview.reload, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw) }
+        looks.isEmpty() -> stringResource(Res.string.admin_overview_running)
+        else -> pluralStringResource(Res.plurals.admin_overview_running_looks, looks.size, number(looks.size))
+    }) { WpButton(stringResource(Res.string.admin_refresh), overview.reload, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw) }
     if (value == null) { Pending(overview.problem, overview.reload); return }
     FinishSetupCard(model)
     Stats(listOf(
-        (value.books?.let(::grouped) ?: "—") to if (value.books == null) "Books (open the library once to count)" else "Books",
-        "${value.readers}" to if (value.readers == 1) "Reader" else "Readers",
-        "${value.devices}" to if (value.devices == 1) "Paired TV" else "Paired TVs",
-        "${value.plugins}" to if (value.plugins == 1) "Plugin" else "Plugins",
-        bytes(value.health.diskUsedBytes) to "of ${bytes(value.health.diskTotalBytes)} used",
+        (value.books?.let { number(it) } ?: "—") to
+            stringResource(if (value.books == null) Res.string.admin_stat_books_uncounted else Res.string.admin_stat_books),
+        number(value.readers) to pluralStringResource(Res.plurals.admin_stat_readers, value.readers),
+        number(value.devices) to pluralStringResource(Res.plurals.admin_stat_tvs, value.devices),
+        number(value.plugins) to pluralStringResource(Res.plurals.admin_stat_plugins, value.plugins),
+        bytes(value.health.diskUsedBytes) to stringResource(Res.string.admin_stat_disk, bytes(value.health.diskTotalBytes)),
     ))
     val wide = !wp.isPhone && wp.device != wordperch.ui.tokens.Device.TABLET
     val needs: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionLabel("Needs a look", Modifier.padding(top = 4.dp))
+            SectionLabel(stringResource(Res.string.admin_needs_a_look), Modifier.padding(top = 4.dp))
             if (looks.isNullOrEmpty()) {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.fill2).padding(horizontal = 18.dp, vertical = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     WpIconView(WpIcons.circleCheck, 18f, c.text2)
-                    WpText("Nothing needs your attention.", 16f, c.text1, weight = FontWeight.Medium)
+                    WpText(stringResource(Res.string.admin_nothing_needs_attention), 16f, c.text1, weight = FontWeight.Medium)
                 }
             } else looks.forEach { look ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(14.dp)).background(c.fill2).padding(start = 18.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
@@ -661,17 +1298,17 @@ private fun Health(value: AdminOverview, model: AppModel, modifier: Modifier) {
     val rule = c.hairline
     val host = model.server?.substringAfter("://")?.substringBefore('/').orEmpty()
     Column(modifier.clip(RoundedCornerShape(16.dp)).background(c.fill2).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        WpText("Server health", 14f, c.text2, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
-        Meter("CPU", value.health.cpuPercent)
-        Meter("Memory", value.health.memoryPercent)
-        Meter("Disk", value.health.diskPercent)
+        WpText(stringResource(Res.string.admin_health_title), 14f, c.text2, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+        Meter(stringResource(Res.string.admin_health_cpu), value.health.cpuPercent)
+        Meter(stringResource(Res.string.admin_health_memory), value.health.memoryPercent)
+        Meter(stringResource(Res.string.admin_health_disk), value.health.diskPercent)
         Column(Modifier.fillMaxWidth().drawBehind { drawLine(rule, Offset(0f, 0f), Offset(size.width, 0f), 1f) }.padding(top = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             listOf(
-                "Version" to "WordPerch ${value.version}",
-                "Kavita" to if (value.kavitaOrigin != null) "Connected" else "Not connected",
-                "Uptime" to uptime(value.uptimeSeconds),
-                "Address" to host,
+                stringResource(Res.string.admin_version) to "WordPerch ${value.version}",
+                "Kavita" to stringResource(if (value.kavitaOrigin != null) Res.string.admin_connected else Res.string.admin_not_connected),
+                stringResource(Res.string.admin_uptime) to uptime(value.uptimeSeconds),
+                stringResource(Res.string.admin_address) to host,
             ).forEach { (label, text) ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     WpText(label, 14f, c.text3, Modifier.weight(1f))
@@ -686,7 +1323,8 @@ private fun Health(value: AdminOverview, model: AppModel, modifier: Modifier) {
 private fun Meter(label: String, percent: Int?) {
     percent ?: return
     val c = wp.colors
-    Column(Modifier.fillMaxWidth().semantics { contentDescription = "$label $percent percent" }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val spoken = stringResource(Res.string.admin_health_percent, label, percent)
+    Column(Modifier.fillMaxWidth().semantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth()) {
             WpText(label, 14f, c.text1, Modifier.weight(1f))
             WpText("$percent%", 14f, c.text2)
@@ -705,21 +1343,21 @@ private fun LibrariesPage(model: AppModel, overview: Live<AdminOverview>) {
     var connected by remember { mutableStateOf<String?>(null) }
     val value = overview.value
     if (value == null) {
-        PageHeader("Libraries", null)
+        PageHeader(stringResource(Res.string.admin_place_libraries), null)
         Pending(overview.problem, overview.reload)
         return
     }
     if (value.kavitaOrigin == null) {
-        PageHeader("Libraries", "Your books come from your Kavita server. WordPerch reads them through each reader's own Kavita account.")
+        PageHeader(stringResource(Res.string.admin_place_libraries), stringResource(Res.string.admin_libraries_subtitle))
         Panel {
-            WpText("Connect Kavita", 18f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+            WpText(stringResource(Res.string.admin_connect_kavita), 18f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
             ConnectKavitaForm(model, { version -> connected = version; overview.reload() })
         }
-        Note(connected?.let { "Connected to Kavita $it." })
+        Note(connected?.let { stringResource(Res.string.admin_connected_to_kavita, it) })
         return
     }
     LibraryList(model)
-    SectionLabel("Replace Kavita", Modifier.padding(top = 40.dp))
+    SectionLabel(stringResource(Res.string.admin_replace_kavita), Modifier.padding(top = 40.dp))
     ReplaceLibrary(model) { overview.reload() }
 }
 
@@ -740,8 +1378,8 @@ private fun LibraryList(model: AppModel) {
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    PageHeader("Libraries", "Readers sign in through the first library. The others follow it in this order wherever books are listed.") {
-        if (!tv) WpButton("Add library", { adding = true; problem = null }, icon = WpIcons.plus)
+    PageHeader(stringResource(Res.string.admin_place_libraries), stringResource(Res.string.admin_libraries_order_subtitle)) {
+        if (!tv) WpButton(stringResource(Res.string.admin_add_library), { adding = true; problem = null }, icon = WpIcons.plus)
     }
     val all = shown
     if (all == null) { Pending(live.problem, live.reload); return }
@@ -755,7 +1393,7 @@ private fun LibraryList(model: AppModel) {
         problem = null
         scope.launch {
             try { shown = block() } catch (e: CancellationException) { throw e } catch (e: Throwable) {
-                problem = "Couldn't change your libraries. ${adminProblem(e)}"
+                problem = tr(Res.string.admin_libraries_change_failed, adminProblem(e))
                 others = all.libraries.filterNot { it.first }
                 live.reload()
             }
@@ -812,7 +1450,7 @@ private fun LibraryList(model: AppModel) {
             }
         }
     }
-    if (others.isEmpty() && !tv) Note("Add a library to offer its books beside Kavita's, to every reader you allow.")
+    if (others.isEmpty() && !tv) Note(stringResource(Res.string.admin_libraries_empty))
     ProblemLine(problem)
 }
 
@@ -832,10 +1470,12 @@ private fun LibraryRow(
     val tv = wp.isTv
     val phone = wp.isPhone
     val status = when (library.state) {
-        "disabled" -> "Disabled. Readers don't see it."
-        "unavailable" -> "Unavailable. WordPerch can't open it right now."
-        else -> listOfNotNull("Connected", library.books?.let { plural(it, "book", "books") },
-            if (library.readerAccounts) "${plural(library.linkedReaders, "reader", "readers")} linked" else null).joinToString(" · ")
+        "disabled" -> stringResource(Res.string.admin_library_disabled)
+        "unavailable" -> stringResource(Res.string.admin_library_unavailable)
+        else -> listOfNotNull(stringResource(Res.string.admin_library_connected),
+            library.books?.let { pluralStringResource(Res.plurals.admin_library_books, it, number(it)) },
+            if (library.readerAccounts) pluralStringResource(Res.plurals.admin_library_linked_readers, library.linkedReaders, number(library.linkedReaders))
+            else null).joinToString(" · ")
     }
     val rule = c.hairline
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (lifted) c.fill2 else Color.Transparent)
@@ -844,8 +1484,9 @@ private fun LibraryRow(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             // The first library has no handle; the others keep their place in line with it.
             val drag = moves?.drag
+            val dragLabel = stringResource(Res.string.admin_library_drag, library.name)
             if (!tv) Box(Modifier.size(24.dp, 40.dp).then(drag ?: Modifier).then(if (drag != null) Modifier.semantics {
-                contentDescription = "Drag to reorder ${library.name}"
+                contentDescription = dragLabel
             } else Modifier), contentAlignment = Alignment.Center) {
                 if (drag != null) WpIconView(WpIcons.gripVertical, 18f, c.text3)
             }
@@ -855,7 +1496,7 @@ private fun LibraryRow(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     WpText(library.name, 16f, c.text1, Modifier.weight(1f, fill = false), weight = FontWeight.SemiBold, maxLines = 1)
-                    if (library.first) WpText("Readers sign in here", 12f, c.text2,
+                    if (library.first) WpText(stringResource(Res.string.admin_library_sign_in_here), 12f, c.text2,
                         Modifier.clip(RoundedCornerShape(6.dp)).background(c.control).padding(horizontal = 8.dp, vertical = 3.dp), maxLines = 1)
                 }
                 WpText("${library.kind} · ${library.location}", 14f, c.text3, maxLines = 1)
@@ -871,12 +1512,12 @@ private fun LibraryRow(
             ReaderAccountsSwitch(library.name, library.readerAccounts, flip, Modifier.padding(start = if (phone) 38.dp else 92.dp))
         }
         if (removing) Panel(Modifier.padding(start = if (phone) 0.dp else 38.dp)) {
-            WpText("Remove ${library.name}?", 16f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
-            WpText("Readers lose its books from their library. Their notes, highlights and places in those books stay, " +
-                "and come back if you add the same library again.", 15f, c.text2, lineHeight = 21f / 15f)
+            WpText(stringResource(Res.string.admin_library_remove_confirm, library.name), 16f, c.text1, Modifier.semantics { heading() },
+                weight = FontWeight.SemiBold)
+            WpText(stringResource(Res.string.admin_library_remove_note), 15f, c.text2, lineHeight = 21f / 15f)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-                WpButton("Cancel", cancel, kind = ButtonKind.SECONDARY)
-                WpButton("Remove library", confirm, icon = WpIcons.trash2)
+                WpButton(stringResource(Res.string.common_cancel), cancel, kind = ButtonKind.SECONDARY)
+                WpButton(stringResource(Res.string.admin_remove_library), confirm, icon = WpIcons.trash2)
             }
         }
     }
@@ -885,11 +1526,12 @@ private fun LibraryRow(
 @Composable
 private fun LibraryActions(library: AdminLibrary, moves: LibraryMoves) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        MoveButton(WpIcons.arrowUp, "Move ${library.name} up", moves.up)
-        MoveButton(WpIcons.arrowDown, "Move ${library.name} down", moves.down)
+        MoveButton(WpIcons.arrowUp, stringResource(Res.string.admin_library_move_up, library.name), moves.up)
+        MoveButton(WpIcons.arrowDown, stringResource(Res.string.admin_library_move_down, library.name), moves.down)
         if (!wp.isTv) {
-            WpButton(if (library.state == "disabled") "Enable" else "Disable", moves.toggle, kind = ButtonKind.SECONDARY, compact = true)
-            WpButton("Remove", moves.remove, kind = ButtonKind.SECONDARY, compact = true)
+            WpButton(stringResource(if (library.state == "disabled") Res.string.admin_enable else Res.string.admin_disable), moves.toggle,
+                kind = ButtonKind.SECONDARY, compact = true)
+            WpButton(stringResource(Res.string.common_remove), moves.remove, kind = ButtonKind.SECONDARY, compact = true)
         }
     }
 }
@@ -902,9 +1544,9 @@ private fun ReaderAccountsSwitch(name: String, on: Boolean, flip: () -> Unit, mo
     Row(modifier.fillMaxWidth().wpTap(i, flip, role = Role.Switch).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            WpText("Readers use their own accounts", 15f, c.text1, weight = FontWeight.Medium)
-            WpText(if (on) "Each reader links their account on $name in Settings and sees only what it allows."
-                else "Every reader you allow sees $name through your account.", 14f, c.text3, lineHeight = 19f / 14f)
+            WpText(stringResource(Res.string.admin_reader_accounts), 15f, c.text1, weight = FontWeight.Medium)
+            WpText(stringResource(if (on) Res.string.admin_reader_accounts_on else Res.string.admin_reader_accounts_off, name), 14f, c.text3,
+                lineHeight = 19f / 14f)
         }
         WpSwitch(on)
     }
@@ -930,26 +1572,29 @@ private fun AddLibrary(model: AppModel, kinds: List<LibraryKind>, cancel: () -> 
     var problem by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     Panel {
-        WpText("Add a library", 18f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+        WpText(stringResource(Res.string.admin_add_a_library), 18f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
         val chosen = kind
         if (chosen == null) {
-            WpText("No other kind of library is installed on this server. Kavita stays the library readers sign in to, " +
-                "since each reader reaches it through their own account.", 15f, c.text2, lineHeight = 21f / 15f)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { WpButton("Close", cancel, kind = ButtonKind.SECONDARY) }
+            WpText(stringResource(Res.string.admin_add_library_none), 15f, c.text2, lineHeight = 21f / 15f)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                WpButton(stringResource(Res.string.common_close), cancel, kind = ButtonKind.SECONDARY)
+            }
             return@Panel
         }
         if (kinds.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             kinds.forEach { k -> WpChip(k.name, k.id == chosen.id, { kind = k; problem = null }) }
         }
-        LabelledField("Name", name, "Family shelf", help = "What readers see beside its sections.")
+        LabelledField(stringResource(Res.string.admin_name), name, stringResource(Res.string.admin_library_name_placeholder),
+            help = stringResource(Res.string.admin_library_name_help))
         LabelledField(chosen.location, location, chosen.example)
         chosen.credential?.let { LabelledField(it, credential, it, secret = true) }
-        if (chosen.accounts) ReaderAccountsSwitch(name.text.toString().trim().ifEmpty { "this library" }, ownAccounts, { ownAccounts = !ownAccounts })
+        val thisLibrary = stringResource(Res.string.admin_this_library)
+        if (chosen.accounts) ReaderAccountsSwitch(name.text.toString().trim().ifEmpty { thisLibrary }, ownAccounts, { ownAccounts = !ownAccounts })
         ProblemLine(problem)
         val ready = name.text.isNotBlank() && location.text.isNotBlank() && (chosen.credential == null || credential.text.isNotBlank())
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-            WpButton("Cancel", cancel, kind = ButtonKind.SECONDARY, enabled = !busy)
-            WpButton(if (busy) "Checking…" else "Add library", {
+            WpButton(stringResource(Res.string.common_cancel), cancel, kind = ButtonKind.SECONDARY, enabled = !busy)
+            WpButton(stringResource(if (busy) Res.string.admin_checking else Res.string.admin_add_library), {
                 val client = model.client
                 if (client != null && ready && !busy) scope.launch {
                     busy = true
@@ -961,10 +1606,10 @@ private fun AddLibrary(model: AppModel, kinds: List<LibraryKind>, cancel: () -> 
                         throw e
                     } catch (e: Throwable) {
                         problem = when ((e as? ApiException)?.code) {
-                            "library_unreachable" -> "WordPerch couldn't open that library. Check where it is" +
-                                (chosen.credential?.let { " and the ${it.lowercase()}" } ?: "") + ", then try again."
-                            "library_already_added" -> "That library is already on the list."
-                            "invalid_library" -> "Check the library's name and where it is."
+                            "library_unreachable" -> chosen.credential?.let { tr(Res.string.admin_library_unreachable_credential, it.lowercase()) }
+                                ?: tr(Res.string.admin_library_unreachable)
+                            "library_already_added" -> tr(Res.string.admin_library_already_added)
+                            "invalid_library" -> tr(Res.string.admin_library_invalid)
                             else -> adminProblem(e)
                         }
                     }
@@ -994,9 +1639,8 @@ private fun ReplaceLibrary(model: AppModel, replaced: () -> Unit) {
     if (!open) {
         Panel {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                WpText("If you rebuilt or moved Kavita, review the new connection first. Your current library stays active during review.",
-                    16f, c.text2, lineHeight = 1.4f)
-                WpButton("Review new library", { open = true; done = null }, kind = ButtonKind.SECONDARY)
+                WpText(stringResource(Res.string.admin_replace_intro), 16f, c.text2, lineHeight = 1.4f)
+                WpButton(stringResource(Res.string.admin_replace_review_new), { open = true; done = null }, kind = ButtonKind.SECONDARY)
             }
         }
         Note(done)
@@ -1005,22 +1649,24 @@ private fun ReplaceLibrary(model: AppModel, replaced: () -> Unit) {
     Panel {
         val pending = review
         if (pending == null) {
-            LabelledField("Replacement Kavita address", origin, "https://kavita.example.com")
-            LabelledField("Administrator Auth Key", key, "An Auth Key from a Kavita administrator", secret = true)
+            LabelledField(stringResource(Res.string.admin_replace_address), origin, "https://kavita.example.com")
+            LabelledField(stringResource(Res.string.admin_replace_key), key, stringResource(Res.string.admin_replace_key_placeholder), secret = true)
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                WpText("${pending.origin}, Kavita ${pending.version}, ${plural(pending.availableLibraries, "library", "libraries")}", 16f, c.text1, weight = FontWeight.SemiBold)
-                WpText(if (pending.matchesCurrentInstallation) "Kavita reports the current installation ID."
-                    else "Kavita reports a new or previously unverified installation ID.", 15f, c.text2)
-                WpText("Switch from generation ${pending.currentGeneration} to ${pending.nextGeneration}.", 15f, c.text2)
-                WpText("Archives ${pending.archived.readers} reader links, ${pending.archived.titles} titles and ${pending.archived.checkpoints} reading positions. " +
-                    "Readers will need to sign in again.", 15f, c.text2, lineHeight = 21f / 15f)
+                WpText(pluralStringResource(Res.plurals.admin_replace_summary, pending.availableLibraries, pending.origin, pending.version,
+                    number(pending.availableLibraries)), 16f, c.text1, weight = FontWeight.SemiBold)
+                WpText(stringResource(if (pending.matchesCurrentInstallation) Res.string.admin_replace_same_installation
+                    else Res.string.admin_replace_new_installation), 15f, c.text2)
+                WpText(stringResource(Res.string.admin_replace_generation, pending.currentGeneration, pending.nextGeneration), 15f, c.text2)
+                WpText(stringResource(Res.string.admin_replace_archives, pending.archived.readers, pending.archived.titles, pending.archived.checkpoints),
+                    15f, c.text2, lineHeight = 21f / 15f)
             }
         }
         ProblemLine(problem)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-            WpButton("Cancel", { reset() }, kind = ButtonKind.SECONDARY, enabled = !busy)
-            WpButton(if (busy) "Checking…" else if (pending != null) "Activate replacement" else "Review replacement", {
+            WpButton(stringResource(Res.string.common_cancel), { reset() }, kind = ButtonKind.SECONDARY, enabled = !busy)
+            WpButton(stringResource(if (busy) Res.string.admin_checking else if (pending != null) Res.string.admin_replace_activate
+                else Res.string.admin_replace_review), {
                 val client = model.client
                 if (client != null && !busy) scope.launch {
                     busy = true
@@ -1031,17 +1677,17 @@ private fun ReplaceLibrary(model: AppModel, replaced: () -> Unit) {
                             val result = client.activateReplacement(pending.reviewId, key.text.toString())
                             origin.edit { replace(0, length, "") }
                             reset()
-                            done = "Kavita replaced. This is library generation ${result.generation}; readers sign in again."
+                            done = tr(Res.string.admin_replace_done, result.generation)
                             replaced()
                         }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Throwable) {
                         problem = when {
-                            e is ApiException && e.status == 409 -> { review = null; "The review or Kavita installation changed. Review the replacement again." }
-                            e is ApiException && (e.status == 401 || e.code == "kavita_admin_required") -> "Enter an Auth Key from a Kavita administrator."
-                            e is ApiException -> "Could not verify the replacement. Check the server address, certificate and verification key."
-                            else -> "Could not reach WordPerch. Try again."
+                            e is ApiException && e.status == 409 -> { review = null; tr(Res.string.admin_replace_changed) }
+                            e is ApiException && (e.status == 401 || e.code == "kavita_admin_required") -> tr(Res.string.admin_replace_needs_admin_key)
+                            e is ApiException -> tr(Res.string.admin_replace_unverified)
+                            else -> tr(Res.string.admin_cant_reach_wordperch)
                         }
                     }
                     busy = false
@@ -1062,26 +1708,33 @@ private fun ReadersPage(model: AppModel, ui: AdminUi) {
     val totals = rememberLive(client, ui.permissionsFor) { client.readerUsage() }.value?.associateBy { it.reader }.orEmpty()
     val list = readers.value?.readers
     val devices = list.orEmpty().flatMap { r -> r.devices.map { it to r.name } }
-    PageHeader("Readers and devices", list?.let { "${plural(it.size, "reader", "readers")}, ${plural(devices.size, "paired TV", "paired TVs")}." }) {
-        WpButton("Invite a reader", { ui.inviting = true }, icon = WpIcons.plus)
+    PageHeader(stringResource(Res.string.admin_place_readers), list?.let {
+        stringResource(Res.string.admin_readers_subtitle, pluralStringResource(Res.plurals.admin_readers_count, it.size, number(it.size)),
+            pluralStringResource(Res.plurals.admin_tvs_count, devices.size, number(devices.size)))
+    }) {
+        WpButton(stringResource(Res.string.admin_invite_reader), { ui.inviting = true }, icon = WpIcons.plus)
     }
     if (list == null) { Pending(readers.problem, readers.reload); return }
-    SectionLabel("Readers")
-    if (!wp.isPhone && list.isNotEmpty()) TableHead("Reader" to 2f, "Status" to 1.4f, "Sign-in" to 1.2f, "TVs" to .6f, "AI, 30 days" to 1.2f, "" to 1.1f)
-    if (list.isEmpty()) TableRow { WpText("No readers yet. Invite someone, or sign in to read yourself.", 15f, c.text3) }
+    SectionLabel(stringResource(Res.string.admin_readers))
+    if (!wp.isPhone && list.isNotEmpty()) TableHead(stringResource(Res.string.admin_column_reader) to 2f, stringResource(Res.string.admin_column_status) to 1.4f,
+        stringResource(Res.string.admin_column_sign_in) to 1.2f, stringResource(Res.string.admin_column_tvs) to .6f,
+        stringResource(Res.string.admin_column_ai_30_days) to 1.2f, "" to 1.1f)
+    if (list.isEmpty()) TableRow { WpText(stringResource(Res.string.admin_no_readers), 15f, c.text3) }
     list.forEach { reader ->
+        val status = stringResource(if (!reader.active) Res.string.admin_reader_removed else if (reader.signedIn) Res.string.admin_reader_signed_in
+            else Res.string.admin_reader_signed_out)
         if (wp.isPhone) TableRow {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val details: @Composable (Modifier) -> Unit = { modifier ->
                     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         WpText(reader.name, 17f, c.text1, weight = FontWeight.SemiBold)
-                        val status = if (!reader.active) "Removed" else if (reader.signedIn) "Signed in" else "Signed out"
-                        WpText("$status  ·  ${signInWith(reader)}  ·  ${plural(reader.devices.size, "paired TV", "paired TVs")}", 14f, c.text2)
+                        WpText("$status  ·  ${signInWith(reader)}  ·  ${pluralStringResource(Res.plurals.admin_tvs_count, reader.devices.size,
+                            number(reader.devices.size))}", 14f, c.text2)
                         totals[reader.id]?.usage?.let { WpText(usageLine(it), 14f, c.text2) }
                     }
                 }
                 val permissions: @Composable (Modifier) -> Unit = { modifier ->
-                    WpButton("Permissions", { ui.permissionsFor = reader }, modifier, kind = ButtonKind.SECONDARY, compact = true)
+                    WpButton(stringResource(Res.string.admin_permissions), { ui.permissionsFor = reader }, modifier, kind = ButtonKind.SECONDARY, compact = true)
                 }
                 // Sideways, Permissions sits beside the reader so it stays on the short screen.
                 if (maxWidth >= 600.dp) Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -1097,24 +1750,25 @@ private fun ReadersPage(model: AppModel, ui: AdminUi) {
             WpText(reader.name, 15f, c.text1, Modifier.weight(2f), weight = FontWeight.SemiBold, maxLines = 1)
             Row(Modifier.weight(1.4f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Dot(if (!reader.active) c.text4 else if (reader.signedIn) c.text1 else c.text4)
-                WpText(if (!reader.active) "Removed" else if (reader.signedIn) "Signed in" else "Signed out", 15f, c.text2)
+                WpText(status, 15f, c.text2)
             }
             WpText(signInWith(reader), 15f, c.text2, Modifier.weight(1.2f), maxLines = 1)
-            WpText("${reader.devices.size}", 15f, c.text2, Modifier.weight(.6f))
+            WpText(number(reader.devices.size), 15f, c.text2, Modifier.weight(.6f))
             WpText(totals[reader.id]?.usage?.let { shortUsage(it) } ?: "–", 15f, c.text2, Modifier.weight(1.2f), maxLines = 1)
             Box(Modifier.weight(1.1f), contentAlignment = Alignment.CenterEnd) {
-                WpButton("Permissions", { ui.permissionsFor = reader }, kind = ButtonKind.SECONDARY, compact = true)
+                WpButton(stringResource(Res.string.admin_permissions), { ui.permissionsFor = reader }, kind = ButtonKind.SECONDARY, compact = true)
             }
         }
     }
-    SectionLabel("Paired TVs", Modifier.padding(top = 44.dp))
-    if (!wp.isPhone && devices.isNotEmpty()) TableHead("Device" to 2f, "Reader" to 1.4f, "Session ends" to 1f)
-    if (devices.isEmpty()) TableRow { WpText("No TVs paired yet. Open WordPerch on a TV to pair it.", 15f, c.text3) }
+    SectionLabel(stringResource(Res.string.admin_paired_tvs), Modifier.padding(top = 44.dp))
+    if (!wp.isPhone && devices.isNotEmpty()) TableHead(stringResource(Res.string.admin_column_device) to 2f,
+        stringResource(Res.string.admin_column_reader) to 1.4f, stringResource(Res.string.admin_column_session_ends) to 1f)
+    if (devices.isEmpty()) TableRow { WpText(stringResource(Res.string.admin_no_tvs), 15f, c.text3) }
     devices.forEach { (device, reader) ->
         if (wp.isPhone) TableRow {
             Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 WpText(device.name, 17f, c.text1, weight = FontWeight.SemiBold)
-                WpText("$reader  ·  Expires ${dateOf(device.expiresAt)}", 14f, c.text2)
+                WpText(stringResource(Res.string.admin_tv_expires, reader, dateOf(device.expiresAt)), 14f, c.text2)
             }
         } else TableRow {
             Row(Modifier.weight(2f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1125,20 +1779,23 @@ private fun ReadersPage(model: AppModel, ui: AdminUi) {
             WpText(dateOf(device.expiresAt), 15f, c.text2, Modifier.weight(1f))
         }
     }
-    WpText("Each reader can unpair their own TVs from Settings, under Devices.", 13f, c.text3, Modifier.padding(top = 14.dp))
+    WpText(stringResource(Res.string.admin_unpair_note), 13f, c.text3, Modifier.padding(top = 14.dp))
 }
 
-private fun signInWith(reader: AdminReader) = if (reader.oidcLinked) "Kavita or ID" else "Kavita"
+private fun signInWith(reader: AdminReader) = if (reader.oidcLinked) tr(Res.string.admin_sign_in_kavita_or_id) else "Kavita"
 
 /** "37 requests" or "37 of 300", the owner's view of one reader's last 30 days. */
-private fun shortUsage(u: UsageSummary) = used(u.month, u.limits.monthly) +
-    if (u.limits.monthly == null) (if (u.month == 1) " request" else " requests") else ""
+@Composable
+private fun shortUsage(u: UsageSummary): String = used(u.month, u.limits.monthly).let { shown ->
+    if (u.limits.monthly == null) pluralStringResource(Res.plurals.admin_usage_requests, u.month, shown) else shown
+}
 
 /** One reader's totals for the owner, in a sentence. */
+@Composable
 private fun usageLine(u: UsageSummary): String = listOfNotNull(
-    "AI: ${shortUsage(u)} in 30 days",
+    stringResource(Res.string.admin_usage_ai, shortUsage(u)),
     u.costs.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.label() },
-    if (u.uncertain > 0) "${u.uncertain} unconfirmed" else null,
+    if (u.uncertain > 0) pluralStringResource(Res.plurals.admin_usage_unconfirmed, u.uncertain, u.uncertain) else null,
 ).joinToString("  ·  ")
 
 private val dailyChoices = listOf(null, 10, 25, 50, 100)
@@ -1174,11 +1831,12 @@ private fun PermissionsPanel(model: AppModel, reader: AdminReader, close: () -> 
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    WpText("Permissions", 22f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+                    WpText(stringResource(Res.string.admin_permissions), 22f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
                     WpText(reader.name, 15f, c.text2, maxLines = 1)
                 }
                 val i = rememberInteraction()
-                Box(Modifier.size(32.dp).clip(CircleShape).semantics { contentDescription = "Close" }.wpTap(i, close).background(c.control),
+                val closeLabel = stringResource(Res.string.common_close)
+                Box(Modifier.size(32.dp).clip(CircleShape).semantics { contentDescription = closeLabel }.wpTap(i, close).background(c.control),
                     contentAlignment = Alignment.Center) { WpIconView(WpIcons.x, 16f, c.text1) }
             }
             val current = draft
@@ -1187,8 +1845,9 @@ private fun PermissionsPanel(model: AppModel, reader: AdminReader, close: () -> 
                 return@Column
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SectionLabel("Libraries")
-                PermissionRow("All their libraries", "Every library their Kavita account can see, including new ones.", current.libraries == null) { all ->
+                SectionLabel(stringResource(Res.string.admin_permissions_libraries))
+                PermissionRow(stringResource(Res.string.admin_permissions_all_libraries), stringResource(Res.string.admin_permissions_all_libraries_detail),
+                    current.libraries == null) { all ->
                     draft = current.copy(libraries = if (all) null else loaded.libraries.map { it.id })
                 }
                 val chosen = current.libraries
@@ -1197,39 +1856,43 @@ private fun PermissionsPanel(model: AppModel, reader: AdminReader, close: () -> 
                         draft = current.copy(libraries = if (on) chosen + library.id else chosen - library.id)
                     }
                 }
-                if (!loaded.librariesAvailable) WpText("Kavita didn't list ${reader.name}'s libraries just now. The saved choice still applies.",
+                if (!loaded.librariesAvailable) WpText(stringResource(Res.string.admin_permissions_libraries_unlisted, reader.name),
                     13f, c.text3, Modifier.padding(top = 4.dp), lineHeight = 18f / 13f)
-                SectionLabel("Allowed", Modifier.padding(top = 22.dp))
-                PermissionRow("Download books", "Open books to read, keep them offline and export them.", current.download) { draft = current.copy(download = it) }
-                PermissionRow("Upload files", "Import reading archives and metadata files.", current.upload) { draft = current.copy(upload = it) }
-                PermissionRow("Edit metadata", "Change book details and run metadata jobs.", current.metadata) { draft = current.copy(metadata = it) }
-                PermissionRow("Intelligence", "Ask, study, recaps and the other AI features.", current.intelligence) { draft = current.copy(intelligence = it) }
+                SectionLabel(stringResource(Res.string.admin_permissions_allowed), Modifier.padding(top = 22.dp))
+                PermissionRow(stringResource(Res.string.admin_permissions_download), stringResource(Res.string.admin_permissions_download_detail),
+                    current.download) { draft = current.copy(download = it) }
+                PermissionRow(stringResource(Res.string.admin_permissions_upload), stringResource(Res.string.admin_permissions_upload_detail),
+                    current.upload) { draft = current.copy(upload = it) }
+                PermissionRow(stringResource(Res.string.admin_permissions_metadata), stringResource(Res.string.admin_permissions_metadata_detail),
+                    current.metadata) { draft = current.copy(metadata = it) }
+                PermissionRow(stringResource(Res.string.admin_permissions_intelligence), stringResource(Res.string.admin_permissions_intelligence_detail),
+                    current.intelligence) { draft = current.copy(intelligence = it) }
                 if (current.intelligence) {
-                    SectionLabel("AI request limits", Modifier.padding(top = 22.dp))
-                    LimitChoice("Each day", dailyChoices, current.dailyRequests) { draft = current.copy(dailyRequests = it) }
-                    LimitChoice("Each month", monthlyChoices, current.monthlyRequests) { draft = current.copy(monthlyRequests = it) }
-                    WpText("A request counts once it’s sent to a model. ${reader.name} sees a gentle note at 80 % and can still use books, notes and sources at the limit.",
+                    SectionLabel(stringResource(Res.string.admin_permissions_limits), Modifier.padding(top = 22.dp))
+                    LimitChoice(stringResource(Res.string.admin_permissions_each_day), dailyChoices, current.dailyRequests) { draft = current.copy(dailyRequests = it) }
+                    LimitChoice(stringResource(Res.string.admin_permissions_each_month), monthlyChoices, current.monthlyRequests) { draft = current.copy(monthlyRequests = it) }
+                    WpText(stringResource(Res.string.admin_permissions_limits_note, reader.name),
                         13f, c.text3, Modifier.padding(top = 4.dp), lineHeight = 18f / 13f)
                     loaded.usage?.let { u ->
-                        SectionLabel("Usage", Modifier.padding(top = 22.dp))
-                        UsageFact("Last 24 hours", used(u.day, u.limits.daily))
-                        UsageFact("Last 30 days", used(u.month, u.limits.monthly))
-                        if (u.costs.isNotEmpty()) UsageFact("Reported cost", u.costs.joinToString(", ") { it.label() })
-                        if (u.unpriced > 0) UsageFact("Cost unknown", "${u.unpriced}")
-                        if (u.uncertain > 0) UsageFact("Unconfirmed", "${u.uncertain}")
-                        WpText("Totals only. What ${reader.name} asked about, and which books, stays private to them.",
+                        SectionLabel(stringResource(Res.string.admin_usage), Modifier.padding(top = 22.dp))
+                        UsageFact(stringResource(Res.string.admin_usage_last_day), used(u.day, u.limits.daily))
+                        UsageFact(stringResource(Res.string.admin_usage_last_month), used(u.month, u.limits.monthly))
+                        if (u.costs.isNotEmpty()) UsageFact(stringResource(Res.string.admin_usage_cost), u.costs.joinToString(", ") { it.label() })
+                        if (u.unpriced > 0) UsageFact(stringResource(Res.string.admin_usage_cost_unknown), number(u.unpriced))
+                        if (u.uncertain > 0) UsageFact(stringResource(Res.string.admin_usage_unconfirmed_label), number(u.uncertain))
+                        WpText(stringResource(Res.string.admin_usage_private, reader.name),
                             13f, c.text3, Modifier.padding(top = 4.dp), lineHeight = 18f / 13f)
                     }
                 }
-                WpText("These add to what ${reader.name}'s Kavita account allows. Reading data stays their own either way.",
+                WpText(stringResource(Res.string.admin_permissions_note, reader.name),
                     13f, c.text3, Modifier.padding(top = 14.dp), lineHeight = 18f / 13f)
                 ReaderSignInSection(model, reader, loaded, page.reload) { fresh -> draft = fresh.permissions }
             }
-            DraftPrompt(draftGuard, "Discard your changes?", "Keep editing", close)
-            ProblemLine(problem ?: if (limitsValid(current)) null else "The daily limit can’t be more than the monthly limit.")
+            DraftPrompt(draftGuard, stringResource(Res.string.common_discard_changes), stringResource(Res.string.common_keep_editing), close)
+            ProblemLine(problem ?: if (limitsValid(current)) null else stringResource(Res.string.admin_limit_invalid))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-                WpButton("Cancel", close, kind = ButtonKind.SECONDARY)
-                WpButton(if (busy) "Saving…" else "Save", {
+                WpButton(stringResource(Res.string.common_cancel), close, kind = ButtonKind.SECONDARY)
+                WpButton(stringResource(if (busy) Res.string.common_saving else Res.string.common_save), {
                     if (!busy) scope.launch {
                         busy = true
                         problem = try {
@@ -1239,7 +1902,7 @@ private fun PermissionsPanel(model: AppModel, reader: AdminReader, close: () -> 
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Throwable) {
-                            if (e is ApiException && e.status == 403) "Sign in as the owner again to change permissions." else failure(e).message
+                            if (e is ApiException && e.status == 403) tr(Res.string.admin_permissions_owner_again) else failure(e).message
                         }
                         busy = false
                     }
@@ -1260,37 +1923,38 @@ private fun ReaderSignInSection(model: AppModel, reader: AdminReader, page: Read
     val client = model.client ?: return
     val actions = rememberActions()
     val email = remember(page.signInEmail) { TextFieldState(page.signInEmail.orEmpty()) }
-    SectionLabel("Sign-in", Modifier.padding(top = 22.dp))
+    SectionLabel(stringResource(Res.string.admin_place_sign_in), Modifier.padding(top = 22.dp))
     when (page.setBy) {
-        "groups" -> WpText("Set by ${reader.name}'s provider groups" + (if (page.groups.isEmpty()) "." else ": ${page.groups.joinToString(", ")}.") +
-            " Saving a change here sets them by hand instead.", 13f, c.text3, Modifier.padding(horizontal = 4.dp), lineHeight = 18f / 13f)
+        "groups" -> WpText(if (page.groups.isEmpty()) stringResource(Res.string.admin_set_by_groups_none, reader.name)
+            else stringResource(Res.string.admin_set_by_groups, reader.name, page.groups.joinToString(", ")),
+            13f, c.text3, Modifier.padding(horizontal = 4.dp), lineHeight = 18f / 13f)
         "owner" -> if (page.oidcLinked) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            WpText("You set these by hand. The provider's groups don't change them.", 13f, c.text3, Modifier.weight(1f), lineHeight = 18f / 13f)
-            WpButton("Use groups", { actions.run("groups") { changed(client.useGroupPermissions(reader.id)); reload() } },
+            WpText(stringResource(Res.string.admin_set_by_hand), 13f, c.text3, Modifier.weight(1f), lineHeight = 18f / 13f)
+            WpButton(stringResource(Res.string.admin_use_groups), { actions.run("groups") { changed(client.useGroupPermissions(reader.id)); reload() } },
                 kind = ButtonKind.SECONDARY, compact = true, enabled = actions.busy == null)
         }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        WpText("Sign-in email", 16f, c.text1, weight = FontWeight.Medium)
+        WpText(stringResource(Res.string.admin_sign_in_email), 16f, c.text1, weight = FontWeight.Medium)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             val save = {
-                actions.run("email", "Saved.") {
+                actions.run("email", tr(Res.string.admin_saved)) {
                     changed(client.readerSignInEmail(reader.id, email.text.toString().trim().ifEmpty { null }))
                     reload()
                 }
             }
             WpField(email, "name@example.com", Modifier.weight(1f), icon = null, keyboard = androidx.compose.ui.text.input.KeyboardType.Email, onDone = { save() })
-            WpButton("Save", { save() }, kind = ButtonKind.SECONDARY, compact = true,
+            WpButton(stringResource(Res.string.common_save), { save() }, kind = ButtonKind.SECONDARY, compact = true,
                 enabled = actions.busy == null && email.text.toString().trim() != page.signInEmail.orEmpty())
         }
-        WpText("When ${reader.name} signs in at your provider with this email, and the provider has verified it, their account is linked to them.",
+        WpText(stringResource(Res.string.admin_sign_in_email_note, reader.name),
             13f, c.text3, lineHeight = 18f / 13f)
     }
     if (page.oidcLinked) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        WpText("Provider account linked", 15f, c.text2, Modifier.weight(1f))
-        WpButton("Unlink", { actions.run("unlink", "Unlinked.") { changed(client.unlinkReaderOidc(reader.id)); reload() } },
+        WpText(stringResource(Res.string.admin_provider_linked), 15f, c.text2, Modifier.weight(1f))
+        WpButton(stringResource(Res.string.admin_unlink), { actions.run("unlink", tr(Res.string.admin_unlinked)) { changed(client.unlinkReaderOidc(reader.id)); reload() } },
             kind = ButtonKind.SECONDARY, compact = true, enabled = actions.busy == null)
     }
     actions.message?.let { WpText(it, 13f, c.text2, Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }) }
@@ -1300,17 +1964,17 @@ private fun ReaderSignInSection(model: AppModel, reader: AdminReader, page: Read
 
 /** What a sign-in setup refusal means, for the owner. */
 private fun signInSetupProblem(e: Throwable): String = when ((e as? ApiException)?.code) {
-    "oidc_unavailable" -> "The provider didn't answer at that address. Check the issuer URL."
-    "oidc_issuer_mismatch" -> "The provider names a different issuer. Copy the issuer URL exactly as your provider shows it."
-    "oidc_pkce_unsupported" -> "The provider doesn't support PKCE, which WordPerch requires."
-    "oidc_misconfigured" -> "Check the issuer URL (https), the client ID and the provider's name (40 characters at most)."
-    "oidc_secret_unavailable" -> "The kept client secret can't be opened. Enter it again."
-    "oidc_managed_by_environment" -> "The server's environment sets the provider. Change it there."
-    "oidc_required" -> "Set up a provider first, so readers have another way in."
-    "password_sign_in_required" -> "Turn password sign-in back on first, so readers have a way in."
-    "email_in_use" -> "Another reader already has that email."
-    "invalid_email" -> "That doesn't look like an email address."
-    "invalid_permissions" -> "Name each group once, in 128 characters at most."
+    "oidc_unavailable" -> tr(Res.string.admin_oidc_unavailable)
+    "oidc_issuer_mismatch" -> tr(Res.string.admin_oidc_issuer_mismatch)
+    "oidc_pkce_unsupported" -> tr(Res.string.admin_oidc_pkce_unsupported)
+    "oidc_misconfigured" -> tr(Res.string.admin_oidc_misconfigured)
+    "oidc_secret_unavailable" -> tr(Res.string.admin_oidc_secret_unavailable)
+    "oidc_managed_by_environment" -> tr(Res.string.admin_oidc_managed_by_environment)
+    "oidc_required" -> tr(Res.string.admin_oidc_required)
+    "password_sign_in_required" -> tr(Res.string.admin_password_sign_in_required)
+    "email_in_use" -> tr(Res.string.admin_email_in_use)
+    "invalid_email" -> tr(Res.string.admin_invalid_email)
+    "invalid_permissions" -> tr(Res.string.admin_invalid_group_permissions)
     else -> adminProblem(e)
 }
 
@@ -1321,7 +1985,7 @@ private fun SignInPage(model: AppModel) {
     val live = rememberLive(client) { client.identitySetup() }
     var setup by remember { mutableStateOf<IdentitySetup?>(null) }
     LaunchedEffect(live.value) { live.value?.let { setup = it } }
-    PageHeader("Sign-in", "How readers sign in: your identity provider, Kavita passwords and what each provider group may do.")
+    PageHeader(stringResource(Res.string.admin_place_sign_in), stringResource(Res.string.admin_sign_in_subtitle))
     val value = setup
     if (value == null) {
         Pending(live.problem, live.reload)
@@ -1340,12 +2004,12 @@ private fun ProviderSection(client: wordperch.client.WordPerchClient, setup: Ide
     val actions = rememberActions()
     var problem by remember { mutableStateOf<String?>(null) }
     Column {
-        SectionLabel("Identity provider")
+        SectionLabel(stringResource(Res.string.admin_identity_provider))
         if (setup.source == "environment") {
-            SettingLine("Name", setup.name.orEmpty())
-            SettingLine("Issuer", setup.issuer.orEmpty())
-            SettingLine("Client ID", setup.clientId.orEmpty())
-            Note("The server's environment sets this provider (WORDPERCH_OIDC_*). Change it there and restart the server.")
+            SettingLine(stringResource(Res.string.admin_name), setup.name.orEmpty())
+            SettingLine(stringResource(Res.string.admin_issuer), setup.issuer.orEmpty())
+            SettingLine(stringResource(Res.string.admin_client_id), setup.clientId.orEmpty())
+            Note(stringResource(Res.string.admin_provider_from_environment))
             return@Column
         }
         val name = remember(setup) { TextFieldState(setup.name.orEmpty()) }
@@ -1356,28 +2020,29 @@ private fun ProviderSection(client: wordperch.client.WordPerchClient, setup: Ide
         val readers = remember(setup) { TextFieldState(setup.readerGroups.joinToString(", ")) }
         fun list(state: TextFieldState) = state.text.toString().split(',').map(String::trim).filter(String::isNotEmpty)
         Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 8.dp).widthIn(max = 720.dp)) {
-            AdminField("Name on the sign-in button", name, "Household ID")
-            AdminField("Issuer URL", issuer, "https://id.example.com/application/o/wordperch/")
-            AdminField("Client ID", clientId, "wordperch")
-            AdminField("Client secret", secret, if (setup.hasSecret) "Kept. Enter a new one to replace it." else "Leave empty for a public client", secret = true)
-            AdminField("Administrator groups", admins, "Members may administer this server. Separate with commas.")
-            AdminField("Reader groups", readers, "Only members may sign in. Empty: any linked account.")
+            AdminField(stringResource(Res.string.admin_provider_button_name), name, stringResource(Res.string.admin_provider_button_placeholder))
+            AdminField(stringResource(Res.string.admin_issuer_url), issuer, "https://id.example.com/application/o/wordperch/")
+            AdminField(stringResource(Res.string.admin_client_id), clientId, "wordperch") // i18n-ignore: an example client ID
+            AdminField(stringResource(Res.string.admin_client_secret), secret,
+                stringResource(if (setup.hasSecret) Res.string.admin_client_secret_kept else Res.string.admin_client_secret_public), secret = true)
+            AdminField(stringResource(Res.string.admin_admin_groups), admins, stringResource(Res.string.admin_admin_groups_help))
+            AdminField(stringResource(Res.string.admin_reader_groups), readers, stringResource(Res.string.admin_reader_groups_help))
         }
-        WpText("Register these at your provider:", 14f, c.text2, Modifier.padding(top = 18.dp))
-        AddressLine("Redirect URI", setup.redirectUri)
-        AddressLine("Back-channel logout", setup.logoutUri)
+        WpText(stringResource(Res.string.admin_register_at_provider), 14f, c.text2, Modifier.padding(top = 18.dp))
+        AddressLine(stringResource(Res.string.admin_redirect_uri), setup.redirectUri)
+        AddressLine(stringResource(Res.string.admin_backchannel_logout), setup.logoutUri)
         ProblemLine(problem)
         actions.message?.let { Note(it) }
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-            if (setup.source == "admin") WpButton("Remove", {
+            if (setup.source == "admin") WpButton(stringResource(Res.string.common_remove), {
                 problem = null
-                actions.run("remove", "Removed. Readers sign in with Kavita.") {
+                actions.run("remove", tr(Res.string.admin_provider_removed)) {
                     try { saved(client.removeIdentitySetup()) } catch (e: ApiException) { problem = signInSetupProblem(e) }
                 }
             }, kind = ButtonKind.SECONDARY, enabled = actions.busy == null)
-            WpButton(if (actions.busy == "save") "Checking…" else "Save", {
+            WpButton(stringResource(if (actions.busy == "save") Res.string.admin_checking else Res.string.common_save), {
                 problem = null
-                actions.run("save", "Saved. Readers can sign in with ${name.text.toString().trim()}.") {
+                actions.run("save", tr(Res.string.admin_provider_saved, name.text.toString().trim())) {
                     try {
                         saved(client.saveIdentitySetup(IdentitySetupChange(issuer.text.toString().trim(), clientId.text.toString().trim(),
                             secret.text.toString().takeIf(String::isNotEmpty), name.text.toString().trim(), setup.roleClaim, list(admins), list(readers))))
@@ -1396,26 +2061,27 @@ private fun PasswordSection(client: wordperch.client.WordPerchClient, setup: Ide
     val actions = rememberActions()
     var problem by remember { mutableStateOf<String?>(null) }
     Column {
-        SectionLabel("Kavita passwords")
+        SectionLabel(stringResource(Res.string.admin_kavita_passwords))
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                WpText("Sign in with Kavita", 16f, c.text1, weight = FontWeight.Medium)
+                WpText(stringResource(Res.string.admin_sign_in_with_kavita), 16f, c.text1, weight = FontWeight.Medium)
+                val provider = setup.name ?: stringResource(Res.string.admin_your_provider)
                 WpText(when {
-                    setup.passwordSignInForced -> "The server's environment keeps this on (WORDPERCH_PASSWORD_SIGN_IN=on)."
-                    setup.source == null -> "Readers sign in with their Kavita password or key. Set up a provider to turn this off."
-                    setup.passwordSignIn -> "Readers may use their Kavita password or key as well as ${setup.name ?: "your provider"}."
-                    else -> "Readers sign in with ${setup.name ?: "your provider"} only. An invited reader still joins with Kavita once."
+                    setup.passwordSignInForced -> stringResource(Res.string.admin_password_forced)
+                    setup.source == null -> stringResource(Res.string.admin_password_only)
+                    setup.passwordSignIn -> stringResource(Res.string.admin_password_also, provider)
+                    else -> stringResource(Res.string.admin_provider_only, provider)
                 }, 13f, c.text3, lineHeight = 18f / 13f)
             }
-            Toggle(setup.passwordSignIn, "Sign in with Kavita", enabled = actions.busy == null && setup.source != null && !setup.passwordSignInForced) { on ->
+            Toggle(setup.passwordSignIn, stringResource(Res.string.admin_sign_in_with_kavita), enabled = actions.busy == null && setup.source != null && !setup.passwordSignInForced) { on ->
                 problem = null
                 actions.run("password") {
                     try { saved(client.passwordSignIn(on)) } catch (e: ApiException) { problem = signInSetupProblem(e) }
                 }
             }
         }
-        if (!setup.passwordSignIn) Note("If the provider stops working, set WORDPERCH_PASSWORD_SIGN_IN=on on the server to sign in with Kavita again.")
+        if (!setup.passwordSignIn) Note(stringResource(Res.string.admin_password_recovery))
         ProblemLine(problem)
     }
 }
@@ -1428,40 +2094,44 @@ private fun GroupSection(client: wordperch.client.WordPerchClient, setup: Identi
     var draft by remember(setup.groups) { mutableStateOf(setup.groups) }
     val adding = rememberTextFieldState()
     Column {
-        SectionLabel("Permissions by group")
-        WpText("Each sign-in sets a reader's permissions from their groups. A reader in several gets everything any of them allows. " +
-            "Readers you set by hand in Readers and devices keep your choice.", 13f, c.text3, Modifier.padding(horizontal = 4.dp, vertical = 4.dp), lineHeight = 18f / 13f)
+        SectionLabel(stringResource(Res.string.admin_permissions_by_group))
+        WpText(stringResource(Res.string.admin_permissions_by_group_note), 13f, c.text3, Modifier.padding(horizontal = 4.dp, vertical = 4.dp), lineHeight = 18f / 13f)
         if (draft.isNotEmpty() && wp.isPhone) draft.forEachIndexed { index, group ->
             fun set(change: GroupPermission) { draft = draft.toMutableList().also { it[index] = change } }
             Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).background(c.fill2).padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         WpText(group.group, 16f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
-                        WpText(group.libraries?.let { "${it.size} libraries" } ?: "All libraries", 13f, c.text3, maxLines = 1)
+                        WpText(groupLibraries(group), 13f, c.text3, maxLines = 1)
                     }
-                    WpButton("Remove", { draft = draft - group }, kind = ButtonKind.DIMMED, compact = true)
+                    WpButton(stringResource(Res.string.common_remove), { draft = draft - group }, kind = ButtonKind.DIMMED, compact = true)
                 }
-                PermissionRow("Download books", null, group.download) { set(group.copy(download = it)) }
-                PermissionRow("Upload files", null, group.upload) { set(group.copy(upload = it)) }
-                PermissionRow("Edit metadata", null, group.metadata) { set(group.copy(metadata = it)) }
-                PermissionRow("Intelligence", null, group.intelligence) { set(group.copy(intelligence = it)) }
+                PermissionRow(stringResource(Res.string.admin_permissions_download), null, group.download) { set(group.copy(download = it)) }
+                PermissionRow(stringResource(Res.string.admin_permissions_upload), null, group.upload) { set(group.copy(upload = it)) }
+                PermissionRow(stringResource(Res.string.admin_permissions_metadata), null, group.metadata) { set(group.copy(metadata = it)) }
+                PermissionRow(stringResource(Res.string.admin_permissions_intelligence), null, group.intelligence) { set(group.copy(intelligence = it)) }
             }
         } else if (draft.isNotEmpty()) {
-            TableHead("Group" to 2f, "Download" to 1f, "Upload" to 1f, "Metadata" to 1f, "Intelligence" to 1f, "" to .6f)
+            TableHead(stringResource(Res.string.admin_column_group) to 2f, stringResource(Res.string.admin_column_download) to 1f,
+                stringResource(Res.string.admin_column_upload) to 1f, stringResource(Res.string.admin_column_metadata) to 1f,
+                stringResource(Res.string.admin_permissions_intelligence) to 1f, "" to .6f)
             draft.forEachIndexed { index, group ->
                 fun set(change: GroupPermission) { draft = draft.toMutableList().also { it[index] = change } }
                 TableRow {
                     Column(Modifier.weight(2f)) {
                         WpText(group.group, 15f, c.text1, weight = FontWeight.Medium, maxLines = 1)
-                        WpText(group.libraries?.let { "${it.size} libraries" } ?: "All libraries", 13f, c.text3, maxLines = 1)
+                        WpText(groupLibraries(group), 13f, c.text3, maxLines = 1)
                     }
-                    Box(Modifier.weight(1f)) { Toggle(group.download, "${group.group}: Download") { set(group.copy(download = it)) } }
-                    Box(Modifier.weight(1f)) { Toggle(group.upload, "${group.group}: Upload") { set(group.copy(upload = it)) } }
-                    Box(Modifier.weight(1f)) { Toggle(group.metadata, "${group.group}: Metadata") { set(group.copy(metadata = it)) } }
-                    Box(Modifier.weight(1f)) { Toggle(group.intelligence, "${group.group}: Intelligence") { set(group.copy(intelligence = it)) } }
+                    Box(Modifier.weight(1f)) { Toggle(group.download, stringResource(Res.string.admin_group_download, group.group)) { set(group.copy(download = it)) } }
+                    Box(Modifier.weight(1f)) { Toggle(group.upload, stringResource(Res.string.admin_group_upload, group.group)) { set(group.copy(upload = it)) } }
+                    Box(Modifier.weight(1f)) { Toggle(group.metadata, stringResource(Res.string.admin_group_metadata, group.group)) { set(group.copy(metadata = it)) } }
+                    Box(Modifier.weight(1f)) {
+                        Toggle(group.intelligence, stringResource(Res.string.admin_group_intelligence, group.group)) { set(group.copy(intelligence = it)) }
+                    }
                     Box(Modifier.weight(.6f), contentAlignment = Alignment.CenterEnd) {
                         val i = rememberInteraction()
-                        Box(Modifier.size(32.dp).clip(CircleShape).semantics { contentDescription = "Remove ${group.group}" }
+                        val removeLabel = stringResource(Res.string.admin_remove_named, group.group)
+                        Box(Modifier.size(32.dp).clip(CircleShape).semantics { contentDescription = removeLabel }
                             .wpTap(i, { draft = draft - group }).background(c.control), contentAlignment = Alignment.Center) { WpIconView(WpIcons.x, 14f, c.text2) }
                     }
                 }
@@ -1475,15 +2145,15 @@ private fun GroupSection(client: wordperch.client.WordPerchClient, setup: Identi
                     adding.clearText()
                 }
             }
-            WpField(adding, "Group name, as the provider sends it", Modifier.weight(1f), icon = null, onDone = { add() })
-            WpButton("Add group", { add() }, kind = ButtonKind.SECONDARY, compact = true, enabled = adding.text.isNotBlank())
+            WpField(adding, stringResource(Res.string.admin_group_name_placeholder), Modifier.weight(1f), icon = null, onDone = { add() })
+            WpButton(stringResource(Res.string.admin_add_group), { add() }, kind = ButtonKind.SECONDARY, compact = true, enabled = adding.text.isNotBlank())
         }
         ProblemLine(problem)
         actions.message?.let { Note(it) }
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.End) {
-            WpButton("Save groups", {
+            WpButton(stringResource(Res.string.admin_save_groups), {
                 problem = null
-                actions.run("groups", "Saved. Each reader's next sign-in uses them.") {
+                actions.run("groups", tr(Res.string.admin_groups_saved)) {
                     try { saved(client.groupPermissions(draft)) } catch (e: ApiException) { problem = signInSetupProblem(e) }
                 }
             }, enabled = actions.busy == null && draft != setup.groups)
@@ -1492,6 +2162,12 @@ private fun GroupSection(client: wordperch.client.WordPerchClient, setup: Identi
 }
 
 /** An address the owner copies into the provider: beside its label on a wide screen, under it on a phone, whole. */
+/** "3 libraries", or "All libraries" for a group that isn't limited to some. */
+@Composable
+private fun groupLibraries(group: GroupPermission): String = group.libraries?.let {
+    pluralStringResource(Res.plurals.admin_group_libraries, it.size, number(it.size))
+} ?: stringResource(Res.string.admin_all_libraries)
+
 @Composable
 private fun AddressLine(label: String, value: String) {
     val c = wp.colors
@@ -1526,7 +2202,7 @@ private fun LimitChoice(label: String, choices: List<Int?>, value: Int?, set: (I
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // A limit set elsewhere (the API) sits in order among the usual ones, after "No limit".
             (listOf<Int?>(null) + (choices.filterNotNull() + listOfNotNull(value)).distinct().sorted()).forEach { n ->
-                WpChip(n?.toString() ?: "No limit", n == value, { set(n) }, fullTouch = true)
+                WpChip(n?.let { number(it) } ?: stringResource(Res.string.admin_no_limit), n == value, { set(n) }, fullTouch = true)
             }
         }
     }
@@ -1545,9 +2221,10 @@ private fun UsageFact(label: String, value: String) {
 private fun PermissionRow(label: String, description: String?, on: Boolean, set: (Boolean) -> Unit) {
     val c = wp.colors
     val i = rememberInteraction()
+    val state = stringResource(if (on) Res.string.common_on else Res.string.common_off)
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).wpTap(i, { set(!on) }, role = Role.Switch)
-            .semantics { stateDescription = if (on) "On" else "Off" }.padding(horizontal = 4.dp, vertical = 10.dp),
+            .semantics { stateDescription = state }.padding(horizontal = 4.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1584,10 +2261,10 @@ private fun InvitePanel(model: AppModel, ui: AdminUi, close: () -> Unit) {
                 throw e
             } catch (e: Throwable) {
                 problem = when {
-                    e is ApiException && e.status == 409 -> "There are too many active invitations. Try again when one expires."
-                    e is ApiException && e.status == 403 -> "Sign in as the owner again to invite a reader."
-                    e is ApiException -> "Could not create an invitation. Try again."
-                    else -> "Can't reach your server."
+                    e is ApiException && e.status == 409 -> tr(Res.string.admin_invite_too_many)
+                    e is ApiException && e.status == 403 -> tr(Res.string.admin_invite_owner_again)
+                    e is ApiException -> tr(Res.string.admin_invite_failed)
+                    else -> tr(Res.string.admin_cant_reach_server_sentence)
                 }
             }
             busy = false
@@ -1603,30 +2280,30 @@ private fun InvitePanel(model: AppModel, ui: AdminUi, close: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                WpText("Invite a reader", 22f, c.text1, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.SemiBold)
+                WpText(stringResource(Res.string.admin_invite_reader), 22f, c.text1, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.SemiBold)
                 val i = rememberInteraction()
-                Box(Modifier.size(32.dp).clip(CircleShape).semantics { contentDescription = "Close" }.wpTap(i, close).background(c.control),
+                val closeLabel = stringResource(Res.string.common_close)
+                Box(Modifier.size(32.dp).clip(CircleShape).semantics { contentDescription = closeLabel }.wpTap(i, close).background(c.control),
                     contentAlignment = Alignment.Center) { WpIconView(WpIcons.x, 16f, c.text1) }
             }
-            WpText("Readers sign in with their own Kavita account. An invitation lets one Kavita user in, once, even while this server takes no new readers.",
-                15f, c.text3, lineHeight = 21f / 15f)
-            LabelledField("Kavita username", name, "Their exact username in Kavita", onDone = { create() },
-                help = "Use the name exactly as Kavita has it. Up to 80 characters.")
+            WpText(stringResource(Res.string.admin_invite_intro), 15f, c.text3, lineHeight = 21f / 15f)
+            LabelledField(stringResource(Res.string.admin_invite_username), name, stringResource(Res.string.admin_invite_username_placeholder), onDone = { create() },
+                help = stringResource(Res.string.admin_invite_username_help))
             ProblemLine(problem)
             invitation?.let { inv ->
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WpText("Invitation for $invited", 13f, c.text2, weight = FontWeight.SemiBold)
+                    WpText(stringResource(Res.string.admin_invitation_for, invited), 13f, c.text2, weight = FontWeight.SemiBold)
                     Command(inv.code, prompt = false)
                     // The same code as a link: opening it fills the code into sign-in.
                     model.server?.let { server -> Command("$server/reader/?invite=${inv.code}", 12f, prompt = false) }
-                    WpText("Share the code or the link with $invited. They sign in with their Kavita account; the code works once and expires in one hour.",
-                        13f, c.text3, lineHeight = 18f / 13f)
+                    WpText(stringResource(Res.string.admin_invite_share, invited), 13f, c.text3, lineHeight = 18f / 13f)
                 }
             }
             Spacer(Modifier.weight(1f, fill = !phone))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-                WpButton(if (invitation != null) "Done" else "Cancel", close, kind = ButtonKind.SECONDARY)
-                WpButton(if (busy) "Creating…" else if (invitation != null) "Create another" else "Create invite", { create() }, enabled = valid && !busy)
+                WpButton(stringResource(if (invitation != null) Res.string.common_done else Res.string.common_cancel), close, kind = ButtonKind.SECONDARY)
+                WpButton(stringResource(if (busy) Res.string.admin_creating else if (invitation != null) Res.string.admin_create_another
+                    else Res.string.admin_create_invite), { create() }, enabled = valid && !busy)
             }
         }
     }
@@ -1652,13 +2329,13 @@ private fun AiPage(model: AppModel) {
     LaunchedEffect(working, jobs.value) { if (working) { kotlinx.coroutines.delay(4_000); jobs.reload() } }
     val summary = jobs.value?.let { j ->
         when {
-            j.running > 0 -> "${j.running} running, ${j.queued} waiting. Nothing it reads leaves your server."
-            j.queued > 0 -> "${j.queued} waiting to run. Nothing it reads leaves your server."
-            else -> "Recaps and X-Ray from your server's own AI model. Nothing it reads leaves your server."
+            j.running > 0 -> stringResource(Res.string.admin_ai_running, j.running, j.queued)
+            j.queued > 0 -> stringResource(Res.string.admin_ai_waiting, j.queued)
+            else -> null
         }
-    } ?: "Recaps and X-Ray from your server's own AI model. Nothing it reads leaves your server."
-    PageHeader("AI and X-Ray", summary) {
-        WpButton("Refresh", { models.reload(); grants.reload(); jobs.reload(); runtime.reload() }, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw)
+    } ?: stringResource(Res.string.admin_ai_subtitle)
+    PageHeader(stringResource(Res.string.admin_place_ai), summary) {
+        WpButton(stringResource(Res.string.admin_refresh), { models.reload(); grants.reload(); jobs.reload(); runtime.reload() }, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw)
     }
     // Readers' own keys come first: on a fresh server they're how readers get answers at all (#207).
     OpenCodeReaders(client, model.platform::openUrl)
@@ -1674,20 +2351,21 @@ private fun AiPage(model: AppModel) {
     Spacer(Modifier.height(36.dp))
     PrepareBooks(model, onStarted = jobs.reload)
     Spacer(Modifier.height(36.dp))
-    SectionLabel("Local model access")
+    SectionLabel(stringResource(Res.string.admin_local_model_access))
     val available = models.value.orEmpty()
     if (available.isNotEmpty()) {
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (item in available) WpChip(item.label + if (item.status == "offline") " · Offline" else "",
+            for (item in available) WpChip(if (item.status == "offline") stringResource(Res.string.admin_model_offline, item.label) else item.label,
                 item.id == target, { if (actions.busy == null) selection = item.id })
         }
         Spacer(Modifier.height(14.dp))
     }
     val shown = list
     if (shown == null) { Pending(grants.problem, grants.reload); return }
-    TableHead("Reader" to 2f, "May use the model" to 1.3f, "May schedule work" to 1.3f)
-    if (shown.isEmpty()) TableRow { WpText("Available after the local model is configured and a reader signs in.", 15f, c.text3) }
+    TableHead(stringResource(Res.string.admin_column_reader) to 2f, stringResource(Res.string.admin_column_may_use_model) to 1.3f,
+        stringResource(Res.string.admin_column_may_schedule) to 1.3f)
+    if (shown.isEmpty()) TableRow { WpText(stringResource(Res.string.admin_grants_empty), 15f, c.text3) }
     shown.forEach { grant ->
         fun change(update: LocalProviderGrantUpdate) = actions.run(grant.id) {
             val updated = client.changeProviderGrant(grant.id, update, target)
@@ -1696,17 +2374,19 @@ private fun AiPage(model: AppModel) {
         TableRow {
             WpText(grant.name, 15f, c.text1, Modifier.weight(2f), weight = FontWeight.SemiBold, maxLines = 1)
             Box(Modifier.weight(1.3f)) {
-                Toggle(grant.allowed, "Model access for ${grant.name}", actions.busy == null) { change(LocalProviderGrantUpdate(allowed = it)) }
+                Toggle(grant.allowed, stringResource(Res.string.admin_grant_model_access, grant.name), actions.busy == null) {
+                    change(LocalProviderGrantUpdate(allowed = it))
+                }
             }
             Box(Modifier.weight(1.3f)) {
-                if (grant.allowed) Toggle(grant.canSchedule, "Scheduling for ${grant.name}", actions.busy == null) {
+                if (grant.allowed) Toggle(grant.canSchedule, stringResource(Res.string.admin_grant_scheduling, grant.name), actions.busy == null) {
                     change(LocalProviderGrantUpdate(allowed = true, canSchedule = it))
-                } else WpText("Needs model access", 14f, c.text4)
+                } else WpText(stringResource(Res.string.admin_needs_model_access), 14f, c.text4)
             }
         }
     }
     Note(actions.message)
-    WpText("Scheduled work runs while the reader is away, such as preparing recaps for a whole book.", 13f, c.text3, Modifier.padding(top = 14.dp))
+    WpText(stringResource(Res.string.admin_scheduled_note), 13f, c.text3, Modifier.padding(top = 14.dp))
 }
 
 /** The container engine and the agent programs, read-only (#178). */
@@ -1714,19 +2394,19 @@ private fun AiPage(model: AppModel) {
 private fun AgentContainers(status: Live<AgentRuntimeStatus>, client: WordPerchClient) {
     val c = wp.colors
     val actions = rememberActions()
-    SectionLabel("Agent programs")
+    SectionLabel(stringResource(Res.string.admin_agent_programs))
     val value = status.value
     if (value == null) { Pending(status.problem, status.reload); return }
-    SettingLine("Containers", containerEngine(value))
+    SettingLine(stringResource(Res.string.admin_containers), containerEngine(value))
     value.warning?.let { WpText(it, 14f, c.text2, Modifier.padding(start = 4.dp, top = 12.dp, bottom = 12.dp), lineHeight = 20f / 14f) }
     for (harness in value.harnesses) SettingLine(harness.label, harnessState(harness))
-    if (value.engine != null) SettingLine("Updates", updateSchedule(value))
+    if (value.engine != null) SettingLine(stringResource(Res.string.admin_updates), updateSchedule(value))
     // Each program's image and the one kept from its last update, which the owner can go back to (#177).
     for (harness in value.harnesses) {
-        harness.image?.let { ImageLine("${harness.label} image", imageLine(it)) }
+        harness.image?.let { ImageLine(stringResource(Res.string.admin_harness_image, harness.label), imageLine(it)) }
         harness.previous?.let { previous ->
-            ImageLine("Kept for rollback", imageLine(previous)) {
-                WpButton("Roll back", {
+            ImageLine(stringResource(Res.string.admin_kept_for_rollback), imageLine(previous)) {
+                WpButton(stringResource(Res.string.admin_roll_back), {
                     actions.run(harness.id, rolledBackNote(harness.label, previous)) {
                         client.rollBackAgentImage(harness.id)
                         status.reload()
@@ -1753,7 +2433,10 @@ private fun RecentRuns(harnesses: List<HarnessReadiness>) {
     Spacer(Modifier.height(18.dp))
     // On a phone the start time sits under the run, so nothing is cut short.
     val phone = wp.isPhone
-    if (phone) TableHead("Recent runs" to 1.3f, "Result" to 1f) else TableHead("Recent runs" to 1.6f, "Started" to 1f, "Result" to 1.8f)
+    val recent = stringResource(Res.string.admin_column_recent_runs)
+    val outcome = stringResource(Res.string.admin_column_result)
+    if (phone) TableHead(recent to 1.3f, outcome to 1f)
+    else TableHead(recent to 1.6f, stringResource(Res.string.admin_column_started) to 1f, outcome to 1.8f)
     for ((label, run) in runs) TableRow {
         val result = if (run.outcome == "failed" || run.outcome == "refused") c.text1 else c.text2
         if (phone) {
@@ -1775,26 +2458,26 @@ internal fun recentRuns(harnesses: List<HarnessReadiness>, limit: Int = 6): List
     harnesses.flatMap { h -> h.runs.map { h.label to it } }.sortedByDescending { it.second.startedAt }.take(limit)
 
 /** "Claude · Explain", "Claude · Sign-in check", … */
-internal fun runKind(label: String, kind: String): String = "$label · " + when (kind) {
-    "status" -> "Sign-in check"
-    "sign_in" -> "Sign-in"
-    "sign_out" -> "Sign-out"
-    "explain" -> "Explain"
-    "credentials" -> "Sign-in refresh"
-    else -> "Start"
-}
+internal fun runKind(label: String, kind: String): String = "$label · " + tr(when (kind) {
+    "status" -> Res.string.admin_run_status
+    "sign_in" -> Res.string.admin_run_sign_in
+    "sign_out" -> Res.string.admin_run_sign_out
+    "explain" -> Res.string.admin_run_explain
+    "credentials" -> Res.string.admin_run_credentials
+    else -> Res.string.admin_run_start
+})
 
 /** "Finished in 4 s", "Running", "Stopped", "Failed: …" or "Refused: …". A refreshed sign-in is "Saved". */
 internal fun runResult(run: AgentRun): String {
     val reason = run.reason?.trimEnd('.')
-    if (run.kind == "credentials" && run.outcome == "completed") return "Saved"
+    if (run.kind == "credentials" && run.outcome == "completed") return tr(Res.string.admin_run_saved)
     return when (run.outcome) {
-        "discarded" -> "Not needed: a newer sign-in was saved"
-        "running" -> "Running"
-        "completed" -> "Finished" + (run.seconds?.takeIf { it >= 1 }?.let { " in $it s" } ?: "")
-        "stopped" -> "Stopped"
-        "refused" -> "Refused" + (reason?.let { ": $it" } ?: "")
-        else -> "Failed" + (reason?.let { ": $it" } ?: "")
+        "discarded" -> tr(Res.string.admin_run_discarded)
+        "running" -> tr(Res.string.admin_run_running)
+        "completed" -> run.seconds?.takeIf { it >= 1 }?.let { tr(Res.string.admin_run_finished_in, shownNumber(it)) } ?: tr(Res.string.admin_run_finished)
+        "stopped" -> tr(Res.string.admin_job_stopped)
+        "refused" -> reason?.let { tr(Res.string.admin_refused_reason, it) } ?: tr(Res.string.admin_refused)
+        else -> reason?.let { tr(Res.string.admin_run_failed_reason, it) } ?: tr(Res.string.admin_run_failed)
     }
 }
 
@@ -1807,40 +2490,46 @@ private fun EgressProxies(proxies: List<EgressProxyStatus>) {
     if (proxies.isEmpty()) return
     val c = wp.colors
     Spacer(Modifier.height(28.dp))
-    SectionLabel("Network access")
-    for (proxy in proxies) SettingLine("${proxy.label} proxy", egressState(proxy))
+    SectionLabel(stringResource(Res.string.admin_network_access))
+    for (proxy in proxies) SettingLine(stringResource(Res.string.admin_proxy_label, proxy.label), egressState(proxy))
     for (proxy in proxies) egressNote(proxy)?.let {
         WpText(it, 14f, c.text2, Modifier.padding(start = 4.dp, top = 12.dp), lineHeight = 20f / 14f)
     }
     val refusals = recentRefusals(proxies)
     if (refusals.isEmpty()) return
     Spacer(Modifier.height(18.dp))
-    TableHead("Refused" to 2f, "For" to 1f, "Why" to 1.6f)
+    TableHead(stringResource(Res.string.admin_column_refused) to 2f, stringResource(Res.string.admin_column_for) to 1f,
+        stringResource(Res.string.admin_column_why) to 1.6f)
     for ((label, refusal) in refusals) TableRow {
         WpText(refusalTarget(refusal), 15f, c.text1, Modifier.weight(2f), maxLines = 1)
         WpText(label, 15f, c.text2, Modifier.weight(1f), maxLines = 1)
         WpText(refusalReason(refusal.reason), 15f, c.text2, Modifier.weight(1.6f), maxLines = 2)
     }
-    WpText("Agent programs reach only the sites their provider declared, through this proxy. It logs where each request went, never what it carried.",
+    WpText(stringResource(Res.string.admin_proxy_note),
         13f, c.text3, Modifier.padding(top = 14.dp, start = 4.dp), lineHeight = 18f / 13f)
 }
 
 /** "Running · 12 allowed, 2 refused", "Starts when first needed", "Restarting" or "Not running". */
 internal fun egressState(proxy: EgressProxyStatus): String = when (proxy.state) {
-    "running" -> "Running · ${proxy.admitted} allowed, ${proxy.refused} refused"
-    "stopped" -> "Starts when first needed"
-    "restarting" -> "Restarting"
-    else -> "Not running"
+    "running" -> tr(Res.string.admin_proxy_running, shownNumber(proxy.admitted), shownNumber(proxy.refused))
+    "stopped" -> tr(Res.string.admin_proxy_stopped)
+    "restarting" -> tr(Res.string.admin_proxy_restarting)
+    else -> tr(Res.string.admin_proxy_not_running)
 }
 
 /** One sentence when the server had to restart a proxy, or couldn't start it. */
-internal fun egressNote(proxy: EgressProxyStatus): String? {
+@Composable
+internal fun egressNote(proxy: EgressProxyStatus): String? = egressNote(proxy) { resource, n, args -> pluralStringResource(resource, n, *args) }
+
+/** [egressNote], with its restarts counted by [count]. */
+internal inline fun egressNote(proxy: EgressProxyStatus, count: Counted): String? {
     val problem = proxy.problem?.trimEnd('.')
     return when {
-        proxy.state == "failed" -> "The ${proxy.label} proxy isn’t running, so ${proxy.label} can’t reach the internet. " +
-            (problem?.let { "$it. " } ?: "") + "Your server keeps trying."
-        proxy.restarts > 0 -> "Your server restarted the ${proxy.label} proxy " +
-            (if (proxy.restarts == 1) "once" else "${proxy.restarts} times") + (problem?.let { ". Last time: ${it.replaceFirstChar(Char::lowercase)}." } ?: ".")
+        proxy.state == "failed" -> problem?.let { tr(Res.string.admin_proxy_failed_reason, proxy.label, it) }
+            ?: tr(Res.string.admin_proxy_failed, proxy.label)
+        proxy.restarts > 0 -> problem?.let {
+            count(Res.plurals.admin_proxy_restarted_reason, proxy.restarts, arrayOf<Any>(proxy.restarts, proxy.label, it.replaceFirstChar(Char::lowercase)))
+        } ?: count(Res.plurals.admin_proxy_restarted, proxy.restarts, arrayOf<Any>(proxy.restarts, proxy.label))
         else -> null
     }
 }
@@ -1852,18 +2541,18 @@ internal fun recentRefusals(proxies: List<EgressProxyStatus>, limit: Int = 6): L
         .take(limit)
 
 internal fun refusalTarget(refusal: EgressRefusal): String =
-    (refusal.host ?: "Unknown site") + (refusal.port?.takeIf { it != "443" }?.let { ":$it" } ?: "")
+    (refusal.host ?: tr(Res.string.admin_unknown_site)) + (refusal.port?.takeIf { it != "443" }?.let { ":$it" } ?: "")
 
 /** The proxy's reason, in words. */
 internal fun refusalReason(reason: String?): String = when (reason) {
-    "not-allowed" -> "Not a site this program may use"
-    "port", "not-connect" -> "Not a secure connection"
-    "private-address" -> "Points into your own network"
-    "not-a-name", "bad-target" -> "Not a site name"
-    "dns" -> "The site couldn’t be found"
-    "dial" -> "The site didn’t answer"
-    null -> "Refused"
-    else -> "Refused: ${reason.replace('-', ' ')}"
+    "not-allowed" -> tr(Res.string.admin_refusal_not_allowed)
+    "port", "not-connect" -> tr(Res.string.admin_refusal_not_connect)
+    "private-address" -> tr(Res.string.admin_refusal_private)
+    "not-a-name", "bad-target" -> tr(Res.string.admin_refusal_not_a_name)
+    "dns" -> tr(Res.string.admin_refusal_dns)
+    "dial" -> tr(Res.string.admin_refusal_dial)
+    null -> tr(Res.string.admin_refused)
+    else -> tr(Res.string.admin_refused_reason, reason.replace('-', ' '))
 }
 
 /** An image's line, with an optional action at its end. On a phone the details sit under the label, whole. */
@@ -1897,14 +2586,15 @@ private fun ImageLine(label: String, value: String, action: (@Composable () -> U
  */
 internal fun imageLine(image: AgentImage): String {
     val digest = "sha256:" + image.digest.removePrefix("sha256:").take(12)
-    if (!image.verified) return "Doesn’t match what it was built from · $digest"
-    return listOfNotNull(image.version, image.revision?.let { "recipe $it" }, digest).joinToString(" · ")
+    if (!image.verified) return tr(Res.string.admin_image_unverified, digest)
+    return listOfNotNull(image.version, image.revision?.let { tr(Res.string.admin_image_recipe, it) }, digest).joinToString(" · ")
 }
 
 /** What a rollback did, in one sentence. */
-internal fun rolledBackNote(label: String, image: AgentImage): String =
-    "$label is back on " + (image.version?.let { v -> v + (image.revision?.let { " (recipe $it)" } ?: "") } ?: "its previous image") +
-        ". The image it ran is kept, so you can switch back."
+internal fun rolledBackNote(label: String, image: AgentImage): String {
+    val version = image.version ?: return tr(Res.string.admin_rolled_back_previous, label)
+    return image.revision?.let { tr(Res.string.admin_rolled_back_recipe, label, version, it) } ?: tr(Res.string.admin_rolled_back_version, label, version)
+}
 
 /**
  * "Podman (rootless)", "Docker (rootful)", "Docker Desktop (virtual machine)", "Podman (virtual machine)" or
@@ -1913,29 +2603,29 @@ internal fun rolledBackNote(label: String, image: AgentImage): String =
  */
 internal fun containerEngine(status: AgentRuntimeStatus): String = status.engine?.let {
     when {
-        it.virtualMachine -> (if (it.kind == "podman") "Podman" else "Docker Desktop") + " (virtual machine)"
-        else -> (if (it.kind == "podman") "Podman" else "Docker") + if (it.rootless) " (rootless)" else " (rootful)"
+        it.virtualMachine -> tr(Res.string.admin_engine_virtual_machine, if (it.kind == "podman") "Podman" else "Docker Desktop") // i18n-ignore: product names
+        else -> tr(if (it.rootless) Res.string.admin_engine_rootless else Res.string.admin_engine_rootful, if (it.kind == "podman") "Podman" else "Docker")
     }
-} ?: "Not available"
+} ?: tr(Res.string.admin_engine_none)
 
 internal fun harnessState(harness: HarnessReadiness): String = when (harness.state) {
-    "ready" -> "Ready"
-    "update_available" -> "Update available"
-    "not_installed" -> "Not installed"
-    else -> "Needs Docker or Podman"
+    "ready" -> tr(Res.string.admin_harness_ready)
+    "update_available" -> tr(Res.string.admin_harness_update_available)
+    "not_installed" -> tr(Res.string.admin_harness_not_installed)
+    else -> tr(Res.string.admin_harness_needs_engine)
 }
 
 /** How agent programs are kept up to date (#154). */
 internal fun updateSchedule(status: AgentRuntimeStatus): String =
-    if (status.updates == "manual") "When you ask" else "Daily, while not in use"
+    tr(if (status.updates == "manual") Res.string.admin_updates_manual else Res.string.admin_updates_daily)
 
 /** One sentence when the last update check of [harness] failed or is waiting; the working version stays in place. */
 internal fun harnessCheckNote(harness: HarnessReadiness): String? {
     val check = harness.lastCheck ?: return null
     return when (check.outcome) {
-        "failed" -> "The last ${harness.label} update didn’t go through, so the current version stays in place." +
-            (check.reasons.firstOrNull()?.let { " ${it.trimEnd('.')}." } ?: "")
-        "waiting_for_idle" -> "A ${harness.label} update is waiting until no one is using it."
+        "failed" -> check.reasons.firstOrNull()?.let { tr(Res.string.admin_harness_check_failed_reason, harness.label, it.trimEnd('.')) }
+            ?: tr(Res.string.admin_harness_check_failed, harness.label)
+        "waiting_for_idle" -> tr(Res.string.admin_harness_check_waiting, harness.label)
         else -> null
     }
 }
@@ -1943,58 +2633,62 @@ internal fun harnessCheckNote(harness: HarnessReadiness): String? {
 /** One sentence when no agent program can run, so the owner knows what still works. */
 internal fun containersNote(status: AgentRuntimeStatus): String? = when {
     status.harnesses.any { it.state == "ready" || it.state == "update_available" } -> null
-    status.engine == null -> listOfNotNull(
-        status.unavailable?.takeIf { it != "Needs Docker or Podman on your server" }?.let { "$it." },
-        "Tasks that use tools need Docker or Podman on your server. Everything else still works.",
-    ).joinToString(" ")
-    else -> "No agent program is installed yet, so tasks that use tools can’t run. Everything else still works."
+    // The server's own words for a missing engine say no more than the note does.
+    status.engine == null -> status.unavailable?.takeIf { it != "Needs Docker or Podman on your server" }
+        ?.let { tr(Res.string.admin_containers_need_engine_reason, it) } ?: tr(Res.string.admin_containers_need_engine)
+    else -> tr(Res.string.admin_containers_no_program)
 }
 
 /** Why a job stopped, in words. */
 internal fun jobReason(reason: String?): String = when (reason) {
-    null -> "Stopped"
-    "source_changed_reselect" -> "The book's file changed. Choose it again."
-    "provider_not_found", "provider_unavailable" -> "The AI model isn't available"
-    "provider_grant_required" -> "This reader may no longer use the model"
-    "empty_edition" -> "The book has no text to read"
-    "library_unavailable", "reader_unavailable" -> "Couldn't reach Kavita"
-    "download_denied" -> "Kavita doesn't allow this reader to download it"
-    else -> "Stopped: ${reason.replace('_', ' ')}"
+    null -> tr(Res.string.admin_job_stopped)
+    "source_changed_reselect" -> tr(Res.string.admin_job_source_changed)
+    "provider_not_found", "provider_unavailable" -> tr(Res.string.admin_job_model_unavailable)
+    "provider_grant_required" -> tr(Res.string.admin_job_grant_required)
+    "empty_edition" -> tr(Res.string.admin_job_empty_edition)
+    "library_unavailable", "reader_unavailable" -> tr(Res.string.admin_job_kavita_unreachable)
+    "download_denied" -> tr(Res.string.admin_job_download_denied)
+    else -> tr(Res.string.admin_job_stopped_reason, reason.replace('_', ' '))
 }
 
 /** Why the server's own model can't take work, in one sentence. */
 internal fun localModelProblem(reason: String?): String = when (reason) {
-    null -> "Your server's AI model isn't ready."
-    "local_provider_unreachable" -> "Ollama isn't answering on your server. Start it, then refresh."
-    "local_provider_model_missing" -> "Ollama is running, but it doesn't have the pinned model."
-    else -> "Your server's AI model isn't ready: ${jobReason(reason).lowercase()}"
+    null -> tr(Res.string.admin_local_not_ready)
+    "local_provider_unreachable" -> tr(Res.string.admin_local_unreachable)
+    "local_provider_model_missing" -> tr(Res.string.admin_local_model_missing)
+    else -> tr(Res.string.admin_local_not_ready_reason, jobReason(reason).lowercase())
 }
 
 /** A job's progress, in words, for the table. */
 internal fun jobProgress(state: String, done: Int, total: Int, reason: String?): String = when (state) {
-    "queued" -> "Waiting"
-    "running" -> if (total > 0) "${(done * 100 / total).coerceIn(0, 99)}%" else "Starting"
-    "succeeded" -> "Done"
-    "partial" -> "Part done: $done of $total chapters"
-    "cancelled" -> "Cancelled"
+    "queued" -> tr(Res.string.admin_job_waiting)
+    "running" -> if (total > 0) "${(done * 100 / total).coerceIn(0, 99)}%" else tr(Res.string.admin_job_starting)
+    "succeeded" -> tr(Res.string.admin_job_done)
+    "partial" -> tr(Res.string.admin_job_partial, done, total)
+    "cancelled" -> tr(Res.string.admin_job_cancelled)
     else -> jobReason(reason)
 }
 
-private val recipes = mapOf("chapter_summary" to "Recaps")
+/** Each recipe's job, by the book it's for. */
+private val recipes = mapOf("chapter_summary" to Res.string.admin_job_recaps_for)
 
 @OptIn(kotlin.time.ExperimentalTime::class)
 private fun nowSeconds(): Long = kotlin.time.Clock.System.now().epochSeconds
 
+/**
+ * How long ago [at] was. Outside composition, so the one minute and one hour have their own sentences; every other
+ * count is two or more.
+ */
 internal fun startedAgo(at: Long, now: Long = nowSeconds()): String {
     val s = (now - at).coerceAtLeast(0)
     return when {
-        s < 60 -> "Just now"
-        s < 120 -> "1 minute ago"
-        s < 3600 -> "${s / 60} minutes ago"
-        s < 7200 -> "1 hour ago"
-        s < 86_400 -> "${s / 3600} hours ago"
-        s < 2 * 86_400 -> "Yesterday"
-        else -> "${s / 86_400} days ago"
+        s < 60 -> tr(Res.string.ago_now)
+        s < 120 -> tr(Res.string.admin_ago_one_minute)
+        s < 3600 -> tr(Res.string.admin_ago_minutes, s / 60)
+        s < 7200 -> tr(Res.string.admin_ago_one_hour)
+        s < 86_400 -> tr(Res.string.admin_ago_hours, s / 3600)
+        s < 2 * 86_400 -> tr(Res.string.ago_yesterday)
+        else -> tr(Res.string.admin_ago_days, s / 86_400)
     }
 }
 
@@ -2002,24 +2696,26 @@ internal fun startedAgo(at: Long, now: Long = nowSeconds()): String {
 @Composable
 private fun JobsTable(jobs: Live<wordperch.client.AdminJobs>, actions: Actions, client: WordPerchClient) {
     val c = wp.colors
-    SectionLabel("Jobs")
+    SectionLabel(stringResource(Res.string.admin_jobs))
     val value = jobs.value
     if (value == null) { Pending(jobs.problem, jobs.reload); return }
-    if (value.jobs.isNotEmpty()) TableHead("Job" to 2.4f, "For" to 1f, "Progress" to 1.6f, "Started" to 1f, "" to 0.8f)
-    if (value.jobs.isEmpty()) TableRow { WpText("No jobs yet. Choose books below to prepare their recaps.", 15f, c.text3) }
+    if (value.jobs.isNotEmpty()) TableHead(stringResource(Res.string.admin_column_job) to 2.4f, stringResource(Res.string.admin_column_for) to 1f,
+        stringResource(Res.string.admin_column_progress) to 1.6f, stringResource(Res.string.admin_column_started) to 1f, "" to 0.8f)
+    if (value.jobs.isEmpty()) TableRow { WpText(stringResource(Res.string.admin_jobs_empty), 15f, c.text3) }
     value.jobs.forEach { job ->
         TableRow {
-            WpText("${recipes[job.recipe] ?: "Prepare"} for ${job.title}", 15f, c.text1, Modifier.weight(2.4f), weight = FontWeight.SemiBold, maxLines = 2)
-            WpText(if (job.visibility == "shared") "All readers" else job.reader, 14f, c.text2, Modifier.weight(1f), maxLines = 1)
+            WpText(stringResource(recipes[job.recipe] ?: Res.string.admin_job_prepare_for, job.title), 15f, c.text1, Modifier.weight(2.4f),
+                weight = FontWeight.SemiBold, maxLines = 2)
+            WpText(if (job.visibility == "shared") stringResource(Res.string.admin_job_all_readers) else job.reader, 14f, c.text2, Modifier.weight(1f), maxLines = 1)
             WpText(jobProgress(job.state, job.completedStages, job.totalStages, job.reason), 14f,
                 if (job.state in setOf("failed", "blocked")) c.text1 else c.text2, Modifier.weight(1.6f), maxLines = 2)
-            WpText(if (job.state == "queued") "Queued" else startedAgo(job.createdAt), 14f, c.text3, Modifier.weight(1f), maxLines = 1)
+            WpText(if (job.state == "queued") stringResource(Res.string.admin_job_queued) else startedAgo(job.createdAt), 14f, c.text3, Modifier.weight(1f), maxLines = 1)
             Box(Modifier.weight(0.8f)) {
                 when (job.state) {
-                    "queued", "running" -> WpButton(if (actions.busy == job.id) "Cancelling…" else "Cancel", {
+                    "queued", "running" -> WpButton(stringResource(if (actions.busy == job.id) Res.string.admin_cancelling else Res.string.common_cancel), {
                         actions.run(job.id) { try { client.adminJobAction(job.id, retry = false) } finally { jobs.reload() } }
                     }, kind = ButtonKind.SECONDARY, compact = true, enabled = actions.busy == null)
-                    "failed", "blocked", "partial", "cancelled" -> WpButton(if (actions.busy == job.id) "Retrying…" else "Retry", {
+                    "failed", "blocked", "partial", "cancelled" -> WpButton(stringResource(if (actions.busy == job.id) Res.string.admin_retrying else Res.string.admin_retry), {
                         actions.run(job.id) { try { client.adminJobAction(job.id, retry = true) } finally { jobs.reload() } }
                     }, kind = ButtonKind.SECONDARY, compact = true, enabled = actions.busy == null)
                 }
@@ -2030,7 +2726,6 @@ private fun JobsTable(jobs: Live<wordperch.client.AdminJobs>, actions: Actions, 
 }
 
 private val runTimes = listOf("01:00", "03:00", "05:00")
-private val weekDays = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 /**
  * Choose books, across as many pages as the library has, and prepare their recaps now or on a
@@ -2040,9 +2735,9 @@ private val weekDays = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 private fun PrepareBooks(model: AppModel, onStarted: () -> Unit) {
     val c = wp.colors
     val client = model.client ?: return
-    SectionLabel("Prepare books")
+    SectionLabel(stringResource(Res.string.admin_prepare_books))
     if (model.session !is Session.Reader) {
-        WpText("Sign in to read on this browser to choose books. Jobs run as the reader who asks, within what you allow below.", 15f, c.text3)
+        WpText(stringResource(Res.string.admin_prepare_sign_in), 15f, c.text3)
         return
     }
     val status = rememberLive(client) { client.localProviderStatus() }
@@ -2081,8 +2776,8 @@ private fun PrepareBooks(model: AppModel, onStarted: () -> Unit) {
     LaunchedEffect(Unit) { load(false) }
     Panel {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            WpField(query, "Find a book", Modifier.weight(1f), onDone = { load(false) }, height = 44.dp, radius = 10.dp, textSize = 15f)
-            WpButton("Search", { load(false) }, kind = ButtonKind.SECONDARY, compact = true)
+            WpField(query, stringResource(Res.string.admin_find_book), Modifier.weight(1f), onDone = { load(false) }, height = 44.dp, radius = 10.dp, textSize = 15f)
+            WpButton(stringResource(Res.string.admin_search), { load(false) }, kind = ButtonKind.SECONDARY, compact = true)
         }
         problem?.let { WpText(it, 14f, c.text2) }
         Column {
@@ -2102,37 +2797,39 @@ private fun PrepareBooks(model: AppModel, onStarted: () -> Unit) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            WpText(total?.let { "Showing ${books.size} of $it" } ?: if (loading) "Loading…" else "", 13f, c.text3, Modifier.weight(1f))
-            if (cursor != null) WpButton(if (loading) "Loading…" else "Show more", { load(true) }, kind = ButtonKind.SECONDARY, compact = true, enabled = !loading)
+            WpText(total?.let { stringResource(Res.string.admin_showing, books.size, it) } ?: if (loading) stringResource(Res.string.common_loading) else "",
+                13f, c.text3, Modifier.weight(1f))
+            if (cursor != null) WpButton(stringResource(if (loading) Res.string.common_loading else Res.string.admin_show_more), { load(true) },
+                kind = ButtonKind.SECONDARY, compact = true, enabled = !loading)
         }
     }
     Spacer(Modifier.height(18.dp))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        WpChip("Run now", mode == "now", { mode = "now" })
+        WpChip(stringResource(Res.string.admin_run_now), mode == "now", { mode = "now" })
         if (allowed.canSchedule) {
-            WpChip("Every night", mode == "daily", { mode = "daily" })
-            WpChip("Every week", mode == "weekly", { mode = "weekly" })
+            WpChip(stringResource(Res.string.admin_every_night), mode == "daily", { mode = "daily" })
+            WpChip(stringResource(Res.string.admin_every_week), mode == "weekly", { mode = "weekly" })
         }
     }
-    if (!allowed.canSchedule) WpText("To run on a schedule, allow scheduling for yourself under Local model access.", 13f, c.text3, Modifier.padding(top = 8.dp))
+    if (!allowed.canSchedule) WpText(stringResource(Res.string.admin_schedule_hint), 13f, c.text3, Modifier.padding(top = 8.dp))
     if (mode != "now") {
         Row(Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            runTimes.forEach { t -> WpChip("At ${t.trimStart('0')}", time == t, { time = t }) }
+            runTimes.forEach { t -> WpChip(stringResource(Res.string.admin_at_time, t.trimStart('0')), time == t, { time = t }) }
         }
         if (mode == "weekly") Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            weekDays.forEachIndexed { n, d -> WpChip(d, day == n + 1, { day = n + 1 }) }
+            stringArrayResource(Res.array.weekdays_short).forEachIndexed { n, d -> WpChip(d, day == n + 1, { day = n + 1 }) }
         }
     }
     val count = chosen.value.size
     val label = when {
-        count == 0 -> "Choose books to prepare"
-        mode == "now" -> "Prepare $count ${if (count == 1) "book" else "books"}"
-        else -> "Schedule $count ${if (count == 1) "book" else "books"}"
+        count == 0 -> stringResource(Res.string.admin_choose_books)
+        mode == "now" -> pluralStringResource(Res.plurals.admin_prepare_count, count, count)
+        else -> pluralStringResource(Res.plurals.admin_schedule_count, count, count)
     }
     Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        WpButton(if (actions.busy == "prepare") "Starting…" else label, {
+        WpButton(if (actions.busy == "prepare") stringResource(Res.string.admin_starting) else label, {
             val items = chosen.value.keys.map { wordperch.client.MetadataSelection(it) }
-            actions.run("prepare", if (mode == "now") "Started. Each book's progress shows under Jobs." else "Scheduled. It runs at ${time.trimStart('0')}, your time.") {
+            actions.run("prepare", if (mode == "now") tr(Res.string.admin_prepare_started) else tr(Res.string.admin_prepare_scheduled, time.trimStart('0'))) {
                 if (mode == "now") client.startMetadataBatch(wordperch.client.MetadataBatchInput(operationUuid(), items, "chapter_summary", "en", "private", true))
                 else client.scheduleMetadata(wordperch.client.MetadataScheduleInput(items, mode, time, day.takeIf { mode == "weekly" },
                     model.platform.zoneId(), "chapter_summary", "en", "private", true))
@@ -2140,10 +2837,10 @@ private fun PrepareBooks(model: AppModel, onStarted: () -> Unit) {
                 onStarted()
             }
         }, enabled = count > 0 && actions.busy == null)
-        if (count > 0) WpButton("Clear", { chosen.value = emptyMap() }, kind = ButtonKind.SECONDARY, compact = true)
+        if (count > 0) WpButton(stringResource(Res.string.admin_clear), { chosen.value = emptyMap() }, kind = ButtonKind.SECONDARY, compact = true)
     }
     Note(actions.message)
-    WpText("Choosing books sends their text to your server's own model. Nothing leaves your server.", 13f, c.text3, Modifier.padding(top = 10.dp))
+    WpText(stringResource(Res.string.admin_prepare_privacy), 13f, c.text3, Modifier.padding(top = 10.dp))
     Schedules(client)
 }
 
@@ -2155,19 +2852,24 @@ private fun Schedules(client: WordPerchClient) {
     val list = schedules.value ?: return
     if (list.isEmpty()) return
     Spacer(Modifier.height(28.dp))
-    SectionLabel("Your schedules")
-    TableHead("When" to 1.6f, "Books" to 1f, "Next run" to 1.4f, "" to 1.4f)
+    SectionLabel(stringResource(Res.string.admin_your_schedules))
+    TableHead(stringResource(Res.string.admin_column_when) to 1.6f, stringResource(Res.string.admin_column_books) to 1f,
+        stringResource(Res.string.admin_column_next_run) to 1.4f, "" to 1.4f)
+    val weekDays = stringArrayResource(Res.array.weekdays_short)
     list.forEach { s ->
         TableRow {
-            val whenText = (if (s.rule == "weekly") "Every ${weekDays.getOrNull((s.dayOfWeek ?: 1) - 1) ?: ""}" else "Every night") + " at ${s.localTime.trimStart('0')}"
+            val at = s.localTime.trimStart('0')
+            val whenText = if (s.rule == "weekly") stringResource(Res.string.admin_schedule_weekly, weekDays.getOrNull((s.dayOfWeek ?: 1) - 1) ?: "", at)
+                else stringResource(Res.string.admin_schedule_nightly, at)
             WpText(whenText, 15f, c.text1, Modifier.weight(1.6f), weight = FontWeight.SemiBold, maxLines = 1)
-            WpText("${s.items.size}", 14f, c.text2, Modifier.weight(1f))
-            WpText(if (s.paused) "Paused" else s.nextRunLocal?.replace('T', ' ')?.take(16) ?: "—", 14f, c.text2, Modifier.weight(1.4f), maxLines = 1)
+            WpText(number(s.items.size), 14f, c.text2, Modifier.weight(1f))
+            WpText(if (s.paused) stringResource(Res.string.admin_paused) else s.nextRunLocal?.replace('T', ' ')?.take(16) ?: "—", 14f, c.text2,
+                Modifier.weight(1.4f), maxLines = 1)
             Row(Modifier.weight(1.4f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                WpButton(if (s.paused) "Resume" else "Pause", {
+                WpButton(stringResource(if (s.paused) Res.string.admin_resume else Res.string.admin_pause), {
                     actions.run(s.id) { try { client.pauseMetadataSchedule(s, !s.paused) } finally { schedules.reload() } }
                 }, kind = ButtonKind.SECONDARY, compact = true, enabled = actions.busy == null)
-                WpButton("Delete", {
+                WpButton(stringResource(Res.string.admin_delete), {
                     actions.run(s.id) { try { client.deleteMetadataSchedule(s.id) } finally { schedules.reload() } }
                 }, kind = ButtonKind.SECONDARY, compact = true, enabled = actions.busy == null)
             }
@@ -2180,16 +2882,17 @@ private fun Schedules(client: WordPerchClient) {
 /* Plugins. */
 
 private val pluginStatus = mapOf(
-    "ACTIVE" to "Running", "AWAITING_APPROVAL" to "Waiting for your approval", "NEEDS_SETTINGS" to "Needs settings",
-    "DISABLED" to "Off", "FAILED" to "Could not start", "INVALID" to "Not a valid plugin",
+    "ACTIVE" to Res.string.admin_plugin_running, "AWAITING_APPROVAL" to Res.string.admin_plugin_awaiting_approval,
+    "NEEDS_SETTINGS" to Res.string.admin_plugin_needs_settings, "DISABLED" to Res.string.admin_plugin_disabled,
+    "FAILED" to Res.string.admin_plugin_failed, "INVALID" to Res.string.admin_plugin_invalid,
 )
 
 /** What each permission lets a plugin do, in words an owner can judge. */
 private fun describe(permission: String): String = when {
-    permission == "library:read" -> "Read book titles, authors and details in your library"
-    permission == "storage" -> "Keep its own data on your server"
-    permission == "text:read" -> "Read passages of books, only as far as each reader has read"
-    permission.startsWith("network:") -> "Send requests to ${permission.removePrefix("network:")}"
+    permission == "library:read" -> tr(Res.string.admin_plugin_may_library_read)
+    permission == "storage" -> tr(Res.string.admin_plugin_may_storage)
+    permission == "text:read" -> tr(Res.string.admin_plugin_may_text_read)
+    permission.startsWith("network:") -> tr(Res.string.admin_plugin_may_network, permission.removePrefix("network:"))
     else -> permission
 }
 
@@ -2205,10 +2908,9 @@ private fun PluginsPage(model: AppModel, overview: Live<AdminOverview>) {
         try { block() } finally { plugins.reload(); overview.reload() }
     }
     val pick = AdminHooks.pickFile
-    PageHeader("Plugins", "Plugins add features to your readers' apps. Each asks for what it needs and runs once you allow it. " +
-        "One from a registry reaches only the readers who turn it on.") {
-        if (pick != null) WpButton(if (actions.busy == "install") "Installing…" else "Install a plugin", {
-            act("install", "Installed. Review what it asks for, then allow it.") {
+    PageHeader(stringResource(Res.string.admin_place_plugins), stringResource(Res.string.admin_plugins_subtitle)) {
+        if (pick != null) WpButton(stringResource(if (actions.busy == "install") Res.string.admin_installing else Res.string.admin_install_plugin), {
+            act("install", tr(Res.string.admin_plugin_installed_review)) {
                 val jar = pick(".jar,application/java-archive") ?: return@act
                 client.installPlugin(jar)
             }
@@ -2218,21 +2920,23 @@ private fun PluginsPage(model: AppModel, overview: Live<AdminOverview>) {
     if (list == null) { Pending(plugins.problem, plugins.reload); return }
     Note(actions.message)
     Column(Modifier.fillMaxWidth().padding(top = if (actions.message != null) 14.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (list.isEmpty()) Panel { WpText("No plugins installed. When you add one, you can review its permissions and choose where it appears here.", 15f, c.text2) }
+        if (list.isEmpty()) Panel { WpText(stringResource(Res.string.admin_plugins_empty), 15f, c.text2) }
         list.forEach { plugin ->
             PluginCard(plugin, open == plugin.id, removing == plugin.id, actions.busy != null,
                 toggleOpen = { open = if (open == plugin.id) null else plugin.id },
-                approve = { act(plugin.id, "${plugin.name} is allowed and on.") { client.approvePlugin(plugin) } },
+                approve = { act(plugin.id, tr(Res.string.admin_plugin_allowed, plugin.name)) { client.approvePlugin(plugin) } },
                 setOn = { on -> act(plugin.id) { client.setPluginEnabled(plugin.id, on) } },
-                save = { values -> act(plugin.id, "Settings saved.") { client.configurePlugin(plugin.id, values) } },
-                remove = { if (removing != plugin.id) removing = plugin.id else { removing = null; act(plugin.id, "${plugin.name} removed.") { client.removePlugin(plugin.id) } } },
-                removeAll = { removing = null; act(plugin.id, "${plugin.name} and its data removed.") { client.removePlugin(plugin.id, deleteData = true) } },
+                save = { values -> act(plugin.id, tr(Res.string.admin_settings_saved)) { client.configurePlugin(plugin.id, values) } },
+                remove = {
+                    if (removing != plugin.id) removing = plugin.id
+                    else { removing = null; act(plugin.id, tr(Res.string.admin_plugin_removed, plugin.name)) { client.removePlugin(plugin.id) } }
+                },
+                removeAll = { removing = null; act(plugin.id, tr(Res.string.admin_plugin_removed_with_data, plugin.name)) { client.removePlugin(plugin.id, deleteData = true) } },
                 keep = { removing = null },
             )
         }
     }
-    WpText("Plugins start and stop while your server runs. Removing one keeps what it stored and who turned it on, unless you delete that too.",
-        13f, c.text3, Modifier.padding(top = 16.dp))
+    WpText(stringResource(Res.string.admin_plugins_note), 13f, c.text3, Modifier.padding(top = 16.dp))
     PluginRegistries(model) { plugins.reload(); overview.reload() }
 }
 
@@ -2252,28 +2956,27 @@ private fun PluginRegistries(model: AppModel, changed: () -> Unit) {
     val label = rememberTextFieldState()
     val url = rememberTextFieldState()
     val key = rememberTextFieldState()
-    SectionLabel("Registries", Modifier.padding(top = 32.dp))
-    WpText("Add a registry to browse plugins its publishers signed. WordPerch installs only packages signed by a key you add here, and checks each download against its signature.",
-        14f, c.text2, Modifier.padding(bottom = 12.dp), lineHeight = 20f / 14f)
+    SectionLabel(stringResource(Res.string.admin_registries), Modifier.padding(top = 32.dp))
+    WpText(stringResource(Res.string.admin_registries_intro), 14f, c.text2, Modifier.padding(bottom = 12.dp), lineHeight = 20f / 14f)
     val list = registries.value
     if (list == null) { Pending(registries.problem, registries.reload); return }
     Note(actions.message)
     Column(Modifier.fillMaxWidth().padding(top = if (actions.message != null) 14.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for (registry in list.registries) RegistryCard(model, registry, open == registry.id, actions.busy != null,
             toggle = { open = if (open == registry.id) null else registry.id },
-            remove = { actions.run("remove-${registry.id}", "${registry.label} removed. Plugins installed from it keep running.") {
+            remove = { actions.run("remove-${registry.id}", tr(Res.string.admin_registry_removed, registry.label)) {
                 try { client.removePluginRegistry(registry.id) } finally { registries.reload() }
             } },
             installed = changed,
         )
         if (adding) Panel {
-            WpField(label, "Name, such as Community plugins", Modifier.fillMaxWidth(), icon = null)
-            WpField(url, "Index address, https://…/index.json", Modifier.fillMaxWidth(), icon = null)
-            WpField(key, "Publisher's public key (ed25519, base64)", Modifier.fillMaxWidth(), icon = null)
+            WpField(label, stringResource(Res.string.admin_registry_name), Modifier.fillMaxWidth(), icon = null)
+            WpField(url, stringResource(Res.string.admin_registry_url), Modifier.fillMaxWidth(), icon = null)
+            WpField(key, stringResource(Res.string.admin_registry_key), Modifier.fillMaxWidth(), icon = null)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                WpButton("Cancel", { adding = false }, kind = ButtonKind.SECONDARY, compact = true)
-                WpButton(if (actions.busy == "add") "Adding…" else "Add registry", {
-                    actions.run("add", "Registry added. Browse it to see what it offers.") {
+                WpButton(stringResource(Res.string.common_cancel), { adding = false }, kind = ButtonKind.SECONDARY, compact = true)
+                WpButton(stringResource(if (actions.busy == "add") Res.string.admin_adding else Res.string.admin_add_registry), {
+                    actions.run("add", tr(Res.string.admin_registry_added)) {
                         client.addPluginRegistry(label.text.toString(), url.text.toString(), listOf(key.text.toString().trim()))
                         adding = false
                         for (field in listOf(label, url, key)) field.edit { replace(0, length, "") }
@@ -2281,7 +2984,7 @@ private fun PluginRegistries(model: AppModel, changed: () -> Unit) {
                     }
                 }, compact = true, enabled = actions.busy == null)
             }
-        } else WpButton("Add a registry", { adding = true }, kind = ButtonKind.SECONDARY, icon = WpIcons.plus, compact = true)
+        } else WpButton(stringResource(Res.string.admin_add_a_registry), { adding = true }, kind = ButtonKind.SECONDARY, icon = WpIcons.plus, compact = true)
     }
 }
 
@@ -2295,11 +2998,12 @@ private fun RegistryCard(model: AppModel, registry: PluginRegistry, open: Boolea
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 WpText(registry.label, 17f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
                 WpText(registry.url, 13f, c.text3, maxLines = 1)
-                WpText(registry.keys.joinToString(prefix = if (registry.keys.size == 1) "Trusted key " else "Trusted keys ") { it.id }, 13f, c.text3, maxLines = 1)
+                WpText(pluralStringResource(Res.plurals.admin_trusted_keys, registry.keys.size, registry.keys.joinToString { it.id }), 13f, c.text3, maxLines = 1)
             }
-            WpButton(if (open) "Close" else "Browse", toggle, kind = ButtonKind.SECONDARY, compact = true)
+            WpButton(stringResource(if (open) Res.string.common_close else Res.string.admin_browse), toggle, kind = ButtonKind.SECONDARY, compact = true)
             val i = rememberInteraction()
-            Box(Modifier.size(36.dp).clip(CircleShape).semantics { contentDescription = "Remove ${registry.label}" }.wpTap(i, remove, enabled = !busy)
+            val removeLabel = stringResource(Res.string.admin_remove_named, registry.label)
+            Box(Modifier.size(36.dp).clip(CircleShape).semantics { contentDescription = removeLabel }.wpTap(i, remove, enabled = !busy)
                 .background(c.control), contentAlignment = Alignment.Center) { WpIconView(WpIcons.trash2, 16f, c.text1) }
         }
         if (open) {
@@ -2309,10 +3013,10 @@ private fun RegistryCard(model: AppModel, registry: PluginRegistry, open: Boolea
             if (entries == null) Pending(listing.problem, listing.reload)
             else {
                 Note(actions.message)
-                if (entries.plugins.isEmpty()) WpText("This registry lists no plugins yet.", 14f, c.text3)
+                if (entries.plugins.isEmpty()) WpText(stringResource(Res.string.admin_registry_empty), 14f, c.text3)
                 entries.plugins.forEach { entry ->
                     RegistryEntryRow(entry, actions.busy != null) {
-                        actions.run(entry.id, "${entry.name} ${entry.version} is installed and allowed. Readers can turn it on in Settings.") {
+                        actions.run(entry.id, tr(Res.string.admin_registry_installed, entry.name, entry.version)) {
                             try { client.installFromRegistry(registry.id, entry) } finally { listing.reload(); installed() }
                         }
                     }
@@ -2329,25 +3033,31 @@ private fun RegistryEntryRow(entry: PluginRegistryEntry, busy: Boolean, install:
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 WpText(entry.name, 16f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
-                WpText("Version ${entry.version}" + (entry.installed?.takeIf { it != entry.version }?.let { " (you have $it)" } ?: "") +
-                    ". From ${entry.publisher}" + (entry.signedBy?.let { ", signed with key $it" } ?: "") + ".", 13f, c.text3, maxLines = 4,
-                    lineHeight = 18f / 13f)
+                val have = entry.installed?.takeIf { it != entry.version }
+                val signedBy = entry.signedBy
+                WpText(when {
+                    have == null && signedBy == null -> stringResource(Res.string.admin_entry_from, entry.version, entry.publisher)
+                    have == null -> stringResource(Res.string.admin_entry_from_signed, entry.version, entry.publisher, signedBy.orEmpty())
+                    signedBy == null -> stringResource(Res.string.admin_entry_update_from, entry.version, have, entry.publisher)
+                    else -> stringResource(Res.string.admin_entry_update_from_signed, entry.version, have, entry.publisher, signedBy)
+                }, 13f, c.text3, maxLines = 4, lineHeight = 18f / 13f)
             }
             when (entry.action) {
-                "install" -> WpButton("Allow and install", install, compact = true, enabled = !busy)
-                "update" -> WpButton(if (entry.newPermissions.isEmpty()) "Update" else "Allow and update", install, compact = true, enabled = !busy)
-                "installed" -> WpText("Installed", 14f, c.text2)
+                "install" -> WpButton(stringResource(Res.string.admin_allow_install), install, compact = true, enabled = !busy)
+                "update" -> WpButton(stringResource(if (entry.newPermissions.isEmpty()) Res.string.admin_update else Res.string.admin_allow_update), install,
+                    compact = true, enabled = !busy)
+                "installed" -> WpText(stringResource(Res.string.admin_installed), 14f, c.text2)
                 else -> Unit
             }
         }
         if (entry.description.isNotBlank()) WpText(entry.description, 14f, c.text2, lineHeight = 20f / 14f)
         entry.problem?.let { WpText(it, 14f, c.error, lineHeight = 20f / 14f) }
-        if (entry.permissions.isEmpty()) WpText("It asks for no access to your library, network or storage.", 14f, c.text3)
+        if (entry.permissions.isEmpty()) WpText(stringResource(Res.string.admin_plugin_no_access), 14f, c.text3)
         else entry.permissions.forEach { p ->
             val new = p in entry.newPermissions
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 WpIconView(if (new) WpIcons.circleAlert else WpIcons.check, 14f, if (new) c.text1 else c.text3)
-                WpText(describe(p) + if (new) " (new in this version)" else "", 14f, if (new) c.text1 else c.text2,
+                WpText(if (new) stringResource(Res.string.admin_permission_new, describe(p)) else describe(p), 14f, if (new) c.text1 else c.text2,
                     weight = if (new) FontWeight.SemiBold else FontWeight.Normal)
             }
         }
@@ -2378,17 +3088,22 @@ private fun PluginCard(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Dot(when { broken -> c.error; plugin.status == "ACTIVE" -> c.text1; else -> c.text3 })
-                    WpText((pluginStatus[plugin.status] ?: plugin.status) + (plugin.problem?.let { ": $it" } ?: "") + ".", 14f, if (broken) c.error else c.text3, maxLines = 2)
+                    val status = pluginStatus[plugin.status]?.let { stringResource(it) } ?: plugin.status
+                    WpText(plugin.problem?.let { stringResource(Res.string.admin_plugin_status_problem, status, it) }
+                        ?: stringResource(Res.string.admin_plugin_status, status), 14f, if (broken) c.error else c.text3, maxLines = 2)
                 }
             }
             if (waiting) {
-                WpButton("Deny", remove, kind = ButtonKind.SECONDARY, compact = true, enabled = !busy)
-                WpButton("Allow and turn on", approve, compact = true, enabled = !busy)
+                WpButton(stringResource(Res.string.admin_deny), remove, kind = ButtonKind.SECONDARY, compact = true, enabled = !busy)
+                WpButton(stringResource(Res.string.admin_allow_turn_on), approve, compact = true, enabled = !busy)
             } else {
-                WpButton(if (open) "Close" else if (plugin.settings.isNotEmpty()) "Settings" else "Details", toggleOpen, kind = ButtonKind.SECONDARY, compact = true)
-                if (runnable) WpButton(if (on) "Turn off" else "Turn on", { setOn(!on) }, kind = ButtonKind.SECONDARY, compact = true, enabled = !busy)
+                WpButton(stringResource(if (open) Res.string.common_close else if (plugin.settings.isNotEmpty()) Res.string.admin_plugin_settings
+                    else Res.string.admin_plugin_details), toggleOpen, kind = ButtonKind.SECONDARY, compact = true)
+                if (runnable) WpButton(stringResource(if (on) Res.string.admin_turn_off else Res.string.admin_turn_on), { setOn(!on) },
+                    kind = ButtonKind.SECONDARY, compact = true, enabled = !busy)
                 val i = rememberInteraction()
-                Box(Modifier.size(36.dp).clip(CircleShape).semantics { contentDescription = "Remove ${plugin.name}" }.wpTap(i, remove, enabled = !busy)
+                val removeLabel = stringResource(Res.string.admin_remove_named, plugin.name)
+                Box(Modifier.size(36.dp).clip(CircleShape).semantics { contentDescription = removeLabel }.wpTap(i, remove, enabled = !busy)
                     .background(c.control), contentAlignment = Alignment.Center) { WpIconView(WpIcons.trash2, 16f, c.text1) }
             }
         }
@@ -2396,25 +3111,25 @@ private fun PluginCard(
             Column(Modifier.padding(start = 56.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (plugin.description.isNotBlank()) WpText(plugin.description, 14f, c.text2, lineHeight = 20f / 14f)
                 if (plugin.permissions.isNotEmpty()) {
-                    WpText(if (waiting) "It asks to" else "It may", 13f, c.text2, weight = FontWeight.SemiBold)
+                    WpText(stringResource(if (waiting) Res.string.admin_plugin_asks_to else Res.string.admin_plugin_may), 13f, c.text2, weight = FontWeight.SemiBold)
                     plugin.permissions.forEach { p ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             WpIconView(if (waiting) WpIcons.circleAlert else WpIcons.check, 14f, c.text3)
                             WpText(describe(p), 14f, c.text2)
                         }
                     }
-                } else WpText("It asks for no access to your library, network or storage.", 14f, c.text3)
+                } else WpText(stringResource(Res.string.admin_plugin_no_access), 14f, c.text3)
                 if (open && plugin.settings.isNotEmpty()) PluginSettings(plugin, busy, save)
             }
         }
         if (removing) {
             Row(Modifier.fillMaxWidth().padding(start = 56.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                WpText(if (waiting) "Deny ${plugin.name}? It is removed from your server."
-                    else "Remove ${plugin.name}? What it stored, and readers' choice to use it, stay for a reinstall unless you delete them too.",
+                WpText(stringResource(if (waiting) Res.string.admin_plugin_deny_confirm else Res.string.admin_plugin_remove_confirm, plugin.name),
                     14f, c.text1, Modifier.weight(1f))
-                WpButton("Keep it", keep, kind = ButtonKind.SECONDARY, compact = true)
-                if (!waiting) WpButton("Remove and delete data", removeAll, kind = ButtonKind.SECONDARY, compact = true, enabled = !busy)
-                WpButton(if (waiting) "Deny and remove" else "Remove", if (waiting) removeAll else remove, compact = true, enabled = !busy)
+                WpButton(stringResource(Res.string.admin_keep_it), keep, kind = ButtonKind.SECONDARY, compact = true)
+                if (!waiting) WpButton(stringResource(Res.string.admin_remove_delete_data), removeAll, kind = ButtonKind.SECONDARY, compact = true, enabled = !busy)
+                WpButton(stringResource(if (waiting) Res.string.admin_deny_remove else Res.string.common_remove), if (waiting) removeAll else remove,
+                    compact = true, enabled = !busy)
             }
         }
     }
@@ -2430,7 +3145,7 @@ private fun PluginSettings(plugin: AdminPlugin, busy: Boolean, save: (Map<String
         mutableStateOf(plugin.settings.filter { it.spec.type == "BOOLEAN" }.associate { it.spec.key to (it.value == "true") })
     }
     Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        WpText("Settings", 13f, c.text2, weight = FontWeight.SemiBold)
+        WpText(stringResource(Res.string.admin_plugin_settings), 13f, c.text2, weight = FontWeight.SemiBold)
         plugin.settings.forEach { setting ->
             val spec = setting.spec
             if (spec.type == "BOOLEAN") {
@@ -2444,13 +3159,13 @@ private fun PluginSettings(plugin: AdminPlugin, busy: Boolean, save: (Map<String
                 }
             } else {
                 val state = texts.getValue(spec.key)
-                LabelledField(spec.label + if (spec.required && !setting.isSet) " (required)" else "", state,
-                    if (spec.type == "SECRET" && setting.isSet) "Saved; enter a new value to replace it" else "", secret = spec.type == "SECRET",
+                LabelledField(if (spec.required && !setting.isSet) stringResource(Res.string.admin_setting_required, spec.label) else spec.label, state,
+                    if (spec.type == "SECRET" && setting.isSet) stringResource(Res.string.admin_secret_saved) else "", secret = spec.type == "SECRET",
                     help = spec.help.ifBlank { null })
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            WpButton("Save settings", {
+            WpButton(stringResource(Res.string.admin_save_settings), {
                 val values = texts.mapValues { it.value.text.toString() }.filterValues { it.isNotEmpty() } + flags.value.mapValues { it.value.toString() }
                 save(values)
             }, kind = ButtonKind.SECONDARY, enabled = !busy)
@@ -2460,7 +3175,7 @@ private fun PluginSettings(plugin: AdminPlugin, busy: Boolean, save: (Map<String
 
 /* Feedback. */
 
-private val feedbackKinds = mapOf("idea" to "Idea", "problem" to "Problem", "book" to "Book")
+private val feedbackKinds = mapOf("idea" to Res.string.admin_feedback_idea, "problem" to Res.string.admin_feedback_problem, "book" to Res.string.admin_feedback_book)
 
 /** What readers sent from Settings, newest unread first. Nothing leaves the server. */
 @Composable
@@ -2470,27 +3185,29 @@ private fun FeedbackPage(model: AppModel) {
     val feedback = rememberLive(client) { client.adminFeedback() }
     val actions = rememberActions()
     val items = feedback.value?.items
-    PageHeader("Feedback", items?.let { list ->
-        "${list.count { it.state == "new" }} new from your readers. Ideas, problems and reports about books, sent from Settings."
+    PageHeader(stringResource(Res.string.admin_place_feedback), items?.let { list ->
+        stringResource(Res.string.admin_feedback_subtitle, list.count { it.state == "new" })
     })
     if (items == null) { Pending(feedback.problem, feedback.reload); return }
     fun mark(item: FeedbackItem, state: String) = actions.run(item.id) {
         try { client.markFeedback(item.id, state) } finally { feedback.reload() }
     }
-    if (items.isNotEmpty()) TableHead("Reader" to 1.2f, "Kind" to 1f, "Message" to 3f, "Status" to 1.8f)
-    if (items.isEmpty()) TableRow { WpText("No reports yet. Readers can send feedback from Help in Settings or from a book’s menu.", 15f, c.text3) }
+    if (items.isNotEmpty()) TableHead(stringResource(Res.string.admin_column_reader) to 1.2f, stringResource(Res.string.admin_column_kind) to 1f,
+        stringResource(Res.string.admin_column_message) to 3f, stringResource(Res.string.admin_column_status) to 1.8f)
+    if (items.isEmpty()) TableRow { WpText(stringResource(Res.string.admin_feedback_empty), 15f, c.text3) }
     items.forEach { item ->
         TableRow {
             Column(Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 WpText(item.reader, 15f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
                 WpText(dateOf(item.createdAt), 13f, c.text3)
             }
-            WpText((feedbackKinds[item.kind] ?: item.kind) + (item.bookTitle?.let { ": $it" } ?: ""), 14f, c.text2, Modifier.weight(1f), maxLines = 2)
+            WpText((feedbackKinds[item.kind]?.let { stringResource(it) } ?: item.kind) + (item.bookTitle?.let { ": $it" } ?: ""), 14f, c.text2, Modifier.weight(1f), maxLines = 2)
             Column(Modifier.weight(3f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 WpText(item.body, 15f, c.text1, lineHeight = 21f / 15f)
                 item.diagnostics?.let { WpText(it, 13f, c.text3) }
                 item.reply?.let { r ->
-                    WpText("You replied" + (item.replyUpTo?.let { ", held until Chapter $it" } ?: "") + ": " + r, 13f, c.text2, lineHeight = 18f / 13f)
+                    WpText(item.replyUpTo?.let { stringResource(Res.string.admin_feedback_replied_held, it, r) }
+                        ?: stringResource(Res.string.admin_feedback_replied, r), 13f, c.text2, lineHeight = 18f / 13f)
                 }
                 FeedbackReplyBox(item, enabled = actions.busy == null) { body, upTo ->
                     actions.run(item.id + "-reply") { try { client.replyFeedback(item.id, body, upTo) } finally { feedback.reload() } }
@@ -2498,12 +3215,18 @@ private fun FeedbackPage(model: AppModel) {
             }
             Row(Modifier.weight(1.8f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Dot(when (item.state) { "new" -> c.text1; else -> c.text4 })
-                WpText(when (item.state) { "new" -> "New"; "read" -> "Read"; else -> "Done" }, 14f, c.text2)
+                WpText(stringResource(when (item.state) {
+                    "new" -> Res.string.admin_feedback_new
+                    "read" -> Res.string.admin_feedback_read
+                    else -> Res.string.admin_feedback_done
+                }), 14f, c.text2)
                 Spacer(Modifier.weight(1f))
                 val free = actions.busy == null
-                if (item.state == "new") WpButton("Mark read", { mark(item, "read") }, kind = ButtonKind.SECONDARY, compact = true, enabled = free)
-                if (item.state != "done") WpButton("Done", { mark(item, "done") }, kind = ButtonKind.SECONDARY, compact = true, enabled = free)
-                else WpButton("Reopen", { mark(item, "new") }, kind = ButtonKind.DIMMED, compact = true, enabled = free)
+                if (item.state == "new") WpButton(stringResource(Res.string.admin_feedback_mark_read), { mark(item, "read") }, kind = ButtonKind.SECONDARY,
+                    compact = true, enabled = free)
+                if (item.state != "done") WpButton(stringResource(Res.string.admin_feedback_mark_done), { mark(item, "done") }, kind = ButtonKind.SECONDARY,
+                    compact = true, enabled = free)
+                else WpButton(stringResource(Res.string.admin_feedback_reopen), { mark(item, "new") }, kind = ButtonKind.DIMMED, compact = true, enabled = free)
             }
         }
     }
@@ -2519,22 +3242,23 @@ private fun FeedbackReplyBox(item: FeedbackItem, enabled: Boolean, send: (String
     val c = wp.colors
     var open by remember(item.id) { mutableStateOf(false) }
     if (!open) {
-        WpButton(if (item.reply == null) "Reply" else "Reply again", { open = true }, kind = ButtonKind.DIMMED, compact = true, enabled = enabled)
+        WpButton(stringResource(if (item.reply == null) Res.string.admin_reply else Res.string.admin_reply_again), { open = true }, kind = ButtonKind.DIMMED, compact = true, enabled = enabled)
         return
     }
     val words = androidx.compose.foundation.text.input.rememberTextFieldState()
     val chapter = androidx.compose.foundation.text.input.rememberTextFieldState()
     Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        wordperch.ui.kit.WpField(words, "Your answer, sent to ${item.reader}'s Inbox", Modifier.fillMaxWidth(), icon = null, lines = 3, autoFocus = true)
+        wordperch.ui.kit.WpField(words, stringResource(Res.string.admin_reply_placeholder, item.reader), Modifier.fillMaxWidth(), icon = null, lines = 3,
+            autoFocus = true)
         if (item.bookId != null) {
-            wordperch.ui.kit.WpField(chapter, "Up to chapter (optional)", Modifier.width(260.dp), icon = null)
-            WpText("With a chapter, the reply waits in their Inbox until they've read that far.", 13f, c.text3)
+            wordperch.ui.kit.WpField(chapter, stringResource(Res.string.admin_reply_chapter), Modifier.width(260.dp), icon = null)
+            WpText(stringResource(Res.string.admin_reply_chapter_note), 13f, c.text3)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val body = words.text.toString().trim()
             val upTo = chapter.text.toString().trim().toIntOrNull()?.takeIf { it in 1..999 }
-            WpButton("Send reply", { send(body, upTo); open = false }, compact = true, enabled = enabled && body.isNotEmpty())
-            WpButton("Cancel", { open = false }, kind = ButtonKind.SECONDARY, compact = true)
+            WpButton(stringResource(Res.string.admin_send_reply), { send(body, upTo); open = false }, compact = true, enabled = enabled && body.isNotEmpty())
+            WpButton(stringResource(Res.string.common_cancel), { open = false }, kind = ButtonKind.SECONDARY, compact = true)
         }
     }
 }
@@ -2556,9 +3280,9 @@ private fun JobsPage(model: AppModel) {
     }
     val list = jobs.value
     val backingUp = list?.any { it.kind == "backup" && jobOpen(it) } == true
-    PageHeader("Jobs", "Long-running work on your server: library syncs, PDF pages drawn ahead of readers, and backups. It carries on when you close this page.") {
-        WpButton(if (backingUp) "Backup queued" else "Back up now", {
-            actions.run("backup", "A backup is queued. It's written to a new folder in the server's backup folder.") {
+    PageHeader(stringResource(Res.string.admin_place_jobs), stringResource(Res.string.admin_jobs_subtitle)) {
+        WpButton(stringResource(if (backingUp) Res.string.admin_backup_queued else Res.string.admin_back_up_now), {
+            actions.run("backup", tr(Res.string.admin_backup_queued_note)) {
                 try { client.startBackup() } finally { jobs.reload() }
             }
         }, kind = ButtonKind.SECONDARY, icon = WpIcons.download, enabled = actions.busy == null && list != null && !backingUp)
@@ -2571,10 +3295,10 @@ private fun JobsPage(model: AppModel) {
     val open = list.filter(::jobOpen)
     val finished = list.filter { it.state == "done" || it.state == "cancelled" }
     Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
-        if (failed.isNotEmpty()) JobSection("Needs attention", failed, actions.busy == null, act)
-        JobSection("Running and waiting", open, actions.busy == null, act,
-            empty = "Nothing is running. Syncs start when readers open WordPerch, and a PDF's pages are drawn when a reader opens it.")
-        if (finished.isNotEmpty()) JobSection("Finished this week", finished, actions.busy == null, act)
+        if (failed.isNotEmpty()) JobSection(stringResource(Res.string.admin_jobs_attention), failed, actions.busy == null, act)
+        JobSection(stringResource(Res.string.admin_jobs_open), open, actions.busy == null, act,
+            empty = stringResource(Res.string.admin_jobs_open_empty))
+        if (finished.isNotEmpty()) JobSection(stringResource(Res.string.admin_jobs_finished), finished, actions.busy == null, act)
     }
     Note(actions.message)
 }
@@ -2607,9 +3331,9 @@ private fun JobRow(job: ServerJob, enabled: Boolean, act: (ServerJob, String) ->
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 WpText(job.title, 16f, c.text1, weight = FontWeight.SemiBold, maxLines = 2)
                 val finishedAt = job.finishedAt
-                val line = listOfNotNull(job.reader?.let { "For $it" }, when {
-                    finishedAt != null && !jobOpen(job) -> "${jobState(job)} ${dateOf(finishedAt)}"
-                    job.state == "queued" -> "Queued ${dateOf(job.createdAt)}"
+                val line = listOfNotNull(job.reader?.let { stringResource(Res.string.admin_job_for, it) }, when {
+                    finishedAt != null && !jobOpen(job) -> stringResource(Res.string.admin_job_state_at, jobState(job), dateOf(finishedAt))
+                    job.state == "queued" -> stringResource(Res.string.admin_job_queued_at, dateOf(job.createdAt))
                     else -> null
                 }).joinToString(" · ")
                 if (line.isNotEmpty()) WpText(line, 13f, c.text3, maxLines = 1)
@@ -2620,8 +3344,9 @@ private fun JobRow(job: ServerJob, enabled: Boolean, act: (ServerJob, String) ->
             }
         }
         if (jobOpen(job)) jobFraction(job)?.let { fraction ->
+            val done = stringResource(Res.string.admin_job_percent_done, number((fraction * 100).toInt()))
             Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(c.control)
-                .semantics { contentDescription = "${(fraction * 100).toInt()} percent done" }) {
+                .semantics { contentDescription = done }) {
                 Box(Modifier.fillMaxWidth(fraction).height(4.dp).clip(CircleShape).background(if (job.state == "running") c.position else c.text3))
             }
         }
@@ -2639,7 +3364,8 @@ private fun JobRow(job: ServerJob, enabled: Boolean, act: (ServerJob, String) ->
 /* API keys (#149). */
 
 /** How long a new key lasts, in days; null never runs out. */
-private val keyLifetimes = listOf<Pair<String, Int?>>("30 days" to 30, "90 days" to 90, "1 year" to 365, "No expiry" to null)
+private val keyLifetimes = listOf<Pair<StringResource, Int?>>(Res.string.admin_key_30_days to 30, Res.string.admin_key_90_days to 90,
+    Res.string.admin_key_1_year to 365, Res.string.admin_key_no_expiry to null)
 
 /**
  * The owner's API keys: each carries the admin scope, so a script can read the overview, readers and jobs, start a
@@ -2654,29 +3380,28 @@ private fun ApiKeysPage(model: AppModel) {
     var made by remember { mutableStateOf<wordperch.client.ApiKeyCreated?>(null) }
     var lifetime by remember { mutableStateOf<Int?>(90) }
     val label = androidx.compose.foundation.text.input.rememberTextFieldState()
-    PageHeader("API keys", "Keys for your own scripts and monitoring. A key reaches the overview, readers, jobs, feedback and " +
-        "everyday settings with Authorization: Bearer, never setup or readers' books. Each request is logged here.")
+    PageHeader(stringResource(Res.string.admin_place_api_keys), stringResource(Res.string.admin_api_keys_subtitle))
     Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
         made?.let { created ->
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.fill2).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                WpText("Key for ${created.key.label}", 16f, c.text1, weight = FontWeight.SemiBold)
-                WpText("Shown this once. Copy it into your script now: your server keeps only a fingerprint of it.", 14f, c.text2, lineHeight = 20f / 14f)
+                WpText(stringResource(Res.string.admin_key_for, created.key.label), 16f, c.text1, weight = FontWeight.SemiBold)
+                WpText(stringResource(Res.string.admin_key_shown_once), 14f, c.text2, lineHeight = 20f / 14f)
                 WpText(created.secret, 14f, c.text1, maxLines = 2)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WpButton("Copy key", { model.platform.share(created.secret) }, kind = ButtonKind.SECONDARY, compact = true)
-                    WpButton("Done", { made = null }, kind = ButtonKind.DIMMED, compact = true)
+                    WpButton(stringResource(Res.string.admin_copy_key), { model.platform.share(created.secret) }, kind = ButtonKind.SECONDARY, compact = true)
+                    WpButton(stringResource(Res.string.common_done), { made = null }, kind = ButtonKind.DIMMED, compact = true)
                 }
             }
         }
         Column {
-            SectionLabel("Make a key")
+            SectionLabel(stringResource(Res.string.admin_make_a_key))
             Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                wordperch.ui.kit.WpField(label, "Name, such as Uptime monitor", Modifier.width(360.dp), icon = null)
+                wordperch.ui.kit.WpField(label, stringResource(Res.string.admin_key_name_placeholder), Modifier.width(360.dp), icon = null)
                 Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((name, days) in keyLifetimes) wordperch.ui.kit.WpChip(name, days == lifetime, { lifetime = days })
+                    for ((name, days) in keyLifetimes) wordperch.ui.kit.WpChip(stringResource(name), days == lifetime, { lifetime = days })
                 }
-                WpButton("Make key", {
-                    val name = label.text.toString().trim().ifEmpty { "Script" }.take(60)
+                WpButton(stringResource(Res.string.admin_make_key), {
+                    val name = label.text.toString().trim().ifEmpty { tr(Res.string.admin_key_default_name) }.take(60)
                     actions.run("make") {
                         try {
                             made = client.createAdminApiKey(wordperch.client.ApiKeyInput(name, listOf("admin"), expiresInDays = lifetime))
@@ -2692,14 +3417,14 @@ private fun ApiKeysPage(model: AppModel) {
         else {
             val live = list.filter { it.revokedAt == null && !it.expired }
             Column {
-                SectionLabel("Your keys")
-                if (live.isEmpty()) WpText("No keys yet. Each key you make is listed here with its latest requests.", 15f, c.text3, lineHeight = 21f / 15f)
+                SectionLabel(stringResource(Res.string.admin_your_keys))
+                if (live.isEmpty()) WpText(stringResource(Res.string.admin_keys_empty), 15f, c.text3, lineHeight = 21f / 15f)
                 else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.fill2)) {
                     live.forEachIndexed { i, item ->
                         if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
                         key(item.id) {
                             ApiKeyRow(item) {
-                                actions.run("revoke" + item.id, "${item.label} is revoked.") { try { client.revokeAdminApiKey(item.id) } finally { keys.reload() } }
+                                actions.run("revoke" + item.id, tr(Res.string.admin_key_revoked_note, item.label)) { try { client.revokeAdminApiKey(item.id) } finally { keys.reload() } }
                             }
                         }
                     }
@@ -2707,7 +3432,7 @@ private fun ApiKeysPage(model: AppModel) {
             }
             val ended = list.filter { it.revokedAt != null || it.expired }
             if (ended.isNotEmpty()) Column {
-                SectionLabel("Revoked and expired")
+                SectionLabel(stringResource(Res.string.admin_keys_ended))
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.fill2)) {
                     ended.forEachIndexed { i, item ->
                         if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
@@ -2728,7 +3453,7 @@ private fun ApiKeyRow(key: wordperch.client.ApiKey, revoke: (() -> Unit)?) {
                 WpText(key.label, 16f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
                 WpText(apiKeyLine(key) { dateOf(it) }, 13f, c.text3, maxLines = 2)
             }
-            revoke?.let { WpButton("Revoke", it, kind = ButtonKind.DIMMED, compact = true) }
+            revoke?.let { WpButton(stringResource(Res.string.admin_revoke), it, kind = ButtonKind.DIMMED, compact = true) }
         }
         for (use in key.recent.take(3)) WpText("${use.method} ${use.path} · ${use.status} · ${dateOf(use.at)}", 13f,
             if (use.status >= 400) c.error else c.text2, maxLines = 1)
@@ -2748,17 +3473,15 @@ private fun OfflineCopies(client: wordperch.client.WordPerchClient, settings: Li
     var chosen by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(settings.value) { settings.value?.let { chosen = it.offlineCacheGb ?: 5 } }
     Column {
-        SectionLabel("While Kavita is down")
+        SectionLabel(stringResource(Res.string.admin_while_kavita_down))
         val gb = chosen
         if (gb == null) Pending(settings.problem, settings.reload)
         else Column(Modifier.padding(horizontal = 4.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            WpText("Offline copies", 15f, c.text1, weight = FontWeight.Medium)
+            WpText(stringResource(Res.string.admin_offline_copies), 15f, c.text1, weight = FontWeight.Medium)
             val used = settings.value?.offlineCacheUsed ?: 0L
-            WpText("Your server keeps the books readers open, and the next in each series they're reading, so reading goes on " +
-                "while Kavita is down. ${gbLabel(used)} of $gb GB used. Past that, the least recently read go first, never a " +
-                "book someone is in the middle of.", 13f, c.text3, lineHeight = 18f / 13f)
+            WpText(stringResource(Res.string.admin_offline_note, gbLabel(used), gb), 13f, c.text3, lineHeight = 18f / 13f)
             Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (size in listOf(1, 2, 5, 10, 20, 50, 100)) wordperch.ui.kit.WpChip("$size GB", size == gb, {
+                for (size in listOf(1, 2, 5, 10, 20, 50, 100)) wordperch.ui.kit.WpChip(stringResource(Res.string.admin_offline_limit, size), size == gb, {
                     if (size == gb || actions.busy != null) return@WpChip
                     chosen = size
                     actions.run("offline") {
@@ -2778,22 +3501,22 @@ private fun OfflineCopies(client: wordperch.client.WordPerchClient, settings: Li
 }
 
 /** "1.4 GB", "320 MB". */
-private fun gbLabel(bytes: Long): String = when {
-    bytes >= 1_000_000_000 -> "${(bytes / 100_000_000) / 10.0} GB".replace(".0 GB", " GB")
-    else -> "${bytes / 1_000_000} MB"
+@Composable
+private fun gbLabel(bytes: Long): String {
+    val locale = LocalUiLocale.current
+    if (bytes < 1_000_000_000) return stringResource(Res.string.admin_size_mb, locale.number(bytes / 1_000_000))
+    val tenths = bytes / 100_000_000
+    return stringResource(Res.string.admin_size_gb, if (tenths % 10 == 0L) locale.number(tenths / 10) else locale.decimal(tenths / 10.0))
 }
 
 /**
  * The open questions the owner reviews before readers may connect their own Claude plan (#155), from
  * `providers.md#claude-subscription`. WordPerch can't answer them for the owner.
  */
-internal val claudeReaderQuestions = listOf(
-    "Anthropic’s terms. Running Claude in a hosted service may need Anthropic’s Commercial Terms. You run this server, so you decide whether they apply to your own use.",
-    "The one-time code. Each reader’s device passes Claude’s sign-in code once to their own sign-in on your server. WordPerch never keeps or reads it.",
-    "Plan sign-in only. Console, API key and cloud sign-ins are refused, because only plan sign-in has been reviewed.",
-    "Ordinary use. Claude answers one Explain at a time here, with its tools, settings and memory off.",
-    "Your trust. Each reader’s Claude sign-in is kept in their own volume on your server. Anyone who controls the server or its backups could read it.",
-)
+internal val claudeReaderQuestions: List<String> get() = listOf(
+    Res.string.admin_claude_question_terms, Res.string.admin_claude_question_code, Res.string.admin_claude_question_plan,
+    Res.string.admin_claude_question_use, Res.string.admin_claude_question_trust,
+).map { tr(it) }
 
 /**
  * AI and X-Ray → Readers' own Claude plans (#155): off until the owner turns it on, and only after confirming the open
@@ -2813,21 +3536,22 @@ private fun ClaudeReaders(client: WordPerchClient) {
         settings.reload()
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionLabel("Readers’ own Claude plans")
+        SectionLabel(stringResource(Res.string.admin_claude_readers))
         val now = on
         if (now == null) { Pending(settings.problem, settings.reload); return@Column }
         val offered = settings.value?.claudeOffered == true
-        Row(Modifier.fillMaxWidth().semantics { stateDescription = if (now) "On" else "Off" },
+        val state = stringResource(if (now) Res.string.common_on else Res.string.common_off)
+        Row(Modifier.fillMaxWidth().semantics { stateDescription = state },
             horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                WpText("Allow readers to connect their own Claude plan", 15f, c.text1, weight = FontWeight.Medium)
-                WpText(when {
-                    !offered -> "Needs Claude on your server’s agent containers first."
-                    now -> "On. Each reader signs in to their own plan in Settings. No one uses another reader’s plan."
-                    else -> "Off. Each reader would sign in to their own plan, and Explain would use it. Review the questions below first."
-                }, 13f, c.text3, lineHeight = 18f / 13f)
+                WpText(stringResource(Res.string.admin_claude_readers_switch), 15f, c.text1, weight = FontWeight.Medium)
+                WpText(stringResource(when {
+                    !offered -> Res.string.admin_claude_not_offered
+                    now -> Res.string.admin_claude_readers_on
+                    else -> Res.string.admin_claude_readers_off
+                }), 13f, c.text3, lineHeight = 18f / 13f)
             }
-            Toggle(now || confirming, "Allow readers to connect their own Claude plan", actions.busy == null && (offered || now)) { next ->
+            Toggle(now || confirming, stringResource(Res.string.admin_claude_readers_switch), actions.busy == null && (offered || now)) { next ->
                 when {
                     !next -> { confirming = false; if (now) set(false) }
                     else -> confirming = true
@@ -2840,9 +3564,9 @@ private fun ClaudeReaders(client: WordPerchClient) {
         }
         if (confirming && !now) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            WpButton("I’ve reviewed these, and Anthropic’s terms apply to my own use. Turn on", { set(true) },
+            WpButton(stringResource(Res.string.admin_claude_confirm), { set(true) },
                 enabled = actions.busy == null)
-            WpButton("Not now", { confirming = false }, kind = ButtonKind.SECONDARY)
+            WpButton(stringResource(Res.string.admin_not_now), { confirming = false }, kind = ButtonKind.SECONDARY)
         }
         Note(actions.message)
     }
@@ -2870,14 +3594,14 @@ private fun OpenCodeReaders(client: WordPerchClient, open: (String) -> Unit) {
         problem = null
         val before = on
         if (next != null) on = next
-        actions.run("opencode", if (next == null) "Saved." else null) {
+        actions.run("opencode", if (next == null) tr(Res.string.admin_saved) else null) {
             try {
                 on = client.changeServerSettings(ServerSettings(readerOpenCode = change)).readerOpenCode?.on ?: next
                 settings.reload()
             } catch (e: Throwable) {
                 on = before
                 if ((e as? ApiException)?.code == "invalid_settings") {
-                    problem = "Use a free model’s exact name from OpenRouter. It ends in :free."
+                    problem = tr(Res.string.admin_opencode_invalid_model)
                     return@run
                 }
                 throw e
@@ -2885,44 +3609,44 @@ private fun OpenCodeReaders(client: WordPerchClient, open: (String) -> Unit) {
         }
     }
     Column {
-        SectionLabel("OpenCode for readers")
+        SectionLabel(stringResource(Res.string.admin_opencode_readers))
         val now = on
         if (now == null || saved == null) { Pending(settings.problem, settings.reload); return@Column }
         val fixed = saved.fixed == true
         val i = rememberInteraction()
         val rule = c.hairline
+        val state = stringResource(if (now) Res.string.common_on else Res.string.common_off)
         Row(
-            Modifier.fillMaxWidth().semantics { stateDescription = if (now) "On" else "Off" }
+            Modifier.fillMaxWidth().semantics { stateDescription = state }
                 .wpTap(i, { change(!now) }, role = Role.Switch, enabled = actions.busy == null && !fixed)
                 .drawBehind { drawLine(rule, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }
                 .padding(horizontal = 4.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                WpText("Allow readers to connect OpenCode", 15f, c.text1, weight = FontWeight.Medium)
-                WpText("OpenCode runs each reader’s requests on your server with a service they connect in Settings → " +
-                    "Intelligence. OpenRouter, with their own key, is the first. Free models only is on for every key unless " +
-                    "its reader turns it off. Private books are never sent.", 13f, c.text3, lineHeight = 18f / 13f)
+                WpText(stringResource(Res.string.admin_opencode_switch), 15f, c.text1, weight = FontWeight.Medium)
+                WpText(stringResource(Res.string.admin_opencode_note), 13f, c.text3, lineHeight = 18f / 13f)
             }
             WpSwitch(now)
         }
         if (fixed) {
             Spacer(Modifier.height(10.dp))
-            WpText("Set by your server’s environment" + (saved.freeModel?.let { ", on $it" } ?: "") + ". Change it there.", 13f, c.text3)
+            WpText(saved.freeModel?.let { stringResource(Res.string.admin_opencode_fixed_model, it) } ?: stringResource(Res.string.admin_opencode_fixed),
+                13f, c.text3)
         } else {
             Spacer(Modifier.height(10.dp))
             WpText(FREE_TRADE_OFF, 13f, c.text2, Modifier.fillMaxWidth(), lineHeight = 18f / 13f)
             Spacer(Modifier.height(16.dp))
-            WpText("Free model on OpenRouter", 14f, c.text2, weight = FontWeight.Medium)
+            WpText(stringResource(Res.string.admin_free_model), 14f, c.text2, weight = FontWeight.Medium)
             Spacer(Modifier.height(4.dp))
-            WpText("What readers’ keys use unless a reader chooses another free model.", 13f, c.text3, lineHeight = 18f / 13f)
+            WpText(stringResource(Res.string.admin_free_model_help), 13f, c.text3, lineHeight = 18f / 13f)
             Spacer(Modifier.height(10.dp))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                WpField(freeModel, "A free model, ending in :free", Modifier.fillMaxWidth(), icon = null)
+                WpField(freeModel, stringResource(Res.string.admin_free_model_placeholder), Modifier.fillMaxWidth(), icon = null)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WpButton(if (actions.busy == "opencode") "Saving…" else "Save", { change(null) },
+                    WpButton(stringResource(if (actions.busy == "opencode") Res.string.common_saving else Res.string.common_save), { change(null) },
                         enabled = actions.busy == null && freeModel.text.isNotBlank())
-                    WpButton("Find free models", { open(FREE_MODELS_PAGE) }, kind = ButtonKind.SECONDARY, icon = WpIcons.externalLink)
+                    WpButton(stringResource(Res.string.admin_find_free_models), { open(FREE_MODELS_PAGE) }, kind = ButtonKind.SECONDARY, icon = WpIcons.externalLink)
                 }
             }
         }
@@ -2932,8 +3656,7 @@ private fun OpenCodeReaders(client: WordPerchClient, open: (String) -> Unit) {
 }
 
 /** What free models cost a reader instead of money (#207), said in Admin and on every reader's key. */
-internal const val FREE_TRADE_OFF = "Free models may keep and use what you send to improve their service. Answers can be " +
-    "slower or rate-limited."
+internal val FREE_TRADE_OFF: String get() = tr(Res.string.admin_free_trade_off)
 /** OpenRouter's catalog, showing only models that cost nothing. */
 internal const val FREE_MODELS_PAGE = "https://openrouter.ai/models?max_price=0"
 
@@ -2945,13 +3668,14 @@ private fun Lending(client: WordPerchClient, settings: Live<ServerSettings>) {
     var on by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(settings.value) { settings.value?.let { on = it.lending ?: true } }
     Column {
-        SectionLabel("Lending")
+        SectionLabel(stringResource(Res.string.admin_lending))
         val now = on
         if (now == null) { Pending(settings.problem, settings.reload); return@Column }
         val i = rememberInteraction()
         val rule = c.hairline
+        val state = stringResource(if (now) Res.string.common_on else Res.string.common_off)
         Row(
-            Modifier.fillMaxWidth().semantics { stateDescription = if (now) "On" else "Off" }
+            Modifier.fillMaxWidth().semantics { stateDescription = state }
                 .wpTap(i, {
                     val next = !now
                     on = next
@@ -2970,10 +3694,8 @@ private fun Lending(client: WordPerchClient, settings: Live<ServerSettings>) {
             horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                WpText("Readers can lend books", 15f, c.text1, weight = FontWeight.Medium)
-                WpText("A reader can lend a book only they can open to someone else here for 21 days, renewable once. " +
-                    "Borrowers read on your server and can't download it. Turning this off ends every loan now; borrowers keep their own notes and places.",
-                    13f, c.text3, lineHeight = 18f / 13f)
+                WpText(stringResource(Res.string.admin_lending_toggle), 15f, c.text1, weight = FontWeight.Medium)
+                WpText(stringResource(Res.string.admin_lending_note), 13f, c.text3, lineHeight = 18f / 13f)
             }
             WpSwitch(now)
         }
@@ -2994,21 +3716,24 @@ private fun CodexOperator(client: WordPerchClient) {
     var on by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(settings.value) { settings.value?.let { on = it.codexOperator ?: false } }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionLabel("The operator’s ChatGPT plan")
+        SectionLabel(stringResource(Res.string.admin_codex_operator))
         val now = on
         if (now == null) { Pending(settings.problem, settings.reload); return@Column }
         val offered = settings.value?.codexOffered == true
-        Row(Modifier.fillMaxWidth().semantics { stateDescription = if (now) "On" else "Off" },
+        val state = stringResource(if (now) Res.string.common_on else Res.string.common_off)
+        val switch = stringResource(Res.string.admin_codex_switch)
+        Row(Modifier.fillMaxWidth().semantics { stateDescription = state },
             horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                WpText(CODEX_SWITCH, 15f, c.text1, weight = FontWeight.Medium)
+                WpText(switch, 15f, c.text1, weight = FontWeight.Medium)
                 WpText(when {
-                    !offered -> "Needs Codex on your server’s agent containers first."
-                    now -> "On for ${settings.value?.codexOperatorName ?: "you"}, who runs this server. Other readers see it isn’t available for their account."
-                    else -> "Off. Turning it on makes you, the reader signed in here, the only person who can use it."
+                    !offered -> stringResource(Res.string.admin_codex_not_offered)
+                    now -> settings.value?.codexOperatorName?.let { stringResource(Res.string.admin_codex_on, it) }
+                        ?: stringResource(Res.string.admin_codex_on_you)
+                    else -> stringResource(Res.string.admin_codex_off)
                 }, 13f, c.text3, lineHeight = 18f / 13f)
             }
-            Toggle(now, CODEX_SWITCH, actions.busy == null && (offered || now)) { next ->
+            Toggle(now, switch, actions.busy == null && (offered || now)) { next ->
                 actions.run("codex") {
                     on = client.changeServerSettings(ServerSettings(codexOperator = next)).codexOperator ?: next
                     settings.reload()
@@ -3044,26 +3769,18 @@ private fun CodexOperator(client: WordPerchClient) {
     }
 }
 
-internal const val CODEX_SWITCH = "Allow the operator’s ChatGPT plan through Codex"
-internal const val CODEX_VOICE_SWITCH = "Allow the operator’s ChatGPT voice through Codex"
+internal val CODEX_VOICE_SWITCH: String get() = tr(Res.string.admin_codex_voice_switch)
 
 /** What turning the operator's voice on means, from the record of OpenAI's terms (providers.md, #170). */
-internal val CODEX_VOICE_TERMS = listOf(
-    "Non-commercial use only. OpenAI’s terms limit ChatGPT voice output to non-commercial use, such as your own reading at home.",
-    "The microphone opens only after you tap Talk, for one question at a time, and the reader shows when it’s listening.",
-    "No audio is kept. Your speech and the voice pass through your server in memory; your history keeps only when each talk started and ended.",
-    "It uses your plan’s Codex allowance, which OpenAI counts by the minute for voice.",
-)
+internal val CODEX_VOICE_TERMS: List<String> get() = listOf(
+    Res.string.admin_codex_voice_term_personal, Res.string.admin_codex_voice_term_microphone, Res.string.admin_codex_voice_term_no_audio,
+    Res.string.admin_codex_voice_term_allowance,
+).map { tr(it) }
 
 /** What the owner agrees to by turning the Codex route on, from the record of OpenAI's terms (providers.md, #170). */
-internal val CODEX_TERMS = listOf(
-    "Your own ChatGPT plan, through OpenAI’s own Codex program on the server you run: OpenAI documents this for your own headless machine.",
-    "Only you can sign in to it here. Other people’s accounts wait for OpenAI’s answer on shared servers.",
-    "Explain runs on it in the sandbox, with the passage you chose, and so does the voice below once it’s on. Both count against your plan’s limits.",
-    "Your sign-in stays in this server’s encrypted vault. Anyone who controls the server or its backups could use it.",
-)
-
-internal const val CODEX_NEEDS_READER = "Sign in to the reader as yourself in this browser first, then turn this on."
+internal val CODEX_TERMS: List<String> get() = listOf(
+    Res.string.admin_codex_term_plan, Res.string.admin_codex_term_only_you, Res.string.admin_codex_term_explain, Res.string.admin_codex_term_vault,
+).map { tr(it) }
 
 @Composable
 private fun SettingsPage(model: AppModel, overview: Live<AdminOverview>) {
@@ -3075,26 +3792,27 @@ private fun SettingsPage(model: AppModel, overview: Live<AdminOverview>) {
     LaunchedEffect(settings.value) { settings.value?.let { covers = it.signInCovers ?: true } }
     val host = model.server?.substringAfter("://")?.substringBefore('/').orEmpty()
     val value = overview.value
-    PageHeader("Server settings", listOfNotNull(host, value?.let { "WordPerch ${it.version}" }).joinToString(", "))
+    PageHeader(stringResource(Res.string.admin_server_settings), listOfNotNull(host, value?.let { "WordPerch ${it.version}" }).joinToString(", "))
     val wide = !wp.isPhone && wp.device != wordperch.ui.tokens.Device.TABLET
     val left: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier, verticalArrangement = Arrangement.spacedBy(32.dp)) {
             Column {
-                SectionLabel("Server")
+                SectionLabel(stringResource(Res.string.admin_server))
                 ServerNameLine(model, client)
-                SettingLine("Address", model.server.orEmpty())
-                SettingLine("Version", value?.let { "WordPerch ${it.version}" } ?: "…")
-                SettingLine("Kavita", value?.let { it.kavitaOrigin ?: "Not connected" } ?: "…")
+                SettingLine(stringResource(Res.string.admin_address), model.server.orEmpty())
+                SettingLine(stringResource(Res.string.admin_version), value?.let { "WordPerch ${it.version}" } ?: "…")
+                SettingLine("Kavita", value?.let { it.kavitaOrigin ?: stringResource(Res.string.admin_not_connected) } ?: "…")
             }
             Column {
-                SectionLabel("Signing in")
+                SectionLabel(stringResource(Res.string.admin_signing_in))
                 val on = covers
                 if (on == null) Pending(settings.problem, settings.reload)
                 else {
                     val i = rememberInteraction()
                     val rule = c.hairline
+                    val state = stringResource(if (on) Res.string.common_on else Res.string.common_off)
                     Row(
-                        Modifier.fillMaxWidth().semantics { stateDescription = if (on) "On" else "Off" }
+                        Modifier.fillMaxWidth().semantics { stateDescription = state }
                             .wpTap(i, {
                                 val next = !on
                                 covers = next
@@ -3113,9 +3831,8 @@ private fun SettingsPage(model: AppModel, overview: Live<AdminOverview>) {
                         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            WpText("Show covers behind sign-in", 15f, c.text1, weight = FontWeight.Medium)
-                            WpText("The sign-in page and TV pairing show a wall of covers from books your readers open" +
-                                (value?.let { ", ${it.signInCovers} so far" } ?: "") + ". Turn it off to show plain colours instead.",
+                            WpText(stringResource(Res.string.admin_covers_toggle), 15f, c.text1, weight = FontWeight.Medium)
+                            WpText(value?.let { stringResource(Res.string.admin_covers_note_count, it.signInCovers) } ?: stringResource(Res.string.admin_covers_note),
                                 13f, c.text3, lineHeight = 18f / 13f)
                         }
                         WpSwitch(on)
@@ -3129,8 +3846,8 @@ private fun SettingsPage(model: AppModel, overview: Live<AdminOverview>) {
     }
     val right: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier) {
-            SectionLabel("Owner access")
-            WpText("If you lose this browser's owner session, run this on the server host and use the code on the setup page:", 14f, c.text3,
+            SectionLabel(stringResource(Res.string.admin_owner_access))
+            WpText(stringResource(Res.string.admin_recover_note), 14f, c.text3,
                 Modifier.padding(bottom = 12.dp), lineHeight = 20f / 14f)
             Command(RECOVER_COMMAND, size = 13f)
         }
@@ -3157,8 +3874,8 @@ private fun ServerNameLine(model: AppModel, client: WordPerchClient) {
     var problem by remember { mutableStateOf<String?>(null) }
     if (!editing) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.weight(1f)) { SettingLine("Name", model.serverName) }
-            WpButton("Rename", { editing = true; problem = null }, kind = ButtonKind.DIMMED, compact = true)
+            Box(Modifier.weight(1f)) { SettingLine(stringResource(Res.string.admin_name), model.serverName) }
+            WpButton(stringResource(Res.string.admin_rename), { editing = true; problem = null }, kind = ButtonKind.DIMMED, compact = true)
         }
         return
     }
@@ -3171,16 +3888,16 @@ private fun ServerNameLine(model: AppModel, client: WordPerchClient) {
                 model.nameServer(saved)
                 editing = false
             } catch (e: Throwable) {
-                problem = if ((e as? ApiException)?.code == "invalid_settings") "Use 1 to 60 characters." else failure(e).message
+                problem = if ((e as? ApiException)?.code == "invalid_settings") tr(Res.string.admin_name_invalid) else failure(e).message
             }
         }
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        LabelledField("Name", name, "Home Library", onDone = { save() },
-            help = "Every reader's phone, tablet, TV and browser shows this name for your server. Up to 60 characters.")
+        LabelledField(stringResource(Res.string.admin_name), name, stringResource(Res.string.admin_name_placeholder), onDone = { save() },
+            help = stringResource(Res.string.admin_name_help))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            WpButton("Save", { save() }, compact = true, enabled = name.text.isNotBlank())
-            WpButton("Cancel", { editing = false }, kind = ButtonKind.DIMMED, compact = true)
+            WpButton(stringResource(Res.string.common_save), { save() }, compact = true, enabled = name.text.isNotBlank())
+            WpButton(stringResource(Res.string.common_cancel), { editing = false }, kind = ButtonKind.DIMMED, compact = true)
         }
         problem?.let { WpText(it, 13f, c.text2) }
     }
@@ -3199,30 +3916,52 @@ private fun SettingLine(label: String, value: String) {
 
 /* Words for numbers. */
 
-private fun plural(n: Int, one: String, many: String) = "${grouped(n)} ${if (n == 1) one else many}"
-
+/** How long the server has run: "3 days", "5 hours", "12 min". */
+@Composable
 internal fun uptime(seconds: Long): String {
-    val days = seconds / 86_400
-    if (days >= 1) return "$days ${if (days == 1L) "day" else "days"}"
-    val hours = seconds / 3_600
-    if (hours >= 1) return "$hours ${if (hours == 1L) "hour" else "hours"}"
-    return "${maxOf(1, seconds / 60)} min"
+    val days = (seconds / 86_400).toInt()
+    if (days >= 1) return pluralStringResource(Res.plurals.admin_uptime_days, days, days)
+    val hours = (seconds / 3_600).toInt()
+    if (hours >= 1) return pluralStringResource(Res.plurals.admin_uptime_hours, hours, hours)
+    val minutes = maxOf(1, (seconds / 60).toInt())
+    return pluralStringResource(Res.plurals.admin_uptime_minutes, minutes, minutes)
 }
 
+private val sizeUnits = listOf(Res.string.admin_size_b, Res.string.admin_size_kb, Res.string.admin_size_mb, Res.string.admin_size_gb, Res.string.admin_size_tb)
+
+/** A size in the interface's language: "320 MB", "1.4 GB". */
+@Composable
 internal fun bytes(value: Long?): String {
     value ?: return "—"
-    val units = listOf("B", "KB", "MB", "GB", "TB")
+    val locale = LocalUiLocale.current
     var n = value.toDouble()
     var unit = 0
-    while (n >= 1000 && unit < units.lastIndex) { n /= 1000; unit++ }
-    val shown = if (n >= 10 || unit == 0) "${kotlin.math.round(n).toLong()}" else "${kotlin.math.round(n * 10) / 10}"
-    return "$shown ${units[unit]}"
+    while (n >= 1000 && unit < sizeUnits.lastIndex) { n /= 1000; unit++ }
+    val shown = if (n >= 10 || unit == 0) locale.number(kotlin.math.round(n).toLong()) else locale.decimal(n)
+    return stringResource(sizeUnits[unit], shown)
 }
 
-private val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+/** Short month names for dates made outside composition. */
+private val months = listOf(
+    Res.string.admin_month_jan, Res.string.admin_month_feb, Res.string.admin_month_mar, Res.string.admin_month_apr,
+    Res.string.admin_month_may, Res.string.admin_month_jun, Res.string.admin_month_jul, Res.string.admin_month_aug,
+    Res.string.admin_month_sep, Res.string.admin_month_oct, Res.string.admin_month_nov, Res.string.admin_month_dec,
+)
 
-/** A day from Unix seconds (or milliseconds), in UTC: "Dec 10, 2026". */
+/** A day from Unix seconds (or milliseconds), in UTC and the interface's language: "Dec 10, 2026" or "10 dic 2026". */
 internal fun dateOf(at: Long): String {
+    val (year, month, day) = civilDay(at)
+    return tr(Res.string.date_day_month_year, tr(months[month - 1]), day, year)
+}
+
+/** The same day without its year, for a date that is near: "Dec 10" or "10 dic". */
+internal fun dayOf(at: Long): String {
+    val (_, month, day) = civilDay(at)
+    return tr(Res.string.date_day_month, tr(months[month - 1]), day)
+}
+
+/** Year, month (1 to 12) and day of Unix seconds (or milliseconds), in UTC. */
+private fun civilDay(at: Long): Triple<Long, Int, Int> {
     val seconds = if (at > 100_000_000_000L) at / 1000 else at
     // Howard Hinnant's days-to-civil.
     val z = seconds.floorDiv(86_400L) + 719_468
@@ -3234,17 +3973,17 @@ internal fun dateOf(at: Long): String {
     val day = doy - (153 * mp + 2) / 5 + 1
     val month = if (mp < 10) mp + 3 else mp - 9
     val year = yoe + era * 400 + if (month <= 2) 1 else 0
-    return "${months[(month - 1).toInt()]} $day, $year"
+    return Triple(year, month.toInt(), day.toInt())
 }
 
 /* Home (#99): the household edition's themed rows. */
 
-/** "Fri, Dec 15" from an ISO date, for the owner's previews. */
+/** "Dec 15" from an ISO date, for the owner's previews. */
+@Composable
 internal fun homeDay(iso: String): String {
     val parts = iso.split('-').mapNotNull { it.toIntOrNull() }
     if (parts.size != 3) return iso
-    val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-    return "${months.getOrElse(parts[1] - 1) { "" }} ${parts[2]}"
+    return dayMonth(parts[1], parts[2])
 }
 
 /** The words the owner typed for a date, split on commas: at most eight. */
@@ -3260,45 +3999,46 @@ private fun HomePage(model: AppModel) {
     val actions = rememberActions()
     var home by remember(client) { mutableStateOf<AdminHome?>(null) }
     LaunchedEffect(live.value) { live.value?.let { home = it } }
-    PageHeader("Home", "Beyond each reader's own rows, Home shows holidays, seasons and your dates, from your library's own genres and tags. Readers see only books they may open.") {
-        WpButton("Refresh", { live.reload() }, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw)
+    PageHeader(stringResource(Res.string.admin_place_home), stringResource(Res.string.admin_home_subtitle)) {
+        WpButton(stringResource(Res.string.admin_refresh), { live.reload() }, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw)
     }
     val value = home ?: run { Pending(live.problem, live.reload); return }
     fun change(key: String, update: AdminHomeChange) = actions.run(key) { home = client.changeAdminHome(update) }
     Panel {
-        HomeSwitch("Write row titles with your server's model", if (value.aiAvailable)
-            "Your server's own model tags books from their titles, genres and descriptions, then names each themed row and puts them in order. It never reads the books, and nothing leaves your server. Its titles arrive with the next day's Home."
-        else "Needs your server's own AI model.", value.ai, value.aiAvailable && actions.busy == null) { change("ai", AdminHomeChange(ai = it)) }
-        HomeSwitch("Freeze today's layout", value.frozen?.let { "Home keeps the themed rows of ${homeDay(it)} until you turn this off." }
-            ?: "Keep today's themed rows instead of changing them each day.", value.frozen != null, actions.busy == null) { change("freeze", AdminHomeChange(frozen = it)) }
+        HomeSwitch(stringResource(Res.string.admin_home_ai),
+            stringResource(if (value.aiAvailable) Res.string.admin_home_ai_detail else Res.string.admin_home_ai_needs_model),
+            value.ai, value.aiAvailable && actions.busy == null) { change("ai", AdminHomeChange(ai = it)) }
+        HomeSwitch(stringResource(Res.string.admin_home_freeze), value.frozen?.let { stringResource(Res.string.admin_home_frozen, homeDay(it)) }
+            ?: stringResource(Res.string.admin_home_freeze_detail), value.frozen != null, actions.busy == null) { change("freeze", AdminHomeChange(frozen = it)) }
     }
     Spacer(Modifier.height(36.dp))
     var showToday by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel("Preview", Modifier.weight(1f))
-        WpChip("Today", showToday, { showToday = true })
-        WpChip("Tomorrow", !showToday, { showToday = false })
+        SectionLabel(stringResource(Res.string.admin_home_preview), Modifier.weight(1f))
+        WpChip(stringResource(Res.string.admin_home_today), showToday, { showToday = true })
+        WpChip(stringResource(Res.string.admin_home_tomorrow), !showToday, { showToday = false })
     }
     HomeEditionPreview(if (showToday) value.today else value.tomorrow, value.frozen != null)
     Spacer(Modifier.height(36.dp))
-    SectionLabel("Holidays and seasons")
-    TableHead("Theme" to 2f, "When" to 1.3f, "Shows" to 0.7f, "" to 0.8f)
+    SectionLabel(stringResource(Res.string.admin_home_holidays))
+    TableHead(stringResource(Res.string.admin_column_theme) to 2f, stringResource(Res.string.admin_column_when) to 1.3f,
+        stringResource(Res.string.admin_column_shows) to 0.7f, "" to 0.8f)
     value.themes.forEach { t ->
         TableRow {
             Row(Modifier.weight(2f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WpText(t.title, 15f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
-                if (t.showing && !t.off) WpText("Today", 13f, c.text3)
+                if (t.showing && !t.off) WpText(stringResource(Res.string.admin_home_today), 13f, c.text3)
             }
             WpText(t.window, 14f, c.text2, Modifier.weight(1.3f), maxLines = 1)
             Box(Modifier.weight(0.7f)) {
-                Toggle(!t.off, "Show ${t.title}", actions.busy == null) { on -> change(t.id, if (on) AdminHomeChange(turnOn = t.id) else AdminHomeChange(turnOff = t.id)) }
+                Toggle(!t.off, stringResource(Res.string.admin_show_named, t.title), actions.busy == null) { on -> change(t.id, if (on) AdminHomeChange(turnOn = t.id) else AdminHomeChange(turnOff = t.id)) }
             }
             Box(Modifier.weight(0.8f)) { PinButton(t.id, t.title, value.pinned, actions.busy == null) { change("pin", it) } }
         }
     }
     Spacer(Modifier.height(36.dp))
-    SectionLabel("Your dates")
-    if (value.dates.isEmpty()) WpText("Add a date such as a book club meeting or a holiday of your own. Its row shows for its whole window, with books whose genres or tags match its words.", 14f, c.text3, lineHeight = 20f / 14f)
+    SectionLabel(stringResource(Res.string.admin_home_your_dates))
+    if (value.dates.isEmpty()) WpText(stringResource(Res.string.admin_home_dates_empty), 14f, c.text3, lineHeight = 20f / 14f)
     value.dates.forEach { d ->
         TableRow {
             Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -3307,15 +4047,15 @@ private fun HomePage(model: AppModel) {
             }
             WpText(if (d.starts == d.ends) homeDay(d.starts) else "${homeDay(d.starts)} – ${homeDay(d.ends)}", 14f, c.text2, Modifier.weight(1.3f), maxLines = 1)
             Box(Modifier.weight(0.7f)) {
-                Toggle(!d.off, "Show ${d.title}", actions.busy == null) { on -> change(d.id, if (on) AdminHomeChange(turnOn = d.id) else AdminHomeChange(turnOff = d.id)) }
+                Toggle(!d.off, stringResource(Res.string.admin_show_named, d.title), actions.busy == null) { on -> change(d.id, if (on) AdminHomeChange(turnOn = d.id) else AdminHomeChange(turnOff = d.id)) }
             }
             Row(Modifier.weight(0.8f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 PinButton(d.id, d.title, value.pinned, actions.busy == null) { change("pin", it) }
-                WpButton("Remove", { actions.run("remove-${d.id}") { home = client.removeAdminHomeDate(d.id) } }, kind = ButtonKind.DIMMED, compact = true, enabled = actions.busy == null)
+                WpButton(stringResource(Res.string.common_remove), { actions.run("remove-${d.id}") { home = client.removeAdminHomeDate(d.id) } }, kind = ButtonKind.DIMMED, compact = true, enabled = actions.busy == null)
             }
         }
     }
-    AddHomeDate(actions.busy == null) { input -> actions.run("add-date", "Added ${input.title}.") { home = client.addAdminHomeDate(input) } }
+    AddHomeDate(actions.busy == null) { input -> actions.run("add-date", tr(Res.string.admin_home_date_added, input.title)) { home = client.addAdminHomeDate(input) } }
     Note(actions.message)
 }
 
@@ -3333,7 +4073,9 @@ private fun HomeSwitch(label: String, detail: String, on: Boolean, enabled: Bool
 @Composable
 private fun PinButton(id: String, title: String, pinned: String?, enabled: Boolean, change: (AdminHomeChange) -> Unit) {
     val mine = pinned == id
-    WpButton(if (mine) "Unpin" else "Pin", { change(AdminHomeChange(pin = if (mine) "" else id)) }, Modifier.semantics { contentDescription = (if (mine) "Unpin " else "Pin ") + title },
+    val spoken = stringResource(if (mine) Res.string.admin_unpin_named else Res.string.admin_pin_named, title)
+    WpButton(stringResource(if (mine) Res.string.admin_unpin else Res.string.admin_pin), { change(AdminHomeChange(pin = if (mine) "" else id)) },
+        Modifier.semantics { contentDescription = spoken },
         kind = if (mine) ButtonKind.SECONDARY else ButtonKind.DIMMED, compact = true, enabled = enabled)
 }
 
@@ -3341,13 +4083,13 @@ private fun PinButton(id: String, title: String, pinned: String?, enabled: Boole
 @Composable
 private fun HomeEditionPreview(edition: AdminHomeEdition, frozen: Boolean) {
     val c = wp.colors
-    WpText(homeDay(edition.day) + " · " + when {
-        frozen -> "Frozen"
-        edition.source == "model" -> "Titled by your server's model"
-        else -> "From the calendar and your library"
-    }, 14f, c.text3, Modifier.padding(bottom = 8.dp))
+    WpText(homeDay(edition.day) + " · " + stringResource(when {
+        frozen -> Res.string.admin_edition_frozen
+        edition.source == "model" -> Res.string.admin_edition_model
+        else -> Res.string.admin_edition_calendar
+    }), 14f, c.text3, Modifier.padding(bottom = 8.dp))
     if (edition.rows.isEmpty()) {
-        WpText("No themed rows: nothing in your library matches this day's holidays, season or dates.", 14f, c.text3)
+        WpText(stringResource(Res.string.admin_edition_empty), 14f, c.text3)
         return
     }
     edition.rows.forEach { r ->
@@ -3356,10 +4098,13 @@ private fun HomeEditionPreview(edition: AdminHomeEdition, frozen: Boolean) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     c.accent(r.accent)?.let { Dot(it) }
                     WpText(r.title, 15f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
-                    if (r.pinned) WpText("Pinned", 13f, c.text3) else if (r.lead) WpText("Leads Home", 13f, c.text3)
+                    if (r.pinned) WpText(stringResource(Res.string.admin_row_pinned), 13f, c.text3)
+                    else if (r.lead) WpText(stringResource(Res.string.admin_row_leads), 13f, c.text3)
                 }
                 WpText(r.why, 14f, c.text2, maxLines = 1)
-                WpText(r.sample.joinToString(", ") + if (r.books > r.sample.size) " and ${r.books - r.sample.size} more" else "", 13f, c.text3, maxLines = 1)
+                val sample = r.sample.joinToString(", ")
+                WpText(if (r.books > r.sample.size) stringResource(Res.string.admin_row_sample_more, sample, r.books - r.sample.size) else sample,
+                    13f, c.text3, maxLines = 1)
             }
         }
     }
@@ -3373,16 +4118,16 @@ private fun AddHomeDate(enabled: Boolean, add: (AdminHomeDateInput) -> Unit) {
     val words = rememberTextFieldState()
     val phone = wp.isPhone
     Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        wordperch.ui.kit.WpField(title, "Name, such as Book club", Modifier.fillMaxWidth(), icon = null)
+        wordperch.ui.kit.WpField(title, stringResource(Res.string.admin_date_name), Modifier.fillMaxWidth(), icon = null)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            wordperch.ui.kit.WpField(starts, "From, 2026-12-20", if (phone) Modifier.fillMaxWidth() else Modifier.width(200.dp), icon = null)
-            wordperch.ui.kit.WpField(ends, "To, 2026-12-22", if (phone) Modifier.fillMaxWidth() else Modifier.width(200.dp), icon = null)
+            wordperch.ui.kit.WpField(starts, stringResource(Res.string.admin_date_from), if (phone) Modifier.fillMaxWidth() else Modifier.width(200.dp), icon = null)
+            wordperch.ui.kit.WpField(ends, stringResource(Res.string.admin_date_to), if (phone) Modifier.fillMaxWidth() else Modifier.width(200.dp), icon = null)
         }
-        wordperch.ui.kit.WpField(words, "Genres or tags it shows, such as Mystery, Cozy", Modifier.fillMaxWidth(), icon = null)
+        wordperch.ui.kit.WpField(words, stringResource(Res.string.admin_date_words), Modifier.fillMaxWidth(), icon = null)
         val from = starts.text.toString().trim()
         val to = ends.text.toString().trim().ifEmpty { from }
         val ready = title.text.trim().length in 2..40 && isoDate.matches(from) && isoDate.matches(to) && homeWords(words.text.toString()).isNotEmpty()
-        WpButton("Add date", {
+        WpButton(stringResource(Res.string.admin_add_date), {
             add(AdminHomeDateInput(title.text.toString().trim(), from, to, homeWords(words.text.toString())))
             listOf(title, starts, ends, words).forEach { it.clearText() }
         }, compact = true, enabled = enabled && ready, icon = WpIcons.plus)

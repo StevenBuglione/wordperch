@@ -8,6 +8,24 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.study_voice_account_denied
+import wordperch.ui.screens.resources.study_voice_answering
+import wordperch.ui.screens.resources.study_voice_answering_aloud
+import wordperch.ui.screens.resources.study_voice_connecting
+import wordperch.ui.screens.resources.study_voice_dropped
+import wordperch.ui.screens.resources.study_voice_ended
+import wordperch.ui.screens.resources.study_voice_follow_up_speak
+import wordperch.ui.screens.resources.study_voice_follow_up_type
+import wordperch.ui.screens.resources.study_voice_listening
+import wordperch.ui.screens.resources.study_voice_mic_denied
+import wordperch.ui.screens.resources.study_voice_no_answer
+import wordperch.ui.screens.resources.study_voice_nothing_heard
+import wordperch.ui.screens.resources.study_voice_paused
+import wordperch.ui.screens.resources.study_voice_ready_speak
+import wordperch.ui.screens.resources.study_voice_ready_type
+import wordperch.ui.screens.resources.study_voice_thinking
+import wordperch.ui.screens.i18n.tr
 
 /** The passage on screen when the reader chose Talk. The conversation stays scoped to this book. */
 data class VoicePassage(
@@ -300,22 +318,22 @@ class VoiceConversation(
 
     /** What the panel announces when the phase changes. */
     fun status(): String = when (phase) {
-        VoicePhase.CONNECTING -> "Connecting to ${transport.account}."
+        VoicePhase.CONNECTING -> tr(Res.string.study_voice_connecting, transport.account)
         VoicePhase.READY -> when {
-            lines.isEmpty() && canHear -> "Ready. Choose Speak to ask about this passage."
-            lines.isEmpty() -> "Ready. Type a question about this passage."
-            canHear -> "Ready for a follow-up. Choose Speak when you are."
-            else -> "Ready for a follow-up. Type it when you are."
+            lines.isEmpty() && canHear -> tr(Res.string.study_voice_ready_speak)
+            lines.isEmpty() -> tr(Res.string.study_voice_ready_type)
+            canHear -> tr(Res.string.study_voice_follow_up_speak)
+            else -> tr(Res.string.study_voice_follow_up_type)
         }
-        VoicePhase.LISTENING -> "Listening."
-        VoicePhase.THINKING -> "Thinking about this passage."
-        VoicePhase.ANSWERING -> if (playing) "Answering aloud. Stop interrupts." else "Answering."
-        VoicePhase.TIMED_OUT -> if (noAnswer) "No answer came back. Ask again when you're ready."
-            else "Nothing was heard. Speak again or type instead."
-        VoicePhase.DROPPED -> "Connection lost. Nothing will play until you reconnect."
-        VoicePhase.PAUSED -> "Paused while WordPerch was in the background."
-        VoicePhase.DENIED -> if (microphoneDenied) "Microphone access was denied. You can keep going by typing."
-            else "${transport.account} can't hold a voice conversation now."
-        VoicePhase.ENDED -> "Conversation ended."
+        VoicePhase.LISTENING -> tr(Res.string.study_voice_listening)
+        VoicePhase.THINKING -> tr(Res.string.study_voice_thinking)
+        VoicePhase.ANSWERING -> if (playing) tr(Res.string.study_voice_answering_aloud) else tr(Res.string.study_voice_answering)
+        VoicePhase.TIMED_OUT -> if (noAnswer) tr(Res.string.study_voice_no_answer)
+            else tr(Res.string.study_voice_nothing_heard)
+        VoicePhase.DROPPED -> tr(Res.string.study_voice_dropped)
+        VoicePhase.PAUSED -> tr(Res.string.study_voice_paused)
+        VoicePhase.DENIED -> if (microphoneDenied) tr(Res.string.study_voice_mic_denied)
+            else tr(Res.string.study_voice_account_denied, transport.account)
+        VoicePhase.ENDED -> tr(Res.string.study_voice_ended)
     }
 }

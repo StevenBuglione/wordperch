@@ -34,6 +34,9 @@ import wordperch.ui.kit.WpIcon
 import wordperch.ui.kit.WpIconView
 import wordperch.ui.kit.WpText
 import wordperch.ui.kit.wp
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.app_loading_home
+import wordperch.ui.screens.i18n.stringResource
 
 /**
  * A problem or empty state as the prototype draws it: a round glyph, a short title, one or two
@@ -102,7 +105,8 @@ private fun Slab(width: Dp, height: Dp, radius: Dp, modifier: Modifier = Modifie
 @Composable
 fun HomeSkeleton(modifier: Modifier = Modifier) {
     if (!afterAMoment()) return
-    Box(modifier.fillMaxSize().semantics { contentDescription = "Loading your home" }) {
+    val label = stringResource(Res.string.app_loading_home)
+    Box(modifier.fillMaxSize().semantics { contentDescription = label }) {
         when {
             wp.isTv -> TvHomeSkeleton()
             wp.isPhone -> PhoneHomeSkeleton()

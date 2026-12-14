@@ -102,10 +102,10 @@ internal fun bookmarkDepth(layout: PdfLayout, page: Int, words: PdfWords?, href:
  */
 internal fun bookmarkHere(layout: PdfLayout, page: Int, words: PdfWords?, depth: Float): Pair<Pair<String, Int>, String> {
     val at = layout.pages[page]
-    if (!layout.text) return (at.href to (depth.coerceIn(0f, 1f) * SCAN_PAGE_DEPTH).toInt()) to "Page ${page + 1}"
+    if (!layout.text) return (at.href to (depth.coerceIn(0f, 1f) * SCAN_PAGE_DEPTH).toInt()) to "Page ${page + 1}" // i18n-ignore: saved with the bookmark as its excerpt; Original.kt matches it
     val list = words?.words.orEmpty()
     val first = list.indexOfFirst { it.y + it.h > depth }.takeIf { it >= 0 && depth > 0.02f } ?: 0
-    if (list.isEmpty()) return (at.href to at.offset) to "Page ${page + 1}"
+    if (list.isEmpty()) return (at.href to at.offset) to "Page ${page + 1}" // i18n-ignore: saved with the bookmark as its excerpt
     val excerpt = passage(list, first, minOf(list.lastIndex, first + 11)).quote
     return (at.href to if (first == 0) at.offset else list[first].start) to excerpt
 }

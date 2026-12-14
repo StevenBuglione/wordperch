@@ -66,6 +66,39 @@ import wordperch.ui.screens.failure
 import wordperch.ui.screens.notebook.noteNotSaved
 import wordperch.ui.screens.notebook.worthRetrying
 import wordperch.ui.screens.reader.operationUuid
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.tv_remote_ask
+import wordperch.ui.screens.resources.tv_remote_focus
+import wordperch.ui.screens.resources.tv_remote_focus_paused
+import wordperch.ui.screens.resources.tv_remote_home
+import wordperch.ui.screens.resources.tv_remote_listening
+import wordperch.ui.screens.resources.tv_remote_listening_paused
+import wordperch.ui.screens.resources.tv_remote_next_page
+import wordperch.ui.screens.resources.tv_remote_not_reading
+import wordperch.ui.screens.resources.tv_remote_note_failed
+import wordperch.ui.screens.resources.tv_remote_note_hint
+import wordperch.ui.screens.resources.tv_remote_note_kept
+import wordperch.ui.screens.resources.tv_remote_note_pinned
+import wordperch.ui.screens.resources.tv_remote_note_save
+import wordperch.ui.screens.resources.tv_remote_note_saved
+import wordperch.ui.screens.resources.tv_remote_off
+import wordperch.ui.screens.resources.tv_remote_on_tv_now
+import wordperch.ui.screens.resources.tv_remote_pause
+import wordperch.ui.screens.resources.tv_remote_picks_up
+import wordperch.ui.screens.resources.tv_remote_play
+import wordperch.ui.screens.resources.tv_remote_previous_page
+import wordperch.ui.screens.resources.tv_remote_read_on_device
+import wordperch.ui.screens.resources.tv_remote_read_on_phone
+import wordperch.ui.screens.resources.tv_remote_read_on_tablet
+import wordperch.ui.screens.resources.tv_remote_reading
+import wordperch.ui.screens.resources.tv_remote_reading_on
+import wordperch.ui.screens.resources.tv_remote_remote
+import wordperch.ui.screens.resources.tv_remote_save_note
+import wordperch.ui.screens.resources.tv_remote_the_tv
+import wordperch.ui.screens.resources.tv_remote_tv
+import wordperch.ui.screens.resources.tv_remote_unreachable
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.tr
 
 /**
  * The phone as the TV's remote (F-12): what one of the reader's TVs shows now, with the passage on its
@@ -98,8 +131,8 @@ fun RemoteScreen(model: AppModel, route: Route.Remote) {
                 if (action == "pause" || action == "play") now = now?.copy(playing = action == "play")
             }
             .onFailure { e ->
-                message = if (e is ApiException && e.code == "display_not_reading") "${now?.device ?: "The TV"} isn't reading right now."
-                    else "Couldn't reach the TV. ${failure(e).message}"
+                message = if (e is ApiException && e.code == "display_not_reading") tr(Res.string.tv_remote_not_reading, now?.device ?: tr(Res.string.tv_remote_the_tv))
+                    else tr(Res.string.tv_remote_unreachable, failure(e).message)
             }
     }
 
@@ -118,7 +151,7 @@ fun RemoteScreen(model: AppModel, route: Route.Remote) {
         Column(Modifier.widthIn(max = if (LocalShortPhone.current) 800.dp else 560.dp), verticalArrangement = Arrangement.spacedBy(if (LocalShortPhone.current) 8.dp else 18.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 WpIconView(WpIcons.tv, 26f, c.text1)
-                WpText(shown?.device ?: route.name.ifEmpty { "TV" }, if (phone) 30f else 28f, c.text1, Modifier.semantics { heading() },
+                WpText(shown?.device ?: route.name.ifEmpty { stringResource(Res.string.tv_remote_tv) }, if (phone) 30f else 28f, c.text1, Modifier.semantics { heading() },
                     weight = FontWeight.Bold, maxLines = 1)
             }
             when {
@@ -126,13 +159,13 @@ fun RemoteScreen(model: AppModel, route: Route.Remote) {
                 shown == null -> Skeletons(3)
                 else -> {
                     val reading = shown.live && shown.mode != null && shown.mode != "home" && shown.bookId != null
-                    WpText(when {
-                        !shown.live -> "Not on right now. Turn the TV on and open WordPerch, and it shows here."
-                        !reading -> "On Home. Open a book on the TV, and you can follow it here."
-                        shown.mode == "focus" -> "Focus reading" + if (shown.playing == false) ", paused" else ""
-                        shown.mode == "listen" -> "Listening" + if (shown.playing == false) ", paused" else ""
-                        else -> "Reading now"
-                    }, 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    WpText(stringResource(when {
+                        !shown.live -> Res.string.tv_remote_off
+                        !reading -> Res.string.tv_remote_home
+                        shown.mode == "focus" -> if (shown.playing == false) Res.string.tv_remote_focus_paused else Res.string.tv_remote_focus
+                        shown.mode == "listen" -> if (shown.playing == false) Res.string.tv_remote_listening_paused else Res.string.tv_remote_listening
+                        else -> Res.string.tv_remote_reading
+                    }), 15f, c.text2, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     if (reading && LocalShortPhone.current) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(22.dp)) {
@@ -148,13 +181,13 @@ fun RemoteScreen(model: AppModel, route: Route.Remote) {
                         val bookId = shown.bookId!!
                         val title = shown.title.orEmpty()
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (model.canAsk) WpButton("Ask about this", { model.ask(bookId = bookId, title = title) }, kind = ButtonKind.SECONDARY, icon = WpIcons.sparkles, compact = true)
-                            WpButton("Save a note", { writing = !writing }, kind = ButtonKind.SECONDARY, icon = WpIcons.notebookPen, compact = true,
+                            if (model.canAsk) WpButton(stringResource(Res.string.tv_remote_ask), { model.ask(bookId = bookId, title = title) }, kind = ButtonKind.SECONDARY, icon = WpIcons.sparkles, compact = true)
+                            WpButton(stringResource(Res.string.tv_remote_save_note), { writing = !writing }, kind = ButtonKind.SECONDARY, icon = WpIcons.notebookPen, compact = true,
                                 enabled = shown.passage != null)
                         }
                         if (writing) NoteHere(model, shown) { done -> writing = false; message = done }
-                        WpButton("Read on this ${model.platform.deviceKind()}", { model.open(Route.Reader(bookId, title)) }, icon = WpIcons.bookOpen)
-                        WpText("Picks up at the TV's place, which it saves as you read.", 13f, c.text3)
+                        WpButton(stringResource(model.platform.readHere()), { model.open(Route.Reader(bookId, title)) }, icon = WpIcons.bookOpen)
+                        WpText(stringResource(Res.string.tv_remote_picks_up), 13f, c.text3)
                     }
                 }
             }
@@ -162,11 +195,11 @@ fun RemoteScreen(model: AppModel, route: Route.Remote) {
     }
 }
 
-/** "phone", "tablet" or "browser", for "Read on this phone". */
-private fun Platform.deviceKind(): String = when (device) {
-    wordperch.ui.tokens.Device.PHONE -> "phone"
-    wordperch.ui.tokens.Device.TABLET -> "tablet"
-    else -> "device"
+/** "Read on this phone", "tablet" or "device". */
+private fun Platform.readHere() = when (device) {
+    wordperch.ui.tokens.Device.PHONE -> Res.string.tv_remote_read_on_phone
+    wordperch.ui.tokens.Device.TABLET -> Res.string.tv_remote_read_on_tablet
+    else -> Res.string.tv_remote_read_on_device
 }
 
 @Composable
@@ -182,7 +215,7 @@ private fun Reading(model: AppModel, now: RemoteNow) {
     now.passage?.let { passage ->
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.fill2).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            WpText("On the TV now", 12f, c.text3, weight = FontWeight.SemiBold)
+            WpText(stringResource(Res.string.tv_remote_on_tv_now), 12f, c.text3, weight = FontWeight.SemiBold)
             WpText(passage, 18f, c.text1, book = true, lineHeight = 1.5f, maxLines = 8)
         }
     }
@@ -194,11 +227,11 @@ private fun Controls(now: RemoteNow, send: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically) {
         if (now.mode == "pages") {
-            RoundControl(WpIcons.chevronLeft, "Previous page", 64) { send("previous") }
-            RoundControl(WpIcons.chevronRight, "Next page", 64) { send("next") }
+            RoundControl(WpIcons.chevronLeft, stringResource(Res.string.tv_remote_previous_page), 64) { send("previous") }
+            RoundControl(WpIcons.chevronRight, stringResource(Res.string.tv_remote_next_page), 64) { send("next") }
         } else {
             val playing = now.playing != false
-            RoundControl(if (playing) WpIcons.pause else WpIcons.play, if (playing) "Pause" else "Play", 76, primary = true) {
+            RoundControl(if (playing) WpIcons.pause else WpIcons.play, stringResource(if (playing) Res.string.tv_remote_pause else Res.string.tv_remote_play), 76, primary = true) {
                 send(if (playing) "pause" else "play")
             }
         }
@@ -223,8 +256,8 @@ private fun NoteHere(model: AppModel, now: RemoteNow, done: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val client = model.client ?: return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        WpField(words, "Your note on this passage", Modifier.fillMaxWidth(), icon = null, lines = 4, autoFocus = true)
-        WpButton("Save note", {
+        WpField(words, stringResource(Res.string.tv_remote_note_hint), Modifier.fillMaxWidth(), icon = null, lines = 4, autoFocus = true)
+        WpButton(stringResource(Res.string.tv_remote_note_save), {
             val passage = now.passage ?: return@WpButton
             val localNotes = model.waitingNotes
             val reader = (model.session as? Session.Reader)?.profile?.id
@@ -233,18 +266,18 @@ private fun NoteHere(model: AppModel, now: RemoteNow, done: (String) -> Unit) {
                 now.chapter?.filter { it.isDigit() }?.toIntOrNull(), operationUuid())
             scope.launch {
                 runCatching { client.addNote(now.bookId!!, note, expectedReader = reader) }
-                    .onSuccess { words.clearText(); done("Saved to your notebook, at the TV's place.") }
+                    .onSuccess { words.clearText(); done(tr(Res.string.tv_remote_note_saved)) }
                     .onFailure { e ->
-                        if (!worthRetrying(e)) { done("Couldn't save your note. ${failure(e).message}"); return@onFailure }
+                        if (!worthRetrying(e)) { done(tr(Res.string.tv_remote_note_failed, failure(e).message)); return@onFailure }
                         if (!localNotes.add(now.bookId!!, note, attempted = true)) {
                             model.notice = noteNotSaved
                             return@onFailure
                         }
-                        words.clearText(); done("Saved on this device. It goes to your server once it's back.")
+                        words.clearText(); done(tr(Res.string.tv_remote_note_kept))
                     }
             }
         }, compact = true, enabled = words.text.isNotBlank())
-        WpText("The note is pinned to the passage the TV shows.", 13f, c.text3)
+        WpText(stringResource(Res.string.tv_remote_note_pinned), 13f, c.text3)
     }
 }
 
@@ -276,10 +309,10 @@ internal fun TvReadingStrip(model: AppModel, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         WpIconView(WpIcons.tv, 22f, c.text1)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            WpText("Reading on ${now.device}", 15f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+            WpText(stringResource(Res.string.tv_remote_reading_on, now.device), 15f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
             WpText(listOfNotNull(now.title, now.chapter).joinToString(", "), 13f, c.text2, maxLines = 1)
         }
-        WpText("Remote", 15f, c.text1, weight = FontWeight.Medium)
+        WpText(stringResource(Res.string.tv_remote_remote), 15f, c.text1, weight = FontWeight.Medium)
         WpIconView(WpIcons.chevronRight, 16f, c.text3)
     }
 }

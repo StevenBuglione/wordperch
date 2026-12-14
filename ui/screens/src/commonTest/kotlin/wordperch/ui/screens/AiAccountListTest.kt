@@ -12,12 +12,19 @@ import wordperch.ui.screens.settings.AiOverview
 import wordperch.ui.screens.settings.deviceRoutes
 import wordperch.ui.screens.settings.leftover
 import wordperch.ui.screens.settings.permissionNote
+import kotlinx.coroutines.test.runTest
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** One list of a reader's AI accounts (#27): server rows, kept keys nothing offers, then this device's own routes. */
 class AiAccountListTest {
+    /** These words are read outside composition, from the strings loaded for the language shown (#139). */
+    @BeforeTest fun english() = runTest { Words.load(UiLocale("en")) }
+
     private fun offered(provider: String, state: String = "connected", tasks: List<String> = listOf("explain"), credential: String? = null) =
         AiConnection(provider, provider.replaceFirstChar(Char::uppercase), "$provider.example", state, credential = credential, tasks = tasks)
 
@@ -49,7 +56,8 @@ class AiAccountListTest {
         assertTrue(deviceRoutes(null, null).isEmpty())
     }
 
-    @Test fun permissionsSayWhatAnAccountMayRunAndWhereItStands() {
+    @Test fun permissionsSayWhatAnAccountMayRunAndWhereItStands() = runTest {
+        Words.load(UiLocale("en"))
         assertEquals("May run Explain, Recaps and Quizzes", permissionNote(offered("openrouter", tasks = listOf("explain", "recap", "quiz"))))
         assertEquals("May run Explain · Not connected", permissionNote(offered("claude", state = "signed_out")))
         assertEquals("May run Voice conversation · Needs sign-in again", permissionNote(offered("codex", state = "needs_sign_in", tasks = listOf("conversation"))))

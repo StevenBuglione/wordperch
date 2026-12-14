@@ -5,6 +5,8 @@ import wordperch.client.ApiException
 import wordperch.client.DisplayNote
 import wordperch.client.ReaderNote
 import wordperch.client.ReaderNoteInput
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
 import wordperch.ui.screens.notebook.*
 import kotlin.test.*
 
@@ -29,7 +31,10 @@ class NoteProposalTest {
     private val summary = ProposalPart("Summary", "a", text = "The lamp fails in the storm and is lit again later.", sources = listOf("a", "b"))
     private val card = ProposalPart("Flashcard", "a", text = "When does the lamp go dark?", answer = "when the storm came", sources = listOf("a"))
 
-    @Test fun theSelectedRangeAndDisclosureAreExplicit() {
+    /** Reasons and descriptions are interface text, read in English here. */
+    @BeforeTest fun strings() = runTest { Words.load(UiLocale("en")) }
+
+    @Test fun theSelectedRangeAndDisclosureAreExplicit() = runTest {
         assertEquals("3 notes  ·  The Keeper  ·  Chapters 2 and 10", selection.describe())
         assertEquals("1 note  ·  The Keeper  ·  Chapter 2", NoteSelection(listOf(storm)).describe())
         assertTrue("sends the 3 selected notes and their passages to Fixture model" in disclosure(origin, selection, made = false))
@@ -55,7 +60,7 @@ class NoteProposalTest {
         assertEquals(listOf(storm, lamp), s.sources)
     }
 
-    @Test fun aRejectedComponentIsLeftOutWithoutHidingTheRest() {
+    @Test fun aRejectedComponentIsLeftOutWithoutHidingTheRest() = runTest {
         val parts = arrayOf(
             ProposalPart("Diagram", "a"),                                       // not in the catalog
             ProposalPart("Tag", "z", text = "lamp"),                           // not selected
@@ -91,7 +96,7 @@ class NoteProposalTest {
         assertNull(proposalLayout("root = Stack([${List(7) { "Tag()" }.joinToString(", ")}])"))
     }
 
-    @Test fun thePlainTextAlternativeHoldsEveryChange() {
+    @Test fun thePlainTextAlternativeHoldsEveryChange() = runTest {
         val checked = checkProposal(draft(link, card), selection)
         val text = proposalText(selection, checked)
         assertTrue(text.startsWith("Suggested changes for 3 notes"))

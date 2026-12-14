@@ -37,6 +37,14 @@ import wordperch.ui.screens.Route
 import wordperch.ui.screens.Speaker
 import wordperch.ui.screens.say
 import kotlin.math.roundToInt
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.number
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.reader_chapter_continue
+import wordperch.ui.screens.resources.reader_chapter_next
+import wordperch.ui.screens.resources.reader_playback_chapter_complete
+import wordperch.ui.screens.resources.reader_playback_look_back
+import wordperch.ui.screens.resources.reader_playback_pause
 
 /** Keep the exact word on its page or paragraph. At the scroll limit, the requested
  * paragraph can still be visible below the top, even in a later block. */
@@ -239,15 +247,15 @@ internal fun NextChapter(
                     WpText(seconds.toString(), if (tv) 36f else 21f, c.text1, weight = FontWeight.Medium)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    WpText(chapter?.let { "Chapter $it complete" } ?: title, if (tv) 25f else 14f, c.text2, maxLines = 1)
-                    WpText("Next chapter", if (tv) 74f else 30f, c.text1, book = true, weight = FontWeight.Medium, maxLines = 1)
+                    WpText(chapter?.let { stringResource(Res.string.reader_playback_chapter_complete, number(it)) } ?: title, if (tv) 25f else 14f, c.text2, maxLines = 1)
+                    WpText(stringResource(Res.string.reader_chapter_next), if (tv) 74f else 30f, c.text1, book = true, weight = FontWeight.Medium, maxLines = 1)
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                WpButton("Continue", ::proceed, Modifier.weight(1f).focusRequester(first), compact = !tv, icon = WpIcons.play)
-                WpButton("Pause", { upNext.pause() }, Modifier.weight(1f), kind = ButtonKind.SECONDARY, compact = !tv)
+                WpButton(stringResource(Res.string.reader_chapter_continue), ::proceed, Modifier.weight(1f).focusRequester(first), compact = !tv, icon = WpIcons.play)
+                WpButton(stringResource(Res.string.reader_playback_pause), { upNext.pause() }, Modifier.weight(1f), kind = ButtonKind.SECONDARY, compact = !tv)
             }
-            if (chapter != null && bookId != null) WpButton("Look back at Chapter $chapter", {
+            if (chapter != null && bookId != null) WpButton(stringResource(Res.string.reader_playback_look_back, number(chapter)), {
                 upNext.pause()
                 model.open(Route.Debrief(bookId, title, chapter))
             }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED, compact = !tv, icon = WpIcons.history)

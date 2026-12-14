@@ -1,5 +1,9 @@
 package wordperch.ui.screens
 
+import kotlinx.coroutines.test.runTest
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
+import wordperch.ui.screens.i18n.plural
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -30,26 +34,30 @@ import wordperch.ui.screens.setup.refusalTarget
 class ContainerStatusTest {
     private fun claude(state: String) = HarnessReadiness("claude", "Claude", "2.3.0", null, state)
 
-    @Test fun theEngineIsNamedWithHowItRuns() {
+    @Test fun theEngineIsNamedWithHowItRuns() = runTest {
+        Words.load(UiLocale("en"))
         assertEquals("Podman (rootless)", containerEngine(AgentRuntimeStatus(ContainerEngine("podman", "5.4.0", true))))
         assertEquals("Docker (rootless)", containerEngine(AgentRuntimeStatus(ContainerEngine("docker", "28.0.1", true))))
         assertEquals("Docker (rootful)", containerEngine(AgentRuntimeStatus(ContainerEngine("docker", "28.0.1", false))))
         assertEquals("Not available", containerEngine(AgentRuntimeStatus()))
     }
 
-    @Test fun anEngineInItsOwnVirtualMachineIsNeverCalledRootful() {
+    @Test fun anEngineInItsOwnVirtualMachineIsNeverCalledRootful() = runTest {
+        Words.load(UiLocale("en"))
         assertEquals("Docker Desktop (virtual machine)",
             containerEngine(AgentRuntimeStatus(ContainerEngine("docker", "29.3.1", rootless = false, virtualMachine = true))))
         assertEquals("Podman (virtual machine)",
             containerEngine(AgentRuntimeStatus(ContainerEngine("podman", "5.6.0", rootless = true, virtualMachine = true))))
     }
 
-    @Test fun eachHarnessStateHasPlainWords() {
+    @Test fun eachHarnessStateHasPlainWords() = runTest {
+        Words.load(UiLocale("en"))
         assertEquals(listOf("Ready", "Update available", "Not installed", "Needs Docker or Podman"),
             listOf("ready", "update_available", "not_installed", "needs_engine").map { harnessState(claude(it)) })
     }
 
-    @Test fun oneSentenceExplainsWhatStillWorksWhenNothingCanRun() {
+    @Test fun oneSentenceExplainsWhatStillWorksWhenNothingCanRun() = runTest {
+        Words.load(UiLocale("en"))
         val engine = ContainerEngine("podman", "5.4.0", true)
         assertNull(containersNote(AgentRuntimeStatus(engine, harnesses = listOf(claude("ready")))))
         assertNull(containersNote(AgentRuntimeStatus(engine, harnesses = listOf(claude("update_available")))))
@@ -61,7 +69,8 @@ class ContainerStatusTest {
             containersNote(AgentRuntimeStatus(engine, harnesses = listOf(claude("not_installed")))))
     }
 
-    @Test fun theUpdateScheduleAndAFailedCheckAreExplained() {
+    @Test fun theUpdateScheduleAndAFailedCheckAreExplained() = runTest {
+        Words.load(UiLocale("en"))
         assertEquals("Daily, while not in use", updateSchedule(AgentRuntimeStatus()))
         assertEquals("When you ask", updateSchedule(AgentRuntimeStatus(updates = "manual")))
         assertNull(harnessCheckNote(claude("ready")))
@@ -76,21 +85,25 @@ class ContainerStatusTest {
         EgressProxyStatus("claude", "Claude", state, listOf("anthropic.com"), admitted = 12, refused = refusals.size.toLong(),
             restarts = restarts, problem = problem, refusals = refusals)
 
-    @Test fun eachProxyStateHasPlainWords() {
+    private suspend fun note(proxy: EgressProxyStatus) = egressNote(proxy) { resource, n, args -> plural(resource, n, *args) }
+
+    @Test fun eachProxyStateHasPlainWords() = runTest {
+        Words.load(UiLocale("en"))
         assertEquals("Running · 12 allowed, 0 refused", egressState(proxy("running")))
         assertEquals("Starts when first needed", egressState(proxy("stopped")))
         assertEquals("Restarting", egressState(proxy("restarting")))
         assertEquals("Not running", egressState(proxy("failed")))
-        assertNull(egressNote(proxy("running")))
+        assertNull(note(proxy("running")))
         assertEquals("Your server restarted the Claude proxy once. Last time: the proxy stopped.",
-            egressNote(proxy("running", restarts = 1, problem = "The proxy stopped")))
+            note(proxy("running", restarts = 1, problem = "The proxy stopped")))
         assertEquals("Your server restarted the Claude proxy 3 times. Last time: the proxy left its networks.",
-            egressNote(proxy("running", restarts = 3, problem = "The proxy left its networks")))
+            note(proxy("running", restarts = 3, problem = "The proxy left its networks")))
         assertEquals("The Claude proxy isn’t running, so Claude can’t reach the internet. The proxy could not start: no image. Your server keeps trying.",
-            egressNote(proxy("failed", problem = "The proxy could not start: no image")))
+            note(proxy("failed", problem = "The proxy could not start: no image")))
     }
 
-    @Test fun refusalsAreNewestFirstAndSayWhy() {
+    @Test fun refusalsAreNewestFirstAndSayWhy() = runTest {
+        Words.load(UiLocale("en"))
         val claude = proxy("running", refusals = listOf(EgressRefusal("2026-12-14T12:00:05Z", "CONNECT", "github.com", "443", "not-allowed")))
         val codex = proxy("running", refusals = listOf(EgressRefusal("2026-12-14T12:00:09Z", "GET", "example.com", "80", "not-connect"),
             EgressRefusal("2026-12-14T12:00:01Z", "CONNECT", "10.0.0.1", "443", "private-address"))).copy(provider = "codex", label = "Codex")
@@ -100,7 +113,8 @@ class ContainerStatusTest {
             listOf("not-connect", "not-allowed", "private-address", "something-new").map(::refusalReason))
     }
 
-    @Test fun eachImageSaysWhatItWasBuiltFromAndARollbackSaysWhereItWent() {
+    @Test fun eachImageSaysWhatItWasBuiltFromAndARollbackSaysWhereItWent() = runTest {
+        Words.load(UiLocale("en"))
         val digest = "sha256:" + "1a2b3c4d5e6f".padEnd(64, '0')
         val image = AgentImage(digest, "2.3.0", "r2", "f".repeat(64), verified = true)
         assertEquals("2.3.0 · recipe r2 · sha256:1a2b3c4d5e6f", imageLine(image))
@@ -111,7 +125,8 @@ class ContainerStatusTest {
             rolledBackNote("Claude", AgentImage(digest, verified = true)))
     }
 
-    @Test fun recentRunsAreNewestFirstAndSayHowTheyEnded() {
+    @Test fun recentRunsAreNewestFirstAndSayHowTheyEnded() = runTest {
+        Words.load(UiLocale("en"))
         fun run(kind: String, at: Long, outcome: String, seconds: Long? = null, reason: String? = null) =
             wordperch.client.AgentRun(kind, at, seconds, outcome, reason)
         val claude = HarnessReadiness("claude", "Claude", "2.3.0", "2.3.0", "ready",

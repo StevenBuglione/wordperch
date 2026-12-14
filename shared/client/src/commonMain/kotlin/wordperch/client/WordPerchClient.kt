@@ -129,7 +129,7 @@ class WordPerchClient(
     /** Saves a note; a TV saves it for the reader it acts for. Sending the same [ReaderNoteInput.id] again returns the same note. */
     suspend fun addNote(bookId: String, input: ReaderNoteInput, display: Boolean = false, expectedReader: String? = null): ReaderNote =
         http.post("api/v2/${if (display) "display/" else ""}books/$bookId/notes") {
-            if (expectedReader != null) header("X-WordPerch-Reader", expectedReader)
+            if (expectedReader != null) header("X-WordPerch-Reader", expectedReader) // i18n-ignore: an HTTP header name
             mutation(); contentType(ContentType.Application.Json); setBody(input)
         }.ok()
     /** A TV keeps a note it heard for the reader to finish on their phone; [ReaderNoteInput.id] is the note's to be. */
@@ -141,7 +141,7 @@ class WordPerchClient(
     suspend fun discardNoteDraft(id: String) { http.delete("api/v2/note-drafts/$id") { mutation() }.ok<Unit>() }
     /** New words for a note; with [expectedRevision], refused (note_changed) if another device changed it since. */
     suspend fun changeNote(id: String, body: String, expectedRevision: Int? = null, expectedReader: String? = null): ReaderNote = http.patch("api/v2/notes/$id") {
-        if (expectedReader != null) header("X-WordPerch-Reader", expectedReader)
+        if (expectedReader != null) header("X-WordPerch-Reader", expectedReader) // i18n-ignore: an HTTP header name
         mutation(); contentType(ContentType.Application.Json); setBody(ReaderNoteChange(body, expectedRevision))
     }.ok()
     suspend fun chapterDebrief(bookId: String, chapter: Int, display: Boolean = false): ChapterDebrief =
@@ -169,7 +169,7 @@ class WordPerchClient(
     suspend fun leaveNote(id: String) { http.post("api/v2/notes/$id/leave") { mutation() }.ok<Unit>() }
     suspend fun deleteNote(id: String, expectedReader: String? = null) {
         http.delete("api/v2/notes/$id") {
-            if (expectedReader != null) header("X-WordPerch-Reader", expectedReader)
+            if (expectedReader != null) header("X-WordPerch-Reader", expectedReader) // i18n-ignore: an HTTP header name
             mutation()
         }.ok<Unit>()
     }
@@ -212,7 +212,7 @@ class WordPerchClient(
 
     suspend fun gradeCard(display: Boolean, grade: wordperch.study.CardGrade, expectedOwner: String? = null): wordperch.study.CardReview =
         http.post("api/v2/" + (if (display) "display/" else "") + "notebook/review") {
-            if (expectedOwner != null) header(if (display) "X-WordPerch-Display" else "X-WordPerch-Reader", expectedOwner)
+            if (expectedOwner != null) header(if (display) "X-WordPerch-Display" else "X-WordPerch-Reader", expectedOwner) // i18n-ignore: an HTTP header name
             mutation(); contentType(ContentType.Application.Json); setBody(grade)
         }.ok()
 
@@ -237,13 +237,13 @@ class WordPerchClient(
 
     suspend fun intelligence(display: Boolean = false, book: String? = null, expectedReader: String? = null): IntelligenceState =
         http.get(if (display) "api/v2/display/intelligence" else "api/v2/me/intelligence") {
-            if (!display && expectedReader != null) header("X-WordPerch-Reader", expectedReader)
+            if (!display && expectedReader != null) header("X-WordPerch-Reader", expectedReader) // i18n-ignore: an HTTP header name
             book?.let { parameter("book", it) }
         }.ok()
 
     suspend fun changeIntelligence(change: IntelligenceChange, expectedReader: String? = null): IntelligenceState =
         http.patch("api/v2/me/intelligence") {
-            if (expectedReader != null) header("X-WordPerch-Reader", expectedReader)
+            if (expectedReader != null) header("X-WordPerch-Reader", expectedReader) // i18n-ignore: an HTTP header name
             mutation(); contentType(ContentType.Application.Json); setBody(change)
         }.ok()
 
@@ -291,7 +291,7 @@ class WordPerchClient(
 
     suspend fun bookPrivacy(book: String, change: BookPrivacy, expectedReader: String? = null): BookPrivacy =
         http.put("api/v2/me/books/$book/intelligence") {
-            if (expectedReader != null) header("X-WordPerch-Reader", expectedReader)
+            if (expectedReader != null) header("X-WordPerch-Reader", expectedReader) // i18n-ignore: an HTTP header name
             mutation(); contentType(ContentType.Application.Json); setBody(change)
         }.ok()
 
@@ -334,20 +334,20 @@ class WordPerchClient(
         http.post("api/v2/intelligence/operations/$operation/cancel") { mutation() }.ok()
 
     suspend fun modelUsage(expectedReader: String? = null): List<ModelReceipt> = http.get("api/v2/me/intelligence/usage") {
-        if (expectedReader != null) header("X-WordPerch-Reader", expectedReader)
+        if (expectedReader != null) header("X-WordPerch-Reader", expectedReader) // i18n-ignore: an HTTP header name
     }.ok()
 
     /** One receipt, read again. Checking never sends anything to a model. */
     suspend fun modelReceipt(id: String, expectedReader: String? = null): ModelReceipt =
         http.get("api/v2/me/intelligence/usage/${receiptId(id)}") {
-            if (expectedReader != null) header("X-WordPerch-Reader", expectedReader)
+            if (expectedReader != null) header("X-WordPerch-Reader", expectedReader) // i18n-ignore: an HTTP header name
         }.ok()
 
     /** Marks an unknown request as not charged, or clears the mark. */
     suspend fun resolveReceipt(id: String, notCharged: Boolean, expectedReader: String? = null): ModelReceipt =
         http.put("api/v2/me/intelligence/usage/${receiptId(id)}") {
             mutation(); contentType(ContentType.Application.Json); setBody(wordperch.study.ReceiptResolution(notCharged))
-            if (expectedReader != null) header("X-WordPerch-Reader", expectedReader)
+            if (expectedReader != null) header("X-WordPerch-Reader", expectedReader) // i18n-ignore: an HTTP header name
         }.ok()
 
     /** For the owner: each reader's totals, without what they asked about. */
@@ -537,13 +537,13 @@ class WordPerchClient(
 
     private fun verifiedHighlight(result: StudyPage, through: Int?, source: StudySource, target: HighlightTarget): StudyPage {
         val points = result.blocks.filter { it.ai }
-        val cited = target == HighlightTarget.PERSONAL && points.map { it.kind } == listOf("Meaning", "Detail") &&
+        val cited = target == HighlightTarget.PERSONAL && points.map { it.kind } == listOf("Meaning", "Detail") && // i18n-ignore: block kinds the server's answer is checked against
             points.last().text.length in 4..120 && points.last().text in source.quote
         if (result.mode != "explain" || result.upTo != through || result.chapter != null ||
             result.sources != listOf(source) || result.preparing || result.cached || result.session != null ||
             !result.valid() || result.quality().outcome == QualityOutcome.Rejected ||
             result.questions.isNotEmpty() || (points.size > 1 && !cited) || points.any {
-                it.kind !in setOf("Meaning", "Detail") || it.sources != listOf(0) || it.text.isBlank() ||
+                it.kind !in setOf("Meaning", "Detail") || it.sources != listOf(0) || it.text.isBlank() || // i18n-ignore: block kinds the server's answer is checked against
                     it.text.length > 450 || it.text.any { ch -> ch.isISOControl() || ch.category == CharCategory.FORMAT }
             })
             throw ApiException(409, "intelligence_conflict")
@@ -636,7 +636,7 @@ class WordPerchClient(
         }.execute { it.studyFrames(preview) }
     }
 
-    private class IncompleteStudy : Exception("Study stream closed early")
+    private class IncompleteStudy : Exception("Study stream closed early") // i18n-ignore: an internal exception, never shown
 
     private suspend fun HttpResponse.studyFrames(preview: (StudyPage) -> Unit): StudyPage {
         if (!status.isSuccess()) ok<Unit>()
@@ -722,8 +722,8 @@ class WordPerchClient(
     suspend fun saveProgress(edition: String, readerId: String, href: String, offset: Int, expectedRevision: Int, device: String? = null): SaveResult {
         val response = http.put("api/v2/editions/$edition/progress") {
             mutation()
-            header("Idempotency-Key", operationId())
-            header("WordPerch-Reader", readerId)
+            header("Idempotency-Key", operationId()) // i18n-ignore: an HTTP header name
+            header("WordPerch-Reader", readerId) // i18n-ignore: an HTTP header name
             if (expectedRevision == 0) header(HttpHeaders.IfNoneMatch, "*") else header(HttpHeaders.IfMatch, "\"$expectedRevision\"")
             contentType(ContentType.Application.Json)
             setBody(CheckpointBody(href, offset, device))

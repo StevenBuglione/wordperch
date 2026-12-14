@@ -1,6 +1,9 @@
 package wordperch.ui.screens
 
+import kotlinx.coroutines.test.runTest
 import wordperch.client.ApiException
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -9,10 +12,10 @@ import kotlin.test.assertTrue
 
 /** #31: an Intelligence failure on Ask, X-Ray, Word or a study says what happened in plain words, not a generic error. */
 class IntelligenceFailureTest {
-    private val generic = failure(ApiException(500, "something_new")).message
-
     @Test
-    fun eachIntelligenceFailureSaysWhatHappenedAndWhatToDo() {
+    fun eachIntelligenceFailureSaysWhatHappenedAndWhatToDo() = runTest {
+        Words.load(UiLocale("en"))
+        val generic = failure(ApiException(500, "something_new")).message
         val codes = mapOf(
             "local_provider_busy" to 429, "shared_writer_busy" to 429, "provider_unavailable" to 503, "local_provider_unavailable" to 503,
             "provider_not_found" to 404, "ai_provider_not_found" to 404, "provider_grant_required" to 403,

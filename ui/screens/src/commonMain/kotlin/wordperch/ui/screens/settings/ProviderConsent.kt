@@ -15,6 +15,28 @@ import wordperch.study.SpendBounds
 import wordperch.study.providers.Provider
 import wordperch.study.spendText
 import wordperch.ui.kit.*
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.options_consent_allow
+import wordperch.ui.screens.resources.options_consent_disable
+import wordperch.ui.screens.resources.options_consent_given
+import wordperch.ui.screens.resources.options_consent_leaves
+import wordperch.ui.screens.resources.options_consent_leaves_title
+import wordperch.ui.screens.resources.options_consent_limit_title
+import wordperch.ui.screens.resources.options_consent_metered
+import wordperch.ui.screens.resources.options_consent_new
+import wordperch.ui.screens.resources.options_consent_no_cost
+import wordperch.ui.screens.resources.options_consent_not_now
+import wordperch.ui.screens.resources.options_consent_open_limits
+import wordperch.ui.screens.resources.options_consent_pay
+import wordperch.ui.screens.resources.options_consent_per_day
+import wordperch.ui.screens.resources.options_consent_per_request
+import wordperch.ui.screens.resources.options_consent_reserve
+import wordperch.ui.screens.resources.options_consent_save
+import wordperch.ui.screens.resources.options_consent_spending
+import wordperch.ui.screens.resources.options_consent_stop
+import wordperch.ui.screens.resources.options_consent_title
+import wordperch.ui.screens.resources.options_manage_keys
 
 /** Per-request and per-day choices, in millionths of a dollar. A saved value outside them is added. */
 internal val TASK_BOUNDS = listOf(10_000L, 20_000L, 50_000L, 100_000L)
@@ -52,40 +74,39 @@ internal fun ProviderConsentSheet(
     val brand = Provider.entries.firstOrNull { it.name.equals(terms.provider, ignoreCase = true) }
 
     // The company, not the product: "OpenAI", not "OpenAI API".
-    val company = terms.label.removeSuffix(" API")
-    WpSheet(if (given == null) "Use your ${terms.label} key?" else "${terms.label} spending", modifier, onDismiss = onDismiss) {
+    val company = terms.label.removeSuffix(" API") // i18n-ignore: the provider's product name
+    WpSheet(stringResource(if (given == null) Res.string.options_consent_title else Res.string.options_consent_spending, terms.label),
+        modifier, onDismiss = onDismiss) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (brand != null) Brand(brand)
-                WpText(when {
-                    given == null -> "Nothing is sent until you allow it. You decide this once."
-                    metered -> "You allowed this. Change the limits or stop at any time."
-                    else -> "You allowed this. You can stop at any time."
-                },
+                WpText(stringResource(when {
+                    given == null -> Res.string.options_consent_new
+                    metered -> Res.string.options_consent_metered
+                    else -> Res.string.options_consent_given
+                }),
                     15f, c.text2, Modifier.weight(1f), lineHeight = 1.36f)
             }
-            Fact("Your text leaves this server",
-                "Only the passages you ask about leave, for ${terms.recipients.joinToString()}. ${terms.dataHandling}")
-            Fact("You pay", terms.cost)
+            Fact(stringResource(Res.string.options_consent_leaves_title),
+                stringResource(Res.string.options_consent_leaves, terms.recipients.joinToString(), terms.dataHandling))
+            Fact(stringResource(Res.string.options_consent_pay), terms.cost)
             if (metered) {
-                Bound("Most per request", tasks, perTask, terms.currency) { perTask = it; if (daily < it) daily = days.first { d -> d >= it } }
-                Bound("Most per day", days, daily, terms.currency) { daily = it; if (perTask > it) perTask = tasks.last { t -> t <= it } }
-                WpText("WordPerch reserves the full request limit before sending, and counts a request whose cost isn’t confirmed at that limit. " +
-                    "Over the day’s limit, nothing is sent.", 13f, c.text3, lineHeight = 1.38f)
+                Bound(stringResource(Res.string.options_consent_per_request), tasks, perTask, terms.currency) { perTask = it; if (daily < it) daily = days.first { d -> d >= it } }
+                Bound(stringResource(Res.string.options_consent_per_day), days, daily, terms.currency) { daily = it; if (perTask > it) perTask = tasks.last { t -> t <= it } }
+                WpText(stringResource(Res.string.options_consent_reserve), 13f, c.text3, lineHeight = 1.38f)
             } else {
-                Fact("Spending limit", "$company doesn’t report a cost for each request. " +
-                    "Set a spending limit on your $company account’s limits page.")
-                terms.limitsPage?.let { page -> WpButton("Open limits page", { openUrl(page) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY) }
+                Fact(stringResource(Res.string.options_consent_limit_title), stringResource(Res.string.options_consent_no_cost, company))
+                terms.limitsPage?.let { page -> WpButton(stringResource(Res.string.options_consent_open_limits), { openUrl(page) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY) }
             }
             message?.let { WpText(it, 14f, c.text1, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.36f) }
-            if (given == null || metered) WpButton(if (given == null) "Allow $company" else "Save limits",
+            if (given == null || metered) WpButton(if (given == null) stringResource(Res.string.options_consent_allow, company)
+                else stringResource(Res.string.options_consent_save),
                 { onAccept(if (metered) ConsentChange(perTask, daily, given?.revision) else ConsentChange(revision = given?.revision)) },
                 Modifier.fillMaxWidth(), enabled = !busy && (!metered || bounds.valid) && changed)
-            if (given == null) WpButton("Not now", onDismiss, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, enabled = !busy)
-            else WpButton("Stop using $company", onWithdraw, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, enabled = !busy)
-            WpButton("Manage keys", { openUrl(terms.keysPage) }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
-            WpText("Stopping here, or removing the key from WordPerch, doesn’t disable it at $company. " +
-                "Disable or delete it on $company’s keys page.", 13f, c.text3, lineHeight = 1.38f)
+            if (given == null) WpButton(stringResource(Res.string.options_consent_not_now), onDismiss, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, enabled = !busy)
+            else WpButton(stringResource(Res.string.options_consent_stop, company), onWithdraw, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, enabled = !busy)
+            WpButton(stringResource(Res.string.options_manage_keys), { openUrl(terms.keysPage) }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
+            WpText(stringResource(Res.string.options_consent_disable, company), 13f, c.text3, lineHeight = 1.38f)
         }
     }
 }

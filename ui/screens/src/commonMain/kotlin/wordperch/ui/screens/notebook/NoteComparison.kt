@@ -21,9 +21,20 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import wordperch.ui.screens.i18n.stringResource
 import wordperch.client.ReaderNote
 import wordperch.ui.kit.*
 import wordperch.ui.screens.AppModel
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.notes_compare_intro
+import wordperch.ui.screens.resources.notes_compare_keep_mine
+import wordperch.ui.screens.resources.notes_compare_keep_synced
+import wordperch.ui.screens.resources.notes_compare_later
+import wordperch.ui.screens.resources.notes_compare_mine
+import wordperch.ui.screens.resources.notes_compare_synced
+import wordperch.ui.screens.resources.notes_compare_title
+import wordperch.ui.screens.resources.notes_highlight_only
+import wordperch.ui.screens.resources.notes_quoted
 import wordperch.ui.kit.LocalSafeInsets
 import wordperch.ui.screens.reader.pageScrollEdges
 import wordperch.ui.screens.study.StudyMotion
@@ -64,8 +75,9 @@ private fun Compare(
         Box(placement) {
             StudyMotion(model, synced.id to synced.revision) {
                 LaunchedEffect(focus) { focus.requestFocus() }
+                val title = stringResource(Res.string.notes_compare_title)
                 Column(Modifier.fillMaxWidth().semantics {
-                    paneTitle = "Compare edits"
+                    paneTitle = title
                     dismiss { if (!busy) close(); !busy }
                 }.focusProperties { onExit = { cancelFocusChange() } }.focusGroup()
                     .pullToDismiss(if (busy || embedded) null else LocalSheetDismiss.current ?: defer)
@@ -78,34 +90,34 @@ private fun Compare(
                     if (docked) Box(Modifier.size(36.dp, 4.dp).background(c.text4, CircleShape))
                     Row(Modifier.fillMaxWidth().padding(top = if (docked) 6.dp else 0.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        WpText("Compare edits", if (short) 21f else 24f, c.text1,
+                        WpText(title, if (short) 21f else 24f, c.text1,
                             Modifier.weight(1f).semantics { heading() }, weight = FontWeight.SemiBold)
-                        WpIconButton(WpIcons.x, "Decide later", { if (!busy) close() }, Modifier.focusRequester(focus).size(44.dp))
+                        WpIconButton(WpIcons.x, stringResource(Res.string.notes_compare_later), { if (!busy) close() }, Modifier.focusRequester(focus).size(44.dp))
                     }
                     val scroll = rememberScrollState()
                     Column(Modifier.fillMaxWidth().weight(1f, fill = false).pageScrollEdges(scroll).verticalScroll(scroll),
                         verticalArrangement = Arrangement.spacedBy(gap)) {
-                        WpText("This note changed elsewhere. Choose which version to keep.", 15f, c.text2, lineHeight = 1.35f)
+                        WpText(stringResource(Res.string.notes_compare_intro), 15f, c.text2, lineHeight = 1.35f)
                         if (!short && synced.quote.isNotBlank()) {
                             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Box(Modifier.fillMaxHeight().width(3.dp).background(c.control, CircleShape))
-                                WpText("“${synced.quote.trim()}”", 17f, c.text2, Modifier.weight(1f),
+                                WpText(stringResource(Res.string.notes_quoted, synced.quote.trim()), 17f, c.text2, Modifier.weight(1f),
                                     book = true, italic = true, maxLines = 3, lineHeight = 1.35f)
                             }
                         }
                         if (paired) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                                NoteVersion("My version", mine, Modifier.weight(1f))
-                                NoteVersion("Synced version", synced.body, Modifier.weight(1f))
+                                NoteVersion(stringResource(Res.string.notes_compare_mine), mine, Modifier.weight(1f))
+                                NoteVersion(stringResource(Res.string.notes_compare_synced), synced.body, Modifier.weight(1f))
                             }
                         } else {
-                            NoteVersion("My version", mine, Modifier.fillMaxWidth())
-                            NoteVersion("Synced version", synced.body, Modifier.fillMaxWidth())
+                            NoteVersion(stringResource(Res.string.notes_compare_mine), mine, Modifier.fillMaxWidth())
+                            NoteVersion(stringResource(Res.string.notes_compare_synced), synced.body, Modifier.fillMaxWidth())
                         }
                     }
                     Row(Modifier.fillMaxWidth().padding(top = gap), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                        WpButton("Keep mine", { choose(true) }, Modifier.weight(1f), enabled = !busy, compact = short)
-                        WpButton("Keep synced", { choose(false) }, Modifier.weight(1f), enabled = !busy,
+                        WpButton(stringResource(Res.string.notes_compare_keep_mine), { choose(true) }, Modifier.weight(1f), enabled = !busy, compact = short)
+                        WpButton(stringResource(Res.string.notes_compare_keep_synced), { choose(false) }, Modifier.weight(1f), enabled = !busy,
                             kind = ButtonKind.SECONDARY, compact = short)
                     }
                 }
@@ -121,7 +133,7 @@ private fun NoteVersion(title: String, body: String, modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(7.dp)) {
         WpText(title, 14f, c.text2, Modifier.semantics { heading() }, weight = FontWeight.Medium)
         SelectionContainer {
-            WpText(body.ifBlank { "Highlight only" }, 19f, c.text1, book = true, lineHeight = 1.35f)
+            WpText(body.ifBlank { stringResource(Res.string.notes_highlight_only) }, 19f, c.text1, book = true, lineHeight = 1.35f)
         }
     }
 }

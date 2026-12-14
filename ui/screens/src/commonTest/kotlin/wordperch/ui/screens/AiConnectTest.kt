@@ -1,11 +1,15 @@
 package wordperch.ui.screens
 
+import kotlinx.coroutines.test.runTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import wordperch.client.AiConnection
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
 import wordperch.ui.screens.settings.AiStep
 import wordperch.ui.screens.settings.aiEnding
 import wordperch.ui.screens.settings.aiProblem
@@ -14,6 +18,9 @@ import wordperch.ui.screens.settings.aiSurface
 
 /** The words of Settings → Intelligence's AI accounts and their Connect sheet (#101). */
 class AiConnectTest {
+    /** These words are read outside composition, from the strings loaded for the language shown (#139). */
+    @BeforeTest fun english() = runTest { Words.load(UiLocale("en")) }
+
     private val now = 1_800_000_000L
     private fun row(state: String, method: String = "device_code", lastUsedAt: Long? = null) =
         AiConnection("claude", "Claude", "claude.ai", state, method, lastUsedAt)

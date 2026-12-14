@@ -29,6 +29,23 @@ val generateAppVersion by tasks.registering {
     }
 }
 
+// The interface's words (#139): English in composeResources/values, each other language beside it.
+compose.resources {
+    packageOfResClass = "wordperch.ui.screens.resources"
+    publicResClass = false
+}
+
+// Every language has every English string with the same placeholders, and the pseudo-locale matches English.
+val checkTranslations by tasks.registering(Exec::class) {
+    val catalog = rootProject.layout.projectDirectory.file("tools/i18n/catalog")
+    inputs.dir(layout.projectDirectory.dir("src/commonMain"))
+    inputs.dir(rootProject.layout.projectDirectory.dir("ui/kit/src/commonMain"))
+    inputs.file(catalog)
+    workingDir = rootProject.projectDir
+    commandLine("python3", catalog.asFile.path, "check")
+}
+tasks.matching { it.name == "desktopTest" }.configureEach { dependsOn(checkTranslations) }
+
 kotlin {
     // iPhone and iPad link the screens as one static framework, built by Xcode's build phase.
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
@@ -51,6 +68,8 @@ kotlin {
     }
 }
 
+// Compose resources ask AWT for the screen's density; tests run without a screen.
+tasks.withType<Test>().configureEach { systemProperty("java.awt.headless", "true") }
 // DeviceBundleTest (#105) reads the store builds' build files and sources, so a change to any of them reruns it.
 tasks.named<Test>("desktopTest") {
     val root = rootProject.layout.projectDirectory

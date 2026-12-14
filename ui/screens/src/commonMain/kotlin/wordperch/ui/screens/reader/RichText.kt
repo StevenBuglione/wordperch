@@ -21,6 +21,9 @@ import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import wordperch.client.ReadingMark
 import wordperch.client.WordPerchClient
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.reader_rich_picture
 
 /*
  * Rich typography (F-07): a book's headings, italics and bold, note numbers that open their note, pictures, and a
@@ -91,7 +94,7 @@ internal fun BookPicture(client: WordPerchClient, edition: String, figure: Readi
         if (value == null) value = runCatching { client.bookImage(edition, path, display)?.decodeToImageBitmap() }.getOrNull()?.also { pictures[path] = it }
     }
     val shown = image ?: return
-    Image(shown, figure.alt ?: "A picture from the book", Modifier.fillMaxWidth().heightIn(max = max).padding(vertical = 8.dp), contentScale = ContentScale.Fit)
+    Image(shown, figure.alt ?: stringResource(Res.string.reader_rich_picture), Modifier.fillMaxWidth().heightIn(max = max).padding(vertical = 8.dp), contentScale = ContentScale.Fit)
 }
 
 /** Pictures this run has drawn, by their place in the book. */

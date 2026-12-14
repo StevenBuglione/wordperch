@@ -1,6 +1,9 @@
 package wordperch.ui.screens
 
 import wordperch.study.*
+import kotlinx.coroutines.test.runTest
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
 import wordperch.ui.screens.library.CatchUpAsk
 import wordperch.ui.screens.settings.taskName
 import wordperch.ui.screens.setup.startedAgo
@@ -8,6 +11,9 @@ import wordperch.ui.screens.study.studyIntent
 import kotlin.test.*
 
 class StudyIntentTest {
+    /** These words are read outside composition, from the strings loaded for the language shown (#139). */
+    @BeforeTest fun english() = runTest { Words.load(UiLocale("en")) }
+
     @Test fun xrayRequiresAnExplicitActionAndStopCannotIssueASecondRequest() {
         val selection = wordperch.ui.screens.reader.XraySelection()
         val offer = XrayOffer("Sample", "fixture")
@@ -27,7 +33,8 @@ class StudyIntentTest {
         assertNull(selection.request)
     }
 
-    @Test fun activityNamesAndElapsedTimesDescribeTheActualRequest() {
+    @Test fun activityNamesAndElapsedTimesDescribeTheActualRequest() = runTest {
+        Words.load(UiLocale("en"))
         assertEquals("Study question", taskName("study_prompt"))
         assertEquals("Chapter summary", taskName("chapter_summary"))
         assertEquals("Just now", startedAgo(60, 59))

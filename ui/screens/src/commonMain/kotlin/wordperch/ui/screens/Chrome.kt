@@ -54,6 +54,21 @@ import wordperch.ui.screens.reader.PlayerGlyph
 import wordperch.ui.screens.reader.slideSelection
 import wordperch.ui.screens.settings.Appearance
 import wordperch.ui.tokens.Motion
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.app_ask_about_book
+import wordperch.ui.screens.resources.app_now_reading
+import wordperch.ui.screens.resources.app_resume_book
+import wordperch.ui.screens.resources.app_settings
+import wordperch.ui.screens.resources.app_tab_ask
+import wordperch.ui.screens.resources.app_tab_authors
+import wordperch.ui.screens.resources.app_tab_home
+import wordperch.ui.screens.resources.app_tab_library
+import wordperch.ui.screens.resources.app_tab_notes
+import wordperch.ui.screens.resources.app_tab_search
+import wordperch.ui.screens.resources.app_tab_series
+import wordperch.ui.screens.resources.app_tab_chats
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.tr
 
 /**
  * The primary destinations, in one bar: Home, Library, Chats where the reader can ask (#211), and Notes. Search is in
@@ -63,14 +78,14 @@ internal fun Appearance.destinations(phone: Boolean, chats: Boolean = false): Li
     // An order saved before Chats existed keeps Chats where it belongs, just before Notes.
     val order = if (order.isEmpty() || "chats" in order) order else order.flatMap { if (it == "notebook") listOf("chats", it) else listOf(it) }
     return buildList {
-        add(NavTab("home", "Home", WpIcons.house))
-        add(NavTab("library", "Library", WpIcons.bookOpen))
+        add(NavTab("home", tr(Res.string.app_tab_home), WpIcons.house))
+        add(NavTab("library", tr(Res.string.app_tab_library), WpIcons.bookOpen))
         if (!phone && libraryTabs) {
-            add(NavTab("series", "Series", WpIcons.layoutGrid))
-            add(NavTab("authors", "Authors", WpIcons.users))
+            add(NavTab("series", tr(Res.string.app_tab_series), WpIcons.layoutGrid))
+            add(NavTab("authors", tr(Res.string.app_tab_authors), WpIcons.users))
         }
-        if (chats) add(NavTab("chats", "Chats", WpIcons.messageCircle))
-        add(NavTab("notebook", "Notes", WpIcons.notebookPen))
+        if (chats) add(NavTab("chats", tr(Res.string.app_tab_chats), WpIcons.messageCircle))
+        add(NavTab("notebook", tr(Res.string.app_tab_notes), WpIcons.notebookPen))
     }.sortedBy { tab -> order.indexOf(tab.id).takeIf { it >= 0 } ?: Int.MAX_VALUE }
 }
 
@@ -147,14 +162,14 @@ internal fun BoxScope.PhoneNavigation(model: AppModel, tab: String, safe: Window
                         WpCover(book.title, dimensions = DpSize(32.dp, 48.dp), radius = 5.dp) { CoverArt(model, book.id) }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             WpText(book.title, 15f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
-                            WpText(positionCaption(book) ?: "Now reading", 12f, c.text2, maxLines = 1)
+                            WpText(positionCaption(book) ?: stringResource(Res.string.app_now_reading), 12f, c.text2, maxLines = 1)
                             Box(Modifier.fillMaxWidth().height(2.dp).background(c.fill2)) {
                                 Box(Modifier.fillMaxWidth((book.progressPercent / 100f).coerceIn(0f, 1f)).height(2.dp).background(c.position))
                             }
                         }
                     }
-                    DockButton(WpIcons.play, "Resume " + book.title, open)
-                    if (style.ask && model.canAsk) DockButton(if (model.platform.canListen) WpIcons.mic else WpIcons.sparkles, "Ask about " + book.title, { model.lastBook = book.id to book.title; model.voice() })
+                    DockButton(WpIcons.play, stringResource(Res.string.app_resume_book, book.title), open)
+                    if (style.ask && model.canAsk) DockButton(if (model.platform.canListen) WpIcons.mic else WpIcons.sparkles, stringResource(Res.string.app_ask_about_book, book.title), { model.lastBook = book.id to book.title; model.voice() })
                 }
             }
         }
@@ -237,7 +252,7 @@ internal fun TopNav(model: AppModel, selected: String, modifier: Modifier = Modi
     val canAsk = model.canAsk
     val chats = model.hasChats
     val tabs = remember(style, model.platform.canListen, canAsk, chats) {
-        style.destinations(false, chats) + if (style.ask && canAsk) listOf(NavTab("listen", "Ask", if (model.platform.canListen) WpIcons.mic else WpIcons.sparkles)) else emptyList()
+        style.destinations(false, chats) + if (style.ask && canAsk) listOf(NavTab("listen", tr(Res.string.app_tab_ask), if (model.platform.canListen) WpIcons.mic else WpIcons.sparkles)) else emptyList()
     }
     val sizes = tabs.map {
         when {
@@ -251,7 +266,7 @@ internal fun TopNav(model: AppModel, selected: String, modifier: Modifier = Modi
     val x by animateDpAsState(sizes.take(active.coerceAtLeast(0)).fold(0.dp) { a, b -> a + b },
         if (wp.reduceMotion) snap() else spring(Motion.RESPONSIVE, Motion.SELECTION), label = "destination")
     val w by animateDpAsState(sizes.getOrNull(active) ?: h,
-        if (wp.reduceMotion) snap() else spring(Motion.RESPONSIVE, Motion.SELECTION), label = "selection width")
+        if (wp.reduceMotion) snap() else spring(Motion.RESPONSIVE, Motion.SELECTION), label = "selection width") // i18n-ignore: animation label
     Box(modifier.wpGlass(CircleShape).padding(if (tv) 7.dp else 4.dp)) {
         if (active >= 0) Box(Modifier.offset(x = x).width(w).height(h).background(c.selected, CircleShape))
         Row {
@@ -286,8 +301,9 @@ internal fun AccountButton(name: String, onClick: () -> Unit, modifier: Modifier
     val size = if (wp.isTv) 56 else 44
     val lit = wp.isTv && i.focused
     val initials = name.split(' ', '-', '.').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }.ifEmpty { "?" }
+    val label = stringResource(Res.string.app_settings)
     Box(
-        modifier.semantics { contentDescription = "Settings" }.wpTap(i, onClick).size(size.dp).clip(CircleShape)
+        modifier.semantics { contentDescription = label }.wpTap(i, onClick).size(size.dp).clip(CircleShape)
             .background(if (lit) c.primary else c.avatar),
         contentAlignment = Alignment.Center,
     ) {
