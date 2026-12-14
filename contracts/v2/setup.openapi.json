@@ -5712,6 +5712,33 @@
         "responses": {"204": {"description": "Revoked"}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}
       }
     },
+    "/api/v2/me/agents": {
+      "get": {
+        "operationId": "agentTokensList",
+        "description": "The reader's tokens for their own AI agents over MCP (#109), with what each one did lately. Reader sessions only.",
+        "responses": {"200": {"description": "Tokens, active first", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentTokenList"}}}}, "401": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}
+      },
+      "post": {
+        "operationId": "agentTokenCreate",
+        "description": "Makes a token for one agent. The secret is returned this once and stored only as a digest. It opens only /mcp.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentTokenInput"}}}},
+        "responses": {"201": {"description": "The new token and its secret", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentTokenCreated"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "429": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}
+      }
+    },
+    "/api/v2/me/agents/{id}": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
+      "patch": {
+        "operationId": "agentTokenChange",
+        "description": "Turns Allow changes on or off for the token, from the agent's next call.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentTokenChange"}}}},
+        "responses": {"200": {"description": "The token as it is now", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentToken"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}
+      },
+      "delete": {
+        "operationId": "agentTokenRevoke",
+        "description": "Revokes the token: the next call with it is refused. It stays listed with what it did.",
+        "responses": {"204": {"description": "Revoked"}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}
+      }
+    },
     "/api/v2/me/push/{device}": {
       "parameters": [{"name": "device", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{8,64}$"}}],
       "put": {
@@ -10813,6 +10840,34 @@
       "ReadingAppCreated": {
         "type": "object", "required": ["password", "secret"],
         "properties": {"password": {"$ref": "#/components/schemas/ReadingAppPassword"}, "secret": {"type": "string", "description": "Shown once; never stored or returned again"}}
+      },
+      "AgentTokenInput": {
+        "type": "object", "required": ["label"],
+        "properties": {"label": {"type": "string", "minLength": 1, "maxLength": 60}, "allowChanges": {"type": "boolean", "default": false}}
+      },
+      "AgentTokenChange": {"type": "object", "required": ["allowChanges"], "properties": {"allowChanges": {"type": "boolean"}}},
+      "AgentActivity": {
+        "type": "object", "required": ["tool", "summary", "at"],
+        "properties": {"tool": {"type": "string"}, "bookId": {"type": ["string", "null"]}, "summary": {"type": "string"}, "at": {"type": "integer", "format": "int64"}}
+      },
+      "AgentToken": {
+        "type": "object", "required": ["id", "label", "hint", "allowChanges", "createdAt"],
+        "properties": {
+          "id": {"type": "string"},
+          "label": {"type": "string"},
+          "hint": {"type": "string", "description": "The token's last four characters"},
+          "allowChanges": {"type": "boolean", "description": "The agent may add notes and bookmarks"},
+          "createdAt": {"type": "integer", "format": "int64"},
+          "lastUsedAt": {"type": ["integer", "null"], "format": "int64"},
+          "revokedAt": {"type": ["integer", "null"], "format": "int64"},
+          "changes": {"type": "integer", "default": 0, "description": "Every change made with this token"},
+          "recent": {"type": "array", "items": {"$ref": "#/components/schemas/AgentActivity"}, "default": []}
+        }
+      },
+      "AgentTokenList": {"type": "object", "required": ["tokens"], "properties": {"tokens": {"type": "array", "items": {"$ref": "#/components/schemas/AgentToken"}}}},
+      "AgentTokenCreated": {
+        "type": "object", "required": ["token", "secret"],
+        "properties": {"token": {"$ref": "#/components/schemas/AgentToken"}, "secret": {"type": "string", "pattern": "^wpa_[A-Za-z0-9_-]{43}$", "description": "Shown once; never stored or returned again"}}
       },
       "PushDeviceInput": {
         "type": "object",

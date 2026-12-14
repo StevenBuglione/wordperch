@@ -150,6 +150,10 @@ internal object ReaderHistory {
             "INSERT INTO reading_app_password VALUES('app-1', 'bob', 'E-reader', 'bob-ereader', X'0B0B', 1700001400, NULL, NULL)",
             "INSERT INTO reading_app_download(principal_id, password_id, book_id, title, downloaded_at) VALUES('bob', 'app-1', 'night', 'Night Crossing', 1700001401)",
         ),
+        61 to listOf(
+            "INSERT INTO agent_token VALUES('agent-1', 'alice', 'Desk assistant', 'Q2xk', X'0C0C', 1, 1700001500, NULL, NULL)",
+            "INSERT INTO agent_activity(principal_id, token_id, tool, book_id, summary, chars, at) VALUES('alice', 'agent-1', 'create_note', 'harbor', 'Added a note in Harbor', 0, 1700001501)",
+        ),
     )
 
     /** What a reader had written by the time each schema was current. Later updates are writes made after an upgrade. */
@@ -230,6 +234,8 @@ internal object ReaderHistory {
         Fact("chapter completions", 57, "SELECT * FROM reader_chapter_completion ORDER BY 1, 2, 3"),
         Fact("reading app passwords", 58, "SELECT id, principal_id, label, login, hex(verifier), created_at, last_used_at, revoked_at FROM reading_app_password ORDER BY id"),
         Fact("reading app downloads", 58, "SELECT * FROM reading_app_download ORDER BY id"),
+        Fact("AI agent tokens", 61, "SELECT id, principal_id, label, hint, hex(verifier), allow_changes, created_at, last_used_at, revoked_at FROM agent_token ORDER BY id"),
+        Fact("AI agent activity", 61, "SELECT * FROM agent_activity ORDER BY id"),
     )
 
     /** Tables the walk leaves unchecked, and why: none of them holds something a reader or the owner made and keeps. */

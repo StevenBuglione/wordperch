@@ -120,6 +120,23 @@ import kotlinx.serialization.json.JsonElement
     override fun toString() = "ReadingAppCreated(${password.id}, secret=redacted)"
 }
 
+// The reader's own AI agents connect over MCP (#109), each with a token made for it; changes need its Allow changes switch.
+@Serializable data class AgentTokenInput(val label: String, val allowChanges: Boolean = false)
+@Serializable data class AgentTokenChange(val allowChanges: Boolean)
+@Serializable data class AgentActivity(val tool: String, val bookId: String? = null, val summary: String, val at: Long)
+@Serializable data class AgentToken(
+    val id: String, val label: String,
+    /** The token's last four characters, to tell tokens apart. */
+    val hint: String, val allowChanges: Boolean, val createdAt: Long,
+    val lastUsedAt: Long? = null, val revokedAt: Long? = null,
+    val changes: Int = 0, val recent: List<AgentActivity> = emptyList(),
+)
+@Serializable data class AgentTokenList(val tokens: List<AgentToken>)
+/** A new token; [secret] is returned this once. */
+@Serializable data class AgentTokenCreated(val token: AgentToken, val secret: String) {
+    override fun toString() = "AgentTokenCreated(${token.id}, secret=redacted)"
+}
+
 @Serializable data class DisplayBook(
     val id: String, val title: String, val library: String, val author: String? = null, val editionId: String? = null,
     val sectionHref: String? = null, val progressPercent: Int = 0, val coverPath: String,

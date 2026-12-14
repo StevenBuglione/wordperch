@@ -50,6 +50,13 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "invalid_reading_app" -> HttpStatusCode.UnprocessableEntity
     "reading_app_limit" -> HttpStatusCode.TooManyRequests
     "reading_app_not_found" -> HttpStatusCode.NotFound
+    "invalid_agent_token" -> HttpStatusCode.UnprocessableEntity
+    "agent_token_limit" -> HttpStatusCode.TooManyRequests
+    "agent_token_not_found" -> HttpStatusCode.NotFound
+    // Agent tool refusals reach agents as MCP tool errors; these are their HTTP meanings for completeness.
+    "agent_changes_off", "book_private_from_ai", "passage_not_read" -> HttpStatusCode.Forbidden
+    "invalid_passage" -> HttpStatusCode.UnprocessableEntity
+    "passage_allowance_used" -> HttpStatusCode.TooManyRequests
     // Claude subscription sign-in and reading. Claude's own signed-out state is not a WordPerch session failure.
     // AI provider sign-in for each reader (#101): an unknown or switched-off provider, and any step a TV may not take.
     "ai_provider_not_found" -> HttpStatusCode.NotFound

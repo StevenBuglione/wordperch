@@ -75,6 +75,8 @@ import wordperch.client.CredentialStatus
 import wordperch.client.DisplayDevice
 import wordperch.client.FeedbackInput
 import wordperch.client.PairingCandidate
+import wordperch.client.AgentToken
+import wordperch.client.AgentTokenCreated
 import wordperch.client.ReadingAppCreated
 import wordperch.client.ReadingAppPassword
 import wordperch.client.ReaderSignIn
@@ -581,6 +583,11 @@ fun SettingsScreen(model: AppModel) {
             if (reader != null && !wp.isTv) Group("Other reading apps", "Other apps don't sync your place with WordPerch.") {
                 Option("Reading apps", Trailing.Next { ui.page = Page("Reading apps") { ReadingApps(model, ui) } },
                     "Browse and download your books in another e-reader app with its own password.")
+            }
+            // The reader's own AI agents reach the library over MCP (#109), each with a token. Never made on a TV.
+            if (reader != null && !wp.isTv && model.permissions.intelligence) Group("Your AI agents", "Agents read only what you can, and quote only what you've read.") {
+                Option("AI agents", Trailing.Next { ui.page = Page("AI agents") { AgentTokens(model, ui) } },
+                    "Let an AI app you use, such as Claude Desktop, look up your books, notes and reading.")
             }
             Group("Connection") {
                 Option("Use a different server", Trailing.Action("Change", ButtonKind.DIMMED) {
@@ -2278,6 +2285,108 @@ private fun ReadingApps(model: AppModel, ui: SettingsUi) {
                         reload()
                     }
                 }, about)
+            }
+        }
+    }
+}
+
+/**
+ * Settings → AI agents (#109): the MCP address and a token for each of the reader's own AI agents. A token is shown
+ * once and opens only /mcp. It reads what the reader can; Allow changes lets it add notes and bookmarks. Each quote and
+ * change is listed under the token, and a token can be revoked.
+ */
+@Composable
+private fun AgentTokens(model: AppModel, ui: SettingsUi) {
+    val client = model.client ?: return
+    val scope = rememberCoroutineScope()
+    var tokens by remember(client) { mutableStateOf<List<AgentToken>?>(null) }
+    var made by remember(client) { mutableStateOf<AgentTokenCreated?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var allowNew by remember { mutableStateOf(false) }
+    val label = rememberTextFieldState()
+    suspend fun reload() {
+        try { tokens = client.agentTokens().tokens } catch (e: Throwable) { message = failure(e).message }
+    }
+    LaunchedEffect(client) { reload() }
+    fun copy(what: String, text: String) {
+        ui.note = when (model.platform.share(text)) {
+            wordperch.ui.screens.Shared.COPIED -> "$what copied."
+            wordperch.ui.screens.Shared.SHARED -> null
+            wordperch.ui.screens.Shared.NONE -> "Select the $what to copy it."
+        }
+    }
+    val endpoint = client.mcpEndpoint
+    Group("Server address", "Add this as a remote MCP server in your AI app, and send the token made below as a Bearer token.") {
+        Option("MCP address", Trailing.Action("Copy", ButtonKind.SECONDARY) { copy("address", endpoint) }, endpoint)
+    }
+    made?.let { created ->
+        Group("Token for ${created.token.label}", "Shown this once. Add it to your AI app now: WordPerch keeps only a fingerprint of it.") {
+            Option("Token", Trailing.Action("Copy", ButtonKind.SECONDARY) { copy("token", created.secret) }, created.secret)
+            Option("I've added it", Trailing.Action("Done", ButtonKind.DIMMED) { made = null })
+        }
+    }
+    Group("Add an agent") {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            fun add() {
+                // A name is only for telling agents apart later; without one the token is still made.
+                val name = label.text.toString().trim().ifEmpty { "AI agent" }.take(60)
+                scope.launch {
+                    message = try {
+                        made = client.createAgentToken(name, allowNew)
+                        label.edit { replace(0, length, "") }
+                        allowNew = false
+                        reload()
+                        null
+                    } catch (e: ApiException) {
+                        if (e.code == "agent_token_limit") "You have 10 agent tokens. Revoke one you no longer use first." else failure(e).message
+                    } catch (e: Throwable) {
+                        failure(e).message
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                WpField(label, "Name, such as Desk assistant", Modifier.weight(1f), icon = null, onDone = { add() })
+                WpButton("Make token", { add() }, kind = ButtonKind.SECONDARY)
+            }
+            message?.let { WpText(it, 13f, wp.colors.text3, lineHeight = 18f / 13f) }
+        }
+        Option("Allow changes", Trailing.Toggle(allowNew) { allowNew = it }, "Lets the new agent add notes and bookmarks. Off, it can only read.")
+    }
+    val list = tokens
+    when {
+        list == null -> Group("Your agents") { Option("Loading", Trailing.None) }
+        list.isEmpty() -> Group("Your agents") { Option("None yet", Trailing.None, "Each agent you add appears here with what it quoted and changed.") }
+        else -> {
+            val now = readingAppNow()
+            for (token in list.filter { it.revokedAt == null }) {
+                val used = token.lastUsedAt?.let { "last used ${readingAppAgo(it, now).lowercase()}" } ?: "not used yet"
+                val changes = when (token.changes) { 0 -> "no changes"; 1 -> "1 change"; else -> "${token.changes} changes" }
+                Group(token.label, "Token ending ${token.hint} · $used · $changes") {
+                    Option("Allow changes", Trailing.Toggle(token.allowChanges) { allow ->
+                        scope.launch {
+                            try {
+                                val changed = client.allowAgentChanges(token.id, allow)
+                                tokens = tokens?.map { if (it.id == changed.id) changed else it }
+                            } catch (e: Throwable) {
+                                ui.note = failure(e).message
+                            }
+                        }
+                    }, "Adds notes and bookmarks to your books. Off, it can only read.")
+                    for (activity in token.recent.take(3)) Option(activity.summary, Trailing.Value(readingAppAgo(activity.at, now)))
+                    Option("Revoke token", Trailing.Action("Revoke", ButtonKind.DIMMED) {
+                        ui.confirm = Confirm("Revoke ${token.label}?", "That agent can't reach your library after this. You can make a new token any time.", "Revoke") {
+                            client.revokeAgentToken(token.id)
+                            reload()
+                        }
+                    })
+                }
+            }
+            val revoked = list.filter { it.revokedAt != null }
+            if (revoked.isNotEmpty()) Group("Revoked", "What these agents did stays listed.") {
+                for (token in revoked) {
+                    val changes = when (token.changes) { 0 -> "no changes"; 1 -> "1 change"; else -> "${token.changes} changes" }
+                    Option(token.label, Trailing.Value("Revoked"), "Token ending ${token.hint} · $changes")
+                }
             }
         }
     }

@@ -507,6 +507,7 @@ internal object ReaderAccountStore {
         deleteWhere(db, "ask_history", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "reader_book_mark", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "reading_app_download", "principal_id", "AND book_id=?", principal, book)
+        deleteWhere(db, "agent_activity", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "reader_book_rating", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "reader_finish_event", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "reader_inbox_item", "principal_id", "AND book_id=?", principal, book)
@@ -530,6 +531,8 @@ internal object ReaderAccountStore {
         "reader_credential", "reader_vault_key",
         // Reading apps (#129): their download log first, then the passwords it names.
         "reading_app_download", "reading_app_password",
+        // AI agents over MCP (#109): their activity log first, then the tokens it names.
+        "agent_activity", "agent_token",
     )
 
     /** Deletes the reader's WordPerch profile and signs them out everywhere. Their Kavita account and books stay. */

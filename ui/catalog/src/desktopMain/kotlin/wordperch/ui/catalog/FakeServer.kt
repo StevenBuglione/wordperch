@@ -722,6 +722,20 @@ class FakeServer(
                 {"id":"r1","label":"Kitchen tablet","login":"wp-p4rt8wz3nc","createdAt":1765000000,"lastUsedAt":${System.currentTimeMillis() / 1000 - 7200},
                  "downloads":3,"recent":[{"bookId":"b1","title":"The River Gate","downloadedAt":1765500000}]},
                 {"id":"r2","label":"Old e-reader","login":"wp-h2c9vx7yqe","createdAt":1760000000,"lastUsedAt":1762000000,"revokedAt":1763000000,"downloads":1}]}"""))
+            // Settings → AI agents (#109): one agent that may make changes, one read-only, one revoked. All synthetic.
+            path.endsWith("/api/v2/me/agents") && request.method == io.ktor.http.HttpMethod.Post -> respond(
+                """{"token":{"id":"g4","label":"AI agent","hint":"Q2xk","allowChanges":false,"createdAt":1765600000},"secret":"wpa_Zq8rT1mXv4Kc0pLb7NwYe3HsJd6FgA9uCi2oRk5Q2xk"}""",
+                HttpStatusCode.Created, type)
+            path.endsWith("/api/v2/me/agents") -> ok(json.parseToJsonElement("""{"tokens":[
+                {"id":"g1","label":"Desk assistant","hint":"m3Vb","allowChanges":true,"createdAt":1765000000,"lastUsedAt":${System.currentTimeMillis() / 1000 - 600},
+                 "changes":2,"recent":[
+                  {"tool":"create_note","bookId":"b1","summary":"Added a note in The River Gate","at":${System.currentTimeMillis() / 1000 - 600}},
+                  {"tool":"get_passage","bookId":"b1","summary":"Quoted 1800 characters from The River Gate","at":${System.currentTimeMillis() / 1000 - 900}},
+                  {"tool":"add_bookmark","bookId":"b1","summary":"Added a bookmark in The River Gate","at":${System.currentTimeMillis() / 1000 - 86_400}}]},
+                {"id":"g2","label":"Study helper","hint":"7pQe","allowChanges":false,"createdAt":1765200000},
+                {"id":"g3","label":"Old laptop","hint":"Tz0a","allowChanges":false,"createdAt":1760000000,"lastUsedAt":1762000000,"revokedAt":1763000000}]}"""))
+            Regex("/api/v2/me/agents/[^/]+$").containsMatchIn(path) && request.method == io.ktor.http.HttpMethod.Patch -> respond(
+                """{"id":"g2","label":"Study helper","hint":"7pQe","allowChanges":true,"createdAt":1765200000}""", HttpStatusCode.OK, type)
             path.endsWith("/api/v2/devices") -> ok(json.parseToJsonElement("""[{"id":"d1","name":"Living room TV","expiresAt":2000000000}]"""))
             path.endsWith("/pairings") -> respond("""{"id":"p1","code":"Q5P7SQT3","proof":"x","expiresAt":2000000000}""", HttpStatusCode.Created, type)
             path.endsWith("/exchange") -> respond("""{"code":"display_pairing_pending"}""", HttpStatusCode.Conflict, type)

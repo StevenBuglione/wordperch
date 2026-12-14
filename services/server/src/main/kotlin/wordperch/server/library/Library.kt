@@ -3945,6 +3945,219 @@ internal class Library(
         return originalFor(grant, copy.editionId) to copy.title
     }
 
+    // ---- AI agents over MCP (#109): the reader's own views and checks, for an agent one of their tokens proved ----
+
+    /** The reader an agent token belongs to, when it is valid, unrevoked and its reader active in this library. */
+    suspend fun agentAccess(token: String): AgentAccess? = withContext(Dispatchers.IO) {
+        store.transaction { db -> AgentTokens.authenticate(db, token, connection, clock.instant().epochSecond) }
+    }
+
+    suspend fun agentSearch(principal: String, query: String): SearchResults = searchFor(appGrant(principal), query)
+    suspend fun agentShelf(principal: String, ask: ShelfAsk, cursor: String?): Shelf = appShelf(principal, ask, cursor)
+
+    /** Which of [books] the reader may still see: their libraries, the owner's narrowing and their age limit. */
+    private suspend fun visibleBooks(grant: Grant, books: Set<String>): Set<String> {
+        if (books.isEmpty()) return books
+        val view = readerView(grant)
+        return books.filterTo(mutableSetOf()) { id ->
+            val listed = withContext(Dispatchers.IO) { catalog.book(id) }
+            if (view.ready && listed != null) catalog.allows(listed, view.libraries.keys, view.age)
+            else try { withBook(grant, id) { _, _, _, _ -> true } } catch (_: ReaderFailure) { false }
+        }
+    }
+
+    /** Whether the reader keeps [book] private from AI. An agent is AI, so it gets none of that book's text or notes. */
+    private fun privateFromAi(db: Connection, principal: String, book: String) = Intelligence.privacy(db, principal, book).private
+
+    /** A book as an agent sees it: what the reader's book page shows, with how far each section has been read. */
+    suspend fun agentBook(principal: String, id: String): AgentBook {
+        val grant = appGrant(principal)
+        val detail = bookDetail(grant, id, null)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                val edition = detail.book.editionId
+                val reach = edition?.let { confirmedReach(db, principal, it) }
+                val hrefs = edition?.let { sectionHrefs(db, it) }.orEmpty()
+                val state = readingStates(db, principal)[id]
+                val hidden = privateFromAi(db, principal, id)
+                AgentBook(id, detail.book.title, detail.book.author, detail.book.library, detail.series?.name, detail.series?.number,
+                    detail.about?.summary, detail.about?.genres.orEmpty(), detail.about?.year, state?.status ?: "unread",
+                    state?.percent ?: detail.book.progressPercent, detail.book.chapter, detail.book.chapters, hidden,
+                    // Numbered as get_passage reads them: the edition's sections in order.
+                    detail.sections.map { s -> AgentSection(hrefs.indexOf(s.href).takeIf { it >= 0 } ?: s.index, s.chapter, s.length,
+                        if (hidden) 0 else reach?.prefix(s.href) ?: 0) })
+            }
+        }
+    }
+
+    /** Where the reader is in a book, and how far their confirmed reading reaches: what an agent may quote. */
+    suspend fun agentPosition(principal: String, id: String): AgentPosition {
+        val book = agentBook(principal, id)
+        val reached = book.sections.lastOrNull { it.read > 0 }
+        return AgentPosition(book.id, book.title, book.status, book.progressPercent, book.chapter, book.chapters,
+            reached?.section, reached?.chapter, book.sections.isNotEmpty() && book.sections.all { it.read >= it.characters })
+    }
+
+    /**
+     * The reader's notes and highlights: in one book in reading order, or newest first across the books they may still
+     * see. [words] keeps only notes with the reader's own words. Books kept private from AI are left out.
+     */
+    suspend fun agentNotes(principal: String, book: String?, words: Boolean, limit: Int): List<AgentNote> {
+        val grant = appGrant(principal)
+        if (book != null) withBook(grant, book) { _, _, _, _ -> }
+        val notes = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                val rows = if (book != null) ReaderNoteStore.forBook(db, principal, book)
+                    else ReaderNoteStore.recent(db, principal, (limit * 4).coerceAtMost(400))
+                rows.filter { (!words || it.body.isNotBlank()) && !privateFromAi(db, principal, it.bookId) }
+            }
+        }
+        val visible = visibleBooks(grant, notes.mapTo(mutableSetOf()) { it.bookId })
+        return notes.filter { it.bookId in visible }.take(limit).map { agentNote(it) }
+    }
+
+    suspend fun agentNote(principal: String, id: String): AgentNote {
+        val grant = appGrant(principal)
+        val note = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                ReaderNoteStore.one(db, principal, id)?.first?.takeIf { !privateFromAi(db, principal, it.bookId) }
+            }
+        } ?: throw ReaderFailure("note_not_found")
+        if (note.bookId !in visibleBooks(grant, setOf(note.bookId))) throw ReaderFailure("note_not_found")
+        return agentNote(note)
+    }
+
+    private fun agentNote(note: ReaderNote) = AgentNote(note.id, note.bookId, catalog.book(note.bookId)?.title, note.chapter, note.quote,
+        note.body, note.createdAt, note.updatedAt)
+
+    /** The reader's study cards (notes they review), soonest due first; [due] keeps only those due now. */
+    suspend fun agentStudyCards(principal: String, due: Boolean, limit: Int): List<AgentStudyCard> {
+        val grant = appGrant(principal)
+        val now = clock.instant().epochSecond
+        val cards = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                db.prepareStatement("""
+                    SELECT n.id, n.book_id, n.chapter, n.quote, n.body, c.streak, c.due_at FROM ai_card_review c
+                    JOIN reader_note n ON n.id=c.note_id AND n.principal_id=c.principal_id
+                    WHERE c.principal_id=? AND (? = 0 OR c.due_at<=?) ORDER BY c.due_at, n.id LIMIT ?
+                """).use {
+                    it.setString(1, principal); it.setInt(2, if (due) 1 else 0); it.setLong(3, now); it.setInt(4, (limit * 4).coerceAtMost(400))
+                    it.executeQuery().use { r ->
+                        buildList {
+                            while (r.next()) add(AgentStudyCard(r.getString(1), r.getString(2), null, r.getInt(3).takeIf { _ -> !r.wasNull() },
+                                r.getString(4), r.getString(5), r.getInt(6), r.getLong(7), r.getLong(7) <= now))
+                        }
+                    }
+                }.filter { !privateFromAi(db, principal, it.bookId) }
+            }
+        }
+        val visible = visibleBooks(grant, cards.mapTo(mutableSetOf()) { it.bookId })
+        return cards.filter { it.bookId in visible }.take(limit).map { it.copy(bookTitle = catalog.book(it.bookId)?.title) }
+    }
+
+    /**
+     * A short passage of a book, only from what the reader has read gap-free from the start ([confirmedReach]), at most
+     * [AGENT_PASSAGE_CHARS] a call and [AGENT_BOOK_CHARS] a book in a day for each token: a quote, never the book.
+     */
+    suspend fun agentPassage(access: AgentAccess, book: String, section: Int, offset: Int, length: Int): AgentPassage {
+        val grant = appGrant(access.principal)
+        val title = withBook(grant, book) { _, row, _, _ -> row.name }
+        if (section < 0 || offset < 0 || length !in 1..AGENT_PASSAGE_CHARS) throw ReaderFailure("invalid_passage")
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                if (privateFromAi(db, access.principal, book)) throw ReaderFailure("book_private_from_ai")
+                val edition = loadEditionSummaries(db, access.principal, listOf(book))[book]?.editionId ?: throw ReaderFailure("passage_not_read")
+                val hrefs = sectionHrefs(db, edition)
+                val href = hrefs.getOrNull(section) ?: throw ReaderFailure("invalid_passage")
+                val readable = confirmedReach(db, access.principal, edition).prefix(href)
+                if (offset >= readable) throw ReaderFailure("passage_not_read")
+                val now = clock.instant().epochSecond
+                val used = AgentTokens.quoted(db, access.token, book, now - 86_400)
+                val allowed = minOf(length, readable - offset, AGENT_BOOK_CHARS - used)
+                if (allowed <= 0) throw ReaderFailure("passage_allowance_used")
+                val text = evidenceText(db, edition, href)
+                var end = (offset + allowed).coerceAtMost(text.length)
+                if (end < text.length && end > offset && text[end - 1].isHighSurrogate()) end -= 1
+                val quote = text.substring(offset, end)
+                AgentTokens.log(db, access, "get_passage", book, "Quoted ${quote.length} characters from $title", quote.length, now)
+                AgentPassage(book, title, section, offset, end, quote, end < readable, AGENT_BOOK_CHARS - used - quote.length)
+            }
+        }
+    }
+
+    /** Where [quote] sits in what the reader has read of [book]: the section, start and end. Null when it isn't there. */
+    private fun findRead(db: Connection, principal: String, edition: String, quote: String): Triple<String, Int, Int>? {
+        val reach = confirmedReach(db, principal, edition)
+        for (href in sectionHrefs(db, edition)) {
+            val readable = reach.prefix(href)
+            if (readable <= 0) continue
+            val at = evidenceText(db, edition, href).take(readable).indexOf(quote)
+            if (at >= 0) return Triple(href, at, at + quote.length)
+        }
+        return null
+    }
+
+    /**
+     * A highlight with the agent's words on a passage the reader has read. Only with a token whose reader allowed
+     * changes, and always logged against the token.
+     */
+    suspend fun agentAddNote(access: AgentAccess, book: String, quote: String, body: String): ReaderNote {
+        if (!access.allowChanges) throw ReaderFailure("agent_changes_off")
+        val text = quote.trim()
+        if (text.length !in 4..1000 || body.length > 4000 || body.isBlank()) throw ReaderFailure("invalid_note")
+        val grant = appGrant(access.principal)
+        val title = withBook(grant, book) { _, row, _, _ -> row.name }
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                if (privateFromAi(db, access.principal, book)) throw ReaderFailure("book_private_from_ai")
+                val edition = loadEditionSummaries(db, access.principal, listOf(book))[book]?.editionId ?: throw ReaderFailure("passage_not_read")
+                val (href, start, end) = findRead(db, access.principal, edition, text) ?: throw ReaderFailure("passage_not_read")
+                val input = ReaderNoteInput(href, start, end, text, body.trim())
+                ReaderNoteStore.validate(input)
+                val chapter = readingPosition(db, edition, href, start).chapter
+                val note = ReaderNoteStore.insert(db, access.principal, book, edition, input.copy(chapter = chapter), clock.instant().epochSecond)
+                AgentTokens.log(db, access, "create_note", book, "Added a note in $title", 0, clock.instant().epochSecond)
+                note
+            }
+        }
+    }
+
+    /**
+     * A bookmark at [quote] in what the reader has read, or at their saved place when [quote] is null. Only with a token
+     * whose reader allowed changes, and always logged against the token.
+     */
+    suspend fun agentAddBookmark(access: AgentAccess, book: String, quote: String?): ReaderBookmark {
+        if (!access.allowChanges) throw ReaderFailure("agent_changes_off")
+        val grant = appGrant(access.principal)
+        val title = withBook(grant, book) { _, row, _, _ -> row.name }
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val edition = loadEditionSummaries(db, access.principal, listOf(book))[book]?.editionId ?: throw ReaderFailure("reading_place_required")
+                val (href, offset) = if (quote == null) {
+                    val place = checkpoint(db, access.principal, edition) ?: throw ReaderFailure("reading_place_required")
+                    place.href to place.offset
+                } else {
+                    val text = quote.trim()
+                    if (text.length !in 4..1000) throw ReaderFailure("invalid_bookmark")
+                    if (privateFromAi(db, access.principal, book)) throw ReaderFailure("book_private_from_ai")
+                    findRead(db, access.principal, edition, text)?.let { it.first to it.second } ?: throw ReaderFailure("passage_not_read")
+                }
+                val source = evidenceText(db, edition, href)
+                val excerpt = source.substring(offset.coerceIn(0, source.length)).trimStart().take(120).trimEnd()
+                    .let { if (it.isNotEmpty() && it.last().isHighSurrogate()) it.dropLast(1) else it }.ifEmpty { title }
+                val input = ReaderBookmarkInput(href, offset, excerpt)
+                ReaderBookmarkStore.validate(input)
+                val chapter = readingPosition(db, edition, href, offset).chapter
+                val mark = ReaderBookmarkStore.insert(db, access.principal, book, edition, input, chapter, clock.instant().epochSecond)
+                AgentTokens.log(db, access, "add_bookmark", book, "Added a bookmark in $title", 0, clock.instant().epochSecond)
+                mark
+            }
+        }
+    }
+
     override fun close() {
         studyOperations.close()
         catalog.close()
@@ -3958,6 +4171,42 @@ internal class Library(
     val permissions: ReaderPermissions = ReaderPermissions.ALL,
 )
 @Serializable internal data class ReaderCapabilities(val canBrowse: Boolean, val canRead: Boolean, val reason: String?)
+/** The most book text one agent call returns, and the most one token may quote from one book in a day. */
+internal const val AGENT_PASSAGE_CHARS = 2_000
+internal const val AGENT_BOOK_CHARS = 12_000
+
+/** A section of a book for an agent: its [characters], and how many of them from the start the reader has read. */
+@Serializable internal data class AgentSection(val section: Int, val chapter: Int? = null, val characters: Int, val read: Int)
+@Serializable internal data class AgentBook(
+    val id: String, val title: String, val author: String? = null, val library: String, val series: String? = null,
+    val number: Double? = null, val description: String? = null, val genres: List<String> = emptyList(), val year: Int? = null,
+    val status: String, val progressPercent: Int, val chapter: Int? = null, val chapters: Int? = null,
+    /** The reader keeps this book private from AI: no passages, notes or changes for agents. */
+    val privateFromAi: Boolean = false,
+    val sections: List<AgentSection> = emptyList(),
+)
+@Serializable internal data class AgentPosition(
+    val bookId: String, val title: String, val status: String, val progressPercent: Int, val chapter: Int? = null,
+    val chapters: Int? = null,
+    /** The last section and chapter the reader's confirmed reading reaches into: what an agent may quote up to. */
+    val readThroughSection: Int? = null, val readThroughChapter: Int? = null, val readAll: Boolean = false,
+)
+@Serializable internal data class AgentNote(
+    val id: String, val bookId: String, val bookTitle: String? = null, val chapter: Int? = null, val quote: String,
+    val note: String, val createdAt: Long, val updatedAt: Long,
+)
+@Serializable internal data class AgentStudyCard(
+    val noteId: String, val bookId: String, val bookTitle: String? = null, val chapter: Int? = null, val quote: String,
+    val note: String, val streak: Int, val dueAt: Long, val due: Boolean,
+)
+@Serializable internal data class AgentPassage(
+    val bookId: String, val title: String, val section: Int, val start: Int, val end: Int, val text: String,
+    /** More of this section has been read past [end]. */
+    val more: Boolean,
+    /** Characters this token may still quote from this book in the next day. */
+    val allowanceLeft: Int,
+)
+
 @Serializable internal data class ShelfBook(
     val id: String, val title: String, val library: String, val author: String? = null, val progressPercent: Int = 0,
     /** The Kavita series the book belongs to when it holds several books, and the book's number in it. */

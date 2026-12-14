@@ -762,6 +762,31 @@ class WordPerchClient(
         http.delete("api/v2/me/reading-apps/$id") { mutation() }.ok<Unit>()
     }
 
+    /** The address a reader's own AI agent connects to over MCP, with a token from [createAgentToken]. */
+    val mcpEndpoint: String get() = "$baseUrl/mcp"
+
+    /** The reader's AI agent tokens, active first, each with what it did lately. */
+    suspend fun agentTokens(): AgentTokenList = http.get("api/v2/me/agents").ok()
+
+    /** A new token for one agent; its secret is in the reply only this once. */
+    suspend fun createAgentToken(label: String, allowChanges: Boolean): AgentTokenCreated = http.post("api/v2/me/agents") {
+        mutation()
+        contentType(ContentType.Application.Json)
+        setBody(AgentTokenInput(label, allowChanges))
+    }.ok()
+
+    /** Lets an agent add notes and bookmarks, or stops it, from its next call. */
+    suspend fun allowAgentChanges(id: String, allow: Boolean): AgentToken = http.patch("api/v2/me/agents/$id") {
+        mutation()
+        contentType(ContentType.Application.Json)
+        setBody(AgentTokenChange(allow))
+    }.ok()
+
+    /** Revokes an agent's token: its next call is refused. */
+    suspend fun revokeAgentToken(id: String) {
+        http.delete("api/v2/me/agents/$id") { mutation() }.ok<Unit>()
+    }
+
     suspend fun unpair() {
         http.delete("api/v2/display") { mutation() }
     }

@@ -134,6 +134,9 @@ internal fun requiredPermission(method: HttpMethod, path: String): Permission? {
         path == "/api/v2/me/intelligence/devices" || path.startsWith("/api/v2/me/intelligence/devices/") -> Permission.INTELLIGENCE
         !reads && (path == "/api/v2/me/intelligence" || bookIntelligence.matches(path)) -> Permission.INTELLIGENCE
         bookAi.matches(path) || studyAi.matches(path) -> Permission.INTELLIGENCE
+        // Making an agent token, or letting one make changes (#109); revoking one is always allowed.
+        (method == HttpMethod.Post || method == HttpMethod.Patch) && (path == "/api/v2/me/agents" || path.startsWith("/api/v2/me/agents/")) ->
+            Permission.INTELLIGENCE
         publicationExport.matches(path) -> Permission.DOWNLOAD
         else -> null
     }

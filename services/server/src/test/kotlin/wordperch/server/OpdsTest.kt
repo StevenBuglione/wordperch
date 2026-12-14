@@ -53,9 +53,12 @@ import wordperch.server.library.readKey
 
 /**
  * A stand-in Kavita with synthetic books for two readers. Alice (key 1) sees two libraries with an age limit of 12;
- * Bob (key 2) sees only the archive. Every book, title and name here is made up.
+ * Bob (key 2) sees only the archive. Every book, title and name here is made up. [chapters] gives each title's chapter
+ * texts; by default a book is one short sentence.
  */
-private class OpdsKavita : AutoCloseable {
+internal class OpdsKavita(
+    private val chapters: (String) -> List<String> = { listOf("$it begins with a lantern lit by the river.") },
+) : AutoCloseable {
     private val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val origin = "http://127.0.0.1:${http.address.port}"
     val downloads = java.util.concurrent.atomic.AtomicInteger()
@@ -79,9 +82,12 @@ private class OpdsKavita : AutoCloseable {
             fun entry(name: String, content: String) { zip.putNextEntry(ZipEntry(name)); zip.write(content.encodeToByteArray()); zip.closeEntry() }
             entry("mimetype", "application/epub+zip")
             entry("META-INF/container.xml", """<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>""")
+            val texts = chapters(title)
+            val names = texts.indices.map { if (it == 0) "a" else "a$it" }
             entry("book.opf", """<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>$title</dc:title></metadata>
-                <manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/></spine></package>""")
-            entry("a.xhtml", "<html><body><p>$title begins with a lantern lit by the river.</p></body></html>")
+                <manifest>${names.joinToString("") { """<item id="$it" href="$it.xhtml" media-type="application/xhtml+xml"/>""" }}</manifest>
+                <spine>${names.joinToString("") { """<itemref idref="$it"/>""" }}</spine></package>""")
+            texts.forEachIndexed { i, text -> entry("${names[i]}.xhtml", "<html><body><p>$text</p></body></html>") }
         }
     }.toByteArray()
 

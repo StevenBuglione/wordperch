@@ -231,6 +231,8 @@ private val shots = listOf(
     Shot("account-leave-server", clicks = listOf("Change", "Continue")) { it.tour = "settings:Library and server" },
     Shot("reading-apps", clicks = listOf("Reading apps")) { it.tour = "settings:Library and server" },
     Shot("reading-apps-made", clicks = listOf("Reading apps", "Make password")) { it.tour = "settings:Library and server" },
+    Shot("ai-agents", clicks = listOf("AI agents")) { it.tour = "settings:Library and server" },
+    Shot("ai-agents-made", clicks = listOf("AI agents", "Make token")) { it.tour = "settings:Library and server" },
     Shot("account-empty", clicks = listOf("Delete my profile")) { it.tour = "settings:Account" },
     Shot("account-chatgpt", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
     Shot("account-expired", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
@@ -410,6 +412,8 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     // A TV signs in to nothing: it shows the accounts and a QR code. Phones, tablets and the web never show the TV's.
     "ai-tv-qr" -> device != Device.TV
     "ai-code", "ai-qr", "ai-done", "ai-expired", "ai-refused", "ai-cancelled", "ai-key", "ai-disconnect" -> device == Device.TV
+    // Agent tokens too (#109).
+    "ai-agents", "ai-agents-made" -> device == Device.TV
     else -> false
 }
 
