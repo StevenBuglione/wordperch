@@ -286,6 +286,8 @@ internal suspend fun ApplicationCall.studyResponse(stream: StudyStream) {
  */
 internal fun accountProblem(reason: String): String? = when (reason) {
     "openrouter_free_busy" -> "Free models are busy right now. Try again shortly. Nothing was sent."
+    "openrouter_free_only" -> "Only free models run through OpenCode on your server. Turn Free models only back on in " +
+        "Settings, under Intelligence, OpenCode. Nothing was sent."
     "openrouter_free_consent_required" -> "Accept how OpenRouter's free models use your text in Settings, under Intelligence, " +
         "OpenCode, or turn off Free models only. Nothing was sent."
     "intelligence_account_required" -> "The AI account you chose for this isn’t offered by your server any more. " +

@@ -58,6 +58,8 @@ AI_CONFIG = HOME / "ai.json"
 AGENTS = HOME / "agents"
 AI_PROVIDERS = ("claude", "codex", "openrouter")
 CODEX_ARCHIVE = "codex-x86_64-unknown-linux-musl.tar.gz"
+# Readers' OpenRouter keys run only through OpenCode (#157), built from this release archive the owner places.
+OPENCODE_ARCHIVE = "opencode-linux-x64.tar.gz"
 # The loader and C libraries Claude's image holds (ClaudeImage.runtimeFiles).
 GLIBC_FILES = ("ld-linux-x86-64.so.2", "libc.so.6", "libm.so.6", "libpthread.so.0", "libdl.so.2", "librt.so.1")
 OPENROUTER_SETTINGS = {"model": "WORDPERCH_OPENROUTER_MODEL", "endpoint": "WORDPERCH_OPENROUTER_ENDPOINT",
@@ -106,12 +108,23 @@ def published_claude(source):
     return dict(re.findall(r'"(\d+\.\d+\.\d+)" to "([0-9a-f]{64})"', block.group(1))) if block else {}
 
 
-def published_codex(source):
-    """The Codex release this source pins (CodexRelease): its version and the archive's SHA-256, or None."""
-    path = source / "shared/intelligence/src/main/kotlin/wordperch/intelligence/codex/Codex.kt"
-    block = re.search(r"object CodexRelease \{(.*?)\n\}", path.read_text(), re.S) if path.is_file() else None
+def published_release(source, path, name):
+    """The release object [name] in [path] pins: its version and the archive's SHA-256, or None."""
+    path = source / path
+    block = re.search(r"object " + name + r" \{(.*?)\n\}", path.read_text(), re.S) if path.is_file() else None
     found = dict(re.findall(r'const val (VERSION|SHA256) = "([^"]+)"', block.group(1))) if block else {}
     return (found["VERSION"], found["SHA256"]) if {"VERSION", "SHA256"} <= found.keys() else None
+
+
+def published_codex(source):
+    """The Codex release this source pins (CodexRelease): its version and the archive's SHA-256, or None."""
+    return published_release(source, "shared/intelligence/src/main/kotlin/wordperch/intelligence/codex/Codex.kt", "CodexRelease")
+
+
+def published_opencode(source):
+    """The OpenCode release this source pins (OpenCodeRelease): its version and the archive's SHA-256, or None."""
+    return published_release(source, "shared/intelligence/src/main/kotlin/wordperch/intelligence/opencode/OpenCode.kt",
+                             "OpenCodeRelease")
 
 
 def glibc_source(config):
@@ -127,7 +140,7 @@ def glibc_source(config):
     return Path(out) / "lib"
 
 
-def ai_plan(config, published=None, codex_release=None):
+def ai_plan(config, published=None, codex_release=None, opencode_release=None):
     """What each listed provider needs, and why one can't be listed. Reads files only; changes nothing."""
     plan = {"providers": list(config["providers"]), "problems": {}}
     if "codex" in plan["providers"]:
@@ -163,6 +176,26 @@ def ai_plan(config, published=None, codex_release=None):
         missing = [key for key in OPENROUTER_SETTINGS if not str(settings.get(key, "")).strip()]
         if missing:
             plan["problems"]["openrouter"] = "OpenRouter needs " + ", ".join("openrouter." + key for key in missing) + " in ai.json"
+        # Readers' keys run only through OpenCode (#157): its archive and the C library its image holds.
+        archive = Path(str((config.get("opencode") or {}).get("archive", "")))
+        if not archive.is_absolute() or not archive.is_file():
+            plan["problems"].setdefault("openrouter", "OpenRouter runs only through OpenCode: name its release archive "
+                                                      "in ai.json (opencode.archive)")
+        else:
+            archive = archive.resolve()
+            digest = sha(archive)
+            pinned = opencode_release is not None and opencode_release[1] == digest
+            plan["opencode"] = dict(archive=archive, sha256=digest, size=archive.stat().st_size,
+                                    version=opencode_release[0] if pinned else None)
+            if opencode_release is not None and not pinned:
+                plan["problems"].setdefault("openrouter", f"The OpenCode archive is not the OpenCode {opencode_release[0]} "
+                                                          "release this build pins")
+        glibc = plan["glibc"] if "glibc" in plan else glibc_source(config)
+        missing = [name for name in GLIBC_FILES if glibc is None or not (glibc / name).is_file()]
+        if missing:
+            plan["problems"].setdefault("openrouter", "OpenCode's C library is missing " + ", ".join(missing) +
+                                        ". Set claude.glibc in ai.json")
+        plan["glibc"] = glibc
     return plan
 
 
@@ -205,6 +238,14 @@ def provision_ai(plan, config):
     if "openrouter" in plan["providers"] and "openrouter" not in plan["problems"]:
         for key, name in OPENROUTER_SETTINGS.items():
             env[name] = str(config["openrouter"][key]).strip()
+        # The server builds OpenCode's image only from this copy, after checking it against the release it pins (#157).
+        opencode = plan["opencode"]
+        folder = install_copy({OPENCODE_ARCHIVE: (opencode["archive"], opencode["sha256"])},
+                              AGENTS / "opencode" / opencode["sha256"], 0o400)
+        libraries = {name: (plan["glibc"] / name, sha(plan["glibc"] / name)) for name in GLIBC_FILES}
+        tag = sha256("".join(d for _, d in libraries.values()).encode()).hexdigest()[:16]
+        glibc = install_copy(libraries, AGENTS / "opencode" / ("glibc-" + tag), 0o444)
+        env.update(WORDPERCH_OPENCODE_ARCHIVE=str(folder / OPENCODE_ARCHIVE), WORDPERCH_OPENCODE_GLIBC=str(glibc))
     return env
 
 
@@ -228,7 +269,7 @@ def check_ai(build, env, providers):
 def ai_fingerprint(config, plan, build):
     """What the AI settings were derived from: ai.json, the chosen program and the build."""
     parts = [json.dumps(config, sort_keys=True), plan.get("claude", {}).get("sha256", ""), build.resolve().name,
-             plan.get("codex", {}).get("sha256", "")]
+             plan.get("codex", {}).get("sha256", ""), plan.get("opencode", {}).get("sha256", "")]
     return sha256("\0".join(parts).encode()).hexdigest()
 
 
@@ -258,8 +299,10 @@ def ai_environment(build, report, unless=None):
         report("AI providers listed: " + ", ".join(listed) + version + ". Each stays off until its Admin switch is on.")
     lines = ["# Written by tools/release/household from ai.json (#208). Do not edit.", "# from " + fingerprint,
              "export WORDPERCH_AI_PROVIDERS=" + shlex.quote(",".join(listed))]
+    # OpenRouter's settings and OpenCode's, which runs it (#157), go with OpenRouter.
+    prefixes = [prefix for p in listed for prefix in (["OPENROUTER", "OPENCODE"] if p == "openrouter" else [p.upper()])]
     lines += [f"export {name}={shlex.quote(value)}" for name, value in sorted(env.items()) if listed and any(
-        name.startswith("WORDPERCH_" + p.upper()) for p in listed)]
+        name.startswith("WORDPERCH_" + prefix + "_") for prefix in prefixes)]
     return "\n".join(lines) + "\n"
 
 
@@ -283,7 +326,8 @@ def install_start(build):
     temp.replace(HOME / "start")
 
 
-def write_ai_config(providers, claude_program=None, claude_glibc=None, openrouter=None, codex_archive=None, source=None):
+def write_ai_config(providers, claude_program=None, claude_glibc=None, openrouter=None, codex_archive=None, source=None,
+                    opencode_archive=None):
     """Writes the owner's private ai.json. Only the next update or promotion applies it."""
     listed = [p.strip() for p in providers.split(",") if p.strip()]
     require(all(p in AI_PROVIDERS for p in listed) and len(set(listed)) == len(listed),
@@ -296,6 +340,13 @@ def write_ai_config(providers, claude_program=None, claude_glibc=None, openroute
         require(release is not None and sha(archive) == release[1],
                 "That is not the Codex release archive this source pins" + (f" (Codex {release[0]})" if release else ""))
         config["codex"] = {"archive": str(archive)}
+    if opencode_archive:
+        archive = Path(opencode_archive).expanduser().resolve()
+        release = published_opencode(source or Path(__file__).resolve().parents[2])
+        require(archive.is_file(), "There is no OpenCode archive at " + str(archive))
+        require(release is not None and sha(archive) == release[1],
+                "That is not the OpenCode release archive this source pins" + (f" (OpenCode {release[0]})" if release else ""))
+        config["opencode"] = {"archive": str(archive)}
     if claude_program or claude_glibc:
         config["claude"] = {k: str(Path(v).expanduser().resolve()) for k, v in
                             (("program", claude_program), ("glibc", claude_glibc)) if v}
@@ -314,7 +365,7 @@ def ai_preview(source, report):
     if config is None:
         report("AI providers stay off: there is no ai.json.")
         return
-    plan = ai_plan(config, published_claude(source), published_codex(source))
+    plan = ai_plan(config, published_claude(source), published_codex(source), published_opencode(source))
     for provider in plan["providers"]:
         if provider in plan["problems"]:
             report(f"Would leave {provider} off: {plan['problems'][provider]}")
@@ -326,10 +377,15 @@ def ai_preview(source, report):
             codex = plan["codex"]
             report(f"Would copy Codex {codex['version'] or 'archive'} (sha256 {codex['sha256'][:12]}, "
                    f"{codex['size'] // 1_000_000} MB) into the install, then build and qualify its image before listing it.")
+        elif provider == "openrouter":
+            opencode = plan["opencode"]
+            report(f"Would copy OpenCode {opencode['version'] or 'archive'} (sha256 {opencode['sha256'][:12]}, "
+                   f"{opencode['size'] // 1_000_000} MB) and its C library into the install, then build and qualify its "
+                   "image before listing openrouter.")
         else:
             report(f"Would list {provider}.")
     runtime = Path(os.environ.get("XDG_RUNTIME_DIR", "/nonexistent"))
-    if any(p in ("claude", "codex") for p in plan["providers"]) and not any(
+    if any(p in ("claude", "codex", "openrouter") for p in plan["providers"]) and not any(
             (runtime / s).is_socket() for s in ("podman/podman.sock", "docker.sock")):
         report("AI would stay off: no rootless Docker or Podman socket on this host.")
 
@@ -1208,6 +1264,8 @@ def main():
     ai.add_argument("--claude-program", help="Anthropic's Claude program, one of its published Linux builds")
     ai.add_argument("--claude-glibc", help="The folder with the C library Claude needs (default: the local Nix store's)")
     ai.add_argument("--codex-archive", help="OpenAI's Codex release archive, the one this source pins by SHA-256")
+    ai.add_argument("--opencode-archive", help="OpenCode's release archive, which OpenRouter runs through; the one this "
+                                               "source pins by SHA-256")
     for key in ("model", "endpoint", "ceiling-usd"):
         ai.add_argument("--openrouter-" + key)
     recovery = cmd.add_parser("restore")
@@ -1224,7 +1282,7 @@ def main():
     if arg.action == "ai":
         return write_ai_config(arg.providers, arg.claude_program, arg.claude_glibc, {
             "model": arg.openrouter_model, "endpoint": arg.openrouter_endpoint, "ceilingUsd": arg.openrouter_ceiling_usd},
-            arg.codex_archive)
+            arg.codex_archive, opencode_archive=arg.opencode_archive)
     if arg.action == "status":
         return status(arg.iphone)
     if arg.action == "update" and (arg.background or arg.wait):

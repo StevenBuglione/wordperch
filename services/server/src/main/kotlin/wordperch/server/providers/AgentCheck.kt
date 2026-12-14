@@ -24,7 +24,10 @@ import wordperch.intelligence.sandbox.UpdateRecord
 internal object AgentCheck {
     /** Providers this build can list, and those that run in the agent runtime. */
     val SUPPORTED = listOf("openrouter", "claude", "codex")
-    private val AGENTS = setOf("claude", "codex")
+    private val AGENTS = setOf("claude", "codex", "openrouter")
+
+    /** The program each agent-backed provider runs: readers' OpenRouter keys run through OpenCode (#157). */
+    private fun program(provider: String) = if (provider == "openrouter") OpenCodeProvider.PROGRAM else provider
     const val NO_ENGINE = "AI agents need a rootless Docker or Podman on this host, and none is ready"
 
     fun run(env: Map<String, String>, log: (String) -> Unit = {}): JsonObject {
@@ -35,7 +38,8 @@ internal object AgentCheck {
             id !in SUPPORTED -> false to "This build of WordPerch doesn't offer $id"
             id == "openrouter" -> listOf("WORDPERCH_OPENROUTER_MODEL", "WORDPERCH_OPENROUTER_ENDPOINT", "WORDPERCH_OPENROUTER_CEILING_USD")
                 .filter { env[it].isNullOrBlank() }
-                .let { missing -> if (missing.isEmpty()) true to null else false to "OpenRouter needs ${missing.joinToString()}" }
+                .let { missing -> if (missing.isEmpty()) null else false to "OpenRouter needs ${missing.joinToString()}" }
+                ?: if (env["WORDPERCH_OPENCODE_ARCHIVE"].isNullOrBlank()) false to AgentImages.OPENCODE_WAITING else true to null
             // Codex's image comes only from the archive the owner placed (#170): without it, only Codex waits.
             id == "codex" && env["WORDPERCH_CODEX_ARCHIVE"].isNullOrBlank() -> false to AgentImages.CODEX_WAITING
             else -> true to null
@@ -82,9 +86,10 @@ internal object AgentCheck {
             }
             try {
                 val managed = images as? AgentImages.Managed ?: return NO_ENGINE
-                for (agent in agents) {
+                for (provider in agents) {
+                    val agent = program(provider)
                     log("Building and qualifying the $agent image")
-                    if (!managed.request(agent)) { results[agent] = false to "This build has no image recipe for $agent"; continue }
+                    if (!managed.request(agent)) { results[provider] = false to "This build has no image recipe for $agent"; continue }
                     managed.settle()
                     val update = managed.last()[agent]
                     if (update == null || update.outcome !in setOf(UpdateRecord.Outcome.UPDATED, UpdateRecord.Outcome.UNCHANGED))

@@ -10,6 +10,9 @@ import wordperch.intelligence.claude.ClaudeInstall
 import wordperch.intelligence.codex.CodexContainers
 import wordperch.intelligence.codex.CodexImage
 import wordperch.intelligence.codex.CodexRelease
+import wordperch.intelligence.opencode.OpenCodeContainers
+import wordperch.intelligence.opencode.OpenCodeImage
+import wordperch.intelligence.opencode.OpenCodeRelease
 import wordperch.intelligence.sandbox.AgentRuntime
 import wordperch.intelligence.sandbox.EngineDiscovery
 import wordperch.intelligence.sandbox.EngineStatus
@@ -96,7 +99,33 @@ internal interface AgentImages {
          */
         fun builtInPlans(runtime: AgentRuntime, env: Map<String, String>, prepare: () -> String, proxy: (program: String) -> String): List<HarnessPlan> =
             listOfNotNull(claudePlan(runtime, env, prepare, { proxy(ClaudeContainers.PROVIDER) }),
-                codexPlan(runtime, env, prepare, { proxy(CodexContainers.PROVIDER) }))
+                codexPlan(runtime, env, prepare, { proxy(CodexContainers.PROVIDER) }),
+                openCodePlan(runtime, env))
+
+        /** Why OpenCode's image waits until the owner places its archive on the server. */
+        const val OPENCODE_WAITING = "Place OpenCode's ${OpenCodeRelease.VERSION} archive on your server and set " +
+            "WORDPERCH_OPENCODE_ARCHIVE to it"
+
+        /**
+         * OpenCode's image (#157) from the release archive the owner placed at `WORDPERCH_OPENCODE_ARCHIVE`: nothing is
+         * downloaded. The archive must match the recipe's pinned SHA-256 before anything is unpacked, and hold exactly
+         * the one program, which goes into the image unmodified. Beside it go the C library from
+         * `WORDPERCH_OPENCODE_GLIBC` (by default Claude's, `WORDPERCH_CLAUDE_GLIBC`) and the trust store at
+         * `WORDPERCH_OPENCODE_TRUST_STORE` (by default the system's). The new image must report the recipe's version,
+         * with no network, before it replaces the working one.
+         */
+        fun openCodePlan(runtime: AgentRuntime, env: Map<String, String>): HarnessPlan {
+            val recipe = requireNotNull(OpenCodeProvider.DECLARATION.recipe).imageRecipe()
+            fun setting(name: String) = env[name]?.trim()?.takeIf(String::isNotEmpty)
+            fun waiting(reason: String) = HarnessPlan(recipe, ProgramSource { throw SandboxRefused(reason) }, refusedLayout(reason),
+                SmokeTest { listOf(reason) })
+            val archive = setting("WORDPERCH_OPENCODE_ARCHIVE") ?: return waiting(OPENCODE_WAITING)
+            val glibc = setting("WORDPERCH_OPENCODE_GLIBC") ?: setting("WORDPERCH_CLAUDE_GLIBC")
+                ?: return waiting("Set WORDPERCH_OPENCODE_GLIBC to the C library OpenCode links")
+            val trust = setting("WORDPERCH_OPENCODE_TRUST_STORE") ?: "/etc/ssl/certs/ca-certificates.crt"
+            return HarnessPlan(recipe, LocalProgram(Path.of(archive)), OpenCodeImage.archiveLayout(Path.of(glibc), Path.of(trust)),
+                openCodeQualification(runtime))
+        }
 
         /** Why Codex's image waits until the owner places its archive on the server. */
         const val CODEX_WAITING = "Place OpenAI's Codex ${CodexRelease.VERSION} archive on your server and set " +
@@ -226,6 +255,23 @@ internal fun codexQualification(runtime: AgentRuntime, prepareImage: () -> Strin
         listOf("Codex did not start: ${failure.message ?: failure.javaClass.simpleName}")
     } finally {
         runCatching { containers.removeVolume(reader) }
+    }
+}
+
+/**
+ * OpenCode's check before a new image goes live (#157): with no network, no volume and no key, the image must report
+ * the recipe's version.
+ */
+internal fun openCodeQualification(runtime: AgentRuntime): SmokeTest = SmokeTest { image ->
+    try {
+        val run = OpenCodeContainers(runtime, image, image, { throw SandboxRefused("no network") }).versionRun()
+        val process = runtime.start(run)
+        process.outputStream.close()
+        val version = process.inputStream.readNBytes(4096).decodeToString()
+        if (!process.waitFor(60, TimeUnit.SECONDS)) process.destroyForcibly()
+        if (OpenCodeRelease.VERSION !in version) listOf("OpenCode reported another version") else emptyList()
+    } catch (failure: Exception) {
+        listOf("OpenCode did not start: ${failure.message ?: failure.javaClass.simpleName}")
     }
 }
 

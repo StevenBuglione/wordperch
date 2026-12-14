@@ -3,6 +3,10 @@ package wordperch.server.providers
 import wordperch.intelligence.codex.CodexContainers
 import wordperch.intelligence.codex.CodexFailure
 import wordperch.intelligence.codex.CodexProblem
+import wordperch.intelligence.opencode.OpenCodeContainers
+import wordperch.intelligence.opencode.OpenCodeFailure
+import wordperch.intelligence.opencode.OpenCodeProblem
+import wordperch.intelligence.opencode.buildBundledRelayImage
 import wordperch.intelligence.sandbox.AgentRuntime
 import wordperch.intelligence.sandbox.EngineDiscovery
 import wordperch.intelligence.sandbox.EngineFailure
@@ -24,10 +28,34 @@ internal class AgentHost(
     val egress: AgentEgress,
     val runs: AgentRuns,
     prepare: (() -> String)? = null,
+    relay: (() -> String)? = null,
+    trustStore: Path = Path.of("/etc/ssl/certs/ca-certificates.crt"),
 ) {
     /** The volume helper image, built once when a program first needs it. */
     val prepare: () -> String = prepare ?: runtime?.let { r -> AgentEgress.lazyImage { PrepareImage.bundled(r) } }
         ?: { throw SandboxRefused(AgentClaude.NO_ENGINE) }
+
+    /** The key relay's image (#157), built once from the relay that ships with the server. */
+    val relay: () -> String = relay ?: runtime?.let { r -> AgentEgress.lazyImage { r.buildBundledRelayImage(trustStore) } }
+        ?: { throw SandboxRefused(AgentClaude.NO_ENGINE) }
+
+    /**
+     * Readers' OpenRouter keys through OpenCode on this host (#157): each task gets the image verified just then and a
+     * fresh key relay, behind OpenRouter's own proxy. A refusal is recorded in the owner's run log with its reason.
+     */
+    fun openCode(router: OpenRouterProvider, forReader: (String) -> OpenRouterProvider = { router }): OpenCodeProvider =
+        OpenCodeProvider(router, { openCodeContainers() }, runs, forReader = forReader)
+
+    private fun openCodeContainers(): OpenCodeContainers = try {
+        val engine = runtime ?: throw SandboxRefused(AgentClaude.NO_ENGINE.replace("Claude", "OpenCode"))
+        OpenCodeContainers(engine, images.verified(OpenCodeProvider.PROGRAM).image, relay(), { egress.url(OpenCodeContainers.PROVIDER) })
+    } catch (refused: SandboxRefused) {
+        runs.refused(OpenCodeProvider.PROGRAM, "other", refused.message ?: "Refused")
+        throw OpenCodeFailure(OpenCodeProblem.SANDBOX, refused.message ?: "refused")
+    } catch (failure: EngineFailure) {
+        runs.refused(OpenCodeProvider.PROGRAM, "other", failure.message ?: "The container engine did not answer")
+        throw OpenCodeFailure(OpenCodeProblem.SANDBOX, failure.message ?: "engine")
+    }
 
     /** Readers' Claude on this host (#175). */
     fun claude(): ClaudeHosting = runtime?.let { AgentClaude(it, images, egress, prepare, runs) }
@@ -58,7 +86,8 @@ internal class AgentHost(
         fun system(env: Map<String, String>, state: Path, images: AgentImages, egress: AgentEgress, runs: AgentRuns): AgentHost {
             val status = runCatching { EngineDiscovery.detect(EngineDiscovery.standard(env = { env[it]?.takeIf(String::isNotBlank) }), allowRootful = false) }
                 .getOrNull() as? EngineStatus.Ready
-            return AgentHost(status?.let { AgentRuntime(it, AgentClaude.volumeKey(state)) }, images, egress, runs)
+            val trust = env["WORDPERCH_OPENCODE_TRUST_STORE"]?.trim()?.takeIf(String::isNotEmpty) ?: "/etc/ssl/certs/ca-certificates.crt"
+            return AgentHost(status?.let { AgentRuntime(it, AgentClaude.volumeKey(state)) }, images, egress, runs, trustStore = Path.of(trust))
         }
     }
 }

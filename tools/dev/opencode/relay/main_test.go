@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
@@ -424,5 +425,103 @@ func TestOnlyCompletionsAreWatched(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	if records.Load() != 0 {
 		t.Fatal("the relay asked for a record without a completion")
+	}
+}
+
+func TestTheServersFieldsReplaceTheAgentsInEveryCompletion(t *testing.T) {
+	var sent map[string]any
+	rl, handler, log := relayWith(t, func(w http.ResponseWriter, r *http.Request) {
+		json.NewDecoder(r.Body).Decode(&sent)
+		io.WriteString(w, `{"id":"gen-1","choices":[{"finish_reason":"stop"}]}`)
+	})
+	pinned, err := parsePinned(`{"provider":{"only":["meta"],"allow_fallbacks":false,"max_price":{"prompt":0,"completion":0}},"max_tokens":600}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler.pinned = pinned
+	body := `{"model":"meta/muse-ember-1.1:free","messages":[{"role":"user","content":"hi"}],"max_tokens":99999,` +
+		`"provider":{"allow_fallbacks":true,"only":["someone-paid"]}}`
+	resp, err := http.Post(rl.URL+"/api/v1/chat/completions", "application/json", strings.NewReader(body))
+	if err != nil || resp.StatusCode != 200 {
+		t.Fatalf("relay: %v %v", err, resp)
+	}
+	provider := sent["provider"].(map[string]any)
+	if provider["allow_fallbacks"] != false || provider["only"].([]any)[0] != "meta" || sent["max_tokens"] != float64(600) {
+		t.Fatalf("upstream saw %v", sent)
+	}
+	if sent["messages"] == nil || sent["model"] != "meta/muse-ember-1.1:free" {
+		t.Fatalf("the agent's own fields were lost: %v", sent)
+	}
+	if find(log, func(m map[string]any) bool { return m["pinned"] == true }, time.Second) == nil {
+		t.Fatal("the request's line doesn't say its fields were pinned")
+	}
+	for _, refused := range []string{`[]`, `"x"`, `{"model":"other"}`, `{"messages":[]}`, `{"stream":false}`, `{"models":[]}`} {
+		if _, err := parsePinned(refused); err == nil {
+			t.Errorf("-body %s was accepted", refused)
+		}
+	}
+}
+
+func TestTheKeyCanArriveOnStandardInput(t *testing.T) {
+	key, err := readKeyFrom(strings.NewReader(`{"bearer":"` + testKey + `"}`))
+	if err != nil || key != testKey {
+		t.Fatalf("%q %v", key, err)
+	}
+	for _, bad := range []string{``, `nope`, `{"other":1}`, strings.Repeat("x", 70<<10)} {
+		if _, err := readKeyFrom(strings.NewReader(bad)); err == nil {
+			t.Errorf("accepted %.20q", bad)
+		} else if strings.Contains(err.Error(), "x") && len(bad) > 100 {
+			t.Error("the error repeats the record")
+		}
+	}
+}
+
+func TestAProxiedRelayReachesOnlyItsUpstreamThroughTheProxy(t *testing.T) {
+	proxy, _ := url.Parse("http://10.89.0.2:3128")
+	transport := proxiedTransport("openrouter.ai", proxy)
+	for _, target := range []string{"https://example.com/api/v1/models", "http://openrouter.ai/api/v1/models", "https://openrouter.ai:8443/x"} {
+		req, _ := http.NewRequest("GET", target, nil)
+		if _, err := transport.Proxy(req); err == nil {
+			t.Errorf("%s would be sent", target)
+		}
+	}
+	req, _ := http.NewRequest("GET", "https://openrouter.ai/api/v1/models", nil)
+	if got, err := transport.Proxy(req); err != nil || got.String() != proxy.String() {
+		t.Fatalf("upstream not sent through the proxy: %v %v", got, err)
+	}
+	if _, err := transport.DialContext(context.Background(), "tcp", "openrouter.ai:443"); err == nil {
+		t.Fatal("dialled the upstream directly")
+	}
+	for _, value := range []string{"https://10.0.0.1:3128", "http://user:pw@10.0.0.1:3128", "http://10.0.0.1", "http://10.0.0.1:3128/path"} {
+		t.Setenv("HTTPS_PROXY", value)
+		if _, err := proxyFromEnvironment(); err == nil {
+			t.Errorf("HTTPS_PROXY %s accepted", value)
+		}
+	}
+	t.Setenv("HTTPS_PROXY", "http://10.89.0.2:3128")
+	if got, err := proxyFromEnvironment(); err != nil || got.Host != "10.89.0.2:3128" {
+		t.Fatalf("%v %v", got, err)
+	}
+}
+
+func TestAnAgentThatUsesTheRelayAsItsProxyIsServedTheSame(t *testing.T) {
+	var path string
+	rl, _ := relayTo(t, func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		io.WriteString(w, `{"ok":true}`)
+	})
+	relayURL, _ := url.Parse(rl.URL)
+	client := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(relayURL)}}
+	// OpenCode's HTTP_PROXY names the relay, so its plain requests to the relay arrive in absolute form.
+	resp, err := client.Post("http://"+relayURL.Host+"/api/v1/chat/completions", "application/json",
+		strings.NewReader(`{"model":"meta/muse-ember-1.1:free","messages":[]}`))
+	if err != nil || resp.StatusCode != 200 || path != "/api/v1/chat/completions" {
+		t.Fatalf("absolute form: %v %v %q", err, resp, path)
+	}
+	// Anything over https would need CONNECT, which the relay refuses.
+	req, _ := http.NewRequest(http.MethodConnect, rl.URL, nil)
+	req.Host = "models.dev:443"
+	if resp, err := http.DefaultClient.Do(req); err != nil || resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("CONNECT: %v %v", err, resp)
 	}
 }

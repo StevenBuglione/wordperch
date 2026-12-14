@@ -23,16 +23,22 @@ class AgentCheckTest {
     private fun JsonObject.reason() = get("reason")?.jsonPrimitive?.content
 
     @Test
-    fun aProviderThatNeedsNoAgentIsReadyWithoutAnEngine() {
-        val result = AgentCheck.run(router + mapOf("WORDPERCH_AI_PROVIDERS" to "openrouter", "XDG_RUNTIME_DIR" to noEngine))
-        assertTrue(result.ready())
-        assertNull(result["environment"])
-        assertTrue(result.provider("openrouter").ready())
+    fun openRouterRunsOnlyThroughOpenCodeSoItNeedsTheArchiveAndAnEngine() {
+        // #157: readers' OpenRouter keys run only through OpenCode in the agent runtime.
+        val waiting = AgentCheck.run(router + mapOf("WORDPERCH_AI_PROVIDERS" to "openrouter", "XDG_RUNTIME_DIR" to noEngine))
+        assertFalse(waiting.ready())
+        assertEquals(wordperch.server.providers.AgentImages.OPENCODE_WAITING, waiting.provider("openrouter").reason())
+        val placed = AgentCheck.run(router + mapOf("WORDPERCH_AI_PROVIDERS" to "openrouter", "XDG_RUNTIME_DIR" to noEngine,
+            "WORDPERCH_OPENCODE_ARCHIVE" to "/nonexistent/opencode-linux-x64.tar.gz"))
+        assertFalse(placed.ready())
+        assertEquals(AgentCheck.NO_ENGINE, placed.provider("openrouter").reason())
+        assertNull(placed.provider("openrouter")["ready"]?.jsonPrimitive?.boolean?.takeIf { it })
     }
 
     @Test
     fun withoutAnEngineEveryProviderStaysOffWithTheReason() {
-        val result = AgentCheck.run(router + mapOf("WORDPERCH_AI_PROVIDERS" to "openrouter,claude", "XDG_RUNTIME_DIR" to noEngine))
+        val result = AgentCheck.run(router + mapOf("WORDPERCH_AI_PROVIDERS" to "openrouter,claude", "XDG_RUNTIME_DIR" to noEngine,
+            "WORDPERCH_OPENCODE_ARCHIVE" to "/nonexistent/opencode-linux-x64.tar.gz"))
         assertFalse(result.ready())
         assertEquals(AgentCheck.NO_ENGINE, result["environment"]?.jsonPrimitive?.content)
         for (id in listOf("openrouter", "claude")) {

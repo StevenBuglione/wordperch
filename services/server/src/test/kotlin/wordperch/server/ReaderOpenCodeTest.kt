@@ -102,19 +102,23 @@ class ReaderOpenCodeTest {
         suspend fun offered(): List<String> = rows().map { it["provider"]!!.jsonPrimitive.content }
     }
 
-    private fun household(check: suspend Household.() -> Unit) = testApplication {
+    private fun household(openCode: Boolean = false, check: suspend Household.() -> Unit) = testApplication {
         val root = directory.newFolder().toPath()
         IntelligenceFixture(root).use { f ->
-            StandInRouter().use { router ->
+            StandInRouter().use { router -> OpenCodeStandIn(router).use { standIn ->
                 val setup = LibrarySetup(f.store, root.resolve("fixture.tink"), root.resolve("assets"), true, false, 100, null).also { it.load() }
                 // As Main does when the environment lists no providers: the owner's choice in Admin decides.
                 val vault = CredentialVault(f.store, { setup.active?.vaultKey })
-                setup.ownerAccounts = { AccountRoutes.fromSettings(f.store, vault, router.base) }
+                // With [openCode], as Main registers it (#157): the stand-in OpenCode runs each reader's key.
+                val harness = if (!openCode) null else { keys: wordperch.server.providers.OpenRouterProvider,
+                                                          forReader: (String) -> wordperch.server.providers.OpenRouterProvider ->
+                    wordperch.server.providers.OpenCodeProvider(keys, { standIn.containers }, seconds = 20, forReader = forReader) }
+                setup.ownerAccounts = { AccountRoutes.fromSettings(f.store, vault, router.base, harness) }
                 setup.refreshAccounts()
                 // No local model: a fresh household with nothing but readers' own accounts.
                 application { wordperch(f.store, WebConfig(setOf(origin), "", root), setup) }
                 Household(client, f, router, setup).check()
-            }
+            } }
         }
     }
 
@@ -163,6 +167,39 @@ class ReaderOpenCodeTest {
         // Turned off: readers no longer see it, and their key is kept for when it's back.
         obj(send("PUT", "/api/v2/admin/settings", owner, """{"readerOpenCode":{"on":false}}"""))
         assertEquals(emptyList(), offered())
+    }
+
+    @Test fun withOpenCodeARunUsesTheReadersFreeModelOnlyOnceTheyAccept() = household(openCode = true) {
+        // The owner's free model, listed with a priced endpoint first by tag: only the free one is ever named.
+        router.model = DEFAULT_FREE_MODEL
+        router.free = true
+        router.listing = StandInRouter.listing(StandInRouter.endpoint("a-priced") + "," +
+            StandInRouter.endpoint("b-free", pricing = """"prompt":"0","completion":"0","request":"0","image":"0""""), DEFAULT_FREE_MODEL)
+        obj(turnOn())
+        addKey()
+        // Registered: the reader may choose their key for a feature.
+        assertTrue(intelligence().models.any { it.id == "account:openrouter" })
+        val connections = setup.accounts!!.routes.single { it.id == "openrouter" }.entry.connections
+        // As the study routes call it: by the reader's own principal, never the cookie.
+        val principal = setup.active!!.readerId(f.reader)
+        suspend fun explain() = connections.run(principal, wordperch.plugin.api.TaskRequest(principal, "explain", listOf(StandInRouter.PASSAGE)))
+        suspend fun refused() = kotlin.runCatching { explain() }.exceptionOrNull().let { (it as wordperch.server.library.ReaderFailure).reason }
+
+        // Nothing is sent until the reader accepts how free models use their text.
+        assertEquals(ReaderOpenCode.FREE_TERMS_REQUIRED, refused())
+        assertTrue(router.sent.isEmpty())
+
+        choose { it.copy(openRouterFreeAcceptedAt = 1_765_000_000) }
+        val result = explain()
+        assertEquals(0L, result.usage.cost)
+        val sent = router.sent.single()
+        assertEquals(DEFAULT_FREE_MODEL, sent["model"]!!.jsonPrimitive.content)
+        assertEquals(listOf("b-free"), sent["provider"]!!.jsonObject["only"]!!.jsonArray.map { it.jsonPrimitive.content })
+
+        // Turning Free models only off doesn't reach a paid model here: only free models run through OpenCode.
+        choose { it.copy(openRouterFreeOnly = false) }
+        assertEquals(AccountRoutes.FREE_ONLY, refused())
+        assertEquals(1, router.sent.size)
     }
 
     @Test fun onlyAFreeModelIsKeptAndOnlyTheOwnerMayChangeIt() = household {

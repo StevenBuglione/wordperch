@@ -74,8 +74,11 @@ tasks.test {
     systemProperty("wordperch.projectRoot", rootProject.projectDir.absolutePath)
     // Claude's live parity check (#175) runs only when every part is named: the engine sockets, and static builds of
     // tools/dev/opencode's egress proxy, volume helper and stand-in Claude. It uses no account.
-    for (name in listOf("engines", "egress", "prepare", "claude", "launch"))
+    // OpenCode's live check (#157) also needs the relay, OpenCode's program, its C library and a free-only lab key.
+    for (name in listOf("engines", "egress", "prepare", "claude", "launch", "relay", "opencode", "glibc", "openrouterKey"))
         providers.gradleProperty("wordperch.test.$name").orNull?.let { systemProperty("wordperch.test.$name", it) }
+    // OpenCode's program is 274 MB, and its image is built in memory as the server does it.
+    if (providers.gradleProperty("wordperch.test.opencode").isPresent) maxHeapSize = "3g"
     val testLocalModel = providers.environmentVariable("WP_TEST_PINNED_OLLAMA").orElse("0")
     inputs.property("testLocalModel", testLocalModel)
     val evaluateExplain = providers.environmentVariable("WP_TEST_EXPLAIN_QUALITY").orElse("0")
@@ -143,8 +146,9 @@ val goTool: String? = providers.environmentVariable("WORDPERCH_GO").orNull?.take
 val egressRequired = providers.gradleProperty("wordperch.egress").orNull == "required"
 // Beside the proxy, the volume helper (#175): a static stand-in for /bin/sh that runs only the sandbox's fixed
 // ownership step, so a reader's new volume is prepared without any downloaded image. And Claude's launcher (#175),
-// which runs Claude on a copy of a read-only sign-in and hands a refreshed one back to the server.
-val egressBinaries = listOf("amd64", "arm64").flatMap { arch -> listOf("egress", "prepare", "claudelaunch").map { program ->
+// which runs Claude on a copy of a read-only sign-in and hands a refreshed one back to the server. And OpenCode's key
+// relay (#157), which holds a reader's OpenRouter key outside OpenCode's container and pins its model and routing.
+val egressBinaries = listOf("amd64", "arm64").flatMap { arch -> listOf("egress", "prepare", "claudelaunch", "relay").map { program ->
     tasks.register<Exec>("${program}Linux${arch.replaceFirstChar(Char::uppercase)}") {
         group = "distribution"
         description = "Builds the agent runtime's $program program for linux/$arch with the local Go."

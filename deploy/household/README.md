@@ -161,12 +161,13 @@ The updater lists the AI providers readers may connect, and provisions what they
 tools/release/household ai --providers claude,codex,openrouter \
     --claude-program /path/to/claude \
     --codex-archive /path/to/codex-x86_64-unknown-linux-musl.tar.gz \
+    --opencode-archive /path/to/opencode-linux-x64.tar.gz \
     --openrouter-model MODEL --openrouter-endpoint ENDPOINT --openrouter-ceiling-usd CEILING
 tools/release/household update --dry-run
 ```
 
 - **Claude** runs each reader's own plan in the agent runtime. `--claude-program` names Anthropic's Claude program as already installed on the host. It must be one of the published Linux builds that the release accepts, unmodified, so nothing is downloaded. The updater copies it into `agents/claude/<sha256>/` by checksum, with the C library its image needs. That library comes from the local Nix store's glibc, or from the folder in `--claude-glibc`.
-- **OpenRouter** needs no program. Its model, endpoint tag and price ceiling are the route every request names. Readers add their own keys.
+- **OpenRouter** runs readers' keys only through OpenCode (#157), and only on a free endpoint. Its model, endpoint tag and price ceiling are the route every request names. `--opencode-archive` names OpenCode's release archive, downloaded once by the owner. The `ai` command refuses any file whose SHA-256 differs from the release this source pins. The updater copies it into `agents/opencode/<sha256>/` by checksum, with the same C library as Claude's. The server builds and qualifies OpenCode's image from that copy. Without the archive, OpenRouter isn't listed. Readers add their own keys.
 - **Codex** runs the server operator's own ChatGPT plan (#170). `--codex-archive` names OpenAI's release archive, downloaded once by the owner. The `ai` command refuses any file whose SHA-256 differs from the release this source pins. The updater copies it into `agents/codex/<sha256>/` by checksum, and the server builds Codex's image from that copy.
 
 `update --dry-run` shows the providers that would be listed, and each program or archive it would copy: version, SHA-256 prefix and size. Nothing is copied. Each promotion then writes `agents/<build>.env` (owner-only), which `start` reads for that build only. A restored older build never sees a provider it doesn't know. When `ai.json` changes and the build doesn't, the next update applies it with one restart.

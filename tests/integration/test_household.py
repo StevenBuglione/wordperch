@@ -716,9 +716,11 @@ esac
             (glibc / name).write_text("synthetic " + name)
         archive = self.root / "vendor/codex.tar.gz"
         archive.write_bytes(b"synthetic codex archive stand-in")
+        opencode = self.root / "vendor/opencode.tar.gz"
+        opencode.write_bytes(b"synthetic opencode archive stand-in")
         ai = self.root / "ai.json"
         ai.write_text(json.dumps({"providers": list(providers), "claude": {"program": str(program), "glibc": str(glibc)},
-                                  "codex": {"archive": str(archive)},
+                                  "codex": {"archive": str(archive)}, "opencode": {"archive": str(opencode)},
                                   "openrouter": {"model": "synthetic/free", "endpoint": "synthetic", "ceilingUsd": "0"}}))
         ai.chmod(0o600)
         return program
@@ -732,13 +734,16 @@ esac
             'object AnthropicBuilds {\n    val linuxX64 = mapOf(\n        "9.9.9" to "%s",\n    )\n}\n' % digest)
         archive = self.root / "vendor/codex.tar.gz"
         self.pin_codex(self.root / "source", self.h["sha"](archive))
+        opencode = self.root / "vendor/opencode.tar.gz"
+        self.pin_opencode(self.root / "source", self.h["sha"](opencode))
         plan = []
         with patch.dict(os.environ, XDG_RUNTIME_DIR=str(self.root)):
             self.h["ai_preview"](self.root / "source", plan.append)
             text = "\n".join(plan)
             self.assertIn("Would copy Claude 9.9.9 (sha256 " + digest[:12], text)
             self.assertIn("Would copy Codex 8.8.8 (sha256 " + self.h["sha"](archive)[:12], text)
-            self.assertIn("Would list openrouter.", text)
+            self.assertIn("Would copy OpenCode 7.7.7 (sha256 " + self.h["sha"](opencode)[:12], text)
+            self.assertIn("before listing openrouter.", text)
             self.assertIn("AI would stay off: no rootless Docker or Podman socket", text)
             (source / "Claude.kt").write_text("object AnthropicBuilds {\n}\n")
             plan.clear()
@@ -749,6 +754,11 @@ esac
             plan.clear()
             self.h["ai_preview"](self.root / "source", plan.append)
             self.assertIn("Would leave codex off: The Codex archive is not OpenAI's Codex 8.8.8 release this build pins",
+                          "\n".join(plan))
+            self.pin_opencode(self.root / "source", "0" * 64)
+            plan.clear()
+            self.h["ai_preview"](self.root / "source", plan.append)
+            self.assertIn("Would leave openrouter off: The OpenCode archive is not the OpenCode 7.7.7 release this build pins",
                           "\n".join(plan))
         self.assertFalse((self.root / "agents").exists())
         (self.root / "ai.json").chmod(0o644)
@@ -765,6 +775,55 @@ esac
         codex.mkdir(parents=True, exist_ok=True)
         (codex / "Codex.kt").write_text('object CodexRelease {\n    const val VERSION = "8.8.8"\n'
                                         '    const val SHA256 = "%s"\n}\n' % digest)
+
+    def pin_opencode(self, source, digest):
+        """A source tree whose OpenCodeRelease pins [digest] as synthetic version 7.7.7."""
+        opencode = source / "shared/intelligence/src/main/kotlin/wordperch/intelligence/opencode"
+        opencode.mkdir(parents=True, exist_ok=True)
+        (opencode / "OpenCode.kt").write_text('object OpenCodeRelease {\n    const val VERSION = "7.7.7"\n'
+                                              '    const val SHA256 = "%s"\n}\n' % digest)
+
+    def test_openrouter_runs_only_through_the_opencode_archive_copied_in_by_checksum(self):
+        self.ai_choice(("openrouter",))
+        opencode = self.root / "vendor/opencode.tar.gz"
+        checks = []
+        def check(build, env, providers):
+            checks.append((providers, sorted(env)))
+            return {"ready": True, "providers": {"openrouter": {"ready": True}}}
+        with patch.dict(self.h["promote"].__globals__, service=lambda _: None, ready=lambda: None,
+                        rehearse=lambda *_: None, check_ai=check), patch("builtins.print"):
+            self.h["promote"](201)
+        agents = (self.root / "agents/201.env").read_text()
+        self.assertIn("export WORDPERCH_AI_PROVIDERS=openrouter\n", agents)
+        copied = Path(re.search(r"WORDPERCH_OPENCODE_ARCHIVE=(\S+)", agents).group(1))
+        self.assertEqual(self.root / "agents/opencode" / self.h["sha"](opencode) / self.h["OPENCODE_ARCHIVE"], copied)
+        self.assertEqual(opencode.read_bytes(), copied.read_bytes())
+        self.assertEqual(0o400, copied.stat().st_mode & 0o777)
+        glibc = Path(re.search(r"WORDPERCH_OPENCODE_GLIBC=(\S+)", agents).group(1))
+        self.assertEqual(sorted(self.h["GLIBC_FILES"]), sorted(p.name for p in glibc.iterdir()))
+        self.assertEqual([(["openrouter"], ["WORDPERCH_OPENCODE_ARCHIVE", "WORDPERCH_OPENCODE_GLIBC",
+                           "WORDPERCH_OPENROUTER_CEILING_USD", "WORDPERCH_OPENROUTER_ENDPOINT", "WORDPERCH_OPENROUTER_MODEL"])],
+                         checks)
+        # Without the archive OpenRouter stays off and says why: there is no other way for readers' keys to run.
+        opencode.unlink()
+        plan = self.h["ai_plan"](self.h["ai_config"]())
+        self.assertIn("OpenRouter runs only through OpenCode", plan["problems"]["openrouter"])
+
+    def test_the_ai_command_takes_only_the_opencode_archive_this_source_pins(self):
+        archive = self.root / "vendor/opencode.tar.gz"
+        archive.parent.mkdir(exist_ok=True)
+        archive.write_bytes(b"synthetic opencode archive stand-in")
+        self.pin_opencode(self.root / "source", "0" * 64)
+        with self.assertRaisesRegex(RuntimeError, "not the OpenCode release archive this source pins"):
+            self.h["write_ai_config"]("openrouter", opencode_archive=str(archive), source=self.root / "source")
+        self.assertFalse((self.root / "ai.json").exists())
+        self.pin_opencode(self.root / "source", self.h["sha"](archive))
+        with patch("builtins.print"):
+            self.h["write_ai_config"]("openrouter", openrouter={"model": "synthetic/free"}, opencode_archive=str(archive),
+                                      source=self.root / "source")
+        saved = json.loads((self.root / "ai.json").read_text())
+        self.assertEqual({"providers": ["openrouter"], "opencode": {"archive": str(archive.resolve())},
+                          "openrouter": {"model": "synthetic/free"}}, saved)
 
     def test_codex_is_copied_in_by_checksum_and_named_to_the_server(self):
         self.ai_choice(("codex",))
@@ -834,9 +893,10 @@ esac
         self.assertIn("export WORDPERCH_AI_PROVIDERS=''\n", agents)
         self.assertNotIn("CLAUDE", agents)
         self.assertNotIn("OPENROUTER", agents)
+        self.assertNotIn("OPENCODE", agents)
         self.assertIn("AI stays off: AI agents need a rootless Docker", "\n".join(map(str, said)))
         self.assertEqual([("201", ["claude", "openrouter"], ["WORDPERCH_CLAUDE_GLIBC", "WORDPERCH_CLAUDE_PROGRAM",
-                          "WORDPERCH_OPENROUTER_CEILING_USD", "WORDPERCH_OPENROUTER_ENDPOINT", "WORDPERCH_OPENROUTER_MODEL"])],
+                          "WORDPERCH_OPENCODE_ARCHIVE", "WORDPERCH_OPENCODE_GLIBC", "WORDPERCH_OPENROUTER_CEILING_USD", "WORDPERCH_OPENROUTER_ENDPOINT", "WORDPERCH_OPENROUTER_MODEL"])],
                          checks[:1])
 
     def test_a_changed_ai_choice_is_checked_then_applied_with_one_restart(self):

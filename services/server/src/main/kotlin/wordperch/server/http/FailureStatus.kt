@@ -109,6 +109,9 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "openrouter_handoff_invalid", "openrouter_sign_in_invalid" -> HttpStatusCode.NotFound
     "intelligence_account_required", "openrouter_signed_out", "openrouter_cancelled", "openrouter_outcome_unknown" -> HttpStatusCode.Conflict
     "openrouter_credit" -> HttpStatusCode.PaymentRequired
+    // Through OpenCode (#157, #207): the reader must first accept free models' terms, or keep Free models only on.
+    "openrouter_free_consent_required", "openrouter_free_only" -> HttpStatusCode.Conflict
+    "openrouter_free_busy" -> HttpStatusCode.TooManyRequests
     "openrouter_sign_in_failed", "openrouter_sign_in_code_format" -> HttpStatusCode.UnprocessableEntity
     "openrouter_unavailable", "openrouter_failed" -> HttpStatusCode.ServiceUnavailable
     // The operator's ChatGPT plan through Codex (#170). Codex's own signed-out state is not a WordPerch session failure.

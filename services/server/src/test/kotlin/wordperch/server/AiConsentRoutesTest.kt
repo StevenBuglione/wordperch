@@ -78,7 +78,8 @@ class AiConsentRoutesTest {
         assertEquals("OpenRouter", terms.text("label"))
         assertEquals(listOf("openrouter.ai"), terms["recipients"]!!.jsonArray.map { it.jsonPrimitive.content })
         assertEquals("https://openrouter.ai/settings/keys", terms.text("keysPage"))
-        assertTrue("passages go to OpenRouter" in terms.text("dataHandling"))
+        // Readers' keys run through OpenCode (#157).
+        assertTrue("passages go through OpenCode to OpenRouter" in terms.text("dataHandling"))
         assertEquals("true", terms.text("metered"))
         assertEquals(20_000L, terms["defaults"]!!.jsonObject.text("perTask").toLong())
         assertEquals(JsonNull, terms["consent"] ?: JsonNull)

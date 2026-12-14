@@ -68,6 +68,11 @@ internal class AgentRuns(private val clock: Clock = Clock.systemUTC(), private v
         }
     }
 
+    /** A run that has ended with [outcome] (`completed`, `stopped`, `failed`), from start to now. */
+    fun ended(program: String, kind: String, started: Instant, outcome: String, reason: String? = null) {
+        finish(add(program, kind, started), outcome, reason)
+    }
+
     /** Records [run] from now until its process ends. */
     fun started(program: String, kind: String, run: ClaudeRun) {
         val entry = add(program, kind)
@@ -82,9 +87,9 @@ internal class AgentRuns(private val clock: Clock = Clock.systemUTC(), private v
         }
     }
 
-    @Synchronized private fun add(program: String, kind: String): Entry {
+    @Synchronized private fun add(program: String, kind: String, started: Instant = clock.instant()): Entry {
         val list = runs.getOrPut(program) { ArrayDeque() }
-        return Entry(kind, clock.instant()).also {
+        return Entry(kind, started).also {
             list.addFirst(it)
             while (list.size > keep) list.removeLast()
         }

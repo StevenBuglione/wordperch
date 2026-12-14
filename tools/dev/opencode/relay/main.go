@@ -24,6 +24,13 @@
 // It then reads OpenRouter's generation record for that id, retrying while the record lags, and
 // logs the record's tokens, cost, provider, finish and `cancelled` as an "event":"record" line.
 // None of this reads or keeps any text of the request or the answer.
+//
+// The server's use (#157): `-key -` reads the key record from standard input, which the server
+// writes and closes, so the key is never in a file, an image or the container's configuration.
+// `-body` is a JSON object whose fields replace the same fields of every completion request:
+// the server's routing (one endpoint, no fallbacks, a $0 price ceiling), the answer's schema and
+// its length. OpenCode's own settings can't change them. With HTTPS_PROXY set, the relay reaches
+// its upstream only through that proxy, the server's egress proxy for this provider.
 package main
 
 import (
@@ -98,8 +105,42 @@ func findBearer(node any) string {
 type relay struct {
 	proxy    *httputil.ReverseProxy
 	model    string
+	pinned   map[string]json.RawMessage
 	records  *records
 	inflight sync.WaitGroup
+}
+
+// readKeyFrom reads the key record from r, at most 64 KiB, as readKey reads it from a file.
+func readKeyFrom(r io.Reader) (string, error) {
+	data, err := io.ReadAll(io.LimitReader(r, 64<<10+1))
+	if err != nil || len(data) > 64<<10 {
+		return "", errors.New("unreadable")
+	}
+	var record any
+	if json.Unmarshal(data, &record) != nil {
+		return "", errors.New("not JSON")
+	}
+	if bearer := findBearer(record); bearer != "" {
+		return bearer, nil
+	}
+	return "", errors.New("no bearer in the key record")
+}
+
+// parsePinned reads -body: a JSON object, or nothing.
+func parsePinned(text string) (map[string]json.RawMessage, error) {
+	if text == "" {
+		return nil, nil
+	}
+	var pinned map[string]json.RawMessage
+	if json.Unmarshal([]byte(text), &pinned) != nil || pinned == nil {
+		return nil, errors.New("-body must be a JSON object")
+	}
+	for _, name := range []string{"model", "models", "messages", "stream"} {
+		if _, ok := pinned[name]; ok {
+			return nil, errors.New("-body may not set " + name)
+		}
+	}
+	return pinned, nil
 }
 
 // usage is what a completion reports about itself. OpenRouter's counts are the upstream's own.
@@ -436,8 +477,22 @@ func (rl *relay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
+		if rl.pinned != nil && completion(r.URL.Path) {
+			// The server's own fields win over whatever the agent sent.
+			var fields map[string]json.RawMessage
+			if json.Unmarshal(body, &fields) != nil || fields == nil {
+				refuse("body")
+				return
+			}
+			for name, value := range rl.pinned {
+				fields[name] = value
+			}
+			body, _ = json.Marshal(fields)
+			entry["pinned"] = true
+		}
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		r.ContentLength = int64(len(body))
+		r.Header.Del("Content-Length")
 	}
 	var watched *generation
 	if r.Method == http.MethodPost && completion(r.URL.Path) {
@@ -464,6 +519,42 @@ func (rl *relay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func public(ip net.IP) bool {
 	return !(ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
 		ip.IsMulticast() || ip.IsUnspecified() || ip.IsInterfaceLocalMulticast())
+}
+
+// proxiedTransport reaches only the upstream host on port 443, and only through proxy, which
+// admits the upstream alone and checks its addresses itself (the server's egress proxy).
+func proxiedTransport(host string, proxy *url.URL) *http.Transport {
+	return &http.Transport{
+		Proxy: func(r *http.Request) (*url.URL, error) {
+			if r.URL.Hostname() != host || (r.URL.Port() != "" && r.URL.Port() != "443") || r.URL.Scheme != "https" {
+				return nil, errors.New("relay reaches only its upstream")
+			}
+			return proxy, nil
+		},
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			if addr != proxy.Host {
+				return nil, errors.New("relay dials only its proxy")
+			}
+			var d net.Dialer
+			return d.DialContext(ctx, "tcp", addr)
+		},
+		ForceAttemptHTTP2:     true,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ResponseHeaderTimeout: 120 * time.Second,
+	}
+}
+
+// proxyFromEnvironment is the HTTPS_PROXY the server's sandbox sets, if any: http://host:port only.
+func proxyFromEnvironment() (*url.URL, error) {
+	value := os.Getenv("HTTPS_PROXY")
+	if value == "" {
+		return nil, nil
+	}
+	proxy, err := url.Parse(value)
+	if err != nil || proxy.Scheme != "http" || proxy.Port() == "" || proxy.User != nil || (proxy.Path != "" && proxy.Path != "/") {
+		return nil, errors.New("HTTPS_PROXY must be http://host:port")
+	}
+	return proxy, nil
 }
 
 // upstreamTransport dials only the upstream host on port 443, and only its public addresses.
@@ -500,23 +591,50 @@ func main() {
 	model := flag.String("model", "", "the one model a request may name")
 	every := flag.Duration("record-every", 15*time.Second, "how often to ask for a lagging generation record")
 	limit := flag.Duration("record-for", 3*time.Minute, "how long to keep asking")
+	pinnedBody := flag.String("body", "", "JSON fields that replace the same fields of every completion request")
 	flag.Parse()
 	if *model == "" {
 		os.Stderr.WriteString("relay: needs a model\n")
 		os.Exit(2)
 	}
-	key, err := readKey(*keyFile)
+	var key string
+	var err error
+	if *keyFile == "-" {
+		key, err = readKeyFrom(os.Stdin)
+	} else {
+		key, err = readKey(*keyFile)
+	}
 	if err != nil {
 		// The error names the path or the record's shape, never its contents.
 		os.Stderr.WriteString("relay: key record: " + err.Error() + "\n")
 		os.Exit(2)
 	}
+	pinned, err := parsePinned(*pinnedBody)
+	if err != nil {
+		os.Stderr.WriteString("relay: " + err.Error() + "\n")
+		os.Exit(2)
+	}
+	proxy, err := proxyFromEnvironment()
+	if err != nil {
+		os.Stderr.WriteString("relay: " + err.Error() + "\n")
+		os.Exit(2)
+	}
+	var transport http.RoundTripper = upstreamTransport(*host)
+	if proxy != nil {
+		transport = proxiedTransport(*host, proxy)
+	}
 	upstream := &url.URL{Scheme: "https", Host: *host}
-	record(map[string]any{"event": "start", "upstream": *host, "model": *model})
-	handler := newRelay(upstream, key, *model, upstreamTransport(*host))
+	listener, err := net.Listen("tcp", *listen)
+	if err != nil {
+		os.Exit(3)
+	}
+	// The server waits for this line before it starts the agent: the relay is listening by then.
+	record(map[string]any{"event": "start", "upstream": *host, "model": *model, "pinned": pinned != nil, "proxied": proxy != nil})
+	handler := newRelay(upstream, key, *model, transport)
+	handler.pinned = pinned
 	handler.records.every, handler.records.limit = *every, *limit
-	server := &http.Server{Addr: *listen, Handler: handler, ReadHeaderTimeout: 15 * time.Second}
-	if err := server.ListenAndServe(); err != nil {
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: 15 * time.Second}
+	if err := server.Serve(listener); err != nil {
 		os.Exit(3)
 	}
 }

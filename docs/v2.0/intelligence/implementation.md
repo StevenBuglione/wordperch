@@ -52,8 +52,20 @@ When at least two authorized revisions pass the [same Explain review](qualificat
 - **No fallback.** A choice whose provider was turned off fails with `intelligence_account_required` ("Connect an AI account"). A signed-out account, low credit or a refused key fails with the provider's own reason, never by quietly using another model or sources alone. A private book refuses every account (`intelligence_book_private`).
 - **Receipts and limits.** The receipt is written at the dispatch boundary, after the reader's limits ([#52](#usage-limits-and-uncertain-charges)). It carries the provider, the cost it reported and its generation, and is settled when the result is published. OpenRouter's own checks of route, privacy and price run before every request ([#17](https://github.com/StevenBuglione/wordperch/issues/17)).
 - **Every feature.** OpenRouter serves Explain, Ask, Word, X-Ray, Recap, Quiz and study sets, each as one structured completion ([#172](provider-plugins.md#openrouter-in-process-provider)). The page's usual checks apply to each answer.
+- **Only through OpenCode, only free models** ([#157](https://github.com/StevenBuglione/wordperch/issues/157)). A reader's OpenRouter key runs every one of those tasks through OpenCode 2.5.1 in the agent runtime, the one standard harness for API keys. The in-process route is the lab's alone: `AccountRoutes` builds the `openrouter` route only around OpenCode, and listing `openrouter` without the agent runtime stops the server at startup. See [OpenRouter through OpenCode](#openrouter-through-opencode).
 
 Background study prompts and chapter summaries stay on this server's models. `AccountRoutingTest` covers a stand-in OpenRouter Explain with its receipt, a signed-out account, a private book and unqualified providers.
+
+### OpenRouter through OpenCode
+
+Each task runs two containers on OpenRouter's internal network, and both are removed afterwards ([#157](https://github.com/StevenBuglione/wordperch/issues/157)):
+
+- **Before anything runs**, the server makes every check the in-process route made: the reader's own key, its credit limit, the account's privacy filter, and exactly one endpoint for the named model. That endpoint's every price must be zero, or the task is refused and no container starts.
+- **The key relay** (`tools/dev/opencode/relay`) gets the key on standard input. The key is never in a file, an image or a container's settings, and OpenCode never holds it (#162). The relay pins the one model and replaces the routing, the answer's schema and its length in every completion with the server's own: one endpoint, no fallbacks, a $0 price ceiling (#160). It reaches OpenRouter only through OpenRouter's egress proxy (#176), and logs each completion's generation and usage.
+- **OpenCode** runs unmodified from the image the server built from the owner's release archive (`WORDPERCH_OPENCODE_ARCHIVE`, checked against the pinned SHA-256 before unpacking) and qualified by its version (#177). It speaks ACP. Every tool, MCP server, skill, plugin and integration is denied, and its helper agents are off. Its only proxy is the relay. The session must offer the one pinned model and no other. A tool call, a permission request or a model switch stops the task.
+- **The receipt** is the one completion the relay forwarded. Its generation, tokens and cost must match OpenRouter's own record before the draft is checked against the passages (#159). Anything else is an unknown outcome, billed only as OpenRouter later reports.
+
+`OpenCodeProviderTest` and its provider contract run every case against a stand-in OpenCode and relay on the stand-in engine. `OpenCodeLiveTest` runs one synthetic Explain on rootless Podman with the real OpenCode 2.5.1, the relay, the egress proxy and the lab's free-only key on `meta/muse-ember-1.1:free`. On December 14 its receipt matched OpenRouter's record at USD 0, and no container was left. The household update copies the archive with `household ai --opencode-archive` ([AI providers](../../../deploy/household/README.md#ai-providers)).
 
 ## Comparing two answers
 

@@ -36,7 +36,8 @@ internal object SpendConsents {
                         val metered: Boolean, val limitsPage: String? = null)
 
     private val known = listOf(
-        Known(OpenRouterProvider.DECLARATION, listOf("openrouter.ai"), OpenRouterProvider.KEYS_PAGE, metered = true),
+        // Readers' OpenRouter keys run through OpenCode (#157), under OpenRouter's id.
+        Known(OpenCodeProvider.DECLARATION, listOf("openrouter.ai"), OpenRouterProvider.KEYS_PAGE, metered = true),
         // OpenAI reports tokens but no cost per request (#170).
         Known(OpenAiKeyProvider.DECLARATION, listOf("api.openai.com"), OpenAiKeyProvider.KEY_PAGE, metered = false,
             limitsPage = "https://platform.openai.com/settings/organization/limits"),

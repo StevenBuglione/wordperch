@@ -39,7 +39,7 @@ internal class EgressPlans(
         private val HOST = Regex("(\\*\\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\\.[a-z][a-z0-9-]*")
 
         /** The providers WordPerch itself runs as agent programs (#88). */
-        val builtIn: List<ProviderDeclaration> get() = listOf(ClaudeProvider.DECLARATION, CodexProvider.DECLARATION)
+        val builtIn: List<ProviderDeclaration> get() = listOf(ClaudeProvider.DECLARATION, CodexProvider.DECLARATION, OpenCodeProvider.DECLARATION)
 
         /** `WORDPERCH_AGENT_OPEN_WEB=on` lets agent tasks reach any public host beside their declared ones. */
         fun openWeb(env: Map<String, String>): Boolean = when (val value = env["WORDPERCH_AGENT_OPEN_WEB"]?.trim().orEmpty()) {

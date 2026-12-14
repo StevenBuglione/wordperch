@@ -52,6 +52,11 @@ internal class ReaderProviders(
      * operator alone, so nobody else can sign in to it or run a task on it.
      */
     private val operator: (String) -> Boolean = { false },
+    /**
+     * Why [reader]'s task can't run now, as a reader failure reason, or null when it can: checked before anything is
+     * recorded or sent, such as OpenRouter's free models' terms through OpenCode (#207, #157).
+     */
+    private val precheck: (reader: String) -> String? = { null },
     private val now: () -> Long = { System.currentTimeMillis() / 1000 },
 ) {
     /** What the provider declared: its tasks and the plain sentences consent screens show. */
@@ -224,6 +229,7 @@ internal class ReaderProviders(
             declaration.tasks.flatMap { it.output }.map(::shared).toSet(), declaration.tasks.any { it.live })
         val requested = Capability(task)
         if (!connection.permits(reader, requested, modalities, declared)) throw ReaderFailure("intelligence_conflict")
+        precheck(reader)?.let { throw ReaderFailure(it) }
         return coroutineScope {
             // Every draft passes core's one grounding check before the caller's own checks (#183).
             var recorded = false

@@ -122,7 +122,7 @@ internal class RouterRoute(
 ) {
     init {
         require(MODEL.matches(model) && !model.startsWith("openrouter/", true) && !model.endsWith("latest", true)) { "model" }
-        require(TAG.matches(endpoint)) { "endpoint" }
+        require(TAG.matches(endpoint) || endpoint == ANY_FREE && model.endsWith(":free")) { "endpoint" }
         require(ceilingUsd.signum() > 0 && ceilingUsd <= BigDecimal.ONE) { "ceiling" }
         require(retention == Retention.ZERO_DATA || model.endsWith(":free")) { "only a free variant may log prompts" }
     }
@@ -139,9 +139,14 @@ internal class RouterRoute(
 
     override fun toString() = "RouterRoute($model, $endpoint)"
 
-    private companion object {
-        val MODEL = Regex("[a-zA-Z0-9][a-zA-Z0-9_.-]*/[a-zA-Z0-9][a-zA-Z0-9_.-]*(:[a-z0-9]+)?")
-        val TAG = Regex("[a-z0-9][a-z0-9_-]*(/[a-z0-9][a-z0-9_-]*){0,2}")
+    companion object {
+        /**
+         * For a reader's own `:free` model (#157, #207), whose endpoints nobody named: the first endpoint, by tag, whose
+         * every price is zero. Each request then names that one endpoint, with no fallbacks.
+         */
+        const val ANY_FREE = "*"
+        private val MODEL = Regex("[a-zA-Z0-9][a-zA-Z0-9_.-]*/[a-zA-Z0-9][a-zA-Z0-9_.-]*(:[a-z0-9]+)?")
+        private val TAG = Regex("[a-z0-9][a-z0-9_-]*(/[a-z0-9][a-z0-9_-]*){0,2}")
     }
 }
 
@@ -179,6 +184,8 @@ internal class OpenRouterProvider(
     private val route: RouterRoute,
     private val base: URI = URI("https://openrouter.ai/api/v1"),
     private val reconciliation: Reconciliation = Reconciliation(),
+    /** Readers' route through OpenCode (#157): an endpoint with any price above zero is refused before sending. */
+    private val freeOnly: Boolean = false,
 ) : IntelligenceProvider, ReaderAccounts {
     override val declaration = DECLARATION
     override val accounts: ReaderAccounts get() = this
@@ -256,8 +263,31 @@ internal class OpenRouterProvider(
         override fun cancel() { used.set(true) }
     }
 
-    /** One tool-free task for one reader, with that reader's key, on the named route. */
-    override suspend fun run(request: TaskRequest): TaskResult {
+    /**
+     * What [prepare] checked before anything is sent: the task's format, the reader's key, the named endpoint and the
+     * price ceiling, and the one completion request [packet] that may be sent for it (#157 sends it through OpenCode).
+     */
+    internal inner class Prepared(val request: TaskRequest, val task: RouterFormat, val key: String, internal val endpoint: Endpoint,
+                                  val ceiling: BigDecimal, val packet: JsonObject) {
+        val model get() = route.model
+        override fun toString() = "Prepared(${task.name})"
+
+        /** The fields every completion for this task must carry, whatever the harness sends: all but the text. */
+        val pinned: JsonObject get() = JsonObject(packet.filterKeys { it !in setOf("model", "stream", "messages") })
+
+        /** The packet's instructions and passages as one prompt, for a harness that writes its own messages. */
+        val prompt: String get() = (packet["messages"] as JsonArray).joinToString("\n\n") { (it as JsonObject).text("content").orEmpty() }
+
+        /**
+         * The task's result from a completion another harness sent (#157): [id], the usage the reply reported and its
+         * text. OpenRouter's own record must match it, exactly as for a completion sent here.
+         */
+        suspend fun settle(id: String, input: Long, output: Long, cost: BigDecimal, content: String): TaskResult =
+            this@OpenRouterProvider.settle(this, Answer(id, content, input, output, cost))
+    }
+
+    /** Every check [run] makes before sending. A failure here means nothing was sent. */
+    internal suspend fun prepare(request: TaskRequest): Prepared {
         // Each task is one structured completion: a single draft, Ask, X-Ray, Word or a study set (#183).
         val task = RouterFormat.of(request)?.takeIf { request.task in TASKS } ?: throw ProviderFailure(ProviderProblem.UNSUPPORTED)
         if (request.model != null && request.model != route.model) throw ProviderFailure(ProviderProblem.UNSUPPORTED, "another model")
@@ -273,6 +303,7 @@ internal class OpenRouterProvider(
         val remaining = limitRemaining(refusing(reader) { keyRecord(key) })
         permitted(key)
         val endpoint = endpoint(key)
+        if (freeOnly && !endpoint.free) throw ProviderFailure(ProviderProblem.UNAVAILABLE, "only free models run for readers, and this endpoint has a price")
         if (endpoint.maxOutput != null && endpoint.maxOutput < task.budget)
             throw ProviderFailure(ProviderProblem.UNSUPPORTED, "the endpoint can't write a ${task.name} this long")
         val packet = packet(task, request, endpoint)
@@ -287,15 +318,25 @@ internal class OpenRouterProvider(
                 throw ProviderFailure(ProviderProblem.QUOTA, "the task's price ceiling is above the reader's bound for one request")
         }
         if (remaining < ceiling) throw ProviderFailure(ProviderProblem.CREDIT, "the key's remaining limit is below the task's price ceiling")
+        return Prepared(request, task, key, endpoint, ceiling, packet)
+    }
 
+    /** One tool-free task for one reader, with that reader's key, on the named route. */
+    override suspend fun run(request: TaskRequest): TaskResult {
+        val prepared = prepare(request)
         // Sent: from here on, anything that can't be confirmed is an unknown outcome, never retried.
-        val answer = complete(reader, key, packet, endpoint, task.budget, request.onReference)
-        val record = generation(key, answer.id)
-        if (!record.matches(answer, endpoint)) throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN,
+        val answer = complete(request.reader, prepared.key, prepared.packet, prepared.endpoint, prepared.task.budget, request.onReference)
+        return settle(prepared, answer)
+    }
+
+    /** The answer, once OpenRouter's own record of it matches, as a grounded draft and its receipt. */
+    private suspend fun settle(prepared: Prepared, answer: Answer): TaskResult {
+        val record = generation(prepared.key, answer.id)
+        if (!record.matches(answer, prepared.endpoint)) throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN,
             "OpenRouter's record of ${answer.id} doesn't match its reply")
-        if (record.cost > ceiling) throw ProviderFailure(ProviderProblem.FAILED, "${answer.id} cost more than the route's ceiling")
+        if (record.cost > prepared.ceiling) throw ProviderFailure(ProviderProblem.FAILED, "${answer.id} cost more than the route's ceiling")
         // Every draft passes core's one grounding check here too: a quote that isn't in the passages fails the task.
-        val draft = task.draft(answer.content)?.let { Grounding.check(request, it) }
+        val draft = prepared.task.draft(answer.content)?.let { Grounding.check(prepared.request, it) }
             ?: throw ProviderFailure(ProviderProblem.FAILED, "${answer.id} didn't follow the schema")
         return TaskResult(draft, record.usage())
     }
@@ -399,8 +440,8 @@ internal class OpenRouterProvider(
     }
 
     /** The named endpoint, from OpenRouter's own listing, with prices that are complete and known. */
-    private class Endpoint(val provider: String, val prompt: BigDecimal, val completion: BigDecimal, val contextLength: Long,
-                           val reasons: Boolean, val maxOutput: Long? = null)
+    internal class Endpoint(val provider: String, val prompt: BigDecimal, val completion: BigDecimal, val contextLength: Long,
+                           val reasons: Boolean, val maxOutput: Long? = null, val free: Boolean = false, val tag: String = "")
 
     private suspend fun endpoint(key: String): Endpoint {
         val reply = read(get("models/${route.model}/endpoints", key))
@@ -414,11 +455,18 @@ internal class OpenRouterProvider(
         val architecture = data["architecture"] as? JsonObject ?: return null
         if (architecture.strings("input_modalities")?.contains("text") != true ||
             architecture.strings("output_modalities")?.contains("text") != true) return null
-        // A base tag can cover regional or service-tier variants. Exactly one listing may match.
         val listed = (data["endpoints"] as? JsonArray)?.map { it as? JsonObject ?: return null } ?: return null
+        if (route.endpoint == RouterRoute.ANY_FREE)
+            return listed.mapNotNull { item -> item.text("tag")?.let { tag -> listing(item, tag) } }.filter { it.free }.minByOrNull { it.tag }
+        // A base tag can cover regional or service-tier variants. Exactly one listing may match.
         val item = listed.filter { val tag = it.text("tag"); tag == route.endpoint || tag?.startsWith("${route.endpoint}/") == true }
             .singleOrNull() ?: return null
-        if (item.text("tag") != route.endpoint || item["status"]?.let(::decimal)?.signum() != 0) return null
+        return listing(item, route.endpoint)
+    }
+
+    /** One endpoint of the listing, [tag] exactly, when it is up and its prices are complete and known. */
+    private fun listing(item: JsonObject, tag: String): Endpoint? {
+        if (item.text("tag") != tag || item["status"]?.let(::decimal)?.signum() != 0) return null
         if (item.text("service_tier") != null) return null
         val parameters = item.strings("supported_parameters") ?: return null
         if (!parameters.containsAll(REQUIRED_PARAMETERS)) return null
@@ -442,7 +490,7 @@ internal class OpenRouterProvider(
         // A route that may log prompts must cost nothing at all.
         if (route.retention == Retention.FREE_SAMPLE && prices.values.any { it.signum() != 0 }) return null
         val provider = item.text("provider_name")?.takeIf { it.isNotBlank() } ?: return null
-        return Endpoint(provider, prompt, completion, context, "reasoning" in parameters, maxOutput)
+        return Endpoint(provider, prompt, completion, context, "reasoning" in parameters, maxOutput, free = prices.values.all { it.signum() == 0 }, tag = tag)
     }
 
     private fun packet(task: RouterFormat, request: TaskRequest, endpoint: Endpoint) = buildJsonObject {
@@ -474,7 +522,7 @@ internal class OpenRouterProvider(
             }
         }
         putJsonObject("provider") {
-            putJsonArray("only") { add(route.endpoint) }
+            putJsonArray("only") { add(endpoint.tag) }
             put("allow_fallbacks", false)
             put("require_parameters", true)
             when (route.retention) {
@@ -491,7 +539,7 @@ internal class OpenRouterProvider(
         }
     }
 
-    private class Answer(val id: String, val content: String, val input: Long, val output: Long, val cost: BigDecimal)
+    internal class Answer(val id: String, val content: String, val input: Long, val output: Long, val cost: BigDecimal)
 
     /** The streamed answer, as OpenRouter's server-sent events report it. */
     private class Events {
