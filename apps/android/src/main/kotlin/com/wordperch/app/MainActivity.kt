@@ -48,6 +48,19 @@ class MainActivity : ComponentActivity() {
         wait.await()
     }
 
+    private var hearing: CompletableDeferred<Boolean>? = null
+    private val microphonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        hearing?.complete(ok)
+        hearing = null
+    }
+    private val askMicrophone: suspend () -> Boolean = {
+        val wait = CompletableDeferred<Boolean>()
+        hearing?.complete(false)
+        hearing = wait
+        if (runCatching { microphonePermission.launch(android.Manifest.permission.RECORD_AUDIO) }.isFailure) wait.complete(false)
+        wait.await()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val transparent = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -55,6 +68,7 @@ class MainActivity : ComponentActivity() {
         val model = (application as WordPerchApplication).model
         (model.platform as? AndroidPlatform)?.speech = speech
         (model.platform as? AndroidPlatform)?.askAlerts = askAlerts
+        (model.platform as? AndroidPlatform)?.askMicrophone = askMicrophone
         (model.platform as? AndroidPlatform)?.window = this
         // System Back and the remote's Back key move back through the app before leaving it. The predictive back
         // gesture (Android 14 and later) drives the app's own back swipe (#102): the screen follows the gesture
@@ -101,8 +115,10 @@ class MainActivity : ComponentActivity() {
         val platform = (application as WordPerchApplication).model.platform as? AndroidPlatform
         if (platform?.speech === speech) platform.speech = null
         if (platform?.askAlerts === askAlerts) platform.askAlerts = null
+        if (platform?.askMicrophone === askMicrophone) platform.askMicrophone = null
         if (platform?.window === this) platform.window = null
         allowed?.complete(false)
+        hearing?.complete(false)
         heard?.complete(null)
         super.onDestroy()
     }

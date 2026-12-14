@@ -158,6 +158,7 @@ class ServerVoiceTest {
         settle()
         assertEquals("end", r.server.sent.last())
         assertTrue(r.server.done.isCompleted)
+        assertTrue(r.audio.released)
     }
 
     @Test fun aRefusedMicrophoneOrServerAndADropEachShowAndPlayNothing() = runTest {

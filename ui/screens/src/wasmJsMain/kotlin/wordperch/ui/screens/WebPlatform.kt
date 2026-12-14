@@ -112,6 +112,7 @@ class WebPlatform : Platform {
     }
 
     override val speaker: Speaker? by lazy { if (hasSynthesis()) WebSpeaker() else null }
+    override fun voiceAudio() = WebVoiceAudio()
 
     // Alerts through the browser's own notifications, while the WordPerch tab is open.
     override val canAlert: Boolean get() = hasAlerts()

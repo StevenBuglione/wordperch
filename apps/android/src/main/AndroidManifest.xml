@@ -10,6 +10,9 @@
     <!-- One app for touch screens and TVs: neither a touchscreen nor Leanback is required. -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <!-- Talk through the reader's own server (#170): asked for the first time the reader taps Speak, never on a TV. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- Lets the app see whether the system can hear a spoken search before it shows a microphone. -->
     <queries>
         <intent>

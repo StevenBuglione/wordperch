@@ -24,6 +24,8 @@ targets:
           UIColorName: ""
         CADisableMinimumFrameDurationOnPhone: true
         UIRequiresFullScreen: false
+        # Talk through the reader's own server (#170): heard only after the reader taps Speak, never kept.
+        NSMicrophoneUsageDescription: "WordPerch listens only after you tap Speak, to pass your question about the passage to your server. Nothing is recorded."
         # iPhone turns sideways but never upside down; the reader can hold it upright (its Orientation setting).
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

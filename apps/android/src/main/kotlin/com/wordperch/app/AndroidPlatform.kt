@@ -203,6 +203,11 @@ class AndroidPlatform(private val context: Context) : Platform {
     /** Set by the activity while it shows: asks for the alert permission and returns whether it was given. */
     var askAlerts: (suspend () -> Boolean)? = null
 
+    /** Set by the activity while it shows: asks for the microphone, for Talk through the server (#170). */
+    var askMicrophone: (suspend () -> Boolean)? = null
+
+    override fun voiceAudio() = if (device == Device.TV) null else AndroidVoiceAudio(context) { askMicrophone }
+
     override val canAlert: Boolean get() = device != Device.TV
 
     override suspend fun allowAlerts(): Boolean {

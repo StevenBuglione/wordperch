@@ -554,11 +554,12 @@ private val shots = listOf(
     Shot("talk-keys", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
     Shot("talk-end", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
     Shot("talk-leave", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
+    Shot("talk-listening", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
 )
 
 /** Scenes that only a touch screen or only a keyboard exercises. */
 private fun skipped(device: Device, frame: String, key: String) = when (key) {
-    "talk-text", "talk-denied" -> device == Device.TV
+    "talk-text", "talk-denied", "talk-listening" -> device == Device.TV
     // A TV browses shelves but makes and changes them nowhere: no editor, arranging or Add to collection (#135).
     "shelf-smart-edit", "shelf-new-collection", "shelf-arrange", "shelves-arrange", "book-menu-collections" -> device == Device.TV
     // A TV shows Your reading without changing it, so there are no dates to correct (#140).
@@ -737,6 +738,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
         "talk-answering", "talk-still", "talk-leave" -> wordperch.ui.screens.voice.VoiceScript(holdAudio = true)
         "talk-dropped" -> wordperch.ui.screens.voice.VoiceScript(dropDuringAnswer = true)
         "talk-denied" -> wordperch.ui.screens.voice.VoiceScript(denyMicrophone = true)
+        "talk-listening" -> wordperch.ui.screens.voice.VoiceScript(silent = true)
         else -> null
     }?.let { if (device == Device.TV) it.copy(audioDestination = "TV speakers",
         connectMillis = it.connectMillis / 4, stepMillis = it.stepMillis / 4, audioMillis = it.audioMillis / 4) else it }
@@ -2788,6 +2790,15 @@ private fun androidx.compose.ui.test.ComposeUiTest.talkScene(key: String, name: 
             // Reduce Motion holds the activity dots still. The test clock suspends infinite animations, so
             // the scene checks the preference reaches the panel; the capture shows the still dots.
             check(model.reduceMotion == (key == "talk-still")) { "$name: Reduce Motion is ${model.reduceMotion}" }
+        }
+        "talk-listening" -> {
+            // While the microphone is live the panel says so in words, beside the system's own indicator (#170).
+            press("Speak")
+            settle(300)
+            check(voice.hearing) { "$name should be listening: ${voice.log}" }
+            node("Microphone on").assertIsDisplayed()
+            node("Listening.").assertIsDisplayed()
+            if (keys) focused("Stop listening")
         }
         "talk-dropped" -> {
             press("Speak")

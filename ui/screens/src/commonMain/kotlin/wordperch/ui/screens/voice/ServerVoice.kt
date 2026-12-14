@@ -145,6 +145,7 @@ class ServerVoice(
             closed = true
             stopHearing()
             stopAudio()
+            audio.release()
             // Wakes the session so it says end and lets go.
             commands.trySend { }
         }
