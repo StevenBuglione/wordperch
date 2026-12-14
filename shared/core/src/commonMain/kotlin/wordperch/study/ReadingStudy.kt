@@ -1,6 +1,6 @@
 package wordperch.study
 
-import wordperch.study.providers.supports
+import wordperch.study.providers.supportsServer
 import kotlinx.serialization.Serializable
 
 /** Only these actions cross the reader/display boundary. Text answers stay on the device. */
@@ -101,7 +101,7 @@ data class PreparedStudy(
             original.operationId != compareTo || request.compareTo != compareTo ||
             task !in setOf("explain", "recap") || original.task != task || page.mode != task ||
             page.preparing || page.blocks.none { it.ai } || page.sources.isEmpty() || !page.valid() ||
-            selected.id != request.choice || !selected.supports(task) || selected.id == (original.answerModel()?.id ?: return false) ||
+            selected.id != request.choice || !selected.supportsServer(task) || selected.id == (original.answerModel()?.id ?: return false) ||
             answerModel() != TrialChoice(selected.id, selected.label) || throughChapter != page.upTo ||
             !matchesRoute(request)) return false
         return if (destination == "source") cachedModel != null else preview?.sources == page.sources

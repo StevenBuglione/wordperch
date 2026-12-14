@@ -13,6 +13,9 @@ import wordperch.plugin.api.library.ReaderLink
 import wordperch.plugin.api.library.ReadingListItem
 import wordperch.plugin.api.library.SeriesFilter
 import wordperch.plugin.api.library.SeriesMetadata
+import wordperch.plugin.api.AccountStatus
+import wordperch.plugin.api.TaskRequest
+import wordperch.plugin.api.TaskResult
 
 import wordperch.study.*
 import wordperch.server.intelligence.RuntimeBroker
@@ -2192,9 +2195,12 @@ internal class Library(
                                     requested: String? = null) = withContext(Dispatchers.IO) {
         store.dataSource.connection.use { db ->
             if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
-            Intelligence.resolve(db, grant.id, book, task, provider, requested)
+            Intelligence.resolve(db, grant.id, book, task, provider, requested, accounts)
         }
     }
+
+    /** The reader-account providers a reader may choose for a task (#191). Set by [LibrarySetup]. */
+    @Volatile internal var accounts: AccountRoutes = AccountRoutes.NONE
 
     private fun requireChoice(db: Connection, grant: Grant, book: String, choice: LocalChoice?) {
         if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
@@ -2211,7 +2217,7 @@ internal class Library(
         evidence: (Connection) -> Unit, operationId: String? = null,
         ticket: StudyOperations.Ticket? = null,
         publication: Publication<T>? = null,
-        generate: suspend (LocalReadingProvider, suspend () -> Unit) -> T,
+        generate: suspend (run: suspend (TaskRequest) -> TaskResult) -> T,
     ): T {
         check(ticket == null || publication == null)
         if (choice.capability.task.id != task) throw ReaderFailure("provider_grant_required")
@@ -2220,21 +2226,50 @@ internal class Library(
         var state = "failed"
         var started = false
         var committed = false
-        try {
-            val result = generate(choice.provider) {
-                withBook(grant, book) { _, _, _, account ->
-                    if (publication != null && !account.canDownload) throw ReaderFailure("download_denied")
+        // The receipt is written at the dispatch boundary, after the last checks: limits stop a task here (#52).
+        val account = choice.account
+        val authorize: suspend () -> Unit = {
+            withBook(grant, book) { _, _, _, access ->
+                if (publication != null && !access.canDownload) throw ReaderFailure("download_denied")
+            }
+            withContext(Dispatchers.IO) {
+                store.transaction { db ->
+                    requireChoice(db, grant, book, choice)
+                    evidence(db)
+                    val now = clock.instant().epochSecond
+                    if (account == null) Intelligence.record(db, grant.id, book, task, choice.model, now, operation)
+                    else Intelligence.record(db, grant.id, book, task, choice.model, now, operation,
+                        destination = account.id, provider = account.id, charge = account.charge)
                 }
-                withContext(Dispatchers.IO) {
+                started = true
+                ticket?.dispatched = true
+            }
+        }
+        val run: suspend (TaskRequest) -> TaskResult = if (account == null) {
+            { request -> choice.provider!!.ollama.run(request, authorize) }
+        } else {
+            // The reader's own account (#191): its provider checks route, privacy and price before sending (#17), and
+            // reports what it charged. This receipt stays open until the result is published, as for this server's models.
+            val receipt = object : TaskReceipt {
+                override suspend fun sending() = authorize()
+                override suspend fun settle(outcome: TaskReceipt.Outcome) = withContext(NonCancellable + Dispatchers.IO) {
                     store.transaction { db ->
-                        requireChoice(db, grant, book, choice)
-                        evidence(db)
-                        Intelligence.record(db, grant.id, book, task, choice.provider.model, clock.instant().epochSecond, operation)
+                        val now = clock.instant().epochSecond
+                        when (outcome) {
+                            is TaskReceipt.Outcome.Finished -> Intelligence.reportOpen(db, grant.id, operation, outcome.usage.reported())
+                            is TaskReceipt.Outcome.Rejected -> Intelligence.report(db, grant.id, operation, "failed", now, outcome.usage.reported())
+                            TaskReceipt.Outcome.REFUSED -> Intelligence.refuse(db, grant.id, operation, now)
+                            TaskReceipt.Outcome.UNSENT -> Intelligence.withdraw(db, grant.id, operation)
+                            TaskReceipt.Outcome.UNKNOWN -> Intelligence.settle(db, grant.id, operation, "unknown", now)
+                        }
                     }
-                    started = true
-                    ticket?.dispatched = true
+                    Unit
                 }
             }
+            { request -> account.connections.run(grant.id, ContractTasks.oneDraft(request), receipt) }
+        }
+        try {
+            val result = generate(run)
             if (publication != null) {
                 withEdition(grant, publication.edition) { db, _ ->
                     requireChoice(db, grant, book, choice)
@@ -2282,10 +2317,10 @@ internal class Library(
                        operation: String? = null, subject: String? = null):
         (suspend (AskBrief) -> AskDraft?)? = choice?.let {
         { brief ->
-            runLocal(grant, book, task, it, { db -> checkScope(db, grant, book, scope, note) }, operation) { p, authorize ->
+            runLocal(grant, book, task, it, { db -> checkScope(db, grant, book, scope, note) }, operation) { run ->
                 val excerpts = if (note == null) brief.excerpts else brief.excerpts.take(1)
                 ContractTasks.answer(grant.id, AskBrief(brief.question, brief.previous, excerpts), subject,
-                    "local_provider_unavailable") { request -> p.ollama.run(request, authorize) }
+                    "local_provider_unavailable", run)
             }
         }
     }
@@ -2601,7 +2636,7 @@ internal class Library(
             if (!comparisons || input.mode !in setOf("explain", "recap") || !uuidFormat.matches(anchor) ||
                 input.choice?.startsWith("local:") != true || anchor == input.operationId) staleStudy()
             val first = studyOperations.lookup(grant.id, grant.studySession(), anchor, id) ?: staleStudy()
-            if (!first.comparisonAllowed || first.choice == null || first.choice.provider.choiceId == input.choice ||
+            if (!first.comparisonAllowed || first.choice == null || first.choice.id == input.choice ||
                 first.request.copy(choice = input.choice, operationId = input.operationId, compareTo = anchor) != input)
                 staleStudy()
             first
@@ -2670,10 +2705,10 @@ internal class Library(
         val allowComparison = if (original != null) {
             withContext(Dispatchers.IO) { store.dataSource.connection.use(::checkOriginal) }
             false
-        } else comparisons && !quiz && choice != null && withContext(Dispatchers.IO) {
+        } else comparisons && !quiz && choice?.provider != null && withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db ->
                 !Intelligence.privacy(db, grant.id, id).private && provider.any {
-                    it.choiceId != choice.provider.choiceId && canUseProvider(db, grant.id, it.profile)
+                    it.choiceId != choice.id && canUseProvider(db, grant.id, it.profile)
                 }
             }
         }
@@ -2689,7 +2724,7 @@ internal class Library(
                 staleStudy()
         }
         val key = studyOperations.seal(
-            "study-v1", grant.id, id, edition, choice?.provider?.profile.orEmpty(), choice?.generation.orEmpty(),
+            "study-v1", grant.id, id, edition, choice?.profile.orEmpty(), choice?.generation.orEmpty(),
             choice?.preferences.toString(), choice?.book.toString(), reading.upTo.toString(),
             Json.encodeToString(input.copy(operationId = null, compareTo = null)), Json.encodeToString(sources),
             if (quiz) Json.encodeToString(history.record.weak) else "",
@@ -2700,9 +2735,9 @@ internal class Library(
             var shown = 0
             val draft = cached ?: try {
                 choice?.let {
-                    runLocal(grant, id, input.mode, it, { db -> validate(db, ticket) }, input.operationId, ticket) { local, authorize ->
+                    runLocal(grant, id, input.mode, it, { db -> validate(db, ticket) }, input.operationId, ticket) { run ->
                         ContractTasks.study(grant.id, input, sources, history.record.weak, "local_provider_unavailable",
-                            { request -> local.ollama.run(request, authorize) }) { partial ->
+                            run) { partial ->
                             val frame = buildStudyPage(input, reading.upTo, sources, partial, history.summary(), history.record.complete)
                             val count = frame.blocks.count { it.ai }
                             if (count > shown) {
@@ -2721,7 +2756,9 @@ internal class Library(
                     }
                 }
             } catch (failure: ReaderFailure) {
-                if (ticket != null && failure.reason !in setOf("local_provider_busy", "local_provider_unavailable")) throw failure
+                // A reader's own account never falls back to sources alone: they see why it didn't run (#191).
+                if (choice?.account != null ||
+                    ticket != null && failure.reason !in setOf("local_provider_busy", "local_provider_unavailable")) throw failure
                 null
             }
             val ready = if (draft == null) preview else buildStudyPage(input, reading.upTo, sources, draft, history.summary(), history.record.complete)
@@ -2832,9 +2869,9 @@ internal class Library(
             return person
         }
         val last = scope.passages.last()
-        val offer = XrayOffer(choice.provider.model, studyOperations.seal(
+        val offer = XrayOffer(choice.model, studyOperations.seal(
             "xray", grant.studySession(), id, clean, scope.edition.orEmpty(), last.href, last.end.toString(),
-            choice.provider.profile, choice.generation, choice.preferences.toString(), choice.book.toString(),
+            choice.profile, choice.generation, choice.preferences.toString(), choice.book.toString(),
         ))
         if (request == null) return person.copy(offer = offer)
         if (request.offer != offer) staleStudy()
@@ -2875,8 +2912,8 @@ internal class Library(
                     if (l == null || !input.define) key
                     else java.util.UUID.nameUUIDFromBytes("translate:$key".encodeToByteArray()).toString()
                 }
-                runLocal(grant, id, "word", model, { db -> checkScope(db, grant, id, scope) }, operation) { p, authorize ->
-                    ContractTasks.word(grant.id, w, s, l, "local_provider_unavailable") { request -> p.ollama.run(request, authorize) }
+                runLocal(grant, id, "word", model, { db -> checkScope(db, grant, id, scope) }, operation) { run ->
+                    ContractTasks.word(grant.id, w, s, l, "local_provider_unavailable", run)
                 }
             } })
         if (choice != null) withBook(grant, id) { _, _, _, _ -> Unit }
@@ -2926,13 +2963,27 @@ internal class Library(
         }
         // Discovery never sends text or starts a generation. Recheck the session after a slow probe.
         val available = coroutineScope { allowed.map { async { it to it.status().ready } }.awaitAll().toMap() }
+        // A reader's own accounts (#191): whether each is connected. Asking never sends book text.
+        val routes = accounts.routes
+        val connected = coroutineScope {
+            routes.map { route ->
+                async {
+                    when (runCatching { route.connections.status(who.id) }.getOrNull()) {
+                        AccountStatus.CONNECTED -> "connected"
+                        null -> "offline"
+                        else -> "needs_sign_in"
+                    }
+                }
+            }.awaitAll()
+        }
         return account(token, display, write = change != null) { db, g ->
             if (g.id != who.id) throw ReaderFailure("sign_in_required")
             val models = permitted(db).map { provider ->
                 ModelOption(provider.choiceId, provider.model, "Ollama", "local", readingTasks,
                     status = if (available[provider] == true) "ready" else "offline")
             }
-            if (change != null) Intelligence.update(db, g.id, change, models)
+            val choices = models + routes.zip(connected) { route, state -> route.option(state) }
+            if (change != null) Intelligence.update(db, g.id, change, choices)
             val prefs = Intelligence.preferences(db, g.id)
             val policy = book?.let { Intelligence.privacy(db, g.id, it) }
             val state = when {
@@ -2942,7 +2993,7 @@ internal class Library(
                 else -> "ready"
             }
             IntelligenceState(prefs.revision, if (display) prefs.settings.copy(favorites = emptyList()) else prefs.settings,
-                models, if (display) emptyList() else Intelligence.usage(db, g.id, clock.instant().epochSecond), state,
+                choices, if (display) emptyList() else Intelligence.usage(db, g.id, clock.instant().epochSecond), state,
                 policy?.private == true, policy?.revision ?: 0,
                 automaticModelId = Intelligence.ranked(prefs.settings, permitted(db)).firstOrNull()?.choiceId,
                 usage = if (display) null else Intelligence.summary(db, g.id, clock.instant().epochSecond))
@@ -3379,8 +3430,8 @@ internal class Library(
             if (work != null && !completeStudyJob(db, work, result, null, studyJobTime()))
                 throw ReaderFailure("study_job_fenced")
         }
-        return runLocal(grant, book, "study_prompt", choice, ::validate, work?.id, publication = publication) { local, authorize ->
-            local.authorizedPrompt(href, source, authorize)
+        return runLocal(grant, book, "study_prompt", choice, ::validate, work?.id, publication = publication) { run ->
+            ContractTasks.studyPrompt(href, source, "local_provider_unavailable", run)
         }
     }
 
@@ -3676,8 +3727,8 @@ internal class Library(
                 // receives a new fence. Keep the worker's actual fence out of the activity response.
                 val operation = UUID.nameUUIDFromBytes("chapter:${claim.fence}:$completed".encodeToByteArray()).toString()
                 runLocal(grant, job.seriesId, "chapter_summary", choice, ::validateChapter, operation,
-                    publication = publication) { local, authorize ->
-                    local.authorizedSummary(href, slice, job.language, authorize)
+                    publication = publication) { run ->
+                    ContractTasks.chapterSummary(href, slice, job.language, "local_provider_unavailable", run)
                 }
                 completed++
             }

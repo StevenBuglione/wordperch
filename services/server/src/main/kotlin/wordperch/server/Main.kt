@@ -239,12 +239,17 @@ private fun run(args: Array<String>) {
     val oidc = wordperch.server.auth.OidcSettings.fromEnvironment(
         env, externalOrigin.ifEmpty { "http://localhost:$localPort" }, config.base, env["WORDPERCH_ALLOW_PRIVATE_HTTP"] == "true",
     )?.let { wordperch.server.auth.OpenIdConnect(it) }
+    // A reader's own AI accounts (#191): off unless the operator lists them, and only providers that qualified. Each
+    // runs only the tasks the reader chose it for, with its sign-in in Settings (#101) and its keys in the vault.
+    val accounts = wordperch.server.providers.AccountRoutes.fromEnvironment(env,
+        wordperch.server.vault.CredentialVault(store, { setup.active?.vaultKey }))
+    setup.accounts = accounts
     // Agent images are checked once a day and updated only while idle, or only on request (#154).
     val agentImages = wordperch.server.providers.AgentImages.system(env, state)
     try {
         embeddedServer(Netty, host = env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1", port = port) {
             wordperch(store, config, setup, localProvider, registry, plugins, push,
-                demo = previewRoutes(env), oidc = oidc, agentImages = agentImages)
+                demo = previewRoutes(env), oidc = oidc, agentImages = agentImages, aiSignIns = accounts.signIns)
         }.start(wait = true)
     } finally {
         setup.active?.close()

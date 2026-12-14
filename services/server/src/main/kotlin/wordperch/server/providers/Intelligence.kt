@@ -7,8 +7,20 @@ import kotlinx.serialization.json.Json
 import wordperch.server.library.ReaderFailure
 import wordperch.study.*
 
-internal data class LocalChoice(val provider: LocalReadingProvider, val generation: String, val preferences: Long,
-                                val book: Long, val capability: Capability)
+/**
+ * Where one task runs: a model on this server ([provider]), or the reader's own account ([account], #191), never
+ * both. [generation] is the server model's grant revision; an account route has none, since its grant is the
+ * reader's own connection.
+ */
+internal data class LocalChoice(val provider: LocalReadingProvider?, val generation: String, val preferences: Long,
+                                val book: Long, val capability: Capability, val account: AccountRoute? = null) {
+    init { require((provider == null) != (account == null)) }
+    /** The model shown on the receipt and the result. */
+    val model get() = provider?.model ?: account!!.model
+    /** What a sealed operation is bound to: the server model's profile, or the account's choice. */
+    val profile get() = provider?.profile ?: account!!.choiceId
+    val id get() = provider?.choiceId ?: account!!.choiceId
+}
 
 internal object Intelligence {
     fun generation(db: Connection, reader: String, profile: String): String? =
@@ -45,11 +57,19 @@ internal object Intelligence {
 
     /** Old requests and automatic selection can only use a granted, pinned local model. */
     fun resolve(db: Connection, reader: String, book: String, task: String, candidates: List<LocalReadingProvider>,
-                requested: String? = null): LocalChoice? {
+                requested: String? = null, accounts: AccountRoutes = AccountRoutes.NONE): LocalChoice? {
         val pref = preferences(db, reader)
         val id = requested ?: pref.settings.selection(task)
         if (id == "source") return null
         val capability = Capability(IntelligenceTask.from(task) ?: throw ReaderFailure("invalid_question"))
+        // The reader's own account runs only where they chose it, and never falls back to another route.
+        if (id.startsWith(AccountRoute.PREFIX)) {
+            val route = accounts.choice(id) ?: throw ReaderFailure("intelligence_account_required")
+            if (task !in route.connections.tasks) throw ReaderFailure("provider_grant_required")
+            val policy = privacy(db, reader, book)
+            if (policy.private) throw ReaderFailure("intelligence_book_private")
+            return LocalChoice(null, ACCOUNT, pref.revision, policy.revision, capability, route)
+        }
         for (provider in ranked(pref.settings, candidates)) {
             if (id != "auto" && id != provider.choiceId) continue
             val rev = generation(db, reader, provider.profile) ?: continue
@@ -61,7 +81,13 @@ internal object Intelligence {
     }
 
     fun check(db: Connection, reader: String, book: String, choice: LocalChoice) {
-        val revision = generation(db, reader, choice.provider.profile)
+        if (choice.account != null) {
+            val policy = privacy(db, reader, book)
+            if (preferences(db, reader).revision != choice.preferences || policy.revision != choice.book || policy.private)
+                throw ReaderFailure("provider_grant_required")
+            return
+        }
+        val revision = generation(db, reader, choice.provider!!.profile)
         if (revision != choice.generation || !permitted(choice.capability, revision) ||
             preferences(db, reader).revision != choice.preferences || privacy(db, reader, book).revision != choice.book)
             throw ReaderFailure("provider_grant_required")
@@ -134,7 +160,17 @@ internal object Intelligence {
      * `unknown`. A late report also settles a request that had expired as unknown, unless the reader already
      * marked it not charged. Returns false when there is no such open or unknown receipt.
      */
-    fun report(db: Connection, reader: String, id: String, state: String, now: Long, usage: ReportedUsage): Boolean {
+    fun report(db: Connection, reader: String, id: String, state: String, now: Long, usage: ReportedUsage): Boolean =
+        reported(db, reader, id, state, now, usage)
+
+    /**
+     * Records what the provider reported while the request is still open, so the caller can publish the result and
+     * settle the receipt itself, as a study route does (#191). The state stays `started`.
+     */
+    fun reportOpen(db: Connection, reader: String, id: String, usage: ReportedUsage): Boolean =
+        reported(db, reader, id, null, null, usage)
+
+    private fun reported(db: Connection, reader: String, id: String, state: String?, now: Long?, usage: ReportedUsage): Boolean {
         val charge = db.prepareStatement("SELECT charge,model FROM ai_operation WHERE principal_id=? AND id=?").use {
             it.setString(1, reader); it.setString(2, id)
             it.executeQuery().use { r -> if (r.next()) r.getString(1) to r.getString(2) else null }
@@ -146,11 +182,11 @@ internal object Intelligence {
             else -> "confirmed"
         }
         return db.prepareStatement("""
-            UPDATE ai_operation SET state=?,finished_at=?,charge=?,input_units=?,output_units=?,cost=?,currency=?,reference=?,
-                reported_model=?
+            UPDATE ai_operation SET state=COALESCE(?,state),finished_at=COALESCE(?,finished_at),charge=?,input_units=?,
+                output_units=?,cost=?,currency=?,reference=?,reported_model=?
             WHERE principal_id=? AND id=? AND resolution IS NULL AND (finished_at IS NULL OR state='unknown')
         """).use {
-            it.setString(1, state); it.setLong(2, now); it.setString(3, settled)
+            it.setString(1, state); it.setObject(2, now); it.setString(3, settled)
             it.setObject(4, usage.inputUnits); it.setObject(5, usage.outputUnits)
             it.setObject(6, if (settled == "unknown") null else usage.cost)
             it.setString(7, if (settled == "unknown") null else usage.currency)
@@ -301,6 +337,9 @@ internal object Intelligence {
     const val DAY = 86_400L
     const val MONTH = 30L * DAY
     private const val RETENTION = MONTH
+    /** The [LocalChoice.generation] of an account route. */
+    const val ACCOUNT = "account"
+
     private val charges = setOf("none", "allowance", "estimate", "confirmed", "unknown")
 }
 

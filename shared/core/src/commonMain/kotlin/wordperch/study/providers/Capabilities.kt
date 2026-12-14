@@ -88,9 +88,15 @@ enum class InferencePath(
     fun matches(destination: String, billing: String) = this.destination == destination && payer == billing
 }
 
+/**
+ * Whether a reader may choose this option for [task]: a model on this server, or their own connected account
+ * (#191). Each keeps its own disclosure: an account option names its provider and payer.
+ */
+fun ModelOption.supports(task: String): Boolean = supportsServer(task) || supportsAccount(task)
+
 /** Old clients receive the same local option JSON. A new or malformed route cannot
  * inherit the free server disclosure by claiming to support a familiar task. */
-fun ModelOption.supports(task: String): Boolean {
+fun ModelOption.supportsServer(task: String): Boolean {
     if (task !in readingTasks || task !in tasks || status != "ready" || service != "Ollama" ||
         !id.startsWith("local:") || id.length <= 6 || !InferencePath.SERVER.matches(destination, billing)) return false
     val request = Capability(IntelligenceTask.from(task) ?: return false)
@@ -98,4 +104,21 @@ fun ModelOption.supports(task: String): Boolean {
         tasks.mapNotNull { id -> IntelligenceTask.from(id)?.let { Capability(it) } }.toSet())
 }
 
-fun ModelOption.supportsDefault() = readingTasks.all { supports(it) }
+/** The default and Automatic stay on this server's models: an account runs only where the reader chose it. */
+fun ModelOption.supportsDefault() = readingTasks.all { supportsServer(it) }
+
+/** The household paths a reader's own server-held account may take (#191). Each is the reader's own, never shared. */
+private val accountPaths = listOf(InferencePath.ROUTER_KEY to Permission.READER_KEY)
+
+/**
+ * A reader's own provider account, offered as `account:<provider>` (#191). It may serve a feature it declares, only
+ * on a household path for the reader's own account, and never as the default: "auto" stays on this server's models.
+ */
+fun ModelOption.supportsAccount(task: String): Boolean {
+    if (task !in readingTasks || task !in tasks || status != "ready" || !id.startsWith("account:") || id.length <= 8) return false
+    val request = Capability(IntelligenceTask.from(task) ?: return false)
+    return accountPaths.any { (path, permission) ->
+        path.matches(destination, billing) && path.permits(request, permission, Distribution.HOUSEHOLD, textOnly,
+            tasks.mapNotNull { id -> IntelligenceTask.from(id)?.let { Capability(it) } }.toSet())
+    }
+}

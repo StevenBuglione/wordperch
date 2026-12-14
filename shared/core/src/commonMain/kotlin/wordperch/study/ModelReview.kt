@@ -1,7 +1,7 @@
 package wordperch.study
 
 import kotlinx.serialization.Serializable
-import wordperch.study.providers.supports
+import wordperch.study.providers.supportsServer
 
 /** Only versioned packs with a checked-in answer key are eligible. Keep these IDs
  * in sync with ExplainQualityTest. A changed recipe or corpus requires a new pack. */
@@ -39,7 +39,7 @@ fun IntelligenceState.suggestion(task: String, priority: ModelPriority): ModelSu
             score.useful !in 1..score.answerable ||
             score.useful * 10 < score.answerable * 9 || score.coldP95Ms <= 0 || score.warmP95Ms <= 0) return null
         val option = models.singleOrNull { it.id == score.modelId } ?: return null
-        if (!option.supports(task)) return null
+        if (!option.supportsServer(task)) return null
         ModelSuggestion(option, score)
     }
     val best = scores.maxOf { it.useful }

@@ -52,6 +52,8 @@ internal class StandInRouter : AutoCloseable {
     @Volatile var listing: String? = listing()
     @Volatile var completion = Completion.ANSWER
     @Volatile var record = Record.MATCHING
+    /** What an Explain answers. */
+    @Volatile var meaning = "Mara gave Jory the old key by the river."
     private val stallNext = AtomicBoolean()
 
     /** Every request line, such as `GET /api/v1/key`. */
@@ -161,7 +163,7 @@ internal class StandInRouter : AutoCloseable {
         val quote = if (completion == Completion.UNGROUNDED) "a sentence nowhere in the passage" else EVIDENCE
         val content = when {
             completion == Completion.NOT_JSON -> "Mara left a key."
-            schema == "explanation" -> buildJsonObject { put("meaning", "Mara gave Jory the old key by the river."); put("evidence", quote) }
+            schema == "explanation" -> buildJsonObject { put("meaning", meaning); put("evidence", quote) }
             schema == "question" -> buildJsonObject { put("question", "Who did Mara leave the key with?"); put("quote", quote) }
             else -> buildJsonObject { put("summary", "Mara leaves the key with Jory, then walks home."); put("quote", quote) }
         }.toString()

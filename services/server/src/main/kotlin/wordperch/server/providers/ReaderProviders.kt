@@ -53,6 +53,13 @@ internal class ReaderProviders(
     private val accounts = requireNotNull(provider.accounts) { "${declaration.id} has no reader accounts" }
     private val id = declaration.id
 
+    /** What a reader's model picker shows for this route (#191): the provider, who receives the text and who pays. */
+    val label get() = declaration.label
+    val recipient get() = declaration.recipient
+    val payer get() = declaration.payer
+    /** The tasks this provider declares, by [IntelligenceTask] id. */
+    val tasks: Set<String> get() = declaration.tasks.map { it.task }.toSet()
+
     init {
         require(declaration.problems().isEmpty()) { "${declaration.id}: ${declaration.problems()}" }
         require(declaration.account.perReader)

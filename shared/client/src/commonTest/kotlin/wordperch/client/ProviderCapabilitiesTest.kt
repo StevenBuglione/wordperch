@@ -83,6 +83,21 @@ class ProviderCapabilitiesTest {
         assertFalse(option.copy(service = "unknown").supports("quiz"))
     }
 
+    /** #191: a reader's own account is chosen per feature, never as the default, and only on its own path. */
+    @Test fun anAccountOptionIsChosenPerFeatureOnly() {
+        val account = ModelOption("account:openrouter", "synthetic/reader-1", "OpenRouter", "openrouter",
+            listOf("explain", "quiz", "recap"), billing = "personal-credits")
+        assertTrue(account.supports("explain"))
+        assertTrue(account.supportsAccount("quiz"))
+        assertFalse(account.supportsServer("explain"), "never shown as this server's free model")
+        assertFalse(account.supports("ask"), "only the tasks it declares")
+        assertFalse(account.copy(tasks = readingTasks).supportsDefault(), "never the default")
+        assertFalse(account.copy(status = "needs_sign_in").supports("explain"))
+        assertFalse(account.copy(billing = "none").supports("explain"), "the reader's own credits only")
+        assertFalse(account.copy(id = "account:").supports("explain"))
+        assertFalse(account.copy(id = "local:openrouter").supports("explain"))
+    }
+
     /** #69: the catalog entry grants nothing by itself. The only Claude inference is a reader's own server-held
      * connection, for that reader's text Explain, and nothing else. */
     @Test fun claudeRunsOnlyAsTheSignedInReadersOwnExplain() {

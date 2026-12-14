@@ -7,7 +7,7 @@ import kotlinx.serialization.json.Json
 import wordperch.study.ExplainPack
 import wordperch.study.IntelligenceState
 import wordperch.study.ModelReview
-import wordperch.study.providers.supports
+import wordperch.study.providers.supportsServer
 
 @Serializable
 internal data class ReviewBatch(val task: String, val pack: String, val cohort: String, val runs: List<ReviewRun>)
@@ -25,7 +25,7 @@ internal data class ReviewCase(
 internal class ModelReviews private constructor(private val results: List<ModelReview>) {
     fun visibleTo(state: IntelligenceState): List<ModelReview> =
         results.filter { result ->
-            state.models.singleOrNull { it.id == result.modelId }?.supports(result.task) == true
+            state.models.singleOrNull { it.id == result.modelId }?.supportsServer(result.task) == true
         }.takeIf { it.size >= 2 }.orEmpty()
 
     companion object {

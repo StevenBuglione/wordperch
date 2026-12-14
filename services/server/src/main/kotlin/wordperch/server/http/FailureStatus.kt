@@ -70,9 +70,9 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     // A reader's own OpenRouter key (#172). A refused key is OpenRouter's state, not a WordPerch session failure. An
     // unknown outcome is a conflict, never a status a client retries, because the task may have run and been charged.
     "openrouter_busy", "openrouter_sign_in_busy", "openrouter_quota" -> HttpStatusCode.TooManyRequests
-    "openrouter_sign_in_on_tv", "openrouter_handoff_other_reader", "openrouter_account" -> HttpStatusCode.Forbidden
+    "intelligence_book_private", "openrouter_sign_in_on_tv", "openrouter_handoff_other_reader", "openrouter_account" -> HttpStatusCode.Forbidden
     "openrouter_handoff_invalid", "openrouter_sign_in_invalid" -> HttpStatusCode.NotFound
-    "openrouter_signed_out", "openrouter_cancelled", "openrouter_outcome_unknown" -> HttpStatusCode.Conflict
+    "intelligence_account_required", "openrouter_signed_out", "openrouter_cancelled", "openrouter_outcome_unknown" -> HttpStatusCode.Conflict
     "openrouter_credit" -> HttpStatusCode.PaymentRequired
     "openrouter_sign_in_failed", "openrouter_sign_in_code_format" -> HttpStatusCode.UnprocessableEntity
     "openrouter_unavailable", "openrouter_failed" -> HttpStatusCode.ServiceUnavailable

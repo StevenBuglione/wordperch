@@ -5,6 +5,7 @@ import wordperch.plugin.api.library.LibraryProvider
 import wordperch.plugin.api.library.ReaderLink
 
 import wordperch.server.install.*
+import wordperch.server.providers.AccountRoutes
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -30,7 +31,17 @@ internal class LibrarySetup(
 ) {
     private val lock = Mutex()
     @Volatile var active: Library? = null
-        private set
+        private set(value) {
+            value?.accounts = accounts
+            field = value
+        }
+
+    /** The reader-account routes every library made here runs on (#191). */
+    @Volatile var accounts: AccountRoutes = AccountRoutes.NONE
+        set(value) {
+            field = value
+            active?.accounts = value
+        }
 
     fun load() {
         val existing = store.dataSource.connection.use(::activeSource)

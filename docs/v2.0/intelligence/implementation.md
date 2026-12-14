@@ -42,6 +42,18 @@ A disconnected favorite retains its position and can be removed without identify
 
 When at least two authorized revisions pass the [same Explain review](qualification.md#reviewed-model-suggestions), the picker shows measured speed and quality. **Fast** uses the shortest warm response time at the 95th percentile. **Quality** uses the most useful answers. **Balanced** gives equal weight to the fraction of best quality and the ratio of fastest to actual warm time. A tie hides that suggestion. Tapping a priority only previews a model. **Use** selects its exact revision for the chosen scope. These scores never change **Automatic** or authorize a comparison. Recent activity lists requests. The provider alone can report plan usage or charges.
 
+## Reader accounts on the study routes
+
+[#191](https://github.com/StevenBuglione/wordperch/issues/191) lets Explain, Ask, Word, X-Ray, Recap, Quiz and study sets run on a reader's own account through the same dispatch as this server's models.
+
+- **Off by default.** `WORDPERCH_AI_PROVIDERS` lists the providers readers may connect. Only `openrouter` is accepted today, with `WORDPERCH_OPENROUTER_MODEL`, `WORDPERCH_OPENROUTER_ENDPOINT` and `WORDPERCH_OPENROUTER_CEILING_USD` naming its one route. Listing `claude`, `codex` or `openai` stops the server at startup until each qualifies ([#155](https://github.com/StevenBuglione/wordperch/issues/155), [#170](https://github.com/StevenBuglione/wordperch/issues/170)). Listed providers appear in Settings for sign-in ([#101](https://github.com/StevenBuglione/wordperch/issues/101)).
+- **Chosen, never automatic.** A connected account is offered as `account:<provider>` for the tasks it declares (`ModelOption.supportsAccount`). It runs only for a feature the reader set to it. **Automatic** and the default stay on this server's models.
+- **No fallback.** A choice whose provider was turned off fails with `intelligence_account_required` ("Connect an AI account"). A signed-out account, low credit or a refused key fails with the provider's own reason, never by quietly using another model or sources alone. A private book refuses every account (`intelligence_book_private`).
+- **Receipts and limits.** The receipt is written at the dispatch boundary, after the reader's limits ([#52](#usage-limits-and-uncertain-charges)). It carries the provider, the cost it reported and its generation, and is settled when the result is published. OpenRouter's own checks of route, privacy and price run before every request ([#17](https://github.com/StevenBuglione/wordperch/issues/17)).
+- **One draft per task.** OpenRouter drafts one item and no sets, so a study task sends one Explain over the highlighted passage, or one question or recap. The page's usual checks apply to it.
+
+Background study prompts and chapter summaries stay on this server's models. `AccountRoutingTest` covers a stand-in OpenRouter Explain with its receipt, a signed-out account, a private book and unqualified providers.
+
 ## Comparing two answers
 
 On a test installation with two pinned Ollama models, grant both to the same reader and set `WORDPERCH_MODEL_COMPARISON=true`. To roll back, remove this variable and restart the server. This drops pending approvals. Existing notes and their citations remain available. The switch does not enable a personal account, paid service or automatic second request.
