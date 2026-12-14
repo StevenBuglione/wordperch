@@ -62,20 +62,23 @@ import wordperch.ui.screens.rememberLoad
  */
 @OptIn(FlowPreview::class)
 @Composable
-internal fun TvOriginal(model: AppModel, client: WordPerchClient, open: DisplayBookOpen, look: ReaderLook, initialPage: Int? = null) {
+internal fun TvOriginal(model: AppModel, client: WordPerchClient, bookId: String, open: DisplayBookOpen, look: ReaderLook, initialPage: Int? = null) {
     val loaded = rememberLoad(open.editionId, client) { client.pdfLayout(open.editionId, display = true) }
     when (val st = loaded.state) {
         Load.Loading -> Box(Modifier.fillMaxSize().padding(wp.sizes.spaceMarginX.dp)) { Skeletons(5) }
         is Load.Failed -> Failed(model, st, loaded.retry, Modifier.fillMaxSize())
-        is Load.Ready -> TvPdfPages(model, client, open, st.value, look, initialPage)
+        is Load.Ready -> TvPdfPages(model, client, bookId, open, st.value, look, initialPage)
     }
 }
 
 @OptIn(FlowPreview::class)
 @Composable
-private fun TvPdfPages(model: AppModel, client: WordPerchClient, open: DisplayBookOpen, layout: PdfLayout, look: ReaderLook, initialPage: Int?) {
+private fun TvPdfPages(model: AppModel, client: WordPerchClient, bookId: String, open: DisplayBookOpen, layout: PdfLayout, look: ReaderLook, initialPage: Int?) {
     val c = wp.colors
     val images = remember(open.editionId) { PageImages(client, open.editionId, display = true) }
+    // The reader's highlights and bookmarks, shown on the page; a TV doesn't change them.
+    val marks = remember(open.editionId) { wordperch.ui.screens.reader.PageMarks(client, open.editionId, display = true, text = layout.text) }
+    LaunchedEffect(bookId, open.editionId) { marks.load(bookId) }
     var page by remember(layout) { mutableIntStateOf(initialPage ?: pageOf(layout, open.href, open.offset)) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var panX by remember { mutableFloatStateOf(0f) }
@@ -161,7 +164,9 @@ private fun TvPdfPages(model: AppModel, client: WordPerchClient, open: DisplayBo
                 val width = pageWidth(layout.widths, fitW * zoom)
                 PdfPageImage(images, page + 1, layout.pages.size, width, aspect,
                     Modifier.size(with(density) { fitW.toDp() }, with(density) { fitH.toDp() })
-                        .graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = panX; translationY = panY })
+                        .graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = panX; translationY = panY }) {
+                    wordperch.ui.screens.reader.PageMarksLayer(marks, layout, page, null)
+                }
             }
         }
         // The page takes the remote whenever Display is closed; asked once it is laid out.

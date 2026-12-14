@@ -201,6 +201,11 @@ private val shots = listOf(
     Shot("reader-pdf-display", clicks = listOf("Display")) { it.platform.store.put("reader.pdfView.75", "original"); it.open(Route.Reader("75", "The Tide Clock")) },
     Shot("reader-pdf-zoom", tap = 0.5f to 0.5f) { it.platform.store.put("reader.pdfView.75", "original"); it.open(Route.Reader("75", "The Tide Clock")) },
     Shot("reader-pdf-scan") { it.open(Route.Reader("75", "Harbor Survey")) },
+    // Marks on original pages (#124): words chosen with a long press and a drag, the Bookmarks list, and a long press
+    // on a scan, which has no words to highlight.
+    Shot("reader-pdf-choose") { it.platform.store.put("reader.pdfView.75", "original"); it.open(Route.Reader("75", "The Tide Clock")) },
+    Shot("reader-pdf-bookmarks", clicks = listOf("Bookmarks")) { it.platform.store.put("reader.pdfView.75", "original"); it.open(Route.Reader("75", "The Tide Clock")) },
+    Shot("reader-pdf-scan-press") { it.open(Route.Reader("75", "Harbor Survey")) },
     Shot("book-details", clicks = listOf("Details")) { it.open(Route.Book("75", "Dune")) },
     Shot("connector", clicks = listOf("Try the connector", "Link a computer")) { it.tour = "settings:Intelligence" },
     Shot("plan-ready", clicks = listOf("Personal connections")) { it.tour = "settings:Intelligence" },
@@ -404,6 +409,8 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "talk-keys" -> frame !in setOf("tablet", "web")
     // Select zooms a PDF page only on a TV; a TV has no Details tab or original file to download (#124).
     "reader-pdf-zoom" -> device != Device.TV
+    // A TV shows marks on a PDF's pages but doesn't make them.
+    "reader-pdf-choose", "reader-pdf-bookmarks", "reader-pdf-scan-press" -> device == Device.TV
     "book-details" -> device == Device.TV
     // A TV's tabs show only on their root screens, so there is no deeper place to keep there.
     "tab-place" -> device == Device.TV
@@ -601,7 +608,7 @@ fun main(args: Array<String>) {
         companionFixture = shot.key.takeIf { it.startsWith("companion-") },
         activityFixture = shot.key == "activity",
         pdf = when {
-            shot.key == "reader-pdf-scan" -> "scanned"
+            shot.key == "reader-pdf-scan" || shot.key == "reader-pdf-scan-press" -> "scanned"
             shot.key.startsWith("reader-pdf-") -> "text"
             else -> null
         },
@@ -731,6 +738,21 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             if (model.isTv) onRoot().performKeyInput { pressKey(Key.Enter) }
             else onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * fx, height * fy)) }
             mainClock.advanceTimeBy(if (model.isTv) 380 else 1000)
+            waitForIdle()
+        }
+        // A long press on a PDF's first page, then a drag along its second line (#124).
+        if (shot.key in setOf("reader-pdf-choose", "reader-pdf-scan-press")) {
+            val choose = shot.key == "reader-pdf-choose"
+            val page = onAllNodes(androidx.compose.ui.test.hasContentDescription("Page 1 of", substring = true)).onFirst().fetchSemanticsNode().boundsInRoot
+            // The page runs on below the screen: its height is its width at US Letter's proportions.
+            val y = page.top + page.width * 792f / 612f * (if (choose) 0.127f else 0.3f)
+            onRoot().performTouchInput { down(androidx.compose.ui.geometry.Offset(page.left + page.width * 0.17f, y)) }
+            mainClock.advanceTimeBy(900)
+            onRoot().performTouchInput {
+                if (choose) moveTo(androidx.compose.ui.geometry.Offset(page.left + page.width * 0.3f, y))
+                up()
+            }
+            mainClock.advanceTimeBy(600)
             waitForIdle()
         }
         // Single-pane Notes needs a selection first, including on portrait tablets. Settings' "Explain" is a feature row, not a note action.

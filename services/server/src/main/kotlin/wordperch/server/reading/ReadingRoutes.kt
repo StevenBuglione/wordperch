@@ -111,6 +111,12 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
             call.request.queryParameters["width"]?.toIntOrNull() ?: throw ReaderFailure("invalid_page_request"),
             call.request.headers[HttpHeaders.IfNoneMatch]))
     }
+    get("/api/v2/editions/{edition}/pages/{page}/words") {
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        call.privateResponse()
+        call.respond(library.pdfWords(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]),
+            call.parameters["page"]?.toIntOrNull() ?: throw ReaderFailure("invalid_page_request")))
+    }
     post("/api/v2/editions/{edition}/content-link") {
         if (!call.trustedMutation(config)) return@post
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")

@@ -356,7 +356,7 @@ internal fun TouchReader(model: AppModel, route: Route.Reader) {
         }
         // A scanned PDF is read only as its pages; a text PDF as its pages when the reader chose Original (#124).
         is Load.Ready -> if (st.value.layout == "pdf-scan" || (st.value.layout == "pdf" && look.original))
-            OriginalPages(model, client, st.value.edition, route.title.ifBlank { st.value.detail?.book?.title.orEmpty() },
+            OriginalPages(model, client, route.id, st.value.edition, route.title.ifBlank { st.value.detail?.book?.title.orEmpty() },
                 st.value.checkpoint, look, canShowText = st.value.layout == "pdf")
         else TouchPages(model, client, route.id, route.title.ifBlank { st.value.detail?.book?.title.orEmpty() }, st.value, look,
             route.href.takeIf { route !in model.jumpsDone }, route.placing, onReadOn = { model.jumpsDone += route })
@@ -366,7 +366,7 @@ internal fun TouchReader(model: AppModel, route: Route.Reader) {
 }
 
 @Composable
-private fun Tool(icon: WpIcon, label: String, onClick: () -> Unit, on: Boolean = false) {
+internal fun Tool(icon: WpIcon, label: String, onClick: () -> Unit, on: Boolean = false) {
     val i = rememberInteraction()
     val size = if (wp.isPhone) 36.dp else 44.dp
     Box(

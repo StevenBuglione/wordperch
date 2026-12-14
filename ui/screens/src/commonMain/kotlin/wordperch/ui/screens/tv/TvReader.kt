@@ -193,7 +193,7 @@ internal fun TvReader(model: AppModel, route: Route.Reader) {
                 }
                 // A scanned PDF is read only as its pages; a text PDF as its pages when the reader chose Original (#124).
                 val layout = st.value.open.layout
-                if (layout == "pdf-scan" || (layout == "pdf" && look.original)) TvOriginal(model, client, st.value.open, look)
+                if (layout == "pdf-scan" || (layout == "pdf" && look.original)) TvOriginal(model, client, route.id, st.value.open, look)
                 else TvPages(model, client, route.id, st.value, look, route.href != null)
             }
         }

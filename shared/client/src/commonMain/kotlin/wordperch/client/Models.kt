@@ -68,6 +68,10 @@ import kotlinx.serialization.json.JsonElement
 @Serializable data class PdfPage(val width: Float, val height: Float, val href: String, val offset: Int)
 /** A PDF's pages, and the pixel widths the server draws them at. A scan has no [text]: a place is a page. */
 @Serializable data class PdfLayout(val text: Boolean, val widths: List<Int>, val pages: List<PdfPage>)
+/** A word on a page as printed: its stretch of the chapter's text, and its box as fractions of the page from the top left. */
+@Serializable data class PdfWord(val start: Int, val end: Int, val x: Float, val y: Float, val w: Float, val h: Float, val text: String)
+/** The words on one page of a text PDF, in reading order, in chapter [href]. A scan's pages have none. */
+@Serializable data class PdfWords(val href: String, val words: List<PdfWord>)
 @Serializable data class BlockDescriptor(val id: String, val href: String, val spineIndex: Int, val start: Int, val end: Int, val sha256: String)
 @Serializable data class ReadingManifest(val editionId: String, val sourceSha256: String, val textVersion: String, val blocks: List<BlockDescriptor>)
 @Serializable data class TextBlock(val descriptor: BlockDescriptor, val text: String)

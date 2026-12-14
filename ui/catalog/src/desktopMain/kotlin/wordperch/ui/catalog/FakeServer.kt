@@ -653,6 +653,9 @@ class FakeServer(
             path.endsWith("/detail") -> ok(detail(id!!, tv))
             path.endsWith("/prepare") && pdf != null -> ok("""{"editionId":"e$id","title":"${fixture.book(id!!).title}","sourceSha256":"x","textVersion":"wp-pdf-text-1","layout":"${if (pdf == "text") "pdf" else "pdf-scan"}"}""")
             pdf != null && path.endsWith("/pages") -> ok(FixturePdf.layout(pdf))
+            pdf != null && Regex(".*/pages/[0-9]+/words").matches(path) -> ok(FixturePdf.words(pdf, path.substringBeforeLast('/').substringAfterLast('/').toInt()))
+            pdf != null && request.method == io.ktor.http.HttpMethod.Get && Regex(".*/books/[^/]+/notes").matches(path) -> ok(FixturePdf.notes(pdf))
+            pdf != null && request.method == io.ktor.http.HttpMethod.Get && Regex(".*/books/[^/]+/bookmarks").matches(path) -> ok(FixturePdf.bookmarks(pdf))
             pdf != null && Regex(".*/pages/[0-9]+").matches(path) -> respond(
                 FixturePdf.page(pdf, path.substringAfterLast('/').toInt(), request.url.parameters["width"]?.toIntOrNull() ?: 1080),
                 HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))

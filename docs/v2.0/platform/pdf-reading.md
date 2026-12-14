@@ -39,6 +39,17 @@ All three are 422 errors. Files are limited to 32 MiB, as EPUBs are.
 | Progress | The page in view is saved as a checkpoint at the start of its text, so progress, Continue reading and the other devices follow it. |
 | Offline | A scan can't be saved for offline reading yet; saving it says so. A text PDF saves its text. |
 
+## Highlights and bookmarks on pages
+
+| Piece | Behaviour |
+| --- | --- |
+| Words | `GET …/pages/{page}/words` (and the `display` twin) gives each word on a text PDF's page: where it is in its chapter's text, its box as fractions of the page, and its text. The server reads glyph positions with PDFBox and matches each word to the chapter's text in reading order, a short way past the last match, so running page numbers and headers the text leaves out are skipped. A word broken by a line-end hyphen is two boxes over one word of the text. Words are found a chapter at a time and kept as `words-<page>-1.json` beside the page images. A scan's pages have none. |
+| Text PDFs | Highlights and bookmarks stay anchored to the text, exactly as in Text view, so they sync with every device and with Text view. Original draws each highlight as one box per line over the words it covers, and a bookmark as a ribbon at the right edge, level with its line. |
+| Choosing words | On phone, tablet and web, a long press (or a mouse drag) on a page picks the word there and dragging takes in words up to the pointer, on that page. **Highlight** saves the same text-anchored highlight Text view makes; tapping elsewhere or **Cancel** lets go. |
+| Bookmarks | The ribbon button bookmarks the page at the line at the top of the screen, or removes the page's bookmarks. The list button shows them by page, and choosing one goes to its page. |
+| Scans | A bookmark is the page (`pdf-page-<n>`) and how far down it, in ten-thousandths, stored in the bookmark's offset (0–10,000; the page has no text, so nothing else can use it). Highlights wait for OCR: a long press says "Highlights need text. This PDF is a scan." |
+| TV | Shows the reader's highlights and bookmarks on the page, read-only (`GET /api/v2/display/books/{id}/notes`). |
+
 ## Download original
 
 Book Details has an **Original file** section on phone, tablet and web, but not on a TV. **Download original** asks `POST /api/v2/editions/{edition}/content-link` for a one-time link and opens it in the device's browser. `GET /api/v2/editions/{edition}/content?ticket=` serves the file once, within five minutes, as an attachment named after the book's title (`.pdf` or `.epub`). It works for every book, EPUB or PDF.
@@ -57,7 +68,7 @@ Saving such a book for offline reading gives the same reason, not a connection e
 
 ## Render scenes
 
-`ui/catalog` draws the fixtures with PDFBox for these scenes: `reader-pdf-original` (a text PDF as Original, phone, tablet and TV), `reader-pdf-display` (the Show choice), `reader-pdf-zoom` (TV, zoomed once), `reader-pdf-scan` (a scan) and `book-details` (Download original, not on TV). `OriginalTest` checks the width choice, page placement, TV zoom steps and panning limits.
+`ui/catalog` draws the fixtures with PDFBox for these scenes: `reader-pdf-original` (a text PDF as Original, phone, tablet and TV), `reader-pdf-display` (the Show choice), `reader-pdf-zoom` (TV, zoomed once), `reader-pdf-scan` (a scan) and `book-details` (Download original, not on TV). `reader-pdf-original` also shows a highlight and a bookmark (TV included); `reader-pdf-choose` (words being chosen), `reader-pdf-bookmarks` (the list) and `reader-pdf-scan-press` (a long press on a scan) are phone and tablet only, and `reader-pdf-scan` shows a scan's bookmark. `OriginalTest` checks the width choice, page placement, TV zoom steps, panning limits, highlight boxes, choosing words and where bookmarks sit.
 
 ## Fixtures
 
@@ -69,6 +80,7 @@ Saving such a book for offline reading gives the same reason, not a connection e
 
 ## Not yet
 
-- **Highlights and notes on original pages:** they work on the text, not on page coordinates. Switch to Text to make them.
+- **Highlights on scans:** they need text, so they wait for OCR.
+- **Choosing across pages:** a highlight made in Original covers words on one page; Text view can cover more.
 - **Offline scans:** page images aren't kept on the device.
 - **OCR** for scans.

@@ -57,6 +57,19 @@ import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import wordperch.client.Checkpoint
 import wordperch.client.PdfLayout
+import wordperch.client.ReaderBookmarkInput
+import wordperch.client.ReaderNoteInput
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.font.FontWeight
+import wordperch.ui.kit.ButtonKind
+import wordperch.ui.kit.WpButton
+import wordperch.ui.kit.WpIcons
+import wordperch.ui.kit.WpText
+import wordperch.ui.kit.rememberInteraction
+import wordperch.ui.kit.wpTap
+import wordperch.ui.screens.failure
 import wordperch.client.SaveResult
 import wordperch.client.WordPerchClient
 import wordperch.ui.kit.LocalSafeInsets
@@ -113,11 +126,13 @@ internal class PageImages(private val client: WordPerchClient, private val editi
 
 /** Page [page] (from 1) on white paper, as printed, at [width] pixels; blank paper until it arrives. */
 @Composable
-internal fun PdfPageImage(images: PageImages, page: Int, count: Int, width: Int, aspect: Float, modifier: Modifier = Modifier) {
+internal fun PdfPageImage(images: PageImages, page: Int, count: Int, width: Int, aspect: Float, modifier: Modifier = Modifier,
+    over: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {}) {
     var shown by remember(page) { mutableStateOf(images.peek(page)) }
     LaunchedEffect(page, width) { images.get(page, width)?.let { shown = it } }
     Box(modifier.aspectRatio(aspect).background(Color.White).semantics { contentDescription = "Page $page of $count" }) {
         shown?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
+        over()
     }
 }
 
@@ -156,12 +171,19 @@ private fun Modifier.pinchZoom(onZoom: (Float) -> Unit) = pointerInput(Unit) {
 @OptIn(FlowPreview::class)
 @Composable
 internal fun OriginalPages(
-    model: AppModel, client: WordPerchClient, edition: String, title: String, checkpoint: Checkpoint?, look: ReaderLook,
+    model: AppModel, client: WordPerchClient, bookId: String, edition: String, title: String, checkpoint: Checkpoint?, look: ReaderLook,
     /** A text PDF can go back to its text in Display; a scan has only this. */
     canShowText: Boolean,
 ) {
     val loaded = rememberLoad(edition, client) { client.pdfLayout(edition) }
-    var sheet by remember { mutableStateOf(false) }
+    // "display" or "bookmarks" while one is open.
+    var panel by remember { mutableStateOf<String?>(null) }
+    val marks = remember(edition) { PageMarks(client, edition, display = false, text = canShowText) }
+    LaunchedEffect(bookId, edition) { marks.load(bookId) }
+    var choice by remember(edition) { mutableStateOf<PageChoice?>(null) }
+    val scope = rememberCoroutineScope()
+    var list: LazyListState? by remember { mutableStateOf(null) }
+    var layoutShown: PdfLayout? by remember { mutableStateOf(null) }
     val safe = LocalSafeInsets.current ?: WindowInsets.safeDrawing
     val phone = wp.isPhone
     Box(Modifier.fillMaxSize().background(wp.colors.canvas).windowInsetsPadding(safe)) {
@@ -176,26 +198,109 @@ internal fun OriginalPages(
             }
             is Load.Ready -> {
                 val layout = st.value
-                val list = rememberLazyListState(pageOf(layout, checkpoint?.href, checkpoint?.offset ?: 0))
-                PageList(client, edition, layout, list)
-                SavePlace(model, client, edition, layout, list, checkpoint)
-                val page = list.firstVisibleItemIndex + 1
-                Box(Modifier.align(Alignment.TopCenter)) {
-                    ReaderTopBar(model, title, "Page $page of ${layout.pages.size}", panel = false, onType = { sheet = !sheet })
+                val pages = rememberLazyListState(pageOf(layout, checkpoint?.href, checkpoint?.offset ?: 0))
+                LaunchedEffect(pages, layout) { list = pages; layoutShown = layout }
+                PageList(client, edition, layout, pages, marks, choice, { choice = it },
+                    onScan = { model.notice = "Highlights need text. This PDF is a scan." })
+                SavePlace(model, client, edition, layout, pages, checkpoint)
+                val index = pages.firstVisibleItemIndex
+                val words = marks.words[index]
+                val here = marks.bookmarks.filter { bookmarkDepth(layout, index, words, it.href, it.offset) != null }
+                fun toggleMark() = scope.launch {
+                    if (here.isNotEmpty()) {
+                        for (m in here) runCatching { client.deleteBookmark(m.id) }
+                            .onSuccess { marks.bookmarks.remove(m) }
+                            .onFailure { e -> model.notice = "Couldn't remove the bookmark. ${failure(e).message}"; return@launch }
+                        model.notice = "Bookmark removed."
+                        return@launch
+                    }
+                    // How far down the page the top of the screen is, so a bookmark marks the line being read.
+                    val item = pages.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+                    val depth = item?.let { pages.firstVisibleItemScrollOffset.toFloat() / it.size.coerceAtLeast(1) } ?: 0f
+                    val (place, excerpt) = bookmarkHere(layout, index, marks.wordsOf(index), depth)
+                    runCatching { client.addBookmark(bookId, ReaderBookmarkInput(place.first, place.second, excerpt)) }
+                        .onSuccess { m -> if (marks.bookmarks.none { it.id == m.id }) marks.bookmarks.add(m); model.notice = "Bookmarked page ${index + 1}." }
+                        .onFailure { e -> model.notice = "Couldn't save the bookmark. ${failure(e).message}" }
                 }
+                Box(Modifier.align(Alignment.TopCenter)) {
+                    ReaderTopBar(model, title, "Page ${index + 1} of ${layout.pages.size}", panel = false, onType = { panel = if (panel == "display") null else "display" }, extra = {
+                        Tool(WpIcons.list, "Bookmarks", { panel = if (panel == "bookmarks") null else "bookmarks" })
+                        Tool(WpIcons.bookmark, if (here.isNotEmpty()) "Remove bookmark" else "Bookmark this page", { toggleMark() }, on = here.isNotEmpty())
+                    })
+                }
+                choice?.let { c -> marks.words[c.page]?.words?.takeIf { c.from in it.indices && c.to in it.indices }?.let { list ->
+                    ChoiceBar(passage(list, c.from, c.to).quote, Modifier.align(Alignment.BottomCenter), onCancel = { choice = null }) {
+                        val words = marks.words[c.page] ?: return@ChoiceBar
+                        val chosen = passage(list, c.from, c.to)
+                        choice = null
+                        scope.launch {
+                            runCatching { client.addNote(bookId, ReaderNoteInput(words.href, chosen.start, chosen.end, chosen.quote, id = operationUuid())) }
+                                .onSuccess { marks.notes.add(it); model.notice = "Highlighted." }
+                                .onFailure { e -> model.notice = "Couldn't save your highlight. ${failure(e).message}" }
+                        }
+                    }
+                } }
             }
         }
-        if (!phone && sheet) Box(Modifier.align(Alignment.TopEnd).padding(top = 56.dp, end = 24.dp)) {
-            WpSheet("Display", Modifier.width(400.dp).heightIn(max = 680.dp), onDismiss = { sheet = false }) {
-                DisplayOptions(look, model.platform, pdf = canShowText, pages = true)
+        if (!phone && panel != null) Box(Modifier.align(Alignment.TopEnd).padding(top = 56.dp, end = 24.dp)) {
+            WpSheet(if (panel == "display") "Display" else "Bookmarks", Modifier.width(400.dp).heightIn(max = 680.dp), onDismiss = { panel = null }) {
+                if (panel == "display") DisplayOptions(look, model.platform, pdf = canShowText, pages = true)
+                else BookmarkList(marks, layoutShown) { page -> panel = null; scope.launch { list?.scrollToItem(page) } }
             }
         }
     }
-    if (phone) PageDrawer("Display", sheet, { sheet = false }) { DisplayOptions(look, model.platform, pdf = canShowText, pages = true) }
+    if (phone) {
+        PageDrawer("Display", panel == "display", { panel = null }) { DisplayOptions(look, model.platform, pdf = canShowText, pages = true) }
+        PageDrawer("Bookmarks", panel == "bookmarks", { panel = null }) {
+            BookmarkList(marks, layoutShown) { page -> panel = null; scope.launch { list?.scrollToItem(page) } }
+        }
+    }
+}
+
+/** The reader's bookmarks in this PDF, by page; choosing one goes to its page. */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.BookmarkList(marks: PageMarks, layout: PdfLayout?, onPage: (Int) -> Unit) {
+    val c = wp.colors
+    if (layout == null) return
+    fun pageOfMark(m: wordperch.client.ReaderBookmark) =
+        if (layout.text) pageOf(layout, m.href, m.offset) else layout.pages.indexOfFirst { it.href == m.href }.coerceAtLeast(0)
+    val sorted = marks.bookmarks.sortedWith(compareBy({ pageOfMark(it) }, { it.offset }))
+    if (sorted.isEmpty()) {
+        WpText("No bookmarks yet. Bookmark a page with the ribbon at the top.", 15f, c.text2, Modifier.padding(vertical = 8.dp), lineHeight = 1.4f)
+        return
+    }
+    androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState())) {
+        for (m in sorted) {
+            val page = pageOfMark(m)
+            val tap = rememberInteraction()
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().wpTap(tap, { onPage(page) }).padding(vertical = 10.dp)) {
+                WpText("Page ${page + 1}", 13f, c.text3, weight = FontWeight.SemiBold)
+                if (m.excerpt != "Page ${page + 1}") WpText(m.excerpt, 15f, c.text1, maxLines = 2)
+            }
+        }
+    }
+}
+
+/** The words chosen on a page, with Highlight to keep them and Cancel. */
+@Composable
+private fun ChoiceBar(quote: String, modifier: Modifier, onCancel: () -> Unit, onHighlight: () -> Unit) {
+    val c = wp.colors
+    androidx.compose.foundation.layout.Row(
+        modifier.padding(16.dp).widthIn(max = 640.dp).fillMaxWidth()
+            .background(c.popover, androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+            .padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        WpText("\u201C$quote\u201D", 14f, c.text2, Modifier.weight(1f), maxLines = 2)
+        WpButton("Cancel", onCancel, kind = ButtonKind.DIMMED, compact = true)
+        WpButton("Highlight", onHighlight, icon = WpIcons.highlighter, compact = true)
+    }
 }
 
 @Composable
-private fun PageList(client: WordPerchClient, edition: String, layout: PdfLayout, list: LazyListState) {
+private fun PageList(client: WordPerchClient, edition: String, layout: PdfLayout, list: LazyListState,
+    marks: PageMarks, choice: PageChoice?, onChoice: (PageChoice?) -> Unit, onScan: () -> Unit) {
     val images = remember(edition) { PageImages(client, edition, display = false) }
     var fitPage by remember { mutableStateOf(false) }
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -216,7 +321,7 @@ private fun PageList(client: WordPerchClient, edition: String, layout: PdfLayout
         Box(
             Modifier.fillMaxSize()
                 .pinchZoom(::zoomBy)
-                .pointerInput(Unit) { detectTapGestures(onDoubleTap = { fitPage = !fitPage; zoom = 1f; scope.launch { across.scrollTo(0) } }) }
+                .pointerInput(Unit) { detectTapGestures(onTap = { onChoice(null) }, onDoubleTap = { fitPage = !fitPage; zoom = 1f; scope.launch { across.scrollTo(0) } }) }
                 .horizontalScroll(across, enabled = zoom > 1f),
         ) {
             LazyColumn(
@@ -231,7 +336,8 @@ private fun PageList(client: WordPerchClient, edition: String, layout: PdfLayout
                     val aspect = (p.width / p.height).takeIf { it.isFinite() && it > 0f } ?: 0.77f
                     val base = if (fitPage) minOf(view, tall * aspect) else view
                     val shown = base * zoom
-                    PdfPageImage(images, i + 1, layout.pages.size, pageWidth(layout.widths, with(density) { shown.toPx() }), aspect, Modifier.width(shown))
+                    PdfPageImage(images, i + 1, layout.pages.size, pageWidth(layout.widths, with(density) { shown.toPx() }), aspect,
+                        Modifier.width(shown).chooseWords(marks, i, onChoice, onScan)) { PageMarksLayer(marks, layout, i, choice) }
                 }
             }
         }

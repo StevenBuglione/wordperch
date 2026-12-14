@@ -109,7 +109,8 @@ class WordPerchClient(
     suspend fun search(query: String): SearchResults = http.get("api/v2/search") { parameter("query", query) }.ok()
     suspend fun book(id: String): ShelfBook = http.get("api/v2/books/$id").ok()
     /** The reader's highlights and notes in a book, in reading order. */
-    suspend fun notes(bookId: String): ReaderNotes = http.get("api/v2/books/$bookId/notes").ok()
+    suspend fun notes(bookId: String, display: Boolean = false): ReaderNotes =
+        http.get(if (display) "api/v2/display/books/$bookId/notes" else "api/v2/books/$bookId/notes").ok()
     /** Saves a note; a TV saves it for the reader it acts for. Sending the same [ReaderNoteInput.id] again returns the same note. */
     suspend fun addNote(bookId: String, input: ReaderNoteInput, display: Boolean = false, expectedReader: String? = null): ReaderNote =
         http.post("api/v2/${if (display) "display/" else ""}books/$bookId/notes") {
@@ -569,6 +570,9 @@ class WordPerchClient(
         http.get(if (display) "api/v2/display/editions/$edition/pages/$page" else "api/v2/editions/$edition/pages/$page") {
             parameter("width", width)
         }.bytesOrNull()
+    /** The words on page [page] (from 1) of a text PDF and where each is in its chapter's text; none on a scan. */
+    suspend fun pdfWords(edition: String, page: Int, display: Boolean = false): PdfWords =
+        http.get(if (display) "api/v2/display/editions/$edition/pages/$page/words" else "api/v2/editions/$edition/pages/$page/words").ok()
     /** A link the device's own browser can download the book's original file from, once, in the next five minutes. */
     suspend fun originalLink(edition: String): String = "$baseUrl/" + http.post("api/v2/editions/$edition/content-link") { mutation() }.ok<ExportLink>().path
     suspend fun markup(edition: String, href: String, display: Boolean = false): ChapterMarkup =

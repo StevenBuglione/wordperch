@@ -1061,6 +1061,28 @@ internal class Library(
         return PageImage(tag, type, bytes)
     }
 
+    /**
+     * The words on page [page] (from 1) of a prepared PDF and where each is in its chapter's text, for drawing
+     * highlights over the page and choosing words on it (#124). Found once a chapter at a time, then kept with the
+     * page's pictures. A scan's pages have no words.
+     */
+    suspend fun pdfWords(token: String?, edition: String, page: Int, display: Boolean = false): PdfWords {
+        val (digest, path) = preparedFile(token, edition, display)
+        val layout = layoutOf(digest, path)
+        val at = layout.pages.getOrNull(page - 1) ?: throw ReaderFailure("page_not_found")
+        if (!layout.text) return PdfWords(at.href, emptyList())
+        fun kept(n: Int) = pageCache(digest).resolve("words-$n-$PDF_WORDS_VERSION.json")
+        fun read() = runCatching { Json.decodeFromString<PdfWords>(Files.readString(kept(page))) }.getOrNull()
+        return withContext(Dispatchers.IO) {
+            read() ?: pageGate.withPermit {
+                read() ?: Pdf.words(path, page - 1).let { chapter ->
+                    for ((n, words) in chapter) runCatching { writeAtomically(kept(n + 1), Json.encodeToString(words).encodeToByteArray()) }
+                    chapter.getValue(page - 1)
+                }
+            }
+        }
+    }
+
     private suspend fun originalFor(grant: Grant, edition: String): OriginalEpub {
         val (digest, title) = withEdition(grant, edition) { db, _ ->
             val digest = db.prepareStatement("SELECT source_sha256 FROM reading_edition WHERE id=?").use {
@@ -1520,8 +1542,8 @@ internal class Library(
     }
 
     /** The reader's highlights and notes in one book, in reading order. */
-    suspend fun bookNotes(token: String?, id: String): ReaderNotes {
-        val grant = grant(token)
+    suspend fun bookNotes(token: String?, id: String, display: Boolean = false): ReaderNotes {
+        val grant = if (display) displayGrant(token).second else grant(token)
         withBook(grant, id) { _, _, _, _ -> }
         return withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db ->
@@ -1790,9 +1812,11 @@ internal class Library(
         return withContext(Dispatchers.IO) {
             store.transaction { db ->
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
-                // A bookmark marks a place in this book's own text, never a section it doesn't have.
+                // A bookmark marks a place in this book's own text, never a section it doesn't have. A scanned PDF's
+                // page has no text: its bookmark is the page and how far down it, in ten-thousandths (#124).
                 val known = sectionLength(db, edition, input.href)
-                if (known == null || input.offset > known) throw ReaderFailure("invalid_bookmark")
+                val limit = if (known == 0 && scanPage.matches(input.href)) SCAN_PAGE_DEPTH else known
+                if (limit == null || input.offset > limit) throw ReaderFailure("invalid_bookmark")
                 val chapter = readingPosition(db, edition, input.href, input.offset).chapter
                 ReaderBookmarkStore.insert(db, grant.id, id, edition, input, chapter, clock.instant().epochSecond)
             }
@@ -4449,6 +4473,11 @@ internal data class OriginalEpub(val path: Path, val sha256: String, val pdf: Bo
 private class Staged(val digest: String, val title: String, val publication: EpubPublication, val textVersion: String, val layout: PdfLayout? = null)
 
 /** A drawn PDF page: no [bytes] when the reader already has the one [tag] names. */
+/** A scanned PDF's page as a chapter: `pdf-page-0001` and on (#124). */
+private val scanPage = Regex("pdf-page-\\d{4,}")
+/** A bookmark on a scanned page is this many steps from its top to its bottom. */
+internal const val SCAN_PAGE_DEPTH = 10_000
+
 internal class PageImage(val tag: String, val type: String, val bytes: ByteArray?)
 
 internal const val EPUB_TEXT_VERSION = "wp-epub-text-1"

@@ -106,6 +106,18 @@ class PdfLibraryTest {
         assertEquals("invalid_page_request", assertFailsWith<ReaderFailure> { library.pdfPage(token, copy.editionId, 2, 1000, null) }.message)
         assertEquals("page_not_found", assertFailsWith<ReaderFailure> { library.pdfPage(token, copy.editionId, 5, 1080, null) }.message)
         assertEquals("sign_in_required", assertFailsWith<ReaderFailure> { library.pdfPage("nobody", copy.editionId, 1, 1080, null) }.message)
+        // Words on a page are found in the chapter's own text, so a highlight made on the page is a text highlight.
+        val words = library.pdfWords(token, copy.editionId, 2)
+        val chapter = wordperch.server.content.Pdf.read(fixtures.resolve("text.pdf")).publication.resources.first { it.href == words.href }.text
+        assertEquals("The Keeper", chapter.substring(words.words[0].start, words.words[1].end))
+        // The chapter's other page was found with it and kept, and reads back the same.
+        assertEquals(library.pdfWords(token, copy.editionId, 3), library.pdfWords(token, copy.editionId, 3))
+        assertEquals(layout.pages[2].offset, library.pdfWords(token, copy.editionId, 3).words.first().start)
+        assertEquals("page_not_found", assertFailsWith<ReaderFailure> { library.pdfWords(token, copy.editionId, 5) }.message)
+        // A bookmark on a text PDF still marks a place in its text.
+        assertEquals("invalid_bookmark", assertFailsWith<ReaderFailure> {
+            library.addBookmark(token, book, wordperch.server.library.ReaderBookmarkInput(words.href, chapter.length + 1, "Past the end"))
+        }.message)
     }
 
     @Test fun aScannedPdfOpensPageByPageInItsOriginalLayout() = scenario { library, provider ->
@@ -118,6 +130,14 @@ class PdfLibraryTest {
         val layout = library.pdfLayout(token, copy.editionId)
         assertEquals(false, layout.text)
         assertEquals("image/jpeg", library.pdfPage(token, copy.editionId, 1, 480, null).type)
+        // A scan has no words to choose; its bookmarks are a page and how far down it.
+        assertEquals(wordperch.server.content.PdfWords("pdf-page-0002", emptyList()), library.pdfWords(token, copy.editionId, 2))
+        val mark = library.addBookmark(token, book, wordperch.server.library.ReaderBookmarkInput("pdf-page-0002", 4_500, "Page 2"))
+        assertEquals("pdf-page-0002" to 4_500, mark.href to mark.offset)
+        assertEquals(listOf(mark.id), library.bookmarks(token, book).bookmarks.map { it.id })
+        assertEquals("invalid_bookmark", assertFailsWith<ReaderFailure> {
+            library.addBookmark(token, book, wordperch.server.library.ReaderBookmarkInput("pdf-page-0002", 10_001, "Page 2"))
+        }.message)
     }
 
     @Test fun anEpubHasNoPages() = scenario { library, _ ->

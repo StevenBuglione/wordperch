@@ -2,6 +2,7 @@ package wordperch.server
 
 import wordperch.server.content.PDF_PAGES_PER_GROUP
 import wordperch.server.content.Pdf
+import wordperch.server.content.PdfWords
 import wordperch.server.content.readingBlocks
 import wordperch.server.library.ReaderFailure
 import java.nio.file.Files
@@ -78,6 +79,41 @@ class PdfTest {
         assertEquals("pdf-pages-0002-0003", third.href)
         assertTrue(texts.getValue(third.href).substring(third.offset).startsWith("In winter the clock ran slow."), texts.getValue(third.href).substring(third.offset))
         assertEquals("pdf-pages-0004-0004" to 0, layout.pages[3].href to layout.pages[3].offset)
+    }
+
+    @Test
+    fun eachWordOnAPageIsFoundInItsChapterText() {
+        val path = fixtures.resolve("text.pdf")
+        val book = Pdf.read(path)
+        val texts = book.publication.resources.associate { it.href to it.text }
+        val chapter = Pdf.words(path, 1)
+        // Pages 2 and 3 are one chapter, found together.
+        assertEquals(setOf(1, 2), chapter.keys)
+        val page = chapter.getValue(1)
+        assertEquals("pdf-pages-0002-0003", page.href)
+        val text = texts.getValue(page.href)
+        val words = page.words.map { text.substring(it.start, it.end) }
+        assertEquals(words, page.words.map { it.text })
+        assertEquals(listOf("The", "Keeper", "Mara", "wound", "the"), words.take(5))
+        // In reading order, each after the last, inside the page.
+        assertTrue(page.words.zipWithNext().all { (a, b) -> b.start >= a.end })
+        assertTrue(page.words.all { it.x in 0f..1f && it.y in 0f..1f && it.w > 0f && it.h > 0f && it.x + it.w <= 1.0001f })
+        // "light-" / "house" is two boxes over one word of the text.
+        val light = page.words.indexOfFirst { text.substring(it.start, it.end) == "light" }
+        assertTrue(light >= 0, words.toString())
+        assertEquals("house", text.substring(page.words[light + 1].start, page.words[light + 1].end))
+        assertEquals(page.words[light].end, page.words[light + 1].start)
+        assertTrue(page.words[light + 1].y > page.words[light].y)
+        // The running page number isn't a word of the text.
+        assertTrue(words.none { it.all(Char::isDigit) }, words.toString())
+        // The next page's words start where its text does.
+        val third = chapter.getValue(2)
+        assertEquals(book.layout.pages[2].offset, third.words.first().start)
+        // The first words sit near the top of the page, the left margin first.
+        val first = page.words.first()
+        assertTrue(first.y < 0.2f && first.x < 0.2f, first.toString())
+        assertEquals(PdfWords("pdf-pages-0001-0001", Pdf.words(path, 0).getValue(0).words), Pdf.words(path, 0).getValue(0))
+        assertEquals("page_not_found", assertFailsWith<ReaderFailure> { Pdf.words(path, 9) }.message)
     }
 
     @Test

@@ -1638,6 +1638,20 @@
         }
       }
     },
+    "/api/v2/editions/{edition}/pages/{page}/words": {
+      "get": {
+        "operationId": "readerPdfWords",
+        "description": "The words on one page of a text PDF, each with where it is in its chapter's text and its box as fractions of the page, for drawing highlights over the page and choosing words on it (#124). A scan's pages have none.",
+        "parameters": [
+          {"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "page", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}}
+        ],
+        "responses": {
+          "200": {"description": "The page's words in reading order", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PdfWords"}}}},
+          "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/editions/{edition}/content": {
       "get": {
         "operationId": "getOriginalEpub",
@@ -6127,6 +6141,15 @@
       }
     },
     "/api/v2/display/books/{id}/notes": {
+      "get": {
+        "operationId": "displayBookNotes",
+        "description": "The paired reader's highlights and notes in this book, which a TV shows over a PDF's pages without changing them (#124).",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "The reader's highlights and notes in this book, in reading order", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderNotes"}}}},
+          "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
       "post": {
         "operationId": "postDisplayBooksIdNotes",
         "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
@@ -7010,6 +7033,20 @@
         "parameters": [{"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}}],
         "responses": {
           "200": {"description": "Each page's size and where its text begins", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PdfLayout"}}}},
+          "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/editions/{edition}/pages/{page}/words": {
+      "get": {
+        "operationId": "displayPdfWords",
+        "description": "The words on one page of a text PDF, each with where it is in its chapter's text and its box as fractions of the page, for drawing highlights over the page and choosing words on it, on a TV (#124). A scan's pages have none.",
+        "parameters": [
+          {"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "page", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}}
+        ],
+        "responses": {
+          "200": {"description": "The page's words in reading order", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PdfWords"}}}},
           "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -8681,7 +8718,7 @@
         "additionalProperties": false,
         "properties": {
           "href": {"type": "string", "minLength": 1, "maxLength": 1024},
-          "offset": {"type": "integer", "minimum": 0},
+          "offset": {"type": "integer", "minimum": 0, "description": "Where in the chapter's text. On a scanned PDF's page (pdf-page-NNNN), which has no text, how far down the page in ten-thousandths, 0 to 10000 (#124)."},
           "excerpt": {"type": "string", "minLength": 1, "maxLength": 400}
         }
       },
@@ -10432,6 +10469,27 @@
           "text": {"type": "boolean", "description": "False for a scan: each page is a chapter with no text."},
           "widths": {"type": "array", "items": {"type": "integer"}, "description": "The pixel widths a page can be drawn at."},
           "pages": {"type": "array", "items": {"$ref": "#/components/schemas/PdfPage"}}
+        }
+      },
+      "PdfWords": {
+        "type": "object",
+        "required": ["href", "words"],
+        "properties": {
+          "href": {"type": "string", "description": "The chapter the page's words are in."},
+          "words": {"type": "array", "items": {"$ref": "#/components/schemas/PdfWord"}}
+        }
+      },
+      "PdfWord": {
+        "type": "object",
+        "required": ["start", "end", "x", "y", "w", "h", "text"],
+        "properties": {
+          "start": {"type": "integer", "description": "Where the word starts in the chapter's text."},
+          "end": {"type": "integer"},
+          "x": {"type": "number", "description": "The word's box as fractions of the page, from its top left."},
+          "y": {"type": "number"},
+          "w": {"type": "number"},
+          "h": {"type": "number"},
+          "text": {"type": "string", "description": "The word as the chapter's text has it: half of a word broken at a line's end is only its own half."}
         }
       },
       "PdfPage": {
