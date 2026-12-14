@@ -2863,10 +2863,15 @@ internal class Library(
                 store.transaction { db ->
                     requireChoice(db, grant, book, choice)
                     evidence(db)
+                    // The one place a request leaves: a comparison the reader pays for goes only once they confirmed
+                    // its cost on this ticket (#67), whichever path reached here.
+                    val compares = ticket?.request?.compareTo
+                    if (compares != null && account?.paid == true && (!ticket.needsConfirmation || !ticket.confirmed))
+                        throw ReaderFailure("intelligence_confirmation_required")
                     val now = clock.instant().epochSecond
-                    if (account == null) Intelligence.record(db, grant.id, book, task, choice.model, now, operation)
+                    if (account == null) Intelligence.record(db, grant.id, book, task, choice.model, now, operation, compares = compares)
                     else reserved = Intelligence.record(db, grant.id, book, task, choice.model, now, operation,
-                        destination = account.id, provider = account.id, charge = account.charge)
+                        destination = account.id, provider = account.id, charge = account.charge, compares = compares)
                 }
                 started = true
                 ticket?.dispatched = true
@@ -3028,7 +3033,7 @@ internal class Library(
             input.session != null || input.picks.isNotEmpty() || input.index != 0 || input.choice.orEmpty().length > 256)
             throw ReaderFailure("invalid_question")
         val grant = if (display) displayGrant(token).second else grant(token)
-        val plan = planStudy(grant, id, input, providers, broker)
+        val plan = planStudy(grant, id, input, providers, broker, quote = true)
         return studyOperations.prepare(grant.id, grant.studySession(), id, input, plan)
     }
 
@@ -3130,6 +3135,7 @@ internal class Library(
     suspend fun runStudy(token: String?, display: Boolean, id: String, run: StudyRun,
                          providers: List<LocalReadingProvider>, broker: RuntimeBroker? = null): StudyStream {
         val (grant, ticket) = studyTicket(token, display, id, run)
+        ticket.confirm(run.confirmation)
         val input = ticket.request
         val plan = planStudy(grant, id, input, providers, broker)
         ticket.checkPlan(plan)
@@ -3250,8 +3256,10 @@ internal class Library(
         }
     }
 
+    /** [quote] prices a comparison on the reader's own account, when it is prepared: never on a run or a restore. */
     private suspend fun planStudy(grant: Grant, id: String, input: StudyRequest,
-                                  provider: List<LocalReadingProvider>, broker: RuntimeBroker? = null): StudyPlan {
+                                  provider: List<LocalReadingProvider>, broker: RuntimeBroker? = null,
+                                  quote: Boolean = false): StudyPlan {
         if (input.resumeOnly && (input.mode != "quiz" || input.choice != "source" || input.restart ||
                 input.noteId != null || input.chapter != null || input.compareTo != null))
             throw ReaderFailure("invalid_question")
@@ -3266,8 +3274,10 @@ internal class Library(
         // Only an explicit, second model may reuse a completed answer's scope. Answers
         // themselves never enter the prompt, the request body or the proof of the new run.
         val original = input.compareTo?.let { anchor ->
+            // This server's models, or the reader's own account named and priced before anything is sent (#67).
+            val route = input.choice?.let { it.startsWith("local:") || it.startsWith(AccountRoute.PREFIX) } == true
             if (!comparisons || input.mode !in setOf("explain", "recap") || !uuidFormat.matches(anchor) ||
-                input.choice?.startsWith("local:") != true || anchor == input.operationId) staleStudy()
+                !route || anchor == input.operationId) staleStudy()
             val first = studyOperations.lookup(grant.id, grant.studySession(), anchor, id) ?: staleStudy()
             if (!first.comparisonAllowed || first.choice == null || first.choice.id == input.choice ||
                 first.request.copy(choice = input.choice, operationId = input.operationId, compareTo = anchor) != input)
@@ -3343,11 +3353,11 @@ internal class Library(
         val allowComparison = if (original != null) {
             withContext(Dispatchers.IO) { store.dataSource.connection.use(::checkOriginal) }
             false
-        } else comparisons && !quiz && choice?.provider != null && withContext(Dispatchers.IO) {
+        } else comparisons && !quiz && choice != null && withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db ->
-                !Intelligence.privacy(db, grant.id, id).private && provider.any {
+                !Intelligence.privacy(db, grant.id, id).private && (provider.any {
                     it.choiceId != choice.id && canUseProvider(db, grant.id, it.profile)
-                }
+                } || accounts.routes.any { it.choiceId != choice.id && input.mode in it.connections.tasks })
             }
         }
         fun validate(db: Connection, ticket: StudyOperations.Ticket?) {
@@ -3438,7 +3448,16 @@ internal class Library(
         }
         val dispatch = cached == null && choice != null
         val first = if (dispatch) preview.copy(preparing = true, questions = emptyList()) else preview
-        return StudyPlan(first, edition, proof, choice, dispatch, allowComparison) { ticket ->
+        // What a comparison on the reader's own account may cost, refused here with its reason if it can't run (#67).
+        val account = choice?.account
+        val cost = if (quote && dispatch && original != null && account != null && !account.free &&
+            SpendConsents.required(account.id)) withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                SpendConsents.quote(db, grant.id, account.id, input.mode, clock.instant().epochSecond - Intelligence.DAY,
+                    original.request.operationId!!)
+            }
+        } else null
+        return StudyPlan(first, edition, proof, choice, dispatch, allowComparison, cost = cost) { ticket ->
             if (dispatch) StudyStream(first) { emit -> finish(ticket, emit) } else StudyStream(finish(ticket))
         }
     }

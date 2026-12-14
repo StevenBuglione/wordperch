@@ -200,6 +200,49 @@ class StudyClientTest {
         }
     }
 
+    /** #67: a comparison the reader pays for runs only after they confirm it, and carries its token only then. */
+    @Test fun aPaidComparisonRunsOnlyAfterTheReaderConfirmsItsCost() = runTest {
+        val first = plan.copy(comparisonAllowed = true)
+        val answer = page.copy(blocks = listOf(StudyBlock("Meaning", listOf(1), "First answer: Mara is holding a key here.", ai = true)))
+        val account = ModelOption("account:openrouter", "Muse", "OpenRouter", "openrouter", listOf("explain"), billing = "personal-credits")
+        val nextId = id.reversed()
+        val paid = plan.copy(operationId = nextId, recipient = "OpenRouter", destination = "openrouter", billing = "personal-credits",
+            model = account.label, modelId = account.id, compareTo = id, cost = StudyCost("USD", 24, 20_000), confirmation = "token")
+        val free = paid.copy(cost = StudyCost(free = true), confirmation = null)
+        // (prepared, the reader's answer) to (runs, whether they were asked)
+        val cases = listOf(
+            Triple(paid, true, 1 to true), Triple(paid, false, 0 to true),
+            Triple(paid.copy(confirmation = null), true, 0 to false), Triple(free.copy(confirmation = "token"), true, 0 to false),
+            Triple(free, false, 1 to false), Triple(paid.copy(billing = "local"), true, 0 to false),
+        )
+        for ((prepared, yes, expected) in cases) {
+            var runs = 0
+            var asked = false
+            val api = client(MockEngine { req ->
+                val path = req.url.encodedPath
+                when {
+                    path.endsWith("/prepare") -> respond(Json.encodeToString(prepared), HttpStatusCode.OK, headers)
+                    path.endsWith("/cancel") -> respond(status, HttpStatusCode.OK, headers)
+                    path.endsWith("/run") -> {
+                        runs++
+                        assertEquals(Json.encodeToString(StudyRun(nextId, "ticket", prepared.confirmation)), req.body.toByteArray().decodeToString())
+                        respond(Json.encodeToString(answer), HttpStatusCode.OK, headers)
+                    }
+                    else -> fail("Unexpected comparison route")
+                }
+            })
+            suspend fun compare() = withContext(Dispatchers.Default) {
+                api.compareStudy("book", input, first, answer, account, nextId, confirm = { shown ->
+                    assertEquals(prepared, shown)
+                    asked = true
+                    yes
+                })
+            }
+            if (expected.first == 1) assertEquals(answer, compare()) else assertFailsWith<ApiException> { compare() }
+            assertEquals(expected, runs to asked, "$prepared")
+        }
+    }
+
     @Test fun highlightPracticeRequiresTheExactReaderPreviewAndOneMatchingResult() = runTest {
         val choice = TrialChoice("practice:" + "a".repeat(43), "Practice reader")
         val quote = "Mara left the key with Jory."

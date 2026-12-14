@@ -134,13 +134,44 @@ internal object SpendConsents {
      * provider, returns the ceiling this request reserves, and refuses a request that would take the day over its
      * bound. Null for a provider that reports no cost.
      */
-    fun reserve(db: Connection, reader: String, provider: String, since: Long): Long? {
+    fun reserve(db: Connection, reader: String, provider: String, since: Long, compares: String? = null): Long? {
         val consent = read(db, reader, provider) ?: throw ReaderFailure("remote_provider_consent_required")
         if (!known(provider).metered) return null
         // A consent given before the provider reported costs has no bounds: the reader consents again with them.
         val perTask = consent.perTask ?: throw ReaderFailure("remote_provider_consent_required")
         val daily = consent.daily ?: throw ReaderFailure("remote_provider_consent_required")
-        if (spent(db, reader, provider, since) + perTask > daily) throw ReaderFailure("intelligence_limit_spend")
-        return perTask
+        // A comparison is part of the reader's one request: the per-request bound holds for both answers together,
+        // so it may spend only what the first left (#67).
+        val ceiling = if (compares == null) perTask else perTask - first(db, reader, compares)
+        if (ceiling <= 0) throw ReaderFailure("intelligence_comparison_limit")
+        if (spent(db, reader, provider, since) + ceiling > daily) throw ReaderFailure("intelligence_limit_spend")
+        return ceiling
+    }
+
+    /** What the first answer counts against a comparison's bound: its reported cost, else its ceiling (#67). */
+    private fun first(db: Connection, reader: String, id: String): Long = db.prepareStatement("""
+        SELECT CASE WHEN charge IN ('estimate','confirmed') AND cost IS NOT NULL AND currency=? THEN cost
+            WHEN charge='none' OR state='refused' OR resolution IS NOT NULL THEN 0 ELSE COALESCE(ceiling,0) END
+        FROM ai_operation WHERE principal_id=? AND id=?
+    """).use {
+        it.setString(1, CURRENCY); it.setString(2, reader); it.setString(3, id)
+        it.executeQuery().use { r -> if (r.next()) r.getLong(1) else 0 }
+    }
+
+    /**
+     * What a comparison through [provider] would cost, shown before the reader confirms (#67). Refuses one that can't
+     * run, for the same reasons and in the same words as sending it would. Sends nothing.
+     */
+    fun quote(db: Connection, reader: String, provider: String, task: String, since: Long, compares: String): wordperch.study.StudyCost {
+        val ceiling = reserve(db, reader, provider, since, compares)
+        // The reader's own recent requests on this route and task, where the provider reported what they cost.
+        val estimate = if (ceiling == null) null else db.prepareStatement("""
+            SELECT CAST(ROUND(AVG(cost)) AS INTEGER) FROM ai_operation
+            WHERE principal_id=? AND provider=? AND task=? AND charge IN ('estimate','confirmed') AND cost IS NOT NULL AND currency=?
+        """).use {
+            it.setString(1, reader); it.setString(2, provider); it.setString(3, task); it.setString(4, CURRENCY)
+            it.executeQuery().use { r -> if (r.next()) r.getLong(1).takeUnless { r.wasNull() } else null }
+        }?.coerceAtMost(ceiling)
+        return wordperch.study.StudyCost(CURRENCY.takeIf { ceiling != null }, estimate, ceiling)
     }
 }

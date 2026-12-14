@@ -50,7 +50,11 @@ internal class StudyOperations(private val clock: Clock) : AutoCloseable {
         }
         if (entries.size >= 512 || entries.keys.count { it.first == reader } >= 64)
             throw ReaderFailure("local_provider_busy")
-        val ticket = Ticket(session, book, request, plan, now() + 120)
+        // One comparison per request (#67): a second one that would send anything is refused. A reused answer sends
+        // nothing, so it never counts.
+        val original = request.compareTo?.takeIf { plan.dispatch }?.let { entries[reader to it] ?: staleStudy() }
+        val ticket = Ticket(session, book, request, plan, now() + 120, original)
+        original?.claimComparison(id)
         entries[key] = ticket
         cleanup.launch { delay(120_000); prune() }
         return ticket.describe(plan)
@@ -99,6 +103,8 @@ internal class StudyOperations(private val clock: Clock) : AutoCloseable {
 
     inner class Ticket(
         private val session: String, val book: String, val request: StudyRequest, plan: StudyPlan, val expires: Long,
+        /** The first answer's ticket, for a comparison that sends a request (#67). */
+        private val original: Ticket? = null,
     ) {
         val proof = plan.proof
         val companionChoice = plan.companionChoice
@@ -106,7 +112,49 @@ internal class StudyOperations(private val clock: Clock) : AutoCloseable {
         val choice = plan.choice
         val edition = plan.edition
         private val dispatch = plan.dispatch
+        private val cost = plan.cost
         private val preparation = UUID.randomUUID().toString()
+
+        /**
+         * A comparison the reader pays for is sent only after they confirmed its cost (#67): the run must carry this
+         * token back, and [runLocal][wordperch.server.library.Library] refuses to send without it.
+         */
+        private val confirmation = if (request.compareTo != null && plan.dispatch && plan.choice?.account?.paid == true)
+            UUID.randomUUID().toString() else null
+        @Volatile var confirmed = false
+            private set
+        val needsConfirmation get() = confirmation != null
+
+        /** The run's token. A wrong one is refused; none leaves a paid comparison unconfirmed, so it sends nothing. */
+        @Synchronized fun confirm(token: String?) {
+            ensureLive()
+            if (token == null) return
+            if (confirmation == null || !java.security.MessageDigest.isEqual(token.encodeToByteArray(),
+                    confirmation.encodeToByteArray())) {
+                // A wrong token ends this preparation: it can never send, and the request is free to compare again.
+                status(true)
+                staleStudy()
+            }
+            confirmed = true
+        }
+
+        /** The comparison that sent, or may send, a request about this answer. */
+        private var comparedBy: String? = null
+
+        @Synchronized fun claimComparison(id: String) {
+            ensureLive()
+            if (comparedBy != null && comparedBy != id) throw ReaderFailure("intelligence_comparison_used")
+            comparedBy = id
+        }
+
+        /** A comparison that ended before sending anything frees the request for another. */
+        @Synchronized fun releaseComparison(id: String) {
+            if (comparedBy == id) comparedBy = null
+        }
+
+        private fun released() {
+            if (!dispatched) original?.releaseComparison(request.operationId!!)
+        }
         private val result = CompletableDeferred<StudyPage>()
         private val saves = mutableMapOf<StudySave, String>()
         private var state = "prepared"
@@ -148,7 +196,13 @@ internal class StudyOperations(private val clock: Clock) : AutoCloseable {
                 supportsSaving = request.mode in setOf("explain", "recap"),
                 cachedModel = choice?.provider?.takeUnless { dispatch }?.let { TrialChoice(it.choiceId, it.model) },
                 comparisonAllowed = comparisonAllowed && plan.comparisonAllowed, compareTo = request.compareTo,
-            )
+            ).let { local ->
+                // The reader's own account: named as the option they picked, with what it costs them (#67).
+                val account = choice?.account?.takeIf { dispatch } ?: return@let local
+                local.copy(recipient = account.connections.label, destination = account.connections.recipient,
+                    billing = account.connections.payer, model = account.model, modelId = account.choiceId,
+                    cost = if (account.free) StudyCost(free = true) else cost, confirmation = confirmation)
+            }
         }
 
         @Synchronized fun ensureLive() {
@@ -160,6 +214,7 @@ internal class StudyOperations(private val clock: Clock) : AutoCloseable {
                 state = "cancelled"
                 result.completeExceptionally(ReaderFailure("intelligence_conflict"))
                 worker?.cancel()
+                released()
             }
             return StudyOperation(request.operationId!!, state)
         }
@@ -240,6 +295,7 @@ internal class StudyOperations(private val clock: Clock) : AutoCloseable {
                     worker = null
                     if (state == "running") state = if (failure is CancellationException) "cancelled" else "failed"
                     result.completeExceptionally(ReaderFailure("intelligence_conflict"))
+                    released()
                     state
                 }
                 if (failureState != "completed") withContext(NonCancellable) { onFailure(failureState) }
@@ -254,5 +310,7 @@ internal class StudyPlan(
     val preview: StudyPage, val edition: String, val proof: String, val choice: LocalChoice? = null,
     val dispatch: Boolean = false, val comparisonAllowed: Boolean = false,
     val companionChoice: TrialChoice? = null,
+    /** What a comparison on the reader's own account may cost them (#67). */
+    val cost: StudyCost? = null,
     val start: suspend (StudyOperations.Ticket?) -> StudyStream = { StudyStream(preview) },
 )

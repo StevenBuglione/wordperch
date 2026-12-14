@@ -168,10 +168,14 @@ internal fun ModelPicker(
         val scopeLabel = if (passages == 1) "this passage" else "these $passages passages"
         WpText("Compare answers", if (tv) 30f else 19f, c.text1,
             Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
-        WpText("Ask about $scopeLabel on this server at no charge. The first answer stays separate.",
+        // Each choice names the account it runs on; one the reader pays for asks with its cost before sending (#67).
+        val paid = alternatives.any { !it.id.startsWith("local:") }
+        WpText(if (paid) "Ask about $scopeLabel once more. Each choice names its account, and one you pay for shows its cost first. The first answer stays separate."
+            else "Ask about $scopeLabel on this server at no charge. The first answer stays separate.",
             if (tv) 23f else 15f, c.text2)
         alternatives.forEachIndexed { index, item ->
-            WpButton("Compare with ${item.label}", {
+            val where = if (item.id.startsWith("local:")) "" else " · ${item.service}"
+            WpButton("Compare with ${item.label}$where", {
                 dismiss()
                 onCompare?.invoke(item)
             }, Modifier.fillMaxWidth().then(if (index == 0) Modifier.focusRequester(first) else Modifier),

@@ -1,5 +1,6 @@
 package wordperch.study
 
+import wordperch.study.providers.supportsAccount
 import wordperch.study.providers.supportsServer
 import kotlinx.serialization.Serializable
 
@@ -87,13 +88,26 @@ data class PreparedStudy(
     val supportsSaving: Boolean = false,
     val cachedModel: TrialChoice? = null,
     val comparisonAllowed: Boolean = false, val compareTo: String? = null,
+    /** What a comparison on the reader's own account costs them, shown before anything is sent (#67). */
+    val cost: StudyCost? = null,
+    /**
+     * Present only for a comparison the reader pays for, on their key's credits or their plan's quota (#67). The run
+     * carries it back only after the reader pressed the button that names the cost: without it the server sends nothing.
+     */
+    val confirmation: String? = null,
 ) {
     override fun toString() = "PreparedStudy(redacted)"
+
+    /** A comparison on the reader's own account rather than this server's model (#67). */
+    val onAccount get() = modelId?.startsWith(ACCOUNT_PREFIX) == true
+
+    /** Whether running this needs the reader's confirmation: a comparison they pay for, never a free or local one. */
+    val paid get() = onAccount && billing != "none" && cost?.free != true
     fun answerModel(): TrialChoice? =
         if (modelId != null && model != null) TrialChoice(modelId, model) else cachedModel
 
     fun automaticFor(request: StudyRequest): Boolean =
-        request.compareTo == null && compareTo == null && matchesRoute(request)
+        request.compareTo == null && compareTo == null && confirmation == null && matchesRoute(request)
 
     /** A comparison always requires the reader's explicit choice, even on a free local route. */
     fun approvedComparison(request: StudyRequest, original: PreparedStudy, page: StudyPage, selected: ModelOption): Boolean {
@@ -101,10 +115,27 @@ data class PreparedStudy(
             original.operationId != compareTo || request.compareTo != compareTo ||
             task !in setOf("explain", "recap") || original.task != task || page.mode != task ||
             page.preparing || page.blocks.none { it.ai } || page.sources.isEmpty() || !page.valid() ||
-            selected.id != request.choice || !selected.supportsServer(task) || selected.id == (original.answerModel()?.id ?: return false) ||
-            answerModel() != TrialChoice(selected.id, selected.label) || throughChapter != page.upTo ||
-            !matchesRoute(request)) return false
+            selected.id != request.choice || selected.id == (original.answerModel()?.id ?: return false) ||
+            answerModel() != TrialChoice(selected.id, selected.label) || throughChapter != page.upTo) return false
+        // Each kind of route names its own account: this server's model, or the reader's provider with its payer.
+        val route = if (onAccount) selected.supportsAccount(task) && matchesAccount(request, page, selected)
+            else selected.supportsServer(task) && matchesRoute(request) && confirmation == null
+        if (!route) return false
         return if (destination == "source") cachedModel != null else preview?.sources == page.sources
+    }
+
+    /** The reader's own account, prepared exactly as the option they picked describes it; paid only with a token. */
+    private fun matchesAccount(request: StudyRequest, page: StudyPage, selected: ModelOption): Boolean {
+        val shown = preview ?: return false
+        if (operationId != request.operationId || task != request.mode || preparationId.isBlank() || needs.isNotEmpty() ||
+            includesNoteBody || modelId != request.choice || recipient != selected.service ||
+            destination != selected.destination || billing != selected.billing || model.isNullOrBlank()) return false
+        if (paid != (confirmation != null) || confirmation?.isBlank() == true) return false
+        val spend = cost
+        if (spend != null && (spend.estimate ?: 0) < 0 || spend?.ceiling?.let { it <= 0 } == true) return false
+        if (!shown.preparing || shown.mode != task || !shown.valid() || shown.upTo != throughChapter ||
+            shown.sources != page.sources || shown.questions.isNotEmpty() || shown.blocks.any { it.ai }) return false
+        return excerpts == request.excerptCount(shown)
     }
 
     private fun matchesRoute(request: StudyRequest): Boolean {
@@ -124,8 +155,17 @@ data class PreparedStudy(
 fun StudyRequest.excerptCount(page: StudyPage): Int =
     if (mode == "explain" && lens != "context") 1 else page.sources.size
 
+/**
+ * What a paid comparison may cost, in millionths of [currency] like receipts (#67). [estimate] is what the reader's
+ * recent requests on this route cost, if any reported a cost; [ceiling] is the most it may cost, under their spend
+ * bound with the first answer counted. A [free] route costs nothing and needs no confirmation.
+ */
 @Serializable
-data class StudyRun(val operationId: String, val preparationId: String) {
+data class StudyCost(val currency: String? = null, val estimate: Long? = null, val ceiling: Long? = null, val free: Boolean = false)
+
+/** [confirmation] is the prepared comparison's token, sent only after the reader confirmed its cost (#67). */
+@Serializable
+data class StudyRun(val operationId: String, val preparationId: String, val confirmation: String? = null) {
     override fun toString() = "StudyRun(redacted)"
 }
 
@@ -149,3 +189,5 @@ fun String.clipped(max: Int): String {
     val word = cut.substringBeforeLast(' ', cut).takeIf { it.length >= max / 2 } ?: cut
     return word.trimEnd(' ', ',', ';', ':', '—', '–', '-') + "…"
 }
+
+private const val ACCOUNT_PREFIX = "account:"

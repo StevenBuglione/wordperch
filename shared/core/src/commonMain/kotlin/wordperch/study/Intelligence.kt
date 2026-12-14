@@ -42,6 +42,8 @@ data class ModelReceipt(
     val currency: String? = null,
     val requestedModel: String? = null,
     val resolution: String? = null,
+    /** The receipt of the answer this one was compared with (#67): both stay in activity, linked. */
+    val compares: String? = null,
 ) {
     /** The result is unknown and nobody has said it wasn't charged. */
     val uncertain get() = state == "unknown" && charge != "none" && resolution == null

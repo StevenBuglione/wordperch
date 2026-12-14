@@ -64,6 +64,19 @@ On a test installation with two pinned Ollama models, grant both to the same rea
 
 Both requests use the same authenticated session, edition, task options, confirmed reading range and source text. The server rechecks the original operation, both grants and book privacy before dispatch and publication. Each operation expires two minutes after preparation. Reopen the task if a comparison expires.
 
+### Comparing with the reader's own account (#67)
+
+A reader who connected an account (#191) can compare with it as well as with this server's models. Each choice names its account: **Compare with Muse · OpenRouter**. Preparing the comparison sends nothing. It names the account, the model and who pays, and for a metered provider what the comparison may cost.
+
+- **A paid route** (a key's credits or a plan's quota) shows one button that says what the reader pays: **Compare for ~$0.0020**, **Compare for up to $0.02**, or **Uses your Claude plan**. The estimate is the reader's own average cost for that task on that route. The ceiling is their per-request bound, less what the first answer cost. The server issues a confirmation with the preparation, and the run must carry it back. The receipt is written only when that ticket was confirmed, in the same transaction as the limits. So no path sends a paid comparison without it: a run without the token, the single-step route, a TV, a restore or another reader. A wrong token ends the preparation. **Not now** cancels it, and nothing is sent.
+- **A local or `:free` route** is named the same way but needs no confirmation.
+- **The first answer is reused**, never asked again. Only the second request has a receipt.
+- **One comparison per request.** Once a comparison may send, another one for the same answer is refused (`intelligence_comparison_used`). One that ends before sending frees the request. Repeating the same comparison is a cache hit and sends nothing.
+- **Spend bounds count both answers.** The comparison may spend only what the first answer left of the per-request bound (`intelligence_comparison_limit`), and the daily bound still holds (`intelligence_limit_spend`). A comparison that can't run is refused when it's prepared, and Compare says why.
+- **Receipts are linked.** The comparison's receipt names the first (`compares`, V75), and activity shows the two pointing at each other.
+
+`PaidComparisonTest` covers all of this against a stand-in OpenRouter. `noPathSendsAPaidComparisonWithoutItsToken` fails if any path sends a paid comparison without its token.
+
 The separate **Use favorites for Automatic** preference is off by default. When enabled, Automatic ranks granted local models in the order the reader added them to Favorites, followed by server order. Explicit task and one-time choices take priority. The selected model still has to pass the digest check. No request switches models on failure. This is a reader preference, with no claim about relative model quality.
 
 ## Word help and X-Ray

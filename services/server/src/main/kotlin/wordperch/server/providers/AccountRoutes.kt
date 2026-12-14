@@ -17,6 +17,12 @@ internal class AccountRoute(val entry: AiSignIns.Entry, val model: String, val c
     val choiceId get() = PREFIX + entry.id
     val connections get() = entry.connections
 
+    /** A `:free` model costs the reader nothing: a comparison on it is named, never confirmed (#67). */
+    val free get() = model.endsWith(":free")
+
+    /** Whether a comparison on this route costs the reader: their credits or their plan's quota (#67). */
+    val paid get() = connections.payer != "local" && !free
+
     /** The picker's option for a reader whose account is [state] (`connected` or `needs_sign_in`). */
     fun option(state: String) = ModelOption(
         choiceId, model, connections.label, connections.recipient, connections.tasks.sorted(),

@@ -89,6 +89,7 @@ internal fun ActivityRows(receipts: List<ModelReceipt>, reviewing: Boolean = fal
                         WpText(if (r.destination == "openai") r.planTime() else startedAgo(r.time), 14f, c.text3)
                     }
                     WpText(r.receiptLine(mixed && !reviewing), 14f, c.text2, lineHeight = 1.32f)
+                    comparisonLink(r, receipts)?.let { WpText(it, 14f, c.text2, lineHeight = 1.32f) }
                     if (r.uncertain && actions != null) WpText(UNCERTAIN, 14f, c.text1, lineHeight = 1.32f)
                 }
             }

@@ -109,3 +109,16 @@ internal fun limitMessage(code: String?): String? = when (code) {
         "Nothing was sent."
     else -> null
 }
+
+/**
+ * How a comparison's two receipts point at each other in activity (#67): the second names the first answer it was
+ * compared with, and the first names the model it was compared against. Null for a receipt that isn't in a comparison.
+ */
+internal fun comparisonLink(receipt: ModelReceipt, all: List<ModelReceipt>): String? {
+    receipt.compares?.let { first ->
+        val original = all.firstOrNull { it.id == first }
+        return if (original != null) "Compared with the ${original.model} answer" else "Compared with an earlier answer"
+    }
+    val second = all.firstOrNull { it.compares == receipt.id } ?: return null
+    return "Compared with ${second.model}"
+}

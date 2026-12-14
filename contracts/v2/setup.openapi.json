@@ -10273,6 +10273,14 @@
             ],
             "format": "uuid",
             "description": "Completed operation for the same session, book, recipe and passages. Requires an explicit second model."
+          },
+          "cost": {
+            "oneOf": [{"$ref": "#/components/schemas/StudyCost"}, {"type": "null"}],
+            "description": "What a comparison on the reader's own account may cost them, shown before anything is sent (#67)."
+          },
+          "confirmation": {
+            "type": ["string", "null"],
+            "description": "Only for a comparison the reader pays for. The run carries it back once they confirmed its cost; without it nothing is sent (#67)."
           }
         },
         "required": [
@@ -10325,6 +10333,17 @@
           }
         }
       },
+      "StudyCost": {
+        "type": "object",
+        "description": "What a comparison on the reader's own account may cost, in millionths of currency (#67).",
+        "properties": {
+          "currency": {"type": ["string", "null"]},
+          "estimate": {"type": ["integer", "null"], "minimum": 0},
+          "ceiling": {"type": ["integer", "null"], "exclusiveMinimum": 0},
+          "free": {"type": "boolean", "default": false}
+        },
+        "additionalProperties": false
+      },
       "StudyRun": {
         "type": "object",
         "properties": {
@@ -10333,6 +10352,10 @@
           },
           "preparationId": {
             "type": "string"
+          },
+          "confirmation": {
+            "type": ["string", "null"],
+            "description": "The prepared comparison's confirmation, sent only after the reader confirmed its cost (#67)."
           }
         },
         "required": [
@@ -10726,7 +10749,8 @@
           "cost": {"type": ["integer", "null"], "description": "Millionths of currency"},
           "currency": {"type": ["string", "null"]},
           "requestedModel": {"type": ["string", "null"], "description": "Set only when the provider answered with a different model"},
-          "resolution": {"type": ["string", "null"], "enum": ["not_charged", null]}
+          "resolution": {"type": ["string", "null"], "enum": ["not_charged", null]},
+          "compares": {"type": ["string", "null"], "description": "The receipt of the answer this one was compared with (#67)."}
         },
         "required": [
           "id",

@@ -137,19 +137,20 @@ internal object Intelligence {
      */
     fun record(db: Connection, reader: String, book: String, task: String, model: String, now: Long,
                id: String = UUID.randomUUID().toString(), state: String = "started", destination: String = "local",
-               provider: String? = null, charge: String = defaultCharge(destination)): Long? {
+               provider: String? = null, charge: String = defaultCharge(destination), compares: String? = null): Long? {
         require(charge in charges)
         val summary = summary(db, reader, now)
         // Request counts stop every request; a provider's spend bound stops only requests through it, below.
         summary.copy(spend = emptyList()).stoppedBy?.let { throw ReaderFailure("intelligence_limit_$it") }
-        val ceiling = if (provider != null && SpendConsents.required(provider)) SpendConsents.reserve(db, reader, provider, now - DAY) else null
+        val ceiling = if (provider != null && SpendConsents.required(provider))
+            SpendConsents.reserve(db, reader, provider, now - DAY, compares) else null
         db.prepareStatement("""
-            INSERT OR IGNORE INTO ai_operation(principal_id,id,book_id,task,model,destination,state,started_at,provider,charge,ceiling)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?)
+            INSERT OR IGNORE INTO ai_operation(principal_id,id,book_id,task,model,destination,state,started_at,provider,charge,ceiling,compares)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
         """).use {
             it.setString(1, reader); it.setString(2, id); it.setString(3, book); it.setString(4, task)
             it.setString(5, model); it.setString(6, destination); it.setString(7, state); it.setLong(8, now)
-            it.setString(9, provider); it.setString(10, charge); it.setObject(11, ceiling)
+            it.setString(9, provider); it.setString(10, charge); it.setObject(11, ceiling); it.setString(12, compares)
             if (it.executeUpdate() != 1) throw ReaderFailure("intelligence_conflict")
         }
         db.prepareStatement("DELETE FROM ai_operation WHERE principal_id=? AND started_at<?").use {
@@ -356,11 +357,11 @@ internal object Intelligence {
             inputTokens = long("input_units"), outputTokens = long("output_units"),
             cost = long("cost"), currency = r.getString("currency"),
             requestedModel = if (reported != null) r.getString("model") else null,
-            resolution = r.getString("resolution"))
+            resolution = r.getString("resolution"), compares = r.getString("compares"))
     }
 
     private const val RECEIPT = "id,task,model,destination,state,started_at,provider,charge,input_units,output_units,cost," +
-        "currency,reported_model,resolution"
+        "currency,reported_model,resolution,compares"
     const val DAY = 86_400L
     const val MONTH = 30L * DAY
     private const val RETENTION = MONTH

@@ -448,16 +448,23 @@ class WordPerchClient(
         return result
     }
 
-    /** Called only by the explicit Compare action. Neither answer is serialized as part of the request. */
+    /**
+     * Called only by the explicit Compare action. Neither answer is serialized as part of the request, and the first
+     * is reused, never asked again. A comparison the reader pays for runs only if [confirm] returns true after showing
+     * the prepared account and cost; nothing is sent before that, and a free or local route isn't asked (#67).
+     */
     suspend fun compareStudy(
         bookId: String, request: StudyRequest, original: PreparedStudy, first: StudyPage,
         selected: ModelOption, operationId: String, display: Boolean = false,
+        confirm: suspend (PreparedStudy) -> Boolean = { false },
         onPrepared: (PreparedStudy) -> Unit = {},
     ): StudyPage {
         val next = request.copy(choice = selected.id, operationId = operationId, compareTo = original.operationId)
         if (!original.comparisonAllowed || request.compareTo != null || request.mode !in setOf("explain", "recap") ||
             operationId == original.operationId) throw ApiException(409, "intelligence_confirmation_required")
-        val answer = executeStudy(bookId, next, display, onPrepared, {}) { it.approvedComparison(next, original, first, selected) }
+        val answer = executeStudy(bookId, next, display, onPrepared, {}) {
+            it.approvedComparison(next, original, first, selected) && (!it.paid || confirm(it))
+        }
         return verifiedComparison(first, answer)
     }
 
@@ -474,7 +481,7 @@ class WordPerchClient(
 
     private suspend fun executeStudy(
         bookId: String, request: StudyRequest, display: Boolean, onPrepared: (PreparedStudy) -> Unit,
-        preview: (StudyPage) -> Unit, approved: (PreparedStudy) -> Boolean,
+        preview: (StudyPage) -> Unit, approved: suspend (PreparedStudy) -> Boolean,
     ): StudyPage {
         if (request.operationId != null && request.mode in setOf("explain", "recap", "quiz")) {
             val plan = try {
@@ -490,7 +497,8 @@ class WordPerchClient(
                     if (!approved(plan)) throw ApiException(409, "intelligence_confirmation_required")
                     onPrepared(plan)
                     plan.preview?.let(preview)
-                    val run = StudyRun(id, plan.preparationId)
+                    // The confirmation goes back only once approved: for a paid comparison, after the reader confirmed.
+                    val run = StudyRun(id, plan.preparationId, plan.confirmation)
                     val page = try {
                         runStudy(bookId, run, display, preview)
                     } catch (failure: Exception) {
